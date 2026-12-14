@@ -11,7 +11,7 @@ licencia on-premise):
   (`apps/web`), en **labs.mymlflow.com**.
 - **app.mymlflow.com**: portal de transición para elegir una de las dos apps (`apps/portal` del repo mlflow).
 - Landing y documentación unidas en **mymlflow.com** (`apps/site` del repo mlflow): Office en `/office` y
-  `/docs/office`, Labs en `/labs` y las rutas de `/docs` de siempre. La carpeta `landing/` de este repo queda retirada.
+  `/docs/office`, Labs en `/labs` y las rutas de `/docs` de siempre. La landing vieja de este repo (`landing/`) se eliminó.
 - Aprendizaje unido en **learning.mymlflow.com** (`apps/learn` del repo mlflow), dividido en Oficinas (`/office`) y
   Laboratorio (`/labs`). Lo que se construye aquí se enseña allí, en cursos `product: office`, por profesión cuando
   aplique (data engineer, data scientist, data analyst) y con «Si vienes de…».
@@ -26,8 +26,7 @@ licencia on-premise):
 Escritórios») en https://office.mymlflow.com; Office es el producto principal y completo (una oficina cubre todo lo que un corporativo necesita para dar IA a cada departamento).
 **mymlflow Labs** (https://labs.mymlflow.com) es la ampliación para el equipo que necesite ML avanzado (entrenar, desplegar y vigilar
 modelos propios): se presenta así, nunca como un producto al mismo nivel. https://app.mymlflow.com es el portal para elegir app. La landing y la documentación de Office viven en mymlflow.com (`/office`, `/docs/office`; es: `/es/...`) y el
-aprendizaje en learning.mymlflow.com/office. Las dos apps son independientes (cuentas e instalaciones separadas). La carpeta `landing/`
-de este repo está retirada. Se mantienen a propósito los identificadores técnicos (módulo Go `aiworkforce/backend`, variables,
+aprendizaje en learning.mymlflow.com/office. Las dos apps son independientes (cuentas e instalaciones separadas). La landing vieja de este repo se eliminó. Se mantienen a propósito los identificadores técnicos (módulo Go `aiworkforce/backend`, variables,
 tablas, rutas del VPS `/opt/workforceai`, `metadata.app = workforceai` de facturación, `/workforce` de Slack).
 
 ## Modelo de negocio (decisión del dueño, 2026-12-13)

@@ -1,5 +1,6 @@
 // Central registry of the «(?)» help concepts. Texts live in the i18n catalogs: concept.<id>.title / concept.<id>.body.
-// The value is the user-guide page (landing/guia/<slug>/) that «Saber más» opens; null = no page.
+// The value is the user-guide page (Spanish slug) that «Saber más» opens, now a step of the Office courses on
+// learning.mymlflow.com (GUIDE_STEP in lib/config.ts); null = no page.
 export const CONCEPT_GUIDE = {
   office: "departamentos",
   subdepartment: "departamentos",
@@ -114,7 +115,7 @@ export const CONCEPT_GUIDE = {
 export type ConceptId = keyof typeof CONCEPT_GUIDE;
 export const CONCEPT_IDS = Object.keys(CONCEPT_GUIDE) as ConceptId[];
 
-/** Spanish guide slug -> English guide slug (landing/en/guide/<slug>/). */
+/** Spanish guide slug -> English guide slug (the key of GUIDE_STEP in lib/config.ts). */
 export const GUIDE_EN: Record<string, string> = {
   "la-oficina": "the-office",
   "mi-departamento": "my-department",

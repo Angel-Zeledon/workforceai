@@ -3,7 +3,7 @@
 > **BORRADOR — pendiente de aprobación del dueño.** Responsable: [COMPLETAR] · Versión: 0.1 · Aprobada el: [COMPLETAR] · Próxima revisión: [COMPLETAR]
 
 ## 1. Inventario actual
-La lista pública está en el centro de confianza (`landing/trust-src/subprocessors.json`) y se obtiene del código y la configuración: proveedor del VPS (nombre por publicar, [COMPLETAR]), proveedores de modelos (Google Gemini, DeepSeek, Anthropic, OpenAI, Kimi), SMTP, notificaciones push del navegador, búsqueda web y almacenamiento S3 (todos opcionales y activos solo si el operador los configura), y GitHub/GHCR sin datos de clientes. La ubicación de procesamiento de cada proveedor no está verificada: [COMPLETAR].
+La lista pública está en el centro de confianza (`mymlflow.com/docs/office/trust/subprocessors` (repo mlflow, `apps/site`)) y se obtiene del código y la configuración: proveedor del VPS (nombre por publicar, [COMPLETAR]), proveedores de modelos (Google Gemini, DeepSeek, Anthropic, OpenAI, Kimi), SMTP, notificaciones push del navegador, búsqueda web y almacenamiento S3 (todos opcionales y activos solo si el operador los configura), y GitHub/GHCR sin datos de clientes. La ubicación de procesamiento de cada proveedor no está verificada: [COMPLETAR].
 
 ## 2. Reglas
 1. **Alta de un proveedor:** el responsable registra qué datos recibe, su finalidad, país, y comprueba su seguridad (informe SOC 2 o ISO 27001, política de retención). Se firma un acuerdo de tratamiento de datos (DPA) cuando recibe datos personales (objetivo, aún no implementado como proceso).

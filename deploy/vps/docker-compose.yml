@@ -2,7 +2,7 @@
 #   office.mymlflow.com -> app: accounts (signup / login), one organization per account,
 #                          frontend + backend + Postgres + runtime
 #   workforceai.es, www.workforceai.es, app.workforceai.es -> permanent redirects (caddy/workforceai.caddy).
-#   The landing and the documentation live in mymlflow.com now (the landing/ folder of this repo is retired).
+#   The landing and the documentation live in mymlflow.com now (the old landing/ folder of this repo was removed).
 #
 # TLS and routing come from the EXISTING Caddy of the stockai project, which owns ports 80/443.
 # This project never publishes ports: its edge services join that Caddy's network (`faro_default`)

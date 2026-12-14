@@ -29,7 +29,7 @@ Evidencia técnica transversal citada abajo:
 |---|---|---|---|
 | CC2.1 Información de calidad | Registros estructurados, auditoría de pensamiento enmascarada, métricas del producto | `docs/architecture/evidence-chain.md`, `backend/cmd/server/observability.go` | Cubierto |
 | CC2.2 Comunicación interna | Sin política comunicada a empleados (borradores sin aprobar) | `docs/compliance/policies/` | Brecha (G-03) |
-| CC2.3 Comunicación externa | Centro de confianza público, subprocesadores, divulgación de vulnerabilidades, `security.txt`; página `/estado` y `/confianza/estado-de-cumplimiento` en construcción en esta rama | `landing/trust-src/*.json`, `landing/.well-known/security.txt` | Parcial |
+| CC2.3 Comunicación externa | Centro de confianza público, subprocesadores, divulgación de vulnerabilidades, `security.txt`; página `/estado` y `/confianza/estado-de-cumplimiento` en construcción en esta rama | `mymlflow.com/docs/office/trust/*` (repo mlflow, `apps/site`); `security.txt` por publicar en office.mymlflow.com | Parcial |
 
 ### CC3 Evaluación de riesgos
 
@@ -87,7 +87,7 @@ Evidencia técnica transversal citada abajo:
 | Control | Qué hace hoy | Evidencia | Estado |
 |---|---|---|---|
 | CC9.1 Continuidad del negocio | Sin plan de continuidad probado | `policies/continuidad-y-recuperacion.md` (borrador) | Brecha (G-10) |
-| CC9.2 Gestión de proveedores | Lista pública de subprocesadores; sin evaluación ni contratos de tratamiento archivados | `landing/trust-src/subprocessors.json` | Parcial (G-05) |
+| CC9.2 Gestión de proveedores | Lista pública de subprocesadores; sin evaluación ni contratos de tratamiento archivados | `mymlflow.com/docs/office/trust/subprocessors` (repo mlflow, `apps/site`) | Parcial (G-05) |
 
 ### A1 Disponibilidad
 
@@ -114,11 +114,11 @@ Evidencia técnica transversal citada abajo:
 
 | Control | Qué hace hoy | Evidencia | Estado |
 |---|---|---|---|
-| P1 Aviso | Página pública de protección de datos | `landing/trust-src/data-protection.json` | Parcial |
+| P1 Aviso | Página pública de protección de datos | `mymlflow.com/docs/office/trust/data-protection` (repo mlflow, `apps/site`) | Parcial |
 | P2 Elección y consentimiento | Gestionado por la empresa cliente (responsable del tratamiento) | — | Parcial |
 | P3–P4 Recolección y uso | Minimización: el modelo recibe datos enmascarados; modos por departamento | `docs/seguridad-datos-y-retencion.md`, `backend/internal/api/dataguard.go` | Cubierto |
 | P5 Acceso | Exportación de datos; sin portal de solicitudes de titulares | `backend/internal/governance` | Parcial (G-16) |
-| P6 Divulgación y notificación | Lista de subprocesadores; plazos de notificación por definir | `landing/trust-src/subprocessors.json` | Parcial (G-02) |
+| P6 Divulgación y notificación | Lista de subprocesadores; plazos de notificación por definir | `mymlflow.com/docs/office/trust/subprocessors` (repo mlflow, `apps/site`) | Parcial (G-02) |
 | P7 Calidad | Datos corregibles por la propia empresa | — | Parcial |
 | P8 Supervisión y cumplimiento | Sin DPO designado ni registro de tratamientos propio | — | Brecha (G-16) |
 
@@ -138,7 +138,7 @@ Requisitos del SGSI (cláusulas 4–10: alcance, política, evaluación y tratam
 | 5.12–5.13 Clasificación y etiquetado | Clasificación por modo de datos personales y carpetas; sin esquema formal | `policies/clasificacion-y-retencion-de-datos.md` | Parcial |
 | 5.14 Transferencia de información | TLS, DLP, región por proveedor | `backend/internal/dlp`, `backend/internal/dataguard` | Cubierto |
 | 5.15–5.18 Control de acceso, identidad, autenticación, derechos de acceso | RLS, roles, SSO, MFA exigible, SCIM, revisiones de acceso con campañas | `backend/internal/auth`, `backend/internal/accessreview`, `backend/internal/api/access_reviews.go` | Cubierto |
-| 5.19–5.23 Proveedores y servicios en la nube | Lista de subprocesadores; sin evaluación; ver G-05 | `landing/trust-src/subprocessors.json` | Parcial |
+| 5.19–5.23 Proveedores y servicios en la nube | Lista de subprocesadores; sin evaluación; ver G-05 | `mymlflow.com/docs/office/trust/subprocessors` (repo mlflow, `apps/site`) | Parcial |
 | 5.24–5.28 Gestión de incidentes | Interruptor de emergencia y auditoría; sin plan probado | `backend/cmd/server/ctl.go`, `backend/internal/audit` | Parcial |
 | 5.29–5.30 Continuidad y TIC | Respaldo; sin plan ni pruebas | `deploy/vps/backup.sh` | Parcial |
 | 5.31–5.34 Requisitos legales, propiedad intelectual, registros, privacidad | Conservación legal, retención, privacidad por defecto | `backend/internal/legalhold`, `docs/seguridad-datos-y-retencion.md` | Parcial |
@@ -155,7 +155,7 @@ Requisitos del SGSI (cláusulas 4–10: alcance, política, evaluación y tratam
 | 6.5 Terminación | Baja de personas en el producto con revocación de sesiones; procedimiento interno no documentado | `backend/internal/scim` | Parcial |
 | 6.6 Acuerdos de confidencialidad | Por definir | — | Brecha (G-07) |
 | 6.7 Trabajo remoto | Sin política | — | Brecha |
-| 6.8 Reporte de eventos | Canal público de divulgación; canal interno sin definir | `landing/trust-src/vulnerability-disclosure.json` | Parcial |
+| 6.8 Reporte de eventos | Canal público de divulgación; canal interno sin definir | `mymlflow.com/docs/office/trust/vulnerability-disclosure` (repo mlflow, `apps/site`) | Parcial |
 
 ### A.7 Controles físicos
 
@@ -201,6 +201,6 @@ Requisitos del sistema (cláusulas 4–10: contexto, liderazgo, política de IA,
 | A.5 Evaluación de impacto de los sistemas de IA | No hay evaluación de impacto formal por agente o caso de uso | — | Brecha (G-20) |
 | A.6 Ciclo de vida del sistema de IA (diseño, verificación, despliegue, operación, registros) | Evaluaciones y puntaje de calidad, ensayos, escalera de confianza, historial de cambios de agentes, registros | `backend/internal/evalcenter`, `backend/internal/quality`, `backend/internal/agentchange`, `backend/internal/agenthistory`, `docs/architecture/trust-ladder.md`, `docs/architecture/rehearsal.md` | Parcial |
 | A.7 Datos para sistemas de IA (calidad, procedencia, preparación) | Cadena de evidencia anti-fabricación, enmascarado de PII, índice de documentos con permisos de la persona | `docs/architecture/evidence-chain.md`, `backend/internal/docindex` | Parcial |
-| A.8 Información para las partes interesadas (documentación, comunicación de incidentes, uso previsto) | Centro de confianza, indica qué modelo respondió; sin tarjetas de modelo por agente | `landing/trust-src`, `docs/architecture/chat-routing.md` | Parcial |
+| A.8 Información para las partes interesadas (documentación, comunicación de incidentes, uso previsto) | Centro de confianza, indica qué modelo respondió; sin tarjetas de modelo por agente | `mymlflow.com/docs/office/trust` (repo mlflow, `apps/site`), `docs/architecture/chat-routing.md` | Parcial |
 | A.9 Uso de sistemas de IA (procesos de uso responsable, supervisión humana, objetivos) | Aprobaciones humanas, niveles de autonomía, clases de riesgo (LEER/BORRADOR/ESCRIBIR/DESTRUCTIVO), interruptor de parada, abogado del diablo | `backend/internal/riskallow`, `docs/architecture/06-permisos-autonomia.md`, `backend/internal/controls`, `docs/architecture/devils-advocate.md` | Cubierto |
 | A.10 Terceros y clientes (proveedores, clientes, asignación de responsabilidades) | Proveedores de modelos con retención cero configurable, región, BYOK; agentes externos registrados y gobernados; sin evaluación de proveedores | `backend/internal/dataguard`, `backend/internal/extagents`, `docs/seguridad-datos-y-retencion.md` | Parcial (G-05) |

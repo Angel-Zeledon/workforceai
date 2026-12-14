@@ -1,6 +1,6 @@
 # Documentación
 
-Punto de entrada a lo que hay en `docs/`. El sitio público (`landing/`: guía de uso, documentación técnica y centro de confianza) se mantiene a la par.
+Punto de entrada a lo que hay en `docs/`. El sitio público vive ahora en mymlflow.com (repo mlflow, `apps/site`: documentación de Office en `/docs/office`, con el centro de confianza) y la guía de uso en learning.mymlflow.com (`apps/learn`, cursos de Oficinas).
 
 ## Empieza por aquí
 

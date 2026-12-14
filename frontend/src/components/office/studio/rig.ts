@@ -1,7 +1,7 @@
 // A person of the "Estudio" office: a skinned glTF figure (Quaternius, CC0) animated with an AnimationMixer. The recorded
 // clips (Idle, Walk, SitDown, StandUp) are cross-faded as the base; the gestures the pack does not have (typing, talking,
 // nodding, waving...) are keyframe clips made here and blended ADDITIVELY on top. The technique is the one of the lab's
-// panel B (officeLab/PanelB.tsx), applied to the real agents.
+// panel B of the former animation spike, applied to the real agents.
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { humanSkin } from "../flat/isoMath";

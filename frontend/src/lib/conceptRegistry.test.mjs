@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { CONCEPT_GUIDE, CONCEPT_IDS, GUIDE_EN } from "./conceptRegistry.ts";
+import { CONCEPT_GUIDE, CONCEPT_IDS } from "./conceptRegistry.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cat = (l) => JSON.parse(fs.readFileSync(path.join(here, "i18n", `${l}.json`), "utf8"));
@@ -74,17 +74,6 @@ test("every concept used in a component exists in the registry", () => {
   const used = usedIds();
   assert.ok(used.size >= 60, `only ${used.size} distinct concepts are placed`);
   for (const [id, where] of used) assert.ok(id in CONCEPT_GUIDE, `unknown concept «${id}» used in ${where.join(", ")}`);
-});
-
-test("the guide pages the registry points to exist, in Spanish and in English", () => {
-  const landing = path.resolve(here, "../../../landing");
-  if (!fs.existsSync(landing)) return; // the app can be tested without the landing checkout
-  for (const [id, slug] of Object.entries(CONCEPT_GUIDE)) {
-    if (!slug) continue;
-    assert.ok(fs.existsSync(path.join(landing, "guia", slug, "index.html")), `${id}: landing/guia/${slug}/ is missing`);
-    assert.ok(GUIDE_EN[slug], `${id}: no English slug for ${slug}`);
-    assert.ok(fs.existsSync(path.join(landing, "en", "guide", GUIDE_EN[slug], "index.html")), `${id}: landing/en/guide/${GUIDE_EN[slug]}/ is missing`);
-  }
 });
 
 test("no concept is placed twice on the same file (one «(?)» per concept per screen)", () => {
