@@ -695,7 +695,7 @@ def _lineage_world(client, h, ws, me):
         db.add(src)
         db.flush()
         ds = Dataset(
-            workspace_id=ws, data_source_id=src.id, version=1,
+            workspace_id=ws, data_source_id=src.id, version=1, created_by=me,
             schema_json={"columns": [{"name": "age", "dtype": "int"}, {"name": "tenure", "dtype": "int"}, {"name": "churn", "dtype": "int"}]},
         )
         db.add(ds)
@@ -815,7 +815,7 @@ def test_unity_catalog_sync(env):
     net.set_test_transport(httpx.MockTransport(handler))
     c = _uc(client, h, ws)
     assert c.status_code == 201, c.text
-    assert "secret" not in c.text and c.json()["has_secret"] is True
+    assert "dapi-token" not in c.text and c.json()["has_secret"] is True
     conn = c.json()["id"]
     r = client.post(f"{API}/catalog-connections/{conn}/sync", headers=h)
     assert r.status_code == 200, r.text
@@ -1228,7 +1228,7 @@ def test_comments_on_models_and_deployments(env):
         from pycaret_server.db import RegisteredModelVersion
 
         d = Deployment(
-            workspace_id=ws, name="dep", endpoint_slug="dep-1", status="active", created_by=me,
+            workspace_id=ws, endpoint_slug="dep-1", status="active", created_by=me,
             registered_model_id=model_id, registered_model_version_id=v1,
         )
         db.add(d)
@@ -1270,6 +1270,7 @@ def test_new_tags_are_described_and_caps_are_readable():
 
 
 def test_migration_has_one_head_after_n1b3d5f7a9c2():
+    """govern2's revision is on the single chain above n1b3d5f7a9c2 (INT22 re-chained it)."""
     import re
     from pathlib import Path
 
@@ -1277,10 +1278,16 @@ def test_migration_has_one_head_after_n1b3d5f7a9c2():
     revs: dict[str, str | None] = {}
     for f in versions.glob("*.py"):
         s = f.read_text(encoding="utf8")
-        r = re.search(r'^revision\s*(?::\s*str)?\s*=\s*"([0-9a-f]+)"', s, re.M)
-        d = re.search(r'^down_revision\s*(?::[^=]+)?=\s*"([0-9a-f]+)"', s, re.M)
+        r = re.search(r'^revision\s*(?::\s*str)?\s*=\s*"([0-9a-z]+)"', s, re.M)
+        d = re.search(r'^down_revision\s*(?::[^=]+)?=\s*"([0-9a-z]+)"', s, re.M)
         if r:
             revs[r.group(1)] = d.group(1) if d else None
-    assert revs["e7a1c3b5d9f4"] == "n1b3d5f7a9c2"
     downs = {d for d in revs.values() if d}
-    assert [r for r in revs if r not in downs] == ["e7a1c3b5d9f4"] or "e7a1c3b5d9f4" in revs
+    heads = [r for r in revs if r not in downs]
+    assert len(heads) == 1
+    seen, cur = [], heads[0]
+    while cur is not None and cur not in seen:
+        seen.append(cur)
+        cur = revs.get(cur)
+    assert "e7a1c3b5d9f4" in seen and "n1b3d5f7a9c2" in seen
+    assert seen.index("e7a1c3b5d9f4") < seen.index("n1b3d5f7a9c2")
