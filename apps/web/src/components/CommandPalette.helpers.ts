@@ -3,6 +3,7 @@
  * `CommandPalette.test.tsx`).
  */
 import type { TFunction } from 'i18next';
+import type { EntityHit } from '@/api/entities';
 import type { Project } from '@/api/types';
 import { hrefFor } from '@/nav/resolve';
 import { SETTINGS_SECTIONS, SETTINGS_SECTION_LABELS, settingsPath } from '@/nav/settingsSections';
@@ -15,6 +16,27 @@ export interface Command {
   to?: string;
   action?: () => void;
   keywords?: string;
+  /** Header the entry is listed under (entity results and recents); pages and actions have none. */
+  section?: string;
+  /** The workspace entity this entry opens (recorded in the recents when chosen). */
+  entity?: Pick<EntityHit, 'kind' | 'id' | 'label' | 'url' | 'group'>;
+}
+
+/** Entity search hits as palette entries, one section per group. Hits without a page are dropped. */
+export function entityCommands(
+  hits: readonly EntityHit[],
+  label: { kind: (k: string) => string; group: (g: string) => string },
+): Command[] {
+  return hits
+    .filter((h) => !!h.url)
+    .map((h) => ({
+      id: `entity:${h.kind}:${h.id}`,
+      label: h.label,
+      hint: label.kind(h.kind),
+      to: h.url!,
+      section: label.group(h.group),
+      entity: { kind: h.kind, id: h.id, label: h.label, url: h.url, group: h.group },
+    }));
 }
 
 /** Extra search words per route (English; matched, never shown). */

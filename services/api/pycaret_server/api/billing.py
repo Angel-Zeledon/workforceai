@@ -98,6 +98,7 @@ class UsageItem(BaseModel):
         "feature_stream_ingests",
         "feature_transforms",
         "quarantined_rows",
+        "manual_links",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -179,6 +180,7 @@ class PlanLimitsRead(BaseModel):
     max_compute_pools: int | None = None
     max_pool_nodes: int | None = None
     max_pool_gpus: int | None = None
+    max_manual_links: int | None = None
     max_images: int | None = None
     max_image_zip_bytes: int | None = None
     max_embed_seconds: int | None = None
@@ -386,6 +388,12 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _manual_links(db: Session, workspace_id: str) -> int:
+    from pycaret_server.entities import limits as entity_limits
+
+    return entity_limits.manual_link_count(db, workspace_id)
 
 
 def _integration_connections(db: Session, workspace_id: str) -> int:
@@ -721,6 +729,14 @@ def get_billing(
                 label="Pool nodes running",
                 current=_compute_count(db, ws.id, "nodes"),
                 max=cap("max_pool_nodes"),
+                unit="count",
+            ),
+            # entity-graph
+            UsageItem(
+                key="manual_links",
+                label="Links added by hand",
+                current=_manual_links(db, ws.id),
+                max=cap("max_manual_links"),
                 unit="count",
             ),
         ]

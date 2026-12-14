@@ -19,6 +19,7 @@ import enAutoml from '@/i18n/locales/en/automl.json';
 import enCommon from '@/i18n/locales/en/common.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
+import enEntities from '@/i18n/locales/en/entities.json';
 import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
 import enGenai from '@/i18n/locales/en/genai.json';
@@ -29,6 +30,7 @@ import enTraining from '@/i18n/locales/en/training.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
+import enHelpEntities from '@/i18n/locales/en/help/entities.json';
 import enHelpRagops from '@/i18n/locales/en/help/ragops.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
@@ -61,6 +63,7 @@ import esAutoml from '@/i18n/locales/es/automl.json';
 import esCommon from '@/i18n/locales/es/common.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
+import esEntities from '@/i18n/locales/es/entities.json';
 import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
 import esGenai from '@/i18n/locales/es/genai.json';
@@ -71,6 +74,7 @@ import esTraining from '@/i18n/locales/es/training.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
+import esHelpEntities from '@/i18n/locales/es/help/entities.json';
 import esHelpRagops from '@/i18n/locales/es/help/ragops.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
@@ -118,6 +122,7 @@ export const en = {
   llm: enLlm,
   genai: enGenai,
   deploy: enDeploy,
+  entities: enEntities,
   hpo: enHpo,
   monitoring: enMonitoring,
   modelmonitor: enModelmonitor,
@@ -133,6 +138,7 @@ export const en = {
     automl: enHelpAutoml,
     data: enHelpData,
     deploy: enHelpDeploy,
+    entities: enHelpEntities,
     ragops: enHelpRagops,
     runs: enHelpRuns,
     studio: enHelpStudio,
@@ -167,6 +173,7 @@ export const es: Record<Namespace, ResourceKey> = {
   llm: esLlm,
   genai: esGenai,
   deploy: esDeploy,
+  entities: esEntities,
   hpo: esHpo,
   monitoring: esMonitoring,
   modelmonitor: esModelmonitor,
@@ -182,6 +189,7 @@ export const es: Record<Namespace, ResourceKey> = {
     automl: esHelpAutoml,
     data: esHelpData,
     deploy: esHelpDeploy,
+    entities: esHelpEntities,
     ragops: esHelpRagops,
     runs: esHelpRuns,
     studio: esHelpStudio,

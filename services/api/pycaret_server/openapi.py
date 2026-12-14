@@ -313,6 +313,12 @@ TAGS: list[dict[str, str]] = [
         "deployment and predictions, and impact analysis: which models are affected if a source changes.",
     },
     {
+        "name": "entity-graph",
+        "description": "Global search across every kind of entity (data, models, runs, deployments, notebooks, workflows, "
+        "prompts, RAG indexes, dashboards, agents), the entity registry, the lineage of one entity (what it came from, "
+        "what depends on it) and links added by hand between entities.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

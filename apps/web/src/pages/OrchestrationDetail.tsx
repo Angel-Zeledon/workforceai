@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { orchestrationApi } from '@/api/endpoints';
 import { errorMessage, localizeCode } from '@/api/errors';
 import type { PipelineDefinition, PipelineStep, ValidationIssue } from '@/api/orchestrationTypes';
@@ -410,6 +411,7 @@ export function OrchestrationDetail() {
       )}
 
       {tab === 'export' && <ExportPanel pipelineId={id} version={dirty ? undefined : current.current_version} />}
+      {wsId && <LineageToggle wsId={wsId} kind="workflow" id={id} />}
     </div>
   );
 }

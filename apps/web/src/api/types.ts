@@ -2248,6 +2248,7 @@ export interface PlanLimits {
   max_compute_pools?: number | null;
   max_pool_nodes?: number | null;
   max_pool_gpus?: number | null;
+  max_manual_links?: number | null;
   max_images?: number | null;
   max_image_zip_bytes?: number | null;
   max_embed_seconds?: number | null;
@@ -2331,7 +2332,8 @@ export interface UsageItem {
     | 'cost_budgets'
     | 'integration_connections'
     | 'compute_pools'
-    | 'pool_nodes';
+    | 'pool_nodes'
+    | 'manual_links';
   label: string;
   current: number;
   /** `null` means unlimited. */

@@ -449,6 +449,11 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "huggingface": "connection.manage",
         "lineage-governance": "model.register",
         "lineage-graph": "data.write",
+        # entity-graph: reads need workspace.read; adding or removing a link needs analysis.write
+        "entity-graph": "analysis.write",
+        # found unclassified on the base by test_every_route_is_classified: the handlers
+        # enforce ownership themselves (owner / recipient checks), so the matrix only requires membership
+        "workspace-ownership": "workspace.read",
         "managed-compute": "compute.manage",
         "metrics": "analysis.write",
         "model-monitoring": "monitoring.manage",

@@ -911,6 +911,10 @@ def create_app() -> FastAPI:
     app.include_router(registry_governance_api.router, prefix="/api/v1")
     app.include_router(lineage_governance_api.router, prefix="/api/v1")
     app.include_router(audit_streams_api.router, prefix="/api/v1")
+    # entity-graph: global search, the entity registry and hand-made lineage links.
+    from pycaret_server.api import search as entity_search_api
+
+    app.include_router(entity_search_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

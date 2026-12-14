@@ -29,7 +29,6 @@ vi.mock('@/api/endpoints', () => ({
   templatesApi: { list: m.templates, remove: vi.fn(), create: vi.fn() },
   webhooksApi: { list: m.webhooks, patch: vi.fn(), remove: vi.fn(), test: vi.fn(), create: vi.fn() },
   governanceApi: { list: m.approvals, approve: vi.fn(), reject: vi.fn(), execute: vi.fn() },
-  lineageApi: { forWorkspace: m.lineage },
   gitApi: { list: m.git, delete: vi.fn(), publish: m.publish, patch: vi.fn(), create: vi.fn() },
   projectsApi: { list: vi.fn().mockResolvedValue([{ id: 'p1', name: 'Churn' }]) },
   experimentsApi: { list: vi.fn().mockResolvedValue([{ id: 'e1', name: 'baseline' }]) },
@@ -37,6 +36,36 @@ vi.mock('@/api/endpoints', () => ({
   dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
   membersApi: { list: vi.fn().mockResolvedValue([]) },
   secretsApi: { list: vi.fn().mockResolvedValue([{ id: 's1', name: 'gh-pat', kind: 'git_pat' }]) },
+}));
+
+vi.mock('@/api/govern2', async (orig) => {
+  const real = await orig<typeof import('@/api/govern2')>();
+  return {
+    ...real,
+    govern2Api: {
+      ...real.govern2Api,
+      lineage: { ...real.govern2Api.lineage, crossWorkspace: vi.fn().mockResolvedValue({ workspace_id: 'ws-1', edges: [] }) },
+    },
+  };
+});
+
+vi.mock('@/api/entities', async (orig) => ({
+  ...(await orig<typeof import('@/api/entities')>()),
+  entitiesApi: {
+    graph: m.lineage,
+    lineage: vi.fn().mockResolvedValue({
+      root: { kind: 'data_source', id: 'ds1', label: 'orders' },
+      entity: { kind: 'data_source', id: 'ds1', label: 'orders', group: 'data', url: null, workspace_id: 'ws-1', project_id: null },
+      upstream: {},
+      downstream: {},
+      impact: { runs: 0, model_versions: 0, models: 0, deployments: 0, live_deployments: 0, predictions: 0, dashboards: 0, reports: 0, agents: 0, queries: 0, notebooks: 0, workflows: 0, features: 0 },
+      links: [],
+      truncated: false,
+    }),
+    search: vi.fn().mockResolvedValue({ query: '', results: [], counts: {}, truncated: false, too_short: true }),
+    createLink: vi.fn(),
+    deleteLink: vi.fn(),
+  },
 }));
 
 import { Schedules } from './Schedules';
@@ -70,7 +99,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: 'u1', is_superuser: true } as never });
   for (const f of [m.schedules, m.templates, m.webhooks]) f.mockResolvedValue({ items: [] });
   for (const f of [m.approvals, m.git]) f.mockResolvedValue([]);
-  m.lineage.mockResolvedValue({ edges: [] });
+  m.lineage.mockResolvedValue({ root: null, nodes: [], edges: [], truncated: false });
 });
 
 describe('automation pages render no raw literals', () => {
@@ -162,30 +191,29 @@ describe('automation pages render no raw literals', () => {
     });
   });
 
-  it('lineage, empty, graph and focused node', async () => {
+  it('lineage, empty and graph', async () => {
     const { unmount } = renderAt(<LineagePanel />, 'lineage');
-    await screen.findByText(pseudo('No edges yet'));
+    await screen.findByText(pseudo('Nothing connected yet'));
     expectNoRawLiterals();
     unmount();
     m.lineage.mockResolvedValue({
-      edges: [
-        {
-          id: 'l1',
-          source: { kind: 'dataset', id: 'ds1234567890' },
-          target: { kind: 'experiment', id: 'ex1234567890' },
-          relation: 'trained_on',
-          created_at: WHEN,
-        },
+      root: null,
+      nodes: [
+        { kind: 'data_source', id: 'ds1234567890', label: 'orders', group: 'data', url: null },
+        { kind: 'experiment', id: 'ex1234567890', label: 'baseline', group: 'ml', url: null },
       ],
+      edges: [
+        { source: { kind: 'data_source', id: 'ds1234567890' }, target: { kind: 'experiment', id: 'ex1234567890' }, relation: 'trained_on' },
+      ],
+      truncated: false,
     });
     renderAt(<LineagePanel />, 'lineage');
-    await screen.findByText(pseudo('Edges (1)'));
-    // Kinds and relations are catalogue copy (localised); only ids and dates are data.
-    const data = [SHORT_ID, DATE];
-    expectNoRawLiterals(document.body, { allow: data });
-    await userEvent.click(screen.getAllByText(pseudo('Dataset'))[0]);
-    await screen.findByText(pseudo('clear focus'));
-    expectNoRawLiterals(document.body, { allow: data });
+    await screen.findByText(pseudo('Connections (1)'));
+    // Names are data; kinds, relations and groups are catalogue copy (localised).
+    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline', /^: (orders|baseline)$/, /^(orders|baseline) \($/] });
+    await userEvent.click(screen.getAllByRole('button', { name: /orders/ })[0]!);
+    await screen.findByText(pseudo('Selected item'));
+    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline', /^: (orders|baseline)$/, /^(orders|baseline) \($/] });
   });
 
   it('git repositories, empty, loaded, published and the link dialog', async () => {

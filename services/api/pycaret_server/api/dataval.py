@@ -778,6 +778,16 @@ def _node(kind: str, ident: str) -> lineage.Node:
     return kind, ident
 
 
+def _visible_graph(db: Session, user: Any, workspace_id: str) -> lineage.Graph:
+    """The workspace graph with the names of entities in projects the caller cannot read hidden."""
+    from pycaret_server.api.project_access import visible_project_ids
+    from pycaret_server.entities import graph as entity_graph
+
+    g = lineage.build(db, workspace_id)
+    entity_graph.apply_visibility(g, visible_project_ids(db, user, workspace_id))
+    return g
+
+
 @lineage_router.get("/workspaces/{workspace_id}/lineage/graph")
 def lineage_graph(
     workspace_id: str,
@@ -790,7 +800,7 @@ def lineage_graph(
 ) -> dict:
     """The lineage graph with labelled nodes; rooted at a node (up = where it came from, down = what depends on it)."""
     _require_access(user, db, workspace_id)
-    g = lineage.build(db, workspace_id)
+    g = _visible_graph(db, user, workspace_id)
     if not node_kind or not node_id:
         return {"root": None, **lineage._serialise(g)}  # noqa: SLF001
     start = _node(node_kind, node_id)
@@ -809,7 +819,7 @@ def lineage_impact(
 ) -> dict:
     """What depends on this item: the runs, models, deployments and predictions affected if it changes."""
     _require_access(user, db, workspace_id)
-    g = lineage.build(db, workspace_id)
+    g = _visible_graph(db, user, workspace_id)
     start = _node(node_kind, node_id)
     if start not in g.nodes:
         raise ApiError(status.HTTP_404_NOT_FOUND, "lineage_node_not_found", "that item is not in the lineage graph")
