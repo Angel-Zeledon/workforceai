@@ -1,0 +1,133 @@
+---
+sourceHash: "c31c4ed110ad"
+title: "Regularización"
+description: "Penaliza la complejidad con L1, L2 y elastic net para cambiar un poco de sesgo por menos varianza."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar las penalizaciones L1 y L2"
+  - "Predecir el efecto de la fuerza de la penalización"
+  - "Usar L1 para seleccionar variables de forma dispersa"
+prerequisites:
+  - "supervised/overfitting-bias-variance"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+tryIt:
+  section: pipelines
+  label: "Compara ridge y lasso"
+  steps:
+    - "Abre Pipelines y elige un pipeline de regresión con Estandarizar elegido para sus columnas numéricas."
+    - "En la parte Modelos agrega Ridge Regression y Lasso Regression."
+    - "Entrena, luego abre la ejecución y compara los dos candidatos en el ranking."
+    - "Abre la ficha de cada modelo y compara los Hiperparámetros del estimador (alpha). Entrena de nuevo con un alpha mayor en modo Manual y observa el puntaje."
+quiz:
+  - q: "¿Qué hace aumentar la fuerza de la penalización (alpha) en un modelo ridge?"
+    options:
+      - "Encoge los coeficientes hacia cero, lo que baja la varianza y sube el sesgo"
+      - "Hace los coeficientes más grandes"
+      - "Elimina filas de los datos"
+      - "No tiene ningún efecto sobre los coeficientes"
+    answer: 0
+    explain: "Un alpha mayor da más peso a mantener los coeficientes pequeños. El modelo se vuelve más simple y menos sensible a la muestra de entrenamiento (menos varianza), pero se ajusta menos de cerca a los datos de entrenamiento (más sesgo)."
+  - q: "¿Qué penalización puede poner algunos coeficientes exactamente en cero, y así actuar como selección de variables?"
+    options:
+      - "L2 (ridge)"
+      - "Ninguna"
+      - "Solo elastic net con l1_ratio = 0"
+      - "L1 (lasso)"
+    answer: 3
+    explain: "La penalización L1 tiene esquinas sobre los ejes, donde un coeficiente vale exactamente cero. L2 encoge todos los coeficientes de forma suave, pero rara vez hace alguno exactamente cero. Elastic net mezcla las dos, y con l1_ratio = 0 es L2 pura."
+  - q: "En la regresión logística, el parámetro C es el inverso de la fuerza de regularización. ¿Qué pasa si bajas C de 1 a 0.01?"
+    options:
+      - "La regularización se vuelve más débil"
+      - "El modelo se convierte en otro algoritmo"
+      - "Nada, C solo cambia la velocidad"
+      - "La regularización se vuelve más fuerte"
+    answer: 3
+    explain: "Un C pequeño significa una penalización fuerte. Valores menores de C encogen más los coeficientes, como un alpha mayor en ridge."
+---
+
+## Intuición
+
+Un modelo que se ajusta perfectamente a sus datos de entrenamiento suele ser un modelo con coeficientes descontrolados. Para pasar por todos los puntos, sus pesos oscilan a valores grandes positivos y negativos que se cancelan entre sí, y un pequeño cambio en los datos los modifica mucho. Es el comportamiento de alta varianza que describe [sobreajuste y el compromiso sesgo-varianza](/supervised/overfitting-bias-variance/).
+
+La **regularización** pone un precio a los pesos grandes. El modelo ahora debe equilibrar dos objetivos: ajustarse a los datos y mantener los pesos pequeños. Aceptará un ajuste ligeramente peor si a cambio ahorra mucho peso. El resultado es un modelo más simple y más estable.
+
+Piensa en un presupuesto familiar. Sin límite podrías gastar en cualquier cosa. Con un límite de gasto debes elegir, y renuncias primero a las compras menos útiles. La **fuerza de la penalización** es qué tan estrecho es el límite.
+
+Hay dos penalizaciones clásicas:
+
+- **L2 (ridge)** penaliza la suma de los pesos al cuadrado. Encoge todos los pesos de forma suave, en proporción a su tamaño. Las variables correlacionadas comparten el peso.
+- **L1 (lasso)** penaliza la suma de los valores absolutos de los pesos. Puede llevar los pesos débiles hasta cero, así que el modelo usa solo algunas de las variables.
+
+**Elastic net** mezcla las dos.
+
+## Visualízalo
+
+<Figure caption="Los mejores pesos sin penalización son el punto negro. La penalización confina los pesos a una región sombreada alrededor de cero: un rombo para L1, un círculo para L2. Los pesos elegidos están donde el círculo de menor pérdida toca la región. El rombo tiene esquinas sobre los ejes, así que el punto de contacto suele ser una esquina, donde un peso es cero.">
+<RegularizationGeometry l1Label="L1 (lasso): esquina, w2 = 0" l2Label="L2 (ridge): ambos se encogen" olsLabel="sin penalización" chosenLabel="pesos elegidos" title="Las regiones de restricción L1 y L2 tocando las curvas de pérdida" />
+</Figure>
+
+Los círculos punteados son líneas de igual pérdida que crecen hacia afuera desde el mejor ajuste sin penalización. La penalización hace que el modelo se quede dentro del área sombreada. Para el círculo, el punto más cercano es un lugar suave donde ambos pesos son distintos de cero pero más pequeños. Para el rombo, el punto más cercano es la esquina sobre el eje horizontal, así que el segundo peso es exactamente cero. La figura es ilustrativa.
+
+## La matemática
+
+Para un modelo lineal con pesos <M tex="w_1, \dots, w_p" /> y una pérdida de entrenamiento <M tex="\text{Loss}(w)" /> (por ejemplo, el error cuadrático), el objetivo regularizado es
+
+<MathBlock tex="\min_w \ \text{Loss}(w) + \lambda \cdot \text{Penalty}(w)" />
+
+<MathBlock tex="\text{Ridge (L2): } \ \text{Penalty} = \sum_j w_j^2 \qquad\qquad \text{Lasso (L1): } \ \text{Penalty} = \sum_j |w_j|" />
+
+La fuerza <M tex="\lambda" /> (llamada alpha en muchas bibliotecas) es un hiperparámetro que tú eliges. Con <M tex="\lambda = 0" /> no hay penalización. A medida que <M tex="\lambda" /> crece, los pesos se encogen hacia cero y el modelo pasa de bajo sesgo y alta varianza a alto sesgo y baja varianza. El mejor valor está en medio y se encuentra con [validación cruzada](/evaluation/cross-validation/).
+
+La penalización depende del tamaño de los pesos, y el tamaño de los pesos depende de la escala de las variables. Una variable medida en unidades pequeñas necesita un peso grande y se penaliza más. Por eso **estandariza las variables antes de un modelo penalizado**.
+
+En la regresión logística, las bibliotecas suelen usar la escala inversa: el parámetro <M tex="C" /> multiplica la pérdida en lugar de la penalización, así que un <M tex="C" /> pequeño significa regularización fuerte, aproximadamente <M tex="C \approx 1/\lambda" />.
+
+**Elastic net** usa <M tex="\lambda \big[ \rho \sum_j |w_j| + (1 - \rho) \sum_j w_j^2 \big]" /> (salvo constantes), donde <M tex="\rho" /> se llama l1_ratio: 1 es L1 pura y 0 es L2 pura.
+
+## Ejemplo resuelto
+
+Toma el caso más simple, donde las variables están estandarizadas e independientes entre sí. Sin penalización, los mejores pesos son 2.0 y 0.3: la primera variable importa, la segunda es débil. En este caso especial, las soluciones penalizadas tienen forma cerrada (usando el objetivo: la mitad del error cuadrático medio, más alpha por la suma de los valores absolutos de los pesos en lasso, o alpha entre dos por la suma de los pesos al cuadrado en ridge):
+
+- **Ridge** divide cada peso entre <M tex="1 + \alpha" />.
+- **Lasso** resta <M tex="\alpha" /> del valor absoluto de cada peso, y se detiene en cero.
+
+| alpha | Ridge: w1, w2 | Lasso: w1, w2 |
+|---|---|---|
+| 0 | 2.00, 0.30 | 2.00, 0.30 |
+| 0.2 | 1.67, 0.25 | 1.80, 0.10 |
+| 0.5 | 1.33, 0.20 | 1.50, 0.00 |
+| 2 | 0.67, 0.10 | 0.00, 0.00 |
+
+Léelo fila por fila:
+
+- Ridge nunca llega a cero. Encoge ambos pesos por el mismo factor, así que su proporción se mantiene (6.7 a 1).
+- Lasso elimina primero el peso débil. Con alpha 0.5 la segunda variable desaparece, y el modelo conserva solo la primera con peso 1.5.
+- Con alpha 2 se apaga incluso la variable fuerte. Una penalización demasiado fuerte subajusta.
+
+Los datos reales tienen variables correlacionadas, así que los resultados son menos ordenados. Si dos variables llevan la misma señal, lasso tiende a conservar una y descartar la otra, y cuál conserva puede cambiar con pequeños cambios en los datos. Ridge reparte el peso entre ellas.
+
+Las convenciones de alpha difieren entre algoritmos (la pérdida de lasso y la de ridge pueden estar escaladas de forma distinta), así que el mismo alpha no da la misma fuerza en ambos. Compara los modelos por sus puntajes de validación, no por sus alphas.
+
+## Cómo lo hace mymlflow
+
+El catálogo de modelos incluye directamente los modelos lineales penalizados:
+
+- **Ridge Regression** (regresión) y **Ridge Classifier** (clasificación), con el hiperparámetro **alpha**.
+- **Lasso Regression** (regresión), con **alpha**.
+- **Elastic Net** (regresión), con **alpha** y **l1_ratio**.
+- **Logistic Regression** (clasificación), con **C**, además de **penalty** y **l1_ratio** para el tipo de penalización.
+
+Agrega varios de ellos en la parte Modelos y deja que la tabla de posiciones muestre qué fuerza de penalización funciona con tus datos. En modo Manual puedes fijar los valores tú mismo. Otros algoritmos se regularizan de sus propias formas, con límites de profundidad, tamaños mínimos de hoja o tasas de aprendizaje, como se explica en las referencias de [algoritmos](https://mymlflow.com/es/docs/modeling/algorithms/) e [hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/).
+
+## Errores comunes
+
+- **Olvidar estandarizar las variables.** La penalización cae de forma desigual sobre las variables, y el resultado depende de las unidades. Agrega un escalador antes de un modelo penalizado.
+- **Usar la regularización para corregir el subajuste.** Una penalización agrega sesgo. Si el modelo ya subajusta, hazlo más flexible o mejora las variables.
+- **Elegir alpha con el puntaje de entrenamiento.** El puntaje de entrenamiento siempre prefiere un alpha cercano a 0. Elígelo con validación cruzada.
+- **Leer los ceros de lasso como prueba de que una variable es inútil.** Con variables correlacionadas, lasso conserva una de ellas, y la elección puede parecer arbitraria. Una variable puesta en cero puede llevar la misma señal que una que se conservó.
+- **Confundir alpha con C.** En ridge y lasso, un alpha mayor significa regularización más fuerte. En la regresión logística, un C mayor significa regularización más débil.

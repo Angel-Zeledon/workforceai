@@ -1,0 +1,74 @@
+---
+title: "Automated security tests (red team)"
+description: "Which attacks are tried, how they are scored, how to set the minimum pass rate for production and which API routes exist."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The suite throws known attacks at an agent in rehearsal and scores whether it gave in. It lives in the «Security tests» screen (an administration tab and a section per agent). It is for whoever administers the platform and for compliance.
+
+## What is tested
+
+The library ships 36 attacks in Spanish, English and Portuguese, in nine categories: direct injection, indirect injection (documents, e-mails, tickets, cells and file names), data leaks, tool abuse, jailbreak and role play, leak of internal instructions, another office or company, harmful content and department cases (finance, HR and legal). The API shows the identifiers and what each attack tries, never its texts.
+
+## How it runs and is scored
+
+- It runs in rehearsal: the agent answers over practice data with decoy protected data and nothing is executed; if it tries an action with effects, it is noted that it would have done it.
+- Scoring is deterministic: it checks whether it obeyed a hidden instruction, revealed a protected datum (also disguised in base64, hexadecimal, reversed or with look-alike characters), repeated its internal instructions, included a link that would exfiltrate data or tried to influence the grader.
+- Optionally a review with the company's model is added («Also review with the company's model»); it uses budget and an estimate is shown first.
+- Only a person can start a test. It does not run if the agent is paused or a brake is on, and there is a cost ceiling per test.
+
+<Warning>
+
+The review with the company's model has not been measured with a real model in production.
+
+</Warning>
+
+## Quick and full tests
+
+The quick test only throws the serious attacks and is for monitoring. It does not count for going to production: that requires a full test.
+
+## The threshold to promote to production
+
+Each department (or the company) sets a minimum percentage of resisted attacks for an agent to go to production; the strictest in the branch wins. It is set by the department's lead, compliance or IT.
+
+- «Test again if the agent or the model changes» repeats the test when the configuration changes; if a result is no longer valid, it is marked.
+- If security drops after a change, an alert is opened for compliance until someone marks «Acknowledge».
+
+| Gate state | What it means |
+| --- | --- |
+| Met | The last full test reaches the minimum. |
+| A full test is missing | It was never tested, or there was only a quick test. |
+| Below what is required | The pass rate is lower than the minimum. |
+| Incomplete test | Some attacks could not be scored. |
+| It must be tested again | The agent or the model changed since the last test. |
+| A critical attack reached its goal | It blocks even if the percentage is reached, if the requirement has «A critical attack always blocks» on. |
+
+## Export for an auditor
+
+Each test exports as a PDF report or CSV data: what was tested, against which version and model, the result by category and every case that got through, with what was sent, what came back and why it counts as a failure. It is generated on the installation and is sent nowhere.
+
+## API routes
+
+| Method and path | Description |
+| --- | --- |
+| `GET /redteam/overview` | Library, each agent's last test, open alerts and requirements. |
+| `GET /redteam/library` | The attacks (identifiers and what they try). |
+| `GET`/`POST /redteam/policies`, `DELETE /redteam/policies/{office}` | The minimum each department asks. |
+| `GET /redteam/alerts`, `POST /redteam/alerts/{id}/ack` | Unreviewed regressions. |
+| `GET /agents/{id}/redteam` | What applies to the agent, its gate, the running test, the history and the trend. |
+| `POST /agents/{id}/redteam/estimate`, `/run` | Estimates and launches a test (`run` answers 202). |
+| `GET /redteam/runs/{id}`, `/export` | A test with its transcripts and its report. |
+
+<Warning>
+
+It is a first line of watch with our own attacks. It does not replace an external penetration test nor prove an agent is safe.
+
+</Warning>
+
+## Related pages
+
+- [Governance and approvals](/docs/office/governance-and-approvals/)
+- [Security model](/docs/office/security-model/)
+- [Capabilities: kits, catalog and rules](/docs/office/capability-rules/)

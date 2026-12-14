@@ -1,0 +1,103 @@
+---
+title: "Integrations and channels"
+description: "Web chat, Slack, per-department inbound e-mail, intranet widget, token-based API, webhooks, SharePoint and Google Drive with per-person permissions."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+This page lists where the company's people can ask for work and which systems can be connected, as they are in the code. Connectors for a specific product are off by default: the operator turns them on with `VENDOR_INTEGRATIONS`. At the end it states what does not exist yet.
+
+## Vendor integrations switch
+
+`VENDOR_INTEGRATIONS` controls connectors tied to a product (GitHub, Google Calendar, Google Drive, Gmail, LinkedIn, the Microsoft 365 calendar and Slack). Empty or `off`: all off. `on` or `all`: all on. A list, for example `github,slack`: only those. Generic ones (`custom_api`, `database`, `mcp`) are never affected. With a connector off, using it returns the code `vendor_integrations_disabled`.
+
+<Screenshot src="/docs/img/office/office-warehouse-en.webp" alt="«Connect an account» dialog listing the read-only data warehouses (Snowflake, BigQuery, Databricks SQL), databases, Gmail, Slack and MCP." />
+
+## The company's entry channels
+
+Besides the web chat (`/asistente`), a company opens entry channels, each tied to a department and to a sponsor (a person who answers for it). A call through a channel is routed exactly like that sponsor's chat: same router, same check of who may use which agent, same budgets and quotas, same audit (actor `channel:<id>`), only with that department's agents and its subdepartments, with a daily limit of its own. If the sponsor leaves the company the channel stops at once. IT creates them with `POST /channels` (`kind`, `name`, `office_id`, `sponsor_id`, `allowed_origins`, `allowed_senders`, `daily_limit`).
+
+| Channel | How it is used |
+| --- | --- |
+| API | `POST /channel/ask` with `Authorization: Bearer epk_...` and `{text, session?}`. The answer is read at `GET /channel/turns/{turn}`. |
+| Per-department e-mail | Each department has a secret address. We run no mail server: the company points an inbound-mail provider (inbound parse) at the webhook `POST /channel/email/{token}`. It requires the token, SPF and DKIM passing, and applies sender rules. Requires `CHANNEL_INBOUND_DOMAIN`. |
+| Intranet widget | A small chat the company embeds in its intranet. `POST /channel/widget/session` with the public key and the exact allowed `Origin` returns a short-lived signed session (`wgs_...`) used to call `POST /channel/widget/ask`. Requires `CHANNEL_SIGNING_KEY`. |
+
+<Screenshot src="/docs/img/office/office-connections-en.webp" alt="Connections screen: accounts, data inboxes and import from a link." />
+
+## Slack
+
+There are two separate pieces that share no credentials. The Slack channel for people: the organization installs its own Slack app (with its signing secret and bot token, stored encrypted), approval requests arrive as messages with Approve and Reject buttons, and people write to the app with a mention or a direct message, or with the `/workforce` command, and link their account with a single-use code or by verified e-mail. Separately, the agents' Slack connector is a tool they use through the Tool Gateway with its own credential.
+
+Both are turned on with `VENDOR_INTEGRATIONS` (`slack`); `SLACK_CHANNEL=off` turns off only the people channel.
+
+| Method and path | Description |
+| --- | --- |
+| `GET`/`PUT`/`DELETE /channels/slack/settings` | The organization's Slack app configuration. |
+| `POST /channels/slack/test` | Tests the connection. |
+| `GET /channels/slack/link`, `POST /channels/slack/link-code`, `DELETE /channels/slack/link` | Each person links or unlinks their Slack account. |
+
+## Microsoft 365 and Google Workspace
+
+Documents: SharePoint and OneDrive (Microsoft Graph) and Google Drive are read where they live, with each person's permissions. Nothing is copied into the company drive: the index keeps the name, the link, the text in passages and who can read each document at the source. Each search is answered for one person: their groups are fetched from the source, passages they cannot read are never ranked, and the best results are checked against the source again before being shown (a document unshared a minute ago is dropped). A scheduled run with no person only sees what is shared with the department's group or with the whole organization. A document with a sensitivity label stays out until an administrator allows that label.
+
+Calendars: Google Calendar and the Microsoft 365 calendar (Graph) serve people's meetings. E-mail: there is a Gmail connector for agents (reading, drafts and sending with approval); its verification with a real account is pending and described in the repository's Gmail runbook.
+
+## Microsoft Teams and Office add-ins
+
+`@Workforce` in Teams and add-ins for Word, Excel, PowerPoint and Outlook. Each person acts with their own permissions and the same rules, budgets, DLP and audit as on the web apply. Approvals arrive in Teams as a message and are decided from it; separation of duties applies the same (nobody approves their own). Nothing is sent by itself: Outlook drafts are sent by the person.
+
+It is registered once by whoever operates the platform (a multi-tenant Azure Bot for Teams and an Entra app with the `access_as_user` scope for the add-ins); each company only links its directory. The step-by-step procedure is in the repository's `docs/runbooks/microsoft-365.md` runbook.
+
+<Warning>
+
+Tested with simulated services; not verified against a real Microsoft 365 tenant.
+
+</Warning>
+
+## Gmail add-on
+
+A Google Workspace add-on that, from an open e-mail, creates the request and leaves a reply draft with the help of the department's agent. It has no send route or send permission: drafts are sent by the person. The add-on sends the person's Google identity token; the server verifies it (signature, audience, domain and verified e-mail) and links it to a member of the company. The e-mail text is treated as untrusted data.
+
+<Warning>
+
+The add-on's cards and its publication have not been tested against real Google.
+
+</Warning>
+
+## Public API, tokens and webhooks
+
+The company's systems call the public API (`/api/public/v1`) with an organization token and specific scopes: `requests:read`, `requests:write`, `reports:read`, `agents:read`, `usage:read` and `approvals:decide`. No scope reaches administration. Tokens and webhooks are managed by the platform administration function.
+
+Webhooks deliver organization events (`request.done`, `approval.requested`, `report.created`, `webhook.ping`) as HMAC-signed JSON, with an outbox with retries and exponential backoff, SSRF-safe delivery and a signing secret shown only once.
+
+Besides organization tokens, there are custom apps with a key (`aiwk_live_…` and test keys `aiwk_test_…`), OAuth 2.0 with PKCE, the OpenAPI 3.1 specification and the TypeScript and Python SDKs. All of it is in «Public API, SDKs and webhooks».
+
+| Method and path | Description |
+| --- | --- |
+| `GET`/`POST /governance/tokens` | List and create API tokens. |
+| `GET`/`POST /governance/webhooks` | List and create webhooks. |
+| `PUT /governance/webhooks/{id}/active`, `POST /governance/webhooks/{id}/test`, `GET /governance/webhooks/{id}/deliveries` | Activate or pause, test and view deliveries. |
+
+## Incoming events and company data
+
+- Triggers: a new file in a department folder, a signed webhook from a company system, an ERP connector event or a schedule. Each trigger belongs to one department and only starts that department's agents; what arrives is third-party content, so every action with side effects requires a person.
+- ERP profiles over MCP, database connectors (with an optional read replica) and the company's own MCP, besides the generic API source and data inboxes.
+- Company directory: SSO through OIDC, SCIM (users and the three role groups) and department and manager taken from the identity provider, with audited joiners, movers and leavers. See "Authentication and tenancy".
+
+## What does not exist yet
+
+<Warning>
+
+There is no WhatsApp connector (ruled out for now). The Teams, Office, Slack and Gmail channels, the public API and the SDKs were tested with simulated services, not with customers' real accounts. The Slack and Gmail channels are turned on per company.
+
+</Warning>
+
+## Related pages
+
+- [API Reference](/docs/office/api-reference/)
+- [Authentication and multi-tenancy](/docs/office/auth-and-tenancy/)
+- [Install the connector for an MCP server on your internal network](/docs/office/mcp-connector/)
+- [Public API, SDKs and webhooks](/docs/office/public-api/)
+- [Capabilities: kits, catalog and rules](/docs/office/capability-rules/)

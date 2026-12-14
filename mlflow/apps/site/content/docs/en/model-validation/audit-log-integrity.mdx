@@ -1,0 +1,28 @@
+---
+title: "Tamper-evident audit log"
+description: "How new audit entries are linked with SHA-256 so that an edited or removed entry can be found, and how to check the chain."
+status: complete
+updated: "2026-12-09"
+---
+
+The audit log records every change made through the API. From this version on, each new entry is also **linked to the previous one** with a SHA-256 hash, one chain per workspace (events without a workspace have their own chain). If someone edits an entry, or removes one from the middle, the chain breaks at that entry and the check tells you which one.
+
+<Warning title="What this does and does not prove">
+It makes tampering visible; it does not prevent it. Whoever controls the database can rewrite the whole chain. Keep a copy of a chain head outside the server: every evidence pack stores it in its signed manifest.
+</Warning>
+
+## Check the chain
+
+Workspace owners, admins and validators can call `GET /api/v1/workspaces/{id}/audit-chain/verify`. The answer has:
+
+- `status`: `ok`, `broken` or `empty`;
+- `first_bad`: the sequence number, entry id and reason (`hash_mismatch`, `link_mismatch` or `gap`) of the first problem;
+- `head`: the number and hash of the newest verified entry;
+- `unchained_rows`: older entries that were written before the chain existed.
+
+## Limits
+
+- **The chain starts at the upgrade.** Entries written before it are not chained and cannot be checked this way. There is no backfill.
+- **Retention may remove the oldest entries.** Verification then starts at the first entry that is left (`verified_from_seq`).
+- **Removing the newest entries cannot be seen from the chain alone.** Compare the head with the one stored in an older evidence pack: it records the sequence number and hash at the time the pack was made.
+- A user's id is stored in the hash as plain text, so deleting the user does not break the chain.

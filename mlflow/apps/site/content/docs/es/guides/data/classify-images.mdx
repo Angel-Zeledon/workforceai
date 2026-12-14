@@ -1,0 +1,182 @@
+---
+sourceHash: "95fb2d2820de"
+title: "Clasificar imágenes"
+description: "Sube fotos en una carpeta por clase, entrena un clasificador sin escribir código y llámalo por HTTP."
+status: complete
+updated: "2026-11-29"
+lessons: []
+---
+
+Dale a mymlflow un ZIP con fotos, una carpeta por clase, y entrena un clasificador por ti: fotos de gatos y perros, piezas defectuosas y buenas, fruta madura y verde. Lees los resultados como los de cualquier otro modelo, lo despliegas como un endpoint y le envías fotos por HTTP. No necesitas saber nada de redes neuronales. Todo se ejecuta en el procesador del servidor, sin tarjeta gráfica.
+
+Para subir, entrenar y desplegar necesitas el rol de editor o superior en el espacio de trabajo. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+
+## El camino de cinco minutos
+
+<Steps>
+
+### Sube las fotos
+
+En la página **Datos**, selecciona **Subir imágenes**. Elige un ZIP con una carpeta por clase (consulta [Estructura de carpetas](#estructura-de-carpetas)), o un ZIP junto con un CSV que indique la clase de cada archivo (consulta [Etiquetar con un CSV](#etiquetar-con-un-csv)), y ponle un nombre al conjunto. ¿Quieres probarlo primero? Usa el conjunto de ejemplo **Fabric patterns**. Se genera al momento a partir de tres patrones sintéticos y no contiene fotos reales, así que puedes ver todo el proceso en un minuto.
+
+### Revisa la vista previa
+
+Cuando termina la subida, el conjunto de imágenes se abre con una cuadrícula de fotos por clase y el número de fotos de cada una. Arriba aparecen los avisos: una clase con muy pocas fotos, clases de tamaño muy distinto, duplicados y archivos que no se pudieron leer. Si algo no cuadra, corrige el ZIP y vuelve a subirlo. Consulta [Avisos](#avisos).
+
+### Prepara las imágenes
+
+Selecciona **Preparar imágenes**. mymlflow convierte cada foto en una lista de números que describe lo que muestra, y una barra de progreso indica cuántas van. Este paso se hace una vez por conjunto de imágenes. Si se detiene porque llegó a su límite de tiempo, vuelve a lanzarlo: continúa donde se quedó.
+
+### Entrena el clasificador
+
+Selecciona **Entrenar clasificador**. mymlflow crea un proyecto y lanza una ejecución que compara varios algoritmos, igual que con una tabla de datos. Cuando la ejecución termina, llegas a la página de resultados de siempre. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+
+### Lee los resultados
+
+El ranking ordena los algoritmos por exactitud y por las demás métricas de clasificación. En una ejecución de imágenes, los resultados incluyen además una pestaña **Imágenes**. Muestra la **matriz de confusión**: una tabla donde cada fila es la clase real y cada columna es la clase que eligió el modelo, de modo que la diagonal contiene los aciertos. Para las celdas fuera de la diagonal muestra fotos de los errores, y lista los errores de los que el modelo estaba más seguro. Ahí es donde mejor se encuentran las fotos que están en la carpeta equivocada.
+
+### Despliégalo
+
+Selecciona **Desplegar el mejor modelo**, igual que con cualquier otro modelo. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/). La pestaña **Probar** del despliegue tiene un selector de archivos, y la tarjeta de uso del endpoint muestra fragmentos de código que envían una imagen.
+
+### Llama al endpoint
+
+Envía fotos a `POST /api/v1/deployments/<slug>/predict-image`:
+
+```bash
+curl -s https://labs.mymlflow.com/api/v1/deployments/fabric-classifier/predict-image \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -F "file=@sample.jpg"
+```
+
+Los formatos de la solicitud y de la respuesta están en [Clasificar imágenes por HTTP](/docs/api/image-classification/).
+
+</Steps>
+
+## Estructura de carpetas
+
+La entrada más sencilla es un ZIP donde cada carpeta es una clase y el nombre de la carpeta es el nombre de la clase:
+
+```text
+pets.zip
+├── cat/
+│   ├── img001.jpg
+│   ├── img002.jpg
+│   └── ...
+├── dog/
+│   ├── img001.jpg
+│   └── ...
+└── rabbit/
+    └── ...
+```
+
+Algunos detalles:
+
+- Si el ZIP tiene una sola carpeta que lo envuelve todo, se desenvuelve. `pets/cat/img001.jpg` y `cat/img001.jpg` dan el mismo resultado.
+- Se ignoran las carpetas `__MACOSX` de macOS, los archivos que empiezan por punto y `Thumbs.db`.
+- Las fotos en la raíz del ZIP, sin carpeta y sin CSV, no tienen clase, y la subida se rechaza.
+- Necesitas al menos dos clases.
+- El formato de cada archivo se decide por su contenido, no por su nombre. Solo se aceptan jpg, png y webp. Un archivo llamado `.jpg` que no es un JPEG de verdad se informa como ilegible.
+
+## Etiquetar con un CSV
+
+Si tus fotos no están ordenadas en carpetas, sube el ZIP junto con un CSV. El CSV es texto UTF-8 con una fila de encabezado y dos columnas:
+
+```csv
+file,label
+img001.jpg,cat
+img002.jpg,dog
+img003.jpg,rabbit
+```
+
+La columna del archivo se compara con la ruta de cada archivo del ZIP, o solo con su nombre. Los encabezados se reconocen con varios nombres:
+
+| Qué contiene la columna | Nombres de encabezado aceptados |
+|---|---|
+| El archivo | `file`, `filename`, `image`, `path` |
+| La clase | `label`, `class`, `target`, `category` |
+
+Las filas que no coinciden con ningún archivo, y las fotos que ninguna fila menciona, se informan como avisos. Cuando usas un CSV, las carpetas del ZIP no importan.
+
+## Límites
+
+Dependen de dónde se ejecute mymlflow:
+
+| Límite | Cuenta de evaluación alojada | Valor predeterminado autoalojado |
+|---|---|---|
+| Fotos por conjunto de imágenes | 5,000 | 20,000 |
+| Tamaño del ZIP | 200 MB | 200 MB |
+| Tiempo para preparar las imágenes | 15 min | 60 min |
+
+En un servidor autoalojado, el administrador puede cambiar los tres. Estos son iguales en todas partes:
+
+| Límite | Valor |
+|---|---|
+| Formatos | jpg, png y webp, comprobados por contenido |
+| Una foto | hasta 8 MB y 12 megapíxeles |
+| Clases | al menos 2, como máximo 200 |
+
+Lo que hace mymlflow con cada foto al subirla:
+
+- Elimina los metadatos (EXIF), como los datos de la cámara y la posición GPS, después de aplicar la rotación que registró la cámara.
+- Reduce a 1024 px las fotos cuyo lado largo es mayor que 1024 px.
+- Conserva una sola copia de los duplicados exactos y los informa.
+- Informa de los archivos que no puede leer en lugar de fallar toda la subida, salvo que no quede ninguno.
+
+El propio ZIP también se revisa por seguridad. Se rechazan los ZIP cifrados, las entradas que intentan salir de su carpeta, los enlaces y los archivos que se expanden mucho más de lo normal en fotos. Cada rechazo tiene su propio [código de error](/docs/api/image-classification/#errores).
+
+### Avisos
+
+Un aviso no detiene la subida. Te indica qué puede perjudicar el resultado:
+
+| Aviso | Qué hacer |
+|---|---|
+| Una clase tiene muy pocas fotos | Agrega fotos a esa clase. |
+| Las clases están muy desequilibradas | Agrega fotos a las clases pequeñas, o quita algunas de las grandes. |
+| Fotos duplicadas en una clase | Nada: se conserva una copia. |
+| La misma foto en dos clases | Se descarta la copia posterior. Decide cuál es la clase correcta. |
+| Archivos que no se pudieron leer | Revisa los archivos de la lista. |
+| Filas del CSV sin archivo, o fotos sin fila | Revisa los nombres del CSV. |
+
+## Consejos para buenos resultados
+
+- **Al menos unas 30 fotos por clase.** Con menos, el modelo tiene poco de qué aprender y el puntaje es inestable.
+- **Mantén las clases equilibradas.** Si una clase tiene diez veces más fotos que otra, un modelo puede parecer preciso adivinando siempre la grande. Mira la matriz de confusión, no solo la exactitud.
+- **Fotografía las cosas como se usarán.** Usa la misma distancia, luz y fondo que las fotos que enviarás después. Un modelo entrenado con fotos de estudio no es fiable con fotos movidas de un teléfono.
+- **Evita los casi duplicados entre clases**, como el mismo objeto fotografiado dos veces y archivado con dos nombres. El modelo no puede aprender una diferencia que no existe.
+- **Lee los errores.** A menudo algunos son fotos archivadas en la carpeta equivocada.
+
+## Qué ocurre por debajo
+
+No necesitas esto para usar la función, pero ayuda saber qué obtienes.
+
+1. Un modelo pequeño preentrenado mira cada foto y anota una lista de números que la describe. Las fotos parecidas obtienen listas parecidas. Esa lista se llama **embedding**. El modelo es DINOv2 small, publicado con licencia Apache-2.0, y se ejecuta en el servidor: tus fotos no se envían a otra empresa.
+2. El clasificador se entrena con esas listas, no con píxeles. mymlflow aplica su ranking habitual a una lista corta de algoritmos adecuados para este tipo de entrada: regresión logística, una máquina de vectores de soporte lineal, k vecinos más cercanos, una red neuronal pequeña y LightGBM. El mejor es el clasificador que despliegas.
+3. Cuando envías una foto al endpoint, el mismo modelo preentrenado la convierte en una lista, y el clasificador responde con una clase y una probabilidad para cada clase.
+
+| Palabra | Significado |
+|---|---|
+| **Embedding** | Una lista de números que describe una foto. Las fotos parecidas tienen listas parecidas. |
+| **Clase** | Una de las categorías que quieres distinguir, como `cat` o `dog`. En los datos es la etiqueta. |
+| **Desequilibrio** | Cuando algunas clases tienen muchas más fotos que otras. Puede hacer que un modelo débil parezca bueno. |
+| **Matriz de confusión** | Una tabla de clases reales frente a clases predichas. La diagonal contiene las respuestas correctas. |
+
+## Lo que todavía no puede hacer
+
+- **Solo procesador.** No hay tarjeta gráfica, así que un conjunto grande tarda en prepararse, y se aplica el límite de tiempo de la preparación.
+- **Sin ajuste fino.** El modelo preentrenado no se reentrena con tus fotos, solo el clasificador que va encima. Para muchas tareas cotidianas con fotos basta. Para imágenes muy especializadas, como microscopía, satélite o rayos X, puede que no.
+- **Solo clasificación.** Una clase por foto. No encuentra objetos, no dibuja recuadros ni recorta regiones.
+- **Sin descarga ONNX** para un clasificador de imágenes por ahora. La API responde con el código `onnx_images_not_supported`. Usa el endpoint, que recibe fotos.
+- **Fotos naturales.** El modelo preentrenado se hizo para fotografías de escenas y objetos cotidianos. Las capturas de pantalla, los gráficos, los escaneos de texto y otras imágenes sintéticas funcionan peor.
+
+## Privacidad
+
+Tus imágenes se quedan en tu espacio de trabajo, guardadas por tu instalación de mymlflow. Las miniaturas y las vistas a tamaño completo solo están disponibles para los miembros del espacio de trabajo con sesión iniciada: no existe una dirección pública para ellas. Elimina el conjunto de imágenes desde la página **Datos** para borrar sus fotos. Consulta [Agregar datos](/docs/guides/data/add-data/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Clasificar imágenes por HTTP" href="/docs/api/image-classification/">Sube, prepara, entrena y predice desde tu propio código.</Card>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Modos de acceso, claves de API y versiones de un endpoint.</Card>
+<Card title="Clasificación" href="/docs/tasks/classification/">Métricas y gráficas para elegir entre modelos.</Card>
+</CardGrid>

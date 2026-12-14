@@ -1,0 +1,118 @@
+{
+  "loading": "Loading...",
+  "card": {
+    "title": "Publish predictions as a table",
+    "intro": "Keep the predictions of this deployment as a table that analysts can query in the SQL editor, dashboards, reports and Ask your data, and optionally write them to your own database.",
+    "enable": "Publishing on",
+    "readOnly": "Your role can see this but not change it.",
+    "sources": "Which predictions",
+    "idColumn": "Id column",
+    "retention": "Retention (days)",
+    "extra": "Extra columns",
+    "extraAdd": "Add",
+    "extraRemove": "Remove {{name}}",
+    "extraHint": "Up to {{max}} input columns, copied with the prefix attr_ (attr_ followed by the column name).",
+    "save": "Save",
+    "publish": "Publish predictions",
+    "sync": "Sync now",
+    "saved": "Saved.",
+    "synced": "Synced and republished.",
+    "openSql": "Open in the SQL editor",
+    "openDataset": "Open the table as a dataset",
+    "openHealth": "Open the health table",
+    "makeDashboard": "Create the Model in production dashboard"
+  },
+  "sources": {
+    "batch": "Batch files",
+    "schedule": "Scheduled runs",
+    "online": "Online calls (sampled)"
+  },
+  "status": {
+    "table": "Published table",
+    "off": "(publishing is off)",
+    "rows": "Rows kept",
+    "today": "{{rows}} today",
+    "todayCap": "{{rows}} of {{cap}} today",
+    "lastSync": "Last sync {{when}}",
+    "never": "Not synced yet",
+    "retention": "kept {{days}} days",
+    "lastError": "The last update failed ({{code}})."
+  },
+  "dest": {
+    "title": "Write back to a database",
+    "intro": "Each new batch of rows is also written to a table in your own database. Nothing is ever dropped or altered.",
+    "none": "No destinations yet.",
+    "connection": "Connection",
+    "pick": "Choose a connection",
+    "table": "Table",
+    "modeLabel": "Write mode",
+    "mode": {
+      "append": "Append rows",
+      "merge": "Merge on keys"
+    },
+    "keys": "Key columns",
+    "create": "Create the table if it is missing",
+    "add": "Add destination",
+    "push": "Write now",
+    "remove": "Remove",
+    "lastOk": "Wrote {{rows}} rows, {{when}}",
+    "lastError": "The last write failed",
+    "writeAllowed": "Writing allowed on this connection",
+    "adminOnly": "Only a workspace administrator can change this.",
+    "allowedSchema": "Only in schema (optional)",
+    "noConnections": "This workspace has no Postgres, Redshift, MySQL, SQL Server, Snowflake or BigQuery connection to write to.",
+    "safe": "Nothing is dropped, truncated or altered: a missing table is created, a table that lacks a column is refused, and a merge only updates rows with the same keys.",
+    "capReached": "This workspace already has the most write-back destinations it can keep. Remove one to add another."
+  },
+  "problems": {
+    "sources": "Choose at least one kind of prediction to keep.",
+    "idColumn": "The id column name has characters that are not allowed.",
+    "extraMany": "Too many extra columns.",
+    "retention": "Retention must be a whole number of days from 1 to 3650.",
+    "retentionCap": "Retention can be at most {{max}} days here.",
+    "connection": "Choose a connection.",
+    "table": "Use a table name made of letters, digits and underscores (schema.table is allowed).",
+    "keys": "A merge needs at least one key column."
+  },
+  "health": {
+    "title": "Model health",
+    "days": "Period",
+    "lastDays": "Last {{days}} days",
+    "empty": "No traffic in this period yet.",
+    "published": "The same numbers are published as the model_health data source.",
+    "col": {
+      "date": "Date"
+    }
+  },
+  "measure": {
+    "volume": "Rows scored",
+    "requests": "Requests",
+    "errors": "Errors",
+    "error_rate": "Error rate",
+    "latency_p50": "Latency p50",
+    "latency_p95": "Latency p95",
+    "drift_score": "Drift",
+    "drift_status": "Drift status",
+    "cost": "Serving cost",
+    "outcomes": "Outcomes",
+    "outcome_positive_rate": "Positive outcome rate"
+  },
+  "hint": {
+    "label": "Publish the result as a table",
+    "on": "The result is published as the table {{table}}.",
+    "off": "The result is not published as a table.",
+    "link": "Change it in the prediction table card"
+  },
+  "kpi": {
+    "kind": "Deployment number",
+    "deployment": "Deployment",
+    "measure": "Number",
+    "days": "Days",
+    "pick": "Choose a deployment",
+    "problems": {
+      "deployment": "Choose a deployment.",
+      "measure": "Choose a number.",
+      "days": "Days must be a whole number from 1 to 365."
+    }
+  }
+}

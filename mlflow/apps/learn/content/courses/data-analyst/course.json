@@ -1,0 +1,156 @@
+{
+  "id": "data-analyst",
+  "product": "labs",
+  "level": "beginner",
+  "hours": 3,
+  "title": {
+    "en": "mymlflow for data analysts",
+    "es": "mymlflow para analistas de datos"
+  },
+  "summary": {
+    "en": "Do an analyst's job in mymlflow, task first: ask your data in plain words, read a profile, understand customers, define governed metrics, explain why a number moved, chart and share results, give clients a read-only view, predict from Google Sheets or Excel with =PREDECIR(), score files and schedule lists, and measure whether acting on a model pays off. Every lesson ends with a comparison for people who come from Excel, Power BI, Tableau, Metabase or Looker. An evaluation account has every feature, with clear volume limits.",
+    "es": "Haz el trabajo de un analista en mymlflow, empezando por la tarea: pregunta a tus datos con palabras sencillas, lee un perfil, entiende a tus clientes, define métricas gobernadas, explica por qué se movió un número, haz gráficos y comparte resultados, da a los clientes una vista de solo lectura, predice desde Google Sheets o Excel con =PREDECIR(), puntúa archivos y programa listas, y mide si actuar según un modelo compensa. Cada lección termina con una comparación para quien viene de Excel, Power BI, Tableau, Metabase o Looker. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Ask a dataset questions and check how each answer was computed",
+      "Read data quality and understand customers with segments and cohorts",
+      "Agree on governed metrics and explain why a number moved",
+      "Share charts and results safely, and give clients a read-only view",
+      "Predict from a spreadsheet cell and deliver scored lists on a schedule",
+      "Measure whether acting on a model pays off"
+    ],
+    "es": [
+      "Hacer preguntas a un conjunto de datos y comprobar cómo se calculó cada respuesta",
+      "Leer la calidad de los datos y entender a los clientes con segmentos y cohortes",
+      "Acordar métricas gobernadas y explicar por qué se movió un número",
+      "Compartir gráficos y resultados con seguridad y dar a los clientes una vista de solo lectura",
+      "Predecir desde una celda de hoja de cálculo y entregar listas puntuadas con un calendario",
+      "Medir si actuar según un modelo compensa"
+    ]
+  },
+  "modules": [
+    {
+      "id": "questions",
+      "title": {
+        "en": "Questions and answers",
+        "es": "Preguntas y respuestas"
+      },
+      "description": {
+        "en": "Start from a business question and ask your data in plain words or with the builder.",
+        "es": "Empieza por una pregunta de negocio y pregunta a tus datos con palabras sencillas o con el constructor."
+      },
+      "steps": [
+        "start-with-a-question",
+        "ask-your-data"
+      ]
+    },
+    {
+      "id": "know-your-data",
+      "title": {
+        "en": "Know your data",
+        "es": "Conoce tus datos"
+      },
+      "description": {
+        "en": "Read a data profile and turn orders into segments, best customers and cohorts.",
+        "es": "Lee un perfil de datos y convierte pedidos en segmentos, mejores clientes y cohortes."
+      },
+      "steps": [
+        "read-a-data-profile",
+        "my-customers"
+      ]
+    },
+    {
+      "id": "workbench",
+      "title": {
+        "en": "Workbench",
+        "es": "Espacio de trabajo"
+      },
+      "description": {
+        "en": "Query your data with the SQL editor, build pivots, cohorts and funnels, and assemble dashboards.",
+        "es": "Consulta tus datos con el editor SQL, crea tablas dinámicas, cohortes y embudos, y arma paneles de control."
+      },
+      "steps": [
+        "sql-editor-and-saved-queries",
+        "pivots-cohorts-and-funnels",
+        "dashboards-and-snapshots"
+      ]
+    },
+    {
+      "id": "governed-metrics",
+      "title": {
+        "en": "Governed metrics",
+        "es": "Métricas gobernadas"
+      },
+      "description": {
+        "en": "Define a metric once, then explain why a number moved.",
+        "es": "Define una métrica una vez y explica por qué se movió un número."
+      },
+      "steps": [
+        "governed-metrics",
+        "why-it-changed",
+        "semantic-models"
+      ]
+    },
+    {
+      "id": "share",
+      "title": {
+        "en": "Charts and sharing",
+        "es": "Gráficos y uso compartido"
+      },
+      "description": {
+        "en": "Chart an answer, share results with a link and give clients a read-only view.",
+        "es": "Haz un gráfico de una respuesta, comparte resultados con un enlace y da a los clientes una vista de solo lectura."
+      },
+      "steps": [
+        "charts-and-shared-results",
+        "client-portal",
+        "row-security"
+      ]
+    },
+    {
+      "id": "spreadsheets",
+      "title": {
+        "en": "Sheets and Excel",
+        "es": "Sheets y Excel"
+      },
+      "description": {
+        "en": "Score a range from a cell with =PREDECIR().",
+        "es": "Puntúa un rango desde una celda con =PREDECIR()."
+      },
+      "steps": [
+        "predict-in-sheets-and-excel"
+      ]
+    },
+    {
+      "id": "predictions-tables",
+      "title": {
+        "en": "Predictions as tables",
+        "es": "Predicciones como tablas"
+      },
+      "description": {
+        "en": "Score files, then schedule lists to an inbox, a sheet or a webhook.",
+        "es": "Puntúa archivos y programa listas hacia una bandeja, una hoja o un webhook."
+      },
+      "steps": [
+        "batch-predictions-as-tables",
+        "scheduled-lists-and-exports",
+        "scheduled-reports-and-alerts"
+      ]
+    },
+    {
+      "id": "impact",
+      "title": {
+        "en": "Business impact",
+        "es": "Impacto de negocio"
+      },
+      "description": {
+        "en": "Measure whether acting on a model pays off with a control group and real results.",
+        "es": "Mide si actuar según un modelo compensa con un grupo de control y resultados reales."
+      },
+      "steps": [
+        "measure-business-impact"
+      ]
+    }
+  ]
+}

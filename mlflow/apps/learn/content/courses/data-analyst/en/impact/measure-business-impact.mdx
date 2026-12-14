@@ -1,0 +1,49 @@
+---
+title: "Measure whether acting on a model pays off"
+description: "Save a decision cut-off, turn on the action rule, hold out a control group and send real results."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring"]
+docs: ["monitoring/real-results", "monitoring/drift-and-alerts"]
+checkpoint: "You should see an action rule on the deployment, a list with decision and control columns, and a Real results card comparing acted-on, not-acted-on and control groups."
+---
+
+In this step you will check whether the thing you did because of a model worked. It matters because a model is only useful if acting on it pays off, and that is the number a manager asks for.
+
+## The idea
+
+In a model's **Impact** tab you save a decision: the cut-off that pays off, given what acting costs and what a hit is worth. Turning on **Action rule (yes/no)** in the deployment **Overview** makes that one cut-off decide in every output (API, batch files, scheduled lists, sheets). A **control group** is a small share of the people the rule says yes to, picked at random and marked `control` = 1: do not act on them. Later, **real results** sent by id show what happened to each group. If both churn at the same rate, the action is not helping.
+
+<Screenshot src="/courses/data-analyst/measure-business-impact-en.webp" alt="Impact tab to estimate business value" />
+
+## Step by step
+
+<Steps>
+
+1. Open the model's **Impact** tab, set what acting costs and what a hit is worth, and save the decision (the cut-off that pays off).
+2. Open the deployment **Overview** and turn on **Action rule (yes/no)**. Batch files and scheduled lists now carry `decision` and `rank`; when the model changes, the cut-off is recalculated.
+3. In the batch panel or the schedule wizard, set a **Control group** with an **id column**. Retention models start at 10%. People marked `control` = 1 get no action.
+4. Act on the rest. Later, open the deployment **Monitor** tab, select **Send outcomes** and upload a CSV with `id`, `value` and optionally `observed_at`.
+5. Read the **Real results** card per list: ids scored, ids with a real result, how often the model was right (or the average error), and the rate of the positive class among those acted on, the rest and the control group.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Acting on everyone. Without a control group there is no way to tell whether contacting customers works.
+- Sending outcomes with different ids than the ones scored. Keep one id column through the whole flow.
+- Retraining on people you acted on. Their outcome changed because of your action; guarded retraining leaves them out.
+
+## If you come from…
+
+- **Excel.** You would compare two groups by hand in a pivot. Here the groups are made at scoring time and the comparison is a card that updates as outcomes arrive.
+- **Power BI.** A dashboard of outcomes shows what happened. A control group is what lets the same dashboard say whether your action made the difference.
+- **Looker.** Model scores and outcomes can be joined in a modelling layer; here the join is built in through the row id.
+- **Metabase.** Dashboards of conversion by group work if the groups were set up properly. The control group here is chosen at random and kept stable per id.

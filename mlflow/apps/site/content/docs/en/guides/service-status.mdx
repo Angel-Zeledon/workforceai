@@ -1,0 +1,15 @@
+---
+title: "Service status"
+description: "The public status page: what we check, how often, and how we report incidents."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+The public page at `/status` (no sign-in) shows whether the service is working and the last 90 days of each part:
+
+- **Web and API**, **Database**, **Predictions** (the storage the models are loaded from) and **Training queue** (no job waiting more than 15 minutes).
+
+Checks run every 5 minutes from our own servers. A day with failed checks shows below 100%, and the page offers an Atom feed (`/api/v1/public/status/feed.xml`) with one entry per affected day. After any disruption longer than 15 minutes we publish what happened and what we changed.
+
+For your own endpoints, use [monitoring and alerts](/docs/guides/deployments/deploy-and-test/). The JSON behind the page is `GET /api/v1/public/status`.

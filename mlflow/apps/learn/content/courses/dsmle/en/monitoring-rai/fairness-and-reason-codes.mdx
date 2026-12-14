@@ -1,0 +1,46 @@
+---
+title: "Fairness at the decision and reason codes"
+description: "Check who is approved at the cut-off, with confidence intervals, and give every adverse decision plain-language reasons."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["responsible-ml/fairness", "responsible-ml/model-documentation"]
+docs: ["model-validation/fairness-at-the-decision", "model-validation/reason-codes"]
+checkpoint: "You should see a Fairness at the decision table with approval rates and impact ratios per group, and a Reason codes card with a table, a preview and a stability check."
+---
+
+In this step you will look at a model the way a risk team does: at the cut-off that turns a score into approve or decline. It matters because a fair-looking score can still approve very different shares of different groups.
+
+## The idea
+
+A model does not decide anything; a **cut-off** does. Fairness at the decision measures, for each group, the **approval rate** with a confidence interval, the **adverse impact ratio** (a group's rate divided by the highest rate; four-fifths, 0.80, is a common screening level), the difference in rates and error-rate parity on rows with known outcomes. A **flag** needs the number to pass the limit **and** the interval to exclude equal treatment; with fewer rows or a wide interval the status is **Not conclusive**, so noise does not become a finding. Sex or age can be held for testing only, joined after scoring and never given to the model. **Reason codes** answer "why?" for every adverse decision: a table maps model inputs to a code and a reason in English and Spanish, protected-looking inputs are marked not allowed and never returned, and the reasons are those that pushed toward the adverse answer, ranked, from a fixed method. These are screening evidence, not a legal determination.
+
+<Screenshot src="/courses/dsmle/fairness-and-reason-codes-en.webp" alt="Fairness check on a model" />
+
+## Step by step
+
+<Steps>
+
+1. Open a yes/no model and its **Fairness** tab, then **Fairness at the decision**. Read which cut-off is in force and which answer counts as favourable.
+2. Read each group's approval rate and interval, the impact ratio and the status: flag, **Not conclusive**, ok or insufficient rows. Open the group sizes.
+3. To test a protected column the model never sees, upload it as a separate data source with an id column and choose its columns; or define your own groups.
+4. On the deployment, open **Overview** and the **Reason codes** card. Choose **The adverse answer is**, **Reasons per decision**, **Method** and **Compare with**.
+5. Select **Suggest a table**, then read and rewrite it; mark protected-looking inputs as not allowed. **Save**, preview a person, run **Check stability** and open the printable **Notice**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading an impact ratio from a group of a few rows.
+- Treating a suggested reason table as final. It is a draft from input names.
+- Using the screening limits as legal limits.
+
+## As a data scientist
+
+Pick the cut-off and the favourable answer first, then look at groups. Mitigations are advisory text only: nothing is changed automatically. Run the check on a schedule and let it alert you when a new flag appears.

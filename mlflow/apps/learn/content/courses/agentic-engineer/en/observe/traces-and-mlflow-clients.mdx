@@ -1,0 +1,45 @@
+---
+title: "Send traces from your app and keep MLflow-protocol clients working"
+description: "Point an OpenTelemetry exporter at the platform, search traces by session and cost, give feedback on answers, and log runs from an MLflow-protocol client."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-tracing", "api/mlflow-protocol"]
+checkpoint: "You should see a trace from your application with its spans by kind (llm, retrieval, tool), a session with two turns, a feedback score on one answer, and a run logged from an MLflow-protocol client."
+---
+
+In this step you will see what your application did on each request and connect your existing experiment tools to the same server. It matters because a wrong answer rarely tells you why: the trace shows the retrieved passages, the tool calls, the prompt version and the cost.
+
+## The idea
+
+Traces arrive over the standard OpenTelemetry protocol, over HTTP with JSON or protobuf bodies (gRPC is not accepted). A **trace** is one request; its **spans** are steps, each with a kind: `llm`, `retrieval`, `tool`, `chain`, `agent`, `embedding` or `other`. Spans form a tree with a timeline. A root span with the attribute `session.id` groups several requests into a conversation. You create a key with the **track** scope for the application; that key can only send data. The exporter address is the platform's OTLP path, and the workspace is given by a key bound to one workspace or the `X-Workspace-Id` header.
+
+The **MLflow-protocol** compatibility means that clients written for that protocol can log runs to the platform: set the tracking address to your server without a path, and use an API key as the token. An experiment name maps to a project and an experiment, so `churn/baseline` lands in project `churn`. Runs logged this way appear in the same projects as runs trained in the app.
+
+## Step by step
+
+<Steps>
+
+1. Create an API key with the **track** scope for the application, in the account's API keys.
+2. Set the OpenTelemetry exporter variables: the OTLP endpoint of your server, the protocol, the headers with the key and the workspace, and a service name such as `helpdesk-bot`.
+3. Make one request and open **Traces**. Read the root span, then the llm, retrieval and tool spans in order.
+4. Add the `session.id` attribute to the root span of each request in a conversation. Open the session to read its turns in order.
+5. Give feedback on an answer from the trace view. Feedback is kept with the trace for later review.
+6. For a run-logging client, set `MLFLOW_TRACKING_URI` to your server and `MLFLOW_TRACKING_TOKEN` to the key, then log a run and find it in the project.
+
+</Steps>
+
+## Common mistakes
+
+- Sending traces with a key that has only the read scope. Traces need the track scope.
+- Using gRPC for the exporter. Use HTTP.
+- Reusing a session id across unrelated conversations, which mixes their turns.
+
+## If you come from…
+
+- **LangSmith or Langfuse.** They collect traces through their own SDKs. Here any OpenTelemetry exporter works, and the same traces also feed evaluations and costs.
+- **Jaeger or Tempo.** Those store spans only. Here the spans are read as LLM steps, with tokens, cost, feedback and judges.
+- **MLflow itself.** A client written for MLflow logs to this server with the same token idea. Runs here sit in the projects of the workspace, next to the models trained in the app.

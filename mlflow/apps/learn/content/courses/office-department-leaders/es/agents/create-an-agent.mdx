@@ -1,0 +1,63 @@
+---
+sourceHash: "3311c2e308b6"
+title: "Crear un agente sin código e importar uno"
+description: "Describe el agente que necesitas, pruébalo con datos de práctica y envíalo a tu líder, o trae un GPT, un agente de Copilot Studio o un Gem."
+kind: app
+app:
+  product: office
+  path: "/crear-agente"
+minutes: 8
+theory: []
+docs: []
+checkpoint: "Deberías poder describir un agente con tus palabras, probarlo y enviarlo a aprobación, o importar uno existente."
+---
+
+Con «Crear un agente» no hace falta programar: describes qué debe hacer, lo pruebas sin riesgo y, si eres empleado, tu líder lo aprueba antes de que exista. También puedes traer lo que ya tienes en otra plataforma.
+
+<Screenshot src="/courses/office-department-leaders/create-an-agent-es.webp" alt="Asistente para crear un agente: primer paso «Qué hace» y panel para probarlo con datos de práctica." />
+
+## Crea un agente paso a paso
+
+<Steps>
+
+1. Abre «Crear un agente» y elige el departamento.
+2. En «Nuevo agente» recorre los pasos: «Qué hace», «Ejemplos de pedidos», «Carpetas», «Herramientas», «Autonomía», «Quién lo usa» y «Revisar y crear».
+3. En «Carpetas» y «Herramientas» solo aparece lo de tu departamento; lo que no marques, el agente no lo ve. Las herramientas indican si solo leen, preparan borradores o cambian datos.
+4. En «Autonomía» elige cuánta libertad tiene; no puede pasar del límite de tu departamento.
+5. Pulsa «Guardar borrador» cuando quieras seguir después.
+
+</Steps>
+
+<Note>
+Lo que cambia algo o sale de la empresa pide aprobación sin importar la autonomía que elijas.
+</Note>
+
+## Pruébalo con datos de práctica
+
+En «Probar con datos de práctica» escribes un pedido de ejemplo. Los datos son ficticios, no se envía nada y el agente no ejecuta herramientas: solo te dice cuáles habría usado. Cada borrador tiene un número limitado de pruebas.
+
+## Envíalo a tu líder o créalo
+
+- Si eres empleado, pulsa «Enviar a mi líder». El estado pasa a «Esperando a tu líder».
+- Tu líder pulsa «Aprobar y crear» o «Devolver» con un motivo, que verás en el borrador. Nadie aprueba su propia propuesta.
+- Si eres líder, puedes crear tu propio borrador con «Crear el agente».
+- El agente nace «Creado, en pruebas»: pasa a producción con las evaluaciones y las pruebas de seguridad que pida tu empresa.
+
+<Warning>
+Si el texto tiene frases dirigidas al modelo para saltarse reglas, la pantalla las señala y no te deja continuar hasta que lo reescribas.
+</Warning>
+
+## Trae un agente de otra plataforma
+
+<Steps>
+
+1. En «Crear un agente» abre la pestaña «Traer de otra plataforma».
+2. Elige el tipo de archivo (GPT personalizado, Copilot Studio, manifiesto de agente de Microsoft 365, Gems de Gemini o lista de prompts) o deja «Detectarlo solo».
+3. Sube el archivo y pulsa «Importar». Se crea un borrador por agente.
+4. Revisa «Lo que se trajo», los «Archivos para subir a una carpeta» y «Lo que no se pudo traer», y abre el borrador en el constructor.
+
+</Steps>
+
+<Note>
+Nada se activa al importar. Las acciones que pedían conectarse quedan como propuestas para el administrador, no como herramientas del agente. Los archivos de conocimiento no se descargan de la otra plataforma: los subes tú a la carpeta del departamento. El nivel de autonomía y las herramientas los eliges tú después.
+</Note>

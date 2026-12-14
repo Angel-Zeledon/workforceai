@@ -1,0 +1,51 @@
+---
+sourceHash: "586b61f48605"
+title: "Mejorar un modelo"
+description: "Ajusta el mejor algoritmo y comprueba si el nuevo candidato supera al punto de partida."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: true
+theory: ["tuning/search-strategies", "ensembles/blending-and-stacking"]
+docs: ["guides/runs/improve-a-model", "guides/runs/read-a-run"]
+checkpoint: "Deberías ver un nuevo candidato etiquetado como ajustado en el ranking, junto al original, con el Historial de ajuste y los Mejores hiperparámetros en su página."
+---
+
+En este paso ajustarás el mejor candidato de tu ejecución y compararás el resultado con tu punto de partida. Importa porque ajustar cuesta cómputo y puede sobreajustar la propia búsqueda, así que necesitas números que te digan si valió la pena.
+
+## La idea
+
+Una primera ejecución te dice qué algoritmos encajan con tus datos. Mejorar es dedicar más cómputo a los mejores. Ajustar busca mejores hiperparámetros (los parámetros de un algoritmo, como la profundidad de un árbol) y puntúa cada intento con validación cruzada. Cada acción entrena un candidato nuevo dentro de la misma ejecución y nunca reemplaza a los anteriores, así que siempre puedes comparar con el inicio.
+
+El riesgo es sobreajustar la búsqueda: cuantas más combinaciones pruebas, más probable es que una parezca buena por azar. El gráfico **Historial de ajuste** muestra el **Puntaje de validación cruzada** de cada prueba y **Mejor hasta ahora**; si la mejor puntuación apareció en las últimas pruebas, una búsqueda más larga aún podría ayudar.
+
+<Screenshot src="/courses/foundations/improve-a-model-es.webp" alt="Resultados con todos los modelos entrenados" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre tu ejecución terminada y selecciona **Ver detalles** en el mejor candidato.
+2. En la cabecera de la página abre **Mejorar** y selecciona **Ajustar**. En el diálogo, establece **Iteraciones de búsqueda** (por defecto 10) y deja **Métrica a optimizar** en la opción predeterminada del motor, o elige **Sensibilidad** si perder a un cliente que se va es costoso. Selecciona **Iniciar ajuste**.
+3. Observa la etapa en el registro de eventos (**Ajustando hiperparámetros** y luego **Ajuste completo**). Aparece en la ejecución un candidato nuevo etiquetado `ajustado`.
+4. Ábrelo y lee **Historial de ajuste**, **Mejores hiperparámetros** y **Ajustado a partir de**, que apunta al original.
+5. Ve a la pestaña **Ranking**, marca el candidato ajustado y el original, y selecciona **Comparar**. Lee la columna **Ganador** y la diferencia.
+6. Decide. Quédate con el modelo ajustado solo si supera al original más que un empate y su **Tiempo de entrenamiento** y **Tamaño del modelo** son aceptables.
+
+</Steps>
+
+<Note>
+Ajustar es un trabajo de entrenamiento. En la demo, vigila el límite de 10 ejecuciones y espera a que cada trabajo termine antes de iniciar el siguiente. Combinar y apilar llegan en el paso siguiente.
+</Note>
+
+## Errores comunes
+
+- Ajustar antes de elegir el algoritmo. Primero compara muchos algoritmos con valores por defecto y luego ajusta el primero o los dos primeros.
+- Creer una mejora pequeña. Si la puntuación apenas se mueve, **Comparar** dirá **empate**.
+- Esperar que el original cambie. Permanece en la ejecución; el modelo ajustado es una fila nueva.
+- Lanzar otro trabajo mientras hay uno en curso. El registro de eventos muestra la etapa actual; espera a que termine.
+
+## Como científico de datos
+
+Ajustar es la última ganancia, no la primera: mejores datos y preprocesamiento suelen mover más la puntuación que una búsqueda más amplia. Mantén el presupuesto de búsqueda modesto, fíate solo de puntuaciones con validación cruzada y conserva el original como referencia. mymlflow guarda ambos, así que la comparación no te cuesta nada.

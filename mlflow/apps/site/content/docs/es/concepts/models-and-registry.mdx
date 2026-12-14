@@ -1,0 +1,76 @@
+---
+sourceHash: "34dbfbc4af71"
+title: "Modelos y el registro"
+description: "Modelos registrados, versiones, estado de producción, aprobaciones y linaje."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/reproducibility"
+  - "responsible-ml/model-documentation"
+---
+
+Un candidato a modelo vive dentro de una ejecución. Un **modelo registrado** es lo que conservas: un modelo con nombre y versiones, en el registro del espacio de trabajo, al que apuntan los despliegues. El registro es donde decides qué versión es la que está en uso, quién tiene que aprobarla y cómo puede rastrearse hasta sus datos. Para las pantallas, consulta [Modelos y el registro](/docs/guides/models/registry/).
+
+## De candidato a modelo registrado
+
+Registras un modelo **promoviendo** un candidato a modelo:
+
+- En una ejecución, selecciona **Registrar el mejor modelo** para promover el mejor candidato, o abre cualquier candidato y selecciona **Promover**.
+- Dale un **Nombre**. Usar el nombre de un modelo existente agrega una nueva versión a ese modelo; un nombre nuevo crea un modelo registrado nuevo.
+- Agrega una descripción opcional.
+
+Promover guarda el pipeline ajustado del candidato, sus pasos y el modelo juntos, como un archivo que nunca cambia. Un modelo registrado recuerda el proyecto y la ejecución de los que procede, así que la página **Modelos** del proyecto lo lista y la página del modelo enlaza de vuelta. La fila de línea base de una ejecución es un modelo de referencia y no se puede promover.
+
+También puedes crear un modelo registrado vacío con **Nuevo modelo** en la página **Modelos**, y agregarle versiones más tarde.
+
+Una promoción puede **retirarse** desde el candidato, mientras ningún despliegue la use.
+
+## Versiones y estados
+
+Un modelo registrado tiene una o más **versiones**, numeradas v1, v2, v3. Una versión es inmutable: reentrenar nunca cambia una versión existente, sino que agrega una nueva. Cada versión tiene un estado:
+
+| Estado | Significado |
+|---|---|
+| **pruebas** | Registrada, todavía no en uso. Toda versión nueva empieza aquí. |
+| **producción** | La versión que debe servir. Un modelo tiene como máximo una versión de producción a la vez: pasar una versión a producción archiva la anterior. |
+| **archivada** | Retirada. Se conserva para el historial. |
+
+La página del modelo marca una versión como **actual**: la que el modelo señala por defecto. La página muestra la métrica principal de cada versión, cuándo se promovió y por quién, y si un despliegue está **Activo** en ella.
+
+Acciones sobre una versión:
+
+- **Desplegar** crea un endpoint nuevo que sirve esta versión. Consulta [Despliegues y monitorización](/docs/concepts/deployments-and-monitoring/).
+- **Solicitar promoción** pide que la versión pase a producción mediante una aprobación.
+- **Revertir a esta** vuelve a hacer actual una versión anterior. No reentrena nada.
+- **Archivar** retira una versión.
+- **Ver linaje** abre el grafo de linaje centrado en esta versión.
+
+## Aprobaciones
+
+Pasar una versión a producción es un cambio sensible, así que pasa por una **aprobación**:
+
+1. Un miembro que puede editar el espacio de trabajo selecciona **Solicitar promoción** en una versión. Esto abre una solicitud en **Aprobaciones**, con **0 de N firmas**. La firma del propio solicitante nunca se cuenta automáticamente.
+2. Un administrador del espacio de trabajo distinto del solicitante selecciona **Aprobar** (o **Rechazar**), con un comentario opcional. Al menos una firma contada debe venir de un administrador del espacio de trabajo.
+3. Cuando la solicitud tiene suficientes firmas, cualquiera que pueda escribir en el espacio de trabajo selecciona **Ejecutar promoción** (o **Ejecutar acción** en la bandeja). La versión pasa a ser la versión de producción.
+
+Una solicitud está **pendiente**, **aprobada**, **ejecutada**, **rechazada** o **cancelada**. De forma predeterminada se necesita una firma, y un espacio de trabajo puede exigir más. Un solicitante puede pedir más firmas que el mínimo del espacio de trabajo, pero nunca menos. En un espacio de trabajo que tiene un único administrador, ese administrador puede aprobar su propia solicitud, con un **Aprobar** explícito.
+
+Los administradores del espacio de trabajo también pueden pasar una versión a producción directamente, sin solicitud. La pestaña **Aprobaciones** de **Modelos** es la bandeja donde se listan las solicitudes por estado.
+
+## Linaje
+
+La pestaña **Linaje** de **Modelos** dibuja un grafo de cómo se relacionan las cosas: un conjunto de datos, las ejecuciones y candidatos entrenados con él, las versiones de modelo registrado promovidas a partir de ellos y los despliegues que los sirven. El linaje se registra automáticamente a medida que entrenas, promueves y despliegas. Selecciona un nodo para enfocar la parte del grafo que lo rodea, y usa la tabla debajo del grafo para ver cada conexión con su relación y su hora.
+
+El linaje responde preguntas que surgen en auditorías e incidentes: con qué datos se entrenó este modelo, y ¿qué endpoints se ven afectados si esos datos estaban mal?
+
+## Fichas de modelo
+
+Cada candidato tiene una **Ficha del modelo** que lo documenta: la tarea, el objetivo, los pasos del pipeline, el estimador con sus hiperparámetros, las métricas y las gráficas de diagnóstico. Puedes exportarla como documento para compartirla con revisores. Se genera a partir de lo registrado durante el entrenamiento, así que sigue siendo precisa cuando reentrenas. Las lecciones [Reproducibilidad](https://learning.mymlflow.com/mlops/reproducibility/) y [Documentación de modelos](https://learning.mymlflow.com/responsible-ml/model-documentation/) explican por qué esto importa.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Modelos y el registro" href="/docs/guides/models/registry/">Registra, aprueba, revierte y despliega, paso a paso.</Card>
+<Card title="Despliegues y monitorización" href="/docs/concepts/deployments-and-monitoring/">Sirve una versión como endpoint.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Quién puede aprobar y promover.</Card>
+</CardGrid>

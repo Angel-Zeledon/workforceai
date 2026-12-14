@@ -1,0 +1,132 @@
+---
+title: "Fairness at the decision"
+description: "Approval rates, the four-fifths rule and error-rate parity per group at the cut-off you actually use, with protected columns kept out of the model and a scheduled check."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "responsible-ml/fairness"
+---
+
+A credit or fraud model does not decide anything by itself: a **cut-off** turns its score into approve or decline. Your model risk team and your auditors care about who gets approved *at that cut-off*, not only about how accurate the model is. This page covers the checks that mymlflow adds on top of the general [Fairness tab](/docs/guides/runs/read-a-run/): the decision-level numbers, protected columns kept in a separate file, a scheduled check over time and a stable summary for validation reports.
+
+The checks help you produce the evidence your regulator or auditor asks for. They are screening evidence, not a legal determination, and mymlflow does not certify compliance with any specific regulator.
+
+## What is measured
+
+Open a yes/no model, go to its **Fairness** tab and scroll to **Fairness at the decision**.
+
+- **Cut-off in force.** The check uses, in this order: the cut-off you type, the rule of the deployment that serves this model, the threshold saved in the model's decision settings, or the model's own answer. The tab says which one was used.
+- **Favourable answer.** Which answer is good for the person. For an approval model it is `yes`. For a model that predicts default, approving means the model said `no`. Every rate counts this answer.
+- **Approval rate** of each group, with a 95% confidence interval.
+- **Adverse impact ratio** (impact ratio): the group's approval rate divided by the rate of the group with the highest rate. The common four-fifths screening rule asks for at least 0.80. You can choose another reference group through the API (`reference_group`).
+- **Difference in approval rates** with its interval (API output).
+- **Error-rate parity**, on rows whose real outcome is known (the model's test rows, or outcomes you sent for a deployment): among people who should be approved, how often each group is approved (and so wrongly denied), the equal opportunity difference against the best group, and how often people who should be denied are approved by mistake.
+
+### Small groups are not flagged on noise
+
+- A group under **30 rows** (`min_group_rows`, 10 to 1000) is listed but never compared. An error-rate cell needs **10** rows.
+- A **Flag** needs the number to be past the limit **and** the confidence interval to exclude equal treatment (an impact ratio below 0.80 whose upper bound is below 1.00, or a gap above 10 points whose lower bound is above 0).
+- When the number looks past the limit but the interval still contains equal treatment, the status is **Not conclusive**. Collect more rows before concluding anything.
+
+The limits (0.80, 10 points, 30 rows) are common screening defaults, not legal limits.
+
+## Protected columns that the model never sees
+
+You may be allowed to hold sex, age or region only for testing, not as model inputs. Upload them as a separate data source (an uploaded file) with an id column and choose:
+
+- the **data source** and its **id column**,
+- the **same id** in the scored data if it has a different name (API `join_column`),
+- the **columns** to take (up to 5).
+
+The file is joined to the scored rows by id after the model has answered. It is never added to the data the model trains or predicts on, so it cannot influence the model. A repeated id in the file, a missing column or a column that already exists in the scored data is refused with a clear message. If fewer than 80% of the rows match an id, the result carries a warning and says how many matched.
+
+Ages are grouped automatically in bands (under 18, 18-24, 25-34, 35-44, 45-54, 55-64, 65+) or in the cut points you give. Sex, nationality, region and any other category use their own values.
+
+### User-defined groups
+
+In the **Fairness** tab, **Define your own groups** builds groups from rules on columns, for example age under 26 and region North, with a **Preview group sizes** button that counts the test rows in each group before you run the check. The same definition goes in the API as `custom_groups`, for example young women:
+
+```json
+{"name": "young women", "groups": [
+  {"label": "young women", "all": [
+    {"column": "sex", "op": "eq", "value": "F"},
+    {"column": "age", "op": "lt", "value": 35}]}]}
+```
+
+Operators: `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `in`. The first group whose rules all hold wins; everyone else is `(other)`.
+
+## Fairness over time
+
+The **Fairness monitor** card (on the same tab, for the active deployment that serves the model) saves a daily schedule of kind `fairness_check`. Each run:
+
+1. takes the latest scored row of each id from the last 30 days (`window_days`) of batch files and scheduled lists, with the deployment's yes/no rule on,
+2. joins the protected columns by id from the separate file, and the real outcomes you sent ([Real results](/docs/monitoring/real-results/)) when there are any,
+3. computes the same numbers and stores the check,
+4. raises the `fairness.flag` [webhook](/docs/api/webhooks/) (and the email hook, when configured) when a flag appears that the previous check did not have. The same flag is not announced again until it clears.
+
+A run with fewer than `min_rows` decisions (default 100) is marked **skipped** with the reason and stores nothing. An admin can run the check now (`POST /deployments/{id}/fairness-check`). The history is `GET /deployments/{id}/fairness-checks`.
+
+## Advice, never automatic changes
+
+When there is a flag, the result lists advice: review the cut-off with your risk team, check whether the past decisions behind the training labels were unequal, keep a person reviewing cases near the cut-off, collect more rows. **Nothing is applied automatically**: mymlflow does not reweight, retrain or move a cut-off because of a fairness result.
+
+## API
+
+| Method and path | What it does |
+|---|---|
+| `GET /runs/{run}/trials/{trial}/fairness/decision` | Stored result, cut-off in force, candidate columns |
+| `POST /runs/{run}/trials/{trial}/fairness/decision` | Compute on the labelled test rows and store (editor) |
+| `POST /runs/{run}/trials/{trial}/fairness/groups-preview` | Count test rows in each user-defined group (nothing is stored) |
+| `GET /runs/{run}/trials/{trial}/fairness/summary` | The stable summary below |
+| `GET` / `PUT /deployments/{id}/fairness-monitor` | Settings of the scheduled check (PUT: admin) |
+| `POST /deployments/{id}/fairness-check` | Check recent decisions now (admin) |
+| `GET /deployments/{id}/fairness-checks` | History |
+
+Body of the POST: `columns`, `custom_groups`, `test_only` (`data_source_id`, `id_column`, `join_column`, `columns`), `favourable` (`yes` or `no`), `threshold`, `use_deployment_rule`, `positive_class`, `reference_group`, `min_group_rows`. The MCP tool `get_fairness_summary` reads the summary.
+
+## The fairness summary (for validation reports and evidence packs)
+
+`GET .../fairness/summary` returns one JSON document per model version (a registered model version points at a `trial_id`). It reads only what is stored and never recomputes. The schema is stable: new keys may be added, existing keys keep their type and meaning.
+
+```json
+{
+  "schema": "mymlflow.fairness.summary",
+  "schema_version": 1,
+  "generated_at": "2026-12-09T10:00:00+00:00",
+  "model": {"trial_id": "...", "run_id": "...", "task": "classification", "target": "default"},
+  "status": "flag",
+  "assessments": {
+    "group_parity": {"computed_at": "...", "positive_class": "yes", "rows_scored": 360,
+      "attributes": [{"column": "sex", "overall": "review", "is_model_input": false}]},
+    "decision_level": {"computed_at": "...", "status": "flag",
+      "cutoff": {"source": "deployment_rule", "threshold": 0.35},
+      "favourable": "yes", "positive_class": "yes", "rows_scored": 360,
+      "test_only": {"data_source_id": "...", "columns": ["sex"], "matched_rows": 360, "match_rate": 1.0},
+      "attributes": [{"column": "sex", "kind": "test_only", "status": "flag",
+        "reference_group": "F", "min_air": 0.67, "min_air_group": "M",
+        "max_approval_difference": 0.2, "equal_opportunity_difference": null,
+        "fpr_difference": null, "groups_compared": 2, "flags": []}]},
+    "monitoring": {"deployment_id": "...", "latest_check_at": "...", "status": "flag",
+      "checks_stored": 12, "history": [{"at": "...", "status": "flag", "n_flags": 1}]}
+  },
+  "flags": [{"assessment": "decision_level", "attribute": "sex", "group": "M",
+    "measure": "adverse_impact_ratio", "value": 0.67, "ci_low": 0.5, "ci_high": 0.89, "status": "flag"}],
+  "advisory": ["review_cutoff", "check_labels", "human_review"],
+  "limitations": ["screening_not_legal_determination", "holdout_or_recent_decisions_only",
+    "protected_attributes_supplied_by_customer"]
+}
+```
+
+- `status`: the worst of the assessments present: `flag`, `inconclusive`, `ok`, `insufficient`, or `not_assessed` when nothing was run.
+- An assessment that was never run is `null`.
+- `measure` is `adverse_impact_ratio`, `equal_opportunity_difference` or `fpr_difference`.
+- `advisory` holds advice kinds only (text in your report), never an action.
+
+## Limits
+
+Fairness numbers can point at a problem; they cannot prove a model is fair. A small or noisy group gives no conclusion, a proxy column can carry a protected attribute into the model, and past decisions can make labels unequal. Keep a person responsible for the decision, as the EU AI Act expects for credit scoring.
+
+## In the app: summary and history
+
+- The model's Fairness tab ends with **Summary for reports**: the stored result in the format above (`GET /runs/{run}/trials/{trial}/fairness/summary`), with the status per attribute, the monitoring history and the limits. **Download JSON** saves it as a file.
+- Under the scheduled check, **Past checks** lists every check of the deployment, newest first, with its status and number of flags (`GET /deployments/{id}/fairness-checks`). **Load more** shows older ones.

@@ -1,0 +1,29 @@
+---
+title: "Estadística"
+description: "Pruebas de hipótesis, regresión y GLM, modelos mixtos, análisis de potencia y estimaciones bayesianas sobre tus datos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Las herramientas de estadística reciben una tabla (pégala, o elige un conjunto de datos y sus columnas) y ejecutan una prueba o un modelo, devolviendo tablas, gráficos y las cifras clave.
+
+## Tools
+
+- **Describir y comprobar**: estadísticos resumen por columna; normalidad (Shapiro-Wilk, D'Agostino, Anderson-Darling).
+- **Comparar grupos**: pruebas t (una muestra, dos muestras Welch o agrupada, pareada) con intervalo de confianza y d de Cohen; ANOVA de uno y dos factores con Tukey; Mann-Whitney, Wilcoxon y Kruskal-Wallis; chi-cuadrado y Fisher exacto.
+- **Relacionar variables**: matrices de correlación de Pearson, Spearman y Kendall; regresión OLS y ponderada; modelos lineales generalizados (logit, Poisson, gamma); modelos mixtos con intercepto y pendiente aleatorios.
+- **Planificar y corregir**: corrección por pruebas múltiples (Bonferroni, Holm, Benjamini-Hochberg); potencia y tamaño de muestra para pruebas t, proporciones y ANOVA, despejando lo que dejes vacío entre n, efecto y potencia; intervalos de confianza bootstrap.
+- **Bayesiano**: proporciones beta-binomial, comparación A/B con la probabilidad de que B supere a A, media normal con varianza desconocida y regresión lineal bayesiana conjugada con banda predictiva.
+
+## Conviene saber
+
+Elige el nivel de significancia antes de mirar el resultado. Un valor p pequeño dice que los datos son poco probables bajo la hipótesis nula, no que el efecto sea grande: lee el tamaño del efecto y el intervalo a su lado. Con pocas observaciones, prefiere las versiones no paramétricas o el bootstrap.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("stats.ttest", ...)`.

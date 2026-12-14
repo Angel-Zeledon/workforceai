@@ -1,0 +1,50 @@
+---
+sourceHash: "5f856015f9b0"
+title: "Inicio guiado para tu rol"
+description: "Una lista corta de primeros pasos para ingeniería de datos, ciencia de datos, análisis, ingeniería de ML e ingeniería de agentes: pasos que se marcan con tus datos reales, un paquete de ejemplo, recorridos por las páginas y las lecciones correspondientes."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La primera vez que abres un espacio de trabajo, mymlflow te pregunta a qué te dedicas sobre todo. Tu respuesta ordena el menú y elige tu **Inicio**. En ese Inicio, la tarjeta **Empieza** lista los primeros pasos de tu rol. No se oculta nada y puedes cambiar tu rol cuando quieras en tu cuenta.
+
+## Los pasos
+
+Un paso se marca solo cuando el espacio de trabajo tiene lo que pide, lo haya creado quien sea. No hay marcas manuales, así que la lista nunca se separa de lo que de verdad existe.
+
+| Rol | Pasos |
+|---|---|
+| Ingeniería de datos | Conecta una fuente de datos, añade comprobaciones, crea una transformación, crea un flujo de trabajo, prográmalo, publica variables |
+| Ciencia de datos | Añade un conjunto de datos, crea un pipeline, entrena modelos, lee la clasificación, registra un modelo |
+| Análisis de datos | Añade los datos que analizas, haz una pregunta, resume con un pivote o una consulta, crea un panel, compártelo |
+| Ingeniería de ML | Consigue un modelo entrenado, regístralo, despliégalo, vigílalo, automatiza la puntuación o el reentrenamiento |
+| Ingeniería de agentes | Crea un endpoint de modelo, escribe un prompt, añade conocimiento, crea un agente, evalúa las respuestas, mira una traza |
+
+Cada paso muestra una pista corta, un **(?)** que explica el concepto, un enlace **Aprende cómo** a la lección del sitio de aprendizaje (se abre en una pestaña nueva, en tu idioma) y **No es para mí**. Un paso omitido cuenta como cubierto pero nunca aparece como hecho; si lo haces más tarde, se marca como hecho. **Ocultar esta tarjeta** la quita y **Mostrar el inicio guiado** la devuelve. Cuando todos los pasos están hechos u omitidos, la tarjeta pasa a ser un enlace al itinerario completo de tu rol.
+
+Los miembros que solo pueden leer el espacio de trabajo no ven la tarjeta.
+
+## El paquete de ejemplo
+
+**Cargar el ejemplo** añade unos pocos elementos pequeños con nombres fijos para que pruebes el producto antes de usar tus datos:
+
+| Rol | Qué añade |
+|---|---|
+| Ingeniería de datos | Una fuente de datos de ejemplo y un conjunto de comprobaciones iniciales sobre ella |
+| Ciencia de datos | Un proyecto de ejemplo con sus datos y un pipeline base, listo para entrenar |
+| Análisis de datos | Una fuente de datos de ejemplo y un pivote guardado que puedes abrir, cambiar y ejecutar |
+| Ingeniería de ML | Un segundo proyecto de ejemplo con sus datos y un pipeline base, listo para entrenar y desplegar |
+| Ingeniería de agentes | Un prompt de ejemplo con una variable, listo para abrir en la página de prompts |
+
+Cargar un paquete solo añade. Si un elemento ya existe se reutiliza, así que cargarlo dos veces nunca duplica nada, y no cambia nada de lo que tienes. Si no se puede crear un elemento (por ejemplo, porque llegaste a un límite de la evaluación o porque tu propia fuente de datos ya usa ese nombre), la tarjeta dice cuál y por qué, y los demás siguen adelante. Necesitas un rol que pueda escribir en el espacio de trabajo.
+
+## Recorridos y qué hacer ahora
+
+Las páginas clave (datos, pipelines, flujos, paneles, modelos, variables, despliegues, prompts, agentes y conocimiento) ofrecen un **recorrido** de un minuto la primera vez que las abres. Son unas pocas tarjetas en la esquina de la página; no se oscurece nada y no se cambia nada mientras lo haces. Termínalo o elige **Ahora no** y no se vuelve a ofrecer.
+
+Cuando una lista está vacía, el estado vacío termina ahora con **Qué hacer ahora**: el siguiente paso de tu rol, un enlace al lugar donde se hace, un enlace **Aprende cómo** y, si todavía no cargaste uno, el paquete de ejemplo.
+
+## Para administradores
+
+El estado que hay detrás (pasos omitidos, recorridos vistos, tarjeta oculta, último paquete de ejemplo) se guarda por persona, espacio de trabajo y rol. El progreso en sí nunca se guarda: se cuenta a partir de los datos del espacio de trabajo cada vez. La API está bajo la etiqueta `onboarding`: `GET` y `PATCH /workspaces/{workspace}/onboarding/{rol}` están abiertos a todos los miembros, y `POST .../sample-pack` necesita un rol que pueda añadir datos.

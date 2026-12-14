@@ -1,0 +1,44 @@
+---
+title: "Run an optimization study"
+description: "Define a search space, choose a search method and early stopping, read what matters and train the best settings."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: ["tuning/hyperparameters", "tuning/search-strategies", "tuning/validation-overfitting"]
+docs: ["modeling/hyperparameters", "guides/runs/improve-a-model"]
+checkpoint: "You should see a finished study with a Best result, a chart of What matters most, a Trials table and a trained model after Train best settings."
+---
+
+In this step you will search for better settings of a model with a study, and read the result without fooling yourself. It matters because tuning is where a lot of compute goes and where overfitting hides.
+
+## The idea
+
+An **optimization study** is a list of **trials**. Each trial is one set of settings scored with cross-validation. A **search method** chooses the next trial: random, grid, Bayesian (it learns from the earlier scores) or CMA-ES. **Early stopping** (a pruner) ends a weak trial before it finishes, so the budget goes to promising ones. You can set a **goal** (a metric and a direction) and **limits** (for example prediction time or model size), and with several goals you get a **Pareto front**: the trade-offs that nothing else beats on every goal. After the search, **importance** says which settings moved the result. The risk is overfitting the search itself: try enough combinations and one looks good by chance, so judge the best trial by a fresh holdout, not by the number the search maximised.
+
+## Step by step
+
+<Steps>
+
+1. Open **Optimization** and select **New study**. In **New optimization study**, give it a **Name** and pick the model.
+2. Under **Settings to search**, add each setting with a **Type** (**Decimal**, **Whole number**, **Choice**, **Yes / no**), its range (**From**, **To**, **Log scale**) and, if it only applies sometimes, **Only when**.
+3. Choose **Search method**, **Early stopping**, the **Goal** with its direction, an optional **Limit**, **Number of trials**, **Trials at once**, **Time limit (minutes)** and **Validation folds**. Select **Start study**.
+4. While it runs, watch **Progress** and **Learning curves**. When it ends, read **Best result**, **Best settings** and **What matters most**. Open **Settings against result** and, with several goals, **Best trade-offs**.
+5. Select **Train best settings** and open the trained model, or **Run more** to add trials. **Use your own code** shows how a script reports its own trials.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Searching a huge space with few trials. Narrow the ranges using what the first trials show.
+- Trusting the best trial score as the expected performance. It is the maximum of many tries.
+- Ignoring a limit such as prediction time until the model is deployed.
+
+## As a data scientist
+
+Put the limits that matter for serving (latency, size) in the study, so the best trial is one you can deploy. The evaluation account limits trials per study, trials at once and active studies; a licensed install has its own ceilings.

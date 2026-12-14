@@ -1,0 +1,74 @@
+---
+title: "Google Cloud sources"
+description: "Connect BigQuery, Cloud SQL, Spanner, Firestore, Bigtable, Google Sheets and Cloud Storage with a service account, and fix the common test errors."
+status: complete
+updated: "2026-12-13"
+---
+
+All Google Cloud sources are read-only.
+
+## Signing in
+
+Most Google sources sign in with a **service account**. Create a key for it in the Google Cloud console and store the **whole JSON key file** as the connection's secret. The key's `token_uri` must be Google's (`https://oauth2.googleapis.com/token`); a key that points elsewhere is refused.
+
+With no secret, the server's own Google identity (Application Default Credentials) is used **only if the operator allowed it** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`). If you leave the **Project ID** empty, the key's project is used.
+
+Give the service account the smallest role that reads the data, for example BigQuery Data Viewer plus Job User, Spanner Database Reader, Cloud Datastore Viewer, Bigtable Reader or Storage Object Viewer.
+
+## BigQuery
+
+Project, dataset and the service-account key. Browse datasets and tables, describe them, run a read-only `SELECT`. BigQuery cannot be forced into a read-only session, so use a read-only service account. See also [Connect Snowflake and BigQuery](/docs/guides/data/connect-snowflake-bigquery/).
+
+## Cloud SQL for PostgreSQL, MySQL and SQL Server
+
+Two **modes**:
+
+- **ip** (default): connect to the instance by IP address or host name, like any database. For a private IP the operator must allow private addresses. Fill in host, port, database, user and the password secret.
+- **connector**: connect by **instance connection name** (`project:region:instance`) through the Cloud SQL connector, with **IP type** `public`, `private` or `psc`. PostgreSQL and MySQL also accept **IAM database authentication**.
+
+<Warning title="Connector mode is not verified">
+Connector mode needs the `cloudsql` extra and is **partial**: it has not been verified against the real service. IP mode uses the same code as the PostgreSQL, MySQL and SQL Server connectors and is the safer choice.
+</Warning>
+
+## Cloud Spanner
+
+Instance ID, database ID and, optionally, the project. Reads use GoogleSQL in read-only snapshots, so a `SELECT` cannot change data.
+
+## Firestore
+
+Project and, optionally, a named database (default is `(default)`). A **collection** becomes a table; the **schema is inferred from a sample of documents**. The optional **Filter** is a JSON list of conditions:
+
+```json
+[{"field": "status", "op": "==", "value": "open"}]
+```
+
+## Cloud Bigtable
+
+Project and instance. A **table** becomes a table and each column family and qualifier a column (`family:qualifier`), holding the **latest cell**. Narrow the read with **row prefix**, **start key** and **end key**, and choose **column families**. Read only, and **no incremental key**.
+
+## Google Sheets
+
+Paste the spreadsheet link. Use the **Share** button in Google Sheets to share the spreadsheet with the **e-mail address of the service account** (the `client_email` inside the key file); viewer is enough. Each tab is a table. Options: **Cell range** (for example `A1:F500`), **Header row**, and **Value render** (`formatted` as shown, or `unformatted` raw values). Needs the `sheets` extra.
+
+## Cloud Storage (GCS)
+
+Files and folders in a bucket. See [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Test connection errors
+
+| Code | Typical cause here | What to do |
+|---|---|---|
+| `iam_auth_failed` | The key is invalid, revoked or for another project | Create a new key and update the secret. |
+| `api_not_enabled` | The service's API is off for the project (for example Sheets, BigQuery or Firestore) | Enable the API in the Google Cloud console and test again. |
+| `sheet_not_shared` | The spreadsheet is not shared with the service account | Share it (viewer) with the `client_email` of the key. |
+| `permission_denied` | The service account lacks a role on the resource | Add the role. |
+| `quota_exceeded` | A quota or rate limit was reached | Wait a moment and try again. |
+| `collection_not_found` | The table, collection or sheet does not exist, or the account cannot see it | Check the name and the project. |
+| `host_unreachable` | A network error reaching Google | Check the server's outbound access. |
+| `ambient_credentials_disabled` | No secret and the server identity is not allowed | Link a key, or ask the operator. |
+
+See [Using connections](/docs/guides/data/connectors/using-connections/#test-connection-and-error-codes) for every code.
+
+<Note title="What is verified">
+The Google connectors are built against the vendors' documented interfaces and tested with simulated clients. They have not been run against a live Google Cloud project, and Cloud SQL connector mode is explicitly unverified.
+</Note>

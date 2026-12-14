@@ -1,0 +1,130 @@
+---
+sourceHash: "2d6cd58f6c55"
+title: "Deriva de datos y deriva de concepto"
+description: "Cuando el mundo cambia, los modelos se degradan; mide el cambio en las entradas con el índice de estabilidad poblacional (PSI)."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Distinguir la deriva de datos de la deriva de concepto"
+  - "Calcular e interpretar el índice de estabilidad poblacional (PSI)"
+  - "Elegir una referencia y una ventana, y suficientes filas para evitar falsas alarmas"
+prerequisites:
+  - "mlops/monitoring"
+docs:
+  - "monitoring/drift-and-alerts"
+tryIt:
+  section: deployments
+  label: "Lee un informe de deriva"
+  steps:
+    - "Abre Despliegues, haz clic en un endpoint que haya recibido predicciones y abre la pestaña Monitorizar."
+    - "En Umbrales de deriva, anota el umbral de PSI y el número de predicciones usadas para la ventana de referencia y para la ventana actual."
+    - "Elige Revisar ahora y lee las listas Informes de deriva y Alertas de deriva."
+    - "Abre un informe y lee el Resumen de deriva por variable: ¿qué variables se movieron más?"
+quiz:
+  - q: "Los clientes empiezan a pagar en una moneda nueva, así que la columna 'importe' tiene números mucho más grandes que en el entrenamiento. La relación entre importe y fraude no cambió. ¿Qué es esto?"
+    options:
+      - "Deriva de concepto"
+      - "Sobreajuste"
+      - "Deriva de datos (un cambio en las entradas)"
+      - "Un error en el PSI"
+    answer: 2
+    explain: "Cambió la distribución de una entrada. La regla que conecta las entradas con el objetivo no cambió. Eso es deriva de datos. La deriva de concepto ocurre cuando cambia la propia regla."
+  - q: "¿Qué situación produce un PSI exactamente igual a 0?"
+    options:
+      - "Los datos actuales tienen el mismo promedio que la referencia, pero una dispersión distinta"
+      - "La proporción de cada bucket actual es igual a la de la referencia en todos los buckets"
+      - "Los datos actuales tienen el mismo mínimo y máximo que la referencia"
+      - "La ventana actual tiene el mismo número de filas que la referencia"
+    answer: 1
+    explain: "El PSI suma un término por bucket, y cada término es cero solo cuando la proporción de ese bucket no cambió. Coincidir en promedios o en número de filas no garantiza que coincidan las proporciones de los buckets."
+  - q: "¿Por qué mymlflow necesita cientos de valores por lado antes de puntuar una variable?"
+    options:
+      - "Porque las muestras pequeñas no se pueden guardar"
+      - "Porque el PSI solo está definido por encima de 500 filas"
+      - "Porque con pocos valores, el ruido aleatorio por sí solo puede subir el PSI por encima del umbral y generar falsas alertas"
+      - "Para que las revisiones sean más lentas"
+    answer: 2
+    explain: "El PSI es ruidoso con muestras pequeñas: con unos 200 valores por lado, una variable sin cambio real supera 0.2 alrededor del 2% de las veces, así que un modelo con muchas variables alerta con frecuencia. Ventanas más grandes hacen que un PSI alto sea una señal real."
+---
+
+## Intuición
+
+Un meteorólogo entrenado con décadas de datos se enfrenta de pronto a un clima que cambia. Su método no está mal, pero el mundo ya no se parece a los ejemplos con los que aprendió.
+
+Los modelos están en la misma situación. Aprenden de una fotografía y luego trabajan en un mundo que sigue moviéndose. Distinguimos dos tipos de cambio.
+
+- **Deriva de datos** (también llamada cambio de covariables): cambian las **entradas**. Los clientes son más jóvenes, los precios son más altos, un sensor se recalibra. La relación entre entradas y resultado puede seguir valiendo, pero el modelo ahora trabaja en regiones del espacio de entradas donde vio pocos ejemplos.
+- **Deriva de concepto**: cambia la **relación** entre las entradas y el objetivo. El mismo perfil de cliente solía significar "se quedará" y ahora significa "se irá", porque un competidor lanzó un plan más barato. Las entradas pueden verse idénticas.
+
+La deriva de datos se puede medir de inmediato, porque solo necesita las entradas que recibe el endpoint. La deriva de concepto solo se puede confirmar con resultados reales, que llegan tarde. Por eso las revisiones de deriva de las entradas son la alerta temprana estándar.
+
+## Visualízalo
+
+<Figure caption="Una variable dividida en diez buckets que contenían cada uno el 10% de las filas de referencia. La ventana actual tiene menos valores bajos y más valores altos. Cuanto más discrepan las barras grises y azules, mayor es el PSI.">
+<PsiShift />
+</Figure>
+
+## La matemática
+
+El **índice de estabilidad poblacional** compara dos distribuciones de la misma variable, divididas en <M tex="B" /> buckets. Sea <M tex="r_i" /> la proporción de filas de referencia en el bucket <M tex="i" /> y <M tex="c_i" /> la proporción de filas actuales. Entonces
+
+<MathBlock tex="\mathrm{PSI} = \sum_{i=1}^{B} (c_i - r_i)\,\ln\!\left(\frac{c_i}{r_i}\right)" />
+
+Cada término es cero o positivo: cuando <M tex="c_i > r_i" /> ambos factores son positivos, y cuando <M tex="c_i < r_i" /> ambos son negativos. Así que el PSI es 0 solo cuando todas las proporciones coinciden, y crece a medida que se separan.
+
+**Buckets.** Para una variable numérica, los bordes de los buckets son los cuantiles de los datos de referencia, de modo que cada uno de los <M tex="B = 10" /> buckets contiene el 10% de la referencia. Para una variable categórica, cada nivel frecuente tiene su propio bucket.
+
+Una guía de lectura habitual: por debajo de 0.1 es estable, de 0.1 a 0.2 es un cambio moderado, y por encima de 0.2 es un cambio significativo. Tómalas como convenciones, no como leyes.
+
+**Categorías.** Para una variable categórica, mymlflow también reporta la **V de Cramér**, un número entre 0 y 1 que mide qué tan fuertemente se asocian las frecuencias de las categorías en dos ventanas: 0 significa la misma mezcla, y valores cercanos a 1 significan mezclas muy distintas.
+
+**Ruido y tamaño de muestra.** Si nada cambió, el PSI tampoco es exactamente 0, porque las muestras son aleatorias. Con <M tex="n_{\mathrm{ref}}" /> y <M tex="n_{\mathrm{cur}}" /> filas, el PSI de datos sin cambios es aproximadamente
+
+<MathBlock tex="\left(\frac{1}{n_{\mathrm{ref}}} + \frac{1}{n_{\mathrm{cur}}}\right)\chi^2_{B-1}" />
+
+donde <M tex="\chi^2_{B-1}" /> es un número aleatorio chi-cuadrado con <M tex="B-1" /> grados de libertad. Su valor típico es alrededor de 9 para 10 buckets. Con 200 filas por lado el factor es 0.01, así que un PSI típico sin cambios ronda 0.09, y una variable sin cambio real supera 0.2 alrededor del 2% de las veces. Con 30 variables, eso equivale casi a una moneda al aire: que al menos una dispare la alerta. Con 500 filas por lado el factor es 0.004 y un valor típico ronda 0.04. Más filas significan una señal más limpia.
+
+## Ejemplo resuelto
+
+La ventana de referencia tenía 10 buckets iguales, de 10% cada uno. En la ventana actual, las proporciones son
+
+| Bucket | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Referencia <M tex="r_i" /> | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 | 0.10 |
+| Actual <M tex="c_i" /> | 0.04 | 0.06 | 0.07 | 0.08 | 0.09 | 0.11 | 0.12 | 0.13 | 0.14 | 0.16 |
+
+Las proporciones actuales suman 1.00. El término de cada bucket es <M tex="(c_i - r_i)\ln(c_i / r_i)" />:
+
+- Bucket 1: (0.04 - 0.10) x ln(0.4) = (-0.06)(-0.9163) = 0.0550
+- Bucket 2: (-0.04) x ln(0.6) = (-0.04)(-0.5108) = 0.0204
+- Bucket 3: (-0.03) x ln(0.7) = 0.0107
+- Bucket 4: (-0.02) x ln(0.8) = 0.0045
+- Bucket 5: (-0.01) x ln(0.9) = 0.0011
+- Bucket 6: (0.01) x ln(1.1) = 0.0010
+- Bucket 7: (0.02) x ln(1.2) = 0.0036
+- Bucket 8: (0.03) x ln(1.3) = 0.0079
+- Bucket 9: (0.04) x ln(1.4) = 0.0135
+- Bucket 10: (0.06) x ln(1.6) = 0.0282
+
+La suma es **PSI = 0.146**, un cambio moderado. Las mayores contribuciones vienen de los extremos: el bucket más bajo perdió más de la mitad de su proporción, y el más alto ganó un 60%. Con el umbral predeterminado de 0.2, esta variable todavía no generaría una alerta, pero vale la pena vigilarla. Si se mantiene en 0.146 durante semanas, es una nueva normalidad estable. Si crece, es una tendencia.
+
+Una revisión variable por variable importa. Un modelo con 30 variables puede verse tranquilo en promedio mientras dos variables clave se desvían con fuerza, por eso mymlflow permite definir el umbral por variable.
+
+## Cómo lo hace mymlflow
+
+- **Referencia.** Las primeras predicciones registradas después de que el modelo actual entró en producción (500 por defecto). La referencia no se desliza, así que un cambio largo y lento sigue apareciendo como deriva en lugar de convertirse en la nueva normalidad. Mientras haya muy pocos registros, se usan los datos de entrenamiento del modelo. Tras una reversión o la promoción de un reentrenamiento, la referencia se reinicia.
+- **Ventana actual.** Las predicciones más recientes (500 por defecto).
+- **Puntuación.** Las variables numéricas reciben un PSI de 10 buckets sobre los cuantiles de la referencia. Las variables numéricas de baja cardinalidad y las categóricas usan buckets por frecuencia, y una categoría debe tener al menos el 5% de la referencia para tener su propio bucket. Las variables en las que ninguna categoría lo cumple se reportan como no monitoreadas.
+- **Valores mínimos.** Una variable con menos valores que el mínimo por lado (500 por defecto) no se puntúa, para evitar falsas alertas.
+- **Umbrales y alertas.** El umbral de PSI predeterminado es 0.2, ajustable por variable. Una variable por encima de su umbral abre una alerta por incidente, que notifica a los webhooks del espacio de trabajo (y al correo electrónico si está configurado). La alerta se resuelve tras un número definido de revisiones limpias.
+- **Frecuencia de revisión.** Usa Revisar ahora, o programa revisiones en la pestaña Monitorizar.
+
+## Errores comunes
+
+- **Confundir la deriva de datos con un modelo roto.** Deriva significa que las entradas se movieron, no que la exactitud bajó. Es una razón para mirar, no una prueba de fallo.
+- **Usar una ventana diminuta.** Con unos cientos de filas, el ruido por sí solo supera 0.2 en modelos con muchas variables. Usa suficientes filas por lado.
+- **Dejar que la referencia se deslice.** Si la línea base sigue a los datos, la deriva lenta nunca se ve. Fija la referencia a un período conocido como bueno.
+- **Tratar 0.2 como universal.** Es una convención. Las variables de alto riesgo pueden necesitar un umbral más bajo, y las ruidosas uno más alto.
+- **Ignorar la deriva de concepto.** La estabilidad perfecta de las entradas no dice nada sobre si la regla cambió. Compara las predicciones con los resultados reales cuando lleguen.

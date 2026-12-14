@@ -1,0 +1,132 @@
+---
+sourceHash: "c268ec8eda9d"
+title: "Resumen de la API REST"
+description: "URL base, versionado, la referencia interactiva en /api/docs y tu primera solicitud."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Todo lo que puedes hacer en la aplicación de mymlflow también está disponible por HTTPS. Puedes subir datos, entrenar y comparar modelos, desplegarlos y pedir predicciones desde tu propio código, desde un job de CI o desde otro servicio, sin abrir la aplicación. Esta página te da las direcciones, las reglas que aplican a todos los endpoints y una primera solicitud que puedes ejecutar en un minuto.
+
+## URL base y versiones
+
+| Qué | Dirección |
+|---|---|
+| URL base | `https://labs.mymlflow.com/api/v1` |
+| Referencia interactiva | `https://labs.mymlflow.com/api/docs` |
+| Vista alternativa de la referencia | `https://labs.mymlflow.com/api/redoc` |
+| Esquema OpenAPI 3.1 | `https://labs.mymlflow.com/api/v1/openapi.json` |
+
+En un servidor propio, reemplaza `https://labs.mymlflow.com` por la dirección de tu servidor. Cada ruta de esta documentación es relativa a la URL base, así que `GET /auth/me` significa `GET https://labs.mymlflow.com/api/v1/auth/me`.
+
+Todos los endpoints viven bajo `/api/v1`. Dentro de la versión 1, la API solo cambia agregando cosas:
+
+- pueden aparecer endpoints nuevos;
+- pueden aparecer campos nuevos opcionales en las solicitudes;
+- pueden aparecer campos nuevos en las respuestas.
+
+Por eso tu cliente debe **ignorar los campos que no conoce**. Eliminar o renombrar un campo o un endpoint, o cambiar su significado, se publica como una versión nueva, `/api/v2`. Cuando eso ocurra, `v1` seguirá funcionando junto a ella durante al menos 6 meses desde el anuncio. Los endpoints marcados como obsoletos en la referencia siguen funcionando hasta la siguiente versión mayor.
+
+## Referencia interactiva
+
+Abre `/api/docs` en tu servidor para ver la lista completa de endpoints, agrupados por área (autenticación, espacios de trabajo, conjuntos de datos, ejecuciones, despliegues y demás). Para cada endpoint muestra los parámetros, el cuerpo de la solicitud, las posibles respuestas y un ejemplo. Puedes probar solicitudes desde la página: selecciona **Authorize**, pega una clave de API y envía una solicitud.
+
+El esquema OpenAPI en `/api/v1/openapi.json` describe los mismos endpoints en un formato legible por máquinas. Úsalo para generar un cliente tipado en el lenguaje que prefieras, o para importar la API en una herramienta como un cliente de API o un gateway.
+
+<Note title="Referencia y guías">
+La referencia enumera cada endpoint y cada campo. Las páginas de esta sección explican las reglas que aplican a todos ellos: [autenticación](/docs/api/authentication/), [errores y límites de tasa](/docs/api/errors-and-rate-limits/), [paginación e idempotencia](/docs/api/pagination-and-idempotency/) y [webhooks](/docs/api/webhooks/).
+</Note>
+
+## Tu primera solicitud
+
+Necesitas una clave de API. Créala en la aplicación: abre el menú de usuario en la parte inferior de la barra lateral, selecciona **API keys**, escribe un **Name** y selecciona **Create key**. Copia la clave (empieza con `pck_`); solo se muestra una vez. La página [Claves de API y alcances](/docs/api/api-keys/) explica cada opción.
+
+Envía la clave en el encabezado `X-API-Key`. Esta solicitud le pregunta a la API quién eres:
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+export MLFLOW_API_KEY=pck_...
+export BASE=https://labs.mymlflow.com/api/v1
+curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+</Tab>
+<Tab label="MCP">
+
+```bash
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp 
+  --header "Authorization: Bearer pck_..."
+```
+
+Luego pídele al asistente que liste tus proyectos.
+
+</Tab>
+</Tabs>
+
+La respuesta es tu registro de usuario: tu `id`, `email`, `display_name` y algunas marcas. Un `401` significa que la clave falta o es incorrecta; consulta [Autenticación](/docs/api/authentication/).
+
+### De un archivo CSV a una predicción
+
+Las mismas llamadas que la aplicación hace por ti. Los ids vienen de la respuesta anterior; los cuerpos completos de solicitud y respuesta están en la referencia.
+
+<Endpoint method="GET" path="/workspaces" />
+
+Lista los espacios de trabajo a los que perteneces. Toma el `id` del que vayas a usar.
+
+<Endpoint method="POST" path="/workspaces/{workspace_id}/projects" />
+
+Crea un proyecto.
+
+<Endpoint method="POST" path="/workspaces/{workspace_id}/data-sources/upload" />
+
+Sube un archivo CSV como formulario multiparte (`file`, `name`). Los archivos de Excel y Parquet usan `/data-sources/upload-excel` y `/data-sources/upload-parquet`.
+
+<Endpoint method="POST" path="/projects/{project_id}/experiments" />
+
+Crea un experimento: la tarea (por ejemplo `classification`), la columna `target` y el conjunto de datos.
+
+<Endpoint method="POST" path="/experiments/{experiment_id}/runs" />
+
+Encola una ejecución de entrenamiento y responde `202` con una ejecución en estado `queued`. El `plan` puede ser `compare` (entrenar y ordenar muchos algoritmos), `create` (entrenar un algoritmo, indicando `model_id`) o `setup` (preparar solo los datos). Envía un encabezado `Idempotency-Key` para que un reintento no encole el trabajo dos veces; consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/).
+
+<Endpoint method="POST" path="/runs/{run_id}/wait" />
+
+Espera hasta `timeout_s` segundos a que la ejecución termine. Repite la llamada hasta que el estado sea `succeeded`, `failed` o `cancelled`. Luego lee la tabla de posiciones con `GET /runs/{run_id}/trials`.
+
+<Endpoint method="POST" path="/runs/{run_id}/trials/{trial_id}/promote" />
+
+Registra un trial como versión de modelo y devuelve su pipeline.
+
+<Endpoint method="POST" path="/pipelines/{pipeline_id}/deployments" />
+
+Despliega el pipeline como un endpoint. El cuerpo incluye un `endpoint_slug` y un `auth_mode` (`workspace`, `api-key` o `public`).
+
+<Endpoint method="POST" path="/deployments/{endpoint_slug}/predict" />
+
+Puntúa filas en línea. El cuerpo es `{"rows": [{"tenure": 12, "plan": "pro"}]}`; la respuesta enumera una predicción por fila, con probabilidades en la clasificación.
+
+Para archivos completos, `POST /deployments/{endpoint_slug}/batch` encola un trabajo por lotes. Una clave con solo el alcance `predict` basta para las predicciones en línea y por lotes.
+
+## Convenciones
+
+- **JSON.** Las solicitudes y respuestas son JSON (`Content-Type: application/json`), excepto las subidas de archivos, que son formularios multiparte, y las descargas, que devuelven el archivo.
+- **Identificadores.** Los recursos tienen ids de texto. Los despliegues también pueden direccionarse por su endpoint slug en las rutas que dicen `endpoint_slug` o `deployment_ref`.
+- **Visibilidad.** Una clave ve exactamente lo que ve su dueño. Un recurso que no puedes ver responde con `404`, nunca con `403`, para que los ids de otras organizaciones no se confirmen.
+- **Los roles siguen aplicando.** Una clave tiene los roles del usuario que la creó. Los alcances pueden restringir lo que la clave puede hacer; nunca lo amplían. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+- **Errores.** Una solicitud fallida devuelve un cuerpo JSON con un campo `detail`. Consulta [Errores y límites de tasa](/docs/api/errors-and-rate-limits/).
+- **Listas.** La mayoría de las listas devuelven la colección completa como un arreglo JSON; las listas que pueden crecer sin límite se paginan. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/).
+- **Límites de tasa.** Las solicitudes hechas con una clave de API tienen límite por clave, y las respuestas incluyen encabezados que muestran tu cuota restante.
+- **Auditoría.** Cada solicitud que cambia datos (`POST`, `PATCH`, `PUT`, `DELETE`) se registra en el registro de auditoría con el usuario en cuyo nombre se hizo. Las lecturas no se registran.
+
+## Tres formas de usar mymlflow
+
+mymlflow está disponible de exactamente tres formas: la aplicación web, esta API REST y el servidor MCP. Comparten una misma cuenta, los mismos roles y las mismas claves de API.
+
+<CardGrid>
+<Card title="Servidor MCP" href="/docs/mcp/server/">Permite que un asistente de IA como Claude trabaje con tu espacio de trabajo mediante tu clave de API.</Card>
+<Card title="Esquema OpenAPI" href="/docs/api/api-keys/">Importa el esquema OpenAPI en tus propias herramientas y autentícate con una clave de API.</Card>
+<Card title="Webhooks" href="/docs/api/webhooks/">Recibe eventos por HTTP en lugar de consultar repetidamente.</Card>
+</CardGrid>

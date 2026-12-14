@@ -1,0 +1,72 @@
+{{- if .Values.scheduler.enabled }}
+# Dedicated scheduler: one process that runs the periodic scheduler. It runs
+# the same `serve` command as the API but is not behind any Service or
+# Ingress. The server also takes a database leader lock for the scheduler;
+# this single-replica Deployment is defence in depth on top of that lock.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pycaret.scheduler.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scheduler
+spec:
+  replicas: 1
+  # Recreate: never run two schedulers side by side during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: scheduler
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: scheduler
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pycaret.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.scheduler "component" "scheduler" "inherit" true) | nindent 6 }}
+      containers:
+        - name: scheduler
+          image: {{ include "pycaret.schedulerImage" . }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          command: ["pycaret-server", "serve", "--host", "0.0.0.0", "--port", "8020"]
+          ports:
+            - containerPort: 8020
+              name: http
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            {{- include "pycaret.serverEnv" . | trim | nindent 12 }}
+            - name: PYCARET_SCHEDULER_ENABLED
+              value: "true"
+          resources:
+            {{- toYaml .Values.scheduler.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: {{ .Values.scheduler.startupProbe.failureThreshold }}
+            periodSeconds: {{ .Values.scheduler.startupProbe.periodSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+{{- end }}

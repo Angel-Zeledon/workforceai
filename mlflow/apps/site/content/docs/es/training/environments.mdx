@@ -1,0 +1,143 @@
+---
+sourceHash: "a760d6ee46f7"
+title: "Entornos de entrenamiento"
+description: "Describe los paquetes de Python, el entorno conda o la imagen de contenedor que necesita tu código de entrenamiento, guarda versiones y deja que los agentes reutilicen lo que ya construyeron."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **entorno** dice qué necesita tu comando de entrenamiento para ejecutarse: paquetes de Python, un entorno conda o una imagen de contenedor completa. Lo creas una vez en el espacio de trabajo y lo eliges al enviar un [trabajo de entrenamiento](/docs/training/custom-jobs/). El agente que ejecuta el trabajo lo construye la primera vez y después lo reutiliza.
+
+Los entornos se listan en los ajustes del espacio de trabajo, en **Entornos**.
+
+## Tipos
+
+| Tipo | Qué escribes en la especificación | Qué hace el agente |
+|---|---|---|
+| `pip` | El texto de un archivo `requirements.txt`, un paquete por línea. | Crea un entorno virtual con la versión de Python que elegiste e instala los paquetes. |
+| `conda` | El texto de un archivo `environment.yml`. | Crea el entorno conda. La máquina necesita conda; sin él, el trabajo falla con un error claro. |
+| `image` | Una referencia de imagen, por ejemplo `nvcr.io/nvidia/pytorch:24.05-py3`. | Ejecuta tu comando dentro de esa imagen con Docker. Solo toman estos trabajos los agentes con permiso para usar Docker; consulta [Usa tu propia imagen de contenedor](/docs/training/distributed/#usa-tu-propia-imagen-de-contenedor). |
+
+Otros campos:
+
+- **Versión de Python**, para entornos `pip` (por ejemplo `3.12`).
+- **GPU**, una marca que indica que el entorno es para máquinas con GPU.
+- **Descripción**, texto libre para tu equipo.
+
+## Versiones
+
+Los entornos tienen versiones por nombre. Cada versión queda fija para siempre: nunca editas una, añades una versión nueva.
+
+- Guardar un entorno con un nombre nuevo crea la versión 1.
+- Guardar con un nombre que ya existe y una especificación distinta crea la versión siguiente.
+- Guardar con un nombre que ya existe y la misma especificación que la última versión no crea nada: recibes esa última versión.
+
+Un trabajo guarda la versión exacta que usó, así que volver a lanzar o reintentar un trabajo siempre usa los mismos paquetes.
+
+## Caché de construcción en el agente
+
+Cada versión tiene una huella de su especificación (`spec_hash`). El agente guarda lo que construye en su carpeta de caché de entornos, una subcarpeta por huella, y lo reutiliza en todos los trabajos posteriores con la misma especificación. Solo el primer trabajo en cada máquina espera a la construcción.
+
+La carpeta de caché se define en el agente con `MLFLOW_AGENT_ENV_CACHE`. Dale suficiente disco: un entorno de deep learning con GPU puede ocupar varios gigabytes. Borrar la carpeta no causa problemas; el siguiente trabajo vuelve a construir.
+
+<Tip>
+
+Fija las versiones en tus requisitos (`torch==2.5.1`, no `torch`). Una especificación sin versiones mantiene la misma huella mientras los paquetes que instala cambian con el tiempo, y dos máquinas pueden acabar con construcciones distintas.
+
+</Tip>
+
+## Imágenes y huellas
+
+Por defecto un entorno `pip` o `conda` es un entorno virtual en la máquina. Una máquina que ejecuta sus trabajos en contenedores puede construir el entorno como **imagen de contenedor**, y así cada ejecución registra la imagen que usó.
+
+1. Inicia el agente con `MLFLOW_AGENT_DOCKER=1` y `MLFLOW_AGENT_BUILD_IMAGES=1` (necesita acceso a un servicio Docker).
+2. El primer trabajo que usa una versión `pip` o `conda` construye una imagen con la etiqueta `mymlflow-env:<primeros 20 caracteres del spec_hash>` y ejecuta tu comando dentro. La salida de la construcción aparece en el registro del trabajo. Los trabajos siguientes en esa máquina reutilizan la imagen.
+3. Con un entorno `image`, el agente descarga la imagen si todavía no está en la máquina.
+
+Cada vez que un trabajo corre en una imagen, el agente informa su **huella** (`sha256:...`, la huella del contenido de la imagen: la del registro cuando existe y el identificador de la imagen en caso contrario). La plataforma la guarda:
+
+- en el trabajo (`image` en el detalle del trabajo y `job.image` en el SDK);
+- como las etiquetas `mymlflow.image_digest` y `mymlflow.image_ref` de la ejecución de seguimiento del trabajo;
+- en la lista de imágenes de la versión del entorno (**Ajustes > Entornos**, abre una versión, **Imágenes**; o `GET /api/v1/training-environments/{id}/builds`). Se conservan las 50 más recientes por versión.
+
+### Reproducir una ejecución a partir de su huella
+
+Abre el trabajo, copia la huella de la imagen y ejecuta tu código otra vez en esa misma imagen, en una máquina que la tenga:
+
+```bash
+docker run --rm -it mymlflow-env:0123456789abcdef0123 python train.py
+```
+
+Dos ejecuciones con la misma huella corrieron con el mismo software. Si la imagen ya no está en la máquina, vuelve a crear la versión del entorno: la misma especificación da la misma versión, y una construcción nueva da una huella nueva que puedes comparar. Fija las versiones en la especificación para que la construcción sea repetible.
+
+### Ajustes del agente
+
+| Variable | Significado | Por defecto |
+|---|---|---|
+| `MLFLOW_AGENT_DOCKER` | Permite trabajos que corren en un contenedor. Obligatoria. | desactivada |
+| `MLFLOW_AGENT_BUILD_IMAGES` | Construye los entornos `pip` y `conda` como imágenes y registra las huellas. | desactivada |
+| `MLFLOW_AGENT_BASE_IMAGE` | Imagen base de las construcciones `pip`. | `python:<versión>-slim` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Imagen base de las construcciones `conda`. Fijada a una etiqueta de versión; cámbiala para usar otra. | `condaforge/miniforge3:24.9.2-0` |
+| `MLFLOW_AGENT_PUSH_IMAGES` | Sube las imágenes construidas al registro del espacio de trabajo y descarga por huella las conocidas. `0` lo desactiva. | activo si el espacio de trabajo tiene registro |
+| `MLFLOW_AGENT_GPU_BASE_IMAGE` | Imagen base de los entornos marcados con GPU. | las dos anteriores |
+| `MLFLOW_AGENT_BUILD_TIMEOUT` | Segundos que puede tardar una construcción. | `1800` |
+
+### Registro de imágenes
+
+Un espacio de trabajo puede tener un registro de contenedores opcional. Cuando existe, el agente que construye una imagen la sube como `<registro>/mymlflow-env:<hash>` e informa la huella que devolvió el registro. El siguiente agente que necesite el mismo spec descarga la imagen por esa huella, la verifica y se ahorra la construcción. Si la descarga falla o la huella no coincide, construye la imagen por su cuenta.
+
+Se configura en **Ajustes > Entornos > Registro de imágenes** (administradores del espacio de trabajo), con el SDK (`client.training_registry.set(ws, url=..., username=..., password=...)`) o con `PUT /api/v1/workspaces/{workspace_id}/training-registry`. La dirección va sin `https://`, por ejemplo `registry.example.com/equipo`. La contraseña se guarda cifrada como secreto del espacio de trabajo, la API nunca la devuelve (solo sus últimos cuatro caracteres) y solo llega a los agentes que ejecutan tus trabajos. El agente inicia sesión con `--password-stdin` en una carpeta temporal de configuración de Docker que borra después, así que la contraseña nunca queda en una línea de comandos ni en un registro.
+
+Si una subida falla es un aviso en el registro del trabajo; el trabajo se ejecuta igual. Para que un agente no suba ni descargue imágenes, define `MLFLOW_AGENT_PUSH_IMAGES=0` en él.
+
+#### Retención
+
+El registro crecería sin límite, así que mymlflow conserva las últimas **10** huellas subidas por entorno (`PYCARET_TRAINING_REGISTRY_KEEP_DIGESTS`, de 1 a 1000) y pide al agente que borre las más antiguas. Una huella nunca se borra mientras la use un trabajo de entrenamiento creado en los últimos **30 días** (`PYCARET_TRAINING_REGISTRY_PROTECT_DAYS`). El borrado es de mejor esfuerzo: al iniciar un trabajo, el agente llama a `DELETE /v2/<repo>/manifests/<huella>` con la credencial del espacio de trabajo, como máximo 5 por trabajo. Muchos registros lo rechazan (borrado desactivado o sin permiso); el intento queda en el registro del trabajo con un motivo corto, se muestra en la imagen construida (`registry_delete_error`), se reintenta una vez al día y nunca hace fallar el trabajo. Una copia borrada ya no se usa para descargas, así que el siguiente trabajo vuelve a construir la imagen.
+
+### Seguridad
+
+- El contexto de construcción solo contiene el Dockerfile generado y tu archivo de especificación. Tu código, tus datos y tus secretos nunca entran, y no se pasan argumentos de construcción.
+- Sin registro, las imágenes se quedan en la máquina que las construyó y la plataforma guarda solo la referencia y la huella. Con un [registro](#registro-de-imágenes), los agentes suben ahí las imágenes que construyen.
+- Todo lo demás del trabajo (código, datos, conexiones, clave de seguimiento) llega al contenedor al ejecutarse, igual que en cualquier otro trabajo.
+
+## Archivar
+
+Archiva una versión que ya no quieras ofrecer. Las versiones archivadas siguen unidas a los trabajos que las usaron y puedes seguir listándolas. No se puede archivar una versión que usa un trabajo activo (error `training_environment_in_use`); espera a que el trabajo termine o cancélalo.
+
+## Desde la API REST
+
+Listar requiere el rol de lector; crear y archivar requiere el rol de editor en el espacio de trabajo.
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-environments" />
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "torch-gpu",
+    "kind": "pip",
+    "python_version": "3.12",
+    "spec": "torch==2.5.1\ntorchvision==0.20.1\npandas==2.2.3\n",
+    "gpu": true,
+    "description": "PyTorch para los modelos de imagen"
+  }'
+```
+
+La respuesta es `201` con la nueva versión, o `200` con la última versión si la especificación no cambió. Incluye `id`, `version`, `spec_hash` y `jobs_using`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/training-environments` | Todas las versiones, de la más reciente a la más antigua. Añade `include_archived=true` para ver las archivadas. |
+| `GET /api/v1/training-environments/{id}` | Una versión. |
+| `GET /api/v1/training-environments/{id}/builds` | Imágenes de contenedor construidas o descargadas para la versión, la más reciente primero (50 como máximo). |
+| `DELETE /api/v1/training-environments/{id}` | Archiva la versión (`204`), o `409` mientras la usa un trabajo activo. |
+
+## Relacionado
+
+<CardGrid>
+<Card title="Trabajos de entrenamiento" href="/docs/training/custom-jobs/">Usa un entorno en un trabajo.</Card>
+<Card title="Entrenamiento distribuido" href="/docs/training/distributed/">Imágenes de contenedor y GPU.</Card>
+<Card title="Paquetes de modelo" href="/docs/training/model-packages/">Indica lo que necesita el modelo para servirse.</Card>
+</CardGrid>

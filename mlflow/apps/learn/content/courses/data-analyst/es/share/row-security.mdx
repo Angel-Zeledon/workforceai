@@ -1,0 +1,50 @@
+---
+sourceHash: "f458e78d1b06"
+title: "Muestra a cada espectador solo sus propias filas"
+description: "Escribe reglas que relacionan un atributo del espectador con una columna, previsualiza a un miembro con Ver como y entiende por qué se rechaza una petición."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["security/row-security"]
+checkpoint: "Deberías ver una regla de filas en un origen de datos, un miembro con el atributo región, una vista previa de Ver como que muestra solo las filas de esa persona y el panel Cómo se aplica la seguridad por fila a mí para ese miembro."
+---
+
+En este paso permitirás que un mismo origen de datos sirva a muchos espectadores, y que cada uno vea solo sus propias filas: un comercial ve su región, un cliente ve sus pedidos. Importa porque un conjunto de datos compartido solo es seguro cuando el filtro se aplica donde se leen los datos.
+
+## La idea
+
+Una **regla** se asocia a un origen de datos y dice: una fila es visible cuando una columna es igual a algún valor, o a uno de varios. El valor viene de un atributo del espectador (por ejemplo, su `region`), de su rol o de su identificador de usuario, o de una lista fija que escribes. Una regla también indica a quién afecta: roles, usuarios concretos, grupos o incrustaciones. Varias reglas se suman: una fila es visible cuando cualquier regla que aplica la permite. La comprobación se hace donde se ejecuta la consulta, así que el constructor de consultas, Pregunta a tus datos, las consultas guardadas, las tablas dinámicas, los paneles, los informes y las vistas incrustadas la siguen.
+
+Los propietarios, administradores y editores no se filtran. Los espectadores, las cuentas de servicio y los tokens de incrustación sí.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Seguridad** y después **Seguridad por fila**.
+2. Da a cada miembro los atributos que necesitan las reglas, una línea `nombre=valor` por cada uno, por ejemplo `region=norte`. El nombre `group` lista los grupos a los que pertenece un miembro.
+3. Añade una regla: elige el origen de datos, la columna, la comparación, de dónde sale el valor y a quién afecta.
+4. Usa **Ver como** para previsualizar a un miembro. Comprueba que las filas y los totales coinciden con lo que esa persona debe ver.
+5. Pide a cualquier miembro que abra **Ajustes**, luego **Seguridad**, y lea **Cómo se aplica la seguridad por fila a mí**: indica si su vista está filtrada y por qué.
+
+</Steps>
+
+## Por qué se rechaza una petición
+
+Cuando un origen de datos tiene una regla, falla cerrado. La petición se rechaza en lugar de mostrarse completa cuando ninguna regla cubre al espectador (`rls_no_policy`), cuando le falta el valor del atributo que necesita la regla (`rls_attribute_missing`), cuando la columna de la regla no está en los datos (`rls_column_missing`) o cuando una regla de "igual a" recibe más de un valor. Las páginas que devuelven filas sin procesar, como el perfil del conjunto de datos, también se cierran a los espectadores filtrados.
+
+## Errores comunes
+
+- Olvidar el atributo. Un miembro sin `region` ve un error, no todas las regiones.
+- Probar solo como administrador. Los administradores no se filtran, así que usa siempre **Ver como**.
+- Fiarte de un resumen de columna sin comprobarlo. Los recuentos y los valores de muestra se calculan solo sobre las filas permitidas, así que coinciden con el filtro.
+
+## Si vienes de…
+
+- **Power BI.** La seguridad a nivel de fila allí se escribe como roles y filtros DAX en el modelo. Aquí es una regla sobre un origen de datos, sin fórmulas que escribir.
+- **Tableau.** Los filtros de usuario en un origen de datos publicado cumplen este papel. Aquí la regla también cubre las consultas, los paneles y las vistas incrustadas.
+- **Metabase.** Aislar una tabla por atributo es la idea más parecida. Aquí un atributo que falta rechaza la petición en lugar de mostrarlo todo.
+- **Excel.** Ocultar filas con un filtro que el lector puede quitar no es un control de seguridad. Aquí el filtro se aplica en el servidor.

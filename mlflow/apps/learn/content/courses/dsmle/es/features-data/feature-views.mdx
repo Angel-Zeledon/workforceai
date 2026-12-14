@@ -1,0 +1,46 @@
+---
+sourceHash: "cfd0487789ad"
+title: "Vistas de variables y conjuntos de entrenamiento sin fugas"
+description: "Define una vista de variables sobre un conjunto de datos, crea un conjunto de entrenamiento con valores en el momento correcto y sirve los valores más recientes en línea."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["features/feature-engineering", "data/data-leakage"]
+docs: ["guides/data/feature-store", "concepts/data"]
+checkpoint: "Deberías ver una vista de variables con una versión, un conjunto de entrenamiento guardado como conjunto de datos cuya vista previa indica cuántas filas encontraron valores, y un estado Al día cuando sirves en línea."
+---
+
+En este paso definirás variables reutilizables una vez y las usarás para crear un conjunto de entrenamiento que no mira al futuro. Importa porque una variable calculada con datos que aún no existían hace que un modelo luzca genial en las pruebas y falle en vivo.
+
+## La idea
+
+Una **vista de variables** es una definición con nombre y versión sobre un conjunto de datos: **claves de entidad** (a quién describe una fila), una **columna de tiempo** opcional (cuándo era cierto cada valor), las **variables** y una **antigüedad máxima** (cuán viejo puede ser un valor y seguir contando). Una **unión en el momento correcto** da a cada fila de etiqueta el valor más reciente en su propio instante o antes, nunca uno posterior, y deja vacío un valor más antiguo que ese límite. Esa es la regla que mantiene el futuro fuera del entrenamiento. La misma vista puede publicarse en un **almacén en línea** para que un despliegue lea el valor más reciente por clave: quien llama envía solo `customer_id`, y el entrenamiento y el servicio usan la misma definición.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos** y pulsa **Almacén de variables**, y luego **Nueva vista de variables**. Ponle nombre y elige el **Conjunto de datos**, las **Claves de entidad**, la **Columna de tiempo** (o ninguna para una fila por entidad), las **Variables** y la **Antigüedad máxima**.
+2. Activa **Servir en línea** y elige una **Actualización automática**, o déjalo para **Actualizar ahora** a mano.
+3. Pulsa **Crear conjunto de entrenamiento**. Elige la **Tabla de etiquetas**, las **Vistas de variables**, asigna cada clave a una columna y elige la **Columna de tiempo de la etiqueta**.
+4. Pulsa **Vista previa** para ver las primeras filas y cuántas encontraron valores en cada vista, y luego **Crear conjunto de entrenamiento**. Se guarda como un conjunto de datos que puedes usar en un pipeline.
+5. Abre la vista y sus pestañas: **Variables** (proporción de vacíos, rango, **Deriva (PSI)**), **Frescura** (**Al día**, **Desactualizada**, **Sin publicar**, **Solo sin conexión**), **Versiones**, **Usada por** y **Probar** para leer los valores que recibiría un despliegue para una clave.
+6. En un despliegue, la tarjeta **Búsquedas de variables** elige el campo de la petición para cada clave.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Crear un conjunto de entrenamiento sin columna de tiempo de la etiqueta. Entonces usa los valores más recientes, lo cual solo es correcto si las etiquetas hablan de hoy.
+- Cambiar una vista en el mismo lugar. Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una versión nueva; la anterior sigue legible.
+- Saltarse el estado de frescura. Un valor en línea desactualizado es una respuesta equivocada y silenciosa.
+
+## Como científico de datos
+
+Define una variable una sola vez y deja que el entrenamiento, el servicio y la monitorización lean la misma definición. Usa **Usada por** antes de cambiar una y vigila la deriva de cada variable tras cada actualización.

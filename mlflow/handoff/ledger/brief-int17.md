@@ -1,0 +1,13 @@
+You are INT17 for the mlflow product. First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow all its rules. Then read in LEDGER: design-onnxsandbox.md, task-onnxsandbox-report.md, task-onnxsandbox-review.md, task-computeagent-report.md, task-computeagent-review2.md, task-tracking-report.md.
+
+Context: three features exist on separate branches:
+- feat/studio-v2-int16 (worktree .worktrees/sv2-int16, head 65935891) = main + pubform + tracking + auditfix. Tracking lets users upload their own ONNX models; on the hosted service that is switched OFF (`tracking_onnx_enabled`) because the check ran inside the API container.
+- feat/studio-v2-computeagent (head 40e7f9e1): self-hosted compute agents; its agent-ONNX verify is OFF in prod for the same reason. Its migration c5a9e2d7b1f3 must be re-chained after int16's migration head.
+- feat/studio-v2-onnxsandbox (head 9de9abda): a separate ONNX sandbox service (no secrets, no network), a client, and a compose service.
+
+Tasks:
+1. Create worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-int17 on new branch feat/studio-v2-int17 from feat/studio-v2-int16. Merge computeagent, then onnxsandbox. Resolve conflicts; re-chain migrations to a single alembic head (also fix any test that asserts the head id).
+2. Fix the known failing test services/api/tests/test_compute_agents_hardening.py::test_the_onnx_child_is_not_set_up_with_preexec_and_says_only_fixed_words — the result state set gained 'skipped' (ONNX verify mode off); decide whether 'skipped' is legitimate (it is, when verify is off) and update the test or code accordingly.
+3. WIRE: make tracking user-ONNX checks/inference and compute-agent ONNX verification go through the sandbox client instead of an in-process/child-of-API path when a sandbox URL is configured; keep the flags so prod can turn them on only once the sandbox service runs. Keep the in-process path only for local dev/tests (or remove it if the design notes say so). Add tests with a fake sandbox. Add the sandbox service to infra compose files the same way onnxsandbox did (memory 2g, concurrency 1, internal network only, no secrets) and document the env vars to set in prod.
+4. Verify on the VPS: every pytest file of tracking, computeagent and onnxsandbox (names in the reports), test_public_api.py, test_upload_gate.py, test_error_codes.py, migration-head tests, plus vpsci ALL.
+Write LEDGER\design-wire.md before step 3 and LEDGER\task-int17-report.md at the end. Final message: merge notes, migration chain, what is wired, test totals on the final commit, prod env/compose changes the controller must apply.

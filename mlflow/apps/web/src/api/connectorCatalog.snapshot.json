@@ -1,0 +1,2809 @@
+{
+ "groups": [
+  "files",
+  "databases",
+  "aws",
+  "azure",
+  "google",
+  "nosql",
+  "warehouses",
+  "apis"
+ ],
+ "connectors": [
+  {
+   "kind": "file_csv",
+   "label": "CSV",
+   "group": "files",
+   "also_in": [],
+   "badge": "CSV",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "delimiter",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "comma",
+      "semicolon",
+      "tab",
+      "pipe"
+     ]
+    },
+    {
+     "key": "encoding",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "utf-8",
+      "cp1252",
+      "latin-1",
+      "utf-16"
+     ]
+    },
+    {
+     "key": "decimal",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      ".",
+      ","
+     ]
+    },
+    {
+     "key": "header_row",
+     "type": "number",
+     "required": false,
+     "default": "1"
+    },
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "Delimiter, encoding and decimal mark are detected; change them if the preview is wrong.",
+   "legacy_form": false,
+   "upload_format": "csv"
+  },
+  {
+   "kind": "file_tsv",
+   "label": "TSV",
+   "group": "files",
+   "also_in": [],
+   "badge": "TSV",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "encoding",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "utf-8",
+      "cp1252",
+      "latin-1",
+      "utf-16"
+     ]
+    },
+    {
+     "key": "decimal",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      ".",
+      ","
+     ]
+    },
+    {
+     "key": "header_row",
+     "type": "number",
+     "required": false,
+     "default": "1"
+    },
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "tsv"
+  },
+  {
+   "kind": "file_excel",
+   "label": "Excel (.xlsx, .xlsm, .xls)",
+   "group": "files",
+   "also_in": [],
+   "badge": "XLS",
+   "package": "xlrd",
+   "extra": "excel-legacy",
+   "license": "BSD-3-Clause",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "sheet_name",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "header_row",
+     "type": "number",
+     "required": false,
+     "default": "1"
+    },
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "Legacy .xls needs the optional xlrd package.",
+   "legacy_form": false,
+   "upload_format": "excel"
+  },
+  {
+   "kind": "file_ods",
+   "label": "OpenDocument (.ods)",
+   "group": "files",
+   "also_in": [],
+   "badge": "ODS",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "sheet_name",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "header_row",
+     "type": "number",
+     "required": false,
+     "default": "1"
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "ods"
+  },
+  {
+   "kind": "file_json",
+   "label": "JSON",
+   "group": "files",
+   "also_in": [],
+   "badge": "JSON",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "record_path",
+     "type": "text",
+     "required": false,
+     "placeholder": "data.items",
+     "advanced": true
+    },
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "json"
+  },
+  {
+   "kind": "file_jsonl",
+   "label": "JSON Lines",
+   "group": "files",
+   "also_in": [],
+   "badge": "JSL",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "jsonl"
+  },
+  {
+   "kind": "file_parquet",
+   "label": "Parquet",
+   "group": "files",
+   "also_in": [],
+   "badge": "PQ",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "parquet"
+  },
+  {
+   "kind": "file_avro",
+   "label": "Avro",
+   "group": "files",
+   "also_in": [],
+   "badge": "AVR",
+   "package": "fastavro",
+   "extra": "avro",
+   "license": "MIT",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "avro"
+  },
+  {
+   "kind": "file_orc",
+   "label": "ORC",
+   "group": "files",
+   "also_in": [],
+   "badge": "ORC",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "member",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "orc"
+  },
+  {
+   "kind": "file_xml",
+   "label": "XML (simple tables)",
+   "group": "files",
+   "also_in": [],
+   "badge": "XML",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "record_path",
+     "type": "text",
+     "required": false,
+     "placeholder": "data.items",
+     "advanced": true
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": "xml"
+  },
+  {
+   "kind": "file_url",
+   "label": "Link (HTTPS)",
+   "group": "files",
+   "also_in": [],
+   "badge": "URL",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [
+    {
+     "key": "sheet_name",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "header_row",
+     "type": "number",
+     "required": false,
+     "default": "1"
+    }
+   ],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "A public or shared link to a file in any of the formats above.",
+   "legacy_form": false,
+   "upload_format": "url"
+  },
+  {
+   "kind": "file_bucket",
+   "label": "Bucket (S3, GCS, Azure)",
+   "group": "files",
+   "also_in": [],
+   "badge": "BKT",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "none",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "files",
+   "note": "Opens the cloud storage connections: pick a file or a folder.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "postgres",
+   "label": "PostgreSQL",
+   "group": "databases",
+   "also_in": [],
+   "badge": "PG",
+   "package": "psycopg[binary]",
+   "extra": "postgres",
+   "license": "LGPL-3.0 (pre-existing)",
+   "dialect": "postgres",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "mysql",
+   "label": "MySQL",
+   "group": "databases",
+   "also_in": [],
+   "badge": "MY",
+   "package": "pymysql",
+   "extra": "mysql",
+   "license": "MIT",
+   "dialect": "mysql",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "sqlserver",
+   "label": "SQL Server",
+   "group": "databases",
+   "also_in": [],
+   "badge": "MS",
+   "package": "pyodbc",
+   "extra": "sqlserver",
+   "license": "MIT",
+   "dialect": "sqlserver",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Needs the ODBC Driver 18 for SQL Server on the server.",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "oracle",
+   "label": "Oracle Database",
+   "group": "databases",
+   "also_in": [],
+   "badge": "ORA",
+   "package": "oracledb",
+   "extra": "oracle",
+   "license": "Apache-2.0 / UPL-1.0",
+   "dialect": "oracle",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "redshift",
+   "label": "Amazon Redshift",
+   "group": "aws",
+   "also_in": [],
+   "badge": "RS",
+   "package": "psycopg[binary]",
+   "extra": "postgres",
+   "license": "LGPL-3.0 (pre-existing)",
+   "dialect": "redshift",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "aws",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "s3",
+   "label": "Amazon S3 / S3-compatible",
+   "group": "aws",
+   "also_in": [],
+   "badge": "S3",
+   "package": "boto3",
+   "extra": "s3",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "write"
+   ],
+   "docs": "aws",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "azure_blob",
+   "label": "Azure Blob Storage",
+   "group": "azure",
+   "also_in": [],
+   "badge": "AZB",
+   "package": "azure-storage-blob",
+   "extra": "azure",
+   "license": "MIT",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "write"
+   ],
+   "docs": "azure",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "bigquery",
+   "label": "Google BigQuery",
+   "group": "google",
+   "also_in": [],
+   "badge": "BQ",
+   "package": "google-cloud-bigquery",
+   "extra": "bigquery",
+   "license": "Apache-2.0",
+   "dialect": "bigquery",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "google",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "gcs",
+   "label": "Google Cloud Storage",
+   "group": "google",
+   "also_in": [],
+   "badge": "GCS",
+   "package": "google-cloud-storage",
+   "extra": "gcs",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "write"
+   ],
+   "docs": "google",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "snowflake",
+   "label": "Snowflake",
+   "group": "warehouses",
+   "also_in": [],
+   "badge": "SF",
+   "package": "snowflake-connector-python",
+   "extra": "snowflake",
+   "license": "Apache-2.0",
+   "dialect": "snowflake",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "warehouses",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "databricks",
+   "label": "Databricks SQL",
+   "group": "warehouses",
+   "also_in": [],
+   "badge": "DBX",
+   "package": "databricks-sql-connector",
+   "extra": "databricks",
+   "license": "Apache-2.0",
+   "dialect": "databricks",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "warehouses",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "spark",
+   "label": "Spark Connect",
+   "group": "warehouses",
+   "also_in": [],
+   "badge": "SPK",
+   "package": "pyspark[connect]",
+   "extra": "spark",
+   "license": "Apache-2.0",
+   "dialect": "spark",
+   "fields": [],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "warehouses",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "http",
+   "label": "REST / JSON API",
+   "group": "apis",
+   "also_in": [],
+   "badge": "API",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": true,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "Paginated GET with an auth header and a JSON path to the rows.",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "shopify",
+   "label": "Shopify",
+   "group": "apis",
+   "also_in": [],
+   "badge": "SHP",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "woocommerce",
+   "label": "WooCommerce",
+   "group": "apis",
+   "also_in": [],
+   "badge": "WOO",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "hubspot",
+   "label": "HubSpot",
+   "group": "apis",
+   "also_in": [],
+   "badge": "HUB",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "klaviyo",
+   "label": "Klaviyo",
+   "group": "apis",
+   "also_in": [],
+   "badge": "KLV",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "holded",
+   "label": "Holded",
+   "group": "apis",
+   "also_in": [],
+   "badge": "HLD",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": false,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "apis",
+   "note": "",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "mariadb",
+   "label": "MariaDB",
+   "group": "databases",
+   "also_in": [],
+   "badge": "MDB",
+   "package": "pymysql",
+   "extra": "mariadb",
+   "license": "MIT",
+   "dialect": "mariadb",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "mariadb.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "3306"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "reader"
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "sqlite",
+   "label": "SQLite",
+   "group": "databases",
+   "also_in": [],
+   "badge": "SQL",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": "sqlite",
+   "fields": [
+    {
+     "key": "database_file",
+     "type": "text",
+     "required": true,
+     "placeholder": "data-sources/<workspace>/<file>.sqlite"
+    }
+   ],
+   "options": [],
+   "secret": "none",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Reads a database file uploaded to this workspace, never a server path.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "duckdb",
+   "label": "DuckDB",
+   "group": "databases",
+   "also_in": [],
+   "badge": "DDB",
+   "package": "duckdb",
+   "extra": "duckdb",
+   "license": "MIT",
+   "dialect": "duckdb",
+   "fields": [
+    {
+     "key": "database_file",
+     "type": "text",
+     "required": true,
+     "placeholder": "data-sources/<workspace>/<file>.duckdb"
+    }
+   ],
+   "options": [],
+   "secret": "none",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Reads a .duckdb file uploaded to this workspace; files and network are disabled.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "clickhouse",
+   "label": "ClickHouse",
+   "group": "databases",
+   "also_in": [],
+   "badge": "CH",
+   "package": "clickhouse-connect",
+   "extra": "clickhouse",
+   "license": "Apache-2.0",
+   "dialect": "clickhouse",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "clickhouse.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "8123"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": false,
+     "placeholder": "default"
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "default"
+    },
+    {
+     "key": "secure",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "trino",
+   "label": "Trino",
+   "group": "databases",
+   "also_in": [],
+   "badge": "TRN",
+   "package": "trino",
+   "extra": "trino",
+   "license": "Apache-2.0",
+   "dialect": "trino",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "trino.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "443"
+    },
+    {
+     "key": "catalog",
+     "type": "text",
+     "required": true,
+     "placeholder": "hive"
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "default"
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "analyst"
+    },
+    {
+     "key": "http_scheme",
+     "type": "select",
+     "required": false,
+     "options": [
+      "https",
+      "http"
+     ],
+     "default": "https",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Use a login with read rights only: Trino has no read-only session to force.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "presto",
+   "label": "Presto",
+   "group": "databases",
+   "also_in": [],
+   "badge": "PRS",
+   "package": "presto-python-client",
+   "extra": "presto",
+   "license": "Apache-2.0",
+   "dialect": "presto",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "presto.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "443"
+    },
+    {
+     "key": "catalog",
+     "type": "text",
+     "required": true,
+     "placeholder": "hive"
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "default"
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "analyst"
+    },
+    {
+     "key": "http_scheme",
+     "type": "select",
+     "required": false,
+     "options": [
+      "https",
+      "http"
+     ],
+     "default": "https",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Use a login with read rights only: Presto has no read-only session to force.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "odbc",
+   "label": "Generic ODBC",
+   "group": "databases",
+   "also_in": [],
+   "badge": "ODBC",
+   "package": "pyodbc",
+   "extra": "odbc",
+   "license": "MIT",
+   "dialect": "odbc",
+   "fields": [
+    {
+     "key": "driver",
+     "type": "text",
+     "required": false,
+     "placeholder": "IBM DB2 ODBC DRIVER"
+    },
+    {
+     "key": "dsn",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "host",
+     "type": "text",
+     "required": false,
+     "placeholder": "db.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "databases",
+   "note": "Any database with an ODBC driver installed on the server, IBM Db2 included.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "rds_postgres",
+   "label": "Amazon RDS / Aurora PostgreSQL",
+   "group": "aws",
+   "also_in": [],
+   "badge": "RDP",
+   "package": "psycopg[binary]",
+   "extra": "postgres",
+   "license": "LGPL-3.0 (pre-existing dependency)",
+   "dialect": "postgres",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "db.abc123.us-east-1.rds.amazonaws.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "5432"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "public"
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "iam_auth",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "region",
+     "type": "text",
+     "required": false,
+     "placeholder": "us-east-1"
+    },
+    {
+     "key": "role_arn",
+     "type": "text",
+     "required": false,
+     "placeholder": "arn:aws:iam::123456789012:role/reader",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "aws",
+   "note": "Aurora PostgreSQL works the same way. With IAM sign-in the secret holds AWS keys (or stays empty) and needs the aws extra.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "rds_mysql",
+   "label": "Amazon RDS / Aurora MySQL",
+   "group": "aws",
+   "also_in": [],
+   "badge": "RDM",
+   "package": "pymysql",
+   "extra": "mysql",
+   "license": "MIT",
+   "dialect": "mysql",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "db.abc123.us-east-1.rds.amazonaws.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "3306"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "iam_auth",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "region",
+     "type": "text",
+     "required": false,
+     "placeholder": "us-east-1"
+    },
+    {
+     "key": "role_arn",
+     "type": "text",
+     "required": false,
+     "placeholder": "arn:aws:iam::123456789012:role/reader",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "aws",
+   "note": "Aurora MySQL works the same way. IAM sign-in is partial: it depends on the MySQL cleartext plugin over TLS.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "athena",
+   "label": "Amazon Athena",
+   "group": "aws",
+   "also_in": [],
+   "badge": "ATH",
+   "package": "pyathena",
+   "extra": "athena",
+   "license": "MIT",
+   "dialect": "athena",
+   "fields": [
+    {
+     "key": "region",
+     "type": "text",
+     "required": true,
+     "placeholder": "us-east-1"
+    },
+    {
+     "key": "workgroup",
+     "type": "text",
+     "required": false,
+     "placeholder": "primary"
+    },
+    {
+     "key": "s3_staging_dir",
+     "type": "text",
+     "required": false,
+     "placeholder": "s3://my-bucket/athena-results/"
+    },
+    {
+     "key": "catalog",
+     "type": "text",
+     "required": false,
+     "placeholder": "AwsDataCatalog",
+     "advanced": true
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "default"
+    },
+    {
+     "key": "role_arn",
+     "type": "text",
+     "required": false,
+     "placeholder": "arn:aws:iam::123456789012:role/reader",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "aws_keys",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "aws",
+   "note": "Athena bills by data scanned: set a bytes-scanned cutoff on the workgroup.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "dynamodb",
+   "label": "Amazon DynamoDB",
+   "group": "aws",
+   "also_in": [
+    "nosql"
+   ],
+   "badge": "DDB",
+   "package": "boto3",
+   "extra": "aws",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "region",
+     "type": "text",
+     "required": true,
+     "placeholder": "us-east-1"
+    },
+    {
+     "key": "endpoint_url",
+     "type": "text",
+     "required": false,
+     "placeholder": "http://dynamodb.internal:8000",
+     "advanced": true
+    },
+    {
+     "key": "role_arn",
+     "type": "text",
+     "required": false,
+     "placeholder": "arn:aws:iam::123456789012:role/reader",
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "projection",
+     "type": "text",
+     "required": false,
+     "placeholder": "id, name, created_at"
+    }
+   ],
+   "secret": "aws_keys",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "aws",
+   "note": "Reads with Scan; the schema is inferred from a sample of items.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "azure_sql",
+   "label": "Azure SQL Database / Managed Instance",
+   "group": "azure",
+   "also_in": [],
+   "badge": "ASQ",
+   "package": "pyodbc",
+   "extra": "sqlserver",
+   "license": "MIT",
+   "dialect": "sqlserver",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "myserver.database.windows.net"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "1433"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "app_reader"
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "dbo"
+    },
+    {
+     "key": "auth",
+     "type": "select",
+     "required": false,
+     "options": [
+      "password",
+      "entra_password",
+      "entra_service_principal",
+      "entra_msi"
+     ],
+     "default": "password"
+    },
+    {
+     "key": "client_id",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "azure",
+   "note": "Managed Instance uses its own host name. Needs ODBC Driver 18 on the server. Entra sign-in: the secret holds the password or a service principal JSON.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "synapse",
+   "label": "Azure Synapse Analytics",
+   "group": "azure",
+   "also_in": [],
+   "badge": "SYN",
+   "package": "pyodbc",
+   "extra": "sqlserver",
+   "license": "MIT",
+   "dialect": "sqlserver",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "myws-ondemand.sql.azuresynapse.net"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "1433"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "dbo"
+    },
+    {
+     "key": "auth",
+     "type": "select",
+     "required": false,
+     "options": [
+      "password",
+      "entra_password",
+      "entra_service_principal",
+      "entra_msi"
+     ],
+     "default": "password"
+    },
+    {
+     "key": "client_id",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "azure",
+   "note": "Dedicated and serverless SQL pools. T-SQL rules apply: no WITH at the start of a query.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "azure_postgres",
+   "label": "Azure Database for PostgreSQL",
+   "group": "azure",
+   "also_in": [],
+   "badge": "APG",
+   "package": "psycopg[binary]",
+   "extra": "postgres",
+   "license": "LGPL-3.0 (pre-existing dependency)",
+   "dialect": "postgres",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "myserver.postgres.database.azure.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "5432"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false,
+     "placeholder": "app_reader (or app_reader@myserver on Single Server)"
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "public"
+    },
+    {
+     "key": "auth",
+     "type": "select",
+     "required": false,
+     "options": [
+      "password",
+      "entra_service_principal",
+      "entra_msi",
+      "entra_token"
+     ],
+     "default": "password"
+    },
+    {
+     "key": "client_id",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "azure",
+   "note": "Entra sign-in uses an access token as the password (needs the azure extra).",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "azure_mysql",
+   "label": "Azure Database for MySQL",
+   "group": "azure",
+   "also_in": [],
+   "badge": "AMY",
+   "package": "pymysql",
+   "extra": "mysql",
+   "license": "MIT",
+   "dialect": "mysql",
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "myserver.mysql.database.azure.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "3306"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "auth",
+     "type": "select",
+     "required": false,
+     "options": [
+      "password",
+      "entra_service_principal",
+      "entra_msi",
+      "entra_token"
+     ],
+     "default": "password"
+    },
+    {
+     "key": "client_id",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "azure",
+   "note": "Entra sign-in uses an access token as the password (needs the azure extra).",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "cosmos_db",
+   "label": "Azure Cosmos DB",
+   "group": "azure",
+   "also_in": [
+    "nosql"
+   ],
+   "badge": "COS",
+   "package": "azure-cosmos",
+   "extra": "cosmos",
+   "license": "MIT",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "account",
+     "type": "text",
+     "required": true,
+     "placeholder": "my-cosmos-account"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "endpoint_url",
+     "type": "text",
+     "required": false,
+     "placeholder": "https://my-account.documents.azure.com:443/",
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "azure",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "azure",
+   "note": "NoSQL (SQL) API; a container becomes a table. For the MongoDB API use MongoDB.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "adls_gen2",
+   "label": "Azure Data Lake Storage Gen2",
+   "group": "azure",
+   "also_in": [],
+   "badge": "ADLS",
+   "package": "azure-storage-blob",
+   "extra": "azure",
+   "license": "MIT",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "account",
+     "type": "text",
+     "required": true,
+     "placeholder": "mystorageaccount"
+    },
+    {
+     "key": "bucket",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "prefix",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "format",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "csv",
+      "parquet",
+      "json",
+      "jsonl",
+      "excel",
+      "delta"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "allow_write",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "true"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "write_prefix",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "azure",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "write"
+   ],
+   "docs": "azure",
+   "note": "Read through the account's Blob endpoint (abfss:// paths accepted).",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "cloudsql_postgres",
+   "label": "Cloud SQL for PostgreSQL",
+   "group": "google",
+   "also_in": [],
+   "badge": "CSP",
+   "package": "psycopg[binary]",
+   "extra": "postgres",
+   "license": "LGPL-3.0 (pre-existing dependency)",
+   "dialect": "postgres",
+   "fields": [
+    {
+     "key": "mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "ip",
+      "connector"
+     ],
+     "default": "ip"
+    },
+    {
+     "key": "host",
+     "type": "text",
+     "required": false,
+     "placeholder": "10.1.2.3 (mode ip)"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "5432"
+    },
+    {
+     "key": "instance_connection_name",
+     "type": "text",
+     "required": false,
+     "placeholder": "project:region:instance"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "public"
+    },
+    {
+     "key": "ip_type",
+     "type": "select",
+     "required": false,
+     "options": [
+      "public",
+      "private",
+      "psc"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "iam_auth",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "google",
+   "note": "Connector mode (cloudsql extra) is partial: not verified against the real service.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "cloudsql_mysql",
+   "label": "Cloud SQL for MySQL",
+   "group": "google",
+   "also_in": [],
+   "badge": "CSM",
+   "package": "pymysql",
+   "extra": "mysql",
+   "license": "MIT",
+   "dialect": "mysql",
+   "fields": [
+    {
+     "key": "mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "ip",
+      "connector"
+     ],
+     "default": "ip"
+    },
+    {
+     "key": "host",
+     "type": "text",
+     "required": false,
+     "placeholder": "10.1.2.3 (mode ip)"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "3306"
+    },
+    {
+     "key": "instance_connection_name",
+     "type": "text",
+     "required": false,
+     "placeholder": "project:region:instance"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "ip_type",
+     "type": "select",
+     "required": false,
+     "options": [
+      "public",
+      "private",
+      "psc"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "iam_auth",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "google",
+   "note": "Connector mode (cloudsql extra) is partial: not verified against the real service.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "cloudsql_sqlserver",
+   "label": "Cloud SQL for SQL Server",
+   "group": "google",
+   "also_in": [],
+   "badge": "CSS",
+   "package": "pyodbc",
+   "extra": "sqlserver",
+   "license": "MIT",
+   "dialect": "sqlserver",
+   "fields": [
+    {
+     "key": "mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "ip",
+      "connector"
+     ],
+     "default": "ip"
+    },
+    {
+     "key": "host",
+     "type": "text",
+     "required": false,
+     "placeholder": "10.1.2.3 (mode ip)"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "1433"
+    },
+    {
+     "key": "instance_connection_name",
+     "type": "text",
+     "required": false,
+     "placeholder": "project:region:instance"
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "schema",
+     "type": "text",
+     "required": false,
+     "placeholder": "dbo"
+    },
+    {
+     "key": "ip_type",
+     "type": "select",
+     "required": false,
+     "options": [
+      "public",
+      "private",
+      "psc"
+     ],
+     "advanced": true
+    },
+    {
+     "key": "ssl_mode",
+     "type": "select",
+     "required": false,
+     "options": [
+      "",
+      "require",
+      "verify"
+     ],
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "google",
+   "note": "Connector mode (cloudsql extra) is partial: not verified against the real service.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "spanner",
+   "label": "Google Cloud Spanner",
+   "group": "google",
+   "also_in": [],
+   "badge": "SPN",
+   "package": "google-cloud-spanner",
+   "extra": "spanner",
+   "license": "Apache-2.0",
+   "dialect": "spanner",
+   "fields": [
+    {
+     "key": "project_id",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "instance_id",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "database_id",
+     "type": "text",
+     "required": true
+    }
+   ],
+   "options": [],
+   "secret": "service_account",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental",
+    "sql"
+   ],
+   "docs": "google",
+   "note": "GoogleSQL dialect, read-only snapshots.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "firestore",
+   "label": "Google Firestore",
+   "group": "google",
+   "also_in": [
+    "nosql"
+   ],
+   "badge": "FS",
+   "package": "google-cloud-firestore",
+   "extra": "firestore",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "project_id",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": false,
+     "placeholder": "(default)",
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "filter",
+     "type": "textarea",
+     "required": false,
+     "placeholder": "[{\"field\": \"status\", \"op\": \"==\", \"value\": \"open\"}]"
+    }
+   ],
+   "secret": "service_account",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "google",
+   "note": "The schema is inferred from a sample of documents.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "bigtable",
+   "label": "Google Cloud Bigtable",
+   "group": "google",
+   "also_in": [
+    "nosql"
+   ],
+   "badge": "BT",
+   "package": "google-cloud-bigtable",
+   "extra": "bigtable",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "project_id",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "instance_id",
+     "type": "text",
+     "required": true
+    }
+   ],
+   "options": [
+    {
+     "key": "row_prefix",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "start_key",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "end_key",
+     "type": "text",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "families",
+     "type": "text",
+     "required": false,
+     "placeholder": "cf1, cf2"
+    }
+   ],
+   "secret": "service_account",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe"
+   ],
+   "docs": "google",
+   "note": "Read only; the latest cell of each column. No incremental key.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "google_sheets",
+   "label": "Google Sheets",
+   "group": "google",
+   "also_in": [],
+   "badge": "GSH",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [],
+   "options": [],
+   "secret": "token",
+   "secret_optional": true,
+   "capabilities": [
+    "browse"
+   ],
+   "docs": "google",
+   "note": "A sheet shared by link needs no key; otherwise an API key or a service account.",
+   "legacy_form": true,
+   "upload_format": null
+  },
+  {
+   "kind": "mongodb",
+   "label": "MongoDB",
+   "group": "nosql",
+   "also_in": [],
+   "badge": "MDB",
+   "package": "pymongo",
+   "extra": "mongodb",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "mongo.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "27017"
+    },
+    {
+     "key": "srv",
+     "type": "bool",
+     "required": false
+    },
+    {
+     "key": "database",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "auth_source",
+     "type": "text",
+     "required": false,
+     "placeholder": "admin",
+     "advanced": true
+    },
+    {
+     "key": "tls",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "sample_size",
+     "type": "number",
+     "required": false,
+     "placeholder": "200",
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "filter",
+     "type": "textarea",
+     "required": false,
+     "placeholder": "{\"status\": \"active\"}"
+    },
+    {
+     "key": "projection",
+     "type": "text",
+     "required": false,
+     "placeholder": "id, name, created_at"
+    }
+   ],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "nosql",
+   "note": "The schema is inferred from a sample of documents.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "cassandra",
+   "label": "Apache Cassandra",
+   "group": "nosql",
+   "also_in": [],
+   "badge": "CAS",
+   "package": "cassandra-driver",
+   "extra": "cassandra",
+   "license": "Apache-2.0",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "cassandra.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "9042"
+    },
+    {
+     "key": "keyspace",
+     "type": "text",
+     "required": true
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "local_datacenter",
+     "type": "text",
+     "required": false,
+     "placeholder": "datacenter1",
+     "advanced": true
+    },
+    {
+     "key": "allow_filtering",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "options": [],
+   "secret": "password",
+   "secret_optional": false,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "nosql",
+   "note": "Tables are read whole; an incremental key must be indexed or allow filtering.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "elasticsearch",
+   "label": "Elasticsearch",
+   "group": "nosql",
+   "also_in": [],
+   "badge": "ES",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "search.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "9200"
+    },
+    {
+     "key": "scheme",
+     "type": "select",
+     "required": false,
+     "options": [
+      "https",
+      "http"
+     ],
+     "default": "https"
+    },
+    {
+     "key": "verify_tls",
+     "type": "bool",
+     "required": false,
+     "default": "true",
+     "advanced": true
+    },
+    {
+     "key": "include_hidden",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "sample_size",
+     "type": "number",
+     "required": false,
+     "placeholder": "200",
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "filter",
+     "type": "textarea",
+     "required": false,
+     "placeholder": "{\"match\": {\"status\": \"open\"}}"
+    },
+    {
+     "key": "projection",
+     "type": "text",
+     "required": false,
+     "placeholder": "id, name, created_at"
+    }
+   ],
+   "secret": "token",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "nosql",
+   "note": "Secret: an API key (base64 id:key) or user:password. The schema is inferred from a sample of documents.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "opensearch",
+   "label": "OpenSearch",
+   "group": "nosql",
+   "also_in": [],
+   "badge": "OS",
+   "package": null,
+   "extra": null,
+   "license": "",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "search.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "9200"
+    },
+    {
+     "key": "scheme",
+     "type": "select",
+     "required": false,
+     "options": [
+      "https",
+      "http"
+     ],
+     "default": "https"
+    },
+    {
+     "key": "verify_tls",
+     "type": "bool",
+     "required": false,
+     "default": "true",
+     "advanced": true
+    },
+    {
+     "key": "include_hidden",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    },
+    {
+     "key": "sample_size",
+     "type": "number",
+     "required": false,
+     "placeholder": "200",
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "filter",
+     "type": "textarea",
+     "required": false,
+     "placeholder": "{\"match\": {\"status\": \"open\"}}"
+    },
+    {
+     "key": "projection",
+     "type": "text",
+     "required": false,
+     "placeholder": "id, name, created_at"
+    }
+   ],
+   "secret": "token",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe",
+    "incremental"
+   ],
+   "docs": "nosql",
+   "note": "Secret: user:password (or a bearer token). The schema is inferred from a sample of documents.",
+   "legacy_form": false,
+   "upload_format": null
+  },
+  {
+   "kind": "redis",
+   "label": "Redis",
+   "group": "nosql",
+   "also_in": [],
+   "badge": "RDS",
+   "package": "redis",
+   "extra": "redis",
+   "license": "MIT",
+   "dialect": null,
+   "fields": [
+    {
+     "key": "host",
+     "type": "text",
+     "required": true,
+     "placeholder": "redis.example.com"
+    },
+    {
+     "key": "port",
+     "type": "number",
+     "required": false,
+     "placeholder": "6379"
+    },
+    {
+     "key": "db",
+     "type": "number",
+     "required": false,
+     "placeholder": "0"
+    },
+    {
+     "key": "user",
+     "type": "text",
+     "required": false
+    },
+    {
+     "key": "tls",
+     "type": "bool",
+     "required": false,
+     "advanced": true
+    }
+   ],
+   "options": [
+    {
+     "key": "key_pattern",
+     "type": "text",
+     "required": false,
+     "placeholder": "user:*"
+    }
+   ],
+   "secret": "password",
+   "secret_optional": true,
+   "capabilities": [
+    "browse",
+    "describe"
+   ],
+   "docs": "nosql",
+   "note": "Keys become rows (SCAN, never KEYS). The schema is inferred from a sample of documents.",
+   "legacy_form": false,
+   "upload_format": null
+  }
+ ],
+ "gaps": [
+  {
+   "kind": "sftp",
+   "label": "SFTP",
+   "group": "files",
+   "reason": "no_permissive_client",
+   "detail": "The Python SFTP clients (paramiko, asyncssh, ssh2-python) are LGPL, EPL or GPL licensed.",
+   "alternative": "Copy the file to a bucket (S3 / GCS / Azure) or an HTTPS link, or upload it."
+  },
+  {
+   "kind": "db2",
+   "label": "IBM Db2",
+   "group": "databases",
+   "reason": "no_permissive_client",
+   "detail": "ibm_db is Apache-2.0 but installs IBM's proprietary CLI driver; no fully permissive client exists.",
+   "alternative": "Use the generic ODBC connector with the IBM Db2 ODBC driver you installed."
+  }
+ ]
+}

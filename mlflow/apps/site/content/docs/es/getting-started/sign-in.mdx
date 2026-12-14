@@ -1,0 +1,104 @@
+---
+sourceHash: "d1f303c46656"
+title: "Inicia sesión y tu cuenta"
+description: "Inicia sesión, restablece una contraseña olvidada, verifica tu correo y entiende cómo se crean las cuentas."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Necesitas una cuenta para usar mymlflow. Esta página cubre cómo iniciar sesión, restablecer una contraseña olvidada, confirmar tu dirección de correo y cómo se crean las cuentas.
+
+## Inicia sesión
+
+Abre [labs.mymlflow.com](https://labs.mymlflow.com), o la dirección de tu propio servidor, y completa:
+
+- **Correo electrónico**: la dirección de tu cuenta.
+- **Contraseña**: tu contraseña.
+
+Selecciona **Iniciar sesión**. Si el correo o la contraseña son incorrectos, el formulario muestra un error y no ocurre nada más.
+
+Si llegaste a la página de inicio de sesión desde un enlace dentro de la app, mymlflow te devuelve a esa página después de iniciar sesión.
+
+Es posible que veas uno de estos dos mensajes encima del formulario:
+
+- **Tu sesión expiró. Inicia sesión de nuevo para continuar.** Tu sesión terminó porque no se renovó a tiempo.
+- **Cerraste sesión en otra pestaña.** Elegiste **Cerrar sesión** en otra pestaña del navegador, lo que cierra la sesión en todas las pestañas.
+
+<Note>
+Los intentos fallidos repetidos en poco tiempo se bloquean durante un rato. De forma predeterminada, una dirección puede intentar 5 veces por minuto desde el mismo equipo, y una cuenta que acumula 100 fallos desde todos los equipos en 15 minutos queda en pausa hasta que pase la ventana. El mensaje es el mismo exista o no la cuenta. Tu administrador puede cambiar estos límites en un servidor que él administre.
+</Note>
+
+## A dónde llegas después de iniciar sesión
+
+Si no hay una página a la que volver, mymlflow abre el lugar donde trabajaste por última vez:
+
+1. El último **proyecto** que visitaste, si todavía puedes abrirlo.
+2. Si no, la página **Proyectos** del último espacio de trabajo que visitaste.
+3. Si no, la lista de espacios de trabajo. Si perteneces a un solo espacio de trabajo, vas directo a él.
+
+Esta memoria se guarda en tu navegador, por cuenta. En una ventana privada, o después de borrar los datos del sitio, mymlflow simplemente empieza desde la lista de espacios de trabajo. Seleccionar el logotipo de mymlflow o abrir un espacio de trabajo usa la misma memoria.
+
+Una cuenta recién creada no tiene espacios de trabajo todavía. Selecciona **Crear tu primer espacio de trabajo**; consulta [Espacios de trabajo y proyectos](/docs/concepts/workspaces-and-projects/).
+
+## Olvidé mi contraseña
+
+En la página de inicio de sesión, selecciona **¿Olvidaste tu contraseña?**, escribe tu correo y selecciona **Enviar enlace**.
+
+mymlflow siempre responde "Si existe una cuenta para ese correo, el enlace para restablecer la contraseña va en camino", para que nadie pueda usar el formulario para averiguar qué direcciones tienen cuenta. El enlace del correo:
+
+- funciona una sola vez;
+- caduca en 30 minutos de forma predeterminada;
+- abre **Elige una contraseña nueva**, donde completas **Contraseña nueva** y **Confirmar contraseña nueva** y seleccionas **Guardar contraseña**.
+
+Una contraseña nueva necesita al menos 10 caracteres y como máximo 72 bytes. Las contraseñas largas y los caracteres fuera del alfabeto latino ocupan más de un byte cada uno, así que una frase de paso muy larga puede alcanzar el límite de bytes antes que el de caracteres.
+
+Cuando se guarda la contraseña, mymlflow cierra todas tus otras sesiones. **Tus claves de API no se revocan.** Abre **Cuenta** > **Claves de API** y revísalas; consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+Si la página de inicio de sesión muestra "¿Olvidaste tu contraseña? Pide a tu administrador del espacio de trabajo que la restablezca", el correo no está configurado en ese servidor. Pide a la persona que administra mymlflow que restablezca tu contraseña.
+
+## Verifica tu correo
+
+Algunos servidores requieren que confirmes tu dirección de correo antes de usar la app. Esto está activado de forma predeterminada cuando el registro público está activo y el correo está configurado, y un administrador puede cambiarlo.
+
+Cuando se requiere verificación y tu dirección aún no está confirmada:
+
+1. Puedes iniciar sesión, pero mymlflow muestra **Revisa tu bandeja de entrada** en lugar de la app.
+2. Abre el correo y selecciona el enlace. El enlace funciona una sola vez, y solo es válido el enlace más reciente que te enviaron.
+3. El enlace abre mymlflow, confirma la dirección y te lleva a la app. Debes haber iniciado sesión con la misma cuenta al abrirlo.
+
+Si el correo no llega, revisa la carpeta de spam y luego selecciona **Reenviar correo**. Hay una breve espera entre reenvíos, que aparece como "Reenviar en N s". Selecciona **Ya verifiqué mi correo** después de confirmar desde otro dispositivo.
+
+El enlace es válido 24 horas de forma predeterminada. Un enlace viejo, ya usado o reemplazado muestra **Este enlace no funciona**; selecciona **Reenviar correo** para obtener uno nuevo.
+
+Restablecer tu contraseña también confirma tu dirección, porque solo el dueño de la bandeja puede completar un restablecimiento.
+
+## Cómo se crean las cuentas
+
+Hay tres formas, según cómo esté configurado el servidor.
+
+| Forma | A quién aplica |
+|---|---|
+| **Primer arranque** | La primera vez que arranca un servidor nuevo, una página de configuración pide un **Correo del administrador**, una contraseña y un **Nombre del espacio de trabajo**. Esto crea el administrador de la plataforma y el primer espacio de trabajo. |
+| **Un administrador la crea** | El valor predeterminado en todos los servidores. El registro está desactivado y un administrador crea tu cuenta. Si abres la página de registro, ves **El registro está cerrado**. |
+| **Registro público** | Solo si el administrador lo activa. Aparece un enlace **Crea una** en la página de inicio de sesión. El formulario pide **Nombre**, **Correo electrónico**, **Contraseña**, **Confirmar contraseña** y aceptar los Términos de uso y la Política de privacidad. Una cuenta nueva también recibe su propio espacio de trabajo personal, con tu nombre. |
+
+En el servicio alojado, pide una cuenta al administrador de tu organización, a menos que te hayan dicho que el registro público está abierto.
+
+## Sesiones y cerrar sesión
+
+Cuando inicias sesión, mymlflow entrega a tu navegador un token de acceso de corta duración (60 minutos de forma predeterminada) y un token de actualización de mayor duración (30 días de forma predeterminada). Tu navegador renueva el primero automáticamente, así que sigues con la sesión iniciada mientras uses mymlflow.
+
+Para cerrar sesión, abre el menú de usuario y selecciona **Cerrar sesión**. Esto termina la sesión en ese navegador. Los otros navegadores donde tienes la sesión iniciada siguen así hasta que venza su token de actualización, restablezcas tu contraseña o cierres sesión también allí.
+
+<Tip>
+Para scripts, CI y asistentes, no uses tu contraseña. Crea una clave de API en **Cuenta** > **Claves de API**.
+</Tip>
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Recorrido por la app" href="/docs/getting-started/tour/">Espacios de trabajo, proyectos, la barra lateral y la barra de flujo.</Card>
+<Card title="Inicio rápido: tu primer modelo" href="/docs/getting-started/quickstart/">Entrena, compara y despliega un modelo en unos diez minutos.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Credenciales para scripts y CI.</Card>
+</CardGrid>

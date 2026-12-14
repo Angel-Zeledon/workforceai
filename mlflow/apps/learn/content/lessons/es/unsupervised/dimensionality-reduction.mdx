@@ -1,0 +1,116 @@
+---
+sourceHash: "82b3911de790"
+title: "Reducción de dimensionalidad para explorar"
+description: "PCA, t-SNE y UMAP para mirar datos de alta dimensión en dos dimensiones, y por qué estas imágenes pueden engañar."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 10
+objectives:
+  - "Comparar la reducción lineal y la no lineal"
+  - "Leer una proyección 2D con cuidado"
+  - "Distinguir usar la reducción para variables de usarla para gráficos"
+prerequisites:
+  - "features/pca"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso PCA y compara"
+  steps:
+    - "Abre Pipeline Studio y abre un pipeline con varias columnas numéricas."
+    - "En la parte Columnas abre Entre varias columnas y pulsa Usar en Combinar columnas (PCA)."
+    - "Fija n_components, ejecuta el pipeline y compara su puntaje con una ejecución del mismo pipeline sin PCA."
+    - "En una ejecución de clustering, abre el gráfico Proyección 2D y compara lo que ves con los tamaños de los clústeres."
+quiz:
+  - q: "¿Cuál es la principal diferencia entre PCA y t-SNE?"
+    options:
+      - "PCA es una proyección lineal que conserva las distancias globales; t-SNE es no lineal y conserva sobre todo los vecindarios locales"
+      - "PCA necesita etiquetas; t-SNE no"
+      - "PCA siempre da mejores imágenes"
+      - "t-SNE es determinista y PCA es aleatorio"
+    answer: 0
+    explain: "PCA proyecta sobre las direcciones de mayor varianza, así que las distancias a lo largo de esas direcciones siguen siendo significativas. t-SNE reconfigura el espacio para mantener cerca a los vecinos, y renuncia a las distancias globales."
+  - q: "En una imagen de t-SNE, dos clústeres aparecen muy separados y uno se ve mucho más grande que el otro. ¿Qué puedes concluir?"
+    options:
+      - "Están muy separados en los datos originales y el más grande tiene más dispersión"
+      - "Muy poco sobre distancias o tamaños; solo que los puntos dentro de un clúster son vecinos"
+      - "Los clústeres son definitivamente correctos"
+      - "Los datos tienen dos variables"
+    answer: 1
+    explain: "t-SNE no conserva las distancias entre clústeres ni sus tamaños. La imagen además cambia con el ajuste de perplexity y con la semilla aleatoria."
+  - q: "Conservas los dos primeros componentes principales, que explican el 87.5% de la varianza, y los usas como variables para un modelo. ¿Qué afirmación es correcta?"
+    options:
+      - "Pierdes el 12.5% de la varianza, y los componentes son mezclas de las columnas originales, más difíciles de explicar"
+      - "Pierdes toda la información"
+      - "El modelo seguro será más exacto"
+      - "PCA también eliminó el objetivo"
+    answer: 0
+    explain: "PCA comprime los datos y pierde la varianza restante. Las nuevas columnas son combinaciones lineales de las antiguas, lo que hace que el modelo sea menos interpretable."
+---
+
+## Intuición
+
+No puedes dibujar una tabla con 30 columnas. Aun así, quieres ver si las filas forman grupos, si hay filas extrañas y cómo se ubican las clases entre sí. La **reducción de dimensionalidad** comprime las columnas en dos o tres nuevas para que sobreviva la estructura que te interesa.
+
+Piensa en una sombra. Un objeto 3D proyectado sobre una pared da una sombra plana. Si giras el objeto, la sombra cambia: desde algunos ángulos ves su forma, desde otros solo una mancha. Una buena proyección es como elegir el ángulo que muestra más.
+
+Hay dos familias:
+
+- Los métodos **lineales**, como **PCA** (análisis de componentes principales), rotan los datos y conservan las direcciones con más varianza. Son rápidos, determinísticos y fáciles de explicar.
+- Los métodos **no lineales**, como **t-SNE** y **UMAP**, doblan el espacio para que las filas que son vecinas en muchas dimensiones sigan siendo vecinas en dos. Muestran clústeres que una proyección recta difumina, a cambio de distorsionar las distancias.
+
+Esta lección trata de *mirar*. Para usar PCA y crear variables para un modelo, consulta [la lección de PCA](/features/pca/).
+
+## Visualízalo
+
+<Figure caption="Los mismos tres grupos vistos de dos maneras. Izquierda: una proyección lineal conserva las posiciones relativas, con algo de solapamiento. Derecha: una incrustación no lineal produce islas nítidas, pero los huecos entre islas y sus tamaños no son confiables. Datos ilustrativos.">
+<EmbeddingComparison leftTitle="PCA (lineal)" rightTitle="t-SNE (no lineal)" leftNote="Pueden solaparse; distancias válidas" rightNote="Islas nítidas; huecos y tamaños no" />
+</Figure>
+
+La imagen de la derecha es más fácil de apreciar, y ese es el peligro. Se ve más limpia de lo que los datos son.
+
+## La matemática
+
+**PCA.** Centra los datos y calcula su matriz de covarianza. Sus autovectores <M tex="w_1, w_2, \dots" /> son las direcciones principales, y sus autovalores <M tex="\lambda_1 \ge \lambda_2 \ge \dots" /> son la varianza a lo largo de cada una. Las nuevas coordenadas de una fila <M tex="x" /> son:
+
+<MathBlock tex="z_k = w_k^{\top}(x - \mu)" />
+
+La proporción de varianza que conservan los primeros <M tex="k" /> componentes es:
+
+<MathBlock tex="\frac{\lambda_1 + \dots + \lambda_k}{\lambda_1 + \dots + \lambda_p}" />
+
+**t-SNE.** En el espacio original, define una probabilidad <M tex="p_{ij}" /> de que las filas <M tex="i" /> y <M tex="j" /> sean vecinas, usando una gaussiana cuyo ancho lo fija la **perplexity** (aproximadamente, cuántos vecinos considera cada fila). En el mapa 2D, define <M tex="q_{ij}" /> con una curva t de Student de colas pesadas. Luego mueve los puntos 2D para minimizar la discrepancia:
+
+<MathBlock tex="\mathrm{KL}(P \,\Vert\, Q) = \sum_{i \ne j} p_{ij}\ln\frac{p_{ij}}{q_{ij}}" />
+
+Este costo penaliza mucho más separar vecinos reales que acercar no vecinos, lo que conserva la estructura local y pierde la disposición global. UMAP usa una idea relacionada con un costo distinto; suele ser más rápido y conserva algo más de la estructura global, pero valen las mismas advertencias.
+
+## Ejemplo resuelto
+
+**Varianza conservada en PCA.** Un conjunto de datos tiene cuatro columnas numéricas. Tras centrar, los autovalores de la covarianza son 5.0, 2.0, 0.5 y 0.5 (números ilustrativos). El total es 8.
+
+| Componentes conservados | Varianza explicada |
+|---|---|
+| 1 | 5 / 8 = 62.5% |
+| 2 | 7 / 8 = 87.5% |
+| 3 | 7.5 / 8 = 93.75% |
+
+Dos componentes conservan el 87.5%, así que un gráfico 2D es un resumen razonable aquí. Si los dos primeros conservaran solo el 30%, el gráfico ocultaría la mayor parte de la estructura, y una imagen limpia sería engañosa.
+
+**Qué no leer en t-SNE.** Ejecuta t-SNE sobre los mismos datos con perplexity 5 y otra vez con 50. Normalmente verás distinta cantidad de islas, distancias diferentes entre ellas y, con otra semilla aleatoria, un diseño distinto. La información estable es «estas filas están cerca unas de otras». La inestable es «esta isla es grande» o «estas dos islas están cerca».
+
+## Cómo lo hace mymlflow
+
+- **PCA como paso del pipeline.** La sección **Entre varias columnas** de la parte Columnas tiene **Combinar columnas (PCA)**, un paso con un ajuste `n_components` (predeterminado 2). Se ajusta dentro del pipeline, solo con las filas de entrenamiento. Consulta la referencia de preprocesamiento.
+- **Gráfico de Proyección 2D.** Para un modelo de clustering, el gráfico **Proyección 2D** proyecta las filas a dos dimensiones y las colorea por clúster. Usa PCA por defecto, que es rápido y determinístico. El motor también puede calcular t-SNE, y UMAP cuando la biblioteca está instalada. Los conjuntos grandes se muestrean para la imagen.
+- Usar PCA como paso de variables cambia las entradas del modelo; usar el gráfico de proyección no cambia nada del modelo. Son herramientas distintas.
+
+## Errores comunes
+
+- **Leer distancias entre clústeres en t-SNE o UMAP.** Solo los vecindarios locales son significativos. No digas «el clúster A está más cerca de B que de C» a partir de estos gráficos.
+- **Ejecutar t-SNE una sola vez.** Prueba varias perplexities y semillas. Si la estructura aparece siempre, es más probable que sea real.
+- **Tomar una separación 2D como prueba.** Los clústeres pueden verse separados en 2D y solaparse en el espacio completo, o al revés. Respáldalo con una métrica como la [silueta](/unsupervised/evaluating-clusters/) calculada en el espacio completo.
+- **Usar PCA con columnas sin escalar.** La columna con mayor varianza domina el primer componente. Escala primero.
+- **Usar una incrustación como variable de un modelo sin cuidado.** t-SNE no tiene una forma limpia de transformar filas nuevas de manera consistente. Usa PCA (u otro transformador que puedas ajustar y reaplicar) para las variables.
+- **Olvidar la interpretabilidad.** Un componente principal es una mezcla de columnas. Si necesitas explicar el modelo, revisa los loadings o prescinde de PCA.

@@ -1,0 +1,49 @@
+---
+title: "Build pivots, cohorts and funnels without SQL"
+description: "Slice a dataset by rows, columns and measures, compare two segments, follow cohorts and count the steps of a funnel, choosing fields from lists."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/pivot-tables"]
+checkpoint: "You should see a pivot grid with row and column fields and totals, a comparison of two segments or a cohort table, and a saved exploration that runs again when you open it."
+---
+
+In this step you will read a dataset as a table: sales by region and month, the share of each product, how many customers come back, where a funnel loses people. It matters because most business questions are a shape of a table, and you can answer them without writing code.
+
+## The idea
+
+**Explore** works on one dataset and never writes back to it. You choose fields from lists. A **pivot** puts fields in rows and columns and computes measures in the cells. A **segment comparison** sets two filters and compares a measure between them. A **cohort** groups people by the period of their first event and counts how many are still active later. A **funnel** counts how many entities reach each step. Totals are computed from the rows, so averages, medians and distinct counts stay correct.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, select **Explore** on a dataset, and choose **Pivot**.
+2. Pick row fields and column fields. For a date, choose a grouping: day, week (Monday start), month, quarter or year. For a number, split it into ranges. To keep only the top N members, choose **Top N**; the rest is grouped as **Other**.
+3. Add one or more measures: count, sum, average, median, minimum, maximum or distinct count. Show a cell as a percent of its row, its column or the total.
+4. Switch to **Compare segments** to define two filters, for example region is north and region is south. You see both values, the difference and the percent change.
+5. Switch to **Cohorts** to choose what you count (for example a customer), the date of the event and the period. Read each row as a group and each column as the periods after the first event.
+6. Switch to **Funnel** to add steps with conditions. Each step shows its share of the first step and of the previous one.
+7. Select **Save** to keep the choices. Opening the exploration later runs it again on current data.
+
+</Steps>
+
+## Common mistakes
+
+- Counting distinct values of a field with thousands of members. Use a top N, a date bucket or ranges; the error names the field.
+- Expecting a saved exploration to store numbers. It stores the choices only.
+- Reading a cohort table by row when you need the column. Rows are groups; columns are later periods.
+
+## Limits
+
+Evaluation accounts have every feature with volume caps shown on the page: 200,000 rows read from a dataset (the result says when only the first rows were used), 20,000 cells in one result and 50 saved explorations per workspace.
+
+## If you come from…
+
+- **Excel.** A pivot table does the same grouping and totals. Here the distinct counts and medians are computed from rows, so they do not add up cells.
+- **Power BI.** Matrix visuals and their grouping are the same idea. A funnel and a cohort table are built as explorations, not as visuals on a report page.
+- **Tableau.** Dimensions and measures map to row and column fields and measures. Cohorts and funnels are chosen explicitly here.
+- **Metabase.** Summarize and the sub-totals work the same way. Cohorts and funnels are separate modes rather than custom formulas.

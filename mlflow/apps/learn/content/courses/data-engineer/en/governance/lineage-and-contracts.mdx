@@ -1,0 +1,46 @@
+---
+title: "Trace lineage, see the impact of a change and check a data contract"
+description: "Read the lineage graph, run an impact analysis on a source or a column and check a dataset against a contract."
+kind: app
+minutes: 11
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/models/lineage-and-catalogs", "guides/data/data-quality"]
+checkpoint: "You should see the Impact card for a data source listing the runs, model versions and deployments built from it, a column-level impact for one column, and a contract check that returns violations or ok."
+---
+
+In this step you will answer "what breaks if I change this?" before you change it, and write down what a dataset promises to its consumers. It matters because the data engineer is the one who gets the message when a column disappears.
+
+## The idea
+
+The **lineage graph** links a data source to its versions, runs, model versions and deployments. The **Impact** card lists what was built from a node. **Column lineage** on a model version shows the columns the model reads after its recipe; **Column impact** goes the other way, from one source column to the recipes, model versions and deployments that read it. A **data contract** is a small JSON description of what a dataset promises: columns with types, nullability, ranges, allowed values or patterns, a minimum number of rows and a maximum age. Lineage can also be exported as OpenLineage events.
+
+## Step by step
+
+<Steps>
+
+1. Open the **Lineage** page and select a data source. Read the **Impact** card: the runs, model versions and deployments built from it.
+2. On the data source's lineage page choose **Column impact**, pick a column and read the recipes, model versions and deployments that read it. Do this before renaming or dropping the column in the source.
+3. Open a model version and choose **Column lineage** to read **Inputs**, **Steps**, **Dropped** and **Notes** (what could not be traced is reported, never guessed).
+4. Write a contract and check a dataset against it with the API: send the source id and a contract such as `{"columns": [{"name": "id", "dtype": "int", "nullable": false}], "min_rows": 1000, "max_age_hours": 26, "date_column": "updated_at"}` to `POST /api/v1/data-contracts/check`. The answer is `ok` plus a list of violations, each with a stable code, column, severity and a short message in English and Spanish. Nothing is stored or changed.
+5. A workspace admin can export lineage as OpenLineage events or send them to a collector with **Send to a collector**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading the graph as complete. A step that creates columns by itself is reported in **Notes**, not guessed.
+- Treating a contract check as a monitor. It is a read-only check; schedule the same expectations as a check suite to run on a timetable.
+- Skipping impact before deleting a source. Deleting a source cannot be undone.
+
+## If you come from…
+
+- **dbt.** dbt docs draw a graph of models and sources. The graph here continues past the data: runs, model versions and deployments, and a column can be followed into a model's inputs.
+- **Airflow.** Airflow can emit OpenLineage events from tasks. Here the platform has its own emitter: each training run that produced a model version becomes one event with the dataset version and a column-lineage facet.
+- **Great Expectations.** Expectations describe what data should look like. A contract check here is a compact version for a handoff, and the check suites in the earlier lesson are where you keep rules that run on a schedule.

@@ -1,0 +1,134 @@
+---
+sourceHash: "edfe3f0f3a57"
+title: "Runtimes de servicio"
+description: "Sirve un endpoint desde su propio proceso o contenedor, escálalo, agrupa peticiones y lee sus métricas."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Por defecto, un endpoint responde desde dentro de la API de mymlflow: el modelo se carga una vez y se queda en memoria. Es la opción adecuada para la mayoría de las instalaciones y no necesita configuración. Cuando un modelo es pesado, recibe mucho tráfico o necesita una GPU, puedes llevarlo a un **runtime de servicio**: un proceso o contenedor aparte que solo puntúa peticiones.
+
+Para quien llama al endpoint no cambia nada. La URL, el cuerpo de la petición, la respuesta y los códigos de error son los mismos. mymlflow sigue comprobando el acceso, contando el uso, registrando las predicciones y ejecutando los retadores; solo se mueve la puntuación.
+
+## En el proceso o dedicado
+
+| | En el proceso (por defecto) | Runtime dedicado |
+|---|---|---|
+| Dónde se ejecuta el modelo | Dentro de la API | En su propio proceso o contenedor |
+| Configuración | Ninguna | Un runtime que arranca tu instalación (consulta [Runtimes de servicio dedicados](/docs/self-hosting/serving-runtimes/)) |
+| Escalado | Con la API | Sus propias réplicas, autoescalado, escalado a cero |
+| GPU | No | Sí, cuando el runtime corre en un nodo con GPU |
+| Agrupación de peticiones | No | Opcional (agrupación dinámica) |
+| Métricas | Pestaña Monitor | Pestaña Monitor y un endpoint Prometheus |
+
+Eliges por endpoint, así que un modelo pequeño puede quedarse en el proceso mientras uno grande tiene su propio runtime.
+
+## Crea un runtime y mueve un endpoint
+
+<Steps>
+
+### Crea el runtime
+
+Los administradores del espacio abren **Ajustes > Runtimes de servicio** y seleccionan **Nuevo runtime**. Dale un nombre corto (minúsculas, dígitos y guiones). El nombre debe coincidir con un runtime que ejecute tu instalación; en un servidor propio, quien lo opera te dice qué nombres existen.
+
+### Mueve el endpoint
+
+Abre el endpoint, selecciona la pestaña **Servicio** y cambia **Dónde se ejecuta** a **Runtime dedicado**. Elige el runtime y guarda. La siguiente predicción se puntúa allí.
+
+### Comprueba el estado
+
+La pestaña muestra si el runtime está **listo**, **arrancando** o **inalcanzable**, y cuántos modelos tiene cargados.
+
+</Steps>
+
+Con **Responder en el proceso si el runtime no está disponible** activado (por defecto), el endpoint sigue respondiendo desde la API mientras no se alcanza el runtime, por ejemplo durante un reinicio o un arranque en frío. Desactívalo para recibir un error en su lugar (`serving_runtime_unavailable`, o `serving_runtime_timeout` cuando el runtime no responde a tiempo), por ejemplo cuando el modelo es demasiado grande para la API.
+
+## Varios modelos en un runtime
+
+Un runtime puede servir muchos endpoints. Cada endpoint asociado, y sus retadores, se carga cuando se necesita y se queda en memoria; cuando hay más modelos cargados que **Máximo de modelos**, se descarga primero el que lleva más tiempo sin usarse. Así sirves muchos modelos pequeños sin un contenedor para cada uno.
+
+Un runtime también tiene una sola URL para todos sus modelos. Envía el identificador del endpoint en `model`:
+
+<Endpoint method="POST" path="/api/v1/serving-runtimes/{runtime_id}/predict" />
+
+```json
+{ "model": "churn-v3", "rows": [{ "tenure": 3, "plan": "basic" }] }
+```
+
+La llamada se comprueba, registra y cuenta exactamente igual que una llamada a la URL propia de ese endpoint.
+
+## Escalado
+
+Cada runtime guarda cómo debe escalar. Tu instalación aplica estos ajustes (el chart de Kubernetes y los manifiestos de abajo los leen):
+
+| Ajuste | Qué hace |
+|---|---|
+| **Réplicas mínimas** / **Réplicas máximas** | Cuántas copias se ejecutan. |
+| **Autoescalar según** | `cpu` (uso de CPU), `rps` (peticiones por segundo por réplica) o `latency` (percentil 95). |
+| **Objetivo** | El valor en el que el autoescalado mantiene cada réplica, por ejemplo 70 (% de CPU), 50 (peticiones por segundo) o 0.2 (segundos). |
+| **Escalar a cero** | Detiene todas las réplicas cuando no hay tráfico. |
+| **GPU** y **Número de GPU** | Ejecuta las réplicas en nodos con GPU. |
+| **CPU** y **Memoria** | Recursos reservados por réplica. |
+| **Máximo de modelos** | Modelos que se mantienen en memoria a la vez. |
+
+<Note title="Arranque en frío">
+Con el escalado a cero, la primera petición tras un periodo sin tráfico espera a que arranque una réplica y cargue el modelo. Tarda desde unos segundos hasta unos minutos, según el tamaño del modelo. Con **Responder en el proceso si el runtime no está disponible** activado, la API responde a esa primera petición mientras tanto.
+</Note>
+
+Selecciona **Manifiestos** en el runtime para descargar un manifiesto de Kubernetes (Deployment, Service y un HorizontalPodAutoscaler, o un ScaledObject de KEDA para escalar a cero) o un servicio de Docker Compose, ya rellenados con estos ajustes:
+
+<Endpoint method="GET" path="/api/v1/serving-runtimes/{runtime_id}/manifests?format=kubernetes" />
+
+La cuenta de evaluación alojada permite un runtime con una réplica y sin GPU. Consulta [Evaluación y licencia](/docs/resources/evaluation-and-license/).
+
+## Agrupación dinámica
+
+Los modelos pesados puntúan muchas filas a la vez mucho más rápido que de una en una. Con **Agrupación** activada, el runtime retiene cada petición hasta **Ventana (ms)** y puntúa como un solo lote todas las peticiones que llegaron en esa ventana, hasta **Máximo de filas**. Cada llamante sigue recibiendo solo su respuesta.
+
+Una ventana corta (de 5 a 20 ms) añade poco retraso y ayuda sobre todo cuando llegan muchas peticiones pequeñas a la vez. Si una petición de un lote no es válida, las demás se vuelven a puntuar una a una, así que una petición errónea nunca hace fallar la de otra persona.
+
+## Salud y métricas
+
+Un runtime responde en el puerto 8040:
+
+| Dirección | Qué es |
+|---|---|
+| `GET /healthz` | El proceso está vivo. |
+| `GET /readyz` | Todos los modelos que debe precargar están cargados (503 hasta entonces). Úsalo como prueba de disponibilidad. |
+| `GET /metrics` | Métricas en formato Prometheus. |
+
+Las métricas son:
+
+| Métrica | Tipo | Qué cuenta |
+|---|---|---|
+| `mymlflow_serving_requests_total{model,status}` | counter | Peticiones, por modelo y resultado. |
+| `mymlflow_serving_rows_total{model}` | counter | Filas puntuadas. |
+| `mymlflow_serving_request_duration_seconds{model}` | histogram | Tiempo de puntuación de una petición. |
+| `mymlflow_serving_errors_total{model,code}` | counter | Peticiones fallidas, por código de error. |
+| `mymlflow_serving_inflight_requests` | gauge | Peticiones que se están puntuando ahora. |
+| `mymlflow_serving_batch_rows` | histogram | Filas por lote, con la agrupación activada. |
+| `mymlflow_serving_models_loaded` | gauge | Modelos en memoria. |
+| `mymlflow_serving_log_dropped_total` | counter | Registros de predicción no escritos porque la cola estaba llena. |
+| `process_start_time_seconds` | gauge | Cuándo arrancó el proceso. |
+
+## Registros de predicción
+
+Cada llamada que pasa por la URL del endpoint se registra como antes, así que la pestaña **Monitor**, las comprobaciones de deriva, los resultados reales y las comparaciones de retadores funcionan igual con un runtime dedicado. También se registran los servicios de tu red que llaman directamente a un runtime: el propio runtime escribe los registros, en segundo plano, y cuenta los que tuvo que descartar.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET` / `POST /workspaces/{id}/serving-runtimes` | Lista o crea runtimes (crean los administradores). |
+| `GET` / `PATCH` / `DELETE /serving-runtimes/{id}` | Lee, cambia o borra un runtime. Un runtime con endpoints no se puede borrar. |
+| `GET /serving-runtimes/{id}/health` | Pregunta al runtime ahora. |
+| `GET /serving-runtimes/{id}/manifests?format=kubernetes` | Manifiestos (`kubernetes` o `compose`). |
+| `GET` / `PUT /deployments/{id}/serving` | Dónde se ejecuta un endpoint, agrupación, SLO, despliegue gradual y última prueba de carga. |
+
+<CardGrid>
+<Card title="Despliegues graduales" href="/docs/guides/deployments/rollouts/">Pasa el tráfico a un modelo nuevo paso a paso.</Card>
+<Card title="SLO y pruebas de carga" href="/docs/monitoring/slos-and-load-tests/">Fija objetivos de latencia y errores y mídelos.</Card>
+<Card title="Asíncrono y streaming" href="/docs/guides/deployments/async-and-streaming/">Predicciones largas y colas de mensajes.</Card>
+<Card title="Runtimes de servicio dedicados" href="/docs/self-hosting/serving-runtimes/">Ejecútalos en tu propio servidor o clúster.</Card>
+</CardGrid>

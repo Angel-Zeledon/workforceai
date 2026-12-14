@@ -1,0 +1,56 @@
+---
+sourceHash: "25bb32ad1dc2"
+title: "Por qué importa el preprocesamiento"
+description: "Qué hacen la codificación, el escalado y la imputación, y por qué se ajustan solo con filas de entrenamiento."
+kind: concept
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation", "features/transformations"]
+docs: ["modeling/preprocessing", "concepts/pipelines"]
+---
+
+En este paso aprendes qué hace cada tipo de preprocesamiento y lo localizas en el editor que ya usaste. Importa porque saber por qué existe un paso te permite decidir qué necesita cada columna, en vez de aplicarlo todo.
+
+## La idea
+
+Los datos en bruto rara vez tienen la forma que un algoritmo puede usar. Tres familias cubren casi todo.
+
+**Imputación**: rellena valores faltantes, por ejemplo con la mediana o la categoría más frecuente. En la app son las operaciones de **Rellenar vacíos**. Sin ella, muchos algoritmos se detienen o descartan filas sin avisar.
+
+**Codificación**: convierte categorías en números. One-hot crea una columna 0/1 por categoría y sirve para pocas categorías. La codificación por objetivo sirve para muchas, pero usa la respuesta para construir una variable, así que exige cuidado. En el editor están en **Convertir categorías en números**.
+
+**Escalado**: pone las columnas numéricas en rangos comparables. **Estandarizar** da media cero y dispersión unitaria; un escalador robusto usa la mediana y lo alteran menos los valores extremos. Los algoritmos basados en distancias o gradientes, como los vecinos más cercanos y las redes neuronales, dependen de la escala. Los basados en árboles, como bosques y boosting, no. Los encuentras en **Escalar números**.
+
+Hay una regla por encima de todas: todo paso que aprende de los datos (una media, un valor de relleno, un conjunto de categorías) debe aprender solo de las filas de entrenamiento. Después, el mismo paso ya ajustado transforma las filas de validación y cualquier fila futura. Si aprende de todo, la información de prueba se filtra al entrenamiento.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el pipeline de churn preparado, parte **Columnas**. Pulsa la etiqueta de `department` y lee su **Antes y después**: las categorías pasan a columnas 0/1.
+2. Pulsa la etiqueta de una columna numérica y compara **Antes y después**: los valores se recentran y se reescalan.
+3. Busca **Sugerencia:** en una columna con celdas vacías y pulsa "?" para leer las cifras detrás de la regla.
+4. En **Pasos en orden**, comprueba que el relleno va antes del escalado.
+5. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar** para ver cuántas columnas llegan a los modelos.
+
+</Steps>
+
+Las columnas que ningún paso trata no detienen una ejecución: las categorías de texto se codifican de forma ordinal, las fechas se dividen en año, mes, día y día de la semana, los booleanos pasan a 0 y 1, y las columnas vacías o de texto libre se descartan. Al predecir, los valores numéricos y booleanos faltantes se rellenan con valores aprendidos en las filas de entrenamiento. Elegir tú los pasos te da control. mymlflow guarda los pasos ya ajustados junto con el modelo, así que un endpoint desplegado los aplica a los valores sin procesar que le envías.
+
+## Errores comunes
+
+- Codificar con one-hot una columna con cientos de categorías: la tabla se vuelve muy ancha. Mira antes los valores de la columna en la tabla.
+- Escalar para un modelo basado en árboles esperando una mejora; casi nunca cambia nada.
+- Rellenar con la media una columna asimétrica; la mediana suele ser más segura.
+- Codificar una columna de identificadores. No tiene ningún patrón e invita a memorizar.
+- Poner los pasos en mal orden. La comprobación avisa "El paso N ya reemplazó..." con un enlace **Abrir el paso N**.
+
+## Como científico de datos
+
+Preparar con todo el conjunto de datos es la filtración silenciosa más común: la puntuación sale mejor en el cuaderno y peor en producción. Hacerlo como pasos del pipeline elimina el problema. Empieza con una preparación simple y una línea base que superar; añade complejidad solo cuando **Antes y después** y la clasificación lo justifiquen.
+
+## Para seguir
+
+Para el razonamiento de cada familia, lee [Escalado](/features/scaling/), [Codificación](/features/encoding/), [Imputación](/features/imputation/) y [Transformaciones](/features/transformations/).

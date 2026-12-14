@@ -1,0 +1,44 @@
+---
+title: "Find anything, trace where it came from and work from the inbox"
+description: "Search every item of the workspace with Ctrl+K, read the lineage of a dataset or model, link items by hand, and keep up with approvals and failures in the inbox."
+kind: app
+minutes: 9
+app:
+  section: overview
+  demo: false
+theory: []
+docs: ["guides/data/lineage-and-search", "guides/inbox-and-activity"]
+checkpoint: "You should see a search result for a dataset opened from Ctrl+K, a lineage side panel with Came from, Used by and If this changes, a manual link you added and an inbox item you marked as read."
+---
+
+In this step you will find things quickly, see what depends on a dataset before you change it, and handle what needs you from one place. It matters because a change to one table can break a dashboard, a model and an agent that you never opened.
+
+## The idea
+
+Everything in a workspace is an item: data sources, data versions, feature views, runs, models, deployments, notebooks, prompts, RAG indexes, dashboards and agents. The platform connects them in one **lineage** graph and finds them with one **search**. The graph reads left to right: sources on the left, what depends on them on the right. A detail page's **Lineage** panel shows **Came from**, **Used by** and **If this changes**, the count of runs, models, deployments, dashboards, reports and agents that depend on the item. Some connections cannot be seen automatically, such as a notebook that reads a table, so you can link items by hand with a relation such as `reads` or `feeds`.
+
+The **Inbox** gathers what needs you: mentions, approvals waiting for your decision, failures of things you own or follow, and answers to your requests. The bell shows how many items are unread.
+
+## Step by step
+
+<Steps>
+
+1. Press `Ctrl+K` (`Cmd+K` on a Mac) and type at least two letters. Items are grouped by kind; you see only items of projects you can read.
+2. Open a dataset and select **Lineage**. Read **Came from** for what it was built from, and **If this changes** before you alter it.
+3. Under **Link it to something**, add a link to a notebook that reads the dataset, with the relation `reads` and a short note. Only links you added can be removed.
+4. Open the bell to read the latest items, or open **Inbox**. Use the **Approvals** tab to decide what waits for you; use **Only what I can decide** to hide the rest.
+5. Select **Follow** on a dataset you own. Choose **Everything**, **Failures and warnings only** or **Nothing (mute)**, and check your email settings on the **Settings** tab of the inbox.
+
+</Steps>
+
+## Common mistakes
+
+- Reading the graph as proof of cause. Links are the platform's record of what it knows, and hand links are only as good as the person who added them.
+- Following everything. Choose failures and warnings for shared datasets, or your inbox fills with noise.
+- Acting on an approval from the inbox without the reason. A rejection asks for a reason that the requester will see.
+
+## If you come from…
+
+- **dbt.** dbt builds a lineage graph from the models it runs. Here the graph also includes runs, models, dashboards and agents, and the links you add by hand.
+- **Airflow.** Airflow shows dependencies between tasks in a DAG. Here the graph follows the data, so you see what a table feeds, not only the order of jobs.
+- **Slack or email alerts.** Those send a message per event. The inbox keeps one list you can filter, mark read and decide from.

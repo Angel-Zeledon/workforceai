@@ -1,0 +1,14 @@
+# Controller decisions 2026-12-09 (owner: "toma las mejores decisiones")
+- INT20c evaluation caps: KEEP 5 action rules, 5 destinations, 20 forecast series, approvals on.
+- AutoML: caps 30 models / 60 min per run; 5 runs and 120 min per day per workspace (evaluation). Autopilot 32% / top 4, comprehensive top 5; no sampling under 10,000 rows; stratified sampling for classification.
+- Serving: runtimes start on demand, plus at server start for deployments that are active (avoid cold start in prod). Evaluation caps 1 runtime, 1 replica, 2 consumers: KEEP. Rollouts/canary promotion require challenger approval when workspace approvals are on (validator gate always).
+- Integrations: server ambient credentials OFF by default; Snowflake and BigQuery labelled Beta; no re-upload of models imported under non-permissive licenses: KEEP.
+- Platform: Terraform providers (MPL-2.0) acceptable as operator tooling, not shipped/linked with the product.
+- Cost alert emails: bilingual en+es in one message until accounts store a language.
+- Domain phase C: 302 first, switch to 301 after a week clean. Healthcheck cron: add at deploy.
+- Left to owner (commercial/legal): support wording, license maintenance terms.
+- Platform: viewers can no longer create synthetic data copies or restore dismissed findings (write needed); data_scientist == member (narrower via custom roles); OIDC SSO loses its plan check (no plan gating).
+- AutoML daily caps count per WORKSPACE (shared by members). AutoDoc stays synchronous.
+- trackcompat: NaN/Inf metrics accepted (stored, shown, excluded from aggregates); MCP read-only for dashboards/alerts.
+- devx: SSH keeps notebook alive max 12h past idle; conda base pinned; registry push now, one credential per workspace, keep last 10 digests/env, never delete digests used in last 30 days; uploads exclude .env/private keys unless --include-secrets-files.
+- dlauto: NO pretrained torchvision weights (licence risk); scratch architectures + verified Apache-2.0 HF models only. GPU image optional operator build, not published now.

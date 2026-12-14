@@ -1,0 +1,47 @@
+---
+sourceHash: "bdfe644b9638"
+title: "Monitoriza un modelo ventana a ventana"
+description: "Convierte el tráfico en ventanas por hora, día o semana, compara con una referencia, añade respuestas tardías y alerta sin ruido."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring", "mlops/drift"]
+docs: ["guides/deployments/model-monitoring", "monitoring/drift-and-alerts"]
+checkpoint: "Deberías ver la tarjeta Monitorización del modelo con una referencia, ventanas con métricas de deriva y calidad y un estado de rendimiento que dice Provisional o Final."
+---
+
+En este paso convertirás el tráfico de un despliegue en una serie temporal de métricas. Importa porque un modelo rara vez falla con un error: empeora en silencio, y quieres verlo antes que el negocio.
+
+## La idea
+
+La **monitorización del modelo** construye **ventanas** (hora, día o semana) a partir del tráfico en vivo. Cada una guarda métricas por familias: volumen, calidad de datos (vacíos, fuera de rango, categorías nuevas, violaciones de esquema), **deriva de predicciones**, **deriva de entradas** (PSI de cada entrada y la mayor), deriva de atribución y **rendimiento**. La deriva se mide frente a una **referencia**: las filas de prueba del propio modelo, o un periodo de tu tráfico que consideres normal. El rendimiento necesita los **resultados reales**, que llegan tarde: una ventana es **Provisional** mientras siguen llegando respuestas y **Final** cuando pasó el retraso de las etiquetas, y una ventana con pocas respuestas queda en **Pocas respuestas**. Las alertas usan **histéresis**: esperan varias ventanas malas seguidas para saltar y varias buenas para apagarse, lo que evita tanto problemas sin ver como avisos ruidosos.
+
+<Screenshot src="/courses/dsmle/model-monitoring-es.webp" alt="Monitoreo de un endpoint con umbrales de deriva e informes" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el despliegue y los ajustes de monitorización (**Monitorización del modelo**). Activa **Monitorización activa**, elige el **Tamaño de ventana**, cuántas ventanas mantener a la vista y **Comparar con**: **Datos de entrenamiento** o **Un periodo de referencia**.
+2. Pulsa **Ejecutar ahora**. Lee la primera comprobación: la referencia (**Comparado con**, filas, fecha de creación) y las ventanas calculadas.
+3. Lee las familias: **Deriva de predicciones**, **Deriva de entradas** y **Calidad de datos**. Abre el mayor cambio de entrada y comprueba si es un cambio real o una fuente de datos rota.
+4. Envía los resultados reales de predicciones pasadas. Lee **Rendimiento** y su estado: **Provisional**, **Final** o pocas respuestas.
+5. Añade una métrica propia a partir de una fórmula (**Métricas propias**) y una regla de alerta con un canal (Slack, correo o webhook) y un umbral que deba romperse durante varias ventanas.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar una referencia de un periodo que ya era raro.
+- Alertar por una sola ventana. La histéresis existe por algo.
+- Leer el rendimiento provisional como si fuera final.
+
+## Como científico de datos
+
+Elige las métricas según lo que duele: deriva para anticiparse, rendimiento para confirmar. La deriva es un síntoma, no un diagnóstico: combínala con la calidad de datos y con las explicaciones del siguiente paso. El monitor solo lee tráfico en vivo, no las llamadas de prueba de la app.

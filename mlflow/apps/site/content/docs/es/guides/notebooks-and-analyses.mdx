@@ -1,0 +1,119 @@
+---
+sourceHash: "44c74b05469d"
+title: "Cuadernos y análisis"
+description: "Abre un cuaderno de JupyterLab junto a tu proyecto y ejecuta análisis estadísticos sobre un conjunto de datos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+No toda pregunta necesita un pipeline. Dos herramientas dentro de un proyecto te permiten trabajar con más libertad:
+
+- Los **cuadernos** te dan JupyterLab, el editor de cuadernos que conocen los científicos de datos, vinculado a tu proyecto.
+- Los **análisis** ejecutan procedimientos estadísticos clásicos sobre una fuente de datos (una prueba t, una regresión, una curva de supervivencia) sin escribir código, y guardan los resultados.
+
+Ambas están en el proyecto. En el **Resumen** del proyecto, abre el menú **Herramientas** y selecciona **Cuadernos** o **Análisis**.
+
+## Cuadernos
+
+Un cuaderno es un documento que mezcla código, resultados y notas. En mymlflow, cada cuaderno se abre en su propia sesión de JupyterLab, que se ejecuta en un contenedor que te pertenece.
+
+### Crea un cuaderno
+
+<Steps>
+
+### Abre Cuadernos
+
+En el proyecto, abre **Herramientas** y selecciona **Cuadernos**. La lista muestra cada cuaderno con su **Nombre**, **Kernel** y la hora de **Modificado**.
+
+### Selecciona Nuevo cuaderno
+
+Escribe un nombre, por ejemplo `exploracion.ipynb`, y elige el **Kernel**. Selecciona **Crear**.
+
+</Steps>
+
+### Inicia y detén una sesión
+
+Selecciona **Abrir** en un cuaderno. El botón muestra **Iniciando...** mientras arranca la sesión, y luego JupyterLab aparece integrado en la página. Un enlace encima te permite **abrir en una pestaña nueva**.
+
+Una sesión sigue activa mientras la usas. mymlflow la mantiene viva con un latido, y se detiene sola tras un período sin actividad (30 minutos por defecto, definido por tu administrador). El archivo del cuaderno se guarda, así que puedes abrirlo otra vez más tarde y ejecutarlo de nuevo desde el principio.
+
+<Warning title="Backend de cuadernos no disponible">
+Si la página dice **Backend de cuadernos no disponible**, el servidor se ejecuta sin soporte de contenedores, así que no puede iniciar JupyterLab. Un administrador debe cambiar el backend de cuadernos a Docker y reiniciar el servidor. Consulta [Configuración](/docs/self-hosting/configuration/).
+</Warning>
+
+Roles: cualquier miembro del proyecto que pueda editar puede crear, cambiar e iniciar cuadernos. Los lectores pueden ver la lista. Las sesiones son personales: listas y detienes las tuyas.
+
+<Tip>
+Usa un cuaderno para explorar y después pasa a un pipeline lo que funcione. Los pipelines tienen versiones y son repetibles; los cuadernos no. Todo lo que quieras desplegar debe terminar en un pipeline.
+</Tip>
+
+Para llevarte el código de un cuaderno fuera de la plataforma, abre el menú de la fila y elige **Descargar como script de Python**: las celdas de código se convierten en un único archivo `.py` (`GET /notebooks/{id}/export.py`).
+
+## Análisis
+
+Un **análisis** es un procedimiento estadístico aplicado a una fuente de datos. Responde preguntas como "¿los dos grupos tienen promedios distintos?" o "¿esta variable predice aquella?". mymlflow calcula el estadístico de prueba, el valor p, un tamaño del efecto y un intervalo de confianza, dibuja un gráfico y escribe una interpretación breve.
+
+Los análisis son distintos del perfil de datos. El perfil describe los datos. Un análisis contrasta una hipótesis sobre ellos. Consulta [Explorar un conjunto de datos](/docs/guides/data/explore/) para el perfil.
+
+### Ejecuta un análisis
+
+<Steps>
+
+### Abre Análisis
+
+En el proyecto, abre **Herramientas** y selecciona **Análisis**. Bajo **Iniciar un análisis nuevo**, elige una familia: **Comparar dos grupos**, **Comparar muchos grupos**, **Asociación categórica**, **Regresión**, **Supervivencia** o **Pronóstico**.
+
+### Elige el procedimiento y los datos
+
+En el asistente **Nuevo análisis**, elige el **Procedimiento**, ponle un nombre al análisis (por ejemplo `altura-por-tratamiento`) y elige la **Fuente de datos**.
+
+### Completa los parámetros
+
+En **Parámetros**, indica las columnas que necesita el procedimiento, por ejemplo una **Columna de agrupación** y una **Columna de medida**. Los campos cambian según el procedimiento.
+
+### Previsualiza y guarda
+
+Selecciona **Vista previa** para ejecutarlo sin guardar, y lee el resultado. Cuando estés conforme, selecciona **Guardar**. El análisis se agrega a **Análisis guardados**.
+
+</Steps>
+
+Abre un análisis guardado y selecciona **Ejecutar de nuevo** para repetirlo, por ejemplo después de actualizar los datos. La tabla **Historial** guarda cada ejecución con su **Cuándo**, **Estadístico**, **Valor p** y **Duración**, para que veas cómo cambia el resultado con el tiempo.
+
+### Procedimientos disponibles
+
+| Familia | Procedimientos | Úsalo para |
+|---|---|---|
+| **Comparar dos grupos** | **Prueba t de dos muestras**, **Prueba t de Welch**, **Prueba t pareada**, **U de Mann-Whitney** | Comparar el promedio (o el ranking) de una medida entre dos grupos. La de Welch no asume varianzas iguales. Mann-Whitney no asume una distribución normal |
+| **Comparar muchos grupos** | **ANOVA de un factor**, **Kruskal-Wallis** | Comparar tres o más grupos |
+| **Asociación categórica** | **Chi-cuadrado de independencia** | Comprobar si dos columnas categóricas están relacionadas |
+| **Regresión** | **Regresión OLS** | Medir cómo se relacionan las variables predictoras con una respuesta numérica |
+| **Supervivencia** | **Supervivencia de Kaplan-Meier**, **Prueba log-rank**, **Cox de riesgos proporcionales** | Estudiar el tiempo hasta un evento, con una columna de evento (0 o 1) |
+| **Pronóstico** | **Pronóstico ARIMA**, **Pronóstico Prophet** | Proyectar una serie hacia adelante en un horizonte |
+
+Un procedimiento que necesita un componente opcional que no está instalado en tu servidor lo indica al ejecutarlo.
+
+### Lee un resultado
+
+La tarjeta de resultado muestra el **estadístico de prueba**, el **valor p**, un tamaño del efecto y un **IC del 95%** cuando el procedimiento lo proporciona, y una interpretación breve en lenguaje simple. Ten en cuenta tres cosas:
+
+- Un valor p pequeño dice que los datos serían inusuales si no hubiera efecto. No dice que el efecto sea grande o importante. Mira el tamaño del efecto.
+- Una prueba responde una sola pregunta. Hacer muchas pruebas sobre los mismos datos hace que algunas parezcan significativas por azar.
+- Revisa los supuestos del procedimiento. Por ejemplo, una prueba t supone datos aproximadamente normales en cada grupo.
+
+## Dónde se guardan los resultados
+
+- Un cuaderno se guarda como archivo junto con tu proyecto. Su contenedor de sesión es temporal, así que guarda tu trabajo en el cuaderno, no solo en memoria.
+- Un análisis guardado conserva su nombre, el procedimiento, los parámetros y la fuente de datos. Cada ejecución se guarda con su resultado y su gráfico, y el historial se conserva hasta que elimines el análisis.
+- Una vista previa no se guarda.
+
+Los análisis leen una fuente de datos que es una subida CSV o cualquier otra fuente del espacio de trabajo. Para una fuente de base de datos, ejecutar un análisis vuelve a ejecutar la consulta, así que necesita el mismo rol que ejecutar consultas sobre conexiones.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Explorar un conjunto de datos" href="/docs/guides/data/explore/">Perfila los datos antes de probar hipótesis.</Card>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Convierte lo aprendido en un modelo.</Card>
+<Card title="Conectar una base de datos" href="/docs/guides/data/connections/">Analiza tablas en vivo.</Card>
+</CardGrid>

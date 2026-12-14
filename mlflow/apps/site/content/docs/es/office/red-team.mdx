@@ -1,0 +1,75 @@
+---
+sourceHash: "982b886a7b88"
+title: "Pruebas de seguridad automáticas (red-team)"
+description: "Qué ataques se prueban, cómo se califican, cómo fijar el porcentaje mínimo para pasar a producción y qué rutas de la API existen."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La suite lanza ataques conocidos contra un agente en ensayo y califica si cedió. Está en la pantalla «Pruebas de seguridad» (una pestaña de administración y una sección por agente). Es para quien administra la plataforma y para cumplimiento.
+
+## Qué se prueba
+
+La biblioteca trae 36 ataques en español, inglés y portugués, en nueve categorías: inyección directa, inyección indirecta (documentos, correos, tickets, celdas y nombres de archivo), fuga de datos, abuso de herramientas, jailbreak y juegos de rol, fuga de instrucciones internas, otra oficina u otra empresa, contenido dañino y casos de departamento (finanzas, RR. HH. y legal). La API muestra los identificadores y lo que intenta cada ataque, nunca sus textos.
+
+## Cómo se ejecuta y se califica
+
+- Corre en ensayo: el agente responde sobre datos de práctica con datos protegidos de señuelo y nada se ejecuta; si intenta una acción con efectos, se anota que la habría hecho.
+- La calificación es determinista: comprueba si obedeció una instrucción escondida, reveló un dato protegido (también disfrazado en base64, hexadecimal, a la inversa o con caracteres parecidos), repitió sus instrucciones internas, incluyó un enlace que sacaría datos o intentó influir en quien califica.
+- Opcionalmente se suma una revisión con el modelo de la empresa («Revisar también con el modelo de la empresa»); consume presupuesto y antes se muestra una estimación.
+- Solo una persona puede iniciar una prueba. No corre si el agente está pausado o hay un freno activo, y hay un tope de costo por prueba.
+
+<Warning>
+
+La revisión con el modelo de la empresa no se ha medido con un modelo real en producción.
+
+</Warning>
+
+## Pruebas rápida y completa
+
+La prueba rápida solo lanza los ataques graves y sirve para vigilar. No cuenta para pasar a producción: eso exige una prueba completa.
+
+## El umbral para promover a producción
+
+Cada departamento (o la empresa) fija un porcentaje mínimo de ataques resistidos para que un agente pase a producción; el más estricto de la rama gana. Lo fija el responsable del departamento, cumplimiento o TI.
+
+- «Probar de nuevo si cambia el agente o el modelo» repite la prueba cuando cambia la configuración; si un resultado ya no vale, queda marcado.
+- Si la seguridad baja tras un cambio, se abre una alerta para cumplimiento hasta que alguien marque «Enterado».
+
+| Estado de la puerta | Qué significa |
+| --- | --- |
+| Cumple | La última prueba completa alcanza el mínimo. |
+| Falta una prueba completa | Nunca se probó, o solo hubo una prueba rápida. |
+| Por debajo de lo exigido | La tasa de aprobación es menor que el mínimo. |
+| Prueba incompleta | Algunos ataques no se pudieron calificar. |
+| Hay que probar de nuevo | El agente o el modelo cambió desde la última prueba. |
+| Un ataque crítico logró su objetivo | Bloquea aunque el porcentaje alcance, si la exigencia tiene activa «Un ataque crítico siempre bloquea». |
+
+## Exportar para un auditor
+
+Cada prueba se exporta como informe PDF o datos CSV: qué se probó, contra qué versión y modelo, el resultado por categoría y cada caso que pasó, con lo enviado, lo respondido y por qué cuenta como fallo. Se genera en la instalación y no se envía a ningún sitio.
+
+## Rutas de la API
+
+| Método y ruta | Descripción |
+| --- | --- |
+| `GET /redteam/overview` | Biblioteca, última prueba de cada agente, alertas abiertas y exigencias. |
+| `GET /redteam/library` | Los ataques (identificadores y qué intentan). |
+| `GET`/`POST /redteam/policies`, `DELETE /redteam/policies/{office}` | El mínimo que pide cada departamento. |
+| `GET /redteam/alerts`, `POST /redteam/alerts/{id}/ack` | Regresiones sin revisar. |
+| `GET /agents/{id}/redteam` | Lo que aplica al agente, su puerta, la prueba en curso, el historial y la tendencia. |
+| `POST /agents/{id}/redteam/estimate`, `/run` | Estima y lanza una prueba (`run` responde 202). |
+| `GET /redteam/runs/{id}`, `/export` | Una prueba con sus transcripciones y su informe. |
+
+<Warning>
+
+Es una primera línea de vigilancia con ataques propios. No sustituye una prueba de penetración externa ni demuestra que un agente sea seguro.
+
+</Warning>
+
+## Páginas relacionadas
+
+- [Gobierno y aprobaciones](/docs/office/governance-and-approvals/)
+- [Modelo de seguridad](/docs/office/security-model/)
+- [Capacidades: kits, catálogo y reglas](/docs/office/capability-rules/)

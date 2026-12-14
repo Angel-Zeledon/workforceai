@@ -1,0 +1,8 @@
+{
+  "registered_models": [
+    {
+      "name": "churn-model",
+      "description": "churn"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+---
+sourceHash: "cb5f62c8ecc7"
+title: "Mueve un endpoint a un runtime de servicio dedicado"
+description: "Elige entre responder dentro de la API o en un runtime aparte con su propio escalado, GPU y agrupación de peticiones."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/serving-runtimes", "self-hosting/serving-runtimes"]
+checkpoint: "Deberías ver un endpoint cuya pestaña Servicio dice Runtime dedicado, un runtime con el estado listo y el número de modelos que cargó."
+---
+
+En este paso moverás un endpoint del proceso de la aplicación a un runtime de servicio. Importa porque la forma de servir un modelo decide su latencia, su coste y su radio de impacto, y un modelo pesado no debería frenar al resto de la plataforma.
+
+## La idea
+
+Por defecto un endpoint responde **en el propio proceso**: el modelo se carga una vez dentro de la API. Es la mejor opción para la mayoría de los modelos y no requiere configuración. Un **runtime de servicio** es un proceso o contenedor aparte que puntúa. Escala por su cuenta (réplicas, autoescalado, escala a cero), puede correr en una GPU, puede **agrupar** peticiones de forma dinámica y puede alojar muchos modelos a la vez, descargando el menos usado recientemente cuando se queda sin espacio. La dirección del endpoint, la petición, la respuesta y los códigos de error no cambian; el acceso, el recuento y el registro siguen en mymlflow. Con **Responder en el proceso si el runtime no está disponible**, un reinicio o un arranque en frío no se convierte en una caída.
+
+<Screenshot src="/courses/dsmle/serving-runtimes-es.webp" alt="Opciones de servicio y objetivos de nivel de servicio" />
+
+## Paso a paso
+
+<Steps>
+
+1. Quien administra abre **Ajustes > Runtimes de servicio** y pulsa **Nuevo runtime**. Dale un nombre corto que coincida con un runtime que ejecute tu instalación.
+2. Abre el endpoint y su pestaña **Servicio**. Cambia **Dónde se ejecuta** a **Runtime dedicado**, elige el runtime y guarda.
+3. Lee el estado: **listo**, **arrancando** o **inalcanzable**, y el número de modelos cargados. Envía una predicción desde **Probar**.
+4. Decide sobre **Responder en el proceso si el runtime no está disponible**: activado sigue respondiendo durante un reinicio; desactivado da un error sobre el que puedes alertar.
+5. Abre **Manifiestos** para obtener archivos de Kubernetes o Compose con autoescalado (CPU, peticiones por segundo o latencia), escala a cero y GPU, para que los aplique tu operador.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Mover todos los modelos. Un modelo pequeño sale más barato en el propio proceso.
+- Desactivar el respaldo antes de tener una alerta sobre el error que produciría.
+- Dimensionar el máximo de modelos sin mirar la memoria.
+
+## Como científico de datos
+
+Elige por endpoint, según el modelo: tamaño, tráfico, GPU. El runtime y sus manifiestos son la forma en que una persona de ML engineering entrega un modelo a operaciones sin cambiar a un solo cliente. Las cuentas de evaluación tienen límites de runtimes y réplicas; una instalación con licencia define los suyos.

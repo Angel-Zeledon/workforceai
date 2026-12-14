@@ -1,0 +1,109 @@
+---
+sourceHash: "453dec1ba79f"
+title: "Estrategias de imputación"
+description: "Completa los valores faltantes de forma que conserve la señal y no filtre información."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Elegir una estrategia de imputación por columna"
+  - "Explicar cómo la imputación reduce la varianza"
+  - "Reconocer cuándo la falta de datos es en sí misma información y conservarla"
+prerequisites:
+  - "data/missing-values"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de imputación"
+  steps:
+    - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga valores faltantes."
+    - "En la parte Columnas busca una columna con vacíos, pulsa Elegir... y, en Rellenar vacíos, elige Rellenar vacíos: mediana (o media). Su etiqueta muestra Antes y después sobre una muestra real."
+    - "Pon Strategy en median para una columna numérica y entrena."
+    - "Añade un segundo paso de Imputación para una columna categórica con Strategy en most_frequent."
+quiz:
+  - q: "Una columna de salarios está muy sesgada a la derecha, con unos pocos valores muy altos y algunas entradas vacías. ¿Qué estrategia suele ser más segura que la media?"
+    options:
+      - "Mediana"
+      - "Valor más frecuente"
+      - "Constante 0"
+      - "Eliminar la columna"
+    answer: 0
+    explain: "La mediana no la arrastran los valores extremos, así que los valores rellenados se mantienen típicos. Una media imputada en una columna sesgada queda por encima de la mayoría de los valores reales."
+  - q: "¿Qué le pasa a la varianza de una columna si rellenas con la media el 50% de valores faltantes?"
+    options:
+      - "Aumenta"
+      - "Se mantiene igual"
+      - "Se vuelve cero"
+      - "Se reduce, porque las filas rellenadas no agregan dispersión"
+    answer: 3
+    explain: "Las filas rellenadas quedan exactamente en la media, así que no agregan desviación, pero sí aumentan el número de filas. En el ejemplo resuelto, la varianza baja de 8 a 4. Las relaciones con otras columnas también se debilitan."
+  - q: "¿En qué caso conviene guardar un registro de qué valores faltaban?"
+    options:
+      - "Cuando el hecho de que un valor falte está relacionado con el objetivo, por ejemplo ingresos en blanco de personas que incumplen más seguido"
+      - "Cuando los datos no tienen valores faltantes"
+      - "Nunca, es ruido"
+      - "Solo para el objetivo"
+    answer: 0
+    explain: "Si la ausencia lleva información, rellenarla borra esa información. Una columna aparte de marca, o un relleno constante que se note, permite que el modelo la use."
+---
+
+## Intuición
+
+Un formulario con algunas casillas en blanco aún tiene que procesarse. La mayoría de los modelos no aceptan un vacío, así que hay que poner algo ahí. Esto es la **imputación**: reemplazar los valores faltantes por un número o una categoría plausible.
+
+La tentación es tratarla como tarea de limpieza. Es una decisión de modelado, porque lo que escribas en el espacio vacío es algo que el modelo va a creer. Tres preguntas guían la elección:
+
+1. **¿Por qué falta?** Si la razón es aleatoria, cualquier relleno razonable sirve. Si la ausencia depende del valor mismo o del desenlace (personas con ingresos altos dejan vacía la casilla de ingresos), los vacíos llevan información. Ver [Valores faltantes](/data/missing-values/).
+2. **¿Qué tipo de columna es?** La media y la mediana necesitan números. Para categorías, usa el valor más frecuente o una categoría nueva llamada "faltante".
+3. **¿Cuánto falta?** Una columna que está 60% vacía tiene poco que decir. Adivinar para la mayoría de las filas puede agregar más ruido que señal.
+
+La imputación también es un intercambio: conserva todas las filas, pero reemplaza lo desconocido por conjeturas, y las conjeturas varían menos que los datos reales.
+
+## Visualízalo
+
+<Figure caption="Cinco valores observados y la misma columna después de rellenar cinco filas faltantes con la media. Los puntos imputados (resaltados) se apilan sobre la media y la dispersión se reduce.">
+<ImputationShrink beforeLabel="Valores observados: varianza 8" afterLabel="Después de rellenar 5 filas faltantes con la media: varianza 4" />
+</Figure>
+
+## La matemática
+
+Las estrategias comunes para una columna numérica son la media <M tex="\bar{x}" />, la mediana y una constante como 0. Para una columna categórica son el valor más frecuente y una constante como "faltante".
+
+Por qué la media reduce la dispersión. Supón que <M tex="n" /> valores están observados con varianza <M tex="s^2" /> (con la fórmula poblacional, suma de cuadrados dividida entre <M tex="n" />), y que <M tex="k" /> filas más faltan y se rellenan con la media <M tex="\bar{x}" />. Las filas nuevas tienen desviación 0, así que la suma de cuadrados de las desviaciones no cambia, pero ahora se divide entre <M tex="n + k" /> filas:
+
+<MathBlock tex="s^2_{\text{after}} = \frac{n}{n+k}\, s^2" />
+
+Con la mitad de las filas faltantes (<M tex="k = n" />) la varianza se reduce a la mitad. Los errores estándar y las correlaciones calculados después son, por tanto, demasiado optimistas: los datos parecen más seguros de lo que son.
+
+Mediana frente a media: la media minimiza el error cuadrático y es el centro correcto para datos simétricos. La mediana minimiza el error absoluto y es robusta frente a valores atípicos y sesgo.
+
+## Ejemplo resuelto
+
+Cinco valores observados: 2, 4, 6, 8, 10. Media 6, varianza 8 (fórmula poblacional). Agrega cinco filas faltantes y rellénalas con la media 6.
+
+- Ahora son diez valores: 2, 4, 6, 8, 10, 6, 6, 6, 6, 6.
+- La suma de cuadrados de las desviaciones sigue siendo 40, ahora dividida entre 10: varianza **4**, exactamente <M tex="\tfrac{5}{10}\times 8" />.
+
+Luego, una columna sesgada: salarios en miles 30, 35, 40, 45, 50, 55, 60, 200. La media es 64.4, la mediana 47.5. Siete de las ocho personas ganan como máximo 60, así que rellenar un salario faltante con 64.4 pone a una persona por encima de casi todas las demás. La mediana, 47.5, es un valor mucho más típico.
+
+Por último, la falta informativa. Imagina un conjunto de datos de préstamos donde el ingreso está en blanco para solicitantes que no quisieron declararlo, y esos solicitantes incumplen con más frecuencia (ilustrativo). Si rellenas cada vacío con el ingreso mediano, un solicitante que no declaró parece un promedio, y la señal se pierde. Dos remedios: agrega una columna 0/1 "el ingreso faltaba" junto a la columna rellenada; o, para categorías, rellena con un valor nuevo "faltante" para que el modelo aprenda su significado.
+
+## Cómo lo hace mymlflow
+
+- **El paso.** En Pipeline Studio, el grupo **Rellenar vacíos** de la lista **Elegir...** ofrece **Rellenar vacíos: media**, **Rellenar vacíos: mediana**, **Rellenar vacíos: más frecuente** y **Rellenar vacíos: valor fijo** (que pide el valor a usar). Elige la estrategia por columna, o selecciona varias columnas y usa **Elegir para N columnas**; las sugerencias se aplican con **Aplicar**. Como red de seguridad, los pipelines de Studio también rellenan al predecir cualquier valor numérico o booleano faltante con valores aprendidos con las filas de entrenamiento, pero solo un paso de Imputación te deja elegir la estrategia.
+- **Numérica frente a categórica.** La media y la mediana se aplican solo a columnas numéricas. El valor más frecuente y la constante también sirven para categorías.
+- **Recomendaciones.** Para columnas numéricas con valores faltantes, el recomendador sugiere **median** ("robusta frente a valores atípicos y sesgo"), y para columnas categóricas **most_frequent**, indicando las columnas y la proporción faltante.
+- **Ajustado dentro de cada partición.** Los valores de relleno (medias, medianas, categorías más frecuentes) se calculan con las filas de entrenamiento de cada partición, así que las filas de validación nunca influyen en ellos.
+- **Marcas de falta.** El paso de Imputación no agrega una columna de marca. Para conservar la falta informativa hoy, usa la estrategia **constant** con un relleno distintivo para categorías, o prepara una columna de marca en tus datos antes de subirlos, usando solo información conocida al momento de predecir.
+- **Dónde mirar.** La pestaña **Faltantes** del perfil de datos muestra la tasa de faltantes por columna y las columnas afectadas.
+
+## Errores comunes
+
+- **Usar siempre la media.** La arrastran los valores atípicos y no tiene sentido para categorías. La mediana para números y el valor más frecuente para categorías son valores predeterminados más seguros.
+- **Imputar antes de dividir.** El valor de relleno usaría filas de prueba. Hazlo un paso de pipeline para que cada partición calcule el suyo.
+- **Imputar una columna casi vacía.** Una conjetura para el 80% de las filas agrega ruido. Considera eliminar la columna o conservar solo una marca de "estaba presente".
+- **Borrar vacíos informativos.** Si la falta se relaciona con el objetivo, conserva esa señal como marca o como categoría aparte.
+- **Imputar el objetivo.** Las filas sin objetivo no sirven para entrenar; elimínalas en lugar de inventar etiquetas.
+- **Confiar en las estadísticas después de imputar.** Las varianzas y correlaciones se sesgan hacia una dispersión menor; juzga la incertidumbre real de los datos a partir de los valores observados.

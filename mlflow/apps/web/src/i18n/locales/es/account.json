@@ -1,0 +1,220 @@
+{
+  "title": "Cuenta",
+  "subtitle": "Perfil, contraseña, tema, idioma, claves de API y tus datos.",
+  "profile": {
+    "header": "Perfil",
+    "displayName": "Nombre visible",
+    "save": "Guardar perfil"
+  },
+  "password": {
+    "header": "Contraseña",
+    "current": "Contraseña actual",
+    "new": "Contraseña nueva (mín. 10 caracteres)",
+    "confirm": "Confirmar contraseña nueva",
+    "mismatch": "Las contraseñas no coinciden.",
+    "signsOutOthers": "Al cambiar tu contraseña se cierran tus sesiones en otros dispositivos. Las claves de API siguen funcionando: revócalas en la página de claves de API si pueden estar comprometidas.",
+    "submit": "Cambiar contraseña",
+    "changed": "Contraseña cambiada.",
+    "tooLong": "La contraseña debe tener como máximo {{max}} bytes (las letras con tilde y los caracteres especiales ocupan más de uno)."
+  },
+  "language": {
+    "header": "Idioma",
+    "hint": "Se aplica en este navegador."
+  },
+  "notifications": {
+    "header": "Notificaciones",
+    "emailDisabled": "El correo electrónico no está configurado en este servidor, así que estas preferencias todavía no tienen efecto.",
+    "runFailed": "Ejecución fallida",
+    "runFailedHint": "Avísame por correo cuando falle una de mis ejecuciones.",
+    "runFinished": "Ejecución terminada",
+    "runFinishedHint": "Avísame por correo cuando una de mis ejecuciones termine correctamente.",
+    "driftAlert": "Alerta de deriva",
+    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva.",
+    "costAlert": "Alerta de presupuesto",
+    "costAlertHint": "Avísame por correo cuando un presupuesto de costes de un espacio que administro llegue al aviso o se agote."
+  },
+  "apiKeys": {
+    "header": "Claves de API",
+    "manage": "Administrar claves de API"
+  },
+  "data": {
+    "header": "Tus datos",
+    "exportBody": "Descarga un archivo JSON con tu perfil, tus membresías de espacios de trabajo y los metadatos de tus conjuntos de datos, experimentos y ejecuciones. No incluye los archivos originales.",
+    "export": "Descargar mis datos",
+    "deleteBody": "Elimina tu cuenta de forma permanente. Los espacios de trabajo donde eres el único miembro se eliminan con ella.",
+    "delete": "Eliminar mi cuenta",
+    "dialogTitle": "¿Eliminar tu cuenta?",
+    "dialogBody": "Esta acción no se puede deshacer. Se cerrará tu sesión en todos lados y se eliminarán con tu cuenta los espacios de trabajo donde eres el único miembro.",
+    "confirmDelete": "Eliminar cuenta",
+    "typeToConfirm": "Escribe {{email}} para confirmar",
+    "yourEmail": "tu correo electrónico"
+  },
+  "connect": {
+    "subtitle": "Deja que tu agente de programación entrene y despliegue modelos por ti. Crea una clave, pega la configuración en tu editor y pide lo que quieras con palabras normales.",
+    "keyTitle": "1. Crea una clave para tu editor",
+    "keyBody": "La clave permite a tu agente consultar, entrenar, desplegar y llamar modelos. Nunca hace público un endpoint.",
+    "workspaceLabel": "Espacio de trabajo",
+    "workspaceAll": "Todos mis espacios",
+    "scopes": "Permisos: leer, escribir y predecir.",
+    "create": "Crear clave",
+    "createAnother": "Crear otra clave",
+    "creating": "Creando...",
+    "created": "Clave creada. Ya está dentro de la configuración de la derecha y no se volverá a mostrar: copia la configuración ahora.",
+    "existingKey": "¿Ya tienes una clave con permisos de leer, escribir y predecir? Úsala en lugar de YOUR_API_KEY.",
+    "configTitle": "2. Pega esta configuración",
+    "clientLabel": "Editor",
+    "client": {
+      "claude": "Claude Code",
+      "cursor": "Cursor",
+      "vscode": "VS Code"
+    },
+    "intoFile": "Guárdala en {{file}} (raíz del proyecto):",
+    "intoTerminal": "Ejecuta esto en tu terminal:",
+    "placeholderHint": "Cambia YOUR_API_KEY por tu clave, o crea una a la izquierda para rellenarla.",
+    "tryTitle": "3. Pide un modelo",
+    "tryBody": "Abre tu agente y prueba:",
+    "tryPrompt": "Entrena un modelo con este CSV para predecir la baja de clientes, dime cuál ganó y dame un endpoint."
+  },
+  "tabs": {
+    "connect": "Conecta tu editor",
+    "profile": "Perfil",
+    "apiKeys": "Claves de API",
+    "label": "Secciones de la cuenta",
+    "security": "Seguridad",
+    "sounds": "Sonidos"
+  },
+  "security": {
+    "title": "Verificación en dos pasos",
+    "intro": "Pide una segunda prueba después de tu contraseña: un código de una app de autenticación o una llave de seguridad. Quien descubra tu contraseña seguirá sin poder entrar.",
+    "statusOn": "La verificación en dos pasos está activada.",
+    "statusOff": "La verificación en dos pasos está desactivada.",
+    "requiredByOn": "La exigen estos espacios de trabajo: {{workspaces}}.",
+    "requiredByOff": "Estos espacios de trabajo exigen verificación en dos pasos: {{workspaces}}. Actívala y vuelve a iniciar sesión para seguir usándolos.",
+    "noFactors": "Aún no tienes app de autenticación ni llave de seguridad.",
+    "factorsLabel": "Tus segundos factores",
+    "kindTotp": "App de autenticación",
+    "kindKey": "Llave de seguridad",
+    "added": "Añadida el {{date}}",
+    "lastUsed": "último uso el {{date}}",
+    "neverUsed": "sin usar",
+    "remove": "Quitar",
+    "removeAria": "Quitar {{name}}",
+    "removeTitle": "¿Quitar {{name}}?",
+    "removeBody": "Ya no podrás usarla para iniciar sesión.",
+    "removeLast": "Es tu último segundo factor: la verificación en dos pasos se desactiva y tus códigos de recuperación dejan de funcionar.",
+    "removeLastRequired": "Es tu último segundo factor. {{workspaces}} exigen verificación en dos pasos, así que perderás el acceso hasta que la vuelvas a activar.",
+    "removed": "Se quitó {{name}}.",
+    "setupTotp": "Configurar app de autenticación",
+    "addKey": "Añadir llave de seguridad",
+    "appsHint": "Sirve cualquier app de autenticación, por ejemplo Google Authenticator, Microsoft Authenticator, 1Password o Authy.",
+    "totp": {
+      "title": "Configurar una app de autenticación",
+      "scan": "Escanea este código QR con tu app de autenticación.",
+      "qrLabel": "Código QR para tu app de autenticación",
+      "cantScan": "¿No puedes escanearlo? Escribe la clave a mano",
+      "secretHint": "Escribe esta clave en la app (basada en tiempo, 6 dígitos):",
+      "copySecret": "Copiar clave",
+      "code": "Escribe el código de 6 dígitos que muestra la app ahora",
+      "name": "Nombre (opcional)",
+      "namePlaceholder": "App de autenticación",
+      "confirm": "Activar",
+      "confirming": "Comprobando…",
+      "added": "Se añadió la app de autenticación."
+    },
+    "key": {
+      "title": "Añadir una llave de seguridad",
+      "body": "Ponle un nombre y sigue las indicaciones del navegador (toca la llave o usa la huella o el PIN de tu dispositivo).",
+      "name": "Nombre",
+      "defaultName": "Llave de seguridad",
+      "register": "Continuar",
+      "waiting": "Esperando la llave…",
+      "added": "Se añadió la llave de seguridad.",
+      "cancelled": "La solicitud a la llave de seguridad se canceló o caducó. Inténtalo de nuevo."
+    },
+    "codes": {
+      "header": "Códigos de recuperación",
+      "intro": "Si pierdes el teléfono o la llave, un código de recuperación te deja entrar una vez.",
+      "left_one": "Queda {{count}} código.",
+      "left_other": "Quedan {{count}} códigos.",
+      "regenerate": "Crear códigos nuevos",
+      "regenerateTitle": "¿Crear códigos de recuperación nuevos?",
+      "regenerateBody": "Tus códigos actuales dejan de funcionar al momento.",
+      "title": "Guarda tus códigos de recuperación",
+      "body": "Guárdalos en un lugar seguro, como un gestor de contraseñas. Cada código sirve una vez.",
+      "once": "Estos códigos solo se muestran ahora.",
+      "listLabel": "Códigos de recuperación",
+      "copy": "Copiar",
+      "copied": "Copiados",
+      "download": "Descargar",
+      "done": "Ya los guardé"
+    },
+    "reauth": {
+      "title": "Confirma tu contraseña",
+      "body": "Por seguridad, escribe tu contraseña para cambiar la verificación en dos pasos.",
+      "password": "Contraseña actual",
+      "confirm": "Confirmar"
+    },
+    "banner": {
+      "workspace": "Este espacio de trabajo exige verificación en dos pasos.",
+      "installation": "Esta instalación exige verificación en dos pasos.",
+      "setUp": "Configúrala ahora",
+      "signInAgain": "Cierra sesión y vuelve a entrar con tu segundo factor.",
+      "dismiss": "Cerrar"
+    },
+    "kindPasskey": "Llave de acceso",
+    "passkey": {
+      "add": "Añadir llave de acceso",
+      "badge": "Llave de acceso",
+      "explain": "Una llave de acceso te permite entrar sin contraseña, con la huella, la cara o el PIN de tu dispositivo. Cuenta por sí sola como verificación en dos pasos.",
+      "title": "Añadir una llave de acceso",
+      "body": "Ponle un nombre y sigue las indicaciones del navegador. La llave de acceso se guarda en este dispositivo o en tu gestor de contraseñas y te pide la huella, la cara o el PIN.",
+      "defaultName": "Llave de acceso",
+      "added": "Se añadió la llave de acceso. La próxima vez, elige «Entrar con una llave de acceso» en la página de inicio de sesión."
+    }
+  },
+  "sounds": {
+    "header": "Sonidos de notificación",
+    "cuesHeader": "Sonidos",
+    "quietHeader": "Horas de silencio",
+    "intro": "Sonidos breves y suaves para lo que necesita tu atención. Nunca sustituyen las insignias y los mensajes en pantalla. El navegador solo permite sonido después de que hayas hecho clic o escrito en la página una vez.",
+    "master": "Reproducir sonidos",
+    "volume": "Volumen",
+    "sample": "Probar",
+    "sampleFor": "Probar sonido: {{cue}}",
+    "cueSwitch": "Sonido: {{cue}}",
+    "quiet": "Horas de silencio",
+    "from": "De",
+    "to": "a",
+    "rules": "Como máximo un sonido cada 2 segundos. Con la pestaña oculta solo suenan las alertas y las peticiones de aprobación. No suena nada por lo que acabas de hacer tú, salvo cuando termina un trabajo largo.",
+    "cue": {
+      "success": {
+        "label": "Terminado",
+        "hint": "Una ejecución, un entrenamiento o un despliegue terminó bien."
+      },
+      "failure": {
+        "label": "Falló",
+        "hint": "Una ejecución o un trabajo falló."
+      },
+      "alert": {
+        "label": "Alerta",
+        "hint": "Monitorización, deriva o incumplimiento de un nivel de servicio."
+      },
+      "approval": {
+        "label": "Aprobación solicitada",
+        "hint": "Algo espera tu decisión en la bandeja."
+      },
+      "mention": {
+        "label": "Mención o comentario",
+        "hint": "Alguien te mencionó o comentó."
+      },
+      "message": {
+        "label": "Respuesta",
+        "hint": "Un asistente o agente te respondió."
+      },
+      "click": {
+        "label": "Confirmación al hacer clic",
+        "hint": "Un tic mínimo al confirmar una acción. Desactivado por defecto."
+      }
+    }
+  }
+}

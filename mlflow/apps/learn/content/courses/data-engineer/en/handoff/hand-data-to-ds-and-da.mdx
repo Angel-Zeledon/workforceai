@@ -1,0 +1,48 @@
+---
+title: "Hand data to data scientists and analysts"
+description: "Publish a clean derived dataset, a feature view and agreed metrics, and check who depends on them."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["craft/working-with-stakeholders"]
+docs: ["guides/data/feature-store", "guides/data/metric-definitions", "guides/data/explore"]
+checkpoint: "You should see a derived dataset that rebuilds when its sources refresh, a feature view others can search, a metric draft suggested from the columns, and a Used by list for the data you handed over."
+---
+
+In this step you will package your work so that the next person does not need to ask you how to use it. It matters because the value of a clean table is in how many people can use it without a meeting.
+
+## The idea
+
+Data sources belong to the workspace, so every project can use one. For a clean hand-off there are four pieces: a **derived dataset** built by a no-code recipe (join, filter, rename, group, sort) that can rebuild when its inputs refresh; a **clean copy** saved from quarantine; a **feature view** that data scientists build training sets from; and **metric definitions** so analysts get the same number for "net sales". The **Used by** list and the lineage **Impact** card show who depends on what.
+
+<Screenshot src="/courses/data-engineer/hand-data-to-ds-and-da-en.webp" alt="Datasets list with sources, versions and quality" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Prepare data**, add the datasets to use under **Datasets to use**, and add **Steps** (join, filter, rename, group, sort). Name the result and tick **Rebuild it when its datasets are refreshed**, then **Create dataset**.
+2. If a suite uses **Quarantine**, select **Clean copy** to save the data without the failing rows as a new data source others can train on.
+3. Publish a feature view as in the feature store lesson and fill in its description, owner and tags so others can find it in the catalogue.
+4. On an orders-like source, open **Settings**, **Metrics**, select **Suggest from my columns** and review the drafts (net sales, orders, customers, average order value). Only a workspace owner or admin approves them.
+5. Open the data source and read **Used by**, then the lineage **Impact** card, so you know who to tell before you change it.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Handing over a table with no description. A description, owner and tags cost a minute and save a meeting.
+- Letting a derived dataset rebuild silently on a broken source. Keep the check suite on the source with **Block**.
+- Approving a metric draft without reading its filters. Cancelled and refunded rows are the usual ones to leave out.
+
+## If you come from…
+
+- **dbt.** A dbt mart is the table other teams query. A derived dataset here is the no-code equivalent, built with a recipe instead of SQL, and it rebuilds when its inputs do. SQL transforms are announced under Coming soon.
+- **Feast.** A feature view is the contract between you and data scientists: keys, time, types and freshness. Publishing it here also makes it searchable and shows its users.
+- **Spark / Databricks.** In a lakehouse you share tables through a catalogue with permissions. Here the unit is the workspace data source, with workspace roles deciding who can read or write, and lineage showing what depends on it.

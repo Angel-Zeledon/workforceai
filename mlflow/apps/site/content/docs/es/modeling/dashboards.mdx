@@ -1,0 +1,46 @@
+---
+sourceHash: "10a358269b33"
+title: "Paneles"
+description: "Crea un panel de números, tablas y gráficos sobre tus métricas aprobadas, filtra todos los bloques a la vez, conserva cada versión guardada y comparte un enlace de solo lectura."
+status: complete
+updated: "2026-12-13"
+---
+
+Un panel es un documento de bloques. Cada bloque muestra un número, una tabla, un gráfico o un texto; [Paneles de control en profundidad](/docs/modeling/dashboards-in-depth/) cubre todos los tipos de gráfico, los campos calculados, los colores condicionales, las plantillas y la exportación. Abre **Informes > Paneles de control** en un espacio de trabajo para listar, crear y abrir paneles.
+
+## Bloques
+
+| Tipo | Muestra |
+|---|---|
+| Número | Un valor calculado, por ejemplo las ventas netas. |
+| Tabla | Filas de un cálculo o de una pregunta guardada. |
+| Barras, líneas, sectores | Un cálculo agrupado por una columna (un gráfico de sectores admite hasta 12). |
+| Texto | Texto plano. Nunca se interpreta como formato ni como código. |
+
+Un bloque de datos se vincula a uno de estos orígenes:
+
+- una **métrica aprobada** de una fuente de datos (consulta [Métricas](/docs/modeling/metrics)), con agrupación opcional por columna o por parte de fecha, como el mes;
+- una **pregunta guardada**: el plan de consulta que aparece en "Cómo se calculó" en Pregunta a tus datos;
+- una **consulta SQL guardada**, cuando el módulo de consultas guardadas está instalado. Los filtros globales no se aplican a estas: una consulta guardada conserva sus propios parámetros y el bloque lo indica.
+
+El servidor lo calcula todo con el mismo motor de solo lectura de Pregunta a tus datos. Ningún texto se evalúa como código y cada bloque tiene un límite de filas y de tiempo.
+
+## Filtros
+
+Un panel puede declarar un rango de fechas y hasta cinco filtros por categoría. Quien lo mira los fija arriba y todos los bloques que tienen esa columna los usan. Un bloque sin esa columna ignora el filtro y avisa con "Filtro no aplicado aquí". Los valores por defecto se guardan con el documento.
+
+## Versiones
+
+Cada guardado crea una versión nueva; la más reciente es la vigente. Al guardar se envía la versión que editaste, así que si un compañero guardó entretanto recibes un conflicto en lugar de pisar su trabajo. En **Versiones** puedes restaurar una anterior: restaurar añade una versión nueva con ese contenido. Se conservan las últimas 30.
+
+## Compartir una instantánea
+
+**Compartir** crea un enlace secreto a una instantánea congelada y de solo lectura, tomada ahora con los filtros que hayas fijado. Quien tenga el enlace la ve sin iniciar sesión hasta que caduque (7, 30 o 90 días, o nunca) o la desactives. La instantánea solo contiene títulos, textos y valores calculados: ninguna fuente de datos, nombre de métrica ni identificador. El enlace se muestra una sola vez. Compartir en público requiere una dirección pública configurada en el servidor.
+
+## Roles y límites
+
+Los lectores abren y filtran paneles; los miembros crean, editan, eliminan y comparten. Las cuentas de evaluación pueden guardar hasta 10 paneles por espacio de trabajo; cada panel admite hasta 24 bloques y 6 filtros.
+
+## API
+
+Todas las rutas están bajo la etiqueta `dashboards`: `GET/POST /api/v1/workspaces/{id}/dashboards`, `GET/PATCH/DELETE /api/v1/dashboards/{id}`, `GET /api/v1/dashboards/{id}/render`, `GET /api/v1/dashboards/{id}/versions`, `POST /api/v1/dashboards/{id}/restore` y `GET/POST /api/v1/dashboards/{id}/shares`.

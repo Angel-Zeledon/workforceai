@@ -1,0 +1,52 @@
+---
+title: "Seguridad por fila"
+description: "Controla qué filas de un origen de datos ve cada lector: reglas, atributos de miembros, la vista previa «ver como» y qué pasa cuando una regla no se puede aplicar."
+status: complete
+updated: "2026-12-13"
+---
+
+La seguridad por fila permite que un mismo origen de datos sirva a muchos lectores y que cada uno vea solo sus filas: un comercial ve su región, un cliente ve sus pedidos. La regla se comprueba donde se ejecuta la consulta, así que se aplica a todas las formas de leer los datos: el constructor de consultas, preguntar a tus datos, consultas guardadas, tablas dinámicas, paneles, informes y vistas incrustadas.
+
+## Cómo funciona una regla
+
+Una regla se asocia a un origen de datos y dice: una fila es visible cuando `columna` es igual a, o es uno de, ciertos valores. Los valores salen de uno de estos sitios:
+
+- un **atributo** del lector, por ejemplo su `region`;
+- el **rol** del lector o su **id de usuario**;
+- una **lista fija** que escribes en la regla.
+
+La regla también dice a quién cubre: roles, usuarios concretos, grupos o incrustaciones. Varias reglas pueden cubrir al mismo lector y se suman: una fila es visible cuando cualquiera de las reglas que lo cubren la permite.
+
+## A quién se filtra
+
+Se filtra a lectores, cuentas de servicio y a todo lo que llega a los datos con un token de incrustación. Propietarios, administradores y editores ya pueden leer los datos, así que no se filtran. Cuando un administrador usa «ver como», el miembro que previsualiza se filtra exactamente como el propio miembro.
+
+## Falla cerrado
+
+Cuando un origen de datos tiene una regla queda protegido. Estos casos rechazan la petición, nunca muestran todo:
+
+- Ninguna regla cubre al lector: `rls_no_policy`.
+- Una regla lo cubre pero no tiene valor para su atributo: `rls_attribute_missing`.
+- La columna de la regla no está en los datos: `rls_column_missing`.
+- Una regla «es igual a» recibe más de un valor para el lector.
+
+Las páginas que devuelven los datos en bruto, como el perfil del conjunto o las comprobaciones de datos, también están cerradas para los lectores filtrados en un origen protegido: deben usar una consulta, que solo muestra sus filas.
+
+Los valores nunca se ejecutan como código ni se colocan en el texto de SQL. Los filtros y los recuentos se calculan solo sobre las filas permitidas, de modo que ni siquiera los resúmenes de columnas (valor mínimo, valores de ejemplo, número de filas) revelan una fila oculta.
+
+## Configurarlo
+
+1. Abre **Ajustes > Seguridad > Seguridad por fila**.
+2. Da a cada miembro los atributos que necesitan las reglas, como líneas `nombre=valor`. El nombre `group` lista los grupos a los que pertenece.
+3. Añade una regla: elige el origen de datos, la columna, la comparación, de dónde sale el valor y a quién cubre.
+4. Usa **Ver como** para comprobar a un miembro antes de fiarte de la regla.
+
+Las cuentas de evaluación pueden tener un número limitado de reglas; el límite aparece en Uso.
+
+## Cómo me afecta
+
+Cualquier miembro puede abrir **Ajustes > Seguridad** y leer **Cómo me afecta la seguridad por filas**: si su vista está filtrada, sus atributos y las fuentes de datos que lo filtran. Es la misma respuesta que `GET /api/v1/workspaces/{id}/rls/me`.
+
+## Ver como
+
+**Ver como** muestra, para un miembro y un origen de datos, qué reglas se aplican y cuántas filas recibe el miembro, o por qué se le rechaza. No se guarda nada y no se avisa al miembro. Los administradores también pueden pasar el miembro a los endpoints de consulta con `view_as=<id de usuario>` para ejecutar una consulta real como ese miembro; esas ejecuciones no se guardan en tu historial.

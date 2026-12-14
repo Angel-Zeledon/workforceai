@@ -1,0 +1,197 @@
+{
+  "title": "Búsqueda de algoritmos",
+  "loading": "Cargando...",
+  "manualNote": "Manual: la ejecución entrena exactamente los algoritmos que elijas abajo.",
+  "pickedNote": "El modo elige los algoritmos. La lista de abajo no se usa mientras haya un modo distinto de Manual.",
+  "mode": {
+    "quick": {
+      "name": "Rápido",
+      "detail": "Una lista corta de algoritmos veloces y normalmente buenos, con 3 particiones. Minutos, no horas."
+    },
+    "autopilot": {
+      "name": "Piloto automático",
+      "detail": "Prueba los algoritmos habituales con el {{sample}}% de las filas y luego reentrena los {{top}} mejores con todas las filas y una búsqueda corta.",
+      "detailOneStage": "Prueba los algoritmos habituales con todas las filas. La previsión y las tareas sin objetivo tienen una sola etapa."
+    },
+    "comprehensive": {
+      "name": "Exhaustivo",
+      "detail": "Prueba todos los algoritmos de este servidor y luego ajusta los {{topAll}} mejores con una búsqueda más amplia. Es lo que más tarda."
+    },
+    "manual": {
+      "name": "Manual",
+      "detail": "Tú eliges los algoritmos y sus ajustes, como antes."
+    }
+  },
+  "budget": {
+    "models": "Máximo de modelos",
+    "minutes": "Máximo de minutos",
+    "none": "sin límite",
+    "cutTo": "Tu cuenta permite {{value}}: la ejecución usará ese valor.",
+    "invalid": "Modelos: un número entero de 1 a {{models}}. Minutos: un número entero de 1 a {{minutes}}. Parada anticipada: de 2 a 20."
+  },
+  "earlyStop": {
+    "label": "Parar antes tras",
+    "patience": "Modelos seguidos sin mejora",
+    "models": "modelos seguidos sin mejora"
+  },
+  "imbalance": {
+    "label": "Clase poco frecuente",
+    "method": {
+      "none": "Sin equilibrar",
+      "class_weight": "Dar más peso a la clase rara",
+      "oversample": "Duplicar ejemplos de la clase rara",
+      "smote": "SMOTE (ejemplos sintéticos)",
+      "undersample": "Reducir la clase común"
+    }
+  },
+  "review": {
+    "mode": "Modo {{mode}} (los algoritmos se eligen por ti)"
+  },
+  "insights": {
+    "title": "Compara todos los modelos",
+    "recommendations": "Qué modelo usar",
+    "metric": "Métrica",
+    "noRecommendations": "Todavía no hay modelos puntuados que recomendar.",
+    "pickHint": "Marca de {{min}} a {{max}} modelos para compararlos.",
+    "latencyAxis": "Tiempo de predicción por 1000 filas (ms)",
+    "frontier": "Los mejores para su velocidad",
+    "others": "Otros modelos",
+    "frontierTitle": "Precisión frente a velocidad",
+    "col": {
+      "model": "Modelo",
+      "cv": "Validación cruzada",
+      "holdout": "Reserva",
+      "train": "Tiempo de entrenamiento",
+      "latency": "Tiempo de predicción / 1000 filas",
+      "size": "Tamaño",
+      "notes": "Notas"
+    },
+    "rec": {
+      "most_accurate": "El más preciso",
+      "fast_accurate": "Rápido y preciso",
+      "deployment": "El mejor para desplegar"
+    },
+    "reason": {
+      "best_score": "La puntuación más alta ({{score}}).",
+      "same_accuracy_faster": "A menos de un {{gap}}% de la mejor puntuación y unas {{speedup}} veces más rápido al predecir.",
+      "best_and_fastest": "Es a la vez el más preciso y el más rápido de los modelos fuertes.",
+      "stable_fast_close_to_best": "A menos de un {{gap}}% de la mejor puntuación, entrenado con todas las filas, sin aviso de sobreajuste y rápido al predecir.",
+      "no_clean_candidate": "Todos los modelos cercanos tienen un aviso o se entrenaron con una muestra, así que se muestra el más preciso. Revisa sus notas."
+    },
+    "note": {
+      "overfit": "Mucho mejor con los datos de entrenamiento que con datos nuevos",
+      "warnings": "Tiene avisos",
+      "sample": "Entrenado con el {{share}} de las filas",
+      "frontier": "El mejor para su velocidad",
+      "promoted": "Guardado como modelo"
+    }
+  },
+  "compare": {
+    "open": "Comparar ({{n}})",
+    "pick": "Elegir",
+    "pickModel": "Elegir {{name}} para comparar",
+    "title": "Modelos lado a lado",
+    "metric": "Métrica",
+    "overfit": "Aviso de sobreajuste",
+    "yes": "Sí",
+    "no": "No"
+  },
+  "log": {
+    "title": "Registro de la búsqueda",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "closed": "Qué se probó, en qué orden y por qué cada modelo se detuvo donde lo hizo.",
+    "summary": "Modo {{mode}}, {{stages}} etapa(s), {{minutes}} minutos usados.",
+    "capped": "Tu cuenta limita cada ejecución a {{models}} modelos y {{minutes}} minutos; la búsqueda se recortó a eso.",
+    "stage": "Etapa {{n}}",
+    "decision": {
+      "advanced": "Pasó a la etapa 2",
+      "eliminated": "Descartado tras la etapa 1",
+      "retrained": "Reentrenado con todas las filas y ajustado",
+      "skipped_budget": "Omitido: se agotó el tiempo",
+      "skipped_models": "Omitido: se alcanzó el límite de modelos",
+      "skipped_early_stop": "Omitido: sin mejora durante varios modelos",
+      "succeeded": "Entrenado",
+      "failed": "Falló",
+      "cancelled": "Cancelado",
+      "queued": "En espera",
+      "running": "Entrenando",
+      "not_started": "Sin empezar",
+      "other": "-"
+    }
+  },
+  "blueprint": {
+    "title": "Plano del modelo",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "closed": "Los pasos por los que pasa una fila, desde los datos en bruto hasta la predicción.",
+    "truncated": "El gráfico está recortado: el modelo tiene más pasos de los que se dibujan.",
+    "pickHint": "Haz clic en un paso para ver sus ajustes.",
+    "columns": "Columnas:",
+    "noParams": "Este paso no tiene ajustes.",
+    "kind": {
+      "input": "Datos en bruto",
+      "impute": "Rellenar valores vacíos",
+      "encode": "Convertir texto en números",
+      "scale": "Escalar números",
+      "features": "Crear variables",
+      "select": "Seleccionar variables",
+      "resample": "Reequilibrar clases",
+      "transform": "Transformar",
+      "model": "Algoritmo",
+      "output": "Predicción"
+    }
+  },
+  "challenger": {
+    "open": "Añadir como retador",
+    "title": "Añadir como retador",
+    "description": "Ejecuta este modelo junto al que está en producción en un despliegue y compáralos con peticiones reales.",
+    "deployment": "Despliegue",
+    "pick": "Elige un despliegue",
+    "none": "Este espacio de trabajo todavía no tiene ningún despliegue activo.",
+    "mode": "Cómo se ejecuta",
+    "shadow": "Copia silenciosa (sus respuestas no se devuelven)",
+    "split": "Responde a una parte de las peticiones",
+    "percent": "Parte de las peticiones (%)",
+    "cancel": "Cancelar",
+    "add": "Añadir retador",
+    "adding": "Añadiendo...",
+    "close": "Cerrar",
+    "done": "El modelo ya se ejecuta como retador.",
+    "donePromoted": "El modelo se guardó en el registro y ya se ejecuta como retador.",
+    "openDeployment": "Abrir el despliegue"
+  },
+  "autodoc": {
+    "title": "Documentación del modelo",
+    "description": "Un documento técnico de este modelo hecho con datos guardados: resumen, datos, variables, plano, validación y limitaciones. También un notebook que lo reentrena.",
+    "preparing": "Preparando...",
+    "format": {
+      "html": "Documentación (HTML)",
+      "pdf": "Documentación (PDF)",
+      "docx": "Documentación (Word)"
+    },
+    "notebook": "Notebook de entrenamiento (.ipynb)",
+    "section": {
+      "overview": "Resumen",
+      "data": "Datos",
+      "features": "Variables",
+      "blueprint": "Plano del modelo",
+      "validation": "Validación",
+      "limitations": "Limitaciones y riesgos"
+    },
+    "template": {
+      "title": "Plantilla de documentación del modelo",
+      "description": "Vale para todos los documentos de este espacio de trabajo. Elige las secciones, los textos y el logotipo.",
+      "sections": "Secciones",
+      "docTitle": "Título (vacío: el nombre del modelo)",
+      "header": "Texto de cabecera",
+      "footer": "Texto de pie",
+      "logo": "Logotipo (PNG, hasta 150 KB)",
+      "removeLogo": "Quitar logotipo",
+      "logoError": "El logotipo debe ser un PNG de hasta 150 KB.",
+      "save": "Guardar plantilla",
+      "saving": "Guardando...",
+      "saved": "Plantilla guardada."
+    }
+  }
+}

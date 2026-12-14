@@ -1,0 +1,40 @@
+{
+  "name": "@mlflow/site",
+  "version": "0.1.0",
+  "description": "mymlflow public site: landing + product docs (/docs, /es/docs). Next.js static export, hosted at mymlflow.com.",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3021",
+    "build": "node scripts/check-legal.mjs && next build",
+    "start": "next start --port 3021",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "i18n": "node scripts/i18n.mjs status",
+    "check:legal": "node scripts/check-legal.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "github-slugger": "^2.0.0",
+    "gray-matter": "^4.0.3",
+    "lucide-react": "^0.469.0",
+    "next": "^16.2.4",
+    "next-mdx-remote-client": "^1.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.0",
+    "shiki": "^1.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.17.0",
+    "eslint-config-next": "15.1.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2"
+  }
+}

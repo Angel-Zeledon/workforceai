@@ -1,0 +1,46 @@
+---
+title: "Train your own code on GPUs with a training job"
+description: "Submit a training job from Git or a folder, pin its environment, ask for GPUs and spread it over several machines."
+kind: app
+minutes: 12
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/custom-jobs", "training/distributed", "training/environments"]
+checkpoint: "You should see a training job running on a compute agent with its log, its Results, a model package from the job and, for a distributed job, a Machines section with each node."
+---
+
+In this step you will run your own training script, deep learning included, on machines with GPUs. It matters because deep learning needs hardware that a notebook rarely has, and a job that someone else can rerun is the only kind that counts.
+
+## The idea
+
+A **training job** runs your command (for example `python train.py --epochs 10`) on a **compute agent**, never on the application server. The code comes from a **Git repository** (branch, tag or commit) or an uploaded folder. An **Environment** (pip, conda or image) is pinned and versioned, **Data** reaches your code as CSV files named after each source, and **Resources** set CPUs, memory and GPUs per machine. Distributed jobs launch with `torchrun` across machines.
+
+## Step by step
+
+<Steps>
+
+1. In the project open **Training jobs** and **New training job**. Give it a **Name**. Under **Where the code comes from** choose **Git repository** (pick the repository and the **Branch, tag or commit**) or **Upload a folder**. Type the **Command**.
+2. Choose an **Environment** (create one under **Settings**, **Environments**: kind `pip`, `conda` or `image`; saving a changed spec under the same name makes version 2). Add **Data** and any **Hyperparameters**.
+3. Set **Resources**: **CPUs**, memory and **GPUs per machine** (and **GPU type** if it matters), plus **Retries and time limit**. To keep the result, fill **Save the model as (optional)**.
+4. For several GPUs or machines, under **Distributed training** choose **Several GPUs or machines (torchrun)** and set **Machines** and **Processes per machine**; for one machine with several GPUs use one machine and one process per GPU. Read the rank from the environment `torchrun` sets, and guard logging and saving with it.
+5. Select **Start training job**. Watch the log and **Machines**, read **Results** and use **Cancel job** or **Run again**. When a job writes a package, open the **Model package** link to read the flavor, signature and requirements.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Saving or logging from every process. Guard those calls with the rank.
+- Training on an unpinned environment. Pin it, so a rerun means the same.
+- Assuming a cancelled distributed job retries. A cancelled job stops every node and is not retried.
+
+## If you come from…
+
+- **SageMaker / Vertex AI.** Training jobs and custom jobs in those services take a container or script, an instance type and an output location. Here the same inputs are a Git or folder source, an environment, resources on your own compute agents, and a saved model package.
+- **Jupyter.** Prototype in a notebook server, then move the working code into a script and run it as a job. The notebook's run-as-job option covers parameterised notebook runs.
+- **scikit-learn.** AutoML covers scikit-learn style models; a training job is the route for PyTorch, Keras or any code of your own, with the result registered like any other model.

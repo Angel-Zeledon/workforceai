@@ -1,0 +1,124 @@
+---
+sourceHash: "8e9f0fa644c6"
+title: "Qué es el aprendizaje automático (y qué no es)"
+description: "Aprender patrones a partir de ejemplos en lugar de escribir reglas, y cuándo esa es la herramienta correcta."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Explicar la diferencia entre reglas escritas y modelos aprendidos"
+  - "Nombrar los principales tipos de problemas de aprendizaje automático"
+  - "Reconocer los problemas para los que el aprendizaje automático no debe usarse"
+prerequisites: []
+docs:
+  - "getting-started/what-is-mlflow"
+tryIt:
+  section: use-cases
+  label: "Explora la galería de casos de uso"
+  steps:
+    - "Abre Casos de uso (Empezar desde un caso de uso)."
+    - "Revisa las cuatro plantillas: para cada una, anota la tarea, el conjunto de datos de ejemplo y la columna objetivo."
+    - "Decide qué plantilla no tiene columna de respuesta, y qué significa eso para lo que puede encontrar."
+quiz:
+  - q: "¿Cuál es la diferencia principal entre un programa basado en reglas y un modelo de aprendizaje automático?"
+    options:
+      - "Un programa basado en reglas siempre es menos preciso"
+      - "El aprendizaje automático no necesita datos"
+      - "Un modelo de aprendizaje automático nunca se equivoca con datos nuevos"
+      - "En un programa basado en reglas, una persona escribe las reglas; en el aprendizaje automático, las reglas se encuentran a partir de datos de ejemplo"
+    answer: 3
+    explain: "Ambos convierten entradas en respuestas. La diferencia está en el origen de las reglas: en un caso las escribe una persona, y en el otro un algoritmo de aprendizaje las encuentra en los ejemplos."
+  - q: "Una tabla tiene la columna «compró» (sí o no) para cada cliente anterior. Quieres predecir «compró» para clientes nuevos. ¿Qué tipo de problema es?"
+    options:
+      - "Agrupamiento (clustering)"
+      - "Clasificación"
+      - "Detección de anomalías"
+      - "Regresión"
+    answer: 1
+    explain: "La respuesta es conocida en las filas anteriores y es una de unas pocas categorías, así que es clasificación supervisada. La regresión predice un número, y el agrupamiento y la detección de anomalías funcionan sin una respuesta conocida."
+  - q: "¿Para cuál de estos casos el aprendizaje automático es la herramienta equivocada?"
+    options:
+      - "Estimar el precio de un coche usado a partir de sus características"
+      - "Agrupar clientes según su comportamiento de compra"
+      - "Calcular el impuesto sobre las ventas a partir de una tabla de tasas publicada"
+      - "Marcar transacciones de tarjeta inusuales"
+    answer: 2
+    explain: "Cuando la regla es exacta y está escrita, el código que la aplica es más simple, más barato y siempre correcto. El aprendizaje sirve para patrones que no se pueden escribir como regla, pero sí mostrar con ejemplos."
+---
+
+## Intuición
+
+Piensa en cómo le enseñarías a un niño a reconocer un perro. No le das un manual de reglas («cuatro patas, pelo, cola, pero no un gato»). Le señalas muchos animales y dices «perro» o «no es un perro», y el niño descubre el patrón. El aprendizaje automático funciona de la misma manera.
+
+En la programación tradicional, una persona escribe las reglas y la computadora las aplica a los datos para producir respuestas. En el aprendizaje automático los papeles cambian: le das a la computadora los datos **y las respuestas que los acompañan**, y un algoritmo de aprendizaje encuentra las reglas. El resultado se llama **modelo**: una función que toma las entradas de un caso nuevo y devuelve una predicción.
+
+Esto es útil porque muchas reglas son demasiado complejas o demasiado difusas para escribirlas a mano. Nadie puede enumerar las condiciones exactas que hacen que un cliente probablemente se vaya, que un préstamo probablemente no se pague o que un correo probablemente sea spam. Pero quizá tengas miles de casos pasados en los que el resultado sí se conoce.
+
+El aprendizaje automático también es menos mágico de lo que parece. Un modelo encuentra patrones que **ya estaban en sus ejemplos**. Si los ejemplos están sesgados, son insuficientes o no se parecen al futuro, el modelo también lo estará. No entiende nada, no sabe qué no ha visto y nunca tiene certeza.
+
+## Visualízalo
+
+<Figure caption="En la programación clásica, una persona aporta las reglas. En el aprendizaje automático, las reglas (el modelo) se encuentran a partir de datos con respuestas conocidas y luego se aplican a datos nuevos.">
+<RulesVsLearned labels={{ rulesTitle: "Reglas escritas por una persona", learnedTitle: "Reglas aprendidas de ejemplos", data: "Datos", rules: "Reglas", answers: "Respuestas", examples: "Respuestas pasadas", model: "Modelo", newData: "Datos nuevos", predictions: "Predicciones" }} />
+</Figure>
+
+Los principales tipos de problema se diferencian en cómo se ven los ejemplos:
+
+| Tipo | Qué tienes | Qué predices | Ejemplo |
+|---|---|---|---|
+| **Clasificación** | Filas pasadas con una categoría | Una categoría | ¿Este cliente se va: sí o no? |
+| **Regresión** | Filas pasadas con un número | Un número | ¿Cuál es el precio de esta casa? |
+| **Pronóstico de series temporales** | Una serie de números a lo largo del tiempo | Valores futuros | ¿Cuántas unidades venderemos la próxima semana? |
+| **Agrupamiento (clustering)** | Filas sin columna de respuesta | Grupos de filas parecidas | ¿Qué clientes se comportan de forma parecida? |
+| **Detección de anomalías** | Filas, en su mayoría normales | Qué filas parecen inusuales | ¿Qué transacciones parecen raras? |
+
+Los tres primeros son **supervisados**: cada fila de entrenamiento viene con la respuesta correcta. Los dos últimos son **no supervisados**: no hay columna de respuesta, y el algoritmo busca la estructura por sí mismo.
+
+## La matemática
+
+La idea cabe en una línea. Supón que cada caso tiene entradas <M tex="x" /> y una respuesta conocida <M tex="y" />. Un modelo es una función <M tex="f" /> que transforma las entradas en una predicción <M tex="\hat{y} = f(x)" />. Aprender significa elegir, entre una familia de funciones candidatas, la que tiene el menor error total sobre los ejemplos:
+
+<MathBlock tex="\hat{f} = \arg\min_{f}\; \sum_{i=1}^{n} \big(y_i - f(x_i)\big)^2" />
+
+Aquí <M tex="n" /> es el número de ejemplos, <M tex="(x_i, y_i)" /> es el <M tex="i" />-ésimo ejemplo, y la diferencia al cuadrado mide qué tan lejos está la predicción de la respuesta. Otros problemas usan otras medidas de error, pero la estructura siempre es la misma: **define una familia de funciones, define un error, y elige la función que hace pequeño ese error**.
+
+La familia más simple es una recta, <M tex="f(x) = a + b\,x" />. «Aprender» significa entonces encontrar los dos números <M tex="a" /> y <M tex="b" />. Los modelos reales tienen muchos más números ajustables, pero nada más cambia.
+
+Una advertencia: un error pequeño sobre los ejemplos no es el objetivo. El objetivo es un error pequeño sobre casos **nuevos**. La lección sobre [sobreajuste](/supervised/overfitting-bias-variance/) explica por qué esos dos pueden diferir mucho.
+
+## Ejemplo resuelto
+
+Tomemos cinco departamentos (los números son inventados, para ilustrar): superficie en metros cuadrados y precio de venta en miles.
+
+| Superficie (m²) | 50 | 60 | 80 | 100 | 110 |
+|---|---|---|---|---|---|
+| Precio (miles) | 150 | 170 | 230 | 270 | 300 |
+
+**Una regla escrita a mano** podría decir: «un departamento cuesta 3 mil por metro cuadrado». No se ajusta a los datos: predice 150 para 50 m², lo cual es correcto, pero 300 para 100 m², donde los datos dicen 270, y 330 para 110 m², donde los datos dicen 300.
+
+**Una regla aprendida** elige <M tex="a" /> y <M tex="b" /> para minimizar el error cuadrático en esas cinco filas. Resolviendo, se obtiene <M tex="a = 24" /> y <M tex="b = 2.5" />, así que <M tex="\hat{y} = 24 + 2.5\,x" />. Las predicciones son 149, 174, 224, 274 y 299, y los errores frente a los precios reales son 1, -4, 6, -4 y 1. El error cuadrático medio es <M tex="(1 + 16 + 36 + 16 + 1)/5 = 14" />, un error típico de unos 3.7 mil.
+
+Ahora llega un departamento nuevo de 90 m². El modelo responde <M tex="24 + 2.5 \times 90 = 249" /> mil. Esto es aprendizaje automático en pequeño: la regla (24 más 2.5 por metro cuadrado) no la escribió una persona, sino que se encontró a partir de ejemplos, y luego se aplicó a un caso que el modelo nunca había visto. También es un recordatorio de que cinco filas es una base muy débil. El modelo estaría muy equivocado para una villa de 400 m², porque nada parecido estaba en los ejemplos.
+
+## Cómo lo hace mymlflow
+
+mymlflow cubre los cinco tipos de problema de la tabla anterior. En **Pipelines** eliges la tarea al crear un pipeline: **Clasificación**, **Regresión**, **Clustering**, **Detección de anomalías** o **Pronóstico de series temporales**.
+
+La página **Casos de uso** ofrece cuatro puntos de partida listos, cada uno construido a partir de un conjunto de datos de ejemplo incluido:
+
+- **Predicción de deserción**: clasificación, objetivo `left`.
+- **Regresión de precios**: regresión, objetivo `Price`.
+- **Riesgo de impago de crédito**: clasificación, objetivo `default`.
+- **Segmentación de clientes**: agrupamiento, sin columna objetivo.
+
+Elegir **Usar esta plantilla** crea de una vez un proyecto, un conjunto de datos y un pipeline. Es una forma rápida de ver cada tipo de problema de principio a fin.
+
+## Errores comunes
+
+- **Usar aprendizaje automático donde ya se conoce la regla.** Si la regla es exacta y está escrita (una tasa de impuesto, una conversión de unidades, una política de negocio), el código es más simple, más barato y siempre correcto. Usa el aprendizaje para patrones que puedes mostrar pero no enunciar.
+- **Usar aprendizaje automático sin ejemplos.** Un modelo supervisado necesita casos pasados con respuestas conocidas. Si nunca registraste el resultado, reunirlo es el primer proyecto, no el entrenamiento.
+- **Esperar certeza.** Un modelo devuelve una mejor estimación basada en patrones pasados. Prepárate para los errores que cometerá en lugar de esperar que no cometa ninguno.
+- **Olvidar que el mundo cambia.** Un modelo aprendido con los ejemplos del año pasado describe el año pasado. Si cambian los clientes, los precios o los sensores, los patrones pueden dejar de cumplirse, así que los resultados deben vigilarse después del lanzamiento.
+- **Tomar la salida como causa.** Un modelo que predice la deserción a partir del comportamiento pasado no dice por qué se van los clientes. Predecir y explicar son tareas distintas.
+- **Usarlo donde una respuesta incorrecta es inaceptable y no se puede verificar.** En decisiones de alto riesgo un modelo todavía puede ayudar, pero solo dentro de un proceso en el que una persona o una regla pueda detectar sus errores.

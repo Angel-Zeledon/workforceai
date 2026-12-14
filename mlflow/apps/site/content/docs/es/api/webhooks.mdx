@@ -1,0 +1,173 @@
+---
+sourceHash: "538256dd3c30"
+title: "Webhooks"
+description: "Recibe eventos de ejecuciones, despliegues, deriva y reentrenamiento por HTTP."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Un webhook le avisa a tu propio sistema cuando ocurre algo en mymlflow. Cuando ocurre un evento, por ejemplo que termina una ejecución de entrenamiento o que un despliegue empieza a derivarse, mymlflow envía una solicitud HTTP `POST` con un cuerpo JSON a una dirección que tú eliges. Puedes usarlo para publicar un mensaje en una herramienta de chat, abrir un ticket, iniciar un pipeline propio o llevar un registro, sin consultar la API de forma repetida.
+
+Los webhooks pertenecen a un espacio de trabajo. Todos los miembros del espacio de trabajo pueden verlos; solo los administradores del espacio de trabajo pueden crearlos, cambiarlos, probarlos y eliminarlos.
+
+## Crear un webhook
+
+<Steps>
+
+### Abre el área de webhooks
+
+Abre tu espacio de trabajo, selecciona **Ajustes** y luego **Integraciones**. El área **Webhooks** tiene el formulario **Nuevo webhook** y la lista **Suscripciones**.
+
+### Completa el formulario
+
+- **URL de destino** (**Target URL**): la dirección que debe recibir los eventos, por ejemplo `https://example.com/hook`. El servidor de mymlflow debe poder alcanzarla.
+- **Secreto compartido (opcional, ≥ 8 caracteres)**: un secreto que mymlflow usa para firmar cada envío, de modo que puedas comprobar que una solicitud realmente viene de mymlflow. Usa un valor aleatorio y largo. Sin secreto, el webhook se marca como **sin firma** (**unsigned**).
+- **Tipos de evento** (**Event types**): selecciona los eventos que quieres recibir. Por defecto están seleccionados `run.succeeded` y `drift.alert`.
+
+Selecciona **Crear webhook**.
+
+### Compruébalo con una prueba
+
+En la tabla **Suscripciones**, selecciona **Test** en la columna **Acciones**. mymlflow envía un evento `test.ping` solo a este webhook. Luego la columna **Último envío** (**Last fired**) muestra el estado HTTP que respondió tu servidor, por ejemplo **HTTP 200**, y la hora. Un estado en rojo o un error significa que tu servidor no era alcanzable o rechazó la solicitud.
+
+</Steps>
+
+La tabla muestra la **URL**, los **Eventos** (**Events**), el **Secreto** (**signed** o **unsigned**), el **Último envío** (**Last fired**) y **Activo** (**Enabled**) de cada webhook. Desmarca **Enabled** para pausar un webhook sin eliminarlo. Selecciona **Delete** para quitarlo.
+
+### Usar la API
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/webhooks" />
+
+```bash
+curl -s -X POST "$BASE/workspaces/$WS/webhooks" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://example.com/hook",
+    "event_types": ["run.succeeded", "run.failed"],
+    "secret": "a-long-random-secret"
+  }'
+```
+
+La respuesta (`201`) describe el webhook. Nunca contiene el secreto; `has_secret` indica si hay uno configurado. Otros endpoints: `GET /workspaces/{workspace_id}/webhooks` (listar), `GET /webhooks/{id}`, `PATCH /webhooks/{id}` (cambiar `url`, `event_types`, `secret`, `filters`, `enabled`), `DELETE /webhooks/{id}` y `POST /webhooks/{id}/test`. Una clave necesita el alcance `write` para hacer cambios, y su dueño debe ser administrador del espacio de trabajo. Los nombres de evento desconocidos se rechazan con `400`.
+
+mymlflow guarda el secreto cifrado. No es posible leerlo de nuevo; para cambiarlo, envía un `secret` nuevo.
+
+## Eventos
+
+| Evento | Se envía cuando |
+|---|---|
+| `run.succeeded` | Una ejecución de entrenamiento terminó correctamente |
+| `run.failed` | Una ejecución de entrenamiento falló |
+| `run.cancelled` | Se canceló una ejecución de entrenamiento |
+| `drift.alert` | Se abre una alerta de deriva de un despliegue: el PSI de una variable superó por primera vez su umbral |
+| `llm.alert` | Se abre una alerta de calidad de un endpoint de LLM (errores, latencia, rechazos, respuestas vacías o fallos de esquema por encima de tu límite) |
+| `retrain.decision` | Un reentrenamiento programado resolvió su decisión |
+| `validation.monitoring` | Un informe de seguimiento programado o bajo demanda de un despliegue salió ámbar o rojo |
+
+También puedes suscribirte a `deployment.created`, `deployment.deleted`, `deployment.rollback` y `schedule.failed`. Estos nombres se aceptan, pero la versión actual todavía no los envía, así que un webhook que solo escuche esos eventos no recibe nada. Revisa esta página después de una actualización.
+
+`drift.alert` se envía **una vez por incidente de deriva**, cuando se abre la alerta. No se repite mientras la alerta sigue abierta, ni en cada comprobación de deriva. Para el significado de PSI y de los umbrales, consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+### Filtros
+
+Por defecto, un webhook recibe los eventos seleccionados de todo el espacio de trabajo. Con la API puedes acotarlo con `filters`: un objeto con campos y valores. Un evento se entrega solo cuando cada campo del filtro es igual al mismo campo en el `data` del evento. Por ejemplo, `{"filters": {"deployment_id": "..."}}` en un webhook de `drift.alert` entrega las alertas de ese despliegue únicamente. La aplicación no muestra filtros.
+
+## Carga útil
+
+Cada envío es una solicitud HTTP `POST` con un cuerpo JSON en este sobre:
+
+```json
+{
+  "event": "run.succeeded",
+  "delivery_id": "6f1c0d9e-...",
+  "fired_at": "2026-11-22T10:15:30.123456+00:00",
+  "data": {
+    "workspace_id": "...",
+    "run_id": "...",
+    "experiment_id": "...",
+    "status": "succeeded",
+    "duration_ms": 84213,
+    "error": null
+  }
+}
+```
+
+`data` depende del evento.
+
+| Evento | Campos en `data` |
+|---|---|
+| `run.succeeded`, `run.failed`, `run.cancelled` | `workspace_id`, `run_id`, `experiment_id`, `status`, `duration_ms`, `error` (el mensaje de una ejecución fallida; si no, `null`) |
+| `drift.alert` | `workspace_id`, `deployment_id`, `event` (`opened`), `alert_id`, `status`, `report_id`, `drift_score`, `drift_status`, `psi_threshold`, `max_psi`, `breached_features` (una lista de objetos con la variable, su PSI y su umbral) |
+| `retrain.decision` | `workspace_id`, `deployment_id`, `decision_id`, `status`, `run_id`, `primary_metric`, `current_value`, `candidate_value`, `margin`, `margin_type`, `new_pipeline_id`, `reason` |
+| `validation.monitoring` | `workspace_id`, `deployment_id`, `endpoint_slug`, `report_id`, `version`, `overall`, `tests` (clave, semáforo y valor de cada prueba ámbar o roja) |
+| `test.ping` (el botón **Test**) | `workspace_id` y `test: true` |
+
+Se pueden agregar campos nuevos en cualquier momento; ignora los que no uses. La solicitud también lleva estos encabezados:
+
+| Encabezado | Valor |
+|---|---|
+| `Content-Type` | `application/json` |
+| `X-PyCaret-Event` | El nombre del evento, por ejemplo `run.succeeded` |
+| `X-PyCaret-Delivery` | Un id único para este envío |
+| `X-PyCaret-Signature` | La firma, solo cuando el webhook tiene secreto |
+
+<Note title="Nombres de encabezados">
+Los nombres de los encabezados conservan su prefijo original `X-PyCaret-` para que las integraciones que ya existen sigan funcionando.
+</Note>
+
+## Verificar la firma
+
+Cuando un webhook tiene secreto, mymlflow calcula un HMAC con SHA-256 sobre el **cuerpo bruto de la solicitud**, usando el secreto como clave, y lo envía como una cadena hexadecimal en minúsculas en `X-PyCaret-Signature`. Calcula el mismo valor de tu lado y compara ambos con una comparación de tiempo constante. Rechaza la solicitud si no coinciden.
+
+Usa los bytes brutos exactamente como llegaron. Si tu framework interpreta primero el JSON, el texto vuelto a serializar puede ser distinto y la comprobación fallará.
+
+<Tabs group="language">
+<Tab label="Python">
+
+```python
+import hashlib
+import hmac
+
+def is_valid(secret: str, raw_body: bytes, signature: str) -> bool:
+    expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+```
+
+</Tab>
+<Tab label="Node.js">
+
+```javascript
+import crypto from "node:crypto";
+
+export function isValid(secret, rawBody, signature) {
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature || "");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+```
+
+</Tab>
+</Tabs>
+
+<Warning title="Webhooks sin firma">
+Sin secreto, cualquiera que conozca tu URL puede enviarte eventos falsos. Configura siempre un secreto para un webhook que dispare una acción.
+</Warning>
+
+## Reintentos y pruebas
+
+- **Sin reintentos automáticos.** mymlflow envía cada evento una vez y espera como máximo 5 segundos una respuesta. Responde rápido con un estado `2xx` y haz el trabajo real después, por ejemplo en una cola.
+- **La entrega nunca afecta tu trabajo.** Si tu servidor está caído, la ejecución, el despliegue o la alerta no se ven afectados. El fallo queda registrado en la columna **Último envío** (**Last fired**) del webhook (el código de estado o el error); revisa ahí primero cuando parezca que faltan eventos.
+- **Los eventos no se almacenan.** Un evento que no pudo entregarse no se vuelve a enviar más tarde. Si no puedes perder ninguno, lee también el estado desde la API, por ejemplo con `GET /projects/{project_id}/runs`.
+- **El orden no está garantizado.** Los eventos se envían desde tareas en segundo plano.
+- **Prueba en cualquier momento.** Selecciona **Test** en la aplicación, o llama a `POST /webhooks/{id}/test`. El evento de prueba se envía solo a ese webhook, aunque no esté suscrito a `test.ping`.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Integraciones y automatización" href="/docs/guides/settings/integrations-and-automation/">Los webhooks junto con el proveedor de IA, Git y las programaciones.</Card>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Qué significa una alerta de deriva.</Card>
+<Card title="Reentrenamiento" href="/docs/monitoring/retraining/">Reentrenamiento programado y sus decisiones.</Card>
+<Card title="Resumen de la API" href="/docs/api/overview/">URL base, versiones y convenciones.</Card>
+</CardGrid>

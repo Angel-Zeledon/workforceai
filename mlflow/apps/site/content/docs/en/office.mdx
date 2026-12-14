@@ -1,0 +1,68 @@
+---
+title: "mymlflow Office documentation"
+description: "Technical documentation and trust center of mymlflow Office: architecture, governance, traceability, integrations, installation on your own infrastructure and security."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+mymlflow Office gives every department and subdepartment of a large company its own AI agents, on your infrastructure, with approvals, spending caps and an auditable trace of every step. It is an independent product from mymlflow Labs, with its own accounts and installation, sold with a license. These pages describe what the product does today, as it is in the code, including what is still not proven in real use.
+
+## Concepts
+
+How the platform is built and how an agent works.
+
+<CardGrid>
+<Card title="mymlflow Office Architecture" href="/docs/office/architecture/">Components, request flow, the WebSocket channel, data model, row-level-security multi-tenancy and how simulation differs from real AI.</Card>
+<Card title="Agent runtime" href="/docs/office/agent-runtime/">The Python agent runtime: HTTP contract, simulation vs live mode, model providers and fallback, data policy, tools, sandbox and cost budget…</Card>
+</CardGrid>
+
+## Governance and control
+
+Approvals, authority, automated security tests, audit and data protection.
+
+<CardGrid>
+<Card title="Governance and approvals" href="/docs/office/governance-and-approvals/">Department tree, policy engine, tool risk classes, authority matrix, budgets, kill switch and environments.</Card>
+<Card title="Automated security tests (red team)" href="/docs/office/red-team/">Which attacks are tried, how they are scored, how to set the minimum pass rate for production and which API routes exist.</Card>
+<Card title="Traceability and audit" href="/docs/office/traceability-and-audit/">Session trace of every request, hash-chained audit log, one record per execution, traceparent and SIEM streaming.</Card>
+<Card title="Data protection" href="/docs/office/data-controls/">Personal-data masking before the model, DLP rules, zero retention per provider, region, own key, RLS and GDPR per person.</Card>
+</CardGrid>
+
+## Integrate
+
+Models, capabilities, API, MCP, channels, identity and skills.
+
+<CardGrid>
+<Card title="Models and providers: your keys or a local model" href="/docs/office/models-and-providers/">How to connect OpenAI, Anthropic, Gemini, DeepSeek, Kimi or an OpenAI-compatible endpoint, and how to limit which providers receive data.</Card>
+<Card title="Capabilities: kits, catalog and rules" href="/docs/office/capability-rules/">What each profession ships with, the catalog of connection profiles and how the company, a department and an agent turn off or lock capabil…</Card>
+<Card title="API Reference" href="/docs/office/api-reference/">Authentication, API tokens, errors and /api/v1 routes: requests, tasks, approvals, agents, projects, skills, shop, drive and the WebSocket.</Card>
+<Card title="Public API, SDKs and webhooks" href="/docs/office/public-api/">How your company's application calls the public API: app keys, OAuth with PKCE, scopes, test keys, SDKs and webhooks.</Card>
+<Card title="MCP server" href="/docs/office/mcp-server/">Connect Claude Desktop, ChatGPT, Cursor or your agents to the platform over MCP, with each person's permissions and full audit.</Card>
+<Card title="Install the connector for an MCP server on your internal network" href="/docs/office/mcp-connector/">Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.</Card>
+<Card title="Integrations and channels" href="/docs/office/integrations/">Web chat, Slack, per-department inbound e-mail, intranet widget, token-based API, webhooks, SharePoint and Google Drive with per-person per…</Card>
+<Card title="Connect SharePoint, OneDrive and Google Drive: documents read where they live" href="/docs/office/external-documents/">A guide for IT: connect SharePoint, OneDrive and Google Drive so agents read company documents with each person's permissions.</Card>
+<Card title="Authentication and multi-tenancy" href="/docs/office/auth-and-tenancy/">Accounts, sessions, two-factor auth, roles, invitations and Postgres row-level security: how mymlflow Office isolates each organization.</Card>
+<Card title="Skills format" href="/docs/office/skills-format/">How to write a skill: a folder with SKILL.md, frontmatter, limits, review lifecycle, import and export, and how it reaches the model.</Card>
+</CardGrid>
+
+## Operate
+
+Install, configure and secure it in your own infrastructure.
+
+<CardGrid>
+<Card title="Production deployment" href="/docs/office/deployment/">Deploy mymlflow Office on your own server with Docker Compose: Caddy with automatic TLS, Postgres, Redis, backups, updates and rollback.</Card>
+<Card title="Configuration reference" href="/docs/office/configuration/">Every mymlflow Office environment variable with its default: server, authentication, budget, model providers and frontend build arguments.</Card>
+<Card title="Security model" href="/docs/office/security-model/">How the damage an agent can do is bounded: credential vault, approvals, caps, kill switch, audit log, RLS and sandbox, with the current lim…</Card>
+</CardGrid>
+
+## Trust center
+
+Security overview, vulnerability disclosure, compliance status, data protection and subprocessors.
+
+<CardGrid>
+<Card title="Security at mymlflow Office" href="/docs/office/trust/security-overview/">The security controls that exist today in mymlflow Office, verified in the code, and the ones we do not have yet. No certifications claimed.</Card>
+<Card title="Vulnerability disclosure" href="/docs/office/trust/vulnerability-disclosure/">How to report a vulnerability in mymlflow Office: contact, scope, safe harbor for good-faith research and what you can expect from us.</Card>
+<Card title="Compliance status and audit readiness" href="/docs/office/trust/compliance-status/">Where we stand against SOC 2 Type II, ISO 27001 and ISO 42001: no certification obtained, what exists today, what is missing and how to see…</Card>
+<Card title="Data protection" href="/docs/office/trust/data-protection/">What data mymlflow Office stores, where, for how long, when it reaches AI providers and how to export or delete it today.</Card>
+<Card title="Subprocessors" href="/docs/office/trust/subprocessors/">Third parties that may process customer data in mymlflow Office: hosting, AI models, e-mail and optional services, with what data and when.</Card>
+</CardGrid>

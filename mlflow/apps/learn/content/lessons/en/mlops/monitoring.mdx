@@ -1,0 +1,112 @@
+---
+title: "Monitoring models in production"
+description: "Watch the service, the inputs and, when true labels arrive, the accuracy of a deployed model."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "List what to monitor in a deployed model and why"
+  - "Separate service health from model health"
+  - "Set alert thresholds that avoid noise"
+prerequisites:
+  - "mlops/deployment"
+docs:
+  - "monitoring/drift-and-alerts"
+  - "monitoring/external-models"
+tryIt:
+  section: deployments
+  label: "Read the live metrics of an endpoint"
+  steps:
+    - "Open Deployments and click an endpoint."
+    - "On the Overview tab, read Predictions, Errors, p50 latency and p95 latency."
+    - "Open the Monitor tab to see drift alerts and thresholds for the same endpoint."
+    - "Go back to the Deployments list and open the Health tab to see Alert rules and Deployment metrics."
+quiz:
+  - q: "An endpoint answers every request with no errors and fast. Does that prove the model is still good?"
+    options:
+      - "No: service health says the system runs, not that the predictions are right"
+      - "Yes: no errors means correct predictions"
+      - "Yes, if latency is under 100 ms"
+      - "No, but only for regression models"
+    answer: 0
+    explain: "A model can return confident, wrong answers with perfect uptime. Model health needs data checks and, when available, true outcomes."
+  - q: "Why can accuracy usually not be monitored in real time?"
+    options:
+      - "Accuracy is too expensive to compute"
+      - "Models do not store predictions"
+      - "The true outcome (the label) often arrives days or months after the prediction"
+      - "Accuracy only exists for training data"
+    answer: 2
+    explain: "A loan default or a churn event is only known later. Until labels arrive, input drift is the early warning you can compute immediately."
+  - q: "Which alert rule is least likely to cause alert fatigue?"
+    options:
+      - "Notify when p95 latency stays above 500 ms over a 10-minute window"
+      - "Notify when any single request takes more than 100 ms"
+      - "Notify on every error"
+      - "Notify every minute whether or not anything changed"
+    answer: 0
+    explain: "A percentile over a window ignores single outliers and reacts to sustained problems. Rules that fire on single events teach people to ignore alerts."
+---
+
+## Intuition
+
+A car has a dashboard, but the dashboard only shows part of the story. The speedometer tells you the engine runs. It does not tell you that the road has changed from highway to gravel and your tyres are wrong for it.
+
+A deployed model is the same. Monitoring has three layers, and each answers a different question.
+
+1. **Service health: is the system running?** Requests per minute, error rate and latency. These arrive in seconds and are the same as for any web service.
+2. **Data health: do the inputs still look like the training data?** If customers now behave differently, the model sees rows it was never trained on. This is called **drift** and the next lesson explains it. You can check it as soon as requests arrive, without knowing the right answers.
+3. **Model health: are the predictions still right?** This needs the **true outcomes** (labels): whether the customer really left, whether the loan really defaulted. Labels often arrive weeks later, so this layer is the slowest but the most honest.
+
+Because the layers differ in speed, a good setup uses fast ones as early warnings and slow ones as the final verdict.
+
+## Picture it
+
+<Figure caption="Three layers of monitoring. The faster the signal arrives, the less it tells you about whether predictions are correct.">
+<MonitoringLayers />
+</Figure>
+
+## The math
+
+**Error rate** is the share of requests that failed:
+
+<MathBlock tex="\text{error rate} = \frac{\text{failed requests}}{\text{all requests}}" />
+
+**Percentiles** summarise latency. With latencies sorted from smallest to largest, <M tex="x_{(1)} \le \dots \le x_{(n)}" />, the p95 is a value that 95% of requests are faster than. It matters because a few very slow requests can ruin the experience of real users while the mean still looks fine.
+
+**Alert thresholds and noise.** An alert that checks a metric once and fires when it crosses a limit will fire by chance whenever the metric is noisy. Averaging over a window of <M tex="n" /> observations reduces random scatter roughly by a factor of <M tex="\sqrt{n}" />. A 10-minute window therefore reacts to real changes and ignores single spikes. The price is a delay of up to the window length.
+
+## Worked example
+
+An endpoint handled 1,000 requests in the last hour and 12 of them failed.
+
+<MathBlock tex="\text{error rate} = \frac{12}{1000} = 1.2\%" />
+
+Take the latencies, in milliseconds, of the last 20 requests (illustrative values), already sorted:
+
+42, 45, 47, 48, 50, 51, 52, 53, 55, 56, 58, 60, 61, 63, 66, 70, 78, 95, 140, 420
+
+- The mean is 80.5 ms. It looks acceptable, but it hides the tail.
+- The p50 is the value at position 10 (counting from 0): **58 ms**.
+- The p95 is the value at position 19, the last one: **420 ms**.
+
+The typical request is fast, but 1 in 20 is more than seven times slower. A rule "notify when p95 is above 300 ms over 10 minutes" would catch this. A rule "notify if any request exceeds 100 ms" would fire twice in these 20 requests alone, and people would soon mute it.
+
+Now the data layer. Suppose the model was trained on customers whose average age was 41 and today's requests average 29. Nothing failed, latency is flat, yet the inputs have moved. Only a data check shows it. That is the job of the next lesson.
+
+## How mymlflow does it
+
+- **Live metrics.** Each endpoint's Overview tab shows Predictions, Errors, p50 latency and p95 latency. Latency is measured over the last 100 predictions.
+- **Deployments list.** The columns Endpoint, Access, Predictions, Errors, p50, p95 and Last prediction give a fleet view.
+- **Monitor tab.** Holds drift thresholds, drift alerts, drift reports and scheduled retraining for the endpoint.
+- **Alert rules.** The Health tab of the Deployments page lets you create rules on p95 latency, p50 latency, requests per minute, error rate or drift score, over a window, and notify by Slack, email or webhook.
+- **Models served elsewhere.** A model you run outside mymlflow can send its predictions and true outcomes to mymlflow over HTTP with an ingestion key and be monitored in the same way.
+
+## Common mistakes
+
+- **Watching only uptime.** A healthy service can serve a decayed model. Add a data check and, when you can, outcome checks.
+- **Averaging latency.** The mean hides the slow tail that users feel. Use p50 and p95.
+- **Alerting on single events.** Every spike pages someone and trust in alerts falls. Use a window and a sustained threshold.
+- **Setting thresholds once and never reviewing them.** Traffic changes. Review limits when volume or the model changes.
+- **No owner for alerts.** An alert nobody is responsible for is decoration. Decide who looks at it and what they do first.

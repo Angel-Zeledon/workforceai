@@ -1,0 +1,55 @@
+{
+  "report": {
+    "title": "Validation report",
+    "body": "A versioned record of the tests a validator runs on one exact model file: discrimination, calibration, rank ordering, stability, segments and sensitivity, with a traffic light each and the validator's own texts. A final version cannot change."
+  },
+  "lights": {
+    "title": "Traffic lights",
+    "body": "Green meets the green limit, amber the amber one, red neither. Grey means the test could not be measured, with the reason. The overall light is the worst measured one. Limits are configurable and written into the report."
+  },
+  "auc": {
+    "title": "AUC and Gini",
+    "body": "How well the score ranks bad cases above good ones: 0.5 is chance, 1 is perfect. Gini = 2 x AUC - 1, the form credit teams often quote.",
+    "example": "AUC 0.78 = Gini 0.56."
+  },
+  "ks": {
+    "title": "KS statistic",
+    "body": "The largest gap between the share of bad and of good cases below a score. The report also shows the score where that gap is largest."
+  },
+  "calibration": {
+    "title": "Calibration by band",
+    "body": "Within each score band, the mean predicted probability against the real rate. Hosmer-Lemeshow tests all bands together; a binomial test flags single bands that miss."
+  },
+  "rankOrdering": {
+    "title": "Rank ordering",
+    "body": "The real rate should fall decile by decile from the highest scores down. Each decile with a higher rate than the one above is a break."
+  },
+  "psi": {
+    "title": "PSI and CSI",
+    "body": "Population stability index: how much a distribution moved from the development sample, on the development deciles. PSI is for the score, CSI for each input. Under 0.10 stable, 0.10 to 0.25 a shift, over 0.25 large."
+  },
+  "oot": {
+    "title": "Out-of-time sample",
+    "body": "Labelled rows from a later period than the training data, chosen from your data sources. When set, the report measures the AUC drop against the holdout and compares stability with it."
+  },
+  "segments": {
+    "title": "Segments",
+    "body": "Columns to split the holdout by (for example region or product). Each group with enough rows of both outcomes gets its own AUC and KS; small groups are listed without a measure."
+  },
+  "sensitivity": {
+    "title": "Sensitivity",
+    "body": "The top numeric drivers are moved +/-10% one at a time, everything else fixed, and the score change is measured. With a decision cut-off it also counts how many decisions would change."
+  },
+  "final": {
+    "title": "Finalize",
+    "body": "Freezes the report: who and when are recorded, plus a sha256 hash of everything it says. Nothing changes it afterwards; to revise, start a new version. Needs results and a conclusion."
+  },
+  "monitoring": {
+    "title": "Monitoring report",
+    "body": "A scheduled recomputation on live data: score and variable PSI, AUC and KS on outcomes that have arrived, calibration drift and, when decisions are logged, the override rate. Each run stores a final version."
+  },
+  "override": {
+    "title": "Override rate",
+    "body": "Share of cases where the person's final decision differs from what the action rule said at its cut-off. A high rate can mean the model is not trusted or not fit for some cases."
+  }
+}

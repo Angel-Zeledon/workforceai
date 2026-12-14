@@ -1,0 +1,88 @@
+---
+sourceHash: "7de52d5ac6f4"
+title: "Espacios de trabajo y proyectos"
+description: "Cómo los espacios de trabajo y los proyectos organizan personas, datos, pipelines y modelos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/problem-framing"
+---
+
+mymlflow organiza todo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, sus datos, sus modelos registrados y sus despliegues. Un **proyecto** es un problema de machine learning dentro de un espacio de trabajo: los pipelines que construyes para él y las ejecuciones que los entrenan. Saber en qué nivel vive una cosa te dice quién puede verla y dónde encontrarla.
+
+## Espacios de trabajo
+
+Un espacio de trabajo tiene un **Nombre** (único en todo el servidor) y una descripción opcional. La persona que crea un espacio de trabajo se convierte en su administrador. Puedes pertenecer a muchos espacios de trabajo, por ejemplo uno por equipo o por cliente, y cambias entre ellos con el selector de contexto de la barra lateral.
+
+Los espacios de trabajo son la unidad de:
+
+- **Membresía.** Las personas se invitan a un espacio de trabajo y reciben un rol. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+- **Recursos compartidos.** Los conjuntos de datos, las conexiones y los secretos, los modelos registrados y los despliegues pertenecen al espacio de trabajo, así que cualquier proyecto de él puede usarlos.
+- **Ajustes.** El centro de **Ajustes** contiene **General**, **Miembros**, **Uso y límites**, **Conexiones y secretos**, **Integraciones**, **Automatización** y **Plantillas**.
+- **Límites.** En la evaluación alojada, los límites de volumen se muestran en esta sección (ver más abajo).
+
+La app no tiene un botón para eliminar un espacio de trabajo. Mediante la API, un administrador del espacio de trabajo puede eliminarlo, lo que borra todo lo que contiene, así que trata esa llamada con cuidado.
+
+Si todavía no tienes un espacio de trabajo, la página **Espacios de trabajo** ofrece **Crear tu primer espacio de trabajo**. Las cuentas creadas mediante registro público también reciben un espacio de trabajo personal con el nombre de la persona.
+
+## Traspasar la propiedad
+
+El **propietario** de un espacio de trabajo es la persona sobre la que se cuentan sus límites, y la única (además de un superusuario) que puede traspasarlo a otra. Úsalo cuando se va una persona de la empresa, cuando una agencia entrega un espacio de trabajo a su cliente o cuando una consultora termina de prepararlo.
+
+1. Abre **Ajustes > General > Propietario** y elige **Traspasar la propiedad**.
+2. Elige a un miembro o escribe un correo (la persona no necesita tener cuenta todavía). Decide si quieres **salir del espacio de trabajo** después; si no, sigues como administrador.
+3. Lee **Qué cambia** y confirma. La oferta se envía por correo al destinatario (en inglés y en español) y aparece como un aviso dentro de la aplicación.
+4. El destinatario tiene **7 días** para aceptar o rechazar. Mientras tanto no cambia nada y puedes **Cancelar la oferta** cuando quieras. Solo puede haber una oferta abierta por espacio de trabajo.
+
+Cuando acepta, pasa a ser el propietario y tú pasas a administrador (o sales, si lo elegiste). Los límites del espacio de trabajo y el conteo de espacios que posees pasan a esa persona, así que necesita margen en sus propios límites. Los correos de cobro llegan a los administradores, por lo que ahora llegan al nuevo propietario. El método de pago guardado en el proveedor de pagos no se traslada: el nuevo propietario pone el suyo en su próximo pago.
+
+Lo que **no** viaja con el espacio de trabajo:
+
+- Tus claves de API vinculadas a este espacio de trabajo se **revocan** al aceptar el traspaso. El diálogo te dice cuántas son antes de confirmar. Las claves personales no vinculadas siguen funcionando.
+- Las conexiones y los secretos que creaste se quedan en el espacio de trabajo, cifrados, y nunca se copian ni se muestran. El diálogo los lista por nombre para que el nuevo propietario vuelva a escribir o reemplace las credenciales.
+
+Agencias: traspasa el espacio de trabajo de un cliente al usuario del propio cliente. La agencia conserva acceso solo si el cliente la mantiene como miembro (o si eligió quedarse como administradora).
+
+No se puede quitar ni bajar de rol al propietario desde la página de miembros, y **no puedes eliminar tu cuenta mientras seas propietario de un espacio de trabajo con más miembros**: traspásalo o elimínalo antes. Si la cuenta del propietario ya no existe, un superusuario abre **Ajustes > General > Propietario**, elige a un miembro activo y escribe un motivo, que queda en el registro de auditoría.
+
+## Proyectos
+
+Un proyecto agrupa el trabajo sobre un problema, por ejemplo "Predicción de abandono" o "Pronóstico de demanda". Créalo en la página **Proyectos** del espacio de trabajo con **Nuevo proyecto**: dale un **Nombre** (único dentro del espacio de trabajo), una descripción y etiquetas separadas por comas.
+
+Dentro de un proyecto encuentras las seis páginas del proyecto: **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos** y **Despliegues**. El **Resumen** del proyecto sigue el flujo desde los datos hasta la monitorización y señala el siguiente paso. Consulta el [Recorrido por la app](/docs/getting-started/tour/).
+
+La persona que crea un proyecto es su propietaria. Los propietarios del proyecto pueden cambiar quién puede abrirlo y editarlo, desde **Miembros y acceso** en el encabezado del proyecto.
+
+La app no tiene un botón para eliminar un proyecto. Mediante la API, un propietario del proyecto puede eliminarlo, lo que quita sus pipelines, ejecuciones y candidatos a modelo.
+
+## Qué vive en cada nivel
+
+| Elemento | Nivel | Notas |
+|---|---|---|
+| Miembros y roles | Espacio de trabajo | Los roles de proyecto se aplican encima. |
+| Conjuntos de datos, conexiones y secretos | Espacio de trabajo | Compartidos por todos los proyectos. Un proyecto elige los conjuntos que usa. |
+| Modelos registrados | Espacio de trabajo | Un modelo recuerda el proyecto del que salió, y la página **Modelos** del proyecto muestra esos. |
+| Despliegues | Espacio de trabajo | Cada despliegue apunta a la ejecución y al modelo que sirve. |
+| Plantillas y casos de uso | Espacio de trabajo | Puntos de partida reutilizables. |
+| Pipelines y sus versiones | Proyecto | Cada pipeline pertenece a un proyecto. |
+| Ejecuciones y candidatos a modelo | Proyecto | Se crean cuando entrenas un pipeline. |
+| Notebooks y análisis | Proyecto | Se abren desde el menú **Más acciones** del proyecto. |
+| Comentarios | Proyecto | Discusión adjunta a ejecuciones y candidatos a modelo. |
+
+## Puntos de partida: casos de uso y ejemplos
+
+Rara vez necesitas empezar desde un proyecto vacío. En la página **Proyectos**, **Empezar desde un caso de uso** abre una galería de plantillas listas. Cada tarjeta muestra la tarea, el conjunto de datos de ejemplo, la columna objetivo, el preprocesamiento y los algoritmos. **Usar esta plantilla** crea un proyecto, agrega al espacio de trabajo el conjunto de datos de ejemplo incluido y abre un pipeline listo. Usar la misma plantilla dos veces crea una segunda copia en lugar de sobrescribir la primera. El [Inicio rápido](/docs/getting-started/quickstart/) usa esta ruta.
+
+## Límites de la evaluación
+
+mymlflow se vende con licencia, sin planes de suscripción. La app alojada es una evaluación gratuita: cada espacio de trabajo tiene todas las funciones, más límites de volumen que mantienen rápido el servidor compartido, como el número de conjuntos de datos, su tamaño, el almacenamiento, las ejecuciones al día, los minutos de entrenamiento al mes, los despliegues y las predicciones al mes. El servidor alojado no tiene GPU. **Ajustes** > **Uso y límites** muestra tu uso actual frente a cada límite. Consulta [Evaluación y licencia](/docs/resources/evaluation-and-license/).
+
+Cuando se alcanza un límite, mymlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica, un enlace a tus límites y **Comprar una licencia**. Mediante la API, el mismo caso es un error HTTP 402 (o 429 en los contadores mensuales). Un servidor que ejecutas tú con licencia no tiene límites, a menos que tu administrador los configure.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Quién puede ver y cambiar qué.</Card>
+<Card title="Datos: conjuntos y fuentes" href="/docs/concepts/data/">Cómo entran los datos a un espacio de trabajo.</Card>
+<Card title="Pipelines" href="/docs/concepts/pipelines/">La receta que convierte datos en un modelo.</Card>
+</CardGrid>

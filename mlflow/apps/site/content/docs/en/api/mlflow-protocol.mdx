@@ -1,0 +1,97 @@
+---
+title: "Use clients that speak the MLflow REST protocol"
+description: "mymlflow is compatible with clients that speak the MLflow REST protocol: point the tracking address at your server and use an API key as the token."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+mymlflow is compatible with clients that speak the MLflow REST protocol. If a tool or a script of yours already logs runs through that protocol, you can point it at mymlflow and the runs appear in your projects, next to the models you train in the app.
+
+<Note title="About the name">
+MLflow is a trademark of its owner. The name is used on this page only to describe which protocol the clients speak. mymlflow has its own server and its own code; it is not that project's server.
+</Note>
+
+If you would rather call mymlflow directly, see [Track experiments from your code](/docs/api/track-experiments/).
+
+## Connect a client
+
+1. Create an [API key](/docs/api/api-keys/) with the scope `track` (to log) or `read` (to only look). Use a key limited to one workspace if the account belongs to several.
+2. Set the client's tracking address to your server's address, without a path: `https://labs.mymlflow.com` (on a self-hosted server, your own domain). The protocol endpoints live under `/api/2.0/mlflow`, and the file service under `/api/2.0/mlflow-artifacts`.
+3. Give the key as the bearer token. Most clients read the address and the token from environment variables:
+
+```bash
+export MLFLOW_TRACKING_URI=https://labs.mymlflow.com
+export MLFLOW_TRACKING_TOKEN=pck_...
+```
+
+The key is sent as `Authorization: Bearer pck_...`; `X-API-Key` also works.
+
+### Where runs go
+
+An experiment name maps to a project and an experiment:
+
+| Experiment name | Lands in |
+|---|---|
+| `churn/baseline` | project `churn`, experiment `baseline` (the project must exist and you must be an editor on it) |
+| `baseline` | the project "Code runs" of the key's workspace, created the first time |
+
+Special run tags have a meaning: `mlflow.runName` is the run's name, `mlflow.parentRunId` makes a run a child of another, and `mlflow.note.content` is the run's notes.
+
+## What is covered
+
+| Group | Endpoints |
+|---|---|
+| Experiments | create, get, get-by-name, search, update (rename), delete, restore, set and delete experiment tag |
+| Runs | create, get, update, search (filter, order, pages), delete, restore, delete-tag, log-metric, log-parameter, set-tag, log-batch, log-inputs (datasets), log-model, outputs |
+| Metric history | get-history (paged), get-history-bulk-interval (evenly sampled points of many runs) |
+| Artifacts | artifacts/list for a run, and the file service `/api/2.0/mlflow-artifacts/artifacts/...` to list, download, upload and delete files |
+| Logged models | create, get, finalize, delete, search, set and delete tags, params, list and download files |
+| Model registry | registered models (create, get, rename, update, delete, search, latest versions, tags, aliases) and model versions (create, get, update, delete, search, transition stage, tags, download address) |
+
+The search filter and `order_by` use the language described in [Track experiments from your code](/docs/api/track-experiments/#the-filter-language); the status names `FINISHED`, `FAILED`, `KILLED` and `RUNNING` are understood. Run artifacts are addressed as `mlflow-artifacts:/<experiment>/<run>/artifacts`. Errors use the protocol's `error_code` and `message` body, and a deleted run or experiment answers `INVALID_STATE`.
+
+### Registry stages
+
+| Stage a client sends | Becomes |
+|---|---|
+| None, Staging | `staging` |
+| Production | `production` (only a workspace admin can do this, like promoting in the app) |
+| Archived | `archived` |
+
+## Traces, prompts and OpenTelemetry
+
+The same API keys work for the GenAI calls of the protocol, so code that already traces an agent or loads prompts needs only the address and the token.
+
+| Group | What works |
+|---|---|
+| Traces | start, get, search (filter on `trace.name`, `trace.status`, `trace.timestamp_ms`, `trace.execution_time_ms`, `tags.<name>`, `metadata.<name>`, `span.name`, `span.type`, `feedback.<name>`, `expectation.<name>`), set and delete tag, delete, under `/api/3.0/mlflow/traces` and the older `/api/2.0/mlflow/traces` |
+| Trace data | the spans a client uploads as `traces.json` are stored as ordinary spans: they show in the trace explorer with cost, feedback, judges and masking rules |
+| Assessments | feedback and expectations on a trace: create, get, update, delete |
+| Prompts | register a prompt and its versions, aliases, tags, search, load by version or alias, delete, through the registered-model routes. Text and chat prompts, and the model settings tag, are kept |
+| OpenTelemetry | `POST /v1/traces` (JSON or protobuf, gzip) with the key as bearer token; add the header `x-mlflow-experiment-id` to place the traces in an experiment. `/v1/metrics` and `/v1/logs` are accepted and dropped, so a stock exporter pointed at the base address works. GenAI semantic conventions (`gen_ai.*`), OpenInference and MLflow span attributes are understood |
+
+Prompts are the same prompts you see in the app under GenAI, with the same versions and aliases. Differences: a prompt name uses lowercase letters, digits, `.`, `_` and `-` (80 at most); saving the same text as the latest version returns that version instead of a new one; a prompt cannot be renamed; versions have no stages.
+
+A trace with an experiment follows the access of the experiment's project; traces sent without one (plain OTLP) stay visible to the workspace as before.
+
+## Not supported
+
+- Basic authentication: use the bearer token.
+- Very large files: multipart uploads are supported, but the total size of one file is still capped (50 MB on a default server).
+- Features outside tracking, traces, prompts and the registry, for example the protocol's model serving.
+- Anything the server would have to run from your files: it never loads uploaded model files.
+- A model's `log-model` call is kept as a tag on the run (a description of the model), not as a stored file.
+
+<Warning title="Versions made from code are not deployable">
+A registered model version created through this protocol points at files you uploaded. mymlflow records it for lineage, review and stage management, but never loads it, so it cannot be deployed or used for batch predictions. To serve a model, train it in the app or register an ONNX file, then deploy it from the [registry](/docs/guides/models/registry/).
+</Warning>
+
+## Limits and errors
+
+The same caps as the native API apply (see [Track experiments from your code](/docs/api/track-experiments/#limits)). A key without the needed scope gets `403`; a run or experiment you cannot see looks like one that does not exist.
+
+## Related
+
+- [Import runs](/docs/guides/runs/import-runs/): copy runs from another server that speaks the protocol
+- [API keys and scopes](/docs/api/api-keys/)

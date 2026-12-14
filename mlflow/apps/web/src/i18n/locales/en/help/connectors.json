@@ -1,0 +1,434 @@
+{
+  "group_files": {
+    "title": "Files",
+    "body": "Upload a file or read one from a bucket or a link. The data is copied into a dataset version, so later changes to the file do not alter past runs."
+  },
+  "group_databases": {
+    "title": "Databases",
+    "body": "Relational databases you reach by host and port. PyCaret only reads: it runs a read-only SELECT with a row limit and a time limit."
+  },
+  "group_aws": {
+    "title": "Amazon Web Services",
+    "body": "Managed AWS data services: RDS and Aurora, Redshift, Athena, DynamoDB and S3. Sign in with access keys, a role or, where offered, IAM database tokens."
+  },
+  "group_azure": {
+    "title": "Microsoft Azure",
+    "body": "Managed Azure data services: Azure SQL, Synapse, PostgreSQL and MySQL, Cosmos DB and Data Lake. Sign in with a password or with Microsoft Entra."
+  },
+  "group_google": {
+    "title": "Google Cloud",
+    "body": "Google Cloud data services: BigQuery, Cloud SQL, Spanner, Firestore, Bigtable, Cloud Storage and Google Sheets. Sign in with a service-account key."
+  },
+  "group_nosql": {
+    "title": "NoSQL",
+    "body": "Stores without fixed columns: documents, keys or wide rows. A collection becomes one table; nested fields become columns named a.b.c."
+  },
+  "group_warehouses": {
+    "title": "Warehouses and lakes",
+    "body": "Analytical warehouses and lakehouses such as Snowflake, Databricks and Spark. The query runs in the warehouse, so only the rows you ask for travel."
+  },
+  "group_apis": {
+    "title": "APIs",
+    "body": "Web services read over HTTPS: a generic REST or JSON API with pagination, and store or CRM connectors. You give the address and a key."
+  },
+  "schema_browser": {
+    "title": "Schema browser",
+    "body": "Lists what you can read on this connection. Open a table or collection to see its columns, their types and whether they can be empty, before importing."
+  },
+  "sample_schema": {
+    "title": "Sample-based schema",
+    "body": "These stores have no fixed columns, so the columns are inferred from a sample of documents. Fields that never appear in the sample are not shown, but they are imported if they appear later."
+  },
+  "column_name": {
+    "title": "Column name",
+    "body": "The name of the column as it will appear in the dataset. Nested fields use dots, for example address.city."
+  },
+  "column_type": {
+    "title": "Column type",
+    "body": "How the values are stored: whole numbers, decimals, text or dates. It decides which charts and steps can use the column."
+  },
+  "column_nullable": {
+    "title": "Can be empty",
+    "body": "Yes means some rows may have no value in this column, so you may need to fill or drop them before training."
+  },
+  "table_target": {
+    "title": "Table",
+    "body": "The table or view to import. It is read in full up to the row limit of your account; use a limit or an incremental key to bring less."
+  },
+  "collection_target": {
+    "title": "Collection",
+    "body": "The collection, index, table or key pattern to import. Nested fields are flattened into columns and lists are kept as JSON text."
+  },
+  "incremental_key": {
+    "title": "Incremental key",
+    "body": "A column that only grows, such as an id or an updated-at date. On each refresh only rows with a larger value are read and added to the previous version."
+  },
+  "incremental_unique_key": {
+    "title": "Unique key for updates",
+    "body": "Optional. If a row you already have comes back changed, this column tells which row it replaces. Without it, new rows are only appended. Deleted rows are not removed."
+  },
+  "incremental_full": {
+    "title": "Full refresh",
+    "body": "Read everything again instead of only new rows. Use it after the source was corrected or rows were deleted; it replaces the data of the new version."
+  },
+  "options": {
+    "title": "Import options",
+    "body": "Choices that apply to this import only: which rows and columns to read and how to refresh. The connection itself is not changed."
+  },
+  "filter": {
+    "title": "Filter",
+    "body": "Limits which rows are read, written in the source's own filter language as JSON. Scripts and write operators are refused."
+  },
+  "projection": {
+    "title": "Columns to read",
+    "body": "Names of the fields to bring, separated by commas. Leave empty to read all fields. Fewer fields make the import faster and smaller."
+  },
+  "limit": {
+    "title": "Row limit",
+    "body": "The most rows to import. Use it to try a source quickly. Empty means all rows, up to the limit of your account."
+  },
+  "sample_size": {
+    "title": "Sample size",
+    "body": "How many documents are read to infer the columns of the preview. A larger sample finds rarer fields but takes longer."
+  },
+  "sheet_name": {
+    "title": "Sheet",
+    "body": "The sheet of the workbook or spreadsheet to read. By default the first sheet that has data."
+  },
+  "header_row": {
+    "title": "Header row",
+    "body": "The row number (starting at 1) that holds the column names. Rows above it, such as titles, are skipped."
+  },
+  "skip_rows": {
+    "title": "Rows to skip",
+    "body": "How many rows at the top to ignore before the header, for example a report title."
+  },
+  "delimiter": {
+    "title": "Delimiter",
+    "body": "The character that separates values in a text file: comma, semicolon, tab or pipe. It is detected from the first lines; change it if the columns look wrong."
+  },
+  "encoding": {
+    "title": "Encoding",
+    "body": "How the text characters are stored. UTF-8 is the common one; Spanish spreadsheets often save as Windows-1252. Change it if accents look broken."
+  },
+  "decimal": {
+    "title": "Decimal mark",
+    "body": "The character that marks decimals in numbers: a point (1.5) or a comma (1,5). Pick the comma if numbers are read as text."
+  },
+  "member": {
+    "title": "File inside the archive",
+    "body": "A zip can hold several files. Pick the one that has the table. A gzip file holds a single file, so nothing to pick."
+  },
+  "record_path": {
+    "title": "Records path",
+    "body": "Where the list of records is inside the file, written with dots, for example data.items. Leave empty to detect it automatically."
+  },
+  "cell_range": {
+    "title": "Cell range",
+    "body": "Optional range of cells to read, for example A1:F500. Empty reads the whole sheet."
+  },
+  "file_preview": {
+    "title": "File preview",
+    "body": "The first rows as they will be read with the current settings. Check that columns and numbers look right before uploading."
+  },
+  "secret_password": {
+    "title": "Password",
+    "body": "The database password. It is saved as an encrypted workspace secret and is never shown again."
+  },
+  "secret_token": {
+    "title": "Token or API key",
+    "body": "The key the service gave you. It is saved as an encrypted secret and is never shown again. Use a read-only key."
+  },
+  "secret_service_account": {
+    "title": "Service-account key",
+    "body": "The full JSON key file of a Google service account. Give it read-only roles. If left empty, the server's own Google identity is used when allowed."
+  },
+  "secret_aws_keys": {
+    "title": "AWS access keys",
+    "body": "JSON with access_key_id and secret_access_key (and session_token if temporary), or ID:SECRET. Leave empty to use the server's own AWS identity when allowed."
+  },
+  "secret_azure": {
+    "title": "Azure credentials",
+    "body": "JSON with tenant_id, client_id and client_secret of a service principal, or an account key or SAS token for storage. Leave empty to use the server's identity when allowed."
+  },
+  "secret_json": {
+    "title": "Credentials (JSON)",
+    "body": "The credential document the service asks for, pasted as JSON. It is saved as an encrypted secret and is never shown again."
+  },
+  "saved_secret": {
+    "title": "Saved secret",
+    "body": "Reuse a credential already stored in this workspace instead of typing it again. Rotating the secret updates every connection that uses it."
+  },
+  "gaps": {
+    "title": "Not available",
+    "body": "Sources that cannot be offered because their only client library has a license this product does not accept. Each one lists what to use instead."
+  },
+  "search": {
+    "title": "Search sources",
+    "body": "Type part of a name, a short code or a group to filter the list, for example mongo, aws or sql."
+  },
+  "connection_name": {
+    "title": "Connection name",
+    "body": "A name you will recognise in lists, for example sales-warehouse. It is only a label."
+  },
+  "host": {
+    "title": "Host",
+    "body": "The server name or IP address, for example db.example.com. Private addresses may be blocked by the server's network policy."
+  },
+  "port": {
+    "title": "Port",
+    "body": "The network port of the server. Leave the default unless your administrator changed it."
+  },
+  "database": {
+    "title": "Database",
+    "body": "The name of the database to connect to on the server."
+  },
+  "user": {
+    "title": "User",
+    "body": "The login name. Use an account that can only read, so a mistake can never change data."
+  },
+  "schema": {
+    "title": "Schema",
+    "body": "The namespace inside the database that holds the tables. Leave empty for the default one."
+  },
+  "ssl_mode": {
+    "title": "Secure connection (SSL)",
+    "body": "Default uses the driver's behaviour. Require encrypts the traffic. Verify also checks the server certificate, the safest choice."
+  },
+  "account": {
+    "title": "Account",
+    "body": "The account identifier of the service, for example org-account for Snowflake or the storage account name for Azure."
+  },
+  "project_id": {
+    "title": "Project ID",
+    "body": "The cloud project that owns the data. It is shown in the cloud console."
+  },
+  "dataset": {
+    "title": "Dataset",
+    "body": "The group of tables inside the project, called a dataset in BigQuery."
+  },
+  "bucket": {
+    "title": "Bucket or container",
+    "body": "The name of the storage bucket or container that holds the files."
+  },
+  "region": {
+    "title": "Region",
+    "body": "The cloud region where the service runs, for example us-east-1 or europe-west1."
+  },
+  "prefix": {
+    "title": "Folder prefix",
+    "body": "Only files under this folder path are listed. Leave empty to start at the root of the bucket."
+  },
+  "url": {
+    "title": "URL",
+    "body": "The address to read, starting with https://. Private addresses are blocked unless the operator allows them."
+  },
+  "uri": {
+    "title": "URI",
+    "body": "The location of the file. Only files stored by this server can be used here."
+  },
+  "service_name": {
+    "title": "Service name",
+    "body": "The Oracle service name the listener knows, for example ORCLPDB1."
+  },
+  "records_path": {
+    "title": "Records path",
+    "body": "Where the list of records is inside the JSON answer, with dots, for example data.items. Empty uses the whole answer."
+  },
+  "format": {
+    "title": "File format",
+    "body": "How files are read: detected from the extension, or forced to CSV, Parquet, JSON, Excel or Delta."
+  },
+  "provider": {
+    "title": "Storage provider",
+    "body": "The flavour of S3 storage: Amazon, MinIO, Cloudflare R2, Wasabi or another compatible service."
+  },
+  "endpoint_url": {
+    "title": "Endpoint URL",
+    "body": "The address of an S3-compatible service. Leave empty for Amazon S3."
+  },
+  "allow_write": {
+    "title": "Writing",
+    "body": "Read only by default. Turn writing on only to let this workspace export files to the bucket."
+  },
+  "write_prefix": {
+    "title": "Write folder",
+    "body": "The only folder where exports may be written. Anything outside it is refused."
+  },
+  "since": {
+    "title": "Start date",
+    "body": "Only data from this date on is read, for example 2026-01-01. Empty reads everything the key can see."
+  },
+  "cluster_id": {
+    "title": "Cluster ID",
+    "body": "The Databricks cluster to run on, shown in its URL and settings."
+  },
+  "server_hostname": {
+    "title": "Server hostname",
+    "body": "The workspace host of the SQL warehouse, for example adb-123.4.azuredatabricks.net, without https://."
+  },
+  "http_path": {
+    "title": "HTTP path",
+    "body": "The path of the SQL warehouse, shown in its connection details, for example /sql/1.0/warehouses/abc123."
+  },
+  "catalog": {
+    "title": "Catalog",
+    "body": "The top level of the data hierarchy: a Unity Catalog name in Databricks, a data catalog in Athena or Trino."
+  },
+  "account_id": {
+    "title": "Account ID",
+    "body": "The Cloudflare account id, needed to build the R2 address."
+  },
+  "base_url": {
+    "title": "Server URL",
+    "body": "The address of a self-hosted server. Leave empty to use the vendor's cloud."
+  },
+  "workspace": {
+    "title": "Entity or workspace",
+    "body": "The team or workspace name at the vendor. Optional."
+  },
+  "shop": {
+    "title": "Shop",
+    "body": "The store name or its name.myshopify.com address."
+  },
+  "site_url": {
+    "title": "Shop address",
+    "body": "The https address of the online shop, for example https://shop.example.com."
+  },
+  "path": {
+    "title": "Path",
+    "body": "The location of the file on this server. Only files stored by the server can be used."
+  },
+  "database_file": {
+    "title": "Database file",
+    "body": "The database file to read, chosen from your computer. It is uploaded to this workspace and opened read-only; it is never modified."
+  },
+  "tls": {
+    "title": "TLS",
+    "body": "Encrypt the connection with TLS. Turn it on for any server reached over the internet."
+  },
+  "auth_source": {
+    "title": "Authentication database",
+    "body": "The database that holds the user, often admin. Leave empty to use the connection's database."
+  },
+  "iam_auth": {
+    "title": "IAM authentication",
+    "body": "Sign in with a short-lived token from AWS IAM instead of a password. The identity must be allowed to connect to this database."
+  },
+  "allow_filtering": {
+    "title": "Allow filtering",
+    "body": "Lets Cassandra scan to apply an incremental condition on a column that is not indexed. It can be slow on large tables; leave off unless needed."
+  },
+  "auth": {
+    "title": "Sign-in method",
+    "body": "How to sign in: with a password, or with a cloud identity such as Microsoft Entra, a service principal or a managed identity."
+  },
+  "client_id": {
+    "title": "Client ID",
+    "body": "The application (client) id of the service principal used to sign in with Microsoft Entra."
+  },
+  "database_id": {
+    "title": "Database ID",
+    "body": "The id of the database inside the instance, as shown in the cloud console."
+  },
+  "db": {
+    "title": "Database number",
+    "body": "The numbered database to read. Redis has 16 by default; 0 is the default one."
+  },
+  "driver": {
+    "title": "ODBC driver",
+    "body": "The exact name of the ODBC driver installed on this server, for example ODBC Driver 18 for SQL Server."
+  },
+  "dsn": {
+    "title": "ODBC data source name",
+    "body": "The name of a data source configured on this server. Leave empty to give host, port and database instead."
+  },
+  "end_key": {
+    "title": "End row key",
+    "body": "Read rows up to, but not including, this row key. Leave empty to read to the end of the range."
+  },
+  "families": {
+    "title": "Column families",
+    "body": "Names of the column families to read, separated by commas. Empty reads all families."
+  },
+  "http_scheme": {
+    "title": "Protocol",
+    "body": "http or https for the query server. Use https, and only http on a trusted private network."
+  },
+  "include_hidden": {
+    "title": "Include system names",
+    "body": "Also list internal names such as indexes starting with a dot. Normally not wanted."
+  },
+  "instance_connection_name": {
+    "title": "Instance connection name",
+    "body": "The Cloud SQL instance in the form project:region:instance, shown on its overview page."
+  },
+  "instance_id": {
+    "title": "Instance ID",
+    "body": "The id of the instance that holds the database, as shown in the cloud console."
+  },
+  "ip_type": {
+    "title": "IP type",
+    "body": "Which address of the Cloud SQL instance to use: public or private. Private needs a network path to the instance."
+  },
+  "key_pattern": {
+    "title": "Key pattern",
+    "body": "Which keys to read, with * as wildcard, for example user:*. Keys are scanned in small steps, never all at once."
+  },
+  "keyspace": {
+    "title": "Keyspace",
+    "body": "The Cassandra keyspace (like a database) that holds the tables."
+  },
+  "local_datacenter": {
+    "title": "Local data center",
+    "body": "The Cassandra data center closest to this server, used to route requests. Leave empty when there is only one."
+  },
+  "mode": {
+    "title": "Connection mode",
+    "body": "How to reach the instance: by IP address and port, or through the managed connector with its connection name."
+  },
+  "role_arn": {
+    "title": "Role to assume",
+    "body": "Optional AWS role ARN to assume after signing in, for example for access to another account."
+  },
+  "row_prefix": {
+    "title": "Row key prefix",
+    "body": "Only rows whose key starts with this text are read. Narrowing by prefix is the fastest way to read Bigtable."
+  },
+  "s3_staging_dir": {
+    "title": "Results location",
+    "body": "The S3 folder where Athena writes query results, for example s3://bucket/athena-results/. The identity needs write access to it."
+  },
+  "scheme": {
+    "title": "Protocol",
+    "body": "http or https. Use https; http is only for a trusted private network."
+  },
+  "secure": {
+    "title": "Secure connection",
+    "body": "Use an encrypted (HTTPS) connection to the server. Turn it on for anything reached over the internet."
+  },
+  "spreadsheet": {
+    "title": "Spreadsheet",
+    "body": "The spreadsheet's id or its full link. The sheet must be shared with the service account."
+  },
+  "srv": {
+    "title": "DNS seed list (SRV)",
+    "body": "Use a mongodb+srv address, as MongoDB Atlas gives. The host is then a DNS name and no port is needed."
+  },
+  "start_key": {
+    "title": "Start row key",
+    "body": "Read rows from this row key on. Leave empty to start at the beginning of the range."
+  },
+  "value_render": {
+    "title": "Value format",
+    "body": "How cell values are returned: as shown on screen (formatted) or as raw numbers and dates (unformatted)."
+  },
+  "verify_tls": {
+    "title": "Verify certificate",
+    "body": "Check the server's TLS certificate. Turn it off only for a test server with a self-signed certificate."
+  },
+  "workgroup": {
+    "title": "Workgroup",
+    "body": "The Athena workgroup that runs the queries. It sets the result location and the limit on data scanned."
+  }
+}

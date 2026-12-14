@@ -1,0 +1,240 @@
+{
+  "title": "Ciencia",
+  "subtitle": "Estadística, matemáticas, unidades, química, señales y ajuste de curvas, con historial, barridos e informes.",
+  "loading": "Cargando...",
+  "tabs": {
+    "label": "Secciones de Ciencia",
+    "tools": "Herramientas",
+    "history": "Historial",
+    "sweeps": "Barridos",
+    "reports": "Informes"
+  },
+  "caps": {
+    "label": "Límites de evaluación:",
+    "seconds": "{{n}} s por ejecución",
+    "sweepPoints": "{{n}} puntos por barrido",
+    "reports": "{{used}} de {{n}} informes guardados"
+  },
+  "catalogHelp": {
+    "about": "Sobre {{term}}"
+  },
+  "empty": {
+    "catalogTitle": "No hay herramientas disponibles",
+    "catalogBody": "El servidor no listó ninguna herramienta científica. Pide a un administrador que instale el extra de ciencia."
+  },
+  "rail": {
+    "label": "Áreas y herramientas",
+    "pickTool": "Elige una herramienta para rellenar su formulario."
+  },
+  "tool": {
+    "run": "Ejecutar",
+    "fillExample": "Rellenar ejemplo",
+    "running": "Ejecutando... {{seconds}} s",
+    "secondsCap": "Hasta {{seconds}} s por ejecución",
+    "viewOnly": "Aquí puedes leer resultados pero no ejecutar herramientas: tu rol es de solo lectura.",
+    "fixFields": "Algunos campos necesitan atención.",
+    "result": "Resultado",
+    "took": "{{ms}} ms",
+    "heavy": "Pesada",
+    "missingDeps": "Esta herramienta necesita una librería que no está instalada en el servidor ({{names}}). Puede funcionar en modo reducido o fallar con un mensaje claro."
+  },
+  "form": {
+    "none": "Ninguno",
+    "pickColumn": "Elige una columna",
+    "noColumns": "Añade primero la tabla para ver sus columnas.",
+    "range": "Entre {{min}} y {{max}}",
+    "minOnly": "Al menos {{min}}",
+    "maxOnly": "Como máximo {{max}}",
+    "formulaSyntax": "sintaxis de fórmulas",
+    "smilesPlaceholder": "Un SMILES por línea, por ejemplo CCO",
+    "numbersPlaceholder": "Números separados por comas o espacios, por ejemplo 1, 2.5, 3",
+    "fileLoaded": "{{name}} ({{kb}} KB) listo para enviar",
+    "errors": {
+      "required": "Este campo es obligatorio.",
+      "notNumber": "Escribe un número.",
+      "notInteger": "Escribe un número entero.",
+      "tooSmall": "Debe ser al menos {{min}}.",
+      "tooBig": "Debe ser como máximo {{max}}.",
+      "badJson": "Esto no es JSON válido.",
+      "noTable": "No se pudieron leer filas de este texto.",
+      "tooLarge": "El archivo supera {{mb}} MB."
+    }
+  },
+  "table": {
+    "source": "Origen de la tabla",
+    "paste": "Pegar texto",
+    "dataset": "Conjunto de datos del espacio",
+    "placeholder": "Pega texto CSV o separado por tabuladores. La primera fila puede ser el nombre de las columnas.",
+    "parsed": "{{rows}} filas, {{cols}} columnas: {{names}}",
+    "pickDataset": "Elige un conjunto de datos",
+    "pickColumns": "Columnas de {{name}} que se usarán",
+    "allIfNone": "Si no eliges ninguna, se usan todas las columnas.",
+    "loadingColumns": "Cargando columnas..."
+  },
+  "result": {
+    "copyCsv": "Copiar como CSV",
+    "copyLatex": "Copiar LaTeX",
+    "copied": "Copiado",
+    "truncated": "Se muestran solo las primeras {{rows}} filas.",
+    "warnings": "Avisos",
+    "metrics": "Métricas",
+    "noBlocks": "La herramienta no devolvió bloques de resultado.",
+    "moleculeAlt": "Dibujo de la molécula {{smiles}}"
+  },
+  "plot": {
+    "untitled": "Gráfico",
+    "empty": "No hay nada que dibujar: no hay valores finitos.",
+    "legend": "Leyenda",
+    "seriesN": "Serie {{n}}"
+  },
+  "actions": {
+    "track": "Guardar en seguimiento",
+    "addToReport": "Añadir a un informe",
+    "sweep": "Hacer un barrido",
+    "downloadJson": "Descargar resultado JSON",
+    "copyCurl": "Copiar llamada a la API (curl)",
+    "copySdk": "Copiar código del SDK",
+    "autoSaved": "Cada ejecución se guarda sola en el Historial.",
+    "project": "Proyecto",
+    "pickProject": "Elige un proyecto",
+    "noProjects": "Este espacio de trabajo aún no tiene proyectos.",
+    "trackNow": "Guardar",
+    "tracked": "Guardado como ejecución de seguimiento.",
+    "openTracking": "Abrir seguimiento",
+    "report": "Informe",
+    "pickReport": "Elige un informe",
+    "newReport": "Nuevo informe...",
+    "newReportName": "Nombre del nuevo informe",
+    "addNow": "Añadir",
+    "added": "Añadido a {{name}}."
+  },
+  "history": {
+    "filter": "Herramienta",
+    "allTools": "Todas las herramientas",
+    "total": "{{total}} ejecuciones guardadas",
+    "emptyTitle": "Aún no hay ejecuciones",
+    "emptyBody": "Ejecuta una herramienta y aparecerá aquí, lista para abrirla de nuevo con sus datos.",
+    "open": "Abrir",
+    "rename": "Nuevo nombre",
+    "renameAria": "Renombrar {{name}}",
+    "deleteAria": "Eliminar {{name}}",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "confirmDelete": "Eliminar definitivamente",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "ms": "{{ms}} ms",
+    "tracked": "en seguimiento"
+  },
+  "sweeps": {
+    "intro": "Un barrido ejecuta una herramienta muchas veces cambiando algunos números y luego dibuja una métrica de salida.",
+    "createTitle": "Nuevo barrido",
+    "tool": "Herramienta",
+    "name": "Nombre",
+    "axes": "Qué cambia",
+    "param": "Parámetro",
+    "mode": "Cómo",
+    "modes": {
+      "values": "Lista de valores",
+      "linear": "Pasos iguales",
+      "log": "Pasos logarítmicos"
+    },
+    "values": "Valores",
+    "start": "Desde",
+    "stop": "Hasta",
+    "count": "Pasos",
+    "addAxis": "Añadir un parámetro",
+    "removeAxis": "Quitar este parámetro",
+    "noNumeric": "Esta herramienta no tiene parámetros numéricos que variar.",
+    "method": "Método",
+    "methods": {
+      "grid": "Malla (todas las combinaciones)",
+      "lhs": "Hipercubo latino",
+      "sobol": "Sobol",
+      "random": "Aleatorio"
+    },
+    "samples": "Número de puntos",
+    "metric": "Métrica de salida",
+    "metricPlaceholder": "Nombre de una métrica del resultado",
+    "backend": "Se ejecuta en",
+    "backends": {
+      "local": "Este servidor (limitado)",
+      "agents": "Agentes de cómputo"
+    },
+    "estimate": "Esto genera unos {{n}} puntos.",
+    "estimateCap": "Esto genera unos {{n}} puntos; el límite es {{cap}}.",
+    "overCap": "Reduce los pasos o el número de puntos.",
+    "create": "Iniciar barrido",
+    "emptyTitle": "Aún no hay barridos",
+    "emptyBody": "Crea uno arriba para ver cómo cambia un resultado con sus datos de entrada.",
+    "open": "Abrir",
+    "hide": "Ocultar",
+    "detail": "Detalle del barrido",
+    "progress": "Progreso",
+    "points": "{{done}} de {{total}} hechos, {{failed}} fallidos",
+    "pointsWord": "puntos",
+    "pointStatus": "Estado",
+    "pointStates": {
+      "queued": "En espera",
+      "running": "En curso",
+      "succeeded": "Hecho",
+      "failed": "Fallido"
+    },
+    "status": {
+      "queued": "En espera",
+      "running": "En curso",
+      "succeeded": "Terminado",
+      "failed": "Fallido",
+      "cancelled": "Cancelado"
+    },
+    "cancel": "Cancelar barrido",
+    "delete": "Eliminar barrido",
+    "tracked": "Guardado en seguimiento.",
+    "noChart": "Ningún punto terminado tiene esta métrica todavía.",
+    "noMetric": "Elige una métrica de salida al crear el barrido para ver un gráfico.",
+    "created": "Creado {{when}}"
+  },
+  "reports": {
+    "intro": "Un informe combina texto, ecuaciones y resultados de tus ejecuciones, y se exporta a Markdown, LaTeX o HTML.",
+    "cap": "{{used}} de {{cap}} informes",
+    "atCap": "Has llegado al límite de {{cap}} informes guardados. Elimina uno para crear otro.",
+    "newName": "Nombre del nuevo informe",
+    "create": "Crear informe",
+    "emptyTitle": "Aún no hay informes",
+    "emptyBody": "Crea un informe y añade resultados de tus ejecuciones.",
+    "blocksCount_one": "{{count}} bloque",
+    "blocksCount_other": "{{count}} bloques",
+    "open": "Abrir",
+    "close": "Cerrar",
+    "editor": "Editor de informe",
+    "name": "Nombre del informe",
+    "save": "Guardar informe",
+    "delete": "Eliminar informe",
+    "noBlocks": "Este informe aún no tiene bloques.",
+    "addBlock": "Añadir:",
+    "blockTypes": {
+      "heading": "Título",
+      "text": "Texto",
+      "equation": "Ecuación",
+      "run": "Resultado de ejecución"
+    },
+    "headingText": "Texto del título del bloque {{n}}",
+    "textBody": "Texto del bloque {{n}}",
+    "textHint": "Markdown: **negrita**, *cursiva*, `código`, listas. Matemáticas entre $...$ o $$...$$.",
+    "latex": "LaTeX del bloque {{n}}",
+    "preview": "Vista previa",
+    "latexFailed": "La vista previa no está disponible para esta fórmula.",
+    "pickRun": "Ejecución del bloque {{n}}",
+    "chooseRun": "Elige una ejecución",
+    "moveUp": "Subir el bloque {{n}}",
+    "moveDown": "Bajar el bloque {{n}}",
+    "removeBlock": "Quitar el bloque {{n}}",
+    "export": "Exportar",
+    "formats": {
+      "md": "Markdown",
+      "tex": "LaTeX",
+      "html": "HTML"
+    },
+    "saveFirst": "Guarda el informe para exportarlo."
+  }
+}

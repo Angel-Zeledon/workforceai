@@ -1,0 +1,49 @@
+---
+sourceHash: "8e2f0d28aef5"
+title: "Vigila frescura, calidad y deriva"
+description: "Pon las comprobaciones en un calendario, lee la deriva de variables en el almacén y abre la pestaña Monitor de un despliegue."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/drift", "mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "guides/deployments/model-monitoring", "guides/data/data-quality"]
+checkpoint: "Deberías ver un conjunto de comprobaciones programado con una notificación, una variable con un valor de Deriva (PSI) y la pestaña Monitor de un despliegue con umbrales de deriva y un informe de deriva."
+---
+
+En este paso configurarás las tres señales de las que se ocupa un ingeniero de datos: los datos llegaron a tiempo, tienen la forma prometida y siguen pareciéndose a aquello con lo que se entrenaron los modelos. Importa porque estas señales son baratas de vigilar y caras de descubrir tarde.
+
+## La idea
+
+Las **comprobaciones** con calendario detectan datos rotos en el origen. Las estadísticas de variables registran proporción de vacíos, rango y distribución en cada actualización y comparan con la primera actualización mediante el índice de estabilidad de población (PSI); 0,2 o más se marca como deriva. En un despliegue, la pestaña **Monitor** compara las entradas en vivo con una referencia y abre alertas cuando una variable se desplaza demasiado (PSI por encima de 0,2 por defecto). Una lectura habitual del PSI: por debajo de 0,1 es estable, de 0,1 a 0,2 moderado, por encima de 0,2 significativo.
+
+<Screenshot src="/courses/data-engineer/monitor-data-health-es.webp" alt="Salud de los endpoints con reglas de alerta y alertas de deriva" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre la pestaña **Comprobaciones** de una fuente de datos y define una **Programación** (cada hora, a diario o cada semana). Cuando un conjunto falla o avisa, se disparan los eventos de webhook `data_validation.failed` y `data_validation.warning` y quien creó el conjunto recibe un correo, una vez por cada cambio de resultado.
+2. Añade una regla de **frescura** al conjunto para que una fuente que dejó de actualizarse haga fallar el conjunto.
+3. Abre una vista de variables y su pestaña **Variables**; lee la **Deriva (PSI)** de cada una. Un valor de 0,2 o más se marca como deriva en el catálogo y en el historial de actualizaciones.
+4. Abre un despliegue y su pestaña **Monitor**. En **Umbrales de deriva**, revisa **Comprobaciones programadas**, **Frecuencia**, **Umbral de PSI** y **Mín. de valores por variable**; lee los **Informes de deriva** variable por variable.
+5. Abre **Despliegues** y luego **Salud** para una vista general de todos los despliegues. Añade un webhook para los eventos que necesite tu herramienta de guardia.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer la deriva como un fallo. Abre el mayor desplazamiento y decide si cambió el mundo o se rompió el origen.
+- Poner el mínimo de valores demasiado bajo. Una variable necesita suficientes valores en ambos lados antes de puntuarse.
+- Olvidar que una variable donde ninguna categoría llega al 5 % (un identificador, texto libre) se marca **Sin monitorizar**, no estable.
+
+## Si vienes de…
+
+- **Airflow.** Airflow ofrece SLA, callbacks y sensores para tareas tardías o fallidas. Aquí las reglas de frescura, los calendarios de comprobaciones y los eventos de webhook cumplen ese papel para los datos, y las alertas de deriva pueden iniciar un pipeline mediante un disparador.
+- **dbt.** La frescura de fuentes y las pruebas de dbt avisan cuando una fuente se retrasa o es incorrecta. La misma idea es una regla de frescura en un conjunto más notificaciones, con el paso extra de vigilar lo que recibe el modelo desplegado.
+- **Great Expectations.** GX ejecuta validaciones desde checkpoints y lanza acciones. Un conjunto programado con ajuste Bloquear y eventos de webhook cubre el mismo flujo; la deriva frente a una referencia es la parte que solo existe cuando hay un modelo activo.

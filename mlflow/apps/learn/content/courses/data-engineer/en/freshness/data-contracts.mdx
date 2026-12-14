@@ -1,0 +1,51 @@
+---
+title: "Store a data contract and get alerted when it breaks"
+description: "Write the promise a dataset makes (columns, row bounds, a freshness limit), let the platform check it after every refresh and on a schedule, and read the breach history."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/data-contracts"]
+checkpoint: "You should see a stored data contract on a dataset with its columns and freshness limit, a check that passed or listed violations, a schedule set to daily and a freshness badge on the datasets list."
+---
+
+In this step you will write down what a dataset promises its consumers and let the platform keep that promise under watch. It matters because the failures that hurt analysts and models are usually silent: a column changes type, a source stops, a table quietly empties.
+
+## The idea
+
+A **data contract** is stored with the dataset. It can require columns with their types and whether they may be empty, a value range for a column, a row count between two bounds, and a maximum change in rows between two checks. It can also set two freshness limits: a **freshness SLA** in hours since the data was last brought up to date (a good refresh, a model run or an upload), and a **maximum age** in hours for the newest date inside the data. Errors make the contract **breached**; some findings are warnings and only appear in the list.
+
+The contract is checked after every refresh of the dataset and after every SQL model that produces it, and on a schedule you choose: hourly, daily or weekly. The schedule matters because a source that stopped sending data never triggers a refresh.
+
+<Screenshot src="/courses/data-engineer/data-contracts-en.webp" alt="Data contract check and large data options on a dataset" />
+
+## Step by step
+
+<Steps>
+
+1. Open the dataset in **Datasets** and go to its **Data contract** section.
+2. Select **Suggest** to get a draft from the data as it is now. Nothing is saved until you accept it.
+3. Edit the columns: type, whether empty values are allowed, and a minimum or maximum. Set the row bounds, the largest allowed change, the freshness SLA and the maximum age with its date column.
+4. Turn on checks after refresh, and set the schedule to **daily** for a table that changes every day.
+5. Select **Check** to run it once now. Read each violation: every one has a code, such as a missing column or a freshness miss, and a message in English or Spanish.
+6. Look at the freshness badge on the datasets list. It shows fresh, stale, no SLA or unknown.
+
+</Steps>
+
+## Alerts and history
+
+A breach is announced once, when it starts or when its set of errors changes, and again when the contract recovers. Choose webhook and email alerts in the contract settings. Every check is kept with its violations, so you can see when a problem began.
+
+## Common mistakes
+
+- Setting the freshness SLA but no schedule. Nothing checks the contract while the source is silent.
+- Reading a warning as an error. A warning does not make the contract breached.
+- Accepting a suggestion without reading it. The suggestion reflects today's data, including its mistakes.
+
+## If you come from…
+
+- **dbt.** Tests on models cover columns and uniqueness. A stored contract adds row bounds, freshness and a history of checks on the dataset itself.
+- **Great Expectations.** Expectations are checks you write in code. Here the contract is a form, and the same checks run after each refresh without a pipeline you maintain.
+- **Airflow.** A sensor that waits for a file is a freshness check you wrote yourself. Here the limit lives with the dataset and alerts on its own.

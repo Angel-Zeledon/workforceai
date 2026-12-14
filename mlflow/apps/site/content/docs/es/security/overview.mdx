@@ -1,0 +1,115 @@
+---
+sourceHash: "7323d19c8e19"
+title: "Resumen de seguridad"
+description: "Cómo mymlflow autentica a los usuarios, protege los secretos, limita el acceso de red y registra una pista de auditoría."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "responsible-ml/privacy"
+---
+
+Esta página describe las protecciones que mymlflow trae de serie. Explica lo que se hace por ti y lo que todavía decides tú. Cuando un valor es predeterminado, un administrador de un servidor propio puede cambiarlo.
+
+## Autenticación
+
+Las personas inician sesión con una dirección de correo electrónico y una contraseña. El servidor nunca guarda la contraseña: guarda un hash bcrypt con sal. Las contraseñas deben tener al menos 10 caracteres.
+
+- **Sesiones.** Tras iniciar sesión, la app recibe un token de acceso de corta duración (60 minutos por defecto) y un token de renovación (30 días por defecto). En el servidor solo se guarda una huella digital del token de renovación, así que una base de datos robada no revela sesiones utilizables. Cambiar tu contraseña cierra tus otras sesiones.
+- **Las cuentas las crea un administrador.** El registro público está desactivado por defecto. Un administrador de la plataforma crea las cuentas, y un administrador del espacio de trabajo añade a usuarios existentes a un espacio de trabajo.
+- **Comprobaciones por correo.** Cuando el servidor puede enviar correos, las cuentas se verifican por correo, y los enlaces para restablecer la contraseña caducan. mymlflow te envía un aviso cuando cambia tu contraseña.
+- **Claves de API.** El código usa claves de API personales en lugar de una contraseña. Una clave se muestra una sola vez, se guarda solo como huella SHA-256, puede caducar y puede revocarse. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+- **Protección del inicio de sesión.** Los intentos fallidos repetidos desde la misma dirección o contra la misma cuenta se ralentizan y luego se rechazan con una respuesta `429`. La respuesta nunca indica si una cuenta existe.
+
+## Autorización
+
+Cada solicitud se comprueba dos veces: por quién eres y por lo que intentas hacer.
+
+- **Roles.** Los roles del espacio de trabajo y de proyecto deciden lo que una persona puede ver y cambiar. Un miembro con un rol de solo lectura no puede crear, cambiar ni eliminar nada. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+- **Aislamiento.** Los espacios de trabajo son independientes. Si pides algo de otro espacio de trabajo, recibes "no encontrado", así que los identificadores no revelan qué existe.
+- **Alcances de las claves de API.** Una clave puede limitarse a `read`, `write`, `predict` o `admin`. Una clave nunca tiene más derechos que la persona que la creó. Las acciones sensibles de la cuenta, como crear claves o cambiar una contraseña, siempre requieren una sesión iniciada, no una clave.
+- **Acceso a los despliegues.** Cada endpoint tiene un modo de acceso: miembros del espacio de trabajo, clave de API o público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir público. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+- **Aprobaciones.** Para acciones sensibles, como pasar un modelo a producción, un flujo de aprobación puede exigir firmas antes de ejecutar la acción. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/).
+
+## Identidad para organizaciones
+
+Estas páginas tratan el inicio de sesión y el control de acceso para equipos:
+
+- [Autenticación en dos pasos](/docs/security/two-factor/): apps de autenticación, llaves de seguridad, códigos de recuperación y cómo exigir un segundo factor en un espacio de trabajo o en toda la instalación.
+- [Permisos, roles personalizados y asignación de grupos](/docs/security/roles-and-permissions/): cada permiso, lo que incluye cada rol, roles personalizados más restringidos y roles que siguen a los grupos de tu directorio.
+- [Inicio de sesión único con SAML](/docs/security/sso-saml/): inicia sesión a través de tu proveedor de identidad, con SSO obligatorio y las comprobaciones que se aplican a cada respuesta.
+- [Aprovisionamiento con SCIM](/docs/security/scim/): deja que tu proveedor de identidad añada y quite miembros del espacio de trabajo.
+
+## Secretos en reposo
+
+Las credenciales que entregas a mymlflow se cifran antes de guardarse: contraseñas de bases de datos y claves guardadas en **Conexiones y secretos**, tokens de acceso a repositorios de Git, la clave de API de tu proveedor de IA y los secretos de firma de los webhooks. En las listas solo se muestran los últimos cuatro caracteres de un secreto guardado, y el valor nunca se devuelve de nuevo.
+
+El cifrado usa una clave que pertenece a tu instalación. Un servidor de producción se niega a arrancar sin ella, así que las credenciales nunca se guardan sin protección. Las claves específicas de un despliegue, como las de los [despliegues externos](/docs/monitoring/external-models/), se guardan como huellas digitales, no como valores legibles.
+
+Usa inicios de sesión de solo lectura para las bases de datos que conectes, y da a cada conexión el menor acceso que necesite.
+
+## Salida de red
+
+mymlflow se conecta a los sistemas que tú indicas: bases de datos, APIs HTTP y tu proveedor de IA. Para evitar que esto se use para llegar a sistemas internos, toda conexión saliente pasa por una misma comprobación:
+
+- Las direcciones de internet público están permitidas.
+- Las direcciones dentro de una red privada, en la misma máquina o en el servicio de metadatos interno de una nube se rechazan por defecto. En un servidor propio, un administrador puede permitir redes privadas, por ejemplo para una base de datos del mismo centro de datos. Las direcciones de enlace local y de metadatos siguen bloqueadas incluso entonces.
+- La dirección se resuelve una vez, se comprueba y después se usa para la conexión, así que un nombre no puede cambiar a una dirección interna entre la comprobación y la conexión.
+- Un administrador puede añadir hosts que siempre están permitidos.
+
+Si una conexión a tu base de datos falla con "No se pudo conectar con el servidor de la base de datos", esta comprobación o tu cortafuegos suelen ser el motivo. Consulta [Conectar una base de datos](/docs/guides/data/connections/).
+
+## SQL de solo lectura
+
+Puedes definir un conjunto de datos con tu propia consulta SQL. mymlflow trata ese texto como no confiable:
+
+- Solo se acepta un único `SELECT` de solo lectura. Se rechazan los comentarios, las varias sentencias y las sentencias que cambian datos, ejecutan comandos o llaman a funciones con efectos secundarios.
+- La consulta se envuelve en un límite de filas y se ejecuta en una transacción de solo lectura y con tiempo limitado, que siempre se revierte. Al driver de la base de datos también se le indica que rechace una segunda sentencia.
+- Estas capas no reemplazan un inicio de sesión de la base de datos con derechos de solo lectura. Algunas bases de datos no pueden imponer sesiones de solo lectura, así que usa allí un inicio de sesión de solo lectura.
+
+## Límites de frecuencia
+
+mymlflow limita la frecuencia de las solicitudes para proteger el servicio y tus cuentas. Los límites siguientes son predeterminados:
+
+| Qué | Límite predeterminado |
+|---|---|
+| Intentos de inicio de sesión | 10 por minuto por dirección, 5 por minuto por cuenta y dirección |
+| Correos de restablecimiento de contraseña y verificación | Unos pocos por hora por dirección y por cuenta |
+| Solicitudes de API con una clave de API | 600 por minuto |
+| Llamadas desde fuera del espacio de trabajo a un endpoint público | 60 por minuto por dirección |
+| Solicitudes al asesor de IA | 30 cada 5 minutos por usuario |
+
+Una solicitud limitada recibe `429` con un encabezado `Retry-After`. Consulta [Errores y límites de frecuencia](/docs/api/errors-and-rate-limits/).
+
+## Registro de auditoría
+
+mymlflow registra cada solicitud que cambia algo: crear, actualizar o eliminar. Cada entrada guarda quién lo hizo, cuándo, qué fue y el resultado. La lectura de datos no se registra.
+
+- Los administradores del espacio de trabajo ven el registro de auditoría de su espacio: selecciona **Registro de auditoría** en **Ajustes** > **General**.
+- Los administradores de la plataforma pueden ver el registro de toda la instalación.
+
+Los secretos nunca llegan al registro. Los valores de secretos, contraseñas, tokens, cadenas de conexión y encabezados se sustituyen por un marcador, y las credenciales dentro de las direcciones web se enmascaran. En las rutas que transportan secretos, solo se conservan los nombres de los campos.
+
+### Comprobar que el registro no fue alterado
+
+Cada entrada del registro de auditoría lleva la huella de la anterior, así que el registro es una cadena. En **Ajustes** > **General** > **Registro de auditoría**, propietarios, administradores y validadores pueden pulsar **Comprobar ahora**: se recorre la cadena y la respuesta es que el registro está intacto, que todavía no hay nada que comprobar o que se rompe en la entrada número N (falta una entrada, no apunta a la anterior o su contenido cambió). Las entradas escritas antes de que existiera la cadena se cuentan y no están cubiertas. La misma comprobación es `GET /api/v1/workspaces/{id}/audit-chain/verify`.
+
+## Otras protecciones que conviene conocer
+
+- **Los archivos de modelo ejecutan código.** Un archivo de modelo es un programa. Carga solo archivos en los que confíes, y prefiere descargar modelos que hayas entrenado aquí. El diálogo de descarga te lo recuerda.
+- **El asesor de IA solo aconseja.** Devuelve sugerencias e indicadores de riesgo. Una persona aprueba cada cambio antes de que se ejecute nada, y nunca toma acciones destructivas por su cuenta.
+- **Los cuadernos** usan un token distinto para cada sesión.
+- **Tus datos.** Puedes exportar tus datos y eliminar tu cuenta. Consulta [Tu cuenta](/docs/guides/account/).
+
+## Informar de una vulnerabilidad
+
+Si crees que encontraste un problema de seguridad en mymlflow, avísanos antes de compartirlo con cualquier otra persona. Envía un correo a sales@mlflow.es con el asunto "Reporte de seguridad". Incluye lo que encontraste, los pasos para reproducirlo y la dirección del servidor. No incluyas datos reales de clientes. Confirmaremos que recibimos tu reporte y te mantendremos informado.
+
+En una instalación propia, avisa también a tu propio administrador.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Lo que puede hacer cada rol.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Limita lo que puede hacer una clave.</Card>
+<Card title="Conectar una base de datos" href="/docs/guides/data/connections/">Conexiones, secretos y acceso de solo lectura.</Card>
+</CardGrid>

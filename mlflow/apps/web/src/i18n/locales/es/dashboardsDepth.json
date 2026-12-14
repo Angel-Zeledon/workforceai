@@ -1,0 +1,265 @@
+{
+  "truncatedMarks": "Se muestra solo una parte del resultado.",
+  "funnel": {
+    "ofFirst": "del primer paso",
+    "ofPrev": "del paso anterior"
+  },
+  "map": {
+    "unmatched_one": "{{count}} etiqueta no coincide con ninguna región.",
+    "unmatched_other": "{{count}} etiquetas no coinciden con ninguna región.",
+    "low": "Bajo",
+    "high": "Alto",
+    "loading": "Cargando el mapa...",
+    "failed": "No se pudo cargar el mapa.",
+    "region": "Región del mapa",
+    "regions": {
+      "world": "Mundo (países)",
+      "us": "Estados Unidos (estados)"
+    },
+    "hint": "Las filas se asocian a regiones por código ISO (2 o 3 letras) o por nombre."
+  },
+  "tones": {
+    "good": "Bien",
+    "warn": "Atención",
+    "bad": "Mal",
+    "info": "Nota",
+    "muted": "Neutro"
+  },
+  "freshness": {
+    "asOf": "Datos al {{time}}",
+    "stale": "Datos desactualizados, al {{time}}",
+    "refreshFailed": "Falló la actualización, datos al {{time}}"
+  },
+  "semanticUsed": "Modelo semántico: {{name}} (versión {{version}})",
+  "marks": {
+    "actionsFor": "Acciones para {{label}}",
+    "addNote": "Añadir nota aquí",
+    "close": "Cerrar",
+    "notes": "Notas de este panel"
+  },
+  "rows": {
+    "title": "{{title}}: {{column}} = {{value}}",
+    "count_one": "{{count}} fila",
+    "count_other": "{{count}} filas",
+    "truncated": "Se muestran {{shown}} de {{total}} filas.",
+    "csv": "Descargar CSV",
+    "none": "Ninguna fila coincide.",
+    "tableAria": "Filas de origen"
+  },
+  "options": {
+    "title": "Opciones de visualización"
+  },
+  "format": {
+    "title": "Formato condicional",
+    "column": "Columna",
+    "anyColumn": "Cualquier número",
+    "op": "Cuando",
+    "ops": {
+      "gt": "es mayor que",
+      "gte": "es al menos",
+      "lt": "es menor que",
+      "lte": "es como máximo",
+      "eq": "es igual a",
+      "ne": "no es",
+      "between": "está entre"
+    },
+    "value": "Valor",
+    "from": "Desde",
+    "to": "Hasta",
+    "tone": "Mostrar como",
+    "remove": "Quitar la regla {{n}}",
+    "add": "Añadir una regla",
+    "limit": "{{used}} de {{max}} reglas"
+  },
+  "panelCalc": {
+    "title": "Campos calculados que se añaden como columnas"
+  },
+  "gauge": {
+    "min": "Mínimo de la escala",
+    "max": "Máximo de la escala",
+    "invalid": "El máximo debe ser mayor que el mínimo."
+  },
+  "combo": {
+    "title": "Series dibujadas como líneas",
+    "placeholder": "Nombres de columna, separados por comas",
+    "hint": "Las demás series se dibujan como barras. Usa los nombres de columna del resultado."
+  },
+  "click": {
+    "title": "Al hacer clic en una marca",
+    "none": "Nada",
+    "cross_filter": "Filtrar los demás paneles",
+    "drill": "Profundizar",
+    "drillTo": "Profundizar hacia",
+    "to": {
+      "dashboard": "Otro panel de control",
+      "explore": "Explorar (la fuente de datos)",
+      "rows": "Las filas detrás de la marca"
+    },
+    "dashboard": "Panel de control que se abre",
+    "pickDashboard": "Elige un panel de control",
+    "dashboardMissing": "Elige el panel de control que se abre.",
+    "hint": "Funciona cuando el panel está agrupado por una columna de texto (no por parte de fecha ni por rango)."
+  },
+  "stale": {
+    "title": "Marcar los datos como desactualizados tras (horas)",
+    "placeholder": "Usar el límite de la propia fuente de datos"
+  },
+  "phone": {
+    "order": "Posición en el móvil",
+    "orderPlaceholder": "La misma que en la página",
+    "hide": "Ocultar en el móvil",
+    "preview": "Vista de móvil",
+    "showHidden_one": "Mostrar {{count}} panel oculto",
+    "showHidden_other": "Mostrar {{count}} paneles ocultos",
+    "hideHidden": "Ocultar los paneles ocultos"
+  },
+  "semantic": {
+    "mode": "Un modelo semántico",
+    "model": "Modelo semántico",
+    "pickModel": "Elige un modelo",
+    "noModels": "Todavía no hay modelos semánticos. Crea uno en Modelos semánticos.",
+    "measures": "Medidas",
+    "dimensions": "Dimensiones",
+    "level": "Nivel de {{column}}",
+    "levels": {
+      "year": "Año",
+      "quarter": "Trimestre",
+      "month": "Mes",
+      "day": "Día"
+    },
+    "dimensionsHint": "Hasta {{max}} dimensiones. La primera agrupa el gráfico."
+  },
+  "pivot": {
+    "mode": "Una tabla dinámica guardada",
+    "pick": "Tabla dinámica guardada",
+    "choose": "Elige una tabla dinámica",
+    "kinds": {
+      "pivot": "tabla dinámica",
+      "segment_compare": "comparación de segmentos",
+      "cohort": "cohorte",
+      "funnel": "embudo"
+    },
+    "noCohort": "Todavía no hay tablas de cohortes. Guarda una en Explorar.",
+    "none": "Todavía no hay tablas dinámicas guardadas. Guarda una en Explorar.",
+    "hint": "El panel muestra el resultado de la tabla dinámica, con los filtros del panel de control aplicados."
+  },
+  "kindHints": {
+    "kpi": "Un número.",
+    "gauge": "Un número sobre una escala (indica el mínimo y el máximo más abajo).",
+    "table": "Filas y columnas.",
+    "bar": "Una barra por grupo (una métrica agrupada por una columna).",
+    "line": "Valores a lo largo de una fecha o de un grupo ordenado.",
+    "area": "Como una línea, con el área rellena.",
+    "stacked_bar": "Barras formadas por varias columnas numéricas apiladas.",
+    "stacked_area": "Áreas de varias columnas numéricas apiladas.",
+    "combo": "Barras y líneas en un mismo eje (elige abajo qué series son líneas).",
+    "pie": "Proporciones de un total, con un máximo de 12 porciones.",
+    "funnel": "Pasos con el porcentaje del primero y del paso anterior.",
+    "scatter": "Necesita una pregunta guardada (plan de consulta) con dos columnas numéricas y, opcionalmente, una columna de etiqueta.",
+    "heatmap": "Necesita una pregunta guardada (plan de consulta) agrupada por exactamente dos columnas.",
+    "retention": "Necesita una tabla de cohortes guardada.",
+    "map": "Regiones coloreadas según el valor (países o estados de EE. UU.).",
+    "text": "Una nota escrita por ti."
+  },
+  "calc": {
+    "title": "Campos calculados",
+    "rule": "Una fórmula usa los identificadores de columna: minúsculas y los demás caracteres pasan a guiones bajos, así \"{{example}}\" es {{slug}}. Funciones: abs, round, coalesce, min, max, safe_div.",
+    "label": "Nombre",
+    "formula": "Fórmula",
+    "id": "Id: {{id}}",
+    "decimals": "Decimales",
+    "unit": "Unidad",
+    "units": {
+      "count": "Cantidad",
+      "money": "Dinero",
+      "percent": "Porcentaje",
+      "other": "Otra"
+    },
+    "remove": "Quitar el cálculo",
+    "add": "Añadir un campo calculado",
+    "limit": "{{used}} de {{max}} cálculos"
+  },
+  "theme": {
+    "title": "Colores",
+    "accent": "Color de acento",
+    "clearAccent": "Usar el de la paleta"
+  },
+  "export": {
+    "button": "Exportar",
+    "working": "Exportando...",
+    "png": "Imagen PNG",
+    "pdf": "Documento PDF",
+    "hint": "Usa los filtros y selecciones actuales, en el idioma de esta página."
+  },
+  "saveTemplate": {
+    "button": "Guardar como plantilla",
+    "title": "Guardar como plantilla",
+    "name": "Nombre de la plantilla",
+    "description": "Descripción (opcional)",
+    "hint": "La fuente de datos pasa a ser un marcador: quien use la plantilla elige sus propios datos y asocia las columnas.",
+    "save": "Guardar plantilla",
+    "done": "Plantilla \"{{name}}\" guardada.",
+    "saveFirst": "Guarda primero tus cambios."
+  },
+  "templates": {
+    "open": "Nuevo desde plantilla",
+    "title": "Nuevo panel de control desde una plantilla",
+    "gallery": "Plantillas",
+    "builtin": "Incluida",
+    "saved": "Guardada por tu equipo",
+    "slotCount_one": "{{count}} columna por elegir",
+    "slotCount_other": "{{count}} columnas por elegir",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar esta plantilla?",
+    "deleteBody": "Se elimina la plantilla \"{{name}}\". Los paneles de control ya creados con ella no cambian.",
+    "limit": "{{used}} de {{max}} plantillas guardadas",
+    "missing": "Elige una columna para: {{slots}}",
+    "creating": "Creando...",
+    "create": "Crear panel de control",
+    "mapTitle": "Conecta tus datos",
+    "dashboardTitle": "Título",
+    "source": "Fuente de datos",
+    "pickSource": "Elige una fuente de datos",
+    "pickSourceFirst": "Elige una fuente de datos para asociar sus columnas.",
+    "pickColumn": "Elige una columna",
+    "slotKinds": "Acepta: {{kinds}}",
+    "noColumns": "Esta fuente de datos no tiene ninguna columna de ese tipo.",
+    "kinds": {
+      "numeric": "número",
+      "categorical": "texto",
+      "datetime": "fecha",
+      "boolean": "sí/no"
+    }
+  },
+  "cross": {
+    "title": "Seleccionado en la página",
+    "remove": "Quitar la selección de {{column}}",
+    "clearAll": "Quitar todo"
+  },
+  "comments": {
+    "button": "Comentarios ({{count}})",
+    "title": "Comentarios",
+    "close": "Cerrar los comentarios",
+    "panelAria": "Comentarios de {{title}} ({{count}})",
+    "filteredBy": "Se muestran los comentarios de {{panel}}.",
+    "showAll": "Mostrar todos",
+    "empty": "Todavía no hay comentarios.",
+    "deletedUser": "Usuario eliminado",
+    "edited": "editado",
+    "editAria": "Editar comentario",
+    "deleteAria": "Eliminar comentario",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "wholeDashboard": "En el panel de control",
+    "onPanel": "En {{panel}}",
+    "onMark": "En {{panel}} en {{x}} (nota)",
+    "writingMark": "Nota en {{panel}} en {{x}}",
+    "writingPanel": "Comentario en {{panel}}",
+    "writingDashboard": "Comentario sobre todo el panel de control",
+    "clearAnchor": "Escribir mejor sobre todo el panel de control",
+    "writeAria": "Escribir un comentario",
+    "placeholder": "Escribe un comentario...",
+    "post": "Publicar",
+    "readOnly": "Puedes leer los comentarios; escribir requiere acceso de editor."
+  }
+}

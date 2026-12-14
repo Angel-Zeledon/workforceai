@@ -1,0 +1,262 @@
+{
+  "title": "Inbox",
+  "subtitle": "What needs you, what changed, and what you follow, in one place.",
+  "tabs": {
+    "inbox": "Inbox",
+    "approvals": "Approvals",
+    "activity": "Activity",
+    "following": "Following",
+    "settings": "Settings"
+  },
+  "bell": {
+    "label": "Notifications",
+    "labelUnread_one": "Notifications, {{count}} unread",
+    "labelUnread_other": "Notifications, {{count}} unread",
+    "empty": "You are all caught up.",
+    "openInbox": "Open the inbox",
+    "markAllRead": "Mark all as read",
+    "loading": "Loading...",
+    "error": "Could not load your notifications."
+  },
+  "categories": {
+    "mention": "Mentions",
+    "approval": "Approvals for you",
+    "failure": "Failures and alerts",
+    "request": "Your requests",
+    "watch": "Followed items",
+    "system": "System"
+  },
+  "all": "All",
+  "severity": {
+    "info": "Info",
+    "warning": "Warning",
+    "error": "Error"
+  },
+  "reasons": {
+    "mention": "You were mentioned",
+    "assigned": "Needs you",
+    "owner": "You own this",
+    "watch": "You follow this"
+  },
+  "verbs": {
+    "run": {
+      "succeeded": "Run finished",
+      "failed": "Run failed",
+      "cancelled": "Run cancelled"
+    },
+    "deployment": {
+      "created": "Endpoint created",
+      "deleted": "Endpoint deleted",
+      "rollback": "Endpoint rolled back",
+      "challenger_promoted": "Challenger promoted",
+      "decision_rule_recalibrated": "Decision rule recalibrated",
+      "slo_breached": "Endpoint missed its targets",
+      "slo_recovered": "Endpoint is back within its targets",
+      "rollout_started": "Rollout started",
+      "rollout_completed": "Rollout completed",
+      "rollout_rolled_back": "Rollout rolled back"
+    },
+    "approval": {
+      "requested": "Approval requested",
+      "approved": "Request approved",
+      "rejected": "Request rejected"
+    },
+    "validation": {
+      "requested": "Validation requested",
+      "decided": "Validation decided",
+      "override": "Emergency override",
+      "monitoring": "Monitoring report"
+    },
+    "drift": {
+      "alert": "Drift alert"
+    },
+    "fairness": {
+      "flag": "Fairness flag"
+    },
+    "llm": {
+      "alert": "LLM alert"
+    },
+    "genai": {
+      "alert": "GenAI alert"
+    },
+    "retrain": {
+      "decision": "Retraining decided"
+    },
+    "schedule": {
+      "failed": "Schedule failed"
+    },
+    "data_source": {
+      "changed": "Dataset columns changed",
+      "refresh_failed": "Dataset refresh failed",
+      "stale": "Dataset is out of date"
+    },
+    "data_validation": {
+      "failed": "Data check failed",
+      "warning": "Data check warning"
+    },
+    "monitor": {
+      "alert": "Monitor alert"
+    },
+    "registry": {
+      "version_created": "Model version created",
+      "version_imported": "Model version imported",
+      "stage_changed": "Model stage changed",
+      "alias_moved": "Alias moved",
+      "alias_removed": "Alias removed"
+    },
+    "pipeline_run": {
+      "succeeded": "Pipeline run finished",
+      "failed": "Pipeline run failed",
+      "cancelled": "Pipeline run cancelled"
+    },
+    "cost": {
+      "budget": {
+        "warning": "Budget warning",
+        "exceeded": "Budget exceeded"
+      }
+    },
+    "comment": {
+      "created": "New comment",
+      "mentioned": "You were mentioned"
+    },
+    "test": {
+      "message": "Test message"
+    }
+  },
+  "item": {
+    "by": "by {{name}}",
+    "open": "Open",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "unread": "Unread",
+    "system": "System"
+  },
+  "list": {
+    "empty": "Nothing here yet. Events about the things you own or follow will appear as they happen.",
+    "emptyUnread": "No unread items.",
+    "unreadOnly": "Unread only",
+    "category": "Kind",
+    "markAllRead": "Mark all as read",
+    "more": "Load more",
+    "error": "Could not load the inbox."
+  },
+  "approvals": {
+    "title": "Waiting for a decision",
+    "lead": "Every approval of this workspace in one list. Each decision is made with the same rules as in its own page.",
+    "empty": "Nothing is waiting for a decision.",
+    "toDecide_one": "{{count}} for you to decide",
+    "toDecide_other": "{{count}} for you to decide",
+    "onlyMine": "Only what I can decide",
+    "kind": "Kind",
+    "allKinds": "All kinds",
+    "approve": "Approve",
+    "reject": "Reject",
+    "accept": "Accept",
+    "decline": "Decline",
+    "open": "Open",
+    "requestedBy": "Requested by {{name}}",
+    "yours": "You asked for this",
+    "cannotDecide": "Waiting for someone else",
+    "reasonTitle": "Why are you rejecting this?",
+    "reasonLabel": "Reason",
+    "reasonHint": "The person who asked will see it.",
+    "confirmReject": "Reject",
+    "cancel": "Cancel",
+    "done": "Decision saved.",
+    "error": "Could not load the approvals.",
+    "partial": "Some kinds could not be read and are missing from this list: {{kinds}}.",
+    "kinds": {
+      "model_go_live": "Model go-live",
+      "deploy_canary": "Challenger promotion",
+      "pipeline_step": "Pipeline step",
+      "model_validation": "Independent validation",
+      "registry_promotion": "Registry promotion",
+      "ownership_transfer": "Workspace ownership",
+      "agent_tool_call": "Agent action",
+      "llm_consultation": "Assistant suggestion"
+    }
+  },
+  "activity": {
+    "title": "What changed",
+    "empty": "Nothing has happened here yet.",
+    "more": "Load more",
+    "error": "Could not load the activity.",
+    "scopeWorkspace": "Whole workspace",
+    "kind": "Kind"
+  },
+  "watch": {
+    "follow": "Follow",
+    "following": "Following",
+    "ownerDefault": "Following (you own it)",
+    "level": "What to tell me",
+    "levels": {
+      "all": "Everything",
+      "failures": "Failures and warnings only",
+      "mute": "Nothing (mute)"
+    },
+    "stop": "Stop following",
+    "error": "Could not change what you follow."
+  },
+  "following": {
+    "title": "What you follow",
+    "empty": "You do not follow anything yet. Use Follow on a run, model, endpoint or dataset to hear about it here. What you create you follow automatically.",
+    "stop": "Stop following",
+    "kind": "Kind"
+  },
+  "kinds": {
+    "workspace": "Workspace",
+    "project": "Project",
+    "experiment": "Experiment",
+    "run": "Run",
+    "deployment": "Endpoint",
+    "registered_model": "Model",
+    "data_source": "Dataset",
+    "pipeline": "Pipeline",
+    "pipeline_run": "Pipeline run",
+    "schedule": "Schedule",
+    "cost_budget": "Budget",
+    "model_validation": "Validation",
+    "pipeline_spec": "Pipeline spec",
+    "dashboard": "Dashboard",
+    "agent": "Agent"
+  },
+  "prefs": {
+    "title": "Your notifications",
+    "lead": "Choose what reaches the bell and what is also sent by email.",
+    "digest": "Email",
+    "digestOptions": {
+      "off": "Never",
+      "instant": "One email per event",
+      "daily": "One summary a day"
+    },
+    "inApp": "In the app",
+    "email": "By email",
+    "category": "Kind",
+    "emailOff": "Email is not set up on this server, so these switches have no effect yet.",
+    "saved": "Saved.",
+    "error": "Could not save your settings."
+  },
+  "routes": {
+    "title": "Chat and paging routes",
+    "lead": "Send this workspace's events to Slack, Microsoft Teams, PagerDuty or a webhook. Destinations are created under Actions.",
+    "name": "Name",
+    "destination": "Destination",
+    "noDestination": "Choose a destination",
+    "noDestinations": "There are no destinations yet. Create one (Slack, Teams, PagerDuty ...) in the Actions section of an endpoint first.",
+    "kinds": "Which events",
+    "allKinds": "Every kind",
+    "minSeverity": "From severity",
+    "create": "Add route",
+    "empty": "No routes yet.",
+    "enabled": "Enabled",
+    "test": "Send a test",
+    "testSent": "Test message sent.",
+    "testFailed": "The test message was not delivered.",
+    "remove": "Delete",
+    "sent": "{{count}} sent",
+    "last": "Last: {{status}}",
+    "adminOnly": "Only workspace admins can manage routes.",
+    "cap": "{{used}} of {{cap}} routes used",
+    "error": "Could not load the routes."
+  }
+}

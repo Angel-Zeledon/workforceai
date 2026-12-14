@@ -1,0 +1,110 @@
+---
+sourceHash: "65ef15f537ce"
+title: "Sobreajuste del conjunto de validación"
+description: "Si ajustas lo suficiente, terminas ajustando a los pliegues. Mira por qué el mejor puntaje es optimista y cómo un holdout final mantiene honesta la estimación."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 12
+objectives:
+  - "Explicar el sesgo de selección por muchas pruebas"
+  - "Mantener un holdout final"
+  - "Usar validación cruzada anidada cuando importa"
+prerequisites:
+  - "tuning/search-strategies"
+docs:
+  - "modeling/cross-validation"
+tryIt:
+  section: runs
+  label: "Compara los puntajes de CV y del holdout"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución de clasificación terminada y anota la Accuracy con validación cruzada de su mejor modelo en el ranking."
+    - "Abre ese candidato, ve a la pestaña Gráficos y abre Matriz de confusión. Se calcula sobre las filas de holdout que el modelo nunca entrenó."
+    - "Calcula la exactitud a partir de la matriz (la diagonal dividida entre el total) y compárala con el valor del ranking."
+    - "Repite con un candidato ajustado. Si el modelo ajustado sube en el ranking pero no en el holdout, la ganancia fue en parte ruido."
+quiz:
+  - q: "Pruebas 200 combinaciones de hiperparámetros y reportas el mejor puntaje con validación cruzada. ¿Por qué ese número es demasiado optimista?"
+    options:
+      - "Los pliegues eran demasiado grandes"
+      - "El mejor de muchos puntajes ruidosos es probablemente afortunado, así que sobreestima la calidad real del modelo"
+      - "La validación cruzada siempre tiene sesgo hacia arriba"
+      - "Más pruebas hacen que el modelo sobreajuste las filas de entrenamiento"
+    answer: 1
+    explain: "Cada puntaje tiene error aleatorio. Elegir el máximo de muchos selecciona los que tuvieron un error favorable. Mientras más pruebas, mayor es este sesgo de selección."
+  - q: "¿Cuál es el propósito de un conjunto de holdout final?"
+    options:
+      - "Reemplazar la validación cruzada"
+      - "Acelerar la búsqueda"
+      - "Entrenar un modelo más grande"
+      - "Dar una sola estimación con filas que no participaron en el entrenamiento, el ajuste ni la selección"
+    answer: 3
+    explain: "Como nada se eligió usando las filas de holdout, su puntaje no está inflado por la selección. Úsalo una sola vez, al final."
+  - q: "¿Cuándo vale la pena el costo de la validación cruzada anidada?"
+    options:
+      - "Cuando todos los modelos usan valores predeterminados"
+      - "Nunca"
+      - "Cuando el conjunto de datos es pequeño y necesitas una estimación honesta de todo el procedimiento de ajuste"
+      - "Solo para series de tiempo"
+    answer: 2
+    explain: "Con pocos datos, un holdout es en sí mismo ruidoso, y la validación cruzada anidada ajusta dentro de cada pliegue externo para que el puntaje externo no tenga sesgo. Con muchos datos, un holdout simple basta."
+---
+
+## Intuición
+
+Supón que 100 estudiantes presentan la misma prueba adivinando, y eliges al de mayor puntaje para un trabajo importante. Ese puntaje es alto solo porque elegiste el máximo de 100 resultados aleatorios. Si el estudiante repite la prueba, el resultado volverá hacia el promedio. La elección misma creó el optimismo.
+
+La búsqueda de hiperparámetros le hace lo mismo a los modelos. Cada prueba da un puntaje de validación cruzada con algo de error aleatorio, porque los pliegues son una muestra finita de los datos. Si pruebas muchas configuraciones y te quedas con la de mejor puntaje, en parte estás eligiendo las configuraciones cuyos errores resultaron favorables. El puntaje que reportas es entonces demasiado alto para datos nuevos. Esto es el **sesgo de selección**, y es como terminas “sobreajustando el conjunto de validación”: no entrenando con él, sino eligiendo con base en él, una y otra vez.
+
+La defensa es simple. Guarda algunas filas que no tuvieron ningún papel en el entrenamiento, el ajuste ni la selección, y evalúa el modelo final con ellas una sola vez.
+
+## Visualízalo
+
+<Figure caption="Valores esperados ilustrativos: 100 candidatos que en realidad tienen 0.80 de exactitud, con un ruido de 0.02 en el puntaje de validación cruzada. El mejor puntaje encontrado sube con el número de candidatos, mientras la calidad real no se mueve.">
+<SelectionBias />
+</Figure>
+
+## La matemática
+
+Supón que cada candidato tiene una calidad real <M tex="\mu" /> y que su puntaje de validación cruzada tiene un error aleatorio con desviación estándar <M tex="\sigma" />. Si pruebas <M tex="n" /> candidatos igualmente buenos y te quedas con el mejor puntaje, el resultado esperado es aproximadamente
+
+<MathBlock tex="\mathbb{E}[\text{mejor de } n] = \mu + \sigma \cdot m_n" />
+
+donde <M tex="m_n" /> es el máximo esperado de <M tex="n" /> valores normales estándar. Crece despacio: alrededor de 1.54 para 10 candidatos, 2.25 para 50 y 2.51 para 100. El sesgo crece con el número de pruebas y con el ruido <M tex="\sigma" />, y el ruido es mayor cuando el conjunto de datos es más pequeño.
+
+Una estimación honesta necesita filas que no participaron en la elección. El puntaje de holdout con <M tex="n_h" /> filas tiene un error estándar para la exactitud de aproximadamente
+
+<MathBlock tex="\text{SE} \approx \sqrt{\frac{p(1-p)}{n_h}}" />
+
+así que un holdout pequeño es honesto pero impreciso.
+
+La **validación cruzada anidada** consigue honestidad y precisión a partir de datos limitados. Un bucle externo divide los datos en pliegues. Para cada pliegue externo, un bucle interno hace todo el ajuste usando solo las filas restantes, y el modelo elegido se evalúa en el pliegue externo. El promedio de los puntajes externos estima la calidad de todo el procedimiento “ajustar y luego entrenar”.
+
+## Ejemplo resuelto
+
+Pruebas 100 configuraciones de un modelo. Sin que lo sepas, todas tienen una exactitud real de 0.80, y el puntaje de validación cruzada de cada una tiene un ruido de 0.02.
+
+- **Mejor puntaje reportado**: 0.80 + 2.508 × 0.02 = 0.80 + 0.050 = **0.850**.
+- **Calidad real del ganador**: 0.80.
+- Un holdout de 1,000 filas da un puntaje cercano a 0.80, con un error estándar de sqrt(0.8 × 0.2 / 1000) = sqrt(0.00016) = **0.013**. Así que verás algo como 0.79 a 0.82, y eso expone el 0.85.
+
+En la vida real, las configuraciones no son todas iguales, así que parte de la ganancia es real. El punto es que no puedes saber qué parte lo es, a menos que pruebes con filas que no se usaron para elegir.
+
+El costo de la validación cruzada anidada: con 5 pliegues externos y una búsqueda interna de 20 pruebas con 5 pliegues cada una, el ajuste hace 5 × 20 × 5 = **500** ajustes, más 5 ajustes para puntuar los modelos elegidos. Es cinco veces el costo de una sola búsqueda, por eso vale la pena sobre todo en conjuntos de datos pequeños, donde un holdout sería ruidoso.
+
+## Cómo lo hace mymlflow
+
+mymlflow primero reserva una parte de tus datos como conjunto de **holdout** (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado; con una columna de grupo, la proporción cuenta grupos). Luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. Esto tiene dos consecuencias:
+
+- Los **puntajes del ranking son promedios de validación cruzada**, así que están expuestos al efecto de selección descrito arriba, y más aún después de ajustar o de elegir al ganador entre muchos modelos.
+- Los **gráficos** de un candidato (matriz de confusión, curva ROC, residuos y otros) y la fila de muestra de la pestaña Predecir provienen de las filas de holdout, que ningún modelo entrenó. Así que el holdout es el lugar donde compruebas lo que promete el ranking. La pestaña **Validación** de la página del modelo también puede mostrar los puntajes pliegue por pliegue, para que veas la dispersión detrás de un promedio.
+
+El ajuste dentro de mymlflow usa la misma parte de entrenamiento, así que el holdout queda intacto durante la búsqueda. Como regla, ajusta solo lo que sea útil, mira el holdout una vez que hayas elegido un candidato final, y no sigas ajustando después de mirarlo: eso convierte el holdout en un conjunto de validación más. Consulta [Validación cruzada y grupos de pliegues](https://mymlflow.com/es/docs/modeling/cross-validation/) para la configuración de las particiones.
+
+## Errores comunes
+
+- **Reportar el mejor puntaje de validación cruzada como rendimiento esperado.** El máximo de muchos puntajes ruidosos es optimista. Reporta el puntaje de holdout o una estimación anidada.
+- **Revisar el holdout repetidamente.** Cada vez que ajustas el modelo después de mirarlo, filtras información, y el holdout se vuelve poco a poco un conjunto de validación. Úsalo solo para la verificación final.
+- **Tratar diferencias diminutas como reales.** Si dos configuraciones difieren menos que la dispersión entre pliegues, están empatadas. Prefiere el modelo más simple.
+- **Usar un holdout demasiado pequeño.** Con 50 filas el error estándar es grande, y la verificación casi no sirve. Usa más filas o validación cruzada anidada.
+- **Ajustar con datos que incluyen el período de prueba.** En datos ordenados por tiempo, deja como holdout final el período más reciente, para que la verificación se parezca al uso real.
+- **Omitir la verificación porque la brecha fue pequeña una vez.** El sesgo crece con el número de pruebas. Vuelve a verificar cada vez que hagas una búsqueda mucho más grande.

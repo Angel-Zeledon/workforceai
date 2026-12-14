@@ -1,0 +1,111 @@
+---
+sourceHash: "e3c818227d9f"
+title: "Codificación de variables categóricas"
+description: "Convierte categorías en números que un modelo pueda usar, sin inventar un orden ni filtrar el objetivo."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Elegir una codificación según la cardinalidad y el tipo de modelo"
+  - "Evitar la fuga por codificación por objetivo"
+  - "Manejar categorías que no se vieron en el entrenamiento"
+prerequisites:
+  - "data/data-types"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de codificación"
+  steps:
+    - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga una columna de texto o de categorías."
+    - "En la parte Columnas busca la columna de categorías, pulsa Elegir... y, en Convertir categorías en números, elige One-hot. Pulsa la nueva etiqueta para ver Antes y después."
+    - "Elige las columnas categóricas en la configuración del paso y entrena."
+    - "Prueba la Codificación por frecuencia en una columna con muchas categorías y compara."
+quiz:
+  - q: "Una columna Ciudad tiene 3 valores: Lima, Madrid, Quito. ¿Por qué codificarlos como 0, 1, 2 es arriesgado para un modelo lineal?"
+    options:
+      - "Los enteros usan más memoria"
+      - "Los modelos lineales no pueden leer enteros"
+      - "Le dice al modelo que Quito es el doble de Madrid y que Madrid está entre Lima y Quito, un orden que no existe"
+      - "Elimina la columna"
+    answer: 2
+    explain: "Un modelo lineal trata el código como una cantidad. En categorías sin orden natural, la codificación one-hot evita inventar uno. Los árboles toleran mejor los códigos enteros, pero one-hot es la opción segura para modelos lineales y basados en distancias."
+  - q: "Una columna tiene 5,000 valores distintos entre 20,000 filas. ¿Qué codificación evita crear miles de columnas?"
+    options:
+      - "Codificación one-hot"
+      - "Codificación por frecuencia, binaria o por objetivo suavizada"
+      - "No es posible codificarla"
+      - "Eliminar el objetivo"
+    answer: 1
+    explain: "One-hot crea una columna por categoría. La codificación por frecuencia da una sola columna, y la binaria unas log2 del número de categorías. La codificación por objetivo también da una columna, pero debe ajustarse sin filtrar el objetivo."
+  - q: "¿Por qué una codificación por objetivo debe ajustarse solo con las filas de entrenamiento, dentro de cada partición?"
+    options:
+      - "Porque corre más rápido"
+      - "Porque solo funciona con números"
+      - "Porque usa los valores del objetivo; ajustarla con las filas que se van a puntuar filtra sus etiquetas a sus propias variables"
+      - "Porque cada partición necesita columnas distintas"
+    answer: 2
+    explain: "Una categoría que aparece una sola vez recibe como valor codificado su propia etiqueta si la fila se incluye en el ajuste. Entonces el modelo 'predice' el objetivo a partir de una variable construida con el objetivo."
+---
+
+## Intuición
+
+La mayoría de los modelos hacen aritmética, así que necesitan números. Una columna con valores como "Lima", "Madrid" y "Quito" primero hay que convertirla en números. Cómo lo hagas decide lo que el modelo cree sobre las categorías.
+
+El peligro principal es **inventar estructura**. Si codificas Lima = 0, Madrid = 1, Quito = 2, un modelo lineal lee "Quito es el doble de Madrid" y "Madrid está entre los otros dos". Para ciudades eso no tiene sentido. Las alternativas principales son:
+
+- **One-hot**: una columna nueva de 0/1 por categoría. Sin orden falso; muchas columnas cuando hay muchas categorías.
+- **Ordinal**: un entero por categoría. Compacta, y correcta cuando las categorías sí tienen orden (pequeño, mediano, grande). Los modelos de árboles toleran bien este código incluso para categorías sin orden.
+- **Por frecuencia**: reemplaza cada categoría por cuántas veces aparece. Una columna; las categorías con la misma frecuencia se vuelven indistinguibles.
+- **Binaria**: escribe el código entero en binario y conserva una columna por bit. Unas log2 del número de categorías en columnas; los bits no tienen significado.
+- **Por objetivo**: reemplaza cada categoría por un promedio suavizado del objetivo para esa categoría. Una columna, a menudo fuerte, pero usa la etiqueta, así que puede filtrar información.
+
+## Visualízalo
+
+<Figure caption="Una columna Ciudad con tres categorías (Lima en 3 filas, Madrid en 6, Quito en 1, de 10) bajo tres codificaciones.">
+<EncodingTable categoryLabel="Ciudad" oneHotLabel="One-hot (3 columnas)" ordinalLabel="Ordinal" frequencyLabel="Frecuencia" />
+</Figure>
+
+One-hot gasta tres columnas y no inventa nada. Ordinal gasta una columna e inventa un orden. Frecuencia gasta una columna y dice que Madrid es común y Quito raro, lo que puede o no ser útil.
+
+## La matemática
+
+Para una columna categórica con <M tex="C" /> categorías, one-hot crea <M tex="C" /> columnas, la codificación binaria crea <M tex="\lceil \log_2 C \rceil" />, y las demás crean una. Con 100 ciudades, eso son 100 columnas frente a 7.
+
+**Codificación por objetivo suavizada.** Para la categoría <M tex="c" /> con <M tex="n_c" /> filas de entrenamiento y media del objetivo <M tex="\bar{y}_c" />, y una media global del objetivo <M tex="\bar{y}" />:
+
+<MathBlock tex="\text{enc}(c) = \frac{n_c\,\bar{y}_c + m\,\bar{y}}{n_c + m}" />
+
+donde <M tex="m" /> es la fuerza del suavizado. Una categoría con muchas filas (<M tex="n_c \gg m" />) conserva su propia media. Una categoría con pocas filas se acerca a la media global <M tex="\bar{y}" />, porque una media de una o dos filas no es confiable.
+
+**Categorías no vistas.** Aparece una categoría nueva al momento de predecir que el entrenamiento nunca vio. Cada codificación debe decir qué hacer. One-hot puede poner todas las columnas en 0; ordinal puede usar un código reservado como -1; frecuencia puede usar 0; la codificación por objetivo puede usar la media global <M tex="\bar{y}" />.
+
+## Ejemplo resuelto
+
+Supón que la proporción global de positivos es <M tex="\bar{y} = 0.30" /> y el suavizado es <M tex="m = 10" />.
+
+- **Categoría común**: 200 filas, media del objetivo 0.25. Valor codificado: (200 x 0.25 + 10 x 0.30) / 210 = 53 / 210 = **0.252**. Casi no cambia.
+- **Categoría rara**: 2 filas, ambas positivas (media 1.0). Valor codificado: (2 x 1 + 3) / 12 = **0.417**. Se acerca mucho a 0.30, porque dos filas son evidencia débil. Sin suavizado sería 1.0, lo que parecería una victoria segura.
+
+Ahora la fuga. Una columna tiene un identificador casi único, así que cada categoría tiene una sola fila. Si ajustas la codificación por objetivo con esas mismas filas, una fila positiva tiene <M tex="n_c = 1" /> y media 1, así que con <M tex="m = 10" /> se vuelve (1 + 3) / 11 = 0.364, mientras que una fila negativa se vuelve 3 / 11 = 0.273. Incluso suavizado, el valor codificado ahora separa las clases perfectamente: es la etiqueta disfrazada. Un modelo entrenado con él se verá brillante con las filas de entrenamiento y fallará con filas nuevas. La solución es ajustar la codificación con las filas de entrenamiento de cada partición, y puntuar las demás con ella. Mejor aún: no uses codificación por objetivo en columnas casi únicas.
+
+En resumen para elegir: baja cardinalidad y sin orden, one-hot; un orden real, ordinal; muchísimas categorías, frecuencia o binaria, o codificación por objetivo dentro de las particiones; y un modelo de árboles perdona la mayoría de las decisiones.
+
+## Cómo lo hace mymlflow
+
+En Pipeline Studio, el grupo **Convertir categorías en números** de la lista **Elegir...** de una columna de categorías tiene **One-hot**, **Numerar las categorías**, **Codificar etiquetas**, **Qué tan común es**, **Resultado medio por categoría** (ajuste **smoothing**, por defecto 10) y **Código binario**. Una columna de categorías que ningún paso codifica no detiene una ejecución: el motor la codifica de forma ordinal automáticamente, y las categorías nuevas o faltantes pasan a -1, así que elige tú una codificación cuando el orden de esos códigos pueda confundir al modelo.
+
+- **One-hot** ignora las categorías no vistas (todos ceros para esa columna). **Ordinal** y **de etiquetas** asignan a las categorías no vistas el código -1. **Frecuencia** les asigna 0. La codificación **por objetivo** les asigna la media global del objetivo.
+- **Orden de los códigos.** Las codificaciones ordinal y de etiquetas numeran las categorías en orden alfabético, no en el orden en que aparecen. Si tus categorías tienen un orden real, como pequeño, mediano, grande, renómbralas o añade una columna para que los códigos sigan ese orden.
+- **Recomendaciones.** Para columnas categóricas con como máximo 10 valores distintos, el recomendador sugiere **Codificación one-hot**; con más de 20 valores distintos sugiere **Codificación por frecuencia**. Las columnas intermedias no reciben sugerencia.
+- **Sin fuga.** Los pasos se ajustan con las filas de entrenamiento de cada partición. La codificación por objetivo también necesita el objetivo, que un pipeline de pronóstico de series de tiempo no tiene, así que ese paso no está disponible para columnas exógenas allí.
+
+## Errores comunes
+
+- **Códigos ordinales en categorías sin orden con un modelo lineal.** El modelo lee los códigos como cantidades. Usa one-hot, o acepta el riesgo con árboles.
+- **One-hot en una columna con miles de valores.** Crea una tabla muy ancha y dispersa, ralentiza el entrenamiento e invita al sobreajuste. Usa codificación por frecuencia, binaria o por objetivo.
+- **Codificación por objetivo sin suavizado o sin particiones.** Ambas dejan que la etiqueta se filtre a la variable. Mantén el suavizado y deja que el pipeline la ajuste por partición.
+- **Codificar el objetivo mismo con un codificador de variables.** El objetivo lo trata la tarea (las clases se convierten en etiquetas); no agregues un paso de codificación para él.
+- **Olvidar categorías nuevas.** Los datos de producción contendrán valores que nunca viste. Revisa qué hace cada codificación con ellos, y vigílalos.
+- **Codificar identificadores.** Una columna de ID normalmente no lleva ningún patrón; elimínala en lugar de codificarla.

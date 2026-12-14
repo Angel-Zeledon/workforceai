@@ -1,0 +1,36 @@
+# Opt-in: run behind a reverse proxy that already owns ports 80/443 on this
+# host (Caddy, nginx, Traefik...), without the bundled `caddy` service.
+#
+# Attaches web, site and learn to the proxy's existing Docker network so it can
+# reach them by name. Find that network with `docker network ls`, then set
+# PYCARET_PROXY_NETWORK in infra/docker/.env (default: proxy).
+#
+#   docker compose -f infra/docker/docker-compose.prod.yml \
+#                  -f infra/docker/docker-compose.shared-host.yml \
+#                  up --build -d postgres redis migrate api worker web site learn
+#
+# Naming the services explicitly is what leaves `caddy` out. The service
+# names `web`, `site` and `learn` are generic on a shared network, so the proxy
+# should target the aliases pycaret-web:8080, pycaret-site:8080 and
+# pycaret-learn:8080.
+services:
+  web:
+    networks:
+      default: {}
+      proxy:
+        aliases: [pycaret-web]
+  site:
+    networks:
+      default: {}
+      proxy:
+        aliases: [pycaret-site]
+  learn:
+    networks:
+      default: {}
+      proxy:
+        aliases: [pycaret-learn]
+
+networks:
+  proxy:
+    external: true
+    name: ${PYCARET_PROXY_NETWORK:-proxy}

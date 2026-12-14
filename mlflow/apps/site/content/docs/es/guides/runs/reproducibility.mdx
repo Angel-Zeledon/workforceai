@@ -1,0 +1,64 @@
+---
+sourceHash: "4c41f61724a4"
+title: "Reproducir una ejecución"
+description: "Mira con qué, sobre qué y dónde se entrenó una ejecución, descarga su entorno y vuelve a ejecutarla para comprobar que obtienes el mismo resultado."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Cuando un resultado importa, debes poder decir exactamente cómo lo obtuviste y obtenerlo otra vez. mymlflow escribe un **registro de reproducibilidad** de cada ejecución cuando empieza. Después, el registro no se edita nunca.
+
+## Qué se registra
+
+Abre una ejecución y mira la tarjeta **Reproducibilidad** en la pestaña **Entrenamiento**.
+
+| Fila | Qué te dice |
+|---|---|
+| **Huella de los datos (sha256)** | Una huella de las filas exactas con las que se entrenó. Un solo valor distinto da otra huella. Si los datos vienen de una versión guardada de un conjunto de datos, también se muestra su número |
+| **Origen** | De dónde vinieron los datos (una subida, una tabla, una consulta, una URL). Nunca se guardan contraseñas |
+| **Especificación del pipeline** | El pipeline guardado y su versión |
+| **Commit del código** | El commit de git del código que inició la ejecución, con un aviso si había cambios sin confirmar |
+| **Entorno** | La versión de Python, el número de paquetes instalados y las versiones de las bibliotecas principales |
+| **Imagen del contenedor** | El digest de la imagen cuando se entrenó en un contenedor |
+| **Semillas aleatorias** | Las semillas que se fijaron |
+| **Hardware** | CPU, memoria y GPU de la máquina que entrenó |
+
+Cada prueba también registra el entorno del trabajador que la entrenó de verdad. En un [agente de cómputo](/docs/guides/settings/workspace-settings/) es el Python y los paquetes del propio agente, así que una ejecución repartida entre máquinas muestra cuántos entornos distintos se usaron.
+
+Bajo el registro puedes ver **avisos**: motivos por los que una repetición podría diferir, como no haber fijado semilla, entrenar con GPU o un presupuesto de tiempo que corta el entrenamiento.
+
+## Descargar el entorno
+
+Pulsa **requirements.txt**, **conda environment.yml** o **JSON** para descargar los paquetes con los que se entrenó. Instala desde el archivo para reconstruir el mismo entorno en otro sitio.
+
+## Reproducir una ejecución
+
+Pulsa **Reproducir ejecución** cuando la ejecución haya terminado. mymlflow entrena de nuevo con los mismos datos, ajustes y semillas y pone en cola una ejecución nueva. Al terminar, la comparación aparece en **Reproducciones**:
+
+- **Reproducida**: todas las métricas coinciden dentro de la tolerancia (tolerancia relativa por defecto 1e-6).
+- **Divergió**: al menos una métrica se movió. El informe lista las causas probables: entorno cambiado, datos cambiados, falta de semilla, entrenamiento con GPU o en paralelo.
+- **Falló**: la ejecución repetida falló.
+
+Si los datos ya no coinciden con la huella con la que se entrenó, la repetición se rechaza, porque los resultados no pueden coincidir. Marca **Ejecutar aunque los datos hayan cambiado** para ver cuánto se mueven.
+
+La plataforma no puede volver a ejecutar una ejecución registrada desde tu propio código. Usa su commit y su entorno registrados para ejecutarla tú.
+
+Las cuentas de evaluación pueden iniciar 10 reproducciones al día por espacio de trabajo. Una instalación con licencia no tiene límite.
+
+## Ejecuciones desde tu propio código
+
+Informa de los mismos datos desde tu script de entrenamiento. Una sola llamada captura el commit de git, los paquetes instalados y la huella de los datos:
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+client.repro.log_current(run_id, data_path="train.csv")
+```
+
+El registro se escribe una sola vez. Basta una clave de API con el permiso `track`.
+
+## Desde código y agentes
+
+`client.repro.get(run_id)`, `client.repro.environment(run_id, format="conda")`, `client.repro.reproduce(run_id)` y `client.repro.wait(reproduction_id)` cubren las mismas acciones. La herramienta MCP `get_run_reproducibility` lee el registro y las reproducciones anteriores.

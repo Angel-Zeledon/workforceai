@@ -1,0 +1,49 @@
+---
+sourceHash: "c95f934f1ef9"
+title: "Actualiza datos con un calendario y gestiona cambios de esquema"
+description: "Programa una actualización, elige qué sigue a una versión nueva y decide qué pasa cuando cambian las columnas."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["mlops/retraining"]
+docs: ["guides/data/connections", "guides/data/data-quality"]
+checkpoint: "Deberías ver un calendario de actualización guardado en una fuente de datos, un Historial de actualizaciones con versiones y cambios de columnas, y un ajuste claro para cuando cambian las columnas."
+---
+
+En este paso mantendrás una fuente de datos al día sin tocarla. Importa porque un pipeline que entrena con la copia del mes pasado está equivocado en silencio, y una columna que cambió de la noche a la mañana debe detenerse en la puerta y no entrar al entrenamiento.
+
+## La idea
+
+Una fuente de datos que viene de una conexión o de un enlace se puede **actualizar**: se vuelve a leer la tabla o la consulta y se guarda una versión nueva. Un calendario lo hace por ti (cada hora, a diario, cada semana o personalizado, en UTC). En **Cuando hay datos nuevos** eliges qué sigue: reentrenar despliegues (un modelo nuevo reemplaza al activo solo si es mejor), volver a ejecutar pipelines, comprobar la deriva. Si se quitaron, renombraron o cambiaron de tipo columnas, eliges **retener** los datos nuevos hasta que los aceptes, o usarlos de todos modos.
+
+<Screenshot src="/courses/data-engineer/keep-data-fresh-es.webp" alt="Página de programaciones con tareas activas" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una fuente de datos que venga de una base de datos o de un enlace y su pestaña **Versiones**. Pulsa **Actualizar ahora** una vez para crear una versión y lee el **Historial de actualizaciones**: versión, cuándo, filas, cambios de columnas y cómo (a mano, programada).
+2. En **Mantén estos datos al día**, define **Con qué frecuencia** (**Cada hora**, **Cada día**, **Cada semana** o **Programación personalizada**), la hora en UTC y el día de la semana.
+3. En **Cuando hay datos nuevos**, marca qué debe seguir: el reentrenamiento de los despliegues vinculados, volver a ejecutar los pipelines que usan los datos, las comprobaciones de deriva. La tarjeta lista los pipelines y despliegues que los usan en **Lo usan**.
+4. En **Si se quitan o renombran columnas, o cambian de tipo**, elige **Dejar los datos nuevos en espera hasta que los acepte** mientras aprendes, y marca **Avisarme cuando cambien las columnas o falle una actualización**.
+5. Cuando una actualización queda retenida, un aviso dice **Datos nuevos en espera**. Lee los cambios de columnas y pulsa **Usar esta versión** solo si estás de acuerdo. Ajusta **Versiones a conservar** para podar archivos antiguos; su registro permanece.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Buscar un calendario en un archivo subido. Un archivo no tiene nada que volver a traer; agrega los datos desde un enlace o una base de datos.
+- Dejar que los datos nuevos reentrenen despliegues antes de que las comprobaciones bloqueen datos malos. El orden importa: primero las comprobaciones, luego lo que sigue a la actualización.
+- Leer las horas del calendario en tu zona horaria. La hora es UTC.
+
+## Si vienes de…
+
+- **Fivetran.** Las herramientas de sincronización te dejan elegir cómo tratar un cambio de esquema. La misma idea aparece aquí como retener o aceptar, con una lista visible de columnas añadidas, quitadas, renombradas o con otro tipo antes de que nada entrene con la copia nueva.
+- **Airflow.** En Airflow una tarea programada recarga una tabla y las tareas siguientes la continúan. Aquí el calendario pertenece a la fuente de datos y lo que sigue (reentrenar, volver a ejecutar pipelines, comprobar deriva) son ajustes de ella; para un orden más rico usa un pipeline DAG.
+- **dbt.** La frescura de fuentes de dbt avisa cuando una fuente se retrasa. Aquí la frescura se ve en el historial de actualizaciones y en las comprobaciones, y una actualización fallida te lo notifica.

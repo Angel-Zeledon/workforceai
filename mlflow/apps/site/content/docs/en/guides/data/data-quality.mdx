@@ -1,0 +1,64 @@
+---
+title: "Data checks, versions and impact"
+description: "Rules your data must pass, versions that never change, a comparison of two versions, and what depends on a data source."
+status: complete
+updated: "2026-12-09"
+---
+
+This page covers three tools that keep your models tied to good data: **checks**, **versions** and **impact**. All three are on a data source's profile page (open a data source and choose the **Checks** or **Versions** tab). Impact is on the **Lineage** page.
+
+## Checks
+
+A check suite is a named list of rules your data must follow. Each rule ends as pass, warning or fail.
+
+1. Open the data source and choose **Checks**.
+2. Select **Suggest checks from my data**. mymlflow looks at the current data and proposes rules for empty values, ranges, allowed values and duplicates. You can adjust them with **Edit rules**.
+3. Select **Run now** to see every rule's result, with the offending values.
+
+Rule types: column exists or has a type, share of empty values, unique, range, allowed values, text pattern, number of rows, freshness, distribution change against the earlier version (PSI or KS) and a comparison between two columns. A rule marked as a warning never fails the suite.
+
+### What happens at each step
+
+Under **What happens at each step** choose, for each step, **Skip**, **Warn only** or **Block**:
+
+- **New data** and **Refresh**: Block keeps the new copy on hold and leaves the earlier version in use. The first copy of a source is never held.
+- **Before training**: Block refuses to start the run and says which rule failed.
+- **Before scoring**: Block does not start the scoring run.
+- **Schedule**: runs the suite on a schedule (hourly, daily or weekly).
+
+When a suite fails or only warns, the webhook events `data_validation.failed` and `data_validation.warning` fire and the person who created the suite gets an email. You are told once per change of result, not on every run.
+
+Evaluation accounts include up to 10 suites and 50 runs a day. Past that, creating a suite or running one by hand is refused with a clear message; the automatic steps are skipped instead of stopping your work.
+
+## Overview of the workspace
+
+The top of **Datasets** shows the latest result of every suite of the workspace: how many pass, warn, fail, could not run or never ran, the failing ones first with the rows set aside, and the evaluation limits in use. It is `GET /api/v1/workspaces/{id}/validation/summary`.
+
+## Versions
+
+Every refresh keeps a version that never changes: a fingerprint of the content, the rows and columns, the version it came from and where it came from. Choose **Versions** to see them. To compare two, pick them under **Compare two versions**. Add key columns (for example `id`) to also see how many rows were added, removed or changed. Without the stored files only columns and totals are compared.
+
+## Impact
+
+Choose a node on the **Lineage** page. The **Impact** card lists the runs, model versions and deployments that were built from it. Use it before changing or deleting a data source.
+
+## Custom rules, quarantine and imports
+
+Besides the built-in rule types, two rules need no code:
+
+- **Expression** checks every row with a formula that must be true, for example `end_date >= start_date`. It uses the safe expression language of data preparation (own parser, nothing is run as code), with an optional **only when** condition and a tolerated share of violations.
+- **Aggregate** checks one number about a column or the table (mean, median, standard deviation, minimum, maximum, sum, distinct count, share of distinct or missing values, or column count) against a minimum and a maximum.
+
+Regular-expression rules can be inverted ("must not match").
+
+### Quarantine
+
+Turn on **Quarantine** in a suite and the rows that break a `fail` row-level rule are kept, with the rules each one broke, instead of only being counted. Open the suite's **Quarantine** tab to read them, then **release** rows you judge fine or **discard** them; both free room under the evaluation cap (20,000 open rows). **Clean copy** saves the data without those rows as a new data source you can train on. Rows rejected by a [feature stream](/docs/guides/data/feature-store/) that has a suite are quarantined too.
+
+### Import from Great Expectations or pandera
+
+**Import** converts a Great Expectations expectation suite (JSON, old and 1.x layout) or a pandera schema (YAML or JSON from `to_yaml`) into rules. The platform has its own parser, so neither package is needed and nothing from the file is executed. Preview first: the result lists the rules and every expectation that was **skipped** with a code, for instance a custom check written as code, an unsupported statistic or a type with no equivalent. Then create the suite, optionally with quarantine on.
+
+## API
+
+The routes are tagged `data-validation`, `data-versions` and `lineage-graph`. In the Python client use `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). Quarantine is under `/validation/suites/{id}/quarantine` (list, `resolve`), `clean-copy` and `/data-sources/{id}/validation/import`. The MCP server offers read tools `list_validation_suites`, `get_validation_run`, `list_dataset_versions` and `get_lineage_impact`.

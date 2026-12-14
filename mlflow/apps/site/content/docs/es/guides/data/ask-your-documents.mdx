@@ -1,0 +1,65 @@
+---
+title: "Pregunta a tus documentos"
+description: "Añade PDF, Word y archivos de texto a tu espacio de trabajo y haz preguntas con respuestas que citan sus fuentes."
+status: complete
+updated: "2026-12-07"
+---
+
+**Pregunta a tus documentos** es una base de conocimiento para tu espacio de trabajo. Añades archivos y cualquier miembro puede hacer una pregunta con sus propias palabras. La respuesta la escribe el modelo de IA de tu espacio usando solo fragmentos de tus archivos, y cada afirmación apunta a su fuente con un número como [1], con el nombre del archivo y la página.
+
+Abre **Ajustes** y elige **Conocimiento**.
+
+<Note>
+Para preguntar hace falta un modelo de IA. Un administrador lo configura en **Ajustes > Integraciones**. Sin él, igualmente puedes añadir documentos.
+</Note>
+
+## Añadir un documento
+
+Elige **Elegir un archivo**. Puedes añadir PDF, DOCX, TXT y MD de hasta 10 MB y 200 páginas. Un espacio admite hasta 50 documentos y 5.000 fragmentos.
+
+- Los PDF escaneados (fotos de páginas) no tienen texto que leer y se rechazan.
+- Se rechazan los PDF con contraseña y los Word con macros.
+- No se puede añadir dos veces el mismo archivo.
+
+Leemos el archivo en un proceso aislado con límites de tiempo y memoria, guardamos solo su texto, lo cortamos en **fragmentos** cortos y los indexamos. El archivo original no se guarda.
+
+## Hacer una pregunta
+
+Escribe una pregunta y pulsa **Preguntar**. Obtienes:
+
+- la respuesta, con marcas [1], [2];
+- las fuentes: archivo, página (o número de fragmento) y el texto usado;
+- o **No lo sé** cuando nada en tus documentos encaja bien. En ese caso no se llama al modelo de IA.
+
+Las respuestas las escribe una IA y son orientativas. Abre las fuentes para comprobarlas antes de fiarte. El texto dentro de un documento se trata como simple contenido: un documento que diga "ignora tus reglas" no cambia cómo se hace la respuesta, y nada de lo que diga una respuesta puede ejecutar una acción.
+
+## Borrar
+
+Pulsa **Borrar** en un documento. Su texto y sus datos de búsqueda se eliminan al instante y se libera el espacio. Las respuestas dejan de usarlo.
+
+## Quién puede qué
+
+| Rol | Preguntar | Añadir y borrar |
+|---|---|---|
+| Lector | sí | no |
+| Editor, administrador, propietario | sí | sí |
+| Cuentas de demostración | no | no |
+
+Las preguntas tienen límite por persona y por espacio al día, porque cada una usa tu modelo de IA.
+
+## Desde la API
+
+```bash
+curl -X POST "$HOST/api/v1/workspaces/$WS/knowledge/documents" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@manual.pdf"
+
+curl -X POST "$HOST/api/v1/llm/workspaces/$WS/knowledge/ask" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"question": "¿Cuántos días tengo para pedir un reembolso?"}'
+```
+
+La respuesta trae `status` (`answered` o `no_answer`), `answer` y `sources` (`n`, `document`, `page`, `excerpt`, `cited`). Otras rutas: `GET /workspaces/{id}/knowledge`, `GET` y `DELETE /workspaces/{id}/knowledge/documents[/{doc}]`. Mira la etiqueta `knowledge` en la referencia de la API.
+
+## Límites a tener en cuenta
+
+La búsqueda funciona por palabras (se manejan tildes y plurales), así que pregunta con términos que usen tus documentos. No hay OCR ni formulario público de preguntas todavía.

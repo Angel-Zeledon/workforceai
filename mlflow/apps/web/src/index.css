@@ -1,0 +1,323 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design system — light theme, modern minimalist SaaS aesthetic.
+ * References: Linear, Vercel, Resend, Stripe dashboard.
+ *
+ * Philosophy: lots of whitespace, one accent color (blue), subtle borders,
+ * no heavy shadows, no gradients, no clip-path tricks. The data is the
+ * decoration.
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Base styles wrapped in @layer base so Tailwind utilities
+ * (text-white, dark:text-ink-900, etc.) always win on equal-or-higher
+ * specificity. Outside the layer these rules would beat utilities
+ * because element+class selectors have higher specificity than the
+ * single-class utility selectors. */
+@layer base {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    background-color: #f7f7f8; /* app background */
+    color: #27272a; /* ink-800 — default body */
+  }
+
+  /* Dark mode — class-based, toggled by .dark on <html>. */
+  html.dark body {
+    background-color: #09090b; /* ink-950 */
+    color: #d4d4d8; /* ink-300 */
+  }
+
+  /* Default heading contrast — pages that use plain <h1>/<h2>/<h3>
+   * without an explicit text-ink-* class still get sharp, legible
+   * typography. When a page DOES set its own text-* class, that
+   * Tailwind utility (in the utilities layer) wins because of layer
+   * ordering. */
+  h1, h2, h3, h4 {
+    color: #18181b; /* ink-900 */
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  html.dark h1,
+  html.dark h2,
+  html.dark h3,
+  html.dark h4 {
+    color: #fafafa; /* ink-50 */
+  }
+
+  /* Global table base — prevents Tailwind preflight from making <td>
+   * cells inherit a stale / undefined color. Pages that use <table>
+   * without explicit text-* classes get readable cells by default. */
+  table {
+    color: #27272a; /* ink-800 */
+  }
+  html.dark table {
+    color: #fafafa; /* ink-50 */
+  }
+}
+
+/* Touch screens (phones, tablets): 44px targets, 16px form text (iOS zooms the
+ * page on focus below 16px), no grey tap flash, safe areas in the installed app. */
+@media (pointer: coarse) {
+  .btn,
+  .nav-link {
+    min-height: 44px;
+  }
+  .input,
+  select.input,
+  textarea.input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 20px;
+    min-height: 20px;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* Subtle focus ring — accessible without being clown-like. */
+:focus-visible {
+  outline: 2px solid theme('colors.accent.500');
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Page headings receive focus programmatically after a route change (see
+ * Layout); they are not interactive, so no ring. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+@layer components {
+  /* ─── Buttons — three tiers ──────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md
+           px-3.5 py-2 text-sm font-medium transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed
+           focus-visible:outline-none focus-visible:ring-2
+           focus-visible:ring-accent-500 focus-visible:ring-offset-2
+           focus-visible:ring-offset-white
+           dark:focus-visible:ring-offset-ink-950;
+  }
+  .btn-primary {
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink-800 border border-ink-200
+           hover:bg-ink-50 hover:border-ink-300
+           dark:bg-ink-900 dark:text-ink-100 dark:border-ink-800
+           dark:hover:bg-ink-800 dark:hover:border-ink-700;
+  }
+  .btn-ghost {
+    @apply btn text-ink-700 hover:bg-ink-100 hover:text-ink-900
+           dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-ink-50;
+  }
+  .btn-accent {
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800;
+  }
+  .btn-danger {
+    @apply btn bg-danger-600 text-white hover:bg-danger-500;
+  }
+
+  /* ─── Form primitives ────────────────────────────────────────── */
+  .field {
+    @apply block text-sm font-medium text-ink-700 mb-1.5
+           dark:text-ink-300;
+  }
+  .input {
+    @apply block w-full rounded-md bg-white border border-ink-200
+           px-3 py-2 text-sm text-ink-900 placeholder-ink-500
+           shadow-soft-1
+           focus:outline-none focus:border-accent-500 focus:ring-1
+           focus:ring-accent-500
+           disabled:bg-ink-50 disabled:text-ink-500 disabled:cursor-not-allowed
+           dark:bg-ink-900 dark:border-ink-800 dark:text-ink-50
+           dark:placeholder-ink-400 dark:shadow-none
+           dark:disabled:bg-ink-950 dark:disabled:text-ink-400;
+  }
+  .input-bare {
+    @apply block w-full bg-transparent border-0 outline-none ring-0
+           text-sm text-ink-900 placeholder-ink-500
+           dark:text-ink-50 dark:placeholder-ink-400;
+  }
+
+  /* A table inside `overflow-x-auto`: keeps its columns readable (no header
+     wrapping) and scrolls sideways inside its card instead of squashing. */
+  .table-scroll > table {
+    min-width: 34rem;
+  }
+  .table-scroll > table th {
+    white-space: nowrap;
+  }
+
+  /* ─── Surfaces ───────────────────────────────────────────────── */
+  .card {
+    @apply rounded-xl bg-white border border-ink-200 shadow-soft-1 p-6
+           dark:bg-ink-900 dark:border-ink-800 dark:shadow-none;
+  }
+  .card-tight {
+    @apply rounded-lg bg-white border border-ink-200 shadow-soft-1 p-4
+           dark:bg-ink-900 dark:border-ink-800 dark:shadow-none;
+  }
+
+  /* ─── Typography helpers ─────────────────────────────────────── */
+  .h-page {
+    @apply text-2xl font-semibold tracking-tight text-ink-900
+           dark:text-ink-50;
+  }
+  .h-section {
+    @apply text-base font-semibold text-ink-900
+           dark:text-ink-50;
+  }
+  /* Muted text: ink-500 is the lightest text that passes 4.5:1 on white /
+   * canvas; on the dark surfaces (ink-900 / ink-950 / ink-800) it fails, so
+   * dark mode uses ink-400. */
+  .hint {
+    @apply text-xs text-ink-500 dark:text-ink-400;
+  }
+  .muted {
+    @apply text-ink-500 dark:text-ink-400;
+  }
+  .error {
+    @apply text-xs text-danger-700 mt-1 dark:text-danger-400;
+  }
+  .kbd {
+    @apply inline-flex items-center rounded border border-ink-200 bg-white
+           px-1.5 py-0.5 font-mono text-[10px] text-ink-600 shadow-soft-1
+           dark:bg-ink-900 dark:border-ink-800 dark:text-ink-400 dark:shadow-none;
+  }
+
+  /* ─── Status pills ───────────────────────────────────────────── */
+  .pill {
+    @apply inline-flex items-center rounded-full px-2 py-0.5
+           text-xs font-medium;
+  }
+  .pill-neutral { @apply pill bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200; }
+  /* Light pills use the -700 shade: -600 on -50 is 3.1-4.4:1. */
+  .pill-success { @apply pill bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400; }
+  .pill-danger  { @apply pill bg-danger-50 text-danger-700 dark:bg-danger-500/15 dark:text-danger-400; }
+  .pill-warn    { @apply pill bg-warn-50 text-warn-700 dark:bg-warn-500/15 dark:text-warn-400; }
+  .pill-accent  { @apply pill bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400; }
+
+  /* ─── Sidebar nav-link ───────────────────────────────────────── */
+  .nav-link {
+    @apply flex items-center gap-2.5 rounded-md px-2.5 py-1.5
+           text-sm font-medium text-ink-600
+           hover:bg-ink-100 hover:text-ink-900
+           transition-colors
+           dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50;
+  }
+  .nav-link-active {
+    @apply nav-link bg-ink-100 text-ink-900
+           dark:bg-ink-800 dark:text-ink-50;
+  }
+
+  /* ─── Auto-hide scrollbar ────────────────────────────────────────
+     Used by the sidebar nav. Scrollbar is transparent until the user
+     hovers the container, then fades in. Matches the macOS / modern
+     web-app pattern (Linear, Notion, Vercel) — scrollbar shouldn't
+     compete for visual weight when the user isn't actively scrolling.
+  */
+  .scrollbar-hover-only {
+    scrollbar-gutter: stable;       /* don't reflow on hover */
+    scrollbar-width: thin;          /* Firefox */
+    scrollbar-color: transparent transparent;
+  }
+  .scrollbar-hover-only:hover,
+  .scrollbar-hover-only:focus-within {
+    scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+  }
+  .dark .scrollbar-hover-only:hover,
+  .dark .scrollbar-hover-only:focus-within {
+    scrollbar-color: rgba(255, 255, 255, 0.20) transparent;
+  }
+  /* Chrome / Safari / Edge */
+  .scrollbar-hover-only::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-hover-only::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 4px;
+    transition: background-color 200ms ease;
+  }
+  .scrollbar-hover-only:hover::-webkit-scrollbar-thumb,
+  .scrollbar-hover-only:focus-within::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.22);
+  }
+  .dark .scrollbar-hover-only:hover::-webkit-scrollbar-thumb,
+  .dark .scrollbar-hover-only:focus-within::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+/* ─── Contrast safety nets (a11y audit E3/E4) ─────────────────────────
+ * ink-500 is fine text on light surfaces (4.5:1+) but fails on every dark
+ * surface (3.1-4.1:1). Hundreds of `text-ink-500` usages have no `dark:`
+ * variant, so in dark mode they read as ink-400 (6.9:1 on ink-900).
+ * `:where()` keeps the specificity of a single class, so an explicit
+ * `dark:text-*` (two classes) and `hover:` / `group-hover:` variants still
+ * win. Placeholders are always text, so light-mode ink-400 placeholders
+ * (2.56:1) become ink-500. Token values are unchanged. */
+:where(html.dark) .text-ink-500 {
+  color: rgb(161 161 170 / var(--tw-text-opacity, 1)); /* ink-400 */
+}
+:where(html:not(.dark)) .placeholder-ink-400::placeholder,
+:where(html:not(.dark)) .placeholder\:text-ink-400::placeholder {
+  color: rgb(113 113 122 / var(--tw-placeholder-opacity, 1)); /* ink-500 */
+}
+
+/* Step wizard (Pipeline Studio): each slide enters from the side it comes
+ * from. Reduced motion collapses it through the rule below. */
+@keyframes wizard-in-next {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wizard-in-back {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+.wizard-slide-next { animation: wizard-in-next 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.wizard-slide-back { animation: wizard-in-back 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Reduced motion (a11y audit E13): for users who ask for it, stop the
+ * looping pings / pulses, shimmer, drawer slide-ins and transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-ping,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+  /* Busy spinners keep turning (they carry state), just slower. */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

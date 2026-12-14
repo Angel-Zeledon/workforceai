@@ -1,0 +1,45 @@
+---
+title: "Compare two runs and see what probably moved the metric"
+description: "Read the main metric side by side, the changed areas (data, features, hyperparameters, settings, seed) and the details behind each one before you decide what to keep."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/compare-runs"]
+checkpoint: "You should see the **Changes** tab of a run against another run of the same experiment, with the main metric difference, a list of changed areas in order and one detail card with row counts or hyperparameters."
+---
+
+In this step you will compare two runs and find out which change probably made the difference. It matters because a metric that moved after a rerun is only useful when you know whether the data, the features or a setting caused it.
+
+## The idea
+
+The **Changes** tab of a run compares it with another run of the same experiment. It shows the **main metric** in each run, the difference and whether it got better or worse (for an error, lower is better). Below it, **What probably moved it** lists the changed areas: data, features, hyperparameters, other settings and the random seed, in a rule-of-thumb order where data changes usually matter more than feature changes, which usually matter more than hyperparameters. Each area has details: row counts and empty cells, columns whose average or spread shifted, features added or removed, and the settings that differ. It is not proof of cause, and a different seed alone can move a metric a little.
+
+<Screenshot src="/courses/data-scientist/compare-two-runs-en.webp" alt="Compare two models side by side" />
+
+## Step by step
+
+<Steps>
+
+1. Open a finished run and choose the **Changes** tab. If you came from a pipeline's results, open its **Runs** list instead.
+2. Pick the other run of the same experiment to compare with.
+3. Read the main metric first: both values, the difference and the direction.
+4. Read **What probably moved it** from the top. Open the details of the first area that changed.
+5. Select **Swap base and other** to read the same changes the other way round.
+6. Decide: if the data changed, check the data before you blame the model. If only a seed changed, rerun with a few seeds before you keep either result.
+
+</Steps>
+
+## Common mistakes
+
+- Treating the first listed cause as the answer. It is a ranking of likely causes, not a test.
+- Comparing runs of different experiments. The comparison works inside one experiment.
+- Ignoring small differences. A few thousandths of a metric may be noise.
+
+## If you come from…
+
+- **MLflow.** Comparing runs in its UI is similar; here the page also names the likely cause from data, features and settings.
+- **Weights & Biases.** Its run comparison shows config and metric diffs. Here the diff is grouped into areas with a stated order.
+- **Excel.** Comparing two runs by pasting numbers side by side is what this does automatically, with the data and settings behind each number.

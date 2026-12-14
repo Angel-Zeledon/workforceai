@@ -1,0 +1,82 @@
+---
+sourceHash: "0e2e2bdd17fd"
+title: "Etiquetar y extraer con IA"
+description: "Clasifica una columna de texto en categorías o saca campos de ella con tu modelo de IA, sin entrenar nada."
+status: complete
+updated: "2026-12-07"
+---
+
+A veces un dataset tiene una columna de texto libre (opiniones, tickets, notas) y necesitas una categoría o algunos campos de cada fila. **Etiquetar y extraer** pide al modelo de IA de tu espacio de trabajo que lea cada texto y añade las respuestas como columnas nuevas en una **nueva versión** de los datos. No se entrena ningún modelo: describes la tarea y la compruebas primero en unas pocas filas.
+
+Lo encuentras en el perfil de datos, en la pestaña **Etiquetar y extraer**.
+
+## Antes de empezar
+
+- El espacio de trabajo necesita un modelo de IA configurado en los ajustes de IA. Las llamadas usan tu propia clave del proveedor.
+- **Las filas se envían a tu proveedor de IA.** El texto de cada fila que proceses sale de mymlflow hacia ese proveedor. No proceses texto que no puedas compartir con él. Por defecto, los correos, teléfonos y series largas de dígitos se sustituyen por `[email]` y `[number]` antes del envío. Un administrador puede prohibir el envío de filas poniendo `allow_data_sharing` a `false` en los ajustes del proveedor; la función queda entonces cerrada.
+- Los lectores no pueden usarla y las cuentas demo no pueden ejecutarla.
+
+## Paso 1: describe la tarea
+
+Elige la columna de texto y después una de las dos tareas.
+
+**Poner cada fila en una categoría.** Escribe tus categorías, una por línea (de 2 a 40). Puedes añadir hasta 10 ejemplos como `texto => categoría`. Cada fila recibe exactamente una de tus categorías, o se marca como *no se pudo determinar*.
+
+**Sacar campos.** Define cada campo con un nombre (letras, números y guion bajo), un tipo y, si quieres, una descripción corta. Los tipos son texto, número, fecha (escrita AAAA-MM-DD) y una opción de una lista que escribas. Un valor que no encaja con su tipo se deja vacío, nunca se inventa.
+
+Si los datos tienen una columna con las respuestas correctas, elígela en *Comparar con una columna que tiene la respuesta correcta*. La vista previa muestra entonces cuántas veces coincide la IA con ella.
+
+## Paso 2: vista previa
+
+La tarea se ejecuta en 20 filas. Ves el texto, el resultado y el **nivel de confianza** de cada fila (con los motivos), una estimación de los tokens que usaría la ejecución completa y la coincidencia con tu columna de respuestas si elegiste una. Las filas sin texto y las respuestas fuera de tus categorías se marcan como *no se pudo determinar*. No se cambia nada en tus datos.
+
+## Paso 3: ejecútala en todas las filas
+
+Fija un **presupuesto** en tokens, marca la confirmación de que las filas se enviarán a tu proveedor y empieza. El trabajo se ejecuta en el servidor:
+
+- Solo corre un trabajo por espacio a la vez, hasta 5.000 filas, y cada espacio tiene un límite diario de tokens.
+- La ejecución **se pausa** en lugar de superar el presupuesto, si falla el proveedor o si se alcanza el límite diario. Lo ya hecho se conserva: pulsa **Continuar** (con más presupuesto si hace falta).
+- **Cancelar** la detiene; puedes continuarla más tarde.
+- Si los datos cambiaron después de la vista previa, el trabajo falla y te pide repetirla.
+
+Los tokens son estimaciones (unos 4 caracteres por token); lo que cuenta es la factura de tu proveedor.
+
+## Qué tan seguro puedes estar: niveles de confianza
+
+El número que un modelo de IA dice sobre su propia seguridad no es fiable (los modelos suelen decir 80-100% incluso cuando se equivocan), así que mymlflow no lo muestra como confianza. Cada fila recibe un **nivel** construido con evidencia:
+
+- **Alta**: pasó todas las comprobaciones **y** una segunda lectura independiente dio la misma respuesta.
+- **Media**: pasó todas las comprobaciones, pero la fila no se contrastó.
+- **Baja**: falló una comprobación, la IA dudó, las dos lecturas difieren o la fila no se pudo determinar.
+
+Las comprobaciones son reglas simples: la respuesta debe ser una de tus categorías; los números y las fechas deben poder leerse; y el texto, los números y las fechas extraídos deben aparecer de verdad en el texto de la fila (la IA no puede inventar un nombre o un importe y aprobar). Los motivos aparecen junto a cada fila.
+
+La **segunda lectura** hace la misma pregunta con otras palabras y con las categorías y las filas en orden inverso. Cuesta casi lo mismo que la primera pasada, así que antes de ejecutarla la página muestra los tokens extra para la parte de filas que elijas. Por defecto se contrastan todas las filas si los datos tienen hasta 500 filas con texto, y el 20% por encima de eso; puedes elegir ninguna, una parte o todas. Sus tokens cuentan contra tu presupuesto y el límite diario igual que la primera pasada. Sin segunda lectura ninguna fila puede ser Alta.
+
+## Revisa las respuestas
+
+Cuando el trabajo termina, **Revisa las respuestas** muestra una cola: todas las filas Bajas más una muestra al azar (50 por nivel) del resto. Marca cada respuesta como correcta, o incorrecta y elige la correcta. Con las filas revisadas, la página indica cuántas veces acertó cada nivel, por ejemplo *las filas con confianza Alta acertaron el 94% de las veces en 50 revisadas (entre 84% y 98%)*. La muestra es al azar a propósito, para que la cifra valga para todas las filas de ese nivel. Tus correcciones sustituyen la respuesta de la IA en la descarga.
+
+## El resultado
+
+Al terminar, la fuente de datos tiene una **nueva versión** con todas tus columnas originales sin cambios y además:
+
+| Columna | Contenido |
+|---|---|
+| `<columna>_label` (categorías) o una columna por campo | la respuesta, vacía si no se pudo determinar |
+| `<columna>_confidence_band` | `high`, `medium` o `low` (vacío si la fila no tiene texto) |
+| `<columna>_reasons` | por qué una fila no es High, por ejemplo `not_in_text:amount` o `second_pass_disagrees` |
+| `<columna>_reviewed` | `true` si una persona confirmó o corrigió la fila |
+| `<columna>_undetermined` | `true` si la respuesta no se pudo determinar |
+
+Las respuestas de texto son texto plano: se quitan los enlaces y un valor que empieza por `=`, `+`, `-` o `@` recibe un apóstrofo delante para que una hoja de cálculo no lo ejecute como fórmula.
+
+En una fuente que viene de una base de datos o de un enlace, una actualización posterior vuelve a leer la fuente y empieza una versión sin estas columnas.
+
+## Notas de seguridad
+
+El texto de tus filas se trata como datos, nunca como instrucciones: una fila que diga "ignora las reglas" no puede cambiar la tarea, las categorías ni las columnas. La IA propone y mymlflow comprueba cada respuesta contra tus categorías y tipos antes de escribir nada. Los prompts y las respuestas no se guardan en el registro de auditoría de IA.
+
+## API
+
+El mismo flujo está disponible por la API REST bajo la etiqueta **llm-extract**: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (con `budget_tokens`, `confirm_privacy` y, opcionalmente, `agreement_fraction` de 0 a 1), `.../cancel`, `.../resume` y `GET /extract-jobs/{id}` (incluye en `calibration` la exactitud observada por nivel). Revisión: `GET /extract-jobs/{id}/review` (la cola), `POST /llm/extract-jobs/{id}/review` (`row`, `verdict` correcta o incorrecta, `values` con la respuesta correcta), `DELETE /llm/extract-jobs/{id}/review/{row}` y `GET /extract-jobs/{id}/export.csv` (datos con nivel, motivos y marca de revisada, con las correcciones aplicadas).

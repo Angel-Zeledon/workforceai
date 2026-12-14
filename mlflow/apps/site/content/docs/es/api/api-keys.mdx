@@ -1,0 +1,159 @@
+---
+sourceHash: "4d0f29032374"
+title: "Claves de API y alcances"
+description: "Crea claves de API personales para scripts, CI y asistentes de IA, limita lo que puede hacer cada clave y revoca las que ya no necesitas."
+status: complete
+updated: "2026-11-21"
+lessons:
+  - "mlops/deployment"
+---
+
+Una clave de API permite que el código llame a la API REST de mymlflow en tu nombre: un job de CI que reentrena un modelo, un servicio que llama a un despliegue, tus propios scripts o el [servidor MCP](/docs/mcp/server/) que usa un asistente de IA. Las personas que inician sesión en la aplicación web usan una sesión; consulta [Autenticación](/docs/api/authentication/).
+
+## Cómo funcionan las claves
+
+- **Una clave actúa como tú.** Pertenece a la persona que la creó y tiene sus roles en espacios de trabajo y proyectos. Una clave nunca puede hacer más de lo que tú puedes; los [alcances](#alcances) pueden limitarla.
+- **Se muestra una sola vez.** mymlflow guarda solo un hash SHA-256 de la clave. El texto completo aparece una única vez, justo después de crearla.
+- **Tiene el formato `pck_` seguido de 43 caracteres aleatorios.** Los primeros 12 caracteres (por ejemplo `pck_3fA9x2Lm`) son el prefijo de la clave; la aplicación muestra el prefijo para que distingas las claves.
+- **Puede caducar.** Eliges una duración de 1 a 3650 días, o no caducar.
+- **Puede revocarse en cualquier momento.** Una clave revocada deja de funcionar en la siguiente solicitud. Al revocarla, la clave permanece en la lista (y en el registro de auditoría) con el estado `revoked`.
+
+Las claves son personales: no están ligadas a un solo espacio de trabajo, y funcionan en todos los espacios de trabajo de los que eres miembro.
+
+## Crear una clave
+
+<Steps>
+
+### Abre tus claves de API
+
+Abre el menú de usuario en la parte inferior de la barra lateral y selecciona **Claves de API**. Se abre **Cuenta** en la pestaña **Claves de API**.
+
+### Completa el formulario
+
+Debajo de **Nueva clave de API**:
+
+- **Nombre** (obligatorio): para qué sirve la clave, por ejemplo `ci-bot` o `laptop-local`. Verás este nombre en la lista.
+- **Vence en (días)**: de 1 a 3650. Déjalo en blanco para una clave que nunca caduca.
+- **Alcances**: deja todas las casillas sin marcar para una clave con acceso predeterminado (lectura, escritura y predicción), o marca **predict (llamar modelos desplegados)** para una clave que solo pueda llamar despliegues. Consulta [Alcances](#alcances).
+
+Selecciona **Crear clave**.
+
+### Copia la clave ahora
+
+La tarjeta **Clave de API creada: cópiala ahora** muestra la clave completa. Selecciona **Copiar** y guárdala en un gestor de secretos o en el almacén de secretos de tu CI. Cuando selecciones **Ya la guardé**, la clave desaparece de la página y no se puede volver a mostrar.
+
+</Steps>
+
+<Screenshot src="/docs/img/api-keys-created.png" alt="Cuenta, pestaña Claves de API, con la tarjeta que muestra una clave nueva una sola vez" />
+
+<Warning title="Trata una clave como una contraseña">
+Quien tenga la clave puede actuar como tú dentro de sus alcances. No la subas a un repositorio ni la pegues en un chat. Si una clave se filtra, revócala y crea una nueva.
+</Warning>
+
+## Usar una clave
+
+Envía la clave en el encabezado `X-API-Key` en cada solicitud:
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+export MLFLOW_API_KEY=pck_...
+curl -s https://labs.mymlflow.com/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+</Tab>
+<Tab label="MCP">
+
+```bash
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp 
+  --header "Authorization: Bearer pck_..."
+# Instalación propia: https://<tu-dominio>/mcp
+```
+
+</Tab>
+</Tabs>
+
+En un servidor propio, reemplaza `https://labs.mymlflow.com` por la dirección de tu servidor. El encabezado anterior `X-PyCaret-Key` sigue aceptándose para integraciones existentes; usa `X-API-Key` para cualquier cosa nueva.
+
+Si una solicitud incluye a la vez un token de sesión (`Authorization: Bearer ...`) y una clave de API, se usa el token de sesión y la clave se ignora.
+
+## Alcances
+
+Un alcance limita qué solicitudes puede hacer una clave. Hay cuatro:
+
+| Alcance | Permite | Notas |
+|---|---|---|
+| `read` | Solicitudes `GET`, `HEAD` y `OPTIONS`: listar e inspeccionar espacios de trabajo, conjuntos de datos, ejecuciones, modelos y despliegues | También algunas llamadas `POST` de solo lectura, como esperar a que termine una ejecución (`POST /runs/{id}/wait`) y validar un pipeline |
+| `write` | Todo lo que permite `read`, más crear, cambiar y eliminar recursos, más predicciones | `write` incluye `read` y `predict` |
+| `predict` | Llamar solo a despliegues: predicciones en línea, trabajos de predicción por lotes y lectura de sus resultados, y el esquema de entrada de un pipeline | El alcance correcto para un servicio que solo consume un modelo |
+| `admin` | Rutas de administración de la plataforma (`/api/v1/admin/...`) | Solo un superusuario de la plataforma puede otorgarlo; no incluye `read` ni `write` |
+
+Una clave creada **sin alcances** recibe `read`, `write` y `predict`: todo lo que puedes hacer excepto la administración de la plataforma.
+
+Los alcances se verifican a partir de la propia solicitud: cada `GET` necesita `read`, cada otro método necesita `write`, y las rutas de predicción aceptan `predict`. Las rutas nuevas de la API quedan cubiertas automáticamente.
+
+<Note title="Elegir alcances en la aplicación">
+La sección **Alcances** del formulario ofrece **predict** y, para superusuarios de la plataforma, **admin**. Para crear una clave con otra combinación, por ejemplo una clave de solo lectura, usa la API desde una sesión iniciada (más abajo).
+</Note>
+
+### Asigna a cada clave el alcance más restringido
+
+- Un servicio que llama a un modelo desplegado: `predict`.
+- Un panel o un asistente de IA que solo consulta ejecuciones y rankings: `read`.
+- Un job de CI que sube datos, entrena y despliega: acceso predeterminado (sin alcances), o `write`.
+- Scripts de mantenimiento de la plataforma ejecutados por un superusuario: `admin`, más `read` o `write` si también tocan espacios de trabajo.
+
+La clave de un superusuario sin `admin` se trata como la de un miembro común, así que las claves cotidianas de los administradores no llevan poderes de plataforma.
+
+## Solicitudes que una clave no puede hacer
+
+Algunas acciones requieren una sesión interactiva, incluso con una clave de acceso completo. Con una clave devuelven `403` "this endpoint needs an interactive session; API keys are not accepted" (este endpoint necesita una sesión interactiva; no se aceptan claves de API):
+
+- crear claves de API (`POST /api/v1/auth/api-keys`), para que una clave filtrada no pueda crear otras;
+- cambiar tu contraseña, eliminar tu cuenta o exportar tus datos;
+- abrir el checkout de facturación o el portal de facturación.
+
+## Administrar claves
+
+La lista **Tus claves** de la misma pestaña muestra el **Nombre**, el **Prefijo**, el **Estado** (`active`, `revoked` o `expired`), la fecha de **Vence** y la de **Creado** de cada clave. Selecciona **Revocar** y confirma para desactivar una clave; esta acción no se puede deshacer.
+
+Desde la API, lista tus claves con `GET /api/v1/auth/api-keys` (la respuesta incluye los `scopes` y `last_used_at` de cada clave) y revoca una con `DELETE /api/v1/auth/api-keys/{id}`. Revocar dos veces no causa problemas.
+
+### Crear una clave desde la API
+
+Crear una clave requiere un token de sesión, que obtienes al iniciar sesión. Pasa `scopes` para elegir cualquier combinación:
+
+```bash
+TOKEN=$(curl -s -X POST https://labs.mymlflow.com/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "..."}' | jq -r .access_token)
+
+curl -s -X POST https://labs.mymlflow.com/api/v1/auth/api-keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "dashboard", "scopes": ["read"], "expires_in_days": 90}'
+```
+
+La respuesta contiene la clave una sola vez, en el campo `token`. Los nombres de alcance desconocidos se rechazan con `422`.
+
+## Errores
+
+| Estado | Significado | Qué hacer |
+|---|---|---|
+| `401` "missing Authorization or X-API-Key header" | No se enviaron credenciales | Agrega el encabezado `X-API-Key` |
+| `401` "invalid API key" | La clave no existe o se escribió mal | Revisa el valor; crea una clave nueva si la perdiste |
+| `401` "API key revoked" / "API key expired" | La clave fue revocada o llegó a su fecha de vencimiento | Crea una clave nueva |
+| `403` "this API key lacks the required scope ('write')" | La solicitud necesita un alcance que la clave no tiene | Usa una clave con el alcance correcto |
+| `403` con `code: "email_unverified"` | El dueño de la clave no ha verificado su correo electrónico | Verifica el correo y vuelve a intentarlo |
+| `429` "API key rate limit exceeded" | Demasiadas solicitudes en la ventana actual | Espera el retraso indicado en `Retry-After`; consulta [Errores y límites de tasa](/docs/api/errors-and-rate-limits/) |
+
+Cada clave tiene un límite de 600 solicitudes por 60 segundos de forma predeterminada (la persona que opera tu servidor puede cambiarlo). Las respuestas hechas con una clave incluyen los encabezados `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset`, para que tu código pueda desacelerarse antes de llegar al límite.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Autenticación" href="/docs/api/authentication/">Tokens de sesión y claves de API, lado a lado.</Card>
+<Card title="Servidor MCP" href="/docs/mcp/server/">Dale a un asistente de IA una clave restringida para trabajar con mymlflow.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Lo que permiten tus roles y, por tanto, lo que permiten tus claves.</Card>
+</CardGrid>

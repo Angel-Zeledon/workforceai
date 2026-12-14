@@ -1,0 +1,218 @@
+---
+sourceHash: "82480c84938c"
+title: "Inicio de sesión único con SAML"
+description: "Conecta un espacio de trabajo a un proveedor de identidad SAML 2.0: metadatos, certificados, asignación de atributos, solicitudes firmadas, cierre de sesión único, dominios, inicio de sesión obligatorio y resolución de problemas."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Con el inicio de sesión único (SSO) mediante SAML 2.0, las personas entran en mymlflow a través del proveedor de identidad (IdP) de tu organización en lugar de con una contraseña de mymlflow. El IdP comprueba quiénes son, aplica tus propias reglas de inicio de sesión, como la autenticación multifactor, y envía a mymlflow una declaración firmada sobre la persona.
+
+Cada espacio de trabajo tiene su propia configuración SAML. Un propietario o administrador del espacio de trabajo la configura en **Ajustes** del espacio de trabajo. Los administradores de proyectos no pueden cambiarla.
+
+## Antes de empezar
+
+- **Dominios verificados.** En un servidor propio, el operador lista los dominios de correo que puede usar el inicio de sesión único en `PYCARET_SSO_ALLOWED_DOMAINS` (separados por comas). Ningún espacio de trabajo puede reclamar un dominio que no esté en esa lista. Así un administrador de un espacio de trabajo no puede reclamar un dominio que no es suyo e iniciar sesión como las personas de ese dominio.
+- **Un propietario conserva su contraseña.** Si piensas hacer obligatorio el SSO, asegúrate de que el espacio de trabajo tiene un propietario que pueda seguir entrando con contraseña. Consulta [SSO obligatorio](#sso-obligatorio).
+- **Dirección pública.** Las direcciones que das al IdP se construyen a partir de la dirección pública de la instalación (`PYCARET_PUBLIC_BASE_URL`). Sin ella, SAML no se puede configurar (`sso_not_available`).
+- **HTTPS.** Mientras un inicio de sesión está en curso, mymlflow guarda la solicitud en una cookie del navegador que debe volver junto con la respuesta del IdP desde otro sitio. Los navegadores solo lo permiten con HTTPS. En una instalación servida por HTTP sin cifrar, los inicios de sesión empezados desde mymlflow fallan con `saml_flow_invalid`.
+
+## Valores que debes dar a tu proveedor de identidad
+
+mymlflow muestra estos valores en los ajustes SAML del espacio de trabajo. Tu IdP los necesita para confiar en mymlflow como proveedor de servicio (SP).
+
+Cada dirección empieza por la dirección pública de tu instalación, por ejemplo `https://ml.example.com/api/v1/auth/saml/{workspace_id}/metadata`.
+
+| Valor | Adónde apunta | Para qué sirve |
+|---|---|---|
+| **URL de metadatos del SP** | `/api/v1/auth/saml/{workspace_id}/metadata` | Un archivo XML con todos los valores siguientes. La mayoría de los IdP pueden importarlo. |
+| **Entity ID del SP** | La misma dirección que la URL de metadatos del SP | El nombre que identifica a mymlflow ante el IdP. El IdP lo pone en la audiencia de cada aserción. |
+| **URL de ACS** | `/api/v1/auth/saml/{workspace_id}/acs` | El Assertion Consumer Service: donde el IdP envía la respuesta firmada. |
+| **URL de inicio de sesión** | `/api/v1/auth/saml/{workspace_id}/login` | Inicia una sesión desde mymlflow. Útil para un marcador o un icono en el portal de tu IdP. |
+| **URL de cierre de sesión único** | `/api/v1/auth/saml/{workspace_id}/slo` | Donde el IdP envía las solicitudes y respuestas de cierre de sesión, con el enlace HTTP-Redirect. Consulta [Cierre de sesión único](#cierre-de-sesión-único). |
+
+### Solicitudes firmadas
+
+El ajuste **Firmar las solicitudes** está activado por defecto. Con él, mymlflow firma cada solicitud de inicio de sesión (AuthnRequest) y cada mensaje de cierre de sesión que envía al IdP. La firma viaja en la cadena de consulta del enlace HTTP-Redirect (RSA-SHA256) y se hace con el certificado SP propio del espacio de trabajo, el mismo que publican los metadatos del SP. Los metadatos presentan ese certificado como clave de firma e indican `AuthnRequestsSigned="true"`, así que un IdP que los importe sabe qué esperar.
+
+Si tu IdP no acepta solicitudes firmadas, desactiva **Firmar las solicitudes**. Los metadatos indican entonces que las solicitudes no van firmadas.
+
+## Configurar el espacio de trabajo
+
+<Steps>
+
+### Importa los metadatos del IdP
+
+En los ajustes SAML, pega el XML de metadatos de tu IdP o indica su URL de metadatos. mymlflow lee el entity ID del IdP, la URL de inicio de sesión único y los certificados de firma, y rellena el formulario. Todavía no se guarda nada. Si el IdP ofrece un servicio de cierre de sesión único con el enlace HTTP-Redirect, también se rellena su URL de cierre de sesión. También puedes escribir los valores a mano. La URL de inicio de sesión del IdP y una URL de metadatos deben usar HTTPS y un host público.
+
+### Revisa los certificados
+
+El formulario lista cada certificado del IdP con su huella SHA-256, su sujeto y su fecha de caducidad. Compara la huella con la que muestra tu IdP. Una configuración tiene como máximo 4 certificados.
+
+### Asigna los atributos
+
+Escribe los nombres de los atributos que tu IdP envía para el **correo**, el **nombre visible** y los **grupos** de la persona, tal como los escribe tu IdP. Los grupos son opcionales y alimentan la [asignación de grupos](/docs/security/roles-and-permissions/#asignación-de-grupos).
+
+Si dejas un nombre vacío, mymlflow prueba los nombres que usan los IdP habituales, como `email`, `mail` o la URI del claim de dirección de correo para el correo, `displayName` o `name` para el nombre, y `groups` o `memberOf` para los grupos. Si no encuentra ningún atributo de correo y el NameID es una dirección de correo, usa el NameID.
+
+### Elige los dominios y el rol por defecto
+
+Lista los dominios de correo a los que sirve esta configuración, hasta 20. Cada uno debe ser un dominio verificado de la instalación; si no, al guardar falla con `sso_domain_unverified`. Elige el **rol por defecto** para las personas cuyos grupos no coinciden con ninguna asignación.
+
+### Actívala y pruébala
+
+Activa la configuración y guárdala. En una ventana privada del navegador, ve a la página de inicio de sesión de mymlflow y escribe una dirección de correo de uno de los dominios. mymlflow te envía al IdP; tras iniciar sesión allí, vuelves a mymlflow con la sesión iniciada.
+
+</Steps>
+
+### Cómo inician sesión las personas
+
+Las personas escriben su correo del trabajo en la página de inicio de sesión normal. Cuando el dominio pertenece a una configuración SAML, mymlflow las envía al IdP automáticamente. No necesitan un enlace especial.
+
+- **Las personas nuevas** obtienen una cuenta la primera vez que inician sesión (aprovisionamiento justo a tiempo) y se unen al espacio de trabajo con el rol que les da su grupo, o con el rol por defecto.
+- **Las cuentas existentes nunca se toman.** Si ya existe una cuenta con el mismo correo creada de otra forma (contraseña o Google), el inicio de sesión SAML para ella se rechaza con `sso_account_exists`. El inicio de sesión único nunca enlaza con una cuenta por coincidencia de correo.
+- **Los miembros eliminados siguen eliminados.** Si un administrador quitó a alguien del espacio de trabajo, iniciar sesión por el IdP no lo vuelve a añadir (`sso_member_removed`).
+- **Segundo factor.** mymlflow no pide su propio segundo factor tras un inicio de sesión SAML; de eso se encarga el IdP. Por defecto, ese inicio de sesión cuenta como dos pasos en un espacio de trabajo que los exija. Consulta [Autenticación en dos pasos](/docs/security/two-factor/).
+
+## Rotar certificados
+
+Una configuración puede tener varios certificados del IdP a la vez. Se acepta una respuesta firmada con cualquiera de ellos. Para rotar sin cortes:
+
+1. Añade el certificado nuevo junto al antiguo y guarda (hasta 4 a la vez). Si importas metadatos que incluyen los dos, se conservan ambos.
+2. Cambia el IdP al certificado nuevo.
+3. Cuando los inicios de sesión funcionen con él, quita el certificado antiguo y guarda.
+
+Vigila las fechas de caducidad de la lista. Cuando un certificado caduca en el IdP, los inicios de sesión fallan hasta que se configura el nuevo.
+
+## Dominios
+
+Un dominio de correo solo puede pertenecer a **una** configuración de inicio de sesión único en toda la instalación, sea SAML u OIDC. Reclamar un dominio que ya usa otra configuración se rechaza con `409 sso_domain_taken`. Así la página de inicio de sesión no es ambigua: una dirección de correo siempre lleva a un único IdP.
+
+Una persona cuyo dominio de correo no está en la lista de la configuración se rechaza con `sso_domain_not_allowed`, aunque el IdP la haya aceptado.
+
+## SSO obligatorio
+
+Con **SSO obligatorio** activado, los miembros del espacio de trabajo ya no pueden iniciar sesión con contraseña; deben usar el IdP. Los propietarios son la excepción: conservan el inicio de sesión con contraseña como cuenta de emergencia, para que un IdP averiado o un certificado caducado no deje fuera a todo el mundo. Para hacer obligatorio el SSO, la configuración debe estar activada y el espacio de trabajo debe tener al menos un propietario.
+
+Protege las cuentas de propietario con la [autenticación en dos pasos](/docs/security/two-factor/) y mantén su número bajo.
+
+## Cierre de sesión único
+
+Con el cierre de sesión único (SLO), cerrar sesión en un lado también termina la sesión en el otro. Es opcional: en los ajustes SAML, escribe la **URL de cierre de sesión del proveedor de identidad**. Debe usar HTTPS (si no, el guardado falla con `422 saml_slo_url_invalid`), y se rellena a partir de los metadatos importados cuando el IdP ofrece un servicio de cierre de sesión único con HTTP-Redirect. Da al IdP la **URL de cierre de sesión único** de la tabla de arriba. Deja el campo vacío para cerrar sesión solo en mymlflow.
+
+### Cuando alguien cierra sesión en mymlflow
+
+Cuando una persona que entró por SAML cierra sesión, mymlflow termina primero su propia sesión. Después envía el navegador al IdP con una LogoutRequest firmada que identifica a la persona (NameID) y la sesión del IdP (SessionIndex) del inicio de sesión. El IdP termina su sesión y devuelve el navegador a mymlflow, y la persona llega a la página de inicio de sesión con un mensaje que confirma que cerró sesión en los dos lados.
+
+### Cuando el IdP inicia el cierre
+
+Cuando la persona cierra sesión en el IdP, por ejemplo desde otra aplicación, el IdP envía una LogoutRequest firmada a la URL de cierre de sesión único de mymlflow. mymlflow termina las sesiones que nombra la solicitud: las que tienen ese SessionIndex, o todas las sesiones SAML de esa persona cuando la solicitud no trae índice. Después contesta al IdP con una LogoutResponse.
+
+### Límites
+
+- Solo se admite el enlace **HTTP-Redirect**, en los dos sentidos.
+- No se admiten **NameID cifrados** en las solicitudes de cierre de sesión.
+- Al terminar una sesión, su renovación se corta al instante. Un token de acceso ya emitido sigue siendo válido hasta que caduca, lo que tarda unos minutos.
+
+### Qué verifica mymlflow en los mensajes de cierre de sesión
+
+- **Firma.** La firma de la consulta debe venir de uno de los certificados configurados del IdP. Un mensaje de cierre de sesión sin firmar se rechaza.
+- **Emisor.** Debe ser el entity ID configurado del IdP.
+- **Destino.** Si aparece, debe ser la URL de cierre de sesión único de este espacio de trabajo.
+- **Tiempo.** IssueInstant debe estar a menos de 10 minutos de ahora, más la diferencia de reloj permitida (`PYCARET_SAML_CLOCK_SKEW_SECONDS`).
+- **Repetición.** Cada id de LogoutRequest se acepta una sola vez.
+- **Respuestas.** Una LogoutResponse debe contestar a una solicitud de cierre que envió el propio mymlflow; lo demuestra el RelayState que firmó mymlflow.
+
+## Inicio de sesión iniciado por el IdP
+
+Algunos portales permiten empezar desde un icono en el IdP, sin pasar antes por mymlflow. Esta opción está **desactivada por defecto**.
+
+Cuando mymlflow inicia la sesión, recuerda la solicitud y solo acepta una respuesta que conteste a esa solicitud en el mismo navegador. Una respuesta que llega sin solicitud no tiene ese vínculo, así que es más difícil detectar una respuesta robada o inyectada. Mientras está desactivada, esa respuesta se rechaza con `saml_idp_initiated_not_allowed`. Activa **Permitir el inicio de sesión iniciado por el IdP** solo si tus usuarios necesitan los iconos del portal. Una alternativa más segura: haz que el icono apunte a la **URL de inicio de sesión** de arriba, que inicia una solicitud normal desde mymlflow.
+
+## Qué verifica mymlflow
+
+Cada respuesta SAML pasa estas comprobaciones antes de iniciar la sesión de nadie:
+
+- **Firma.** La respuesta entera o la aserción debe llevar una firma XML válida de uno de los certificados configurados del IdP. Una respuesta sin firmar se rechaza. La clave que venga dentro del documento se ignora; solo cuentan tus certificados configurados. Algoritmos aceptados: RSA con SHA-256, SHA-384 o SHA-512, y ECDSA con los mismos hashes. SHA-1 se rechaza.
+- **Canonicalización.** Solo se acepta la canonicalización XML exclusiva, el método que usan los IdP habituales.
+- **Estructura.** mymlflow lee exactamente la aserción que cubre la firma, y rechaza documentos con ID duplicados, DTD o declaraciones de entidades. Esto bloquea los ataques de envoltura de firma y de entidades XML. Una respuesta de más de 256 KB se rechaza.
+- **Emisor y estado.** El emisor debe ser el entity ID configurado del IdP, y el estado debe ser de éxito.
+- **Audiencia.** La aserción debe estar destinada al entity ID del SP de este espacio de trabajo.
+- **Destinatario y destino.** La respuesta debe ir dirigida a la URL de ACS de este espacio de trabajo.
+- **InResponseTo.** Para una sesión iniciada en mymlflow, la respuesta debe contestar a esa solicitud exacta, en el mismo navegador.
+- **Ventana de tiempo.** La aserción debe estar dentro de su periodo de validez. Se tolera una pequeña diferencia de reloj entre servidores: `PYCARET_SAML_CLOCK_SKEW_SECONDS`, 120 segundos por defecto, con un rango permitido de 0 a 900.
+- **Repetición.** Cada aserción se puede usar una vez. Su ID se guarda en la base de datos, así que un segundo uso se rechaza en todas las réplicas del servidor.
+
+**Las aserciones cifradas** están soportadas. mymlflow publica su certificado de cifrado en los metadatos del SP. Se admite el transporte de clave RSA-OAEP con AES-CBC o AES-GCM. El transporte de clave RSA PKCS#1 v1.5 se rechaza.
+
+## Configurar un proveedor de identidad típico
+
+Los nombres de los menús cambian de un producto a otro, pero el trabajo es el mismo para un proveedor de identidad como Okta, Microsoft Entra ID o Google Workspace:
+
+1. En la consola de administración del IdP, crea una nueva **aplicación SAML 2.0** (a veces llamada aplicación personalizada o que no está en la galería).
+2. Importa la **URL de metadatos del SP** de mymlflow, o copia la **URL de ACS** y el **entity ID del SP** en los campos correspondientes (a menudo "URL de inicio de sesión único" o "URL de respuesta", y "Audiencia" o "Identificador").
+3. Elige la dirección de correo como **NameID** y envía los atributos de correo, nombre visible y, si quieres asignación de grupos, grupos. Anota los nombres exactos de los atributos y escríbelos en mymlflow.
+4. Asegúrate de que el IdP firma la aserción o la respuesta con SHA-256 o algo más fuerte.
+5. Si quieres, escribe la **URL de cierre de sesión único** de mymlflow como dirección de cierre de sesión o SLO del IdP, con el enlace HTTP-Redirect.
+6. Asigna las personas o los grupos que pueden usar la aplicación.
+7. Descarga el XML de **metadatos del IdP**, o copia su URL de metadatos, e impórtalo en mymlflow.
+8. Si quieres, crea un icono en el portal que abra la **URL de inicio de sesión** de mymlflow.
+
+## Resolución de problemas
+
+Cuando un inicio de sesión falla, mymlflow devuelve a la persona a la página de inicio de sesión con un código en la dirección (`/login?sso_error=<código>`). El registro de auditoría tiene el mismo código.
+
+| Código | Causa habitual | Qué hacer |
+|---|---|---|
+| `saml_not_configured` | El espacio de trabajo no tiene configuración SAML, o está desactivada. | Activa la configuración. |
+| `saml_flow_invalid` | Faltaba la cookie del inicio de sesión o había caducado: la instalación usa HTTP sin cifrar, las cookies están bloqueadas o el inicio de sesión tardó demasiado. | Sirve mymlflow por HTTPS y vuelve a empezar desde mymlflow. |
+| `saml_idp_initiated_not_allowed` | El inicio de sesión empezó desde un icono del IdP con el inicio iniciado por el IdP desactivado. | Haz que el icono apunte a la URL de inicio de sesión de mymlflow, o permite el inicio iniciado por el IdP. |
+| `saml_response_invalid` | La respuesta está mal formada o falta un elemento obligatorio, como el NameID. | Revisa los ajustes de la aplicación en el IdP. |
+| `saml_xml_invalid` | La respuesta no es XML bien formado. | Revisa el IdP; contacta con su soporte si continúa. |
+| `saml_xml_forbidden` | La respuesta contiene una DTD, declaraciones de entidades o instrucciones de procesamiento. | Nunca se aceptan. Comprueba que la respuesta viene de verdad de tu IdP. |
+| `saml_too_large` | La respuesta ocupa más de 256 KB, a menudo por tener muchísimos grupos. | Envía menos grupos, por ejemplo solo los que están asignados. |
+| `saml_signature_missing` | Ni la respuesta ni la aserción están firmadas. | Haz que el IdP firme la respuesta o la aserción. |
+| `saml_signature_invalid` | La firma no coincide con ningún certificado configurado, o cubre otra parte del documento. | Vuelve a importar los metadatos del IdP, o añade el certificado actual del IdP. |
+| `saml_signature_unsupported` | La firma usa SHA-1 o una canonicalización distinta de la canonicalización XML exclusiva. | Cambia el IdP a RSA o ECDSA con SHA-256 o algo más fuerte. |
+| `saml_decrypt_failed` | No se pudo descifrar una aserción cifrada. | Da al IdP el certificado actual del SP que aparece en los metadatos, y usa RSA-OAEP con AES. |
+| `saml_issuer_mismatch` | El emisor no es el entity ID configurado del IdP. | Vuelve a copiar el entity ID del IdP, o vuelve a importar los metadatos. |
+| `saml_audience_mismatch` | La audiencia no es el entity ID del SP de este espacio de trabajo. | Vuelve a copiar el entity ID del SP en el IdP. |
+| `saml_recipient_mismatch` | El destinatario de la aserción no es la URL de ACS de este espacio de trabajo. | Vuelve a copiar la URL de ACS en el IdP. |
+| `saml_destination_mismatch` | La respuesta va dirigida a otra URL de ACS. | Vuelve a copiar la URL de ACS en el IdP. |
+| `saml_assertion_expired` | La aserción está fuera de su ventana de tiempo. | Revisa los relojes del IdP y del servidor de mymlflow (usa NTP). |
+| `saml_replay` | La misma aserción se envió dos veces, a menudo por el botón de volver atrás. | Vuelve a iniciar sesión. |
+| `saml_in_response_to_mismatch` | La respuesta no contesta a la solicitud de este navegador, por ejemplo porque el inicio de sesión empezó en otra pestaña. | Vuelve a iniciar sesión desde mymlflow. |
+| `saml_status_not_success` | El IdP rechazó el inicio de sesión, por ejemplo porque la persona no está asignada a la aplicación. | Asigna a la persona en el IdP. |
+| `sso_email_missing` | No se encontró ningún correo en los atributos ni en el NameID. | Revisa el nombre del atributo de correo. |
+| `sso_domain_not_allowed` | El dominio del correo no está en la lista de dominios de la configuración. | Añade el dominio, o usa el espacio de trabajo correcto. |
+| `sso_account_exists` | Ya existe una cuenta con este correo que usa contraseña o Google. | Pide a la persona que siga entrando como antes, o a un administrador que resuelva la cuenta duplicada. |
+| `sso_member_removed` | Un administrador quitó a esta persona del espacio de trabajo. | Invítala de nuevo si no era lo que se pretendía. |
+| `sso_account_inactive` | La cuenta de mymlflow está desactivada. | Un administrador de la plataforma puede reactivarla. |
+| `saml_logout_invalid` | Un mensaje de cierre de sesión del IdP no pasó alguna comprobación. Si el cierre empezó en mymlflow, la sesión de mymlflow se termina de todos modos. | Vuelve a importar los metadatos del IdP y revisa la URL de cierre de sesión único y los relojes. Cierra el navegador para terminar la sesión del IdP. |
+| `saml_logout_failed` | El IdP indicó que no pudo terminar su propia sesión. | La sesión de mymlflow está terminada. Cierra el navegador y revisa los ajustes de cierre de sesión en el IdP. |
+
+## Referencia de la API
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/saml/service-provider` | Los valores del SP antes de guardar nada: `sp_entity_id`, `acs_url`, `metadata_url`, `login_url` y `slo_url`. Responde `409 sso_not_available` sin dirección pública. |
+| `GET /api/v1/workspaces/{workspace_id}/saml` | Lee la configuración, con los valores del SP, el campo de solo lectura `slo_url` y los datos de los certificados. |
+| `PUT /api/v1/workspaces/{workspace_id}/saml` | La guarda. Omite `idp_certs` para conservar los certificados actuales. `idp_slo_url` es la URL de cierre de sesión del IdP (https, opcional) y `sign_requests` activa o desactiva la firma de solicitudes (por defecto `true`). |
+| `DELETE /api/v1/workspaces/{workspace_id}/saml` | La elimina. |
+| `POST /api/v1/workspaces/{workspace_id}/saml/metadata` | Lee metadatos del IdP desde `xml` o `url` sin guardarlos. |
+| `GET /api/v1/auth/saml/{workspace_id}/metadata` | XML de metadatos del SP (público). |
+| `GET /api/v1/auth/saml/{workspace_id}/login` | Inicia una sesión (público). |
+| `POST /api/v1/auth/saml/{workspace_id}/acs` | Recibe la respuesta del IdP (público). |
+| `GET /api/v1/auth/saml/{workspace_id}/slo` | Recibe las solicitudes y respuestas de cierre de sesión del IdP (público, HTTP-Redirect). |
+| `POST /api/v1/auth/logout/sso` | Cierra sesión con `{refresh_token}`. Termina la sesión y devuelve `{redirect_url}`, la dirección firmada del IdP a la que enviar el navegador, o `null` cuando no hay nada que hacer en el IdP. |
+
+Las rutas de configuración, incluida `service-provider`, requieren un propietario o administrador del espacio de trabajo.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Aprovisionamiento con SCIM" href="/docs/security/scim/">Crea y quita miembros desde tu proveedor de identidad.</Card>
+<Card title="Permisos, roles personalizados y asignación de grupos" href="/docs/security/roles-and-permissions/">Convierte los grupos del IdP en roles del espacio de trabajo.</Card>
+<Card title="Autenticación en dos pasos" href="/docs/security/two-factor/">Protege las cuentas de propietario y las que usan contraseña.</Card>
+</CardGrid>

@@ -1,0 +1,48 @@
+---
+title: "Let AutoML and Autopilot search, and read the leaderboard"
+description: "Choose a search mode, set budgets, start a run and read the leaderboard and the search log."
+kind: app
+minutes: 10
+app:
+  section: pipelines
+  demo: false
+theory: ["tuning/search-strategies", "evaluation/cross-validation"]
+docs: ["guides/runs/automl-modes", "modeling/algorithms"]
+checkpoint: "You should see the Algorithm search card with a mode and budgets, and a leaderboard of the models the mode chose, with the models retrained on all rows ranked together."
+---
+
+In this step you will let the platform search algorithms for you and read what it did. It matters because the best algorithm is rarely known in advance, and a search with a budget is cheaper than guessing.
+
+## The idea
+
+An **AutoML mode** is a policy for how deep the search goes. **Quick** trains a short list of fast, strong algorithms with 3 folds. **Autopilot** tries the usual algorithms on part of the rows, then retrains the best few on all rows with a small search. **Comprehensive** tries every algorithm on all rows and tunes the best more. **Manual** trains exactly what you pick. Budgets (most models, most minutes, stop early) cap the spend. Sampling in Autopilot's first stage is a trade: much faster, with a small risk of ranking differently than the full data would, which is why the second stage uses all the rows.
+
+<Screenshot src="/courses/data-scientist/automl-and-autopilot-en.webp" alt="Choose algorithms step with search modes" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Pipeline Studio**, choose or create a pipeline and go to the **Models** step. Find the **Algorithm search** card and choose **Quick**, **Autopilot**, **Comprehensive** or **Manual**.
+2. Set **Most models**, **Most minutes** and **Stop early after** (models in a row without improvement). If your account allows less, the card says the run will use the limit.
+3. For a yes/no model with a rare outcome, open **Rare class** and choose a method. Review the pipeline and start the run.
+4. On the run page open the **Leaderboard**. Only models retrained on all rows are compared fairly; read the search log to see what each stage tried.
+5. Use the improve actions on a promising candidate, or an **optimization study** (next lesson) to search its settings.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using Comprehensive as a first look. Start with Quick, then spend time where it paid off.
+- Not setting any budget. A budget is a decision about cost made before the run, not after.
+- Reading the first-stage ranking as final.
+
+## If you come from…
+
+- **scikit-learn.** This is cross-validated model selection that you would otherwise write by hand with a list of estimators and a search class. The modes decide the list and the budgets, and each result is a normal scikit-learn pipeline.
+- **SageMaker / Vertex AI.** Managed AutoML products also take a time or model budget and return a ranked list. Here the modes, the sampling stage and the refit on all rows are visible on the page, and the winner is a model you can register like any other.
+- **MLflow.** Each trial is a run you can compare and register, so the search leaves the same trail as hand-written experiments.

@@ -1,0 +1,45 @@
+---
+title: "Trace each prediction to its model version and check model files before loading"
+description: "Send a trace id with each prediction, find the model version that answered, verify an input with its hash, and read what a failed artifact check means."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["monitoring/prediction-tracing", "security/artifact-integrity"]
+checkpoint: "You should see a prediction response with a trace id, a prediction log row that names the model version and an input hash, and a saved model with a signature file next to it."
+---
+
+In this step you will be able to say, months later, which model produced an answer, and you will know that a model file was not changed after it was saved. It matters because a question about a past decision needs the exact model, and a changed model file can run code the moment it is loaded.
+
+## The idea
+
+Each call to a deployment's predict endpoint writes a log row with three things: the **trace id** (taken from the W3C `traceparent` header, or the request id when the header is missing or invalid), the **model version** that answered, and an **input hash**, a SHA-256 of the input rows. The input itself is not stored. The hash is a fingerprint: the same rows give the same hash, whatever the order of the keys inside each row. To check a set of rows, hash their canonical JSON (sorted keys, no spaces) and compare.
+
+Model files saved in pickle, joblib or Keras form get a signature file next to them, named after the model file with `.sig` added. It holds a SHA-256 of the model bytes and an HMAC made with a key derived from the server secret. Before the server loads a model, it recomputes both values. If either differs, nothing is loaded and the prediction fails with the code `artifact_integrity_failed` and status 409. Models trained by compute agents are never loaded by the server at all.
+
+## Step by step
+
+<Steps>
+
+1. Send a prediction with a `traceparent` header of the form `00-<32 hex>-<16 hex>-<2 hex>`. Keep the `trace_id` from the response.
+2. Find the prediction log row for that trace id. It names the model version that answered and the input hash.
+3. To confirm which rows were sent, hash their canonical JSON with SHA-256 and compare with the stored hash.
+4. Open the model's details to see that its file has a signature. If a model predates signatures, retrain it or have the operator require signatures.
+5. When the check fails, do not load the file. Compare the file with the one you registered, and re-import it if it was changed.
+6. Rotating the server secret invalidates the signatures, so re-sign or re-save the models after a rotation.
+
+</Steps>
+
+## Common mistakes
+
+- Expecting the log to hold the input. Only the hash is kept, so keep the rows yourself if you must replay them.
+- Using an all-zero trace id. It is refused as invalid.
+- Treating a failed check as a bug to bypass. It means the file on disk is not the file that was signed.
+
+## If you come from…
+
+- **OpenTelemetry tracing.** The trace id follows the same W3C header, so your existing traces can be joined to a prediction.
+- **Model registries with checksums.** A checksum proves the file did not change. The signature here adds a key, so someone without the server secret cannot produce a matching file.
+- **Pickle loading in general.** Loading an untrusted pickle runs its code. A signature check before loading is the guard that most setups lack.

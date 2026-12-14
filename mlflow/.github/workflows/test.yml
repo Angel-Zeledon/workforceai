@@ -1,0 +1,339 @@
+name: CI
+
+# 4.0 CI. Runs on main and any PRs targeting it.
+# - lint: ruff check + format check
+# - test: pytest on ubuntu + windows × python 3.11 / 3.12 / 3.13
+# - connectors-integration: Postgres + MySQL drivers against real servers
+# - migrations: alembic head -> base -> head against real PostgreSQL 16
+# - notebooks: re-execute all canonical notebooks (nightly + on-demand)
+#
+# The workflow uses `uv` for environment management to match local dev.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Re-execute the canonical notebook suite nightly at 05:00 UTC so any
+    # upstream dep regression (sklearn / NumPy / pandas / sktime) shows up
+    # without waiting for a PR.
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --------------------------------------------------------------- lint
+
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint (ruff)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      # Repo-wide, not just packages/engine + services/api: scripts/,
+      # apps/site/scripts/, packages/sdk-python/ and notebooks/ are now
+      # clean too, and narrowing the paths is how they drifted red.
+      - name: ruff check
+        run: uv run --with ruff ruff check .
+      - name: ruff format --check
+        run: uv run --with ruff ruff format --check .
+
+  # --------------------------------------------------------------- test
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    name: ${{ matrix.os }} · Python ${{ matrix.python-version }}
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: uv sync (all workspace packages + all extras except the heavy ML ones)
+        # The deep-learning extras (torch, TensorFlow; ~1.5 GB) and `text`
+        # (sentence-transformers + torch; ~1 GB, real-model tests download from
+        # the Hugging Face Hub) are left out of every --all-extras sync. Their
+        # real-model tests are opt-in via PYCARET_RUN_DEEP_TESTS=1 /
+        # PYCARET_RUN_TEXT_MODEL_TESTS=1 and skip without the frameworks.
+        run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
+
+      - name: Environment summary
+        run: |
+          uv run python -c "import sys; print('Python', sys.version)"
+          uv run python -c "import sklearn, numpy, pandas, pycaret; print(f'pycaret {pycaret.__version__}  sklearn {sklearn.__version__}  numpy {numpy.__version__}  pandas {pandas.__version__}')"
+          uv run --package pycaret-server python -c "from pycaret_server import __version__; print(f'pycaret-server {__version__}')"
+
+      - name: pytest engine
+        run: uv run pytest packages/engine/tests/ -q --durations=10
+
+      - name: Hyperparameter help catalogue in sync with the engine (en + es)
+        # Regenerates apps/web/src/i18n/locales/en/hyperparams.json from
+        # describe_model / list_steps in memory and fails when it, the es file
+        # or the translation memory differ from the committed ones, i.e. when an
+        # engine parameter or sentence has no Spanish entry yet. Fix locally with
+        # `uv run python apps/web/scripts/gen_hyperparams_i18n.py` and translate
+        # the new "" entries in apps/web/scripts/hyperparams.es-memory.json.
+        # The text comes from library docstrings, so it needs this job's
+        # lockfile-pinned extras; it runs on one cell (LF checkout, the
+        # generator writes LF). xgboost / lightgbm / catboost are in no extra:
+        # the generator keeps their committed entries.
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: uv run python apps/web/scripts/gen_hyperparams_i18n.py --check
+
+      - name: pytest server
+        run: uv run --package pycaret-server pytest services/api/tests/ -q --durations=10
+
+  # --------------------------------------------------------------- connectors
+
+  connectors-integration:
+    # The datasource drivers for Postgres and MySQL are only trustworthy if they
+    # have talked to a real server. Locally these tests skip when the services
+    # are unreachable; here they must run, so the job fails if any are skipped.
+    runs-on: ubuntu-latest
+    name: Connector integration (Postgres 16 + MySQL 8.4)
+
+    defaults:
+      run:
+        shell: bash
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pycaret
+          POSTGRES_PASSWORD: pycaret
+          POSTGRES_DB: pycaret_it
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pycaret -d pycaret_it"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: pycaret
+          MYSQL_DATABASE: pycaret_it
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppycaret"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      PYCARET_IT_PG_HOST: 127.0.0.1
+      PYCARET_IT_PG_PORT: "5432"
+      PYCARET_IT_MYSQL_HOST: 127.0.0.1
+      PYCARET_IT_MYSQL_PORT: "3306"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
+      - name: pytest -m integration
+        run: |
+          # A skip here means a service was unreachable: treat as failure.
+          uv run --package pycaret-server pytest services/api/tests/test_datasource_integration.py             -m integration -q -rs 2>&1 | tee /tmp/it.log
+          ! grep -q "SKIPPED" /tmp/it.log
+
+  # --------------------------------------------------------------- migrations
+
+  migrations:
+    # The `test` job runs the whole suite against SQLite, which accepts SQL
+    # that PostgreSQL rejects — server-default booleans spelled `0`/`1`,
+    # `ALTER COLUMN` shapes SQLite silently emulates via batch mode. Two such
+    # defects shipped and stayed green across 323 tests; they were only found
+    # by pointing the chain at a real server. This job is that server.
+    #
+    # The round-trip is the point. `upgrade head` alone exercises no
+    # `downgrade()` body, and one of the four boolean defects lived in a
+    # downgrade — so we go head -> base -> head and assert at each end.
+    runs-on: ubuntu-latest
+    name: Alembic round-trip (PostgreSQL 16)
+
+    defaults:
+      run:
+        shell: bash
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pycaret
+          POSTGRES_PASSWORD: pycaret
+          POSTGRES_DB: pycaret
+        ports:
+          - 5432:5432
+        # Steps start only once the server answers, otherwise the first
+        # alembic call races the container's own initdb.
+        options: >-
+          --health-cmd "pg_isready -U pycaret -d pycaret"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PYCARET_DATABASE_URL: postgresql+psycopg://pycaret:pycaret@localhost:5432/pycaret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: uv sync (all workspace packages + all extras)
+        # `psycopg` lives in the `postgres` extra, so --all-extras is not
+        # optional here. The deep-learning and `text` extras are not needed.
+        run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
+
+      - name: alembic upgrade head (first pass)
+        run: uv run --package pycaret-server pycaret-server migrate
+
+      - name: alembic downgrade base
+        # The CLI only exposes `upgrade`; alembic's own entry point is the
+        # supported way down. `script_location` in alembic.ini is relative,
+        # so this has to run from the service dir.
+        working-directory: services/api
+        run: uv run --package pycaret-server alembic downgrade base
+
+      - name: assert downgrade really emptied the schema
+        # If a `downgrade()` body silently no-ops, the tables survive and the
+        # second upgrade would then fail on already-existing objects — but
+        # asserting here names the failure instead of leaving it to a
+        # confusing CREATE TABLE error two steps later.
+        run: |
+          uv run --package pycaret-server python - <<'PY'
+          import os
+
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["PYCARET_DATABASE_URL"], future=True)
+          with engine.connect() as conn:
+              names = sorted(
+                  conn.scalars(
+                      text(
+                          "select table_name from information_schema.tables "
+                          "where table_schema = 'public'"
+                      )
+                  )
+              )
+          print(f"after downgrade base, public holds: {names}")
+          assert names == ["alembic_version"], f"downgrade left tables behind: {names}"
+          PY
+
+      - name: alembic upgrade head (second pass)
+        run: uv run --package pycaret-server pycaret-server migrate
+
+      - name: assert the schema actually arrived
+        # Table count is a floor, not an equality. The failure this job
+        # exists to catch is "the chain did not build a schema"; an exact
+        # count would additionally turn every legitimate new table into a
+        # red build on an unrelated PR. The count is printed either way, so
+        # drift stays visible in the log.
+        run: |
+          uv run --package pycaret-server python - <<'PY'
+          import os
+
+          from sqlalchemy import create_engine, text
+
+          MIN_TABLES = 40  # 41 in public at the time this job was added
+
+          engine = create_engine(os.environ["PYCARET_DATABASE_URL"], future=True)
+          with engine.connect() as conn:
+              tables = conn.scalar(
+                  text(
+                      "select count(*) from information_schema.tables "
+                      "where table_schema = 'public'"
+                  )
+              )
+              stamps = conn.scalar(text("select count(*) from alembic_version"))
+              head = conn.scalar(text("select version_num from alembic_version"))
+          print(f"public tables={tables}  alembic_version rows={stamps}  head={head}")
+          assert stamps == 1, f"alembic_version should hold exactly one row, found {stamps}"
+          assert head, "alembic_version row carries no revision"
+          assert tables >= MIN_TABLES, f"expected >= {MIN_TABLES} tables in public, found {tables}"
+          PY
+
+  # --------------------------------------------------------------- ui
+
+  ui:
+    # Fast, independent job — doesn't need the Python matrix.
+    runs-on: ubuntu-latest
+    name: Web (typecheck + lint + test + build)
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: npm install
+        run: npm ci --include=dev 2>/dev/null || npm install
+      - name: typecheck
+        run: npm run typecheck
+      - name: lint
+        run: npm run lint
+      - name: test
+        run: npm test
+      - name: build
+        run: npm run build
+
+  # --------------------------------------------------------------- notebooks
+
+  notebooks:
+    # Nightly + manual only. PRs don't re-execute notebooks (slow, brittle).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    name: Re-execute canonical notebooks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: uv sync --all-extras (except deep / text)
+        run: uv sync --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
+      - name: Install nbclient + ipykernel
+        run: uv pip install nbclient ipykernel
+      - name: Execute notebooks
+        run: uv run python scripts/build_notebooks.py --run
+
+  # --------------------------------------------------------------- ci-status
+
+  ci-status:
+    # Aggregate job so branch protection can require a single `ci-status` check.
+    runs-on: ubuntu-latest
+    needs: [lint, test, migrations, ui]
+    if: always()
+    steps:
+      - name: Report status
+        run: |
+          if [[ "${{ needs.lint.result }}" != "success" || "${{ needs.test.result }}" != "success" || "${{ needs.migrations.result }}" != "success" || "${{ needs.ui.result }}" != "success" ]]; then
+            echo "lint=${{ needs.lint.result }}  test=${{ needs.test.result }}  migrations=${{ needs.migrations.result }}  ui=${{ needs.ui.result }}"
+            exit 1
+          fi
+          echo "All required jobs succeeded."

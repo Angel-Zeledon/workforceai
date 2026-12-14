@@ -1,0 +1,67 @@
+---
+title: "Publish an AI agent"
+description: "Serve a fixed agent version under a stable alias: an OpenAI-compatible endpoint, a hosted chat page with an embeddable widget, and an MCP tool, behind a regression gate."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Publishing gives an agent version a stable name, the **alias**, so other people and programs can use it without knowing which version is current. An alias always points at one version, and versions never change, so a published agent only behaves differently when someone moves the alias on purpose.
+
+One publication can be used in three ways at once. Each one runs the pinned version through the same steps, checks and approvals as a run started by hand.
+
+## OpenAI-compatible endpoint
+
+Any client that speaks the OpenAI chat format can call a published agent. Point it at `https://<your server>/llm/v1/agents/<alias>` and use the model name `agent:<alias>`:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="https://mlflow.example.com/llm/v1/agents/support",
+                api_key="pck_...")  # a key with the "agent" (or "llm") scope
+reply = client.chat.completions.create(
+    model="agent:support",
+    messages=[{"role": "user", "content": "Which runs failed today?"}],
+    user="ticket-1234",  # optional: the conversation thread
+)
+print(reply.choices[0].message.content)
+```
+
+- The last user message is the task. Earlier messages travel with it, or name a thread with `user` (or the `X-Thread-Id` header) and the agent keeps the conversation itself.
+- The call waits for the answer for up to a minute. When the agent needs a person to approve an action, or is still working, the answer says so and `mymlflow.run_id` names the run to follow.
+- `stream: true` returns the answer as one server-sent event.
+- On the main gateway you can also send `model="agent:<alias>"` to `/llm/v1/chat/completions` with an `llm` key.
+- Members of the workspace, the Python SDK (`client.agents.ask`) and the MCP server use `POST /workspaces/{ws}/agent-chat/{alias}`.
+
+API keys get a new scope, **agent**, that only allows talking to published agents.
+
+## Hosted chat page and widget
+
+Turn on **Chat page** to get an embed token. The page lives at `/a/<token>` and works inside an iframe on your own site:
+
+```html
+<iframe src="https://mlflow.example.com/a/age_..." style="width:380px;height:560px;border:0"></iframe>
+```
+
+- Visitors do not sign in. Their messages run as the person who published the agent.
+- Every tool that is not read-only **waits for an approver**, whatever the version allows. An anonymous visitor never changes anything alone.
+- List the sites that may embed the page in **Allowed origins**. Requests from other sites are refused.
+- A daily message cap and a per-address rate limit apply. Creating a new token stops the old one at once.
+
+## MCP tool
+
+Turn on **MCP** and the agent appears in the platform's MCP server: `list_published_agents` lists it and `ask_agent` sends it a message.
+
+## Regression gate
+
+A publication can name an **evaluation task set** as its gate. Moving the alias to another version then needs:
+
+1. a finished evaluation of that version on the task set,
+2. a score at or above the threshold (the set's, or the publication's own minimum), and
+3. no lower score than the version it replaces.
+
+If one of these fails the move is refused with `agent_gate_failed`, and the publication keeps the reason so you can see what to fix. See [Agent triggers, memory and evaluation](/docs/api/agent-operations/) for task sets.
+
+## Limits
+
+On the hosted evaluation account a workspace may publish up to 3 aliases (`max_agent_publications`). Published-agent calls count toward the daily agent runs.

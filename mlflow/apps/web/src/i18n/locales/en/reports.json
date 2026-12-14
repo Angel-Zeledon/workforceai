@@ -1,0 +1,192 @@
+{
+  "states": {
+    "loading": "Loading..."
+  },
+  "actions": {
+    "cancel": "Cancel"
+  },
+  "compare": {
+    "title": "Compare runs",
+    "pick": "Pick two or more runs from code in the runs list to compare them.",
+    "allRuns": "All runs",
+    "tooMany": "Only the first {{max}} runs are compared.",
+    "tabsAria": "Comparison views",
+    "tabs": {
+      "params": "Params",
+      "metrics": "Metrics",
+      "parallel": "Parallel coordinates",
+      "scatter": "Scatter",
+      "confusion": "Confusion matrices",
+      "system": "System"
+    },
+    "params": "Params",
+    "onlyDifferences": "Only differences",
+    "param": "Param",
+    "metric": "Metric",
+    "noParams": "No params logged.",
+    "sameParams": "All params are the same.",
+    "noMetrics": "No metrics logged yet.",
+    "best": "(best)",
+    "finalMetrics": "Final metrics"
+  },
+  "chart": {
+    "viewTable": "View as table",
+    "hideTable": "Hide table",
+    "run": "Run",
+    "xAxis": "X axis",
+    "xStep": "Step",
+    "xTime": "Time since start",
+    "smoothing": "Smoothing",
+    "logY": "Log scale"
+  },
+  "parallel": {
+    "needAxes": "Pick at least two params or metrics to draw the lines.",
+    "aria": "{{title}}: {{runs}} runs across {{axes}} axes",
+    "title": "Parallel coordinates",
+    "axes": "Axes"
+  },
+  "scatter": {
+    "empty": "No run has a value for both axes.",
+    "aria": "Scatter of {{y}} against {{x}}, {{n}} runs",
+    "pick": "Pick what to put on each axis.",
+    "title": "Scatter",
+    "none": "There are no params or metrics to plot.",
+    "x": "X axis",
+    "y": "Y axis"
+  },
+  "table": {
+    "noColumns": "Pick the params and metrics to show."
+  },
+  "confusion": {
+    "none": "None of these runs logged a confusion matrix.",
+    "pick": "Matrix",
+    "failed": "This matrix could not be loaded."
+  },
+  "blocks": {
+    "pickMetric": "Pick a metric to chart.",
+    "emptyText": "Empty text block.",
+    "noRuns": "Choose the runs this block shows.",
+    "block": "Block",
+    "types": {
+      "markdown": "Text",
+      "chart": "Metric chart",
+      "table": "Table",
+      "params_diff": "Params that differ",
+      "scatter": "Scatter",
+      "parallel": "Parallel coordinates"
+    },
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove block",
+    "text": "Text (supports simple formatting)",
+    "chooseRuns": "Choose runs",
+    "runCount_one": "{{count}} run",
+    "runCount_other": "{{count}} runs",
+    "metric": "Metric",
+    "columns": "Columns"
+  },
+  "picker": {
+    "title": "Choose runs",
+    "description": "Pick up to {{max}} runs of a project.",
+    "chosen_one": "{{count}} run chosen",
+    "chosen_other": "{{count}} runs chosen",
+    "use": "Use these runs",
+    "project": "Project",
+    "search": "Search by run name",
+    "failed": "Runs could not be loaded.",
+    "none": "No runs found."
+  },
+  "editor": {
+    "saved": "Saved as version {{version}}.",
+    "version": "Version {{version}}",
+    "readOnly": "Read only",
+    "unsaved": "Unsaved changes",
+    "save": "Save",
+    "saveFirst": "Save your changes first: the file is made from the saved version.",
+    "export_html": "Export HTML",
+    "export_pdf": "Export PDF",
+    "title": "Title",
+    "empty": "This report has no blocks yet. Add text, charts or tables below.",
+    "emptyReadOnly": "This report has no blocks yet.",
+    "addBlock": "Add a block",
+    "saveTitle": "Save a new version",
+    "saveVersion": "Save version",
+    "note": "Note (optional)",
+    "noteHint": "Older versions stay available and can be restored."
+  },
+  "versions": {
+    "restoredNote": "Restored from version {{version}}",
+    "open": "Versions",
+    "viewing": "You are viewing version {{version}} from {{date}}. It is read only.",
+    "restore": "Restore this version",
+    "backToCurrent": "Back to current",
+    "title": "Versions",
+    "description": "Every save is kept. Open one to read it, then restore it if you want it back.",
+    "viewVersion": "View version {{version}}",
+    "view": "View"
+  },
+  "list": {
+    "title": "Reports",
+    "subtitle": "Charts and tables of your runs, kept as versions",
+    "new": "New report",
+    "emptyTitle": "No reports yet",
+    "emptyBody": "A report puts charts, tables and notes about your runs in one page you can share and export.",
+    "name": "Name",
+    "versions": "Versions",
+    "updated": "Updated",
+    "actions": "Actions",
+    "deleteNamed": "Delete {{name}}",
+    "delete": "Delete",
+    "newTitle": "New report",
+    "create": "Create",
+    "titleField": "Title",
+    "projectField": "Project (optional)",
+    "noProject": "No project",
+    "deleteTitle": "Delete this report?",
+    "deleteBody": "\"{{name}}\" and all its versions will be deleted. The runs it shows are not touched.",
+    "dashboards": "Run charts and alerts"
+  },
+  "import": {
+    "open": "Import runs",
+    "title": "Import runs",
+    "description": "Bring runs from another tracking tool into a project. Imported runs look like any other run.",
+    "project": "Project",
+    "tabsAria": "Where to import from",
+    "tabs": {
+      "mlflow": "From a tracking server",
+      "wandb": "From W&B export files"
+    },
+    "serverLead": "Pull runs from a server",
+    "url": "Server address",
+    "token": "Access token (optional)",
+    "experiments": "Experiments (optional)",
+    "experimentsHint": "Names separated by commas; empty imports all",
+    "maxRuns": "Most runs to import",
+    "includeFiles": "Include files",
+    "includeModels": "Include models",
+    "starting": "Starting...",
+    "start": "Start import",
+    "wandbLead": "Load files exported from W&B",
+    "csvFile": "Runs table (CSV)",
+    "historyFiles": "History files (JSON)",
+    "uploading": "Uploading...",
+    "upload": "Upload and import",
+    "jobs": "Imports",
+    "noJobs": "No imports yet.",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Done",
+      "partial": "Done with gaps",
+      "failed": "Failed"
+    },
+    "counts": {
+      "runs": "Runs",
+      "metrics": "Metrics",
+      "files": "Files",
+      "models": "Models",
+      "skipped": "Skipped",
+      "failed": "Failed"
+    }
+  }
+}

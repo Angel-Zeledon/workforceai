@@ -1,0 +1,123 @@
+---
+sourceHash: "ad0be9b95c4e"
+title: "Búsqueda en cuadrícula, aleatoria y bayesiana"
+description: "Compara la búsqueda de hiperparámetros en cuadrícula, aleatoria y bayesiana (TPE), calcula un presupuesto de búsqueda con aritmética sencilla y aprende a leer un historial de ajuste."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Comparar la búsqueda en cuadrícula, aleatoria y bayesiana (TPE)"
+  - "Dimensionar un presupuesto de búsqueda"
+  - "Leer un historial de ajuste"
+prerequisites:
+  - "tuning/hyperparameters"
+  - "evaluation/cross-validation"
+docs:
+  - "modeling/hyperparameters"
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Ajusta un modelo candidato"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución de clasificación o regresión terminada y haz clic en un modelo candidato."
+    - "Abre el menú Mejorar y elige Ajustar. Deja Iteraciones de búsqueda en su valor predeterminado y pulsa Iniciar ajuste."
+    - "Cuando termine, abre el nuevo candidato ajustado y lee su Historial de ajuste y sus Mejores hiperparámetros."
+    - "Compara el puntaje ajustado con el candidato original. Una ganancia pequeña es normal; la siguiente lección explica cuánto confiar en ella."
+quiz:
+  - q: "Tienes 4 hiperparámetros con 5 valores candidatos cada uno. ¿Cuántas combinaciones prueba una búsqueda en cuadrícula completa?"
+    options:
+      - "20"
+      - "625"
+      - "125"
+      - "5"
+    answer: 1
+    explain: "Una cuadrícula prueba cada combinación: 5 × 5 × 5 × 5 = 625. El costo se multiplica con cada hiperparámetro adicional, y cada combinación se entrena una vez por pliegue."
+  - q: "¿Por qué la búsqueda aleatoria a menudo supera a la búsqueda en cuadrícula con el mismo número de pruebas?"
+    options:
+      - "Nunca repite pliegues"
+      - "Entrena más rápido por prueba"
+      - "Cada prueba prueba un valor nuevo de cada hiperparámetro, así que los importantes se exploran con más detalle"
+      - "Usa más datos"
+    answer: 2
+    explain: "Cuando solo algunos hiperparámetros importan, una cuadrícula desperdicia pruebas repitiendo los mismos pocos valores del importante. Las pruebas aleatorias dan un valor distinto cada vez."
+  - q: "¿En qué se diferencia la búsqueda bayesiana (TPE) de la búsqueda aleatoria?"
+    options:
+      - "Prueba todas las combinaciones"
+      - "Ignora la validación cruzada"
+      - "Solo funciona con modelos de árboles"
+      - "Usa los puntajes de pruebas anteriores para elegir dónde probar después"
+    answer: 3
+    explain: "TPE mantiene un modelo de qué regiones dieron buenos puntajes y muestrea más en ellas. Necesita menos pruebas para encontrar una buena región cuando cada prueba es costosa."
+---
+
+## Intuición
+
+Una vez que sabes que los hiperparámetros importan, necesitas una forma de encontrar buenos valores. Imagina que buscas el mejor lugar para poner un puesto en un pueblo. Podrías recorrer todas las calles en un patrón fijo (**búsqueda en cuadrícula**), revisar calles al azar (**búsqueda aleatoria**), o fijarte en dónde las visitas anteriores encontraron gente y concentrarte en esos lugares (**búsqueda bayesiana**).
+
+Cada “visita” es una **prueba**: entrenar el modelo con una combinación de hiperparámetros y medir su puntaje con validación cruzada. Las pruebas son caras, porque cada una entrena el modelo una vez por pliegue. Así que la pregunta real es cómo encontrar una buena combinación dentro de un presupuesto limitado.
+
+## Visualízalo
+
+Aquí hay nueve pruebas sobre dos hiperparámetros. Solo el horizontal importa; la banda sombreada es donde los puntajes son buenos.
+
+<Figure caption="Búsqueda en cuadrícula: 9 pruebas, pero solo 3 valores distintos del hiperparámetro que importa.">
+<SearchStrategy variant="grid" />
+</Figure>
+
+<Figure caption="Búsqueda aleatoria: las mismas 9 pruebas dan 9 valores distintos del hiperparámetro importante, así que es mucho más probable acertar la banda buena.">
+<SearchStrategy variant="random" />
+</Figure>
+
+<Figure caption="Búsqueda bayesiana (ilustrativa): después de unas pocas pruebas exploratorias, las nuevas pruebas se concentran donde las anteriores obtuvieron buenos puntajes.">
+<SearchStrategy variant="bayesian" />
+</Figure>
+
+## La matemática
+
+La **búsqueda en cuadrícula** con <M tex="k" /> hiperparámetros y <M tex="m_j" /> valores para el <M tex="j" />-ésimo necesita <M tex="\prod_j m_j" /> pruebas. El costo se multiplica a medida que agregas hiperparámetros.
+
+La **búsqueda aleatoria** dibuja cada prueba de forma independiente. Supón que una región del espacio de búsqueda tiene una proporción <M tex="q" />, por ejemplo el mejor 5% (<M tex="q = 0.05" />). La probabilidad de que al menos una de <M tex="n" /> pruebas aleatorias caiga ahí es
+
+<MathBlock tex="P(\text{hit}) = 1 - (1 - q)^n" />
+
+Esto no depende de cuántos hiperparámetros haya, y por eso la búsqueda aleatoria escala bien.
+
+La **búsqueda bayesiana con TPE** (Tree-structured Parzen Estimator) divide las pruebas hechas hasta ahora en un grupo bueno (los mejores puntajes) y uno malo. Estima una densidad <M tex="l(x)" /> para los hiperparámetros del grupo bueno y <M tex="g(x)" /> para el grupo malo, y propone la siguiente prueba donde el cociente <M tex="l(x) / g(x)" /> es grande. Las pruebas se ejecutan una tras otra, y cada una usa todo lo aprendido hasta ese momento.
+
+El trabajo total de cualquier estrategia es el número de pruebas multiplicado por el número de pliegues. Los pliegues son los de validación cruzada, así que una búsqueda de 5 pliegues con 20 pruebas entrena 100 modelos.
+
+## Ejemplo resuelto
+
+Supón que un modelo tiene 3 hiperparámetros y consideras 5 valores para cada uno.
+
+- **Cuadrícula**: 5 × 5 × 5 = 125 combinaciones. Con 5 pliegues son 125 × 5 = **625** ajustes del modelo.
+- **Aleatoria con 20 pruebas**: 20 × 5 = **100** ajustes. La probabilidad de que al menos una prueba caiga en el mejor 5% del espacio es 1 - 0.95²⁰ = 1 - 0.358 = **0.64**.
+- **Aleatoria con 60 pruebas**: 1 - 0.95⁶⁰ = 1 - 0.046 = **0.95**, usando 300 ajustes.
+
+Así que 60 pruebas aleatorias tienen una probabilidad de 95% de llegar a la región del 5% superior, por menos de la mitad del costo de la cuadrícula completa, que solo habría visitado 5 valores por hiperparámetro. Un cuarto hiperparámetro llevaría la cuadrícula a 625 combinaciones y 3,125 ajustes, mientras que 60 pruebas aleatorias seguirían costando 300 ajustes.
+
+Cómo dimensionar un presupuesto: empieza por el tiempo que estás dispuesto a esperar. Mide el tiempo de un ajuste, multiplícalo por los pliegues y divide tu tiempo entre esa cifra para obtener cuántas pruebas puedes pagar. Usa las primeras pruebas de forma amplia y luego estrecha los rangos alrededor de los mejores resultados.
+
+La ganancia en el puntaje suele ser modesta. La búsqueda encuentra un punto mejor que el predeterminado; no convierte un modelo débil en uno fuerte.
+
+## Cómo lo hace mymlflow
+
+mymlflow ofrece tres métodos de búsqueda, y sus ajustes tienen estos límites:
+
+- **Búsqueda aleatoria**: prueba un número fijo de combinaciones. **Iteraciones** tiene por defecto 10 (de 1 a 200).
+- **Búsqueda en cuadrícula**: prueba cada combinación, con un límite de 500 combinaciones. Una cuadrícula más grande se rechaza en lugar de recortarse en silencio.
+- **Bayesiana** (TPE, mediante optuna): **Pruebas** tiene por defecto 20 (de 1 a 200) y **Tiempo límite (s)** tiene por defecto 600 (de 10 a 3,600). Cuando se agota el tiempo, no empieza ninguna prueba nueva; la que está en curso termina y se conserva el mejor resultado hasta ese momento. La búsqueda bayesiana solo está disponible cuando el servidor tiene instalado el componente optuna.
+- **Folds de CV** para el ajuste tiene por defecto 5 (de 2 a 10).
+
+Puedes definir un método de ajuste por algoritmo en la parte **Modelos** del editor del pipeline de Pipeline Studio, en el ajuste **Ajuste** de la tarjeta del algoritmo (Ninguno, Búsqueda aleatoria, Búsqueda en cuadrícula o Bayesiana). Los parámetros que fijas manualmente permanecen fijos y no se buscan. También puedes ajustar un candidato terminado desde su página con **Mejorar** y luego **Ajustar**, que ejecuta una búsqueda aleatoria con las **Iteraciones de búsqueda** que elijas y una **Métrica a optimizar** opcional; el resultado es un nuevo candidato ajustado dentro de la misma ejecución.
+
+Un candidato ajustado muestra un gráfico de **Historial de ajuste** con el puntaje de cada prueba y la línea de **Mejor hasta ahora**, además de sus **Mejores hiperparámetros**. Si la línea sigue subiendo en la última prueba, el presupuesto fue corto; si la línea se aplanó pronto, más pruebas aportarían poco. Consulta [Hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/) y [Mejorar un modelo](https://mymlflow.com/es/docs/guides/runs/improve-a-model/).
+
+## Errores comunes
+
+- **Usar una cuadrícula con muchos hiperparámetros.** El costo explota y la mayoría de las pruebas repiten valores poco importantes. Usa búsqueda aleatoria o bayesiana cuando tengas más de dos o tres hiperparámetros.
+- **Buscar en rangos demasiado amplios o demasiado estrechos.** Si el mejor valor queda en el borde del rango, el verdadero mejor está fuera de él. Amplía el rango y busca de nuevo.
+- **Detenerse en la primera mejora.** Una prueba afortunada puede ser ruido. Mira todo el historial de ajuste y la dispersión entre pliegues.
+- **Ajustar muchos hiperparámetros a la vez en un conjunto de datos pequeño.** La búsqueda entonces ajusta el ruido de los pliegues (ver la siguiente lección). Ajusta los dos o tres que más importan.
+- **Olvidar el costo por prueba.** Un modelo que tarda un minuto por ajuste, con 5 pliegues y 60 pruebas, son cinco horas. Revisa el tiempo por ajuste antes de elegir el presupuesto.

@@ -1,0 +1,48 @@
+---
+title: "Watch freshness, quality and drift"
+description: "Put checks on a schedule, read feature drift in the feature store and open a deployment's Monitor tab."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/drift", "mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "guides/deployments/model-monitoring", "guides/data/data-quality"]
+checkpoint: "You should see a scheduled check suite with a notification, a feature with a Drift (PSI) value, and a deployment Monitor tab with drift thresholds and a drift report."
+---
+
+In this step you will set up the three signals a data engineer owns: the data arrived on time, it has the shape promised, and it still looks like what models were trained on. It matters because these signals are cheap to watch and expensive to discover late.
+
+## The idea
+
+**Checks** on a schedule catch broken data at the source. Feature statistics record missing share, range and distribution at every refresh, and compare with the first refresh using the population stability index (PSI); 0.2 or more is marked as drifted. On a deployment, the **Monitor** tab compares live inputs with a reference and opens alerts when a feature moves too far (PSI above 0.2 by default). A common reading of PSI: below 0.1 is stable, 0.1 to 0.2 moderate, above 0.2 significant.
+
+<Screenshot src="/courses/data-engineer/monitor-data-health-en.webp" alt="Endpoint health with alert rules and drift alerts" />
+
+## Step by step
+
+<Steps>
+
+1. Open a data source's **Checks** tab and set a **Schedule** (hourly, daily or weekly). When a suite fails or warns, the webhook events `data_validation.failed` and `data_validation.warning` fire and the person who made the suite gets an email, once per change of result.
+2. Add a **freshness** rule to the suite so a source that stopped updating fails the suite.
+3. Open a feature view and its **Features** tab; read **Drift (PSI)** per feature. A value of 0.2 or more is marked as drifted in the catalogue and in the refresh history.
+4. Open a deployment and its **Monitor** tab. Under **Drift thresholds**, check **Scheduled checks**, **Frequency**, **PSI threshold** and **Min. values per feature**; read **Drift reports** feature by feature.
+5. Open **Deployments**, then **Health**, for an overview across deployments. Add a webhook for the events your on-call tool needs.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading drift as a fault. Open the largest shift and decide whether the world changed or the feed broke.
+- Setting the minimum values too low. A feature needs enough values on both sides before it is scored.
+- Forgetting that a feature where no category reaches 5% (an ID, free text) is marked **not monitored**, not stable.
+
+## If you come from…
+
+- **Airflow.** Airflow offers SLAs, callbacks and sensors for late or failed tasks. Here freshness rules, check schedules and webhook events play that role for data, and drift alerts can start a pipeline through a trigger.
+- **dbt.** dbt source freshness and tests warn when a source is late or wrong. The same idea is a freshness rule in a suite plus notifications, with the extra step of watching what the deployed model receives.
+- **Great Expectations.** GX runs validations from checkpoints and sends actions. A scheduled suite with a Block setting and webhook events covers the same flow; drift against a reference is the part that only exists once a model is live.

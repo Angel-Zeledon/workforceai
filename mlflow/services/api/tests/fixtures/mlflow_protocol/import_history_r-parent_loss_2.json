@@ -1,0 +1,10 @@
+{
+  "metrics": [
+    {
+      "key": "loss",
+      "value": 0.2,
+      "timestamp": 1700000003000,
+      "step": 2
+    }
+  ]
+}

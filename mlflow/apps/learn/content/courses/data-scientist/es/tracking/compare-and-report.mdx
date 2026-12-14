@@ -1,0 +1,49 @@
+---
+sourceHash: "657e5b93968d"
+title: "Compara ejecuciones, crea un panel y trae historial"
+description: "Escribe un informe con gráficos en vivo, crea un panel y una alerta e importa ejecuciones de otro sistema de seguimiento."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["guides/runs/reports", "guides/runs/dashboards-and-alerts", "guides/runs/import-runs"]
+checkpoint: "Deberías ver un informe guardado con un gráfico de métrica y una tabla sobre las mismas ejecuciones, un panel con una alerta de métrica y un trabajo de importación que termina en Hecho o Lista con huecos."
+---
+
+En este paso convertirás muchas ejecuciones en algo que se pueda leer y compartir, y traerás ejecuciones antiguas. Importa porque un resultado que nadie puede comparar es un resultado en el que nadie confía.
+
+## La idea
+
+Un **informe** reúne gráficos, tablas y notas sobre ejecuciones en una página, en bloques (Texto, Gráfico de métrica, Tabla, Parámetros que difieren, Dispersión, Coordenadas paralelas), guarda una versión en cada guardado y se exporta a HTML o PDF. Un **panel** es un tablero en vivo con paneles sobre las ejecuciones de un proyecto. Una **alerta de métrica** vigila una métrica mientras se registran ejecuciones. **Importar ejecuciones** trae historial de otro servidor de seguimiento o de archivos de exportación de W&B.
+
+<Screenshot src="/courses/data-scientist/compare-and-report-es.webp" alt="Comparación de dos modelos lado a lado" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Informes** y pulsa **Nuevo informe**. Escribe un **Título**, opcionalmente un **Proyecto (opcional)**, y pulsa **Crear**. Pulsa **Añadir un bloque**, elige **Gráfico de métrica**, pulsa **Elegir ejecuciones** y escoge hasta 20.
+2. Añade un bloque **Tabla** y uno de **Parámetros que difieren** sobre las mismas ejecuciones. Prueba **Dispersión** para ver una métrica frente a otra, o **Coordenadas paralelas** para ver qué parámetros se mueven con el resultado.
+3. Pulsa **Guardar**, añade una **Nota (opcional)** y **Guardar versión**. Usa **Versiones** para leer una anterior y **Restaurar esta versión**. **Exportar HTML** o **Exportar PDF** crea una copia fija de la versión guardada.
+4. En **Informes**, abre **Paneles y alertas**, **Nuevo panel**, elige el **Proyecto**, añade paneles (líneas de métrica, dispersión, barras, tabla de ejecuciones, coordenadas paralelas, archivos de ejecución, texto) y **Guardar diseño**. Añade una alerta sobre una clave de métrica con un umbral y cuántos puntos seguidos deben cruzarlo.
+5. Para traer historial, pulsa **Importar ejecuciones**, elige **Desde un servidor de seguimiento** o **Desde archivos exportados de W&B**, escoge el **Proyecto** y pulsa **Iniciar importación**. Mira **En cola**, **En ejecución** y **Hecho**, **Lista con huecos** o **Falló**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Exportar antes de guardar. El archivo se hace desde la versión guardada.
+- Tratar un informe como vivo después de exportarlo. La página es viva; un archivo exportado es una copia fija.
+- Escribir un token de acceso en una importación y esperar que se guarde. Solo se usa mientras dura el trabajo.
+
+## Si vienes de…
+
+- **Weights & Biases.** Los paneles, informes y alertas tienen aquí la misma forma: gráficos sobre ejecuciones, guardados con versiones y una regla sobre una métrica. Un informe aquí vive junto a los datos que describe y se exporta como un solo archivo HTML autocontenido.
+- **MLflow.** La tabla de ejecuciones y la vista de comparación se corresponden con la lista de ejecuciones, **Agrupar por** y los bloques de Gráfico de métrica y Coordenadas paralelas. Los informes y paneles van más allá de la página de comparación simple.
+- **Jupyter.** Mucha gente compara ejecuciones dibujando en un notebook. Un informe conserva la misma comparación, con versiones, para que puedas enviar un enlace en lugar de un notebook.

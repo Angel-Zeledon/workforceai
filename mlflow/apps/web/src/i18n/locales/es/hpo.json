@@ -1,0 +1,152 @@
+{
+  "title": "Optimización",
+  "subtitle": "Busca automáticamente los mejores ajustes de un modelo: prueba muchas combinaciones, detiene pronto los ensayos flojos y conserva el mejor.",
+  "newStudy": "Nuevo estudio",
+  "empty": "Aún no hay estudios. Abre un modelo entrenado y elige Mejorar, luego Optimizar ajustes.",
+  "columns": {
+    "name": "Estudio",
+    "status": "Estado",
+    "trials": "Ensayos",
+    "best": "Mejor",
+    "created": "Creado"
+  },
+  "status": {
+    "created": "Sin iniciar",
+    "queued": "En cola",
+    "running": "En marcha",
+    "completed": "Terminado",
+    "failed": "Con error",
+    "cancelled": "Detenido"
+  },
+  "stop": {
+    "max_trials": "Se alcanzó el número de ensayos",
+    "timeout": "Se alcanzó el límite de tiempo",
+    "exhausted": "Se probaron todas las combinaciones",
+    "cancelled": "Detenido por ti",
+    "error": "Detenido por un error"
+  },
+  "kind": {
+    "model": "Modelo",
+    "external": "Tu propio código"
+  },
+  "dialog": {
+    "title": "Nuevo estudio de optimización",
+    "name": "Nombre",
+    "space": "Ajustes a explorar",
+    "sampler": "Método de búsqueda",
+    "pruner": "Parada temprana",
+    "pruner_none": "Desactivada",
+    "metric": "Objetivo",
+    "direction": "Dirección",
+    "maximize": "Más alto es mejor",
+    "minimize": "Más bajo es mejor",
+    "constraint": "Límite",
+    "constraintNone": "Sin límite",
+    "constraintValue": "Valor",
+    "maxTrials": "Número de ensayos",
+    "parallelism": "Ensayos a la vez",
+    "timeout": "Límite de tiempo (minutos)",
+    "folds": "Particiones de validación",
+    "create": "Iniciar estudio",
+    "loading": "Cargando valores por defecto",
+    "unsupported": "Este modelo no se puede optimizar aquí.",
+    "external": "Sin modelo, el estudio reparte candidatos a tu propio código: pide ajustes, ejecútalos donde quieras e informa del resultado.",
+    "addParam": "Añadir ajuste",
+    "removeParam": "Quitar",
+    "paramName": "Nombre",
+    "paramType": "Tipo",
+    "low": "Desde",
+    "high": "Hasta",
+    "log": "Escala logarítmica",
+    "choices": "Opciones (separadas por comas)",
+    "when": "Solo cuando",
+    "whenIn": "es uno de",
+    "none": "Siempre",
+    "types": {
+      "float": "Decimal",
+      "int": "Número entero",
+      "categorical": "Opción",
+      "bool": "Sí / no"
+    },
+    "samplerOff": "No instalado",
+    "skipParam": "Dejar {{name}} fuera de la búsqueda"
+  },
+  "detail": {
+    "back": "Todos los estudios",
+    "best": "Mejor resultado",
+    "noBest": "Aún no hay ningún ensayo terminado que cumpla los límites.",
+    "params": "Mejores ajustes",
+    "progress": "{{done}} de {{max}} ensayos",
+    "cancel": "Detener",
+    "resume": "Hacer más",
+    "resumeBy": "Añadir ensayos",
+    "delete": "Borrar",
+    "train": "Entrenar los mejores ajustes",
+    "trained": "Ha empezado el entrenamiento de los mejores ajustes. Aparecerá como un modelo nuevo de la ejecución.",
+    "openModel": "Abrir el modelo entrenado",
+    "history": "Progreso",
+    "importance": "Lo que más importa",
+    "importanceEmpty": "Necesita más ensayos terminados.",
+    "trialsTitle": "Ensayos",
+    "pareto": "Mejores equilibrios",
+    "curves": "Curvas de aprendizaje",
+    "parallel": "Ajustes frente a resultado",
+    "col": {
+      "number": "#",
+      "state": "Estado",
+      "value": "Resultado",
+      "feasible": "Cumple límites",
+      "error": "Error"
+    },
+    "state": {
+      "running": "En marcha",
+      "complete": "Terminado",
+      "pruned": "Detenido pronto",
+      "fail": "Con error"
+    },
+    "yes": "Sí",
+    "no": "No",
+    "error": "El estudio se detuvo: {{code}}",
+    "usage": "Usa tu propio código",
+    "usageBody": "Pide el siguiente candidato, ejecútalo donde quieras e informa del resultado. Varios procesos pueden pedir a la vez."
+  },
+  "plots": {
+    "trial": "Prueba",
+    "best": "Mejor hasta ahora",
+    "infeasible": "Incumple un límite",
+    "step": "Paso",
+    "front": "Frente de Pareto",
+    "others": "Otras pruebas",
+    "empty": "Necesita pruebas terminadas.",
+    "curvesEmpty": "Ninguna prueba informó resultados intermedios.",
+    "historySummary": "{{count}} pruebas terminadas; mejor resultado {{best}}.",
+    "curvesSummary": "{{count}} curvas de aprendizaje.",
+    "paretoSummary": "{{count}} pruebas en el frente de Pareto.",
+    "parallelSummary": "Coordenadas paralelas de {{count}} pruebas frente a {{metric}}. Mejor prueba: {{best}}."
+  },
+  "tune": {
+    "title": "Optimizar {{model}}",
+    "description": "Busca los parámetros de este modelo con el motor de optimización. El estudio se abre en su propia página, donde puedes seguir las pruebas, ver los gráficos y entrenar los mejores parámetros.",
+    "goal": "Objetivo",
+    "trials": "Número de pruebas",
+    "sampler": "Método de búsqueda",
+    "pruner": "Parada temprana",
+    "start": "Iniciar búsqueda",
+    "loading": "Cargando valores predeterminados"
+  },
+  "space": {
+    "err": {
+      "name": "Ponle un nombre a cada parámetro.",
+      "duplicate": "{{name}} aparece dos veces.",
+      "number": "{{name}}: escribe un número en Desde y en Hasta.",
+      "order": "{{name}}: Desde debe ser menor que Hasta.",
+      "integer": "{{name}}: un parámetro entero necesita números enteros.",
+      "log": "{{name}}: la escala logarítmica necesita valores mayores que 0.",
+      "choices": "{{name}}: da al menos dos opciones distintas.",
+      "when": "{{name}}: el parámetro de Solo cuando debe estar antes en la lista."
+    }
+  },
+  "run": {
+    "trainBest": "Entrenar los mejores parámetros al terminar el estudio"
+  }
+}

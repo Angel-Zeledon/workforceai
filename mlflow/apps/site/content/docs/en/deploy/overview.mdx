@@ -1,0 +1,87 @@
+---
+title: "Choose where to deploy"
+description: "Run a model on mymlflow, in your own cloud with a deployment kit, or download it as a file."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+---
+
+A trained model is only useful when something can call it. mymlflow gives you three ways to put a model to work. You can run it on mymlflow, run it in your own cloud or cluster with a deployment kit, or download it as a file and use it in your own code. All three start from the same place: a model candidate that finished training.
+
+## Three ways to ship a model
+
+**Deploy on mymlflow.** mymlflow serves the model for you. You get a prediction endpoint, version history with rollback, a test panel, batch predictions and monitoring, with nothing to install. This is the fastest route and the one most teams start with. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+**Deploy anywhere with a deployment kit.** mymlflow generates a zip file for the platform you choose. It holds a small prediction service, a container definition and the files that platform needs. You build the image and run it in your own account, so the model and its input data never pass through mymlflow. Choose this when data must stay inside your network, or when you already operate containers.
+
+**Download the model.** You get the fitted model as a file (joblib, pickle or ONNX) or as a bundle with a script, pinned requirements and a README. Choose this when the model runs inside another application, a notebook or a batch job that you control. See [Download the model](/docs/deploy/download-model/).
+
+### Where to find them
+
+All three live in one panel called **Deploy & export**. There are two ways to open it:
+
+- On a run page, select **Deploy best model**. The panel opens for the best model of the run.
+- On a model candidate page, open the **Deploy & export** tab.
+
+If a run has several candidates, use the **Model** menu at the top of the panel to switch. The panel has three tabs:
+
+| Tab | What it does |
+|---|---|
+| **Download** | Download the model as joblib, pickle, ONNX or a full bundle (zip). |
+| **Deploy anywhere** | Deploy on mymlflow, or download a deployment kit for Docker, AWS, Azure, Google Cloud or Kubernetes. |
+| **Monitor it** | Register a model you run elsewhere so mymlflow can show its predictions and drift. |
+
+<Screenshot src="/docs/img/deploy-overview-panel.png" alt="The Deploy & export panel with the Deploy anywhere tab open" />
+
+<Note title="Which models can be exported">
+Only a candidate that trained successfully and has a stored model can be exported or deployed. Baseline models are reference points only, so the panel shows a message instead of the options. Anyone who can view the run can download from it. Registering a model for monitoring needs write access to the workspace.
+</Note>
+
+## Comparison
+
+| | Deploy on mymlflow | Deployment kit | Download |
+|---|---|---|---|
+| Who runs the model | mymlflow | You | You |
+| What you do | Choose a name and access mode | Build and run a container image | Load the file in your code |
+| Predictions pass through mymlflow | Yes | No | No |
+| Versions, rollback and test panel | Yes | You manage them | You manage them |
+| Monitoring in mymlflow | Automatic | Register the deployment and send predictions | Not included |
+| Authentication on the endpoint | API key, workspace session or public, your choice | None built in: put a gateway in front | Not applicable |
+| Best for | Getting a model live quickly | Data that must stay in your cloud | Embedding a model in an application |
+
+## The deployment kit
+
+A kit is generated for one model and one platform. Select **Download kit** on the card of the platform you want. The platforms are:
+
+| Card | Runs on | Guide |
+|---|---|---|
+| **Docker** | Any machine that runs Docker | [Deploy with Docker](/docs/deploy/docker/) |
+| **AWS ECS** | Amazon Elastic Container Service on Fargate | [Deploy to AWS](/docs/deploy/aws/) |
+| **AWS SageMaker** | An Amazon SageMaker endpoint | [Deploy to AWS](/docs/deploy/aws/) |
+| **Azure Container Apps** | Azure Container Apps | [Deploy to Azure](/docs/deploy/azure/) |
+| **Google Cloud Run** | Google Cloud Run | [Deploy to Google Cloud](/docs/deploy/gcp/) |
+| **Kubernetes** | Any Kubernetes cluster | [Deploy to Kubernetes](/docs/deploy/kubernetes/) |
+
+Select **How to deploy** on a card for three short steps. The zip also contains a `README.md` with the exact commands for your model, so you can follow it without returning to this page.
+
+Every kit contains the same core files: the fitted model, a FastAPI prediction service (`app.py`), a `Dockerfile`, pinned `requirements.txt`, the expected input columns and one sample request. Only the files under `deploy/` change from one platform to the next. The kit also includes the portable bundle, so the model can run without the service.
+
+<Warning title="The prediction service has no authentication">
+A kit's service does not check who is calling and does not use TLS. Never expose it directly to the internet. Put it behind a load balancer, API gateway or private network that authenticates callers. The manifests in the kit default to private exposure wherever the platform allows it. Only load models and kits that you trust: the model file is a Python pickle, and loading it runs code.
+</Warning>
+
+## Monitoring models deployed elsewhere
+
+A model you run in your own cloud can still report to mymlflow. Open the **Monitor it** tab, choose a name and a **Platform**, and select **Register deployment**. mymlflow shows an **Ingestion key**, a **Monitor URL**, ready-made **Environment variables** and a **Python snippet**. The key is shown once, so copy it before you leave the panel.
+
+When the service in your kit has both the monitor URL and the key set, it sends each prediction to mymlflow in the background. If mymlflow cannot be reached, predictions still work and the records are dropped. After that, the model's prediction volume and drift appear in mymlflow next to your other deployments. For the full procedure, read [Monitor models deployed elsewhere](/docs/monitoring/external-models/).
+
+## Next steps
+
+<CardGrid>
+<Card title="Deploy with Docker" href="/docs/deploy/docker/">Build the kit into an image and run it anywhere.</Card>
+<Card title="Download the model" href="/docs/deploy/download-model/">Use the model as a file in your own code.</Card>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Serve the model from mymlflow itself.</Card>
+<Card title="Monitor models deployed elsewhere" href="/docs/monitoring/external-models/">Send predictions from your own platform to mymlflow.</Card>
+</CardGrid>

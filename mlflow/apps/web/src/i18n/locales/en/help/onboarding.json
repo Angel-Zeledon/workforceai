@@ -1,0 +1,122 @@
+{
+  "guide": {
+    "title": "Guided start",
+    "body": "A short list of first steps for what you mostly do. A step ticks by itself when your workspace holds what it asks for, whoever made it. You can skip any step, hide the card, and bring it back."
+  },
+  "samplePack": {
+    "title": "Sample pack",
+    "body": "A few small items with fixed names (for example a sample data source, a project or a prompt) so you can try the product before using your own data. Loading it again never duplicates anything and nothing you have is changed."
+  },
+  "tour": {
+    "title": "Page tour",
+    "body": "A short walk through the page in a few cards. Nothing is changed while you take it. You can close it at any time and it is not offered again once you finish or close it."
+  },
+  "learnLink": {
+    "title": "Learning site",
+    "body": "Opens the lesson that teaches this step on the learning site, in a new tab. Lessons are task first and end with a short comparison for people who come from other tools."
+  },
+  "skipStep": {
+    "title": "Not for me",
+    "body": "Marks the step as not relevant to your work. It counts as covered, but it is not shown as done. If you do it later it ticks as done and you can add it back any time."
+  },
+  "stepSource": {
+    "title": "Data source",
+    "body": "One file, table or query, with versions, a profile and a history. Every later job starts from a source you can name and re-read."
+  },
+  "stepCheck": {
+    "title": "Data checks",
+    "body": "Rules the data must satisfy, such as unique ids or values in range. A broken rule can warn you or block the refresh, and bad rows can be set aside."
+  },
+  "stepTransform": {
+    "title": "Transformation",
+    "body": "A SQL or visual model that turns sources into a clean, named table. It runs where the data lives and keeps its lineage."
+  },
+  "stepWorkflow": {
+    "title": "Workflow",
+    "body": "A graph of steps, such as refresh, check, transform and train. A step runs when what it depends on has finished."
+  },
+  "stepSchedule": {
+    "title": "Schedule",
+    "body": "A timetable that starts a refresh or a workflow by itself, so data stays fresh without anyone remembering."
+  },
+  "stepFeatures": {
+    "title": "Feature view",
+    "body": "Columns defined once and shared, so training and serving compute them the same way and training sets avoid leaking the future."
+  },
+  "stepDataset": {
+    "title": "Dataset",
+    "body": "The table you train on. Each refresh makes a new version, so a run always says which data it used."
+  },
+  "stepPipeline": {
+    "title": "Pipeline",
+    "body": "A recipe with the target, the preparation steps and the algorithms. Saving it trains nothing; running it does."
+  },
+  "stepTrain": {
+    "title": "Training run",
+    "body": "Trains the models in your pipeline and keeps every result. Runs are listed with their data, settings and metrics."
+  },
+  "stepReview": {
+    "title": "Leaderboard",
+    "body": "The models of a run ranked by the metric you chose. Open one to see why it works and where it is weak."
+  },
+  "stepRegister": {
+    "title": "Registered model",
+    "body": "A named model with numbered versions. Registering keeps the link to the run and data it came from."
+  },
+  "stepAsk": {
+    "title": "Ask your data",
+    "body": "Type a question in plain words. You get a table or a chart, and you can see the query that produced it."
+  },
+  "stepPivot": {
+    "title": "Pivot or query",
+    "body": "Group and compare the data, then save the view. Saving keeps the definition, not a copy of the numbers."
+  },
+  "stepDashboard": {
+    "title": "Dashboard",
+    "body": "A saved page of charts and numbers. Each panel is a question over your data, so it stays current."
+  },
+  "stepShare": {
+    "title": "Share link",
+    "body": "A link to a snapshot of a dashboard, with an expiry. Row security still applies to what is live."
+  },
+  "stepTrainMle": {
+    "title": "Trained model",
+    "body": "A run that finished successfully, or a model you brought in. Deploying needs one."
+  },
+  "stepDeploy": {
+    "title": "Deployment",
+    "body": "Publishes one specific model version as an endpoint. The address never silently changes to another version."
+  },
+  "stepMonitor": {
+    "title": "Monitoring",
+    "body": "Tracks quality, drift and traffic of a live model and can alert you when something moves."
+  },
+  "stepAutomate": {
+    "title": "Scheduled scoring",
+    "body": "Scores new data on a timetable and writes the results where you need them. Retraining can be decided from the outcomes."
+  },
+  "stepEndpoint": {
+    "title": "Model endpoint",
+    "body": "A governed address for a language model. Calls go through it, so keys, limits and costs stay in one place."
+  },
+  "stepPrompt": {
+    "title": "Prompt",
+    "body": "A named template with variables and numbered versions. Apps ask for an alias such as production."
+  },
+  "stepKnowledge": {
+    "title": "Knowledge pipeline",
+    "body": "Splits your documents, indexes them and finds the passages that answer a question, so answers can cite their sources."
+  },
+  "stepAgent": {
+    "title": "Agent",
+    "body": "A model with instructions, tools and a budget. Anything that changes something waits for a person to approve it."
+  },
+  "stepEvaluate": {
+    "title": "Evaluation",
+    "body": "Scores answers against a set of examples before you ship, so a change can be judged by numbers."
+  },
+  "stepTrace": {
+    "title": "Trace",
+    "body": "The record of one request: each step, call, token count and cost. It is how you find out why an answer went wrong."
+  }
+}

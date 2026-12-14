@@ -1,0 +1,121 @@
+---
+sourceHash: "2128f604e3f0"
+title: "Escalado y normalización"
+description: "Pon las variables numéricas en rangos comparables para que los modelos basados en distancias o en gradiente no se dejen dominar por unidades grandes."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Aplicar escalado estándar, min-máx, robusto y por máximo absoluto"
+  - "Saber qué algoritmos son sensibles a la escala"
+  - "Ajustar los escaladores solo con datos de entrenamiento"
+prerequisites:
+  - "data/data-types"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de escalado"
+  steps:
+    - "Abre Pipelines y elige un pipeline."
+    - "En la parte Columnas selecciona las columnas numéricas, pulsa Elegir para N columnas y, en Escalar números, elige Estandarizar. Abre una etiqueta para ver Antes y después y pulsa Guardar versión."
+    - "Entrena un algoritmo basado en distancias, como k vecinos más cercanos, con y sin el paso."
+    - "Compara las dos ejecuciones en el ranking."
+quiz:
+  - q: "¿Qué algoritmo se ve más afectado por variables medidas en unidades muy distintas?"
+    options:
+      - "Un árbol de decisión"
+      - "Un bosque aleatorio"
+      - "Un árbol con boosting de gradiente"
+      - "k vecinos más cercanos"
+    answer: 3
+    explain: "k vecinos más cercanos usa distancias, así que una variable en decenas de miles domina a una entre 0 y 1. Los árboles dividen una variable a la vez y no les importan las unidades."
+  - q: "Una columna tiene algunos valores atípicos extremos. ¿Qué escalador se ve menos distorsionado por ellos?"
+    options:
+      - "Escalador robusto"
+      - "Escalador estándar"
+      - "Escalador min-máx"
+      - "Ninguno se ve afectado"
+    answer: 0
+    explain: "El escalador robusto usa la mediana y el rango intercuartílico, que casi no se mueven cuando hay pocos valores extremos. El estándar usa la media y la desviación estándar, y el min-máx usa los propios extremos."
+  - q: "¿Dónde deben calcularse la media y la desviación estándar del escalador?"
+    options:
+      - "En todo el conjunto de datos"
+      - "Solo con las filas de entrenamiento, y luego se reutilizan sin cambios en las filas de validación y prueba"
+      - "Por separado en cada conjunto de datos"
+      - "En las filas de prueba"
+    answer: 1
+    explain: "Las estadísticas de las filas de prueba filtrarían información al entrenamiento. Apréndelas de las filas de entrenamiento y aplica esos mismos números a todas las demás filas."
+---
+
+## Intuición
+
+Supón que describes casas con dos números: el área en metros cuadrados (alrededor de 100) y el precio en euros (alrededor de 300,000). Pide a un programa que diga cuál de dos casas está "más cerca" de una tercera. El precio varía por miles, el área por decenas, así que el precio decide todo y el área se ignora. No porque el precio importe más, sino porque su unidad produce números más grandes.
+
+**Escalar** reescribe las columnas numéricas en rangos comparables para que ninguna variable domine solo por su unidad. Importa para:
+
+- **Modelos basados en distancias**: k vecinos más cercanos, agrupamiento, máquinas de vectores de soporte.
+- **Modelos entrenados por descenso de gradiente**, como las redes neuronales y, con regularización, la regresión lineal y logística: la escala afecta tanto la velocidad del entrenamiento como cuánto se penaliza cada variable.
+- **Reducción de dimensionalidad** como PCA, que busca direcciones de gran varianza.
+
+No importa para los árboles de decisión, los bosques aleatorios y el boosting de gradiente, que comparan una variable con un umbral, una a la vez. Escalarlos es inofensivo pero innecesario.
+
+## Visualízalo
+
+<Figure caption="Los mismos cinco ingresos (20, 30, 40, 50 y 100 mil) en cuatro rectas numéricas. El valor atípico, en negro, es el más grande en cada fila. El escalador robusto mantiene los otros cuatro valores bien separados; el min-máx los aprieta cerca de 0.">
+<ScalingNumberLines originalLabel="Original" standardLabel="Estándar" minmaxLabel="Min-máx" robustLabel="Robusto" />
+</Figure>
+
+El estándar y el min-máx se ven arrastrados por el valor 100. El escalador robusto, en cambio, se ancla en el centro de los datos.
+
+## La matemática
+
+Para una columna con valores <M tex="x" />, cuatro escaladores comunes (cada uno se aprende de las filas de entrenamiento):
+
+**Estándar** (puntaje z): resta la media <M tex="\mu" /> y divide entre la desviación estándar <M tex="\sigma" />. El resultado tiene media 0 y desviación estándar 1.
+
+<MathBlock tex="x' = \frac{x - \mu}{\sigma}" />
+
+**Min-máx**: lleva el valor más pequeño a 0 y el más grande a 1.
+
+<MathBlock tex="x' = \frac{x - x_{\min}}{x_{\max} - x_{\min}}" />
+
+**Robusto**: resta la mediana y divide entre el rango intercuartílico <M tex="\text{IQR} = Q_3 - Q_1" />.
+
+<MathBlock tex="x' = \frac{x - \text{median}}{Q_3 - Q_1}" />
+
+**Por máximo absoluto**: divide entre el mayor valor absoluto, así que el resultado queda en <M tex="[-1, 1]" /> y los ceros siguen siendo ceros (útil para datos dispersos).
+
+<MathBlock tex="x' = \frac{x}{\max |x|}" />
+
+El escalado es una transformación lineal: nunca cambia el orden de los valores ni la forma de la distribución. Si una variable está sesgada, escalar no lo arregla; ver [Transformaciones](/features/transformations/).
+
+## Ejemplo resuelto
+
+Ingresos en miles: 20, 30, 40, 50, 100. (Calculado con los escaladores de scikit-learn.)
+
+- **Estándar**: media 48, desviación estándar poblacional 27.86. Los valores quedan en -1.01, -0.65, -0.29, 0.07, 1.87.
+- **Min-máx**: mínimo 20, máximo 100. Los valores quedan en 0, 0.125, 0.25, 0.375, 1.
+- **Robusto**: mediana 40, cuartiles 30 y 50, así que RIC 20. Los valores quedan en -1, -0.5, 0, 0.5, 3.
+
+Fíjate cómo el valor atípico afecta a cada uno. Con min-máx, los cuatro ingresos ordinarios quedan todos por debajo de 0.4. Con el escalador robusto se reparten de -1 a 0.5, y el valor atípico se ve claramente lejos, en 3.
+
+Ahora el efecto sobre la distancia. Toma dos personas: (edad 30, ingreso 50,000) y (edad 40, ingreso 52,000). Sin escalar, su distancia es <M tex="\sqrt{10^2 + 2000^2} \approx 2000.02" />: la diferencia de 10 años de edad es invisible. Escala cada columna a 0-1 con rangos razonables (edad de 20 a 60, ingreso de 20,000 a 100,000): la diferencia de edad se vuelve 10/40 = 0.25 y la de ingreso 2000/80000 = 0.025, así que la distancia es de unos 0.25. Ahora la edad impulsa el resultado, como esperaría una persona.
+
+## Cómo lo hace mymlflow
+
+En Pipeline Studio, el grupo **Escalar números** de la lista **Elegir...** incluye **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos** y **Escalar por el máximo**; **Escalar cada fila** (cada fila a norma unitaria) está en **Entre varias columnas**; **Repartir valores por igual**, **Dar forma de campana** y **Logaritmo** están en **Cambiar la forma de los valores** (ver la siguiente lección).
+
+- **Recomendaciones.** El recomendador basado en reglas sugiere **Escalar sin extremos** para columnas numéricas donde más del 5% de las filas son valores atípicos, y **Estandarizar** para columnas que se ven aproximadamente normales (asimetría dentro de 0.5 y curtosis en exceso dentro de 1). Cada recomendación indica los números en que se basa.
+- **Ajustado dentro de cada partición.** El escalador aprende sus estadísticas de las filas de entrenamiento de cada partición, así que la contaminación descrita en [Fuga de datos](/data/data-leakage/) no puede ocurrir.
+- **Asistente de entrenamiento rápido.** El interruptor **Normalizar** aplica un escalado z a las variables numéricas.
+- **Series de tiempo.** Los escaladores también pueden transformar la serie objetivo de un pipeline de pronóstico; el cambio se deshace en los pronósticos.
+
+## Errores comunes
+
+- **Escalar antes de dividir.** La media y la desviación estándar incluirían entonces las filas de prueba. Usa un paso de pipeline.
+- **Escalar modelos de árboles esperando una mejora.** No cuesta nada, pero casi no cambia nada. Invierte el esfuerzo en otra parte.
+- **Escalar columnas one-hot.** Ya valen 0 o 1. Escalarlas rara vez ayuda y puede dificultar leer los coeficientes.
+- **Usar min-máx con valores atípicos.** Un solo valor extremo aprieta todo lo demás en una banda estrecha. Usa el escalador robusto, o trata primero el valor atípico (ver [Valores atípicos](/data/outliers/)).
+- **Aplicar un escalador distinto a datos nuevos.** Las predicciones deben usar los números aprendidos al entrenar. Nunca vuelvas a ajustar el escalador con los datos que vas a predecir; mymlflow guarda el paso ajustado dentro del modelo, así que esto es automático.

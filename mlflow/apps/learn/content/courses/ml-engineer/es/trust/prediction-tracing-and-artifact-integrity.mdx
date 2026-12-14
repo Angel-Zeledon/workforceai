@@ -1,0 +1,46 @@
+---
+sourceHash: "ef2d2c514780"
+title: "Traza cada predicción hasta su versión del modelo y comprueba los archivos antes de cargarlos"
+description: "Envía un identificador de traza con cada predicción, encuentra la versión del modelo que respondió, verifica una entrada con su hash y lee lo que significa una comprobación de artefacto fallida."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["monitoring/prediction-tracing", "security/artifact-integrity"]
+checkpoint: "Deberías ver una respuesta de predicción con un identificador de traza, una fila del registro de predicciones que indica la versión del modelo y un hash de entrada, y un modelo guardado con su archivo de firma junto a él."
+---
+
+En este paso podrás decir, meses después, qué modelo produjo una respuesta, y sabrás que un archivo de modelo no cambió después de guardarse. Importa porque una pregunta sobre una decisión pasada necesita el modelo exacto, y un archivo de modelo alterado puede ejecutar código en cuanto se carga.
+
+## La idea
+
+Cada llamada al endpoint de predicción de un despliegue escribe una fila de registro con tres datos: el **identificador de traza** (tomado de la cabecera `traceparent` del estándar W3C, o el identificador de la petición si la cabecera falta o no es válida), la **versión del modelo** que respondió y un **hash de entrada**, un SHA-256 de las filas de entrada. La entrada en sí no se guarda. El hash es una huella: las mismas filas dan el mismo hash, sin importar el orden de las claves dentro de cada fila. Para comprobar un conjunto de filas, calcula el hash de su JSON canónico (claves ordenadas, sin espacios) y compáralo.
+
+Los archivos de modelo guardados en formato pickle, joblib o Keras reciben junto a ellos un archivo de firma, con el nombre del archivo del modelo y `.sig` añadido. Contiene un SHA-256 de los bytes del modelo y un HMAC calculado con una clave derivada del secreto del servidor. Antes de cargar un modelo, el servidor recalcula ambos valores. Si alguno no coincide, no se carga nada y la predicción falla con el código `artifact_integrity_failed` y estado 409. Los modelos entrenados por agentes de cómputo nunca los carga el servidor.
+
+## Paso a paso
+
+<Steps>
+
+1. Envía una predicción con una cabecera `traceparent` con la forma `00-<32 hex>-<16 hex>-<2 hex>`. Guarda el `trace_id` de la respuesta.
+2. Busca la fila del registro de predicciones de ese identificador de traza. Indica la versión del modelo que respondió y el hash de entrada.
+3. Para confirmar qué filas se enviaron, calcula el hash de su JSON canónico con SHA-256 y compáralo con el hash guardado.
+4. Abre los detalles del modelo para ver que su archivo tiene firma. Si un modelo es anterior a las firmas, vuelve a entrenarlo o pide al operador que exija firmas.
+5. Cuando la comprobación falle, no cargues el archivo. Compáralo con el que registraste, y vuelve a importarlo si fue modificado.
+6. Rotar el secreto del servidor invalida las firmas, así que vuelve a firmar o a guardar los modelos después de una rotación.
+
+</Steps>
+
+## Errores comunes
+
+- Esperar que el registro guarde la entrada. Solo se guarda el hash, así que conserva tú las filas si necesitas reproducirlas.
+- Usar un identificador de traza con todos ceros. Se rechaza como no válido.
+- Tratar una comprobación fallida como un error que hay que saltar. Significa que el archivo en disco no es el que se firmó.
+
+## Si vienes de…
+
+- **Trazas de OpenTelemetry.** El identificador de traza sigue la misma cabecera W3C, así que tus trazas existentes se pueden unir a una predicción.
+- **Registros de modelos con sumas de comprobación.** Una suma prueba que el archivo no cambió. La firma aquí añade una clave, así que alguien sin el secreto del servidor no puede producir un archivo que coincida.
+- **Carga de pickle en general.** Cargar un pickle no confiable ejecuta su código. Una comprobación de firma antes de cargar es la protección que falta en muchas configuraciones.

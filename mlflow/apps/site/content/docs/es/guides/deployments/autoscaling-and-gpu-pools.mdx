@@ -1,0 +1,66 @@
+---
+sourceHash: "3ad899a3d993"
+title: "Autoescalado y pools de GPU"
+description: "Define réplicas y reglas de escalado que mymlflow aplica a tus destinos, y reparte un número fijo de GPU entre despliegues."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+El autoescalado de un [destino de despliegue](/docs/guides/deployments/deploy-targets/) lo **aplica la plataforma**: tú defines las reglas en mymlflow y las escribe en Kubernetes, SageMaker, Azure ML, Vertex AI o Cloud Run. Escala la plataforma; mymlflow no vigila la carga ni añade réplicas por su cuenta.
+
+## Ajustes
+
+| Ajuste | Significado |
+|---|---|
+| `min_replicas`, `max_replicas` | Límites del escalado. |
+| `metric` | Qué dispara el escalado (ver tabla). `none` mantiene un tamaño fijo. |
+| `target` | Valor de la métrica a mantener, por ejemplo 70 para CPU en porcentaje. |
+| `scale_to_zero` | Permite cero réplicas en reposo (solo Cloud Run y KServe). |
+| `resources` | `cpu`, `memory_mb`, `gpu_count`, `gpu_type`, `instance_type`. |
+
+| Tipo | Métricas | Notas |
+|---|---|---|
+| Kubernetes | `cpu`, `none` | KServe además `rps` y `concurrency`. |
+| SageMaker | `rps`, `cpu`, `none` | |
+| Azure ML | `cpu`, `none` | |
+| Vertex AI | `cpu`, `gpu`, `none` | Las réplicas mínimas deben ser al menos 1. |
+| Cloud Run | `concurrency`, `none` | |
+
+Una métrica no admitida para el tipo responde `target_autoscale_unsupported`. Cambia los ajustes de un despliegue activo con `PATCH /target-deployments/{id}/scaling` o **Escalado** en la app (administradores del espacio de trabajo).
+
+## Pools de GPU
+
+Un **pool de GPU** es una cantidad con nombre de GPU que declaras para un espacio de trabajo, por ejemplo dos A100. Los despliegues que usan el pool toman de él, así nadie reserva más de lo previsto. No crea máquinas.
+
+<Steps>
+
+### Crea el pool
+
+En **Ajustes > Pools de GPU** selecciona **Nuevo pool**: un nombre, el acelerador, la capacidad de GPU y, si quieres, un selector de nodos (etiquetas de Kubernetes que colocan los pods en nodos con GPU).
+
+### Úsalo
+
+Al desplegar, o al cambiar el escalado, elige el pool y define `gpu_count` y `gpu_type`. El pool muestra `gpus_used` y `gpus_free`.
+
+</Steps>
+
+Si el pool no tiene GPU libres suficientes, el despliegue responde `gpu_pool_exhausted`.
+
+## Límites de evaluación
+
+Una cuenta de evaluación tiene todas las funciones y límites de volumen claros:
+
+| Límite | Valor | Error |
+|---|---|---|
+| Destinos de despliegue | 1 | `deploy_target_limit_reached` |
+| Despliegues en destinos | 2 | `target_deployment_limit_reached` |
+| Réplicas por despliegue | 2 | `target_replicas_limit` |
+| GPU por pool | 2 | `gpu_pool_limit_reached` |
+
+`GET /workspaces/{id}/deploy-targets` devuelve los límites de tu espacio en `limits`.
+
+<CardGrid>
+<Card title="LLM con vLLM" href="/docs/guides/deployments/llms-with-vllm/">Sirve un modelo de lenguaje en un pool de GPU.</Card>
+<Card title="Destinos de despliegue" href="/docs/guides/deployments/deploy-targets/">Conecta una plataforma.</Card>
+</CardGrid>

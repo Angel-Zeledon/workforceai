@@ -1,0 +1,44 @@
+---
+sourceHash: "993324d4904f"
+title: "Pon tus claves de modelo detrás de un solo endpoint con respaldo y presupuesto mensual"
+description: "Añade un proveedor con tu propia clave, prueba la conexión, crea un endpoint al que las aplicaciones llaman por nombre y fija el respaldo y el presupuesto que detienen el gasto."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-endpoints"]
+checkpoint: "Deberías ver un proveedor que supera la prueba de conexión, un endpoint de LLM activo con un respaldo, una llamada a su dirección compatible con OpenAI que devuelve una respuesta y un presupuesto mensual en el endpoint."
+---
+
+En este paso configurarás una sola dirección que tus aplicaciones usan para cada llamada a un modelo de lenguaje. Importa porque las claves, los proveedores y los límites de gasto viven en un mismo sitio, y la caída de un proveedor no tumba tu aplicación.
+
+## La idea
+
+Un **endpoint de LLM** es un nombre que tus aplicaciones envían en el campo `model` de una llamada compatible con OpenAI. La plataforma reenvía la llamada al proveedor y modelo que elegiste, prueba el respaldo si el primero falla, y se detiene cuando se agota el presupuesto mensual. Pones tus propias claves o servidores; la plataforma no vende tokens ni ejecuta modelos por ti. Los proveedores son servidores que ejecutan modelos: OpenAI, Anthropic, Google Gemini a través de su dirección compatible con OpenAI, DeepSeek, o un servidor local o autoalojado como Ollama, vLLM o LiteLLM. Las claves se cifran al guardarse y nunca se vuelven a mostrar. La función la activa el administrador del servidor.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y elige la pestaña **LLMs**. Un administrador añade un proveedor con su dirección base y su clave.
+2. Pulsa **Probar conexión**. Pide al servidor su lista de modelos y te indica qué corregir si no puede conectar.
+3. Crea un endpoint: ponle un nombre, elige el proveedor y el modelo, y elige un proveedor y modelo de respaldo.
+4. Llama al endpoint desde tu aplicación poniendo su nombre como `model`, a través de su dirección compatible con OpenAI y una clave con el ámbito `llm`.
+5. Fija un **presupuesto mensual** en el endpoint. Cuando se agote, las llamadas nuevas se detienen hasta el mes siguiente o hasta que lo subas.
+6. Abre el registro de uso del endpoint para ver llamadas, tokens y coste.
+
+</Steps>
+
+## Errores comunes
+
+- Usar con la aplicación alojada un servidor de modelos local de tu portátil. La aplicación alojada no conecta con direcciones privadas; expón el servidor por https, o usa una instalación autoalojada.
+- No poner respaldo. La caída de un solo proveedor detiene a todos los que llaman.
+- Esperar que el presupuesto cuente llamadas en lugar de dinero. Cuenta el coste de las llamadas.
+
+## Si vienes de…
+
+- **LiteLLM o una pasarela de API.** La misma idea: una dirección, varios proveedores, respaldos. Aquí las claves, los presupuestos y los registros de uso forman parte de la plataforma, con panel de prueba.
+- **OpenAI directamente.** El código del cliente casi no cambia: pones la dirección base y usas el nombre del endpoint como modelo.
+- **Servicios de modelos en la nube.** Sus cuotas se fijan en la cuenta de la nube. Aquí el presupuesto se fija por endpoint, y la plataforma detiene las llamadas por sí sola.

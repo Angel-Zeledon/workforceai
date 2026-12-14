@@ -1,0 +1,184 @@
+---
+sourceHash: "58372df3d085"
+title: "Instalar con Docker Compose"
+description: "Ejecuta la plataforma completa en tu propio servidor con el archivo Compose de producción."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+mymlflow se ejecuta por completo en un servidor que tú controlas. Un solo comando instala la base de datos, la cola de trabajos, la aplicación y HTTPS automático. Tus datos nunca salen de tu infraestructura. El instalador usa Docker Compose, así que no necesitas escribir ninguna configuración para empezar.
+
+## Requisitos
+
+| | Mínimo | Recomendado |
+|---|---|---|
+| Sistema operativo | Linux de 64 bits (Ubuntu 22.04 o posterior, Debian 12 o posterior, RHEL 9 o posterior, o similar) | Igual |
+| CPU | 2 núcleos, x86_64 o aarch64 | 4 núcleos o más |
+| Memoria | 4 GiB | 8 GiB o más, porque el entrenamiento de modelos usa mucha memoria |
+| Disco | 20 GiB libres | 100 GiB o más, porque los conjuntos de datos, los modelos y las copias de seguridad crecen |
+| Software | Docker Engine 24 o posterior con el plugin Compose 2.20 o posterior, y `openssl` | Igual |
+| Red | Puertos 80 y 443 libres y accesibles para tus usuarios | Igual |
+| DNS | Un nombre de host, por ejemplo `mlflow.example.com`, que apunte al servidor | Igual |
+
+Instala Docker siguiendo la guía oficial de tu distribución en [https://docs.docker.com/engine/install/](https://docs.docker.com/engine/install/), y luego comprueba que `docker compose version` funciona. El instalador necesita acceso saliente a internet para descargar imágenes y, para HTTPS, para contactar a la autoridad certificadora. Un servidor sin acceso a internet puede usar un paquete sin conexión (consulta más abajo).
+
+Crea el registro DNS antes de instalar. Un registro `A` (y un registro `AAAA` si usas IPv6) para tu nombre de host debe apuntar a la dirección pública del servidor. El instalador avisa si el nombre todavía no resuelve.
+
+## Obtener la versión
+
+Recibes el instalador junto con tu licencia. Es una carpeta con `install.sh`, los scripts y plantillas de apoyo, y un archivo `VERSION`. Descarga las imágenes de contenedor desde un registro que forma parte de la entrega de tu licencia: la dirección del registro, su espacio de nombres y las credenciales te las proporcionan. Si el registro requiere inicio de sesión, ejecuta antes `docker login <REGISTRY-HOST>`.
+
+Si tu servidor no puede acceder a internet, recibirás un paquete sin conexión: un archivo llamado `mlflow-<version>-<arquitectura>.tar.gz` y un archivo `SHA256SUMS`. El paquete contiene todas las imágenes. Copia ambos archivos al servidor y verifícalos:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+tar xzf mlflow-<version>-amd64.tar.gz
+cd mlflow-<version>-amd64
+```
+
+Un paquete se construye para una arquitectura de CPU concreta, y el instalador se niega a ejecutarlo en la incorrecta.
+
+### Servidores aislados: construir, transportar, instalar, actualizar
+
+Si construyes el paquete tú mismo, hazlo en una máquina con acceso a internet, Docker, git y una copia de la versión:
+
+```bash
+infra/install/make-bundle.sh --ref v1.2.0 --version 1.2.0 --arch amd64 --out ./dist
+```
+
+Esto escribe `mlflow-1.2.0-amd64.tar.gz` y `SHA256SUMS` en `./dist`. Construye un paquete por cada arquitectura de CPU que uses (`amd64` o `arm64`). Lleva ambos archivos al servidor en un disco USB o por tu red interna, verifícalos con `sha256sum -c SHA256SUMS --ignore-missing` e instala como se muestra en las secciones siguientes. El instalador carga las imágenes desde el paquete y nunca contacta un registro.
+
+Para actualizar más adelante, construye y lleva un paquete nuevo y ejecuta esto en el servidor:
+
+```bash
+mlflowctl upgrade --from-bundle ./mlflow-1.3.0-amd64.tar.gz
+```
+
+Primero hace una copia de seguridad, carga las imágenes nuevas, actualiza la base de datos y reinicia los servicios. Un servidor sin internet no puede obtener un certificado HTTPS público: consulta [Dominios, TLS y proxies inversos](/docs/self-hosting/domains-and-tls/) para ver las opciones. Para Kubernetes sin internet, consulta [Instalar en Kubernetes](/docs/self-hosting/kubernetes/).
+
+## Configurar
+
+El instalador recibe sus ajustes como opciones. Dos son obligatorias.
+
+| Opción | Significado |
+|---|---|
+| `--domain HOST` | El nombre de host público de este servidor. Obligatoria. Indica solo el nombre, sin `https://`. |
+| `--admin-email ADDR` | La dirección de correo del primer administrador. Obligatoria. |
+| `--email ADDR` | Dirección de contacto para los avisos del certificado. Por defecto: el correo del administrador. |
+| `--admin-name NAME` | Nombre visible del administrador. Por defecto: `Administrator`. |
+| `--workspace NAME` | Nombre del primer espacio de trabajo. Por defecto: `Default`. |
+| `--dir PATH` | Carpeta de instalación, como ruta absoluta. Por defecto: `/opt/mlflow`. |
+| `--version TAG` | La versión a instalar. Por defecto: el valor del archivo `VERSION`. |
+| `--registry HOST/NAMESPACE` | De dónde descargar las imágenes. |
+| `--from-bundle FILE` | Instalar desde un paquete sin conexión (un archivo `.tar.gz` o una carpeta extraída). |
+| `--non-interactive` | No hacer preguntas nunca, y fallar si falta un valor. |
+| `--skip-checks` | Omitir las comprobaciones de memoria, disco y puertos. |
+| `--force` | Permitir cambiar la versión de una instalación existente. |
+
+Si omites una opción obligatoria y ejecutas el instalador en una terminal, te pedirá el valor. Para elegir tú la contraseña del administrador, define la variable de entorno `MLFLOW_ADMIN_PASSWORD` (al menos 8 caracteres, sin comillas ni barras invertidas). Si no, el instalador genera una contraseña segura.
+
+No configuras secretos. El instalador genera la contraseña de la base de datos, la clave de firma de tokens y la clave de cifrado, y las guarda en `/opt/mlflow/.env`, legible solo por root. Los demás ajustes se describen en la [referencia de configuración](/docs/self-hosting/configuration/).
+
+## Iniciar el stack
+
+Ejecuta el instalador como root, o como un usuario que pueda usar Docker.
+
+```bash
+sudo ./install.sh \
+  --domain mlflow.example.com \
+  --admin-email you@example.com \
+  --registry <REGISTRY-HOST>/<NAMESPACE> \
+  --version <VERSION>
+```
+
+Desde un paquete sin conexión, omite `--registry` y `--version`, porque el paquete ya los conoce:
+
+```bash
+sudo ./install.sh --domain mlflow.example.com --admin-email you@example.com
+```
+
+El instalador hace estas cosas, en orden:
+
+1. Comprueba el servidor: versiones de Docker y Compose, `openssl`, memoria, espacio libre en disco, que los puertos 80 y 443 estén libres y que el dominio resuelva.
+2. Escribe el archivo Compose, el archivo de Caddy y la herramienta de administración `mlflowctl` en la carpeta de instalación, y genera los secretos.
+3. Descarga las imágenes (o las carga desde el paquete) e inicia los servicios: la base de datos, la cola de trabajos, la aplicación, un worker para los trabajos de entrenamiento, la interfaz web y Caddy, que gestiona HTTPS.
+4. Espera a que la aplicación esté lista. El primer arranque ejecuta las migraciones de la base de datos, así que espera unos minutos.
+5. Crea el primer administrador e imprime un resumen.
+
+Puedes volver a ejecutar el instalador en cualquier momento. Conserva tus secretos y tus datos, actualiza los archivos y nunca crea un segundo administrador. Si la carpeta ya ejecuta otra versión, se detiene y te indica que uses `mlflowctl upgrade`.
+
+## Crear el primer administrador
+
+El instalador crea el primer administrador y el primer espacio de trabajo con el correo, el nombre y el nombre de espacio que le diste. Al terminar imprime un recuadro como este:
+
+```text
+mymlflow <version> is running
+  URL:       https://mlflow.example.com
+  Admin:     you@example.com
+  Password:  <generated password>
+
+  This password is shown ONLY NOW and is stored nowhere.
+  Sign in and change it right away.
+```
+
+<Warning title="Copia la contraseña ahora">
+La contraseña generada se imprime una sola vez y no se guarda en ningún archivo ni registro. Cópiala desde la terminal, inicia sesión y cámbiala. Si definiste `MLFLOW_ADMIN_PASSWORD`, el instalador no imprime nada. Si pierdes la contraseña, usa **¿Olvidaste tu contraseña?** una vez configurado el correo, o contacta con soporte.
+</Warning>
+
+Abre la URL en un navegador e inicia sesión con el correo y la contraseña. El primer certificado puede tardar un minuto. Si el navegador muestra una advertencia o el sitio no carga, comprueba que el DNS apunte al servidor y que los puertos 80 y 443 estén abiertos en todos los cortafuegos, incluidos los grupos de seguridad de tu proveedor de nube.
+
+El primer administrador también es administrador de la plataforma. Añade el resto de tu equipo como se describe en [Ajustes del espacio](/docs/guides/settings/workspace-settings/). En un stack instalado, el registro público está desactivado, así que las personas solo pueden entrar cuando un administrador las invita.
+
+## Verificar
+
+Ejecuta el comando de estado. Muestra la versión, el estado de salud de cada servicio y si la aplicación está lista.
+
+```bash
+sudo mlflowctl status
+```
+
+Cada servicio debe estar `running` o `healthy`, y la última línea debe decir `Application: ready`. También puedes comprobarlo desde fuera del servidor:
+
+```bash
+curl -fsS https://mlflow.example.com/healthz
+```
+
+Si un servicio no está sano, revisa sus registros. Los servicios son `api`, `worker`, `web`, `caddy`, `postgres`, `redis` y `migrate`.
+
+```bash
+sudo mlflowctl logs api --no-follow
+```
+
+| Síntoma | Qué revisar |
+|---|---|
+| El instalador dice que el puerto 80 o 443 ya está en uso | Otro servidor web se ejecuta en esta máquina. Encuéntralo con `sudo ss -ltnp 'sport = :80'`, y luego deténlo o usa otra máquina. |
+| El instalador no puede comunicarse con el daemon de Docker | Ejecútalo con `sudo`, y revisa `systemctl status docker`. |
+| El instalador dice que la aplicación no llegó a estar lista | Ejecuta `mlflowctl logs api migrate`. Un problema de base de datos aparece ahí. |
+| El instalador no puede descargar imágenes | Ejecuta `docker login <REGISTRY-HOST>` y revisa la dirección del registro y el acceso saliente. |
+| Las subidas o los modelos fallan con errores de permisos | La carpeta de artefactos debe pertenecer al ID de usuario 10001. Para una carpeta montada, ejecuta `chown -R 10001:10001 <carpeta>`. El volumen Docker por defecto ya está bien. |
+
+## Uso diario con mlflowctl
+
+El instalador añade el comando `mlflowctl`, enlazado en `/usr/local/bin` cuando instalas como root.
+
+| Comando | Qué hace |
+|---|---|
+| `mlflowctl status` | Muestra la versión, el estado de los contenedores y si están listos. |
+| `mlflowctl logs [servicio]` | Sigue los registros. Añade `--no-follow` para imprimir y salir. |
+| `mlflowctl restart [servicio]` | Reinicia un servicio o todos. |
+| `mlflowctl upgrade --version X` | Hace una copia de seguridad, descarga la nueva versión, migra la base de datos y reinicia. |
+| `mlflowctl backup` | Escribe la base de datos y todos los artefactos en un solo archivo. |
+| `mlflowctl restore FILE` | Restaura una copia de seguridad, tras pedir confirmación. |
+| `mlflowctl uninstall [--purge]` | Elimina los contenedores. Con `--purge` también borra todos los datos. |
+
+Guarda `/opt/mlflow/.env` por separado y copia las copias de seguridad a otra máquina. Las copias de seguridad, las actualizaciones y las restauraciones se explican en [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Referencia de configuración" href="/docs/self-hosting/configuration/">Correo, almacenamiento, registro público, límites y acceso de red.</Card>
+<Card title="Dominios, TLS y proxies inversos" href="/docs/self-hosting/domains-and-tls/">Certificados, tu propio proxy y encabezados reenviados.</Card>
+<Card title="Copias de seguridad y actualizaciones" href="/docs/self-hosting/backups-and-upgrades/">Protege tus datos y pasa a nuevas versiones.</Card>
+<Card title="Administración de la plataforma" href="/docs/self-hosting/platform-admin/">Gestiona usuarios y espacios de trabajo en tu servidor.</Card>
+</CardGrid>

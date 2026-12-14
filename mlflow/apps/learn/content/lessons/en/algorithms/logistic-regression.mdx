@@ -1,0 +1,111 @@
+---
+title: "Logistic regression"
+description: "Turn a weighted sum of the inputs into a probability, and use a threshold to choose a class."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explain how logistic regression turns inputs into a probability and then into a class"
+  - "Describe the effect of the regularization strength C and of the decision threshold"
+  - "Say when logistic regression is a good first choice for classification"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Train logistic regression as a baseline"
+  steps:
+    - "Open Pipelines and pick a classification pipeline (the Churn prediction use case works)."
+    - "In the Columns part choose Standardise for the numeric columns, then open the Models part and add Logistic Regression."
+    - "Click Train 1 algorithm and open the run."
+    - "Note the cross-validated AUC and accuracy. Every more complex model you try later must beat these numbers."
+quiz:
+  - q: "A logistic regression model gives a row a linear score z of 0. What probability does it assign to the positive class?"
+    options:
+      - "0.5"
+      - "0"
+      - "1"
+      - "It cannot be computed"
+    answer: 0
+    explain: "The sigmoid function maps z = 0 to exactly 0.5. Positive scores give probabilities above 0.5 and negative scores give probabilities below 0.5."
+  - q: "In scikit-learn style logistic regression, what does lowering C do?"
+    options:
+      - "It weakens the penalty, so the model can fit the training data more tightly"
+      - "It changes the decision threshold to 0.5"
+      - "It strengthens the penalty, so the weights are pulled toward zero"
+      - "It adds more rows to the training data"
+    answer: 2
+    explain: "C is the inverse of the penalty strength. A small C means a strong penalty and a simpler model; a large C means a weak penalty."
+  - q: "Why is logistic regression a good first model for a classification problem?"
+    options:
+      - "It always has the highest accuracy"
+      - "It is fast, stable, gives probabilities and has weights you can explain"
+      - "It needs no preprocessing"
+      - "It can learn any curved boundary on its own"
+    answer: 1
+    explain: "It is a strong baseline that trains in seconds and is easy to interpret. It does not always win, and its boundary is a straight line (or flat plane) unless you add features."
+---
+
+## Intuition
+
+Linear regression predicts a number. For a yes-or-no question we need a probability between 0 and 1, and a straight line does not stay between 0 and 1. Logistic regression keeps the same idea, a weighted sum of the inputs, and then squeezes the result through an S-shaped curve so that it always lands between 0 and 1.
+
+Think of the weighted sum as a **score**. Rows with a high score are very likely to be positive, rows with a very negative score are very likely to be negative, and rows near zero are a toss-up. The S-shaped curve (the **sigmoid**) turns that score into a probability.
+
+To get a class you apply a **threshold**. By default the class is positive when the probability is above 0.5, but the threshold is a business choice: if missing a positive is expensive, lower it. Despite the word "regression" in its name, logistic regression is a classifier.
+
+## Picture it
+
+<Figure caption="The sigmoid maps any score to a probability. A score of 0 gives 0.5, large positive scores approach 1 and large negative scores approach 0.">
+<SigmoidCurve />
+</Figure>
+
+The curve is steepest around zero: that is where a small change in the inputs changes the prediction most. Far from zero it flattens, so very confident predictions move little. The boundary between the two classes is the set of rows where the score is exactly zero. Because the score is linear in the inputs, that boundary is a straight line, or a flat plane with more inputs.
+
+## The math
+
+The score is the same weighted sum as in linear regression, and the sigmoid turns it into a probability:
+
+<MathBlock tex="z = b + w_1 x_1 + \dots + w_p x_p, \qquad P(y=1 \mid x) = \frac{1}{1 + e^{-z}}" />
+
+Here <M tex="b" /> is the intercept and <M tex="w_j" /> are the weights. Rearranging shows what the weights mean. The **odds** of the positive class are <M tex="p / (1-p) = e^{z}" />. Adding 1 to input <M tex="x_j" /> multiplies the odds by <M tex="e^{w_j}" />.
+
+The weights are chosen to make the training labels as likely as possible, which is the same as minimising the **log loss** (cross-entropy):
+
+<MathBlock tex="-\frac{1}{n}\sum_{i=1}^{n}\Big[y_i \ln p_i + (1-y_i)\ln(1-p_i)\Big]" />
+
+where <M tex="y_i" /> is 1 or 0 and <M tex="p_i" /> is the predicted probability. A confident wrong answer costs a lot: predicting 0.01 for a row that is positive costs <M tex="-\ln 0.01 \approx 4.6" />. See [Loss functions](/supervised/loss-functions/).
+
+To limit overfitting, a penalty on the size of the weights is added to the loss. The strength is controlled by <M tex="C" />, which is the **inverse** of the penalty strength: small <M tex="C" /> means strong regularization. See [Regularization](/supervised/regularization/).
+
+## Worked example
+
+These weights are illustrative, not fitted. Suppose a model for churn uses one input, the number of support calls <M tex="x" />, with <M tex="b = -3" /> and <M tex="w = 0.5" />, so <M tex="z = -3 + 0.5\,x" />.
+
+| Support calls x | Score z | Probability of churn | Class at threshold 0.5 |
+|---|---|---|---|
+| 4 | -1 | 1 / (1 + e^1) = 0.27 | stay |
+| 6 | 0 | 0.50 | on the boundary |
+| 10 | 2 | 1 / (1 + e^-2) = 0.88 | churn |
+
+The weight 0.5 means that each extra call multiplies the odds of churn by e^0.5, about 1.65. The boundary sits at x = 6, where z = 0.
+
+Log loss shows why the model punishes confidence. If the customer with x = 4 actually churned, the loss is -ln(0.27) = 1.31. If the customer with x = 10 churned, the loss is -ln(0.88) = 0.13.
+
+Now a computed reference. On a sample dataset with 768 rows (35% positive), always predicting the majority class gives an accuracy of 0.65. Logistic regression with a standard scaler, scored with 5-fold stratified cross-validation in scikit-learn (seed 42), reaches an accuracy of 0.775. It is a strong baseline for very little work, and nearly the same without scaling (0.771) because the default penalty is mild; scaling matters more as you raise the penalty or add many columns.
+
+## How mymlflow does it
+
+The classification algorithm is **Logistic Regression** (`lr`). It trains with up to 1,000 iterations, and the parameters you can tune are `C` (searched between 0.001 and 10) and `class_weight` (balanced or none). The Ridge Classifier (`ridge`) is a related linear model with an L2 penalty that does not produce probabilities directly. The other metrics, such as the ROC curve and calibration, work on the probabilities. Put a scaler step before logistic regression and encode categorical columns first.
+
+## Common mistakes
+
+- **Treating the 0.5 threshold as fixed.** It is only a default. With imbalanced classes or unequal costs, move the threshold using the precision-recall trade-off.
+- **Skipping the scaler when you penalise the weights.** The penalty is not scale free. Scale the inputs so one column does not get a lighter penalty by accident.
+- **Reading probabilities as perfectly calibrated.** They are often decent but can be off, especially with a strong penalty. Check a calibration plot before using them as risks.
+- **Expecting a curved boundary.** The boundary is a straight line. If the classes are not linearly separable, add interaction features or try trees or kernels.
+- **Reading a big weight as an important feature.** Weights depend on the scale of the column. Compare standardised weights or use permutation importance.

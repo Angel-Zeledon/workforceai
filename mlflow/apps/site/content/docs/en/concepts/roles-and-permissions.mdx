@@ -1,0 +1,85 @@
+---
+title: "Roles and permissions"
+description: "Workspace roles, project roles, private projects and what each role can do."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "responsible-ml/privacy"
+---
+
+Access in mymlflow has two layers. A **workspace role** says what you can do across a workspace. A **project role** says what you can do inside one project. Your effective role on a project is decided from both, and it is always the same in the web app, the REST API and the MCP server.
+
+## Workspace roles
+
+A workspace administrator gives each member a role on **Settings** > **Members**. The workspace has these roles:
+
+| Role | What it means |
+|---|---|
+| **Owner** | Administrator with every permission, including the license and billing. Owns every project. |
+| **Admin** | Administrator with every permission. |
+| **Project admin** | Administrator with every permission except the license and billing. |
+| **ML engineer** | Full editor: builds and ships models. Can create projects, datasets, pipelines, runs, deployments and registry entries, manage connections, schedules and monitoring, and run queries against connections. |
+| **Member** | The same permissions as ML engineer. |
+| **Data scientist** | The same permissions as ML engineer. |
+| **Analyst** | Reads everything, and can create analyses, use the AI assistant and share reports. Cannot train, deploy or change data. |
+| **Annotator** | Reads everything, writes comments and labels data. Nothing else. |
+| **Viewer** | Read-only. |
+| **Service account** | Reads, and calls deployed models. Intended for automation. |
+
+Owner, Admin and Project admin are the administrator roles: they can invite people, change roles, and change anything in every project. ML engineer, Member and Data scientist carry the same permissions; the names let you describe people's jobs. For a narrower profile, such as a data scientist who must not deploy, a workspace admin creates a custom role.
+
+Every role is a set of permissions. The full list of permissions, the exact set of each role, custom roles and roles that follow your identity provider's groups are described in [Permissions, custom roles and group mappings](/docs/security/roles-and-permissions/).
+
+Every workspace keeps at least one administrator: the last one cannot be removed or demoted. A platform administrator (see the **Platform admin** page) can open every workspace.
+
+To add someone, they must already have an account. Enter their **Email**, choose a **Role** and select **Invite**. On the hosted evaluation account, the number of members is limited.
+
+## Project roles
+
+Inside a project there are three roles:
+
+| Role | What it allows |
+|---|---|
+| **Viewer** | Read everything in the project, including comments. |
+| **Editor** | Also create, run, edit and comment: build pipelines, train, promote models. |
+| **Owner** | Also manage the project's roles and delete the project. |
+
+A project owner opens **Members and access** in the project header to give someone an explicit role, change it, or remove it so that they return to the default.
+
+## How your effective role is decided
+
+mymlflow looks at the first rule that applies:
+
+1. **Administrators** (workspace Owner, Admin or Project admin, and platform administrators) are **Owner** on every project.
+2. **Not a member of the workspace**: no access. The project does not appear for you at all.
+3. **An explicit project role** given to you is used.
+4. Otherwise you get the project's **default role**: **Editor** unless the server is configured otherwise.
+
+Workspace **Viewer**, **Annotator** and **Service account** members are capped at **Viewer** on every project, whatever role a project owner gives them. A workspace administrator makes someone read-only; a project owner cannot undo that, and trying to grant more is refused.
+
+Reading needs Viewer, changing needs Editor, and managing roles needs Owner. Some things sit at the workspace level rather than in a project, such as datasets, secrets, deployments and the registry. For those, mymlflow checks only your workspace role: anyone who is not read-only can create them.
+
+## Private projects
+
+The server setting for the default project role can be set so that projects are private. Then a workspace member who has no explicit role on a project cannot see it: only workspace administrators and people with a role can open it. The project page shows a note, "Projects are private on this instance", and **Members and access** lists who has access.
+
+With the default of Editor, every workspace member can open every project.
+
+## Read-only roles
+
+If your role is read-only on a project, the app hides actions that would fail. For example, the project **Overview** shows a **Read-only** badge and omits the primary button when the next step needs edit rights. Viewers can open runs, leaderboards, plots, models and deployments, but they cannot train, edit or deploy.
+
+## API keys act as their owner
+
+An API key never has more access than the person who created it. Their workspace and project roles apply to every call, and a key made by a read-only member can only read. On top of that, a key has scopes: **read**, **write**, **predict** and, for platform administrators, **admin**. A key that is limited to **predict** can only call deployed models. See [API keys and scopes](/docs/api/api-keys/).
+
+Some actions never accept an API key, such as creating keys, changing your password and deleting your account. You must be signed in to do them.
+
+## Next steps
+
+<CardGrid>
+<Card title="Workspaces and projects" href="/docs/concepts/workspaces-and-projects/">How the two levels are organised.</Card>
+<Card title="Workspace settings" href="/docs/guides/settings/workspace-settings/">Invite people and manage a workspace.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Credentials and what they allow.</Card>
+<Card title="Permissions, custom roles and group mappings" href="/docs/security/roles-and-permissions/">Every permission, custom roles and group mappings.</Card>
+</CardGrid>

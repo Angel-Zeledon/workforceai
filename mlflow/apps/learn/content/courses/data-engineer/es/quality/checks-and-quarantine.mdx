@@ -1,0 +1,49 @@
+---
+sourceHash: "3ed240c45e59"
+title: "Escribe comprobaciones, bloquea datos malos y pon filas en cuarentena"
+description: "Crea un conjunto de comprobaciones, elige qué ocurre en cada paso, guarda las filas que fallan en cuarentena e importa un conjunto existente."
+kind: app
+minutes: 12
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/data-quality"]
+checkpoint: "Deberías ver un conjunto de comprobaciones con un resultado por regla, un ajuste Bloquear en al menos un paso y una pestaña Cuarentena con filas y las reglas que incumplieron."
+---
+
+En este paso convertirás lo que esperas de una fuente de datos en un conjunto que se ejecuta solo y decide qué pasa cuando falla. Importa porque las filas malas deben detenerse en la puerta con un motivo, no aparecer después como un modelo extraño.
+
+## La idea
+
+Un **conjunto de comprobaciones** es una lista con nombre de reglas (una columna existe o tiene un tipo, proporción de vacíos, único, rango, valores permitidos, patrón de texto, número de filas, frescura, cambio de distribución, comparación de dos columnas, más una regla con fórmula por fila y una regla de tabla). Cada regla termina en aprobada, aviso o fallo. Para cada momento de la vida de los datos eliges **Omitir**, **Solo avisar** o **Bloquear**. Con la **Cuarentena** activada, las filas que incumplen una regla por fila se conservan con las reglas que rompieron, en lugar de solo contarse.
+
+<Screenshot src="/courses/data-engineer/checks-and-quarantine-es.webp" alt="Comprobaciones del conjunto de datos: sugerir reglas, importar una suite y ejecutarla" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre la fuente de datos y su pestaña **Comprobaciones**. Pulsa **Sugerir comprobaciones con mis datos** y lee las reglas propuestas sobre vacíos, rangos, valores permitidos y duplicados; ajústalas con **Editar reglas**.
+2. Pulsa **Añadir una regla con fórmula** y escribe una como `end_date >= start_date`; pulsa **Añadir una regla de tabla** para una comprobación como un mínimo y un máximo sobre la media de una columna. Pulsa **Ejecutar ahora** y lee cada resultado con los valores que fallan.
+3. En **Qué pasa en cada paso**, elige para **Datos nuevos**, **Actualización**, **Antes de entrenar** y **Antes de puntuar**: **Omitir**, **Solo avisar** o **Bloquear**. Define una **Programación** (cada hora, a diario o cada semana).
+4. Activa la **Cuarentena**. Abre la pestaña **Cuarentena** del conjunto, lee las filas con las reglas que incumplieron, **libera** las que consideres correctas y **descarta** el resto. Pulsa **Copia limpia** para guardar los datos sin esas filas como una fuente nueva.
+5. Para reutilizar lo que ya tienes, usa **Importar** con un conjunto de Great Expectations (JSON) o un esquema de pandera, haz una **Vista previa** de las reglas y de las expectativas omitidas con sus códigos y crea el conjunto.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Bloquear todo desde el primer día. Empieza con **Solo avisar**, lee los resultados durante una semana y luego bloquea lo que te inspire confianza.
+- Liberar filas en cuarentena sin mirar por qué. Liberar es un juicio, descartar es una decisión.
+- Esperar que la primera copia de una fuente quede retenida. La primera copia nunca se retiene, porque no hay nada anterior que seguir usando.
+
+## Si vienes de…
+
+- **Great Expectations.** El vocabulario te resultará familiar (conjuntos, expectativas, comprobaciones por fila y agregadas). La plataforma tiene su propio analizador para las importaciones, así que no hace falta ninguno de los dos paquetes y no se ejecuta nada del archivo. Las expectativas personalizadas escritas como código se listan como omitidas.
+- **dbt.** Las pruebas de dbt afirman cosas sobre modelos después de construirlos. Un conjunto aquí se apoya en la versión del conjunto de datos y puede retener los datos nuevos, de modo que la versión anterior sigue en uso hasta que los datos pasen.
+- **Airflow.** En Airflow ramificas o haces fallar una tarea cuando falla la tarea de comprobación. Aquí el ajuste por paso cumple ese papel: **Bloquear** retiene la copia nueva, o se niega a iniciar un entrenamiento o una puntuación, e indica qué regla falló.

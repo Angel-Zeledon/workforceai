@@ -1,0 +1,47 @@
+---
+sourceHash: "821dcfff07a6"
+title: "Lee la clasificación, el registro de búsqueda y el plano del modelo"
+description: "Usa las recomendaciones, compara modelos, mira por qué se detuvo cada uno donde lo hizo y abre los pasos de un modelo ajustado."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["evaluation/cross-validation", "ensembles/blending-and-stacking"]
+docs: ["guides/runs/read-a-run", "guides/runs/improve-a-model"]
+checkpoint: "Deberías ver las recomendaciones de Qué modelo usar con su motivo, un Registro de búsqueda con una decisión por modelo y el Plano de un modelo."
+---
+
+En este paso leerás lo que te dice una ejecución de AutoML más allá de la mejor puntuación. Importa porque la puntuación más alta no siempre es el modelo que hay que desplegar: también cuentan la velocidad, el tamaño y el sobreajuste.
+
+## La idea
+
+Una buena clasificación responde tres preguntas: **qué modelo** (la puntuación y una recomendación con motivo), **cómo llegó hasta ahí** (el registro de búsqueda: pasó, se descartó, se omitió por un presupuesto) y **qué es** (el plano: la cadena de pasos que recorre una fila, de los datos en bruto a la predicción). El gráfico de precisión frente a velocidad une los modelos que nada supera en ambas cosas. El tiempo de predicción se mide una vez tras entrenar en este servidor, así que úsalo para comparar modelos entre sí, no como promesa para producción.
+
+<Screenshot src="/courses/dsmle/read-the-search-es.webp" alt="Tabla de resultados con el mejor modelo" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una ejecución terminada. Bajo la tabla de modelos, lee **Qué modelo usar**: **El más preciso**, **Rápido y preciso** y **El mejor para desplegar**, cada uno con su motivo.
+2. Lee las columnas **Validación cruzada**, **Reserva**, **Tiempo de entrenamiento**, **Tiempo de predicción / 1000 filas**, **Tamaño** y **Notas**. Busca la nota sobre resultados mucho mejores en los datos de entrenamiento que en datos nuevos.
+3. Marca de dos a seis modelos y pulsa **Comparar** para verlos lado a lado con la diferencia respecto al primero.
+4. Abre **Registro de la búsqueda** para leer, etapa por etapa, por qué se detuvo cada modelo: **Pasó a la etapa 2**, **Descartado tras la etapa 1**, **Reentrenado con todas las filas y ajustado** u omitido por un presupuesto.
+5. Abre un modelo y su **Plano del modelo**; elige un paso para ver sus ajustes y columnas. Usa **Añadir como retador** para correrlo junto a un despliegue activo.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Elegir la mejor puntuación sin mirar la nota de sobreajuste.
+- Comparar tiempos de predicción entre máquinas distintas. Compara dentro de una ejecución, en un servidor.
+- Saltarse el plano. Ahí notas que una columna se trató distinto de lo que suponías.
+
+## Como científico de datos
+
+Anota junto a la ejecución por qué elegiste un modelo: "más preciso", "rápido y preciso" o "mejor para desplegar" es un motivo que un revisor puede seguir. Un retador deja que el tráfico real dé el veredicto final.

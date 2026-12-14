@@ -1,0 +1,68 @@
+---
+title: "Edit a notebook together, live"
+description: "Several people work in the same notebook at once: see who is here and where, comment on cells, save versions, and let the edits merge by themselves."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+When live co-editing is on, a notebook can be open for several people at once. Each person types in their own window, everyone sees the changes as they happen, and edits made at the same time merge without anyone having to choose a winner.
+
+## Switch it on
+
+Live co-editing adds a small connection service to the API, so it is **off by default**. An administrator turns it on with `PYCARET_COLLAB_ENABLED=true` and runs the API as a **single worker**: the people in one notebook meet in that worker's memory. The edit log itself is stored in the database, so a restart loses nothing.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PYCARET_COLLAB_ENABLED` | `false` | Turns the service on. |
+| `PYCARET_COLLAB_MAX_PEERS_PER_ROOM` | `8` | Most people in one notebook. |
+| `PYCARET_COLLAB_MAX_ROOMS` | `50` | Most notebooks open at the same time. |
+| `PYCARET_COLLAB_MAX_DOC_BYTES` | 32 MB | Stored size of one live document. |
+| `PYCARET_COLLAB_AUTOSAVE_SECONDS` | `60` | How often the oldest editor saves a version after changes (`0` turns it off). |
+
+When it is off, the notebook list shows no **Co-edit live** button and everyone edits one at a time, as before.
+
+## Two ways in
+
+- **A browser notebook** (JupyterLite). Open the notebook and press **Live co-editing**. The notebook stays in its own page, with its own kernel and outputs; only the cells and their text are shared. Cells that others are working in get a coloured tag with their name.
+- **Any notebook**, through **Co-edit live** in the notebook list. This opens a shared view of the cells: everyone edits the same text, and each cell shows who is in it. Running cells stays in the notebook's own session; a saved version is what a notebook job runs.
+
+## What you see
+
+- **Who is here.** Coloured circles show the people with the notebook open. Hover for a name and their access.
+- **Cursors.** A tag on a cell names the people working in it.
+- **Connection.** *Live* means your edits reach everyone at once. If you go offline, keep working: your changes are kept and merge when the connection returns.
+
+## Comments on cells
+
+Press **Comments** to open the threads of the notebook. Click a cell, write a comment and use `@name` to mention someone: they get a notice in their inbox if they can read the notebook. A comment follows its cell when the cell moves. Reply in a thread, **Resolve** it when it is done, and reopen it if needed. You can edit your own comments; the author or a workspace admin can delete one.
+
+## Versions
+
+**Save a version** stores what is on screen as a notebook version. Versions also appear in the usual history, where you can compare them. **Restore** a version from there and every open window starts again from it; nothing is deleted.
+
+## Who can do what
+
+Access to the notebook decides everything and is checked while you work, so a change applies within a minute:
+
+- **Can edit**: change cells, comment, save and restore versions.
+- **Read only**: follow the edits live and read comments.
+
+If your workspace uses access lists for notebooks (groups and grants), the lower of the project role and the list applies.
+
+## Evaluation limits
+
+Evaluation workspaces have every feature, with caps on the number of editors in one notebook, notebooks with a live document, comments and the size of a live document. The Usage page shows the counts, and a message says which cap was reached.
+
+## Limits to know
+
+- Two edits to the very same characters at once both survive, in an order the system picks.
+- On a browser notebook, your own page and an incoming edit that touch the same spot within a fraction of a second are combined best-effort. Edits between different people are always exact.
+- Outputs and kernels are not shared; each person runs their own.
+
+## Next steps
+
+<CardGrid>
+<Card title="Notebooks and analyses" href="/docs/guides/notebooks-and-analyses/">Open notebooks and run analyses.</Card>
+<Card title="Configuration" href="/docs/self-hosting/configuration/">All the settings of a self-hosted install.</Card>
+</CardGrid>

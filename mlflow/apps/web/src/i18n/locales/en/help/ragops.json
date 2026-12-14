@@ -1,0 +1,107 @@
+{
+  "pipeline": {
+    "title": "RAG pipeline",
+    "body": "Retrieval-augmented generation: your documents are cut into passages and indexed, the best passages for a question are found, and a model answers from them. Answers cite their sources and are advisory."
+  },
+  "chunking": {
+    "title": "Cutting",
+    "body": "How a document is split into passages. Smaller passages are more precise, larger ones keep more context. Overlap repeats the end of one passage at the start of the next so ideas are not cut in half."
+  },
+  "embedding": {
+    "title": "Embeddings",
+    "body": "Numbers that represent a passage so similar ones sit close together. The built-in hashing version only matches shared words. A model or gateway endpoint matches meaning, and sends passages to that model."
+  },
+  "index": {
+    "title": "Vector index",
+    "body": "Where embeddings are searched. pgvector runs inside PostgreSQL when the server has it, hnswlib is a fast approximate search in memory, and the exact scan compares everything. Automatic picks the best available.",
+    "example": "Small pipelines are fine with the exact scan."
+  },
+  "evalSet": {
+    "title": "Evaluation set",
+    "body": "Questions with where each answer should be found. Running one scores how often the pipeline retrieves the right passage, so you can compare policies before you deploy."
+  },
+  "retrievalMetrics": {
+    "title": "Retrieval metrics",
+    "body": "Recall@k: how often a right passage is among the top k. Hit rate: at least one right passage in the top k. MRR: how high the first right passage ranks. nDCG@k rewards right passages near the top."
+  },
+  "judges": {
+    "title": "Judges",
+    "body": "A model reads each answer and scores it: groundedness (supported by the passages), relevance (answers the question) and correctness (matches the reference). Scores are advisory and the calls cost money."
+  },
+  "deploy": {
+    "title": "Deploying a pipeline",
+    "body": "A deployed pipeline answers chat requests sent to the LLM gateway with model set to its name. The endpoint that writes the answers keeps its own budget, limits and guardrails."
+  },
+  "guardrails": {
+    "title": "Guardrails",
+    "body": "Rules on what enters and leaves a gateway endpoint: personal data, toxicity, jailbreak attempts and answer format. They are heuristics, a first line of defence that misses things and can flag harmless text."
+  },
+  "sessionJudges": {
+    "title": "Conversation judges",
+    "body": "A model reads a whole conversation, not one answer, and scores it on a rubric such as resolution, coherence or tone. Scores are advisory and each run costs what the judge endpoint charges."
+  },
+  "toolMetrics": {
+    "title": "Tool-call metrics",
+    "body": "Counts, error rate and latency of the tool steps your agents record in traces. They show which tools fail or slow a conversation down, not whether the right tool was chosen."
+  },
+  "playground": {
+    "title": "Playground",
+    "body": "Send one message to up to three setups, each an endpoint with an optional registry prompt, and compare the answers. Every run is a gateway call and is saved as a trace."
+  },
+  "sources": {
+    "title": "Document sources",
+    "body": "Connectors that keep this pipeline in step with files elsewhere: storage folders, web sites, sitemaps and REST APIs. Syncs are incremental: unchanged documents are skipped and only changed passages are embedded again."
+  },
+  "sourceKind": {
+    "title": "Source kind",
+    "body": "Where the documents live. Storage folders use a workspace connection and its credentials. Web, sitemap and REST sources reach public addresses only, and may use a secret as the token."
+  },
+  "sourceConnection": {
+    "title": "Storage connection",
+    "body": "The workspace connection that names the bucket and holds its credentials. The source only adds the folder to read."
+  },
+  "sourcePrefix": {
+    "title": "Folder prefix",
+    "body": "Only objects under this path are read, for example docs/handbook/. Leave it empty for the whole bucket."
+  },
+  "sourceWeb": {
+    "title": "Web crawl",
+    "body": "Starts at the pages you list and follows links on the same sites, up to the page and depth limits. robots.txt rules, its crawl delay and noindex pages are respected."
+  },
+  "sourceCaps": {
+    "title": "Page and depth limits",
+    "body": "A crawl stops after this many pages or link hops, and a sync never runs longer than the server allows. Documents not reached are kept, not deleted."
+  },
+  "sourceExclude": {
+    "title": "Skipped addresses",
+    "body": "Addresses that contain any of these texts are not visited, for example /blog/ or ?print=1."
+  },
+  "sourceRest": {
+    "title": "REST API source",
+    "body": "Any JSON API can feed documents: say where the list is, which fields hold the id, title and text, and how pages follow each other. Examples cover Confluence, Notion, Drive and SharePoint."
+  },
+  "sourceSecret": {
+    "title": "Secret with the token",
+    "body": "A workspace secret sent as a bearer token, a header or basic credentials, set in the REST settings. It is never shown again and never leaves for another host."
+  },
+  "sourceSchedule": {
+    "title": "Sync schedule",
+    "body": "Minutes between automatic syncs. Leave it empty to sync only when you press Sync now. Very short intervals are not allowed."
+  },
+  "sourceTags": {
+    "title": "Tags",
+    "body": "Labels stored in every document's metadata. Use them to filter a query to one source or topic."
+  },
+  "rerank": {
+    "title": "Reranking",
+    "body": "A second pass that reorders the best candidates. Phrase and proximity needs no model, diverse passages avoids near-duplicates, a gateway model or a cross-encoder judges relevance. If one is unavailable the lexical order is used."
+  },
+  "filters": {
+    "title": "Metadata filters",
+    "body": "Restrict a search to documents whose fields match, such as source=handbook or kind=pdf|md. All keys must match; any listed value counts."
+  },
+  "rewrite": {
+    "title": "Query suggestion",
+    "body": "A model proposes a clearer standalone search query from your question. It is only a suggestion: nothing is searched with it until you accept it."
+  }
+}

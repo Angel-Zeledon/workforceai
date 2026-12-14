@@ -1,0 +1,71 @@
+---
+title: "Ask one chat and let it find the right agent"
+description: "Use the single-entry chat, see which agent answered, pin one when you want, and know the three views of the company."
+kind: app
+app:
+  product: office
+  path: "/asistente"
+minutes: 9
+theory: []
+docs: []
+checkpoint: "You should be able to send a data request from the chat, read which agent answered, pin an agent and unpin it, and say which of the three views (employee, department lead, direction) a colleague has and why."
+---
+
+In this step you will learn how a company with many departments lets you ask for data work without knowing which agent owns it. It matters because in a large company the person who can answer your question is rarely the one you would guess, and a list of fifty agents is no way to start a task.
+
+## The idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/one-chat-for-every-request-en.webp" alt="Employee chat with a single entry point: the request goes to the right agent and the reply shows which agent answered, with a «View trace» link." />
+
+The **assistant** (the chat at `/asistente`) has a single entry. You write the request in plain words; the platform decides which agent of your department should answer and tells you which one did, in a line under the answer (**Answered by: …**). Nothing about the agent is hidden: you can see who answered, what sources it used and what it asked for approval.
+
+Three ideas sit behind that:
+
+- **Automatic or pinned.** The **Who answers you** menu has two states. **Automatic** (your request goes to the right agent) is the default. **Pinned** keeps every message with one agent until you remove the pin. Pin when you are in a long piece of work with one agent, for example a data quality agent you are tuning; go back to automatic when you change topic.
+- **Departments form a tree.** A company is not flat: Finance contains Accounts payable, which contains National suppliers. Every department, called an office, has its own agents, files, memory and conversation, and they do not mix with those of another office. The office of the whole company is called **General**. Rules, limits and budgets go down the tree and the stricter one wins.
+- **Three views, one product.** What you see depends on who you are, and the server decides it, not the screen.
+  - **Employee.** The chat and your own work. No office, no metrics, nobody else's work.
+  - **Department lead.** The head of an office sees and manages their branch: people, agents, folders and what waits for their approval (**My department**).
+  - **Direction.** Above the leads, with all departments and the General office (**Company**). Direction is split into functions that are assigned to people without making them administrators: business, platform administration, compliance and finance.
+
+<Note>
+The routing is a recommendation made for you, not a permission. Whichever agent answers, it uses your permissions and your department's rules, never more.
+</Note>
+
+## Step by step
+
+<Steps>
+
+1. Open the assistant from the sidebar and look at the box at the bottom. Its placeholder says **Write your request; I send it to the right agent**.
+2. Write a request with a clear verb and subject, for example "Summarise last week's failed loads and say which tables are affected." Send it.
+3. Read the answer and the line **Answered by: …**. That is the agent that took your request. If the sources or the plan look wrong for your question, say so in the same chat and ask for a different angle.
+4. If two or three agents could take it, the chat asks: **Is it for A or for B?** or **Which of your agents is this request for?** Pick one and it is sent. It is faster than guessing, and it teaches the router your habits.
+5. Open the **Who answers you** menu. Choose an agent to get **Pinned to … · Remove**, or leave **Automatic**. To go back, select the remove link next to the pin.
+6. If none of your agents handles the topic you will see **None of your agents handles this**, and your text stays in the box. Select **Ask another department** to send it to the office that owns the topic, or **Ask a department** to put a question to one.
+7. If you lead a department, open **My department** and look at its tabs: **Summary**, **People**, **Agents**, **Folders**, **Rules and approvals**, **Budget** and **Subdepartments**. The last one shows the offices that depend on yours; each inherits your rules and your budget.
+8. If you are part of direction, open **Company**. Its tabs (for example **Departments**, **Results**, **Budget and chargeback**, **Traceability and audit**, **Access reviews**, **Security and platform**) appear only for the functions you hold.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. What you see in tabs 7 and 8 depends on the role the account has.
+</Note>
+
+## For your role
+
+- **Data engineers.** Instead of opening a ticket to find who owns a pipeline problem, you write the request and the router sends it to the data quality or incident agent of your office. Pin the agent while you work a long incident, and read the answering agent before you act on a recommendation that touches a job.
+- **Data scientists.** You ask for an analysis or a model write-up in the same chat where colleagues ask for other things. The answer names the agent that prepared it, so you can reproduce the request later with the same agent pinned, as you would keep the same experiment name.
+- **Data analysts.** Recurring reports and quick questions go through one entry. When the question belongs to another department (for example Finance owns the figure), the chat says so and you send it there, instead of getting an answer from an agent that should not know.
+
+## Common mistakes
+
+- Leaving an agent pinned and then asking something that belongs elsewhere. If the answer feels off-topic, check the menu first.
+- Writing a request with no subject ("make the report"). The router chooses on the words you give it; name the dataset, the period and the output.
+- Treating the line **Answered by** as decoration. It is the first thing to read when two answers disagree.
+- Expecting to see another department's work because you are a good colleague of theirs. Offices do not mix; ask them through **Ask another department**.
+
+## If you come from…
+
+- **Microsoft Copilot.** There you usually talk to one assistant that works over your Microsoft 365 data. Here one entry fronts many agents organised by department, and every answer says which agent gave it.
+- **ChatGPT Enterprise.** A shared workspace with custom assistants that people pick from a list. Here the router picks for you by default and you can pin one when you want the list behaviour.
+- **Gemini.** An assistant tied to the user's workspace apps. Here the unit is the company's tree of departments, each with its own agents, files and budget, and the view you get depends on your role.

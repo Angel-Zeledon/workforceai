@@ -1,0 +1,97 @@
+---
+sourceHash: "3b5a5c1cbdd8"
+title: "Tu cuenta"
+description: "Perfil, contraseña, notificaciones, exportación de datos y claves de API."
+status: complete
+updated: "2026-11-22"
+---
+
+Tu cuenta te pertenece a ti, no a un espacio de trabajo. Contiene tu nombre, tu contraseña, cómo te contacta mymlflow, tus claves de API personales y tus derechos sobre tus datos. Los ajustes que afectan a todos los miembros de un espacio de trabajo están en [Ajustes del espacio de trabajo](/docs/guides/settings/workspace-settings/).
+
+Para abrirla, selecciona tu nombre en la parte inferior de la barra lateral y elige **Cuenta**. La página tiene dos pestañas: **Perfil** y **Claves de API**.
+
+## Perfil
+
+En la pestaña **Perfil**, la tarjeta **Perfil** muestra tu correo electrónico, que aquí no puedes cambiar, y tu **Nombre para mostrar**. Escribe un nombre (de hasta 128 caracteres) y selecciona **Guardar perfil**. Déjalo vacío para que se te muestre por tu correo electrónico.
+
+Debajo del perfil encontrarás las tarjetas **Tema** (**Claro**, **Oscuro** o **Sistema**) e **Idioma**. Se aplican solo en este navegador. Los documentos legales se mantienen en inglés.
+
+## Cambiar tu contraseña
+
+<Steps>
+
+### Abre la tarjeta Contraseña
+
+En la pestaña **Perfil**, busca la tarjeta **Contraseña**.
+
+### Escribe las contraseñas
+
+Escribe tu **Contraseña actual** y después la **Nueva contraseña** y **Confirmar nueva contraseña**. La nueva contraseña debe tener al menos 10 caracteres y como máximo 72, y debe ser distinta de la actual. Si las dos nuevas contraseñas no coinciden, el formulario dice "Las contraseñas no coinciden".
+
+### Cámbiala
+
+Selecciona **Cambiar contraseña**. La página confirma con "Contraseña cambiada".
+
+</Steps>
+
+Cambiar tu contraseña cierra tu sesión en tus otros dispositivos. Tus claves de API siguen funcionando, así que si una clave pudo quedar expuesta, revócala en la pestaña **Claves de API**.
+
+Si olvidaste tu contraseña, usa el enlace "olvidé mi contraseña" de la página de inicio de sesión. mymlflow te envía por correo un enlace para elegir una nueva, siempre que el correo esté configurado en tu servidor. Si no lo está, la página de inicio de sesión te pide que pidas a tu administrador del espacio de trabajo que restablezca la contraseña.
+
+## Notificaciones
+
+La tarjeta **Notificaciones** tiene tres interruptores. Cada uno te envía un correo electrónico:
+
+| Interruptor | Recibes un correo cuando |
+|---|---|
+| **Ejecución fallida** | Falla una de tus ejecuciones. |
+| **Ejecución terminada** | Una de tus ejecuciones termina con éxito. |
+| **Alerta de deriva** | Un despliegue que creaste presenta deriva. |
+
+Si el correo no está configurado en el servidor, la tarjeta lo indica ("El correo no está configurado en este servidor, así que estas preferencias todavía no tienen efecto"). En un servidor propio, tu administrador configura el correo; consulta [Configuración](/docs/self-hosting/configuration/). Para las alertas que van a un canal en lugar de a tu bandeja de entrada, consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+## Exportar o eliminar tus datos
+
+La tarjeta **Tus datos** te da control sobre lo que mymlflow guarda sobre ti.
+
+**Exportar.** Selecciona **Descargar mis datos** para obtener un archivo JSON con tu perfil, tus membresías en espacios de trabajo y los metadatos de tus conjuntos de datos, experimentos y ejecuciones. Los archivos de datos sin procesar no se incluyen.
+
+**Eliminar.** Selecciona **Eliminar mi cuenta** para borrar tu cuenta de forma permanente.
+
+<Steps>
+
+### Lee el diálogo
+
+El diálogo **¿Eliminar tu cuenta?** advierte que esta acción no se puede deshacer y que tu sesión se cerrará en todas partes.
+
+### Confirma con tu correo electrónico
+
+En el campo **Escribe** seguido de tu correo, escribe tu dirección de correo electrónico y después selecciona **Eliminar cuenta**.
+
+</Steps>
+
+Lo que ocurre después:
+
+- Los espacios de trabajo en los que eres el único miembro se eliminan junto con sus datos.
+- Se te quita de todos los demás espacios de trabajo.
+- Tus sesiones y claves de API dejan de funcionar, y tu correo electrónico se reemplaza para que la dirección ya no pueda vincularse contigo.
+
+<Warning title="Algunas cuentas aún no se pueden eliminar">
+Si eres propietario de un espacio de trabajo que tiene otros miembros, la eliminación se rechaza: traspasa su propiedad (Ajustes > General > Propietario) o elimínalo antes. Si eres el único administrador de uno así, nombra a otro administrador o quita antes a los demás miembros. El último administrador activo de la plataforma tampoco puede eliminar su cuenta hasta que exista otro.
+</Warning>
+
+## Claves de API
+
+Abre la pestaña **Claves de API**, o selecciona **Administrar claves de API** en la pestaña **Perfil**. Aquí creas claves personales para scripts, trabajos de CI y asistentes de IA, y revocas las claves que ya no necesitas. La lista **Tus claves** muestra el nombre de cada clave, su **Prefijo**, la fecha de **Caduca** y su estado (**activa**, **caducada** o **revocada**).
+
+La creación de una clave, el alcance **predict**, la visualización única de la clave y cómo usarla se explican en [Claves de API y alcances](/docs/api/api-keys/).
+
+Crear claves, cambiar tu contraseña y exportar o eliminar tu cuenta requieren una sesión iniciada. Una solicitud hecha con una clave de API se rechaza para estas acciones.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea y limita claves de API personales.</Card>
+<Card title="Resumen de seguridad" href="/docs/security/overview/">Cómo mymlflow protege las cuentas y los datos.</Card>
+<Card title="Ajustes del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Miembros, plan e integraciones.</Card>
+</CardGrid>

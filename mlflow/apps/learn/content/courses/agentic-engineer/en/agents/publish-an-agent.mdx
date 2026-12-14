@@ -1,0 +1,43 @@
+---
+title: "Publish an agent as an endpoint, a chat page and an MCP tool"
+description: "Give a fixed agent version a stable alias, call it through an OpenAI-compatible address, embed a chat page, expose it over MCP and gate every move of the alias with an evaluation."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/agent-publishing", "api/agent-operations"]
+checkpoint: "You should see a published alias on a fixed agent version, a call to its OpenAI-compatible address that returns an answer, and a regression gate that refuses a move to a version with a lower score."
+---
+
+In this step you will publish an agent so other people and programs can use it, and you will control which version they get. It matters because an alias that always points at the newest version changes behaviour without anyone deciding to.
+
+## The idea
+
+Publishing gives an agent version a stable name, the **alias**. An alias points at one version, and versions never change, so a published agent only behaves differently when someone moves the alias on purpose. One publication can be used three ways at once, and each runs the pinned version through the same steps, checks and approvals as a run started by hand. The **OpenAI-compatible endpoint** accepts the usual chat format under the model name `agent:<alias>`; the call waits up to a minute, and if an approval is needed the answer names the run to follow. The **chat page** gives a hosted page that you can embed in an iframe; visitors do not sign in, and any tool that is not read-only waits for an approver, whatever the version allows. The **MCP tool** lists the agent in the platform's MCP server so an assistant can ask it. A **regression gate** names an evaluation task set: a move of the alias is refused unless the new version was evaluated, scores at or above the threshold, and does not score lower than the version it replaces.
+
+## Step by step
+
+<Steps>
+
+1. Open the agent in **Models**, then **Agents**, and publish a version under an alias such as `support`.
+2. Create an API key with the **agent** scope and call the endpoint with the model name `agent:support`. Pass a `user` value to keep a conversation thread.
+3. Turn on **Chat page** to get an embed link. Add the sites that may embed it under **Allowed origins**.
+4. Turn on **MCP** if an assistant should call the agent.
+5. Attach an evaluation task set as the gate. Try to move the alias to a new version and read the reason if it is refused.
+6. Watch the daily message cap and the rate limit; they protect your budget from a busy chat page.
+
+</Steps>
+
+## Common mistakes
+
+- Using a key without the agent scope. It can only talk to published agents, so it needs that scope to call them.
+- Expecting a visitor's approval. Anonymous visitors never change anything alone.
+- Skipping the gate. Without it, an alias moves whenever someone decides.
+
+## If you come from…
+
+- **OpenAI Assistants or Responses hosting.** Each assistant is an object you call. Here the alias is a stable name that you can move, and the gate protects the move.
+- **Amazon Bedrock agent aliases.** Aliases also point at a version. Here the gate needs an evaluation score, and the MCP tool is part of the publication.
+- **A custom chat widget.** You would build the page, the limits and the approvals yourself. Here they come with the publication.

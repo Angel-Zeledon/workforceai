@@ -1,0 +1,220 @@
+{
+  "title": "Account",
+  "subtitle": "Profile, password, theme, language, API keys and your data.",
+  "profile": {
+    "header": "Profile",
+    "displayName": "Display name",
+    "save": "Save profile"
+  },
+  "password": {
+    "header": "Password",
+    "current": "Current password",
+    "new": "New password (min. 10 characters)",
+    "confirm": "Confirm new password",
+    "mismatch": "Passwords do not match.",
+    "signsOutOthers": "Changing your password signs you out of your other devices. API keys keep working: revoke them on the API keys page if they may be compromised.",
+    "submit": "Change password",
+    "changed": "Password changed.",
+    "tooLong": "Password must be at most {{max}} bytes (accented and special characters take more than one)."
+  },
+  "language": {
+    "header": "Language",
+    "hint": "Applies to this browser."
+  },
+  "notifications": {
+    "header": "Notifications",
+    "emailDisabled": "Email is not set up on this server, so these preferences have no effect yet.",
+    "runFailed": "Run failed",
+    "runFailedHint": "Email me when one of my runs fails.",
+    "runFinished": "Run finished",
+    "runFinishedHint": "Email me when one of my runs completes successfully.",
+    "driftAlert": "Drift alert",
+    "driftAlertHint": "Email me when a deployment I created drifts.",
+    "costAlert": "Budget alert",
+    "costAlertHint": "Email me when a cost budget of a workspace I administer reaches its warning level or is used up."
+  },
+  "apiKeys": {
+    "header": "API keys",
+    "manage": "Manage API keys"
+  },
+  "data": {
+    "header": "Your data",
+    "exportBody": "Download a JSON file with your profile, workspace memberships and the metadata of your datasets, experiments and runs. Raw files are not included.",
+    "export": "Download my data",
+    "deleteBody": "Permanently delete your account. Workspaces where you are the only member are deleted with it.",
+    "delete": "Delete my account",
+    "dialogTitle": "Delete your account?",
+    "dialogBody": "This cannot be undone. You will be signed out everywhere, and workspaces where you are the only member will be deleted with your account.",
+    "confirmDelete": "Delete account",
+    "typeToConfirm": "Type {{email}} to confirm",
+    "yourEmail": "your email"
+  },
+  "connect": {
+    "subtitle": "Let your coding agent train and deploy models for you. Create a key, paste the setup into your editor, then ask for what you want in plain words.",
+    "keyTitle": "1. Create a key for your editor",
+    "keyBody": "The key lets your agent look things up, train, deploy and call models. It never makes an endpoint public.",
+    "workspaceLabel": "Workspace",
+    "workspaceAll": "All my workspaces",
+    "scopes": "Permissions: read, write and predict.",
+    "create": "Create key",
+    "createAnother": "Create another key",
+    "creating": "Creating...",
+    "created": "Key created. It is already inside the setup on the right and will not be shown again, so copy the setup now.",
+    "existingKey": "Already have a key with read, write and predict permissions? Use it in place of YOUR_API_KEY.",
+    "configTitle": "2. Paste this setup",
+    "clientLabel": "Editor",
+    "client": {
+      "claude": "Claude Code",
+      "cursor": "Cursor",
+      "vscode": "VS Code"
+    },
+    "intoFile": "Save this in {{file}} (project root):",
+    "intoTerminal": "Run this in your terminal:",
+    "placeholderHint": "Replace YOUR_API_KEY with your key, or create one on the left to fill it in.",
+    "tryTitle": "3. Ask for a model",
+    "tryBody": "Open your agent and try:",
+    "tryPrompt": "Train a model on this CSV to predict churn, tell me which one won and give me an endpoint."
+  },
+  "tabs": {
+    "connect": "Connect your editor",
+    "profile": "Profile",
+    "apiKeys": "API keys",
+    "label": "Account sections",
+    "security": "Security",
+    "sounds": "Sounds"
+  },
+  "security": {
+    "title": "Two-step verification",
+    "intro": "Ask for a second proof after your password: a code from an authenticator app or a security key. Someone who learns your password still cannot sign in.",
+    "statusOn": "Two-step verification is on.",
+    "statusOff": "Two-step verification is off.",
+    "requiredByOn": "Required by these workspaces: {{workspaces}}.",
+    "requiredByOff": "These workspaces require two-step verification: {{workspaces}}. Set it up, then sign out and in again to keep using them.",
+    "noFactors": "No authenticator app or security key yet.",
+    "factorsLabel": "Your second factors",
+    "kindTotp": "Authenticator app",
+    "kindKey": "Security key",
+    "added": "Added {{date}}",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "never used",
+    "remove": "Remove",
+    "removeAria": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "You will no longer be able to use it to sign in.",
+    "removeLast": "This is your last second factor: two-step verification turns off and your recovery codes stop working.",
+    "removeLastRequired": "This is your last second factor. {{workspaces}} require two-step verification, so you will lose access to them until you set it up again.",
+    "removed": "{{name}} was removed.",
+    "setupTotp": "Set up authenticator app",
+    "addKey": "Add security key",
+    "appsHint": "Any authenticator app works, for example Google Authenticator, Microsoft Authenticator, 1Password or Authy.",
+    "totp": {
+      "title": "Set up an authenticator app",
+      "scan": "Scan this QR code with your authenticator app.",
+      "qrLabel": "QR code for your authenticator app",
+      "cantScan": "Can't scan it? Enter the key by hand",
+      "secretHint": "Type this key into the app (time based, 6 digits):",
+      "copySecret": "Copy key",
+      "code": "Enter the 6-digit code the app shows now",
+      "name": "Name (optional)",
+      "namePlaceholder": "Authenticator app",
+      "confirm": "Turn on",
+      "confirming": "Checking…",
+      "added": "Authenticator app added."
+    },
+    "key": {
+      "title": "Add a security key",
+      "body": "Give it a name, then follow your browser's prompt (touch the key, or use your device's fingerprint or PIN).",
+      "name": "Name",
+      "defaultName": "Security key",
+      "register": "Continue",
+      "waiting": "Waiting for the key…",
+      "added": "Security key added.",
+      "cancelled": "The security key request was cancelled or timed out. Try again."
+    },
+    "codes": {
+      "header": "Recovery codes",
+      "intro": "If you lose your phone or key, a recovery code signs you in once.",
+      "left_one": "{{count}} code left.",
+      "left_other": "{{count}} codes left.",
+      "regenerate": "Create new codes",
+      "regenerateTitle": "Create new recovery codes?",
+      "regenerateBody": "Your current recovery codes stop working right away.",
+      "title": "Save your recovery codes",
+      "body": "Keep them somewhere safe, such as a password manager. Each code works once.",
+      "once": "These codes are shown only now.",
+      "listLabel": "Recovery codes",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download",
+      "done": "I saved them"
+    },
+    "reauth": {
+      "title": "Confirm your password",
+      "body": "For your security, enter your password to change two-step verification.",
+      "password": "Current password",
+      "confirm": "Confirm"
+    },
+    "banner": {
+      "workspace": "This workspace requires two-step verification.",
+      "installation": "This installation requires two-step verification.",
+      "setUp": "Set it up now",
+      "signInAgain": "Sign out and sign in again with your second factor.",
+      "dismiss": "Dismiss"
+    },
+    "kindPasskey": "Passkey",
+    "passkey": {
+      "add": "Add passkey",
+      "badge": "Passkey",
+      "explain": "A passkey signs you in without your password, using your device's fingerprint, face or PIN. It counts as two-step verification on its own.",
+      "title": "Add a passkey",
+      "body": "Give it a name, then follow your browser's prompt. The passkey is saved on this device or your password manager and asks for your fingerprint, face or PIN.",
+      "defaultName": "Passkey",
+      "added": "Passkey added. Next time, choose \"Sign in with a passkey\" on the sign-in page."
+    }
+  },
+  "sounds": {
+    "header": "Notification sounds",
+    "cuesHeader": "Sounds",
+    "quietHeader": "Quiet hours",
+    "intro": "Short, soft sounds for things that need your attention. They never replace the badges and messages on screen. Your browser only allows sound after you have clicked or typed on the page once.",
+    "master": "Play sounds",
+    "volume": "Volume",
+    "sample": "Play sample",
+    "sampleFor": "Play sample: {{cue}}",
+    "cueSwitch": "Sound: {{cue}}",
+    "quiet": "Quiet hours",
+    "from": "From",
+    "to": "to",
+    "rules": "At most one sound every 2 seconds. In a hidden tab only alerts and approval requests make a sound. Nothing plays for something you just did yourself, except when a long job finishes.",
+    "cue": {
+      "success": {
+        "label": "Finished",
+        "hint": "A run, training or deployment finished well."
+      },
+      "failure": {
+        "label": "Failed",
+        "hint": "A run or job failed."
+      },
+      "alert": {
+        "label": "Alert",
+        "hint": "Monitoring, drift or a service-level breach."
+      },
+      "approval": {
+        "label": "Approval requested",
+        "hint": "Something is waiting for your decision in the inbox."
+      },
+      "mention": {
+        "label": "Mention or comment",
+        "hint": "Someone mentioned you or commented."
+      },
+      "message": {
+        "label": "Reply",
+        "hint": "An assistant or agent answered you."
+      },
+      "click": {
+        "label": "Click confirmation",
+        "hint": "A tiny tick when you confirm an action. Off by default."
+      }
+    }
+  }
+}

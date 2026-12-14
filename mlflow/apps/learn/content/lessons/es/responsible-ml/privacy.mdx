@@ -1,0 +1,128 @@
+---
+sourceHash: "df09d5f0c78e"
+title: "Privacidad y datos sensibles"
+description: "Recopila menos, reduce el detalle, limita el acceso y lleva un registro: hábitos prácticos de privacidad para proyectos de aprendizaje automático."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Identificar datos personales y sensibles en un conjunto de datos"
+  - "Aplicar minimización de datos y generalización antes del entrenamiento"
+  - "Usar roles, proyectos privados y el registro de auditoría para controlar y revisar el acceso"
+prerequisites:
+  - "craft/problem-framing"
+docs:
+  - "concepts/roles-and-permissions"
+  - "security/overview"
+tryIt:
+  section: settings
+  label: "Revisa quién puede ver tu proyecto"
+  steps:
+    - "Abre Ajustes y elige Miembros."
+    - "Lee el rol de cada miembro. ¿Alguien tiene más acceso del que necesita su trabajo?"
+    - "Pregunta a tu administrador del espacio de trabajo si los proyectos son privados por defecto en esta instalación (solo sus miembros explícitos y los administradores del espacio de trabajo pueden verlos)."
+    - "Pregunta a tu administrador del espacio de trabajo dónde está el registro de auditoría y qué cambios registra."
+quiz:
+  - q: "¿Cuál de estos es un dato personal?"
+    options:
+      - "La temperatura promedio de una ciudad"
+      - "El número de filas de una tabla"
+      - "La tasa de aprendizaje de un modelo"
+      - "Una columna con fechas de nacimiento exactas vinculadas a IDs de clientes"
+    answer: 3
+    explain: "Un dato es personal cuando se relaciona con una persona identificable, directa o combinándolo con otros datos. Las fechas de nacimiento ligadas a IDs lo son."
+  - q: "¿Qué significa minimización de datos?"
+    options:
+      - "Comprimir archivos para ahorrar espacio"
+      - "Borrar el modelo después del entrenamiento"
+      - "Recopilar y conservar solo los datos que necesitas para el propósito declarado"
+      - "Usar modelos pequeños"
+    answer: 2
+    explain: "Si una columna no hace falta para la predicción, no recopilarla o no usarla elimina el riesgo que conlleva. Es la protección más barata."
+  - q: "Una tabla tiene k = 1 para su combinación de edad y código postal. ¿Qué significa?"
+    options:
+      - "Todos comparten la misma edad"
+      - "La tabla es perfectamente anónima"
+      - "Al menos una persona es única en esas columnas, así que podría ser reidentificada"
+      - "Los datos no tienen valores faltantes"
+    answer: 2
+    explain: "k es el tamaño del grupo más pequeño de filas que se ven idénticas en las columnas identificadoras. Con k = 1, alguien está solo en su grupo y puede ser señalado."
+---
+
+## Intuición
+
+Un proyecto de modelos reúne mucha información sobre personas: quiénes son, qué compraron, dónde viven. La mayor parte se dio con un propósito, como entregar un pedido. Usarla para entrenar un modelo es un uso nuevo, y trae responsabilidad.
+
+Empieza con dos ideas.
+
+**Dato personal** es cualquier información relacionada con una persona identificable. Los nombres y los correos son evidentes. Menos evidentes son los IDs, los números de dispositivo, las ubicaciones y las combinaciones de columnas corrientes: la edad, el código postal y el cargo juntos pueden señalar a un individuo. **Dato sensible** es un dato personal cuyo mal uso causa más daño: salud, finanzas, etnia, religión, opiniones políticas, biometría, datos de menores. Leyes como el RGPD les dan una protección extra y piden una base legal para usarlos. Consulta con tu área legal o de privacidad qué te aplica; esta lección es práctica, no asesoría legal.
+
+Luego, cuatro hábitos, en orden de cuánto ayudan:
+
+1. **Recopila menos (minimización de datos).** Antes de usar una columna, pregunta si el modelo realmente la necesita. Una columna que nunca cargas no puede filtrarse.
+2. **Reduce el detalle.** Reemplaza valores exactos por otros más gruesos: rangos de edad en lugar de fechas de nacimiento, los primeros dígitos de un código postal, un mes en lugar de una marca de tiempo. Quita los identificadores directos, como nombres y correos, antes del análisis.
+3. **Limita el acceso.** Solo deben ver los datos las personas que los necesitan, con el mínimo acceso que les permita trabajar.
+4. **Lleva un registro.** Debes poder responder "¿quién cambió qué, y cuándo?".
+
+Quitar los nombres no es anonimizar. Si unas pocas columnas corrientes bastan para aislar a una persona, el dato sigue siendo personal. Una comprobación útil es contar cuántas filas comparten cada combinación de esas columnas.
+
+## Visualízalo
+
+<Figure caption="Cuatro hábitos que protegen los datos personales a lo largo de un proyecto, de menor esfuerzo y mayor impacto a la izquierda.">
+<PrivacyLayers />
+</Figure>
+
+## La matemática
+
+Dos ideas pequeñas valen la pena.
+
+**k-anonimato.** Elige las columnas que, combinadas, podrían identificar a alguien (llamadas **cuasi-identificadores**: edad, código postal, género). Agrupa las filas por sus valores. El tamaño del grupo más pequeño es <M tex="k" />:
+
+<MathBlock tex="k = \min_{g} \; |\{\text{rows with quasi-identifier values } g\}|" />
+
+Si <M tex="k = 1" />, al menos una persona es única y cualquiera que conozca esos valores puede reidentificarla. Un <M tex="k" /> mayor significa que cada persona se esconde entre al menos <M tex="k" /> personas parecidas. No es una garantía: si todas las filas de un grupo comparten un valor sensible (por ejemplo, el mismo diagnóstico), ese valor se filtra igual. Trata k como una herramienta rápida de cribado.
+
+**La generalización aumenta k.** Los valores más gruesos hacen los grupos más grandes, a costa del detalle que el modelo podría querer. Esa es la compensación entre privacidad y utilidad, y la decides a propósito.
+
+## Ejemplo resuelto
+
+Una clínica guarda 12 filas de pacientes con dos cuasi-identificadores: el rango de edad y los tres primeros dígitos del código postal. (Datos ilustrativos.)
+
+| Rango de edad | Prefijo del código postal | Filas |
+|---|---|---|
+| 30-39 | 282 | 3 |
+| 40-49 | 282 | 2 |
+| 40-49 | 100 | 3 |
+| 50-59 | 100 | 4 |
+
+El grupo más pequeño tiene 2 filas, así que <M tex="k = 2" />. Dos personas del grupo 40-49, 282 son difíciles de distinguir entre sí, pero fáciles de distinguir del resto. Un poco más de generalización ayuda. Une los rangos de edad 30-39 y 40-49 en 30-49:
+
+| Rango de edad | Prefijo del código postal | Filas |
+|---|---|---|
+| 30-49 | 282 | 5 |
+| 30-49 | 100 | 3 |
+| 50-59 | 100 | 4 |
+
+Ahora <M tex="k = 3" />. Antes, con edades exactas y códigos postales completos, casi todas las filas estarían solas, así que <M tex="k = 1" />. Cada paso cambia un poco de detalle por más protección. Pregúntate si el modelo pierde algo importante: si rangos de diez años predicen igual de bien que edades exactas, el detalle más fino era solo riesgo.
+
+Otro ahorro pequeño: la tabla de la clínica también tenía nombre, correo y teléfono. Ninguno ayuda a predecir el resultado, así que se quitan antes de que los datos lleguen al modelo. Eso es minimización de datos, y no costó nada en exactitud.
+
+## Cómo lo hace mymlflow
+
+- **Roles.** Los roles del espacio de trabajo incluyen propietario, administrador, administrador de proyecto, ingeniero de ML, científico de datos, visor y cuenta de servicio. Las cuentas de visor y de servicio son de solo lectura en todas partes.
+- **Roles de proyecto.** Dentro de un proyecto, las personas son visor, editor o propietario. Tu rol efectivo en un proyecto depende de tu rol en el espacio de trabajo, de cualquier concesión explícita y del valor predeterminado de la instalación; los roles de espacio de trabajo de solo lectura quedan limitados a visor.
+- **Proyectos privados.** Una instalación puede configurarse para que los proyectos sean visibles solo para sus miembros explícitos y para los administradores del espacio de trabajo, en lugar de dar acceso de editor a todos los miembros por defecto.
+- **Secretos.** Las contraseñas de conexión y las claves de proveedores de IA se guardan cifradas. Las claves actúan con los permisos de la persona que las posee.
+- **Registro de auditoría.** Cada cambio hecho a través de la API (crear, actualizar, borrar) se registra con quién lo hizo y con una carga útil de la que se eliminan los campos que parecen secretos. Las lecturas no se registran. El registro de toda la instalación lo ven los superusuarios; los administradores del espacio de trabajo ven un registro limitado a su espacio.
+- **Despliegues.** Elige el modo de acceso más restringido: Miembros del espacio de trabajo o Clave de API, no Público, a menos que el modelo esté pensado para cualquiera.
+
+Recuerda que mymlflow protege quién puede abrir los datos dentro de la plataforma. No decide si puedes usar los datos. Eso sigue siendo tu responsabilidad.
+
+## Errores comunes
+
+- **Usar todas las columnas disponibles.** Más columnas significan más riesgo y, a menudo, poca exactitud a cambio. Incluye una columna solo cuando puedas decir por qué la necesita el modelo.
+- **Creer que quitar los nombres anonimiza los datos.** Las combinaciones de columnas corrientes pueden identificar a personas. Revisa los tamaños de los grupos.
+- **Pegar datos personales reales en un cuaderno compartido o en una captura.** Las copias escapan a tus controles. Usa muestras o valores enmascarados al compartir.
+- **Dar acceso amplio "por comodidad".** Empieza por el mínimo acceso y concede más cuando se pida.
+- **Olvidar el propio modelo.** Los modelos y sus predicciones pueden revelar información de sus datos de entrenamiento. Trata un modelo entrenado con datos sensibles como sensible, y evita los endpoints públicos para él.

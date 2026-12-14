@@ -1,0 +1,220 @@
+---
+sourceHash: "3822ed053236"
+title: "Monitoreo de modelos"
+description: "Vigila cada modelo desplegado hora a hora o día a día: deriva, calidad de datos y precisión real, con métricas propias y alertas que no parpadean."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "mlops/monitoring"
+---
+
+El **monitoreo de modelos** convierte el tráfico de un despliegue en **ventanas**: una por hora, día o semana. Cada ventana guarda un puñado de números que puedes comparar en el tiempo, combinar en métricas propias y usar para recibir alertas cuando algo va mal. Funciona con todos los modelos de clasificación y regresión desplegados.
+
+Es independiente de los [reportes de deriva](/docs/monitoring/drift-and-alerts/) anteriores, que siguen funcionando igual. Usa el monitoreo de modelos cuando quieras una serie temporal de muchas métricas, la precisión real a partir de las respuestas que reúnes más tarde, o reglas de alerta que esperan a varias ventanas malas seguidas antes de avisar.
+
+Todas las cuentas lo tienen, también la cuenta de evaluación alojada. Las cuentas de evaluación tienen todas las funciones; las únicas diferencias son los topes que se listan al final de esta página.
+
+## Qué se monitorea en cada ventana
+
+Solo cuenta el tráfico real: las llamadas al endpoint, no las pruebas hechas desde la aplicación. En una ventana se leen hasta 5.000 llamadas registradas.
+
+| Familia | Métricas | Qué te dice |
+|---|---|---|
+| Volumen | `predictions` | Cuántas filas se puntuaron. |
+| Calidad | `error_rate`, `dq_missing_rate`, `dq_out_of_range_rate`, `dq_new_category_rate`, `dq_schema_violation_rate` | Llamadas fallidas, entradas vacías, números fuera del rango visto en el entrenamiento, categorías que el modelo nunca vio y filas con columnas ausentes o de tipo equivocado. |
+| Deriva de predicciones | `prediction_psi`, `prediction_js`, `score_psi`, `prediction_mean`, `positive_rate` | Si las propias respuestas se movieron: la proporción de cada clase (o la dispersión de los números) frente a la línea base, y la puntuación de la clase positiva. |
+| Deriva de entradas | `feature_psi_max` | El mayor cambio entre todas las entradas. La ventana también guarda el cambio de cada entrada y las cinco principales. |
+| Deriva de atribución | `attribution_ndcg`, `attribution_shift_max` | Si cambiaron las entradas que más pesan en las respuestas (necesita el [muestreo de explicaciones](#muestreo-de-explicaciones)). |
+| Rendimiento | `label_coverage` y, en clasificación, `accuracy`, `precision`, `recall`, `f1`, `auc`, `log_loss`; en regresión, `mae`, `rmse`, `mape`, `r2`, `bias` | Qué tan bueno es de verdad el modelo, una vez que envías las respuestas reales. |
+
+Una métrica que no se puede calcular (pocas filas, aún sin respuestas) queda vacía en lugar de aparecer como cero. Una ventana necesita al menos `min_rows` filas (100 por defecto) para las métricas de deriva y `min_labelled` respuestas (30 por defecto) para las de rendimiento.
+
+## Líneas base
+
+La deriva siempre se mide frente a una **línea base**, un perfil compacto que se guarda al activar el monitoreo.
+
+- **Datos de entrenamiento** (por defecto): las filas de prueba del propio modelo, puntuadas por el modelo. Está lista desde el primer día.
+- **Ventana de referencia**: un periodo de tu propio tráfico que consideras normal. Indica una fecha de inicio y una de fin.
+
+La línea base se reconstruye sola cuando cambia el modelo del despliegue (una promoción por reentrenamiento o una vuelta atrás), de modo que un modelo nuevo nunca se compara con el perfil del anterior. También puedes reconstruirla a mano con **rebuild baseline** (consulta [Desde la API](#desde-la-api)).
+
+## Actívalo
+
+Guarda los ajustes del despliegue (`PUT /deployments/{id}/model-monitor`). Un ejemplo mínimo:
+
+```bash
+curl -X PUT "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/model-monitor" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "granularity": "day",
+    "label_delay_hours": 72,
+    "segments": ["region"]
+  }'
+```
+
+Siempre envías el objeto de ajustes completo; lo que omitas vuelve a su valor por defecto. La respuesta repite los ajustes con el catálogo de métricas de este modelo, los límites, la línea base y la programación.
+
+| Ajuste | Por defecto | Significado |
+|---|---|---|
+| `enabled` | `false` | Activa o desactiva las comprobaciones programadas. |
+| `granularity` | `day` | Tamaño de ventana: `hour`, `day` o `week`. Las ventanas empiezan a la hora en punto, a medianoche UTC o el lunes. |
+| `lookback_windows` | 48 / 30 / 12 | Cuántas ventanas pasadas se calculan (máximo 90). |
+| `baseline` | datos de entrenamiento | `{"kind": "training"}` o `{"kind": "reference_window", "start": "...", "end": "..."}`. |
+| `label_delay_hours` | 0 | Cuánto suelen tardar en llegar las respuestas reales (hasta 2.160 horas). |
+| `min_rows`, `min_labelled` | 100, 30 | Mínimo de filas y de respuestas para que una ventana informe deriva o rendimiento. |
+| `segments` | ninguno | Hasta 3 columnas de entrada por las que desglosar cada ventana. |
+| `custom_metrics`, `rules` | ninguno | Ver más abajo. |
+| `explain_sample_rate`, `explain_max_per_day` | 0, 200 | Muestreo de explicaciones. |
+
+Las comprobaciones programadas se ejecutan cada hora en las ventanas por hora, cada 3 horas en las diarias y cada 12 horas en las semanales. También puedes calcular todo al instante con **Ejecutar ahora** (`POST /deployments/{id}/model-monitor/run`): rellena las ventanas nuevas, recalcula la abierta y las que esperan respuestas, y después evalúa las reglas de alerta.
+
+## Respuestas reales y retraso de etiquetas
+
+La precisión necesita la verdad, y la verdad suele llegar tarde: un cliente se da de baja semanas después de la predicción. Indica en `label_delay_hours` cuánto suele tardar.
+
+Hasta `label_delay_hours` después del cierre de una ventana, su rendimiento es **provisional**: se calcula con las respuestas recibidas hasta ese momento y se recalcula en cada ejecución. Después pasa a ser **final** (o `insufficient` o `none` si llegaron pocas respuestas o ninguna). Las reglas sobre métricas de rendimiento esperan a que la ventana sea final, así que una semana a medio llenar nunca da una falsa alarma.
+
+### Envía las respuestas reales
+
+Cada respuesta se asocia a una predicción mediante su **id de predicción**:
+
+- Por defecto, un id de predicción es `<request_id>:<índice de fila>`, donde `request_id` viene en la respuesta de la llamada de predicción y el índice es la posición de la fila (desde 0).
+- O envía tu propio id con cada fila, con `prediction_ids` (uno por fila, texto o número de hasta 200 caracteres, o `null`). Por ejemplo, tu número de pedido. La respuesta los devuelve.
+
+```bash
+# 1. Predice, con tus propios ids
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "prediction_ids": ["order-7731"]}'
+
+# 2. Semanas después, envía lo que ocurrió de verdad
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/ground-truth" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"items": [
+        {"prediction_id": "order-7731", "value": "yes", "observed_at": "2026-12-20T10:00:00Z"}
+      ]}'
+```
+
+`value` es la clase o el número reales. `observed_at` es opcional. Puedes enviar hasta 5.000 respuestas por llamada; una segunda respuesta para el mismo id reemplaza la primera. La respuesta cuenta lo aceptado (creado y actualizado) y lo rechazado, con las posiciones de los primeros elementos rechazados. `GET /deployments/{id}/ground-truth/summary` muestra cuántas respuestas llegaron, cuándo llegó la última y la cobertura de respuestas de las ventanas recientes.
+
+<Note>
+Solo se registran las primeras 50 filas de cada llamada de predicción, así que solo esas se pueden asociar a respuestas reales. Con lotes grandes, envía las filas que quieras evaluar en llamadas de 50 o menos, o usa ids propios. Esto es distinto de los [resultados por id de cliente](/docs/monitoring/real-results/) de los archivos por lotes y las listas programadas, que tienen su propio endpoint.
+</Note>
+
+## Segmentos
+
+Con `segments` definido, cada ventana informa además sus métricas para cada nivel de esas columnas (los 8 niveles más frecuentes de cada columna, más un grupo "otros"). Un modelo que va bien en conjunto puede fallar en una región o en un tipo de contrato, y la diferencia se ve aquí primero. Puedes indicar hasta 3 columnas, y cada una debe ser una entrada del modelo.
+
+## Métricas propias
+
+Una **métrica propia** es una fórmula sobre una ventana. Ponle un nombre (letras, dígitos y `_`, hasta 40 caracteres, empezando por letra) y úsala en las reglas de alerta como `custom:<nombre>`. Puedes tener hasta 10 por despliegue, y cada fórmula admite hasta 300 caracteres.
+
+Fuera de un agregado, un nombre es una **métrica de la ventana** de la tabla anterior, por ejemplo `accuracy` o `prediction_psi`. Dentro de un agregado, un nombre es una **columna de las filas** de la ventana: cualquier entrada del modelo, más `prediction`, `score` (la probabilidad de la clase positiva) y `label` (la respuesta real; las filas sin ella se dejan fuera de los agregados que la usan).
+
+| Agregado | Devuelve |
+|---|---|
+| `count()` | Número de filas. |
+| `mean(x)`, `sum(x)`, `min(x)`, `max(x)`, `median(x)`, `std(x)` | El estadístico de la columna `x`. |
+| `quantile(x, q)` | El cuantil `q` (un número de 0 a 1) de la columna `x`. |
+| `rate(condición)` | La proporción de filas en que la condición es verdadera. |
+| `missing(columna)` | La proporción de filas en que la columna está vacía. |
+
+Puedes combinarlos con `+ - * / %`, comparaciones (`== != < <= > >=`), `and`, `or`, `not`, números, texto entre comillas y `True`, `False`, `None`. Un agregado no puede ir dentro de otro. Lo que no se pueda calcular (sin filas, división por cero, una métrica ausente) da un valor vacío, y un valor vacío nunca abre una alerta.
+
+| Fórmula | Significado |
+|---|---|
+| `rate(prediction == "yes")` | Proporción de filas con predicción `yes`. |
+| `mean(score) - 0.5` | Cuánto se aleja de 0,5 la puntuación positiva media. |
+| `accuracy - 0.9` | Distancia a una precisión objetivo del 90 %. |
+| `missing(income)` | Proporción de filas sin `income`. |
+| `rate(label == "yes" and prediction == "no")` | Proporción de filas que el modelo falló, entre las que tienen respuesta real. |
+| `quantile(amount, 0.95)` | El percentil 95 de la entrada `amount`. |
+
+Comprueba una fórmula antes de guardarla con `POST /deployments/{id}/model-monitor/validate-formula` y `{"formula": "accuracy - 0.9"}`. La respuesta lista las métricas y columnas que usa, si necesita respuestas reales y su valor en la última ventana. Una fórmula no válida devuelve un error con código que indica qué está mal.
+
+## Reglas de alerta
+
+Una **regla** vigila una métrica (del catálogo, o `custom:<nombre>`) y dice cuándo es mala: `comparator` (`gt`, `gte`, `lt` o `lte`) y `threshold`. Puedes tener hasta 20 reglas por despliegue.
+
+```json
+{
+  "name": "Accuracy below 85%",
+  "metric": "accuracy",
+  "comparator": "lt",
+  "threshold": 0.85,
+  "recovery_threshold": 0.88,
+  "breach_windows": 2,
+  "clear_windows": 3,
+  "channels": [{"kind": "slack", "config": {"webhook_url": "https://hooks.slack.com/..."}}],
+  "retrain": true
+}
+```
+
+### Histéresis: sin parpadeos
+
+Las reglas miran cada ventana cerrada una sola vez, de la más antigua a la más reciente:
+
+- Una ventana más allá del umbral suma uno a la **racha de incumplimiento**. Tras `breach_windows` ventanas malas seguidas (2 por defecto, de 1 a 10) se abre la alerta.
+- Una ventana en el lado seguro del **valor de recuperación** (`recovery_threshold`, que por defecto es el umbral) suma uno a la **racha limpia**. Tras `clear_windows` ventanas limpias seguidas (2 por defecto, de 1 a 10) una alerta abierta se resuelve sola.
+- Una ventana entre el umbral y el valor de recuperación reinicia ambas rachas. Eso evita que una alerta se abra y se cierre alrededor de un único número. El valor de recuperación debe estar en el lado seguro del umbral: por encima en las reglas `lt` y `lte`, por debajo en las `gt` y `gte`.
+- Una ventana sin valor (pocas filas, sin respuestas) no cambia nada, y una regla sobre una métrica de rendimiento se detiene en la primera ventana provisional y continúa cuando es final.
+
+Mientras una alerta está abierta y la métrica sigue incumpliendo, la alerta cuenta las ventanas nuevas y conserva el último valor en vez de abrir una segunda. Alguien puede **reconocerla** (`POST /monitor-alerts/{id}/acknowledge`) para indicar que se está atendiendo; igualmente se resuelve sola cuando la métrica se recupera.
+
+### Canales
+
+Cada regla puede avisar a hasta 3 canales cuando la alerta se abre: `slack`, `email` o `webhook`, cada uno con su `config`. Abrir una alerta también envía el [evento de webhook](/docs/guides/settings/integrations-and-automation/) `monitor.alert` a los webhooks de tu espacio, sean cuales sean los canales. El contenido incluye la alerta, el despliegue y su endpoint, la regla, la métrica, la comparación, el umbral, el valor y el inicio de la ventana. Un canal que falla queda registrado en la alerta y no detiene a los demás.
+
+### Reentrenamiento automático
+
+Con `"retrain": true`, la alerta abierta inicia el [reentrenamiento con salvaguardas](/docs/monitoring/retraining/) del despliegue. Nada cambia salvo que el modelo nuevo supere al actual, como siempre. Si el despliegue no tiene programación de reentrenamiento, la alerta registra que no se pudo iniciar nada y sigue abierta.
+
+## Muestreo de explicaciones
+
+Las explicaciones muestran qué entradas empujaron una respuesta hacia arriba o hacia abajo (consulta [IA responsable](/docs/guides/models/responsible-ai/)). Para seguirlas en producción, define `explain_sample_rate` (una proporción de filas de 0 a 0,2, es decir, hasta el 20 %) y `explain_max_per_day` (hasta 2.000). Una muestra de las filas registradas se explica entonces en segundo plano y se guarda.
+
+- `GET /deployments/{id}/explanations?limit=50` lista las explicaciones guardadas más recientes y la contribución absoluta media de cada entrada sobre ellas.
+- Cuando hay al menos 20 filas explicadas en una ventana, las métricas de deriva de atribución comparan la importancia de las entradas con la línea base: `attribution_ndcg` (1 significa el mismo orden) y `attribution_shift_max`.
+
+Las filas muestreadas cuentan para el tope diario de filas explicadas.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET` / `PUT /deployments/{id}/model-monitor` | Lee o guarda los ajustes. |
+| `POST /deployments/{id}/model-monitor/run?rebuild_baseline=true` | Calcula ventanas ahora; `rebuild_baseline` reconstruye antes la línea base. |
+| `GET /deployments/{id}/model-monitor/windows?granularity=&limit=&details=` | Ventanas, de la más antigua a la más reciente (hasta 200); `details=false` omite el detalle por entrada, segmento y atribución. |
+| `GET /deployments/{id}/model-monitor/alerts?status=&limit=` | Alertas: `open`, `acknowledged` o `resolved`. |
+| `POST /monitor-alerts/{id}/acknowledge` | Reconoce una alerta. |
+| `POST /deployments/{id}/model-monitor/validate-formula` | Comprueba una métrica propia. |
+| `POST /deployments/{id}/ground-truth` | Envía hasta 5.000 respuestas reales. |
+| `GET /deployments/{id}/ground-truth/summary` | Respuestas recibidas y cobertura. |
+| `GET /deployments/{id}/explanations?limit=` | Explicaciones de producción muestreadas. |
+| `POST /deployments/{id}/explain` | Explica hasta 10 filas bajo demanda. |
+
+Todo salvo enviar respuestas y cambiar ajustes está disponible para quien pueda leer el despliegue. Cambiar ajustes, ejecutar la comprobación y enviar respuestas requieren el rol de Editor. Los asistentes conectados mediante el [servidor MCP](/docs/mcp/server/) pueden leer los ajustes, las ventanas, las alertas y las explicaciones muestreadas.
+
+## Límites
+
+| Qué | Límite |
+|---|---|
+| Reglas de alerta por despliegue | 20 |
+| Métricas propias por despliegue | 10 (fórmula de hasta 300 caracteres) |
+| Columnas de segmento | 3 |
+| Canales por regla | 3 |
+| Ventanas pasadas calculadas | 90 |
+| Llamadas registradas leídas por ventana | 5.000 |
+| Respuestas reales por llamada | 5.000 |
+| Retraso de etiquetas | hasta 2.160 horas (90 días) |
+| Filas explicadas por día (bajo demanda y muestreadas) | 2.000 en cuentas de evaluación |
+| Filas explicadas por llamada | 10 |
+| Trabajo por solicitud de explicación | 60.000 evaluaciones del modelo u 8 segundos |
+| Ejecuciones de **Ejecutar ahora** | 6 por minuto y persona |
+
+<CardGrid>
+<Card title="IA responsable" href="/docs/guides/models/responsible-ai/">Explicaciones, análisis de errores y una ficha del modelo.</Card>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Los reportes de deriva que corren en paralelo.</Card>
+<Card title="Reentrenamiento" href="/docs/monitoring/retraining/">Qué pasa cuando una alerta inicia un reentrenamiento.</Card>
+</CardGrid>

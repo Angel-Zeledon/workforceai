@@ -1,0 +1,94 @@
+---
+title: "Import runs"
+description: "Bring runs from a server that speaks the MLflow REST protocol, or from W&B export files, into a project."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+If your experiments live somewhere else, you can copy them into a mymlflow project. Imported runs look like any other run: you can search, compare and put them in [reports](/docs/guides/runs/reports/).
+
+You need the **editor** role on the target project. Demo accounts cannot import. Import is in **Reports**: select **Import runs**.
+
+An import is a job: it is **Queued**, **Running**, then **Done**, **Done with gaps** or **Failed**. The list in the dialog refreshes while a job runs and shows counts of runs, metrics, files and models, how many items were skipped and how many runs failed. Only one import runs at a time in a workspace, and a workspace can start up to 20 imports a day (fewer on an evaluation account).
+
+## From a tracking server
+
+Use this with a server that speaks the MLflow REST protocol (see [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/)).
+
+<Steps>
+
+### Open the tab
+
+Open **Reports**, select **Import runs** and the tab **From a tracking server**. Choose the **Project** that receives the runs.
+
+### Enter the address
+
+Type the **Server address**, for example `https://tracking.example.com`. It must be an `http` or `https` address without a user name or password in it.
+
+### Add a token if needed
+
+If the server needs it, paste an **Access token**. It is used only while the job runs and is never stored; it is not shown in the job list either.
+
+### Choose what to bring
+
+Optionally list **Experiments** by name, separated by commas (empty imports all of them). Set **Most runs to import** (up to 5,000; an evaluation account allows fewer). Select **Include files** to copy run files and **Include models** to record registered models.
+
+### Start
+
+Select **Start import**.
+
+</Steps>
+
+What is brought over:
+
+| From the server | In mymlflow |
+|---|---|
+| Experiments | Experiments of the project, with the same name; one that already exists is reused |
+| Runs | Runs with name, start and end time, params, tags and notes |
+| Run status | Finished becomes succeeded, failed stays failed, killed becomes cancelled; a run that was still running becomes failed with a note |
+| Metrics | Every point with its original step and time |
+| Nested runs | The parent link is rebuilt once all runs exist |
+| Datasets a run used | Recorded on the run as inputs |
+| Files (optional) | Copied to the run; files over the size limit are skipped and counted |
+| Registered models (optional) | Model versions recorded for review, with a link to the source address |
+
+<Warning title="Imported model versions are not deployable">
+Model versions come in as records only. mymlflow does not download or load model files, so an imported version cannot be deployed. Retrain it in the app, or register an ONNX file.
+</Warning>
+
+### Limits and safety
+
+- **Addresses.** The server must be reachable from the mymlflow server. Private, loopback and link-local addresses (for example `127.0.0.1`, `10.x.x.x` or a cloud metadata address) are refused unless the administrator of a self-hosted server allows private addresses. Redirects are not followed.
+- **Time and size.** Each request has a timeout, an answer larger than 20 MB is refused and a job stops after an hour.
+- **When a limit is reached** (the most runs you chose, the workspace's run or storage limit) the job stops and ends as **Done with gaps**, keeping what it imported.
+
+## From W&B export files
+
+Use this to bring in files exported from W&B. Open the **From W&B export files** tab and add either file, or both:
+
+1. **Runs table (CSV)**: the export of the runs table of a W&B project.
+2. **History files (JSON)**: one file per run with the metric history.
+
+Select **Upload and import**. Files can add up to 50 MB.
+
+### How the runs table is read
+
+The first row is the header. The `Name` column is required. These columns set run fields: `State` (finished, failed, crashed, killed or running), `Created` (an ISO time), `Runtime` (seconds), `Notes`, `Tags`, `User` and `Sweep`. Every other column is a config or summary value, and the rule is simple:
+
+- If every non-empty cell of the column is a number, the column is a **metric** and each run gets one point (step 0).
+- Otherwise the column is a **param** and the cell text is kept.
+- Empty cells are skipped.
+
+Because a table has no types, a config value such as a learning rate that is always a number is imported as a metric. Runs with the same name get `(2)`, `(3)` added.
+
+### How history files are read
+
+A file holds a JSON array of rows, or one JSON object per line. Each row has `_step`, `_timestamp` (seconds or milliseconds) and metric names with numbers; other columns are ignored. A row belongs to the run named in its `run` or `name` field, or else the run with the file's name (without `.json`). Runs found only in the history files are created too.
+
+If a file cannot be read, you get a message that names the problem (not UTF-8 text, no `Name` column, not JSON, no numeric metrics, too many rows) and nothing is imported.
+
+## Related
+
+- [Reports](/docs/guides/runs/reports/)
+- [Track experiments from your code](/docs/api/track-experiments/)

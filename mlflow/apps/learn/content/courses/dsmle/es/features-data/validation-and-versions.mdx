@@ -1,0 +1,47 @@
+---
+sourceHash: "f20ff478a93c"
+title: "Comprueba los datos, versiónalos y mira el impacto"
+description: "Crea un conjunto de comprobaciones, decide qué pasa en cada paso, compara dos versiones de un conjunto de datos y mira qué afectaría un cambio."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/data-leakage"]
+docs: ["guides/data/data-quality", "guides/data/explore"]
+checkpoint: "Deberías ver un conjunto de comprobaciones con un resultado por regla, una lista de versiones inmutables que puedes comparar y una tarjeta Impacto con las ejecuciones, modelos y despliegues construidos a partir de una fuente de datos."
+---
+
+En este paso convertirás "los datos parecían bien" en reglas que corren solas, y sabrás qué modelos dependen de qué datos. Importa porque la mayoría de los fallos de un modelo empiezan como un cambio en los datos que nadie notó.
+
+## La idea
+
+Un **conjunto de comprobaciones** es una lista con nombre de reglas que tus datos deben cumplir (las columnas existen, proporción de vacíos, rangos, valores permitidos, duplicados, frescura, cambio de distribución frente a la versión anterior). Cada regla termina en éxito, aviso o fallo. El conjunto es útil cuando corre solo, en cada paso: cuando llegan datos nuevos, al actualizar, antes de entrenar, antes de predecir y con un horario, con una política de **Omitir**, **Solo avisar** o **Bloquear**. Cada actualización también guarda una **versión** que no cambia, con una huella del contenido, de modo que un modelo puede decir exactamente qué datos vio. El **impacto** sigue el linaje hacia delante desde una fuente de datos hasta las ejecuciones, versiones de modelo y despliegues construidos a partir de ella, para saber qué toca un cambio antes de hacerlo.
+
+<Screenshot src="/courses/dsmle/validation-and-versions-es.webp" alt="Tabla de versiones del conjunto de datos con filas, columnas y huella" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una fuente de datos desde **Datos** y elige la pestaña **Comprobaciones**. Pulsa **Sugerir comprobaciones con mis datos** y luego **Editar reglas** para ajustarlas.
+2. Pulsa **Ejecutar ahora** y lee cada regla con los valores que la rompieron.
+3. En **Qué pasa en cada paso**, elige **Omitir**, **Solo avisar** o **Bloquear** para **Datos nuevos**, **Actualización**, **Antes de entrenar** y **Antes de predecir**, y define un **Horario**.
+4. Abre **Versiones**. Elige dos en **Comparar dos versiones**; añade columnas clave para ver filas añadidas, eliminadas o cambiadas.
+5. Abre la página **Linaje**, elige una fuente de datos y lee la tarjeta **Impacto**: las ejecuciones, versiones de modelo y despliegues construidos a partir de ella.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Bloquear en cada paso desde el primer día. Empieza con **Solo avisar**, aprende qué reglas hacen ruido y luego bloquea.
+- Escribir reglas a partir de un mes atípico. Las sugerencias salen de los datos de hoy; léelas.
+- Eliminar una fuente de datos sin mirar su impacto.
+
+## Como científico de datos
+
+Trata los datos como código: reglas, versiones y una forma de ver qué depende de ellos. Bloquea antes de entrenar solo con reglas por las que una persona también pararía. La cuenta de evaluación tiene hasta 10 conjuntos y 50 ejecuciones al día; pasado eso, los pasos automáticos se omiten en lugar de detener tu trabajo.

@@ -1,0 +1,133 @@
+---
+sourceHash: "305d4103c775"
+title: "Leer una ejecución"
+description: "Sigue el entrenamiento en vivo, lee el ranking, compara candidatos y revisa el registro."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "evaluation/classification-metrics"
+  - "evaluation/regression-metrics"
+  - "evaluation/confusion-matrix"
+  - "evaluation/roc-auc"
+---
+
+Una **ejecución** es un trabajo de entrenamiento. Cuando entrenas un pipeline, mymlflow ajusta cada algoritmo que seleccionaste, lo puntúa con validación cruzada y los ordena. Cada algoritmo ajustado es un **candidato de modelo** (la aplicación también lo llama prueba). La ejecución guarda todos, para que puedas comparar, ajustar y registrar el que elijas.
+
+## La lista de Ejecuciones
+
+Selecciona **Ejecuciones** en la barra lateral del proyecto. La página lista todas las ejecuciones de los pipelines del proyecto.
+
+| Columna | Qué muestra |
+|---|---|
+| **Ejecución** | El id corto de la ejecución. Selecciónalo para abrirla |
+| **Estado** | `en cola`, `en curso`, `completada`, `fallida` o `cancelada` |
+| **Pipeline** | El pipeline y la versión que se entrenó |
+| **Mejor modelo** | El candidato principal de la ejecución |
+| **Métrica** | La puntuación del mejor candidato en la métrica del ranking |
+| **Inicio** | Cuándo empezó la ejecución |
+
+Usa **Estado** para filtrar y **Buscar ejecuciones** para encontrar un pipeline o un modelo por nombre. El botón **Entrenar** te lleva a Pipelines para iniciar una ejecución nueva. Si la lista está vacía, verás **Todavía no hay ejecuciones** con un enlace a **Pipelines**.
+
+## Mientras una ejecución entrena
+
+Una ejecución se abre en su pestaña **Registro** mientras está en cola o en curso. La tarjeta superior muestra:
+
+- el estado: **En cola: esperando un worker** o **Entrenando modelos**;
+- la etapa actual, por ejemplo **Preprocesamiento completo** o **Comparando modelos**;
+- el tiempo **Transcurrido** y, cuando mymlflow puede estimarlo, el tiempo restante;
+- el progreso, por ejemplo `3 de 8 modelos entrenados`, y cuántos fallaron hasta ahora;
+- un gráfico en vivo de la métrica principal de cada candidato a medida que termina.
+
+No tienes que quedarte en la página. La ejecución continúa en el servidor si cierras la pestaña. Selecciona **Abrir registro de eventos** para ver cada evento del motor a medida que ocurre, con los filtros **Todos**, **Exitosos** y **Fallidos**.
+
+Para detener una ejecución, abre el menú **...** y selecciona **Cancelar ejecución**. El entrenamiento se detiene de inmediato, y los candidatos que no terminaron no se conservan.
+
+<Screenshot src="/docs/img/read-a-run-training.png" alt="Una ejecución en curso, con la tarjeta de progreso y el gráfico de métricas en vivo" />
+
+## El ranking
+
+Cuando la ejecución termina, se abre en la pestaña **Ranking**. La pestaña tiene una tarjeta **Mejor modelo** y una tabla con **Todos los modelos**.
+
+### El mejor modelo
+
+La tarjeta **Mejor modelo** muestra el candidato ganador, sus métricas principales, su **Tiempo de entrenamiento** y su **Tamaño del modelo**. Selecciona **Ver detalles** para abrir la página del candidato, o el botón de descarga para obtener el pipeline ajustado.
+
+### La tabla
+
+**Todos los modelos** lista cada candidato, con una columna por cada métrica, además de **Tiempo de entrenamiento** y **Tamaño del modelo**. Haz clic en un encabezado de columna para ordenar. El pie de la tabla indica la métrica por la que está ordenada, por ejemplo `ordenados por Accuracy`. Lee ese pie: te dice qué métrica decidió el orden, y puede cambiar según la tarea y el pipeline. La tabla marca el mejor candidato con **Mejor**.
+
+Dos filas tienen un significado especial:
+
+- **Línea base** es un modelo de referencia ficticio, por ejemplo uno que siempre predice la clase más común. Nunca entra al ranking. Si un candidato no supera claramente la línea base, el modelo aprendió poco.
+- Un candidato creado combinando, apilando, ajustando o empaquetando muestra su tipo, por ejemplo `combinado a partir de 3 fuentes`.
+
+Más alto es mejor para la mayoría de las métricas (accuracy, AUC, R2). Más bajo es mejor para las métricas de error (MAE, RMSE, MAPE) y para el tiempo. La tabla conoce la dirección y ordena en consecuencia.
+
+<Tip title="No mires solo la primera fila">
+Una puntuación es un promedio de los folds de validación cruzada. Si los dos primeros candidatos están muy cerca, prefiere el más simple o el más rápido. Mira también el tiempo de entrenamiento y el tamaño del modelo: una mejora mínima no vale la pena si el modelo es diez veces más lento.
+</Tip>
+
+Para entender qué significa cada métrica, lee las lecciones sobre [métricas de clasificación](https://learning.mymlflow.com/evaluation/classification-metrics/) y [métricas de regresión](https://learning.mymlflow.com/evaluation/regression-metrics/).
+
+### Modelos fallidos
+
+Si un candidato falló, su fila muestra **Fallida**. Selecciona **Mostrar error** para leer **Por qué falló este modelo**. El mensaje indica la causa. Un candidato fallido no detiene a los demás.
+
+Si toda la ejecución falló, la pestaña **Registro** muestra el error. Selecciona **Diagnosticar** en la tarjeta **Diagnóstico con IA** para pedir al asesor de IA una explicación y un arreglo sugerido. Esta tarjeta aparece solo cuando hay un proveedor de IA configurado. Consulta [El asesor de IA](/docs/guides/ai-advisor/).
+
+## Compara dos candidatos
+
+Abre la pestaña **Comparar**, o selecciona dos modelos en la tabla y usa **Comparar**. Elige **Modelo A** y **Modelo B**, que deben haber sido entrenados. La pestaña tiene hasta tres vistas:
+
+- **Métricas**: cada métrica de A y de B, la diferencia (B menos A) y una columna **Ganador**. Los empates muestran **empate**.
+- **Estructura del pipeline**: los pasos y el algoritmo de cada candidato, uno al lado del otro.
+- **Diagnósticos**: los gráficos principales de cada candidato, uno junto al otro. En clasificación son la matriz de confusión, la curva ROC y la curva de precisión-exhaustividad. En regresión son los valores predichos frente a los reales y los residuos.
+
+Necesitas al menos dos modelos entrenados en la ejecución para comparar.
+
+## Gráficos y detalles del modelo
+
+Selecciona **Ver detalles** en un candidato para abrir su página. La pestaña **Gráficos** dibuja diagnósticos para la tarea, agrupados en **Diagnóstico**, **Explicabilidad**, **Curvas** y **Datos brutos**. Por ejemplo:
+
+| Tarea | Gráficos |
+|---|---|
+| Clasificación | **Matriz de confusión**, **Curva ROC**, **Precisión-exhaustividad**, **Calibración**, **Barrido de umbral**, **Lift**, **Ganancia**, **Distribución de clases** |
+| Regresión | **Residuos vs. predichos**, **Distribución de residuos**, **Predicho vs. real**, **Curva de aprendizaje** |
+| Ambas | **Importancia de variables**, **Importancia por permutación** |
+| Clustering | **Tamaño de los clústeres**, **Curva del codo**, **Puntaje de silueta**, **Incrustación 2D** |
+| Detección de anomalías | **Distribución del puntaje de anomalía**, **Mapa de anomalías** |
+| Series temporales | **Pronóstico vs. real**, **Descomposición**, **Autocorrelación** y diagnósticos de residuos, en la pestaña **Pronóstico** de la ejecución |
+
+Cada gráfico tiene la opción **Ver como tabla**, que muestra los números detrás de él.
+
+La página del candidato también tiene las pestañas **Resumen**, **Pipeline**, **Hiperparámetros**, **Predecir** (prueba el modelo con una fila), **Validación** y **Artefacto**. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+## Registro y registro de eventos
+
+La pestaña **Registro** guarda el historial de la ejecución después de que termina:
+
+- El error, si la ejecución falló.
+- La **Instantánea de la solicitud**: una copia congelada de cada parámetro que mymlflow usó al iniciar la ejecución. Úsala para reproducir un resultado.
+- El **Registro de eventos**, una línea de tiempo de lo que hizo el motor: configuración, cada modelo entrenado o fallido, ajustes y advertencias.
+
+La pestaña **Comentarios** tiene un hilo de discusión para la ejecución, compartido con tu equipo.
+
+## Después de la ejecución
+
+Desde el encabezado de la ejecución y el menú **...** puedes:
+
+- **Desplegar el mejor modelo** abre el diálogo de despliegue (descargar el modelo, obtener un kit de despliegue, desplegarlo en este servidor o registrar un despliegue externo).
+- **Registrar el mejor modelo** agrega el mejor candidato al registro de modelos. Consulta [Registrar y administrar modelos](/docs/guides/models/registry/).
+- **Ficha del modelo** abre un resumen de una página del modelo.
+- **Descargar el mejor modelo** guarda el pipeline ajustado.
+- **Entrenar de nuevo** vuelve al pipeline para cambiarlo y ejecutarlo otra vez.
+
+En la pestaña **Ranking**, la tarjeta **Explicación con IA** puede resumir lo ocurrido y proponer próximos experimentos. Es orientativa: tú decides qué ejecutar.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Mejorar un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta, combina o apila tus mejores candidatos.</Card>
+<Card title="Registrar y administrar modelos" href="/docs/guides/models/registry/">Promueve un candidato al registro de modelos.</Card>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Cambia los pasos y vuelve a entrenar.</Card>
+</CardGrid>

@@ -1,0 +1,133 @@
+---
+sourceHash: "9bfa6ea0d212"
+title: "Registrar y administrar modelos"
+description: "Registra un candidato, administra versiones, solicita aprobaciones, sigue el linaje y vuelve atrás."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/reproducibility"
+  - "responsible-ml/model-documentation"
+---
+
+El **registro de modelos** es la lista de modelos que tu equipo decidió conservar. Una ejecución contiene muchos candidatos, la mayoría de los cuales nunca volverás a usar. Cuando eliges uno, lo registras. Un modelo registrado tiene un nombre, versiones numeradas que nunca cambian y un estado para cada versión, para que todos sepan qué versión está en uso.
+
+Selecciona **Modelos** en la barra lateral para abrir el registro. La página tiene tres pestañas: **Registro**, **Aprobaciones** y **Linaje**.
+
+<Note>
+Registrar y desplegar necesitan un rol del espacio de trabajo que pueda escribir. Aprobar una promoción a producción necesita un administrador del espacio de trabajo. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+</Note>
+
+## Registra un modelo
+
+Registras un modelo desde una ejecución.
+
+<Steps>
+
+### Elige el candidato
+
+Abre una ejecución terminada. Para registrar al ganador, abre el menú **...** de la ejecución y selecciona **Registrar el mejor modelo**. Para registrar otro candidato, abre su página y selecciona **Promover**.
+
+### Ponle nombre
+
+Escribe un nombre, por ejemplo `clasificador-abandono`, y una descripción opcional. Selecciona **Registrar** (o **Promover**).
+
+### Revisa el registro
+
+El modelo aparece en **Modelos**, con su primera versión. Si usas un nombre que ya existe, mymlflow agrega una versión nueva a ese modelo en lugar de crear un segundo modelo.
+
+</Steps>
+
+<Screenshot src="/docs/img/registry-model-detail.png" alt="Un modelo registrado con tres versiones y sus estados" />
+
+Al registrar, se guarda el pipeline ajustado junto con sus métricas, parámetros y una suma de verificación, y se registra de qué ejecución y candidato provino. Esta copia nunca cambia.
+
+También puedes seleccionar **Nuevo modelo** en la pestaña **Registro** para crear un modelo vacío con un nombre y una descripción, y agregar versiones más adelante.
+
+## Versiones y estados
+
+Abre un modelo para ver sus **Versiones**. Cada versión muestra su número (`v1`, `v2`), su estado, quién la registró y cuándo, su métrica principal y los primeros caracteres de su id. La versión **actual** es la que está marcada como versión activa del modelo.
+
+Una versión tiene uno de tres estados:
+
+| Estado | Significado |
+|---|---|
+| **pruebas** | Registrada, en revisión. Es el estado de toda versión nueva |
+| **producción** | La versión aprobada para uso real. Un modelo tiene como máximo una |
+| **archivada** | Retirada. Se conserva como registro y puede restaurarse |
+
+Cuando una versión pasa a **producción**, la versión de producción anterior pasa automáticamente a **archivada**.
+
+Una versión que está activa muestra un enlace verde por cada despliegue que la sirve, con el nombre del endpoint.
+
+Puedes **Desplegar** una versión desde su fila. El diálogo pide un **Slug del endpoint** (de 3 a 64 caracteres: letras minúsculas, dígitos y guiones, únicos en toda la plataforma) y un **Modo de autenticación**. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+<Note title="Modos de autenticación">
+El diálogo de despliegue lista **workspace** (un miembro del espacio de trabajo con sesión) y marca **api-key** y **public** con "(V2)". La API acepta hoy los tres modos. Usa la API si necesitas un endpoint api-key o público.
+</Note>
+
+## Promueve a producción
+
+Pasar una versión a producción es una decisión, así que mymlflow pide una segunda revisión.
+
+<Steps>
+
+### Solicita la promoción
+
+En una versión que no está en producción, abre el menú de su fila y selecciona **Solicitar promoción**. (En la página del modelo, **Solicitar promoción** también está en el encabezado.) Esto abre una solicitud de aprobación. La página muestra **Promoción pendiente de aprobación** con el número de firmas que necesita.
+
+### Un administrador del espacio de trabajo aprueba
+
+Un administrador del espacio de trabajo distinto de ti debe aprobar la solicitud en la **bandeja de aprobaciones**. En un espacio de trabajo con un solo administrador, ese administrador puede aprobar su propia solicitud. El espacio de trabajo define el número mínimo de aprobaciones, y una solicitud puede pedir más, pero nunca menos.
+
+### Ejecuta la promoción
+
+Cuando las firmas están completas, la página muestra **Promoción aprobada** y **Ejecutar promoción**. Selecciónalo. La versión pasa a **producción** y se convierte en la versión actual del modelo, y la versión de producción anterior se archiva.
+
+</Steps>
+
+<Warning title="Los administradores pueden saltarse la aprobación">
+Un administrador del espacio de trabajo puede pasar una versión a producción directamente desde la API, que no usa el flujo de aprobación. Los demás deben usar una solicitud. Archivar una versión de producción no cambia los despliegues que ya la sirven.
+</Warning>
+
+## Aprobaciones
+
+La pestaña **Aprobaciones** es la bandeja de solicitudes. Filtra por **pendientes**, **aprobadas**, **ejecutadas**, **rechazadas**, **canceladas** o **todas**. Selecciona una solicitud para ver su destino, sus **Firmas** y el **contenido de la solicitud**.
+
+- **Aprobar** agrega tu firma, con un comentario opcional. No puedes firmar dos veces, y en una promoción solo pueden firmar los administradores del espacio de trabajo.
+- **Rechazar** cierra la solicitud.
+- **Ejecutar acción** ejecuta la acción aprobada. Solo se puede ejecutar una solicitud aprobada.
+
+Una solicitud abierta con reglas anteriores, o cuya persona firmante ya perdió el rol de administrador, se rechaza al ejecutarla con un mensaje que indica que necesita la aprobación de un administrador distinto de quien la pidió.
+
+## Linaje
+
+La pestaña **Linaje** muestra cómo se conectan las cosas de tu espacio de trabajo como un grafo. Cada nodo es una fuente de datos, un conjunto de datos, un experimento, una ejecución, una prueba, un modelo registrado, una versión de modelo, un despliegue o un análisis. Cada arista indica que uno produjo o usó al otro. Selecciona un nodo para **enfocarlo**: el grafo muestra sus vecinos hasta dos pasos de distancia. Selecciona **quitar enfoque** para ver todo. Debajo del grafo, una tabla lista cada arista con su **Origen**, **Relación**, **Destino** y **Cuándo**.
+
+Usa el linaje para responder preguntas como: ¿con qué datos se entrenó este modelo de producción? ¿Qué despliegues usan esta versión? Las aristas se registran automáticamente cuando terminan las ejecuciones, se promueven los modelos y se crean los despliegues. Un espacio de trabajo nuevo muestra **Todavía no hay aristas**.
+
+En la página de un modelo, **Ver linaje** en el menú **...** abre esta pestaña.
+
+<Tip>
+El linaje y las versiones inmutables juntos hacen que un modelo sea reproducible: puedes encontrar los datos exactos, la versión del pipeline y la ejecución detrás de cualquier despliegue. Para profundizar, lee las lecciones sobre [reproducibilidad](https://learning.mymlflow.com/mlops/reproducibility/) y [documentación de modelos](https://learning.mymlflow.com/responsible-ml/model-documentation/).
+</Tip>
+
+## Volver atrás
+
+Si una nueva versión de producción falla, vuelve a una anterior sin reentrenar.
+
+1. Abre el modelo y busca la versión anterior. Estará **archivada**.
+2. Abre el menú de su fila y selecciona **Volver a esta versión**. Solo los administradores del espacio de trabajo ven esta acción.
+
+La versión anterior pasa a **producción** y de nuevo a versión actual, y la versión que reemplaza se archiva. No se crea ningún archivo nuevo: se usa el mismo modelo guardado. Los despliegues que apuntan a una versión específica siguen sirviéndola hasta que los cambies, así que despliega la versión restaurada si necesitas que el endpoint la siga.
+
+## Eliminar un modelo
+
+La API puede eliminar un modelo registrado, pero lo rechaza mientras una de sus versiones esté en producción. Archiva primero la versión de producción.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Sirve una versión detrás de un endpoint.</Card>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Encuentra el candidato que vale la pena registrar.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Quién puede registrar, aprobar y desplegar.</Card>
+</CardGrid>

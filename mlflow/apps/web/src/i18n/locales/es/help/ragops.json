@@ -1,0 +1,107 @@
+{
+  "pipeline": {
+    "title": "Pipeline RAG",
+    "body": "Generación aumentada con recuperación: tus documentos se cortan en pasajes y se indexan, se buscan los mejores pasajes para una pregunta y un modelo responde a partir de ellos. Las respuestas citan sus fuentes y son orientativas."
+  },
+  "chunking": {
+    "title": "Corte",
+    "body": "Cómo se divide un documento en pasajes. Los pasajes pequeños son más precisos y los grandes conservan más contexto. El solapamiento repite el final de un pasaje al inicio del siguiente para no partir ideas."
+  },
+  "embedding": {
+    "title": "Embeddings",
+    "body": "Números que representan un pasaje para que los parecidos queden cerca. El hashing integrado solo encuentra palabras compartidas. Un modelo o un endpoint del gateway encuentra significado y le envía los pasajes."
+  },
+  "index": {
+    "title": "Índice vectorial",
+    "body": "Dónde se buscan los embeddings. pgvector funciona dentro de PostgreSQL si el servidor lo tiene, hnswlib es una búsqueda aproximada rápida en memoria y el escaneo exacto compara todo. Automático elige lo mejor disponible.",
+    "example": "Los pipelines pequeños van bien con el escaneo exacto."
+  },
+  "evalSet": {
+    "title": "Conjunto de evaluación",
+    "body": "Preguntas con el lugar donde debería estar cada respuesta. Ejecutarlo mide con qué frecuencia el pipeline recupera el pasaje correcto, para comparar políticas antes de desplegar."
+  },
+  "retrievalMetrics": {
+    "title": "Métricas de recuperación",
+    "body": "Recall@k: cuántas veces hay un pasaje correcto entre los k primeros. Hit rate: al menos uno correcto entre los k primeros. MRR: qué alto queda el primero correcto. nDCG@k premia los correctos cerca de la cima."
+  },
+  "judges": {
+    "title": "Jueces",
+    "body": "Un modelo lee cada respuesta y la puntúa: fundamentación (respaldada por los pasajes), relevancia (responde a la pregunta) y corrección (coincide con la referencia). Las puntuaciones son orientativas y las llamadas cuestan dinero."
+  },
+  "deploy": {
+    "title": "Desplegar un pipeline",
+    "body": "Un pipeline desplegado responde a las peticiones de chat enviadas al gateway de LLM con model igual a su nombre. El endpoint que escribe las respuestas mantiene su presupuesto, límites y guardarraíles."
+  },
+  "guardrails": {
+    "title": "Guardarraíles",
+    "body": "Reglas sobre lo que entra y sale de un endpoint del gateway: datos personales, toxicidad, intentos de jailbreak y formato de la respuesta. Son heurísticas, una primera línea que se deja cosas y puede marcar texto inofensivo."
+  },
+  "sessionJudges": {
+    "title": "Jueces de conversación",
+    "body": "Un modelo lee una conversación entera, no una sola respuesta, y la puntúa con un criterio como resolución, coherencia o tono. Las puntuaciones son orientativas y cada ejecución cuesta lo que cobre el endpoint juez."
+  },
+  "toolMetrics": {
+    "title": "Métricas de herramientas",
+    "body": "Recuentos, tasa de error y latencia de los pasos de herramienta que tus agentes registran en las trazas. Muestran qué herramientas fallan o frenan una conversación, no si se eligió la herramienta correcta."
+  },
+  "playground": {
+    "title": "Playground",
+    "body": "Envía un mensaje a hasta tres configuraciones, cada una un endpoint con un prompt opcional del registro, y compara las respuestas. Cada ejecución es una llamada al gateway y se guarda como traza."
+  },
+  "sources": {
+    "title": "Fuentes de documentos",
+    "body": "Conectores que mantienen este pipeline al día con archivos de otros sitios: carpetas de almacenamiento, sitios web, sitemaps y APIs REST. Las sincronizaciones son incrementales: se omiten los documentos sin cambios y solo se recalculan los pasajes modificados."
+  },
+  "sourceKind": {
+    "title": "Tipo de fuente",
+    "body": "Dónde viven los documentos. Las carpetas de almacenamiento usan una conexión del espacio de trabajo y sus credenciales. Las fuentes web, sitemap y REST solo llegan a direcciones públicas y pueden usar un secreto como token."
+  },
+  "sourceConnection": {
+    "title": "Conexión de almacenamiento",
+    "body": "La conexión del espacio de trabajo que nombra el bucket y guarda sus credenciales. La fuente solo añade la carpeta que se lee."
+  },
+  "sourcePrefix": {
+    "title": "Prefijo de carpeta",
+    "body": "Solo se leen los objetos bajo esta ruta, por ejemplo docs/manual/. Déjalo vacío para todo el bucket."
+  },
+  "sourceWeb": {
+    "title": "Rastreo web",
+    "body": "Empieza en las páginas que indiques y sigue enlaces dentro de los mismos sitios, hasta los límites de páginas y profundidad. Se respetan las reglas de robots.txt, su retardo y las páginas noindex."
+  },
+  "sourceCaps": {
+    "title": "Límites de páginas y profundidad",
+    "body": "El rastreo se detiene tras tantas páginas o saltos de enlace, y una sincronización nunca dura más de lo que permite el servidor. Los documentos no alcanzados se conservan, no se borran."
+  },
+  "sourceExclude": {
+    "title": "Direcciones omitidas",
+    "body": "No se visitan las direcciones que contengan alguno de estos textos, por ejemplo /blog/ o ?print=1."
+  },
+  "sourceRest": {
+    "title": "Fuente de API REST",
+    "body": "Cualquier API JSON puede aportar documentos: indica dónde está la lista, qué campos tienen el id, el título y el texto, y cómo se encadenan las páginas. Hay ejemplos para Confluence, Notion, Drive y SharePoint."
+  },
+  "sourceSecret": {
+    "title": "Secreto con el token",
+    "body": "Un secreto del espacio de trabajo enviado como token bearer, cabecera o credenciales básicas, según los ajustes REST. No se vuelve a mostrar y nunca se envía a otro servidor."
+  },
+  "sourceSchedule": {
+    "title": "Horario de sincronización",
+    "body": "Minutos entre sincronizaciones automáticas. Déjalo vacío para sincronizar solo al pulsar Sincronizar ahora. No se permiten intervalos muy cortos."
+  },
+  "sourceTags": {
+    "title": "Etiquetas",
+    "body": "Etiquetas guardadas en los metadatos de cada documento. Úsalas para limitar una consulta a una fuente o un tema."
+  },
+  "rerank": {
+    "title": "Reordenación",
+    "body": "Una segunda pasada que reordena a los mejores candidatos. Frase y cercanía no necesita modelo, pasajes variados evita casi-duplicados, un modelo del gateway o un cross-encoder juzga la relevancia. Si alguno no está disponible se usa el orden léxico."
+  },
+  "filters": {
+    "title": "Filtros de metadatos",
+    "body": "Limita la búsqueda a documentos cuyos campos coincidan, como source=manual o kind=pdf|md. Deben coincidir todas las claves; vale cualquiera de los valores listados."
+  },
+  "rewrite": {
+    "title": "Sugerencia de consulta",
+    "body": "Un modelo propone una consulta de búsqueda más clara a partir de tu pregunta. Es solo una sugerencia: no se busca con ella hasta que la aceptes."
+  }
+}

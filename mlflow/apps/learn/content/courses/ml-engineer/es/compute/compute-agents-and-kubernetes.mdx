@@ -1,0 +1,46 @@
+---
+sourceHash: "6b2d7b593e88"
+title: "Entrena en tus propias máquinas con agentes de cómputo y despliega en Kubernetes"
+description: "Conecta un agente de cómputo que ejecuta tus trabajos de entrenamiento, reparte un trabajo distribuido entre nodos y elige cómo llega un modelo a un clúster de Kubernetes."
+kind: app
+minutes: 10
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["training/custom-jobs", "training/distributed", "guides/deployments/serving-runtimes", "self-hosting/kubernetes"]
+checkpoint: "Deberías ver un agente de cómputo en línea en Cómputo con su CPU, GPU y memoria, un trabajo de entrenamiento asignado a él, y un manifiesto de Kubernetes o un destino de despliegue que puedes aplicar a un clúster."
+---
+
+En este paso pondrás el entrenamiento en máquinas que controlas y decidirás cómo llegan los modelos a un clúster. Importa porque el servidor no debería ejecutar tu código, y un clúster solo debería recibir lo que has probado.
+
+## La idea
+
+Los trabajos de entrenamiento se ejecutan solo en **agentes de cómputo**: máquinas que conectas en **Ajustes** y luego en **Cómputo**. El agente se conecta hacia fuera con la plataforma, así que no abres ningún puerto, y el servidor nunca ejecuta tu código. Un trabajo puede indicar qué agentes puede usar, o dejar que la plataforma elija agentes en línea con suficiente CPU, memoria y GPUs. Un trabajo con varios nodos toma un agente por nodo. Para entrenamiento con varias GPUs o varias máquinas, los ajustes de distribución arrancan los procesos con `torchrun`: el número de nodos (como máximo 8), los procesos por nodo (normalmente uno por GPU) y un puerto en el que escucha el primer nodo. Cada nodo recibe su número de orden y la dirección del nodo 0.
+
+Kubernetes aparece en dos sitios. Un **destino de despliegue** de tipo Kubernetes aplica tu contenedor a un clúster que tú gestionas, y lee su estado de vuelta. Los entornos de servicio también pueden descargar manifiestos (un Deployment, un Service y un escalador) para aplicarlos tú. Los operadores instalan la plataforma en Kubernetes con el chart de Helm; el chart es un punto de partida que conviene probar antes en staging.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Cómputo**, y pulsa **Añadir máquina**. Copia el comando que se muestra una sola vez y ejecútalo en la máquina. El agente aparece en línea con su CPU, GPU y memoria.
+2. Crea un trabajo de entrenamiento con tu comando, código fuente, entorno y recursos. Elige los agentes, o deja la elección a la plataforma.
+3. Para varias GPUs en una máquina, pon un nodo y tantos procesos como GPUs, y pide el mismo número de GPUs en los recursos.
+4. Para varias máquinas, fija el número de nodos y mantén las máquinas en una red a la que se pueda llegar, de modo que el nodo 0 sea accesible por el puerto elegido.
+5. Para un clúster, conecta un destino de despliegue de Kubernetes, o descarga los manifiestos de un entorno de servicio, y aplícalos primero en un espacio de nombres de staging.
+6. Quita un agente de la lista cuando se retire una máquina; su token deja de funcionar.
+
+</Steps>
+
+## Errores comunes
+
+- Lanzar un trabajo de varios nodos en máquinas que no se alcanzan entre sí por el puerto maestro.
+- Pedir una GPU por nodo y luego ejecutar varios procesos en él.
+- Aplicar el chart de Helm en producción sin probar en staging el inicio de sesión, un entrenamiento, un despliegue y la restauración de una copia de seguridad.
+
+## Si vienes de…
+
+- **Trabajos de entrenamiento de SageMaker.** Se ejecutan en instancias de tu cuenta. Aquí las máquinas son tus propios agentes, y no se crea ninguna instancia en la nube por ti.
+- **Kubeflow o Ray.** Programan pods de entrenamiento en un clúster. Aquí el clúster es opcional; los agentes en máquinas normales hacen el trabajo, y Kubernetes se usa para servir.
+- **Scripts de `torchrun` a mano.** Por debajo se usa el mismo lanzador. La plataforma da a cada proceso su número de orden y sigue todo el trabajo como uno solo.

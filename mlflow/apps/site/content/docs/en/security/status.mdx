@@ -1,0 +1,39 @@
+---
+title: "Service status"
+description: "The public status page: what we check, how uptime is counted, how incidents are announced and how to read the JSON and feed."
+status: complete
+updated: "2026-12-08"
+---
+
+The status page shows whether mymlflow is working right now and how it behaved over the last 90 days. It is public: you do not need to sign in. Open it at [labs.mymlflow.com/status](https://labs.mymlflow.com/status).
+
+## What we check
+
+Every 5 minutes our own servers run a small check on each part of the service. The checks only read: they never create, change or delete your data.
+
+- **Web app:** the app answers at its public address.
+- **API:** the database answers.
+- **Predictions:** the storage that holds your deployed models answers.
+- **Training and background jobs:** no job has been waiting too long in the queue. Waiting more than 5 minutes is "degraded", more than 15 minutes is "down".
+- **Email:** the mail server accepts a connection. We do not send any message to test it.
+
+A part that answers but slowly is shown as **degraded**. A part that does not answer is shown as **down**. Parts that are not set up in an installation (for example email) are not listed.
+
+## How uptime is counted
+
+The uptime percentage is the share of checks in the last 90 days that were not "down". A slow answer still counts as up, but its day is shown in amber on the bar. Each bar is one day (UTC): green when every check was fine, amber when some were slow or the part was briefly down, red when it was down for a large part of the day. Days without data are grey. We keep 90 days and delete older samples.
+
+## Incidents
+
+When something is wrong, a person on our team writes a short public message in English and Spanish and updates it as things change: investigating, identified, monitoring, resolved. Incidents stay on the page for 30 days after they are resolved. Messages are written by people; nothing on the page is generated automatically from your data.
+
+## JSON and feed
+
+- JSON: `GET /api/v1/public/status`. It has the overall state, each part with its state, latest response time in milliseconds, 90-day uptime and one entry per day, and the recent incidents with both languages. It is cacheable (`ETag`, 30 seconds).
+- Atom feed of incidents: `GET /api/v1/public/status/feed.xml?lang=en` (or `lang=es`). Add it to your feed reader to follow incidents.
+
+Both are public, hold no personal data and are limited to 120 requests per minute per address.
+
+## Run it yourself
+
+If you run mymlflow on your own servers, the status page is part of the app and checks your own installation. A platform admin posts incidents in **Platform admin > Status page**.

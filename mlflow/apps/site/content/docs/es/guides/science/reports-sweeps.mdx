@@ -1,0 +1,27 @@
+---
+title: "Informes, barridos y seguimiento de ciencia"
+description: "Guarda resultados, repítelos sobre un rango de parámetros y conviértelos en documentos con LaTeX y matemática."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La página **Ciencia** (en el grupo Analizar) tiene cuatro pestañas: **Herramientas**, **Historial**, **Barridos** e **Informes**.
+
+## Historial y seguimiento
+
+Cada ejecución correcta se guarda con sus parámetros y su resultado. Ábrela para recargar el formulario. **Registrar** la guarda como una ejecución de seguimiento de un proyecto: parámetros, resultados numéricos como métricas y `result.json` y `result.tex` como archivos.
+
+## Barridos
+
+Un barrido ejecuta una herramienta sobre un rango de uno o más parámetros numéricos: una **malla** (lista de valores o rangos lineales o logarítmicos), o una muestra de **hipercubo latino**, **Sobol** o **aleatoria** con semilla fija. Elige una métrica de salida para verla graficada contra el parámetro que varía (una línea con un eje, un mapa de calor con dos).
+
+Dos lugares donde correrlo: **local** (unos pocos procesos acotados en el servidor) o **agentes de cómputo** (tus propias máquinas, incluidos los nodos de un pool de cómputo). Un agente toma un punto con un arriendo, lo corre en su máquina y devuelve solo números; un agente que se queda en silencio pierde el arriendo y el punto se arrienda de nuevo. Actualiza el agente para que anuncie soporte de ciencia. Puedes cancelar en cualquier momento.
+
+## Informes
+
+Un informe es una lista de bloques: títulos, texto (Markdown con matemática `$en línea$` y `$$destacada$$`), ecuaciones en LaTeX y resultados del Historial. Cada resultado incrustado lleva su herramienta, parámetros y hora, de modo que el documento dice cómo se obtuvo cada número. Expórtalo como **Markdown**, **LaTeX** (compila con `amsmath`) o **HTML** (autocontenido, matemática en MathML, sin scripts).
+
+La matemática se ve en la página como MathML, que los navegadores actuales muestran de forma nativa. Al escribir LaTeX verás una vista previa en vivo.
+
+Las cuentas de evaluación tienen topes de puntos por barrido, informes guardados y segundos por ejecución; la página los muestra.

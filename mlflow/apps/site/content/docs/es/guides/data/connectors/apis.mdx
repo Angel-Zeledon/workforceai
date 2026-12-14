@@ -1,0 +1,49 @@
+---
+sourceHash: "6481f1d35d28"
+title: "APIs y aplicaciones"
+description: "Lee cualquier API REST o JSON con paginación y cabecera de autenticación, Google Sheets, y los conectores de Shopify, WooCommerce, HubSpot, Klaviyo y Holded."
+status: complete
+updated: "2026-12-13"
+---
+
+Estas fuentes leen por HTTPS y muestran los datos como tablas. Permiten explorar y previsualizar; no aceptan SQL y no tienen clave incremental (una actualización vuelve a leer todo).
+
+## API REST / JSON
+
+Indica la **URL** de un endpoint GET y una **Ruta de registros**, la ruta con puntos dentro del JSON hasta la lista de filas (por ejemplo `data.items`). Si la respuesta ya es una lista, déjala vacía.
+
+- **Autenticación**: pon la clave o el token en el secreto de la conexión. Por defecto se envía en la cabecera `Authorization`; puedes elegir otro nombre de cabecera y un esquema opcional como `Bearer`. Sin secreto no se envía cabecera de autenticación, lo que sirve para APIs públicas.
+- **Paginación**: elige cómo encontrar la página siguiente.
+  - `next_url`: una ruta del cuerpo contiene la dirección de la página siguiente.
+  - `next_page_token`: una ruta del cuerpo contiene un token, que se devuelve como parámetro de consulta (por defecto `page_token`).
+  - `cursor`: como un token, con su propia ruta y parámetro (por defecto `cursor`).
+  - `link_header`: sigue el enlace `rel="next"` de la cabecera de respuesta `Link`.
+- **Seguridad**: una lectura se detiene con un error, no con un corte silencioso, si supera el tope de páginas (100 por defecto) o el de tiempo (300 segundos). Se rechazan los tokens repetidos, una dirección siguiente en otro host y una redirección a otro origen o de HTTPS a HTTP, así que la cabecera de autenticación nunca se envía a otro sitio. Solo se usan direcciones públicas.
+
+## Google Sheets
+
+Pega el enlace de la hoja de cálculo y guarda una **clave de cuenta de servicio** como secreto. Comparte la hoja con el correo de la cuenta de servicio (con lector basta); si no, la prueba falla con `sheet_not_shared`. Cada pestaña es una tabla. Opciones: **Rango de celdas**, **Fila de encabezado**, **Formato de valores**. Los detalles y los errores están en la página [Fuentes de Google Cloud](/docs/guides/data/connectors/google/#google-sheets).
+
+## Tiendas y CRM
+
+| Conector | Qué puedes leer | La clave que pegas |
+|---|---|---|
+| Shopify | Pedidos, líneas de pedido, reembolsos, clientes, productos | ID y secreto de cliente de una app (o un token existente de la Admin API) |
+| WooCommerce | Pedidos, líneas de pedido, reembolsos, clientes, productos | Clave y secreto de consumidor, `ck_...:cs_...` |
+| HubSpot | Contactos, empresas, negocios | Un token de app privada con acceso de lectura |
+| Klaviyo | Perfiles, pedidos, aperturas y clics de correo, bajas | Una clave de API privada |
+| Holded | Contactos, pedidos, líneas de pedido, reembolsos | Una clave de API |
+
+Los pedidos se estructuran como ventas (ventas netas, impuestos, envío, pedidos cancelados y una clave de cliente estable), y puedes enviar puntuaciones de un modelo de vuelta a HubSpot, Shopify, WooCommerce y Klaviyo desde un despliegue. Todo eso, incluida la configuración de Shopify para tu propia tienda o la de un cliente, el aviso de los 60 días de pedidos y los límites, está descrito en [Conectar una base de datos](/docs/guides/data/connections/#tiendas-y-crm-shopify-woocommerce-hubspot-klaviyo-holded).
+
+Estos conectores siguen la documentación pública de cada proveedor y son **Experimentales** (Holded es **Beta**): no se han verificado contra cuentas reales.
+
+## Errores que puedes ver
+
+| Código | Causa típica aquí | Qué hacer |
+|---|---|---|
+| `auth_failed` | Se rechazó la clave o el token (HTTP 401) | Crea una clave nueva y actualiza el secreto. |
+| `permission_denied` | A la clave le falta un permiso (HTTP 403) | Añade acceso de lectura a los objetos que necesitas. |
+| `collection_not_found` | No se encontró la URL o el recurso (HTTP 404) | Revisa la dirección y la ruta de registros. |
+| `quota_exceeded` | El servicio dice demasiadas peticiones (HTTP 429) | Espera y reintenta; mymlflow ya espacia sus llamadas. |
+| `timeout` / `host_unreachable` | La API no respondió | Revisa la dirección y el estado del servicio. |

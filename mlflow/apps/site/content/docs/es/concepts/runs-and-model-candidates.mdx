@@ -1,0 +1,86 @@
+---
+sourceHash: "342ff1e9bc79"
+title: "Ejecuciones y candidatos a modelo"
+description: "Una ejecución entrena uno o más algoritmos sobre un pipeline; cada resultado entrenado es un candidato a modelo."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "evaluation/cross-validation"
+  - "craft/baselines"
+  - "tuning/hyperparameters"
+---
+
+Cuando entrenas un pipeline, mymlflow crea una **ejecución**. Una ejecución entrena cada algoritmo que seleccionaste, puntúa cada uno con validación cruzada y reúne los resultados en un ranking. Cada resultado entrenado es un **candidato a modelo**: un modelo que existe dentro de la ejecución hasta que decides conservarlo. Esta página explica estas dos palabras y cómo leer lo que producen. Para las pantallas, consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+
+## Ejecuciones
+
+Una ejecución pertenece a un proyecto y registra de dónde viene:
+
+- el **pipeline y la versión** que se entrenó (se muestra, por ejemplo, como "Abandono v3");
+- la tarea, la columna objetivo y el conjunto de datos;
+- los ajustes de la ejecución, como el número de **Folds de CV** y la **Semilla** aleatoria;
+- cuándo empezó y terminó.
+
+La página **Ejecuciones** del proyecto lista cada ejecución del proyecto, con su **Estado**, **Pipeline**, **Mejor modelo**, **Métrica** y hora de inicio. Puedes filtrar por estado o buscar por nombre de pipeline o de modelo. Selecciona una ejecución para abrirla.
+
+La página de una ejecución tiene estas pestañas: **Ranking**, **Comparar**, **Registro** y **Comentarios**, además de **Pronóstico** en las ejecuciones de series temporales. El **Registro** es el registro de eventos en vivo del motor, con lo que se ejecutó, en qué orden y cualquier error.
+
+### Estados de una ejecución
+
+| Estado | Significado |
+|---|---|
+| **en cola** | La ejecución espera a un worker o a un espacio libre de entrenamiento. |
+| **en ejecución** | Al menos un algoritmo se está entrenando. |
+| **completada** | La ejecución terminó. Los modelos individuales dentro de ella pueden haber fallado; ver abajo. |
+| **fallida** | La ejecución en sí se detuvo con un error. |
+| **cancelada** | Elegiste **Cancelar ejecución**. El entrenamiento se detiene de inmediato y los modelos que no habían terminado no se conservan. |
+
+Puedes salir de la página mientras una ejecución está en cola o en ejecución. Usa **Ejecutar en segundo plano** en el panel de entrenamiento, y vuelve desde **Ejecuciones**. Cancelar está disponible mientras la ejecución está en cola o en ejecución.
+
+## Candidatos a modelo
+
+Cada algoritmo de una ejecución se convierte en un **candidato a modelo** (en la API se llama también prueba). Un candidato tiene su propio estado (**En cola**, **En ejecución**, **Completado**, **Fallido** o **Cancelado**), sus métricas, sus hiperparámetros, sus gráficas y su pipeline guardado: los pasos ajustados y el modelo juntos.
+
+Un candidato fallido no hace fallar la ejecución. El ranking muestra "N entrenados, M fallidos", y **Mostrar error** explica por qué falló un modelo, por ejemplo porque los datos no se ajustaban al algoritmo.
+
+Un candidato también tiene un **tipo** que indica cómo se creó:
+
+| Tipo | Cómo se creó |
+|---|---|
+| **comparación** | Entrenado directamente desde la selección de modelos del pipeline. |
+| **ajustado** | Se ejecutó una búsqueda de hiperparámetros sobre otro candidato. Usa **Ajustar** en un candidato y elige el número de iteraciones de búsqueda y la métrica a optimizar. |
+| **ensamblado** | Otro candidato envuelto en bagging o boosting. |
+| **combinado** | Varios candidatos combinados por votación o promedio. Selecciona dos o más en el ranking para combinarlos. |
+| **apilado** | Varios candidatos cuyas predicciones alimentan un meta-aprendiz. |
+| **manual** | Entrenado con hiperparámetros que tú fijaste. |
+
+Los candidatos ajustados, ensamblados, combinados y apilados se agregan a la misma ejecución, así que puedes compararlos con los originales.
+
+Un candidato **todavía no está registrado**. Hasta que lo promuevas, vive dentro de la ejecución. Cuando estés conforme con uno, **Promover** o elige **Registrar el mejor modelo** en la página de la ejecución para crear un modelo registrado. Consulta [Modelos y el registro](/docs/concepts/models-and-registry/). Una promoción puede retirarse mientras ningún despliegue la use.
+
+## El ranking y el mejor modelo
+
+La pestaña **Ranking** se abre cuando termina una ejecución. Tiene:
+
+- Una tarjeta **Mejor modelo** con el algoritmo ganador, sus métricas principales, su **Tiempo de entrenamiento** y su **Tamaño del modelo**.
+- Una tabla **Todos los modelos** con una fila por candidato y una columna por métrica. El pie indica por qué métrica está ordenada la tabla ("ordenado por ..."); selecciona el encabezado de cualquier columna para ordenar por otra métrica. Qué métricas aparecen depende de la tarea.
+
+Los puntajes son promedios de validación cruzada. Con 10 folds, cada modelo se entrena 10 veces y en cada una se evalúa con la parte que no vio, así que el puntaje no es simplemente qué tan bien recuerda sus datos de entrenamiento. La lección [Validación cruzada](https://learning.mymlflow.com/evaluation/cross-validation/) explica por qué.
+
+Una pequeña diferencia en una métrica no demuestra que un modelo sea mejor. Selecciona dos candidatos y elige **Comparar** para verlos lado a lado, o abre uno con **Ver detalles** para ver sus gráficas, hiperparámetros y pipeline.
+
+## Líneas base
+
+Las ejecuciones de comparación supervisadas también entrenan una **línea base**: un modelo dummy trivial que ignora las variables. Aparece en el ranking como **Línea base** para que veas qué debe superar un modelo. La línea base nunca se elige como mejor modelo, aunque quede primera, y un resultado cercano a la línea base indica que los datos o el pipeline necesitan trabajo. Consulta la lección [Líneas base](https://learning.mymlflow.com/craft/baselines/).
+
+## Reproducibilidad
+
+Una ejecución guarda una copia de lo que usó: los pasos, la selección de modelos, el conjunto de datos, los ajustes de validación cruzada y la semilla. Editar o eliminar el pipeline después no cambia una ejecución existente, y **Entrenar de nuevo** inicia una nueva ejecución desde la versión actual del pipeline. Las pestañas **Pipeline** e **Hiperparámetros** del candidato muestran de qué estaba hecho el modelo, y la **Ficha del modelo** lo resume como documento. Entrenar con los mismos datos, los mismos ajustes y la misma semilla da resultados comparables, aunque algunos algoritmos pueden variar ligeramente entre máquinas.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">El ranking, las comparaciones, las gráficas y el registro en detalle.</Card>
+<Card title="Mejorar un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta hiperparámetros, combina y apila modelos.</Card>
+<Card title="Modelos y el registro" href="/docs/concepts/models-and-registry/">Conserva un candidato como modelo registrado.</Card>
+</CardGrid>

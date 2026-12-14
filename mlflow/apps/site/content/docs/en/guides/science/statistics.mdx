@@ -1,0 +1,29 @@
+---
+title: "Statistics"
+description: "Hypothesis tests, regression and GLM, mixed models, power analysis and Bayesian estimates on your data."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The statistics tools take a table (paste it, or pick a dataset and its columns) and run a test or a model, returning tables, plots and the key numbers.
+
+## Tools
+
+- **Describe and check**: summary statistics per column; normality (Shapiro-Wilk, D'Agostino, Anderson-Darling).
+- **Compare groups**: t-tests (one sample, two sample Welch or pooled, paired) with confidence interval and Cohen d; one-way and two-way ANOVA with Tukey post-hoc; Mann-Whitney, Wilcoxon and Kruskal-Wallis; chi-square and Fisher exact.
+- **Relate variables**: Pearson, Spearman and Kendall correlation matrices; OLS and weighted regression; generalized linear models (logit, Poisson, gamma); mixed models with random intercepts and slopes.
+- **Plan and correct**: multiple-testing correction (Bonferroni, Holm, Benjamini-Hochberg); power and sample size for t-tests, proportions and ANOVA, solving for whichever of n, effect or power you leave empty; bootstrap confidence intervals.
+- **Bayesian**: beta-binomial proportions, A/B comparison with the probability that B beats A, normal mean with unknown variance, and conjugate Bayesian linear regression with a predictive band.
+
+## Good to know
+
+Pick a significance level before you look at the result. A small p-value says the data are unlikely under the null hypothesis, not that the effect is large: read the effect size and the interval next to it. With few observations, prefer the non-parametric versions or the bootstrap.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("stats.ttest", ...)`.

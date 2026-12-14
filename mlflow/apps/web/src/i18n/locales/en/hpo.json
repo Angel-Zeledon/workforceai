@@ -1,0 +1,152 @@
+{
+  "title": "Optimization",
+  "subtitle": "Search the best settings of a model automatically: try many combinations, stop weak trials early and keep the best.",
+  "newStudy": "New study",
+  "empty": "No studies yet. Open a trained model and choose Improve, then Optimize settings.",
+  "columns": {
+    "name": "Study",
+    "status": "Status",
+    "trials": "Trials",
+    "best": "Best",
+    "created": "Created"
+  },
+  "status": {
+    "created": "Not started",
+    "queued": "Queued",
+    "running": "Running",
+    "completed": "Finished",
+    "failed": "Failed",
+    "cancelled": "Stopped"
+  },
+  "stop": {
+    "max_trials": "Reached the number of trials",
+    "timeout": "Reached the time limit",
+    "exhausted": "Every combination was tried",
+    "cancelled": "Stopped by you",
+    "error": "Stopped by an error"
+  },
+  "kind": {
+    "model": "Model",
+    "external": "Your own code"
+  },
+  "dialog": {
+    "title": "New optimization study",
+    "name": "Name",
+    "space": "Settings to search",
+    "sampler": "Search method",
+    "pruner": "Early stopping",
+    "pruner_none": "Off",
+    "metric": "Goal",
+    "direction": "Direction",
+    "maximize": "Higher is better",
+    "minimize": "Lower is better",
+    "constraint": "Limit",
+    "constraintNone": "No limit",
+    "constraintValue": "Value",
+    "maxTrials": "Number of trials",
+    "parallelism": "Trials at once",
+    "timeout": "Time limit (minutes)",
+    "folds": "Validation folds",
+    "create": "Start study",
+    "loading": "Loading defaults",
+    "unsupported": "This model cannot be optimized here.",
+    "external": "Without a model, the study hands out candidates to your own code: ask for settings, run them anywhere and report the result.",
+    "addParam": "Add setting",
+    "removeParam": "Remove",
+    "paramName": "Name",
+    "paramType": "Type",
+    "low": "From",
+    "high": "To",
+    "log": "Log scale",
+    "choices": "Choices (comma separated)",
+    "when": "Only when",
+    "whenIn": "is one of",
+    "none": "Always",
+    "types": {
+      "float": "Decimal",
+      "int": "Whole number",
+      "categorical": "Choice",
+      "bool": "Yes / no"
+    },
+    "samplerOff": "Not installed",
+    "skipParam": "Leave {{name}} out of the search"
+  },
+  "detail": {
+    "back": "All studies",
+    "best": "Best result",
+    "noBest": "No finished trial meets the limits yet.",
+    "params": "Best settings",
+    "progress": "{{done}} of {{max}} trials",
+    "cancel": "Stop",
+    "resume": "Run more",
+    "resumeBy": "Add trials",
+    "delete": "Delete",
+    "train": "Train best settings",
+    "trained": "Training of the best settings started. It appears as a new model of the run.",
+    "openModel": "Open the trained model",
+    "history": "Progress",
+    "importance": "What matters most",
+    "importanceEmpty": "Needs more finished trials.",
+    "trialsTitle": "Trials",
+    "pareto": "Best trade-offs",
+    "curves": "Learning curves",
+    "parallel": "Settings against result",
+    "col": {
+      "number": "#",
+      "state": "State",
+      "value": "Result",
+      "feasible": "Meets limits",
+      "error": "Error"
+    },
+    "state": {
+      "running": "Running",
+      "complete": "Finished",
+      "pruned": "Stopped early",
+      "fail": "Failed"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "error": "The study stopped: {{code}}",
+    "usage": "Use your own code",
+    "usageBody": "Ask for the next candidate, run it anywhere and report the result. Several workers can ask at the same time."
+  },
+  "plots": {
+    "trial": "Trial",
+    "best": "Best so far",
+    "infeasible": "Breaks a limit",
+    "step": "Step",
+    "front": "Pareto front",
+    "others": "Other trials",
+    "empty": "Needs finished trials.",
+    "curvesEmpty": "No trial reported intermediate results.",
+    "historySummary": "{{count}} finished trials; best result {{best}}.",
+    "curvesSummary": "{{count}} learning curves.",
+    "paretoSummary": "{{count}} trials on the Pareto front.",
+    "parallelSummary": "Parallel coordinates of {{count}} trials against {{metric}}. Best trial: {{best}}."
+  },
+  "tune": {
+    "title": "Optimize {{model}}",
+    "description": "Searches this model's settings with the optimization engine. The study opens on its own page, where you can follow the trials, see the charts and train the best settings.",
+    "goal": "Goal",
+    "trials": "Number of trials",
+    "sampler": "Search method",
+    "pruner": "Early stop",
+    "start": "Start search",
+    "loading": "Loading defaults"
+  },
+  "space": {
+    "err": {
+      "name": "Give every setting a name.",
+      "duplicate": "{{name}} appears twice.",
+      "number": "{{name}}: enter a number in both From and To.",
+      "order": "{{name}}: From must be lower than To.",
+      "integer": "{{name}}: a whole-number setting needs whole numbers.",
+      "log": "{{name}}: log scale needs values above 0.",
+      "choices": "{{name}}: give at least two different choices.",
+      "when": "{{name}}: the setting in Only when must come earlier in the list."
+    }
+  },
+  "run": {
+    "trainBest": "Train the best settings when the study finishes"
+  }
+}

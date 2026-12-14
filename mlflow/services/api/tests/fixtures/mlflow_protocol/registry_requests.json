@@ -1,0 +1,57 @@
+{
+  "create_model": {
+    "name": "churn",
+    "description": "Churn classifier",
+    "tags": [{"key": "team", "value": "growth"}]
+  },
+  "create_version_from_logged_model": {
+    "name": "churn",
+    "source": "models:/<model_id>",
+    "description": "first cut",
+    "tags": [{"key": "note", "value": "from code"}],
+    "run_link": ""
+  },
+  "create_version_from_logged_model_id": {
+    "name": "churn",
+    "source": "",
+    "model_id": "<model_id>"
+  },
+  "create_version_from_run": {
+    "name": "churn",
+    "source": "runs:/<run_id>/model",
+    "run_id": "<run_id>"
+  },
+  "create_version_from_artifact_uri": {
+    "name": "churn",
+    "source": "mlflow-artifacts:/<experiment_id>/<run_id>/artifacts/model",
+    "run_id": "<run_id>"
+  },
+  "create_version_bad_sources": [
+    "s3://bucket/model",
+    "file:///tmp/model",
+    "/tmp/model",
+    "models:/some/deep/path",
+    "runs:/",
+    "mlflow-artifacts:/1/2/other"
+  ],
+  "transition": {
+    "to_production": {"name": "churn", "version": "1", "stage": "Production", "archive_existing_versions": false},
+    "to_staging_archiving": {"name": "churn", "version": "1", "stage": "Staging", "archive_existing_versions": true},
+    "to_archived": {"name": "churn", "version": "1", "stage": "Archived"},
+    "to_none": {"name": "churn", "version": "1", "stage": "None"},
+    "bad_stage": {"name": "churn", "version": "1", "stage": "Canary"}
+  },
+  "alias": {"name": "churn", "alias": "champion", "version": "1"},
+  "bad_aliases": ["", "latest", "LATEST", "v3", "bad\u0001alias"],
+  "model_tag": {"name": "churn", "key": "owner", "value": "ana"},
+  "version_tag": {"name": "churn", "version": "1", "key": "reviewed", "value": "yes"},
+  "filters": {
+    "models_by_name": "name = 'beta'",
+    "models_like": "name LIKE 'alpha%'",
+    "models_ilike": "name ILIKE 'ALPHA%'",
+    "models_bad": ["name > 'a'", "name = beta", "owner = 'x'", "name = 'a' OR name = 'b'"],
+    "versions_by_name": "name = 'alpha-one'",
+    "versions_by_run": "run_id = '<run_id>'",
+    "versions_by_tag": "tags.reviewed = 'yes'"
+  }
+}

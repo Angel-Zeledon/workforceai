@@ -1,0 +1,94 @@
+---
+sourceHash: "0d5ce2c0d386"
+title: "Despliegues graduales: canary y blue/green"
+description: "Pasa un endpoint a un modelo nuevo paso a paso, con vuelta atrás automática cuando suben los errores o la latencia."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **despliegue gradual** sustituye el modelo de un endpoint sin un cambio brusco. El modelo nuevo empieza como **retador** del endpoint (su pestaña **Retadores**); el despliegue le da cada vez más tráfico, vigila los errores y la latencia, y vuelve a poner el modelo anterior por sí solo si algo va mal.
+
+La URL nunca cambia, y quienes llaman nunca ven un error causado por el despliegue: si el modelo nuevo falla una petición, la responde el modelo actual.
+
+## Tres formas de probar un modelo nuevo
+
+| Forma | Qué reciben quienes llaman | Úsala para |
+|---|---|---|
+| **Sombra** | Siempre el modelo actual. El modelo nuevo puntúa una copia de cada petición; sus respuestas solo se registran. | Comparar respuestas con tráfico real sin riesgo. Es el modo **Sombra** del retador. |
+| **Canary** | El modelo nuevo responde una parte creciente de las peticiones: por ejemplo el 10 %, luego el 25 %, luego el 50 % y luego todas. | Limitar a cuántas personas puede llegar un modelo malo. |
+| **Blue/green** | Todas las peticiones pasan al modelo nuevo de una vez; el anterior sigue cargado y listo. | Cambiar rápido con una vuelta atrás inmediata. |
+
+## Inicia un despliegue gradual
+
+<Steps>
+
+### Añade el modelo nuevo como retador
+
+En la pestaña **Retadores** del endpoint, añade el modelo. Empezar en modo sombra es buena idea: muestra con qué frecuencia coinciden los dos modelos antes de que nadie reciba una respuesta del nuevo.
+
+### Inicia el despliegue
+
+En la pestaña **Servicio**, en **Despliegue gradual**, selecciona **Iniciar despliegue**, elige el retador y la estrategia:
+
+- **Canary**: los pasos (porcentajes, de menor a mayor, por ejemplo `10, 25, 50`) y cuánto dura cada paso.
+- **Blue/green**: cuánto tiempo vigilar el modelo nuevo tras el cambio.
+
+Solo los administradores del espacio inician despliegues. Con la [aprobación de modelos](/docs/guides/deployments/model-approvals/) activada, el modelo debe estar aprobado antes.
+
+### Síguelo
+
+La tarjeta muestra el paso actual y la parte del tráfico, los errores y la latencia medidos en el modelo nuevo, y un historial de cada paso.
+
+</Steps>
+
+## Cómo avanza un canary
+
+1. El retador responde la parte del tráfico del primer paso (por ejemplo el 10 %). Quien llama sigue encontrando el mismo modelo cuando sus peticiones llevan una clave de enrutado (la cabecera `X-Routing-Key`).
+2. Cuando termina el tiempo del paso y el modelo nuevo ha respondido suficientes peticiones, empieza el siguiente paso.
+3. Tras el último paso, el modelo nuevo pasa a ser el modelo del endpoint (100 %). El anterior se queda como **campeón anterior** en pausa.
+4. El modelo nuevo se vigila durante un paso más (**verificando**). Después, el despliegue queda **completado**.
+
+Blue/green hace directamente los pasos 3 y 4, después de comprobar que el modelo nuevo se carga.
+
+En la cuenta de evaluación alojada, un retador puede responder como mucho el 50 % del tráfico, así que los pasos de canary llegan hasta 50; el cambio final al 100 % es una promoción y siempre está permitido.
+
+## Vuelta atrás automática
+
+Cada 30 segundos, mymlflow compara las peticiones que respondió el modelo nuevo en el paso actual (o, al verificar, todas las peticiones desde el cambio) con la **protección** del despliegue:
+
+| Protección | Vuelve atrás cuando |
+|---|---|
+| **Tasa máxima de errores** | La parte de peticiones fallidas la supera, por ejemplo 0.02 (2 %). |
+| **Latencia p95 máxima (ms)** | El 95 % de las peticiones no se responde dentro de ese tiempo. |
+| **Mínimo de peticiones** | Por debajo de este número de peticiones todavía no se juzga nada, así que una petición lenta no puede provocar una vuelta atrás. |
+
+Si dejas la protección vacía, se usan los [objetivos de SLO](/docs/monitoring/slos-and-load-tests/) del endpoint.
+
+Una vuelta atrás durante un paso de canary devuelve todo el tráfico al modelo actual y pone el retador en pausa. Una vuelta atrás mientras se verifica vuelve a hacer del campeón anterior el modelo del endpoint. El despliegue termina como **revertido** con el motivo (`error_rate_above_guard`, `latency_above_guard`) y las cifras que lo causaron.
+
+## Control manual
+
+| Acción | Qué hace |
+|---|---|
+| **Pausar** | Detiene los pasos. La parte actual del tráfico se queda como está. |
+| **Reanudar** | Continúa desde donde se detuvo. |
+| **Siguiente paso** | Se salta el resto de la espera (administradores). |
+| **Volver atrás** | Vuelve al modelo anterior ahora. |
+
+Solo puede haber un despliegue gradual en marcha por endpoint. Quitar el retador durante un canary cancela el despliegue.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `POST /deployments/{id}/rollouts` | Inicia: `{"challenger_id": "...", "strategy": "canary", "steps": [10, 25, 50], "step_seconds": 600, "guard": {"max_error_rate": 0.02, "max_p95_ms": 300, "min_requests": 50}}`. |
+| `GET /deployments/{id}/rollouts` | Todos los despliegues del endpoint, el más reciente primero. |
+| `POST /rollouts/{id}/pause`, `/resume`, `/advance`, `/rollback` | Las acciones manuales. |
+
+Los [webhooks](/docs/api/webhooks/) `deployment.rollout_started`, `deployment.rollout_completed` y `deployment.rollout_rolled_back` avisan a tus otros sistemas.
+
+<CardGrid>
+<Card title="Runtimes de servicio" href="/docs/guides/deployments/serving-runtimes/">Dónde se ejecutan los modelos y cómo escalan.</Card>
+<Card title="SLO y pruebas de carga" href="/docs/monitoring/slos-and-load-tests/">Los objetivos con los que se compara un despliegue.</Card>
+</CardGrid>

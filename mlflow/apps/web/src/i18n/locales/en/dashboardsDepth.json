@@ -1,0 +1,265 @@
+{
+  "truncatedMarks": "Showing only part of the result.",
+  "funnel": {
+    "ofFirst": "of the first step",
+    "ofPrev": "of the previous step"
+  },
+  "map": {
+    "unmatched_one": "{{count}} label did not match any region.",
+    "unmatched_other": "{{count}} labels did not match any region.",
+    "low": "Low",
+    "high": "High",
+    "loading": "Loading the map...",
+    "failed": "The map could not be loaded.",
+    "region": "Map region",
+    "regions": {
+      "world": "World (countries)",
+      "us": "United States (states)"
+    },
+    "hint": "Rows are matched to regions by ISO code (2 or 3 letters) or by name."
+  },
+  "tones": {
+    "good": "Good",
+    "warn": "Warning",
+    "bad": "Bad",
+    "info": "Note",
+    "muted": "Neutral"
+  },
+  "freshness": {
+    "asOf": "Data as of {{time}}",
+    "stale": "Stale data, as of {{time}}",
+    "refreshFailed": "Refresh failed, data as of {{time}}"
+  },
+  "semanticUsed": "Semantic model: {{name}} (version {{version}})",
+  "marks": {
+    "actionsFor": "Actions for {{label}}",
+    "addNote": "Add note here",
+    "close": "Close",
+    "notes": "Notes on this panel"
+  },
+  "rows": {
+    "title": "{{title}}: {{column}} = {{value}}",
+    "count_one": "{{count}} row",
+    "count_other": "{{count}} rows",
+    "truncated": "Showing {{shown}} of {{total}} rows.",
+    "csv": "Download CSV",
+    "none": "No rows match.",
+    "tableAria": "Source rows"
+  },
+  "options": {
+    "title": "Display options"
+  },
+  "format": {
+    "title": "Conditional formatting",
+    "column": "Column",
+    "anyColumn": "Any number",
+    "op": "When",
+    "ops": {
+      "gt": "is greater than",
+      "gte": "is at least",
+      "lt": "is less than",
+      "lte": "is at most",
+      "eq": "equals",
+      "ne": "is not",
+      "between": "is between"
+    },
+    "value": "Value",
+    "from": "From",
+    "to": "To",
+    "tone": "Show as",
+    "remove": "Remove rule {{n}}",
+    "add": "Add a rule",
+    "limit": "{{used}} of {{max}} rules"
+  },
+  "panelCalc": {
+    "title": "Calculated fields to add as columns"
+  },
+  "gauge": {
+    "min": "Scale minimum",
+    "max": "Scale maximum",
+    "invalid": "The maximum must be greater than the minimum."
+  },
+  "combo": {
+    "title": "Series drawn as lines",
+    "placeholder": "Column names, separated by commas",
+    "hint": "The other series are drawn as bars. Use the column names of the result."
+  },
+  "click": {
+    "title": "When a mark is clicked",
+    "none": "Nothing",
+    "cross_filter": "Filter the other panels",
+    "drill": "Drill down",
+    "drillTo": "Drill down to",
+    "to": {
+      "dashboard": "Another dashboard",
+      "explore": "Explore (the data source)",
+      "rows": "The rows behind the mark"
+    },
+    "dashboard": "Dashboard to open",
+    "pickDashboard": "Choose a dashboard",
+    "dashboardMissing": "Choose the dashboard to open.",
+    "hint": "Works when the panel is grouped by a text column (not a date part or a range)."
+  },
+  "stale": {
+    "title": "Mark the data as stale after (hours)",
+    "placeholder": "Use the data source's own limit"
+  },
+  "phone": {
+    "order": "Position on a phone",
+    "orderPlaceholder": "Same as on the page",
+    "hide": "Hide on a phone",
+    "preview": "Phone view",
+    "showHidden_one": "Show {{count}} hidden panel",
+    "showHidden_other": "Show {{count}} hidden panels",
+    "hideHidden": "Hide the hidden panels"
+  },
+  "semantic": {
+    "mode": "A semantic model",
+    "model": "Semantic model",
+    "pickModel": "Choose a model",
+    "noModels": "There are no semantic models yet. Create one in Semantic models.",
+    "measures": "Measures",
+    "dimensions": "Dimensions",
+    "level": "Level of {{column}}",
+    "levels": {
+      "year": "Year",
+      "quarter": "Quarter",
+      "month": "Month",
+      "day": "Day"
+    },
+    "dimensionsHint": "Up to {{max}} dimensions. The first one groups the chart."
+  },
+  "pivot": {
+    "mode": "A saved pivot",
+    "pick": "Saved pivot",
+    "choose": "Choose a pivot",
+    "kinds": {
+      "pivot": "pivot",
+      "segment_compare": "segment comparison",
+      "cohort": "cohort",
+      "funnel": "funnel"
+    },
+    "noCohort": "No cohort pivots yet. Save one in Explore.",
+    "none": "No saved pivots yet. Save one in Explore.",
+    "hint": "The panel shows the result of the pivot, with the dashboard filters applied."
+  },
+  "kindHints": {
+    "kpi": "One number.",
+    "gauge": "One number on a scale (set the minimum and maximum below).",
+    "table": "Rows and columns.",
+    "bar": "One bar per group (a metric grouped by a column).",
+    "line": "Values over a date or an ordered group.",
+    "area": "Like a line, with the area filled.",
+    "stacked_bar": "Bars made of several numeric columns stacked together.",
+    "stacked_area": "Areas of several numeric columns stacked together.",
+    "combo": "Bars and lines on one axis (choose which series are lines below).",
+    "pie": "Shares of a total, at most 12 slices.",
+    "funnel": "Steps with the share of the first and of the previous step.",
+    "scatter": "Needs a saved question (query plan) with two numeric columns, plus an optional label column.",
+    "heatmap": "Needs a saved question (query plan) grouped by exactly two columns.",
+    "retention": "Needs a saved cohort pivot.",
+    "map": "Regions coloured by value (countries or US states).",
+    "text": "A note written by you."
+  },
+  "calc": {
+    "title": "Calculated fields",
+    "rule": "A formula uses column slugs: lower case, other characters become underscores, so \"{{example}}\" is {{slug}}. Functions: abs, round, coalesce, min, max, safe_div.",
+    "label": "Name",
+    "formula": "Formula",
+    "id": "Id: {{id}}",
+    "decimals": "Decimals",
+    "unit": "Unit",
+    "units": {
+      "count": "Count",
+      "money": "Money",
+      "percent": "Percent",
+      "other": "Other"
+    },
+    "remove": "Remove calculation",
+    "add": "Add a calculated field",
+    "limit": "{{used}} of {{max}} calculations"
+  },
+  "theme": {
+    "title": "Colours",
+    "accent": "Accent colour",
+    "clearAccent": "Use the palette's own"
+  },
+  "export": {
+    "button": "Export",
+    "working": "Exporting...",
+    "png": "PNG image",
+    "pdf": "PDF document",
+    "hint": "Uses the current filters and selections, in the language of this page."
+  },
+  "saveTemplate": {
+    "button": "Save as template",
+    "title": "Save as template",
+    "name": "Template name",
+    "description": "Description (optional)",
+    "hint": "The data source becomes a placeholder: whoever uses the template chooses their own data and maps the columns.",
+    "save": "Save template",
+    "done": "Template \"{{name}}\" saved.",
+    "saveFirst": "Save your changes first."
+  },
+  "templates": {
+    "open": "New from template",
+    "title": "New dashboard from a template",
+    "gallery": "Templates",
+    "builtin": "Built in",
+    "saved": "Saved by your team",
+    "slotCount_one": "{{count}} column to choose",
+    "slotCount_other": "{{count}} columns to choose",
+    "delete": "Delete",
+    "deleteTitle": "Delete this template?",
+    "deleteBody": "The template \"{{name}}\" is removed. Dashboards already created from it are not changed.",
+    "limit": "{{used}} of {{max}} saved templates",
+    "missing": "Choose a column for: {{slots}}",
+    "creating": "Creating...",
+    "create": "Create dashboard",
+    "mapTitle": "Connect your data",
+    "dashboardTitle": "Title",
+    "source": "Data source",
+    "pickSource": "Choose a data source",
+    "pickSourceFirst": "Choose a data source to map its columns.",
+    "pickColumn": "Choose a column",
+    "slotKinds": "Accepts: {{kinds}}",
+    "noColumns": "This data source has no column of that type.",
+    "kinds": {
+      "numeric": "number",
+      "categorical": "text",
+      "datetime": "date",
+      "boolean": "yes/no"
+    }
+  },
+  "cross": {
+    "title": "Selected on the page",
+    "remove": "Remove the {{column}} selection",
+    "clearAll": "Clear all"
+  },
+  "comments": {
+    "button": "Comments ({{count}})",
+    "title": "Comments",
+    "close": "Close comments",
+    "panelAria": "Comments on {{title}} ({{count}})",
+    "filteredBy": "Showing the comments of {{panel}}.",
+    "showAll": "Show all",
+    "empty": "No comments yet.",
+    "deletedUser": "Deleted user",
+    "edited": "edited",
+    "editAria": "Edit comment",
+    "deleteAria": "Delete comment",
+    "cancel": "Cancel",
+    "save": "Save",
+    "wholeDashboard": "On the dashboard",
+    "onPanel": "On {{panel}}",
+    "onMark": "On {{panel}} at {{x}} (note)",
+    "writingMark": "Note on {{panel}} at {{x}}",
+    "writingPanel": "Comment on {{panel}}",
+    "writingDashboard": "Comment on the whole dashboard",
+    "clearAnchor": "Write on the whole dashboard instead",
+    "writeAria": "Write a comment",
+    "placeholder": "Write a comment...",
+    "post": "Post",
+    "readOnly": "You can read comments; writing needs editor access."
+  }
+}

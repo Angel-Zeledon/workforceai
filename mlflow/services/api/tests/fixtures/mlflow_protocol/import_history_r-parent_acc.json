@@ -1,0 +1,16 @@
+{
+  "metrics": [
+    {
+      "key": "acc",
+      "value": 0.7,
+      "timestamp": 1700000001000,
+      "step": 0
+    },
+    {
+      "key": "acc",
+      "value": 0.9,
+      "timestamp": 1700000003000,
+      "step": 2
+    }
+  ]
+}

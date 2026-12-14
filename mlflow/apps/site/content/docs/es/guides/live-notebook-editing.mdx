@@ -1,0 +1,69 @@
+---
+sourceHash: "cb5f48292694"
+title: "Edita un cuaderno en equipo, en vivo"
+description: "Varias personas trabajan a la vez en el mismo cuaderno: ven quién está y dónde, comentan celdas, guardan versiones y los cambios se combinan solos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Cuando la edición conjunta en vivo está activada, un cuaderno puede estar abierto para varias personas a la vez. Cada una escribe en su ventana, todas ven los cambios al momento y las ediciones hechas a la vez se combinan sin que nadie tenga que elegir una ganadora.
+
+## Actívala
+
+La edición conjunta añade un pequeño servicio de conexión a la API, así que viene **desactivada por defecto**. Un administrador la activa con `PYCARET_COLLAB_ENABLED=true` y ejecuta la API con **un solo proceso**: quienes están en un cuaderno se encuentran en la memoria de ese proceso. El registro de ediciones se guarda en la base de datos, así que un reinicio no pierde nada.
+
+| Ajuste | Por defecto | Qué hace |
+|---|---|---|
+| `PYCARET_COLLAB_ENABLED` | `false` | Activa el servicio. |
+| `PYCARET_COLLAB_MAX_PEERS_PER_ROOM` | `8` | Máximo de personas en un cuaderno. |
+| `PYCARET_COLLAB_MAX_ROOMS` | `50` | Máximo de cuadernos abiertos a la vez. |
+| `PYCARET_COLLAB_MAX_DOC_BYTES` | 32 MB | Tamaño guardado de un documento en vivo. |
+| `PYCARET_COLLAB_AUTOSAVE_SECONDS` | `60` | Cada cuánto guarda una versión la persona editora más antigua tras los cambios (`0` lo desactiva). |
+
+Si está desactivada, la lista de cuadernos no muestra el botón **Editar en vivo** y cada cuaderno lo edita una persona a la vez, como antes.
+
+## Dos formas de entrar
+
+- **Un cuaderno en el navegador** (JupyterLite). Abre el cuaderno y pulsa **Edición conjunta en vivo**. El cuaderno sigue en su propia página, con su kernel y sus resultados; solo se comparten las celdas y su texto. Las celdas en las que trabajan otras personas muestran una etiqueta de color con su nombre.
+- **Cualquier cuaderno**, con **Editar en vivo** en la lista de cuadernos. Abre una vista compartida de las celdas: todas editan el mismo texto y cada celda indica quién está en ella. Ejecutar celdas sigue ocurriendo en la sesión propia del cuaderno; una versión guardada es lo que ejecuta un trabajo de cuaderno.
+
+## Qué ves
+
+- **Quién está aquí.** Círculos de color muestran a las personas con el cuaderno abierto. Pasa el cursor para ver el nombre y su acceso.
+- **Cursores.** Una etiqueta en una celda nombra a quienes trabajan en ella.
+- **Conexión.** *En vivo* significa que tus cambios llegan a todas al instante. Si pierdes la conexión, sigue trabajando: tus cambios se guardan y se combinan cuando vuelva.
+
+## Comentarios en celdas
+
+Pulsa **Comentarios** para abrir los hilos del cuaderno. Haz clic en una celda, escribe un comentario y usa `@nombre` para mencionar a alguien: recibe un aviso en su bandeja si puede leer el cuaderno. Un comentario sigue a su celda cuando esta se mueve. Responde en un hilo, **Resuélvelo** cuando termine y reábrelo si hace falta. Puedes editar tus comentarios; la persona autora o un administrador del espacio puede eliminar uno.
+
+## Versiones
+
+**Guardar una versión** guarda lo que ves como una versión del cuaderno. Las versiones también aparecen en el historial de siempre, donde puedes compararlas. Al **restaurar** una versión desde allí, todas las ventanas abiertas empiezan de nuevo desde ella; no se borra nada.
+
+## Quién puede qué
+
+El acceso al cuaderno lo decide todo y se comprueba mientras trabajas, así que un cambio se aplica en menos de un minuto:
+
+- **Puede editar**: cambiar celdas, comentar, guardar y restaurar versiones.
+- **Solo lectura**: seguir las ediciones en vivo y leer comentarios.
+
+Si tu espacio usa listas de acceso para cuadernos (grupos y permisos), se aplica el menor entre el rol del proyecto y la lista.
+
+## Límites de la evaluación
+
+Los espacios de evaluación tienen todas las funciones, con topes en el número de editores en un cuaderno, los cuadernos con documento en vivo, los comentarios y el tamaño de un documento en vivo. La página de Uso muestra los recuentos y un mensaje indica qué tope se alcanzó.
+
+## Límites a tener en cuenta
+
+- Dos ediciones sobre los mismos caracteres a la vez se conservan las dos, en un orden que elige el sistema.
+- En un cuaderno del navegador, tu propia página y una edición entrante que tocan el mismo punto en una fracción de segundo se combinan con el mejor esfuerzo. Las ediciones entre personas distintas son siempre exactas.
+- Los resultados y los kernels no se comparten; cada persona ejecuta los suyos.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Cuadernos y análisis" href="/docs/guides/notebooks-and-analyses/">Abre cuadernos y ejecuta análisis.</Card>
+<Card title="Configuración" href="/docs/self-hosting/configuration/">Todos los ajustes de una instalación propia.</Card>
+</CardGrid>

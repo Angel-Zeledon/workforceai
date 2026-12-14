@@ -1,0 +1,190 @@
+---
+sourceHash: "641bc1f9cb22"
+title: "A quién le sirve"
+description: "Encuentra a los clientes a los que un descuento, un correo o una llamada realmente cambia algo, usando datos de una prueba real, y ve quién habría comprado igual."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+Un modelo normal responde "¿quién va a comprar?". Eso no es lo mismo que "¿quién comprará **por** mi acción?". Alguien que iba a comprar de todos modos no necesita el descuento, y alguien a quien una llamada le molesta puede comprar menos después. La pestaña **A quién le sirve** responde la segunda pregunta. Estima, persona por persona, cuánto cambió tu acción el resultado.
+
+Úsala cuando ya probaste una acción con algunas de tus personas y dejaste otras como grupo de control. La pestaña lee esa prueba y te dice dónde la acción compensa y dónde no.
+
+<Note>
+La pestaña aparece en la página del candidato de una ejecución de **clasificación** o **regresión**. Necesitas el rol de Editor en el proyecto para iniciar un análisis. No se guarda nada: los resultados se quedan en la página mientras los revisas, y puedes descargar la lista de a quién actuar como CSV.
+</Note>
+
+## Qué datos necesitas
+
+La pestaña necesita un experimento. Algunas personas recibieron la acción y un grupo parecido no, elegido al azar. Tu tabla necesita:
+
+| Columna | Obligatoria | Qué contiene | Ejemplo |
+|---|---|---|---|
+| Quién recibió la acción | Sí | Exactamente dos valores: recibió la acción, o no la recibió | `recibio_descuento` con `si` y `no` |
+| Resultado | Sí | La columna que predice la ejecución (su variable objetivo), por ejemplo un sí/no de compra o un importe gastado | `compro` |
+| Otras columnas | Recomendadas | Datos del cliente o del caso, que sirven para distinguir a las personas | `edad`, `visitas_ultimo_mes`, `ciudad` |
+
+Si la acción no se repartió al azar, el resultado puede engañar aunque las cifras parezcan buenas. Pregúntate cómo se entregó el descuento. Si fue a los clientes que ya esperabas que compraran, la pestaña te avisará, o rechazará el análisis cuando el patrón sea muy fuerte.
+
+<Tip>
+Una forma sencilla de hacer un experimento: elige al azar a la mitad de tus clientes, envíales el descuento y deja la otra mitad como control. Registra el resultado de todos en la misma tabla, con una columna sí/no para "recibió el descuento".
+</Tip>
+
+## Encontrar a quién le sirve
+
+<Steps>
+
+### Abre el candidato
+
+Abre una ejecución terminada de clasificación o regresión y selecciona **Ver detalles** en un candidato del ranking. Abre la pestaña **A quién le sirve**.
+
+### Elige la columna que dice quién recibió la acción
+
+En **Quién recibió la acción**, elige la columna en **Columna: recibió la acción**. Solo se ofrecen columnas con exactamente dos valores. Si ninguna lo tiene, la pestaña explica qué necesita un experimento.
+
+Luego revisa **Valor que significa "la recibió"**. La pestaña lo adivina a partir de los valores (por ejemplo `si`, `1` o `true`). Cámbialo si la suposición no es la correcta.
+
+### Elige el resultado y el método
+
+El resultado es la variable objetivo de la ejecución, que aparece como **Resultado que quieres más**. Después elige un **Método**:
+
+- **Dos modelos (uno por grupo)**: un modelo aprende de las personas que recibieron la acción y otro de las que no. Es fácil de leer.
+- **Un modelo con la acción como entrada**: un único modelo que usa la acción como una de sus entradas. Puede encontrar diferencias entre personas con más detalle, y no se puede usar con el modelo de línea recta.
+
+### Elige el modelo
+
+**Modelo** define el tipo de modelo que se usa en cada grupo: **Gradient boosting** (por defecto), **Bosque aleatorio** o **Línea recta** (solo con el método de dos modelos).
+
+### Define el porcentaje y, si quieres, el dinero
+
+**Porcentaje a quien actuar primero (%)** es el tamaño de la lista a la que actuarás primero. El valor por defecto es 10%, y puedes elegir entre 1% y 50%.
+
+El dinero es opcional y completa la sección **Dinero**:
+
+- **Margen por cada buen resultado extra**: lo que vale para ti una venta extra o un buen resultado extra (tu margen en ella).
+- **Coste por persona a la que actúas**: lo que cuesta el correo, el SMS o la llamada por persona.
+- **Coste que pagas por cada persona tratada que logra el buen resultado** (solo resultados sí/no): por ejemplo el descuento. Se paga a todos los que compran, también a quienes habrían comprado igual, así que se cobra sobre todos los compradores tratados, no solo sobre los extra.
+
+Completa los dos primeros para obtener la sección de dinero; el tercero es opcional.
+
+El beneficio se calcula así: personas a las que actúas x [(tasa con la acción - tasa sin ella) x margen - tasa con la acción x coste del descuento - coste por persona]. Ejemplo: una prueba 50/50 de 1.000 personas, compra el 6% con la acción y el 3% sin ella, margen 40 y coste 1 por persona: 30 ventas extra x 40 - 1.000 x 1 = +200.
+
+### Encuentra a quién le sirve
+
+Selecciona **Encontrar a quién le sirve**. La pestaña muestra **Trabajando...** mientras se ejecuta. Cuando termina, aparecen los resultados. Para cambiar cualquier ajuste, selecciona **Repetir**.
+
+</Steps>
+
+## Leer los resultados
+
+La página empieza con un veredicto en un aviso de color. Se basa en las cifras que aparecen debajo.
+
+| Veredicto | Qué significa | Qué hacer |
+|---|---|---|
+| **Segmentar compensa** | El porcentaje de arriba responde claramente más que la persona media | Actúa primero sobre ese porcentaje |
+| **Una pista, no una prueba** | El porcentaje de arriba responde algo más, pero la diferencia podría ser azar | Confírmalo con un test nuevo antes de cambiar tus planes |
+| **Aquí segmentar no ayuda** | Las personas del principio no responden más que el resto | Trata a todos igual, o reúne más datos |
+
+Después la página muestra estas partes.
+
+**Lo que hizo la acción de media.** El **Efecto medio** es la diferencia de resultado entre las personas que recibieron la acción y el grupo de control, medida en personas que el modelo no vio mientras aprendía. El **Rango probable (95%)** es el intervalo donde probablemente está el efecto medio real. Si el rango incluye el cero, la acción quizá no cambió nada de media.
+
+**Curva de ganancia (Qini).** Si actúas sobre las personas de la más a la menos receptiva, la línea continua muestra los buenos resultados extra que ganas. La línea discontinua es lo que da actuar al azar. Cuanto más sube la línea continua por encima de la discontinua, mejor es el orden. El coeficiente del resumen es el área entre las dos líneas.
+
+**Diez grupos iguales, los más receptivos primero.** Cada fila es una décima parte de tus personas, ordenadas por el efecto previsto. **Efecto previsto** es lo que esperaba el modelo, y **Lo que pasó de verdad** es la diferencia que observaste en tu prueba para ese grupo. Cuando un grupo tiene muy pocas personas para decir algo, la fila dice **muy pocas para decir**. Las dos columnas deberían coincidir más o menos. Si no coinciden, no confíes en el orden.
+
+**Persuadibles, sin cambio real, mejor no molestar.** El porcentaje de personas en cada uno de tres tipos:
+
+- **Persuadibles** responden a la acción: compran porque se les contactó.
+- **Sin cambio real** harían lo mismo con o sin la acción.
+- **Mejor no molestar** lo hacen peor con la acción. Déjalos en paz.
+
+**Dinero.** Si completaste los campos de dinero, esta sección indica qué porcentaje da el mejor resultado, por ejemplo "Actuar sobre el 20% de arriba da el mejor resultado: 1.200 por cada 1.000 personas, frente a 300 al actuar sobre todas". Actuar sobre menos personas puede valer más que actuar sobre todas, porque el costo de contactar al resto es mayor de lo que aporta. La sección da también un margen probable (95%) para ese resultado. Si el margen incluye el cero, el beneficio aún no está demostrado.
+
+**A quién actuar primero.** La lista de las personas del porcentaje de arriba, con el efecto que observaste en ellas frente a la media. Selecciona **Descargar la lista** para obtener el archivo CSV (para tu hoja de cálculo o tu CRM). La lista muestra como máximo 200 personas. Las celdas que empiezan por `=`, `+`, `-` o `@` se escriben con un apóstrofo delante, para que la hoja de cálculo no las ejecute como fórmulas.
+
+<Note>
+La pestaña solo dice quién respondió en tu experimento. No es una prueba para otros periodos, productos o clientes. Compruébalo con un test nuevo antes de gastar mucho.
+</Note>
+
+### Avisos
+
+Debajo de **Avisos** la pestaña puede indicar:
+
+- Se dejaron fuera algunas filas porque faltaba un valor en la columna de la acción o en la del resultado.
+- Solo se usó una muestra al azar de filas, o solo las primeras columnas, para que el análisis sea rápido. Los límites están más abajo.
+- Uno de los grupos es pequeño, así que los números son ruidosos.
+- Quién recibió la acción se puede adivinar en parte con las otras columnas. Puede que no fuera al azar, y parte de la diferencia venga de a quién se eligió.
+- De media la acción no cambió nada que se pueda distinguir del azar.
+- Las personas del principio de la lista lo hicieron peor con la acción. El orden no es fiable.
+
+## Errores y rechazos
+
+Cuando los datos no parecen un experimento, el análisis se detiene y explica por qué. La mayoría de los rechazos aparecen como un mensaje claro en la pestaña y como estado HTTP 422 en la API.
+
+| Código | Qué significa y qué hacer |
+|---|---|
+| `uplift_treatment_not_two_groups` | La columna no tiene exactamente dos valores. Elige una columna sí/no que diga quién recibió la acción. |
+| `uplift_treated_value_needed` | Indica qué valor significa "la recibió". El mensaje muestra los valores que tiene la columna. |
+| `uplift_unknown_treated_value` | El valor que escribiste no está en la columna. |
+| `uplift_group_too_small` | Uno de los dos grupos tiene menos de 100 filas. Reúne más filas de ese grupo. |
+| `uplift_groups_unbalanced` | El grupo más pequeño es menos del 3% de las filas. Añade filas a ese grupo. Entre el 3% y el 5% el análisis se hace con un aviso de potencia estadística (indica las filas necesarias para detectar el efecto observado). |
+| `uplift_outcome_too_rare` | Un grupo tiene menos de 20 resultados sí o 20 no. Espera a más resultados. |
+| `uplift_treatment_not_random` | Las otras columnas predicen casi a la perfección quién recibió la acción (puntuación 0,85 o más). No parece una prueba aleatoria. |
+| `uplift_unknown_class` | El resultado positivo que elegiste no es un valor de la columna de resultado. |
+| `uplift_method_needs_another_model` | El modelo de línea recta no puede separar personas con el método de un solo modelo. Usa el método de dos modelos u otro modelo. |
+| `uplift_no_features` | La tabla no tiene otras columnas para distinguir a las personas. Añade columnas de cliente o de caso. |
+| `uplift_not_available_for_task` | Uplift solo funciona con resultados de sí/no o numéricos. |
+| `uplift_treatment_cannot_be_the_target` | La columna que dice quién recibió la acción no puede ser también el resultado. Este devuelve HTTP 400. |
+| `uplift_busy` | Otro análisis de uplift de este espacio de trabajo está en curso. Vuelve a intentarlo en un minuto (HTTP 429). |
+
+Los umbrales de arriba (100 filas por grupo, 3% para el grupo más pequeño (aviso por debajo del 5%), 20 resultados, 0,85 para la comprobación de azar) son valores iniciales. Los casos límite reciben un aviso más suave en lugar de un rechazo, por ejemplo cuando las otras columnas predicen el tratamiento con una puntuación entre 0,60 y 0,85.
+
+Límites: el análisis usa como máximo 50.000 filas (una muestra al azar, indicada en los avisos) y las primeras 100 columnas. Cada usuario puede iniciar 10 análisis cada 10 minutos, y un espacio de trabajo ejecuta un análisis a la vez.
+
+## Usarla desde la API
+
+El mismo análisis está disponible por HTTP. Usa una clave de API o un token de sesión (consulta [Autenticación](/docs/api/authentication/)). Leer las columnas y los límites necesita el rol de Lector; iniciar un análisis necesita el rol de Editor.
+
+<Endpoint method="GET" path="/api/v1/runs/{run_id}/uplift" />
+
+<Endpoint method="POST" path="/api/v1/runs/{run_id}/uplift" />
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/runs/RUN_ID/uplift" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "treatment": "recibio_descuento",
+    "treated_value": "si",
+    "method": "t_learner",
+    "model": "gradient_boosting",
+    "top_percent": 10,
+    "value_per_outcome": 40,
+    "cost_per_contact": 2
+  }'
+```
+
+Sustituye `RUN_ID` por el id de la ejecución y `$MLFLOW_API_KEY` por tu clave. Los campos del cuerpo son:
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `treatment` | Sí | La columna que dice quién recibió la acción |
+| `treated_value` | Cuando la columna no tiene un "sí" evidente | El valor que significa "la recibió" |
+| `positive_class` | En clasificación, opcional | El valor del resultado que quieres más |
+| `method` | No | `t_learner` (por defecto) o `s_learner` |
+| `model` | No | `gradient_boosting` (por defecto), `random_forest` o `linear` |
+| `top_percent` | No | Porcentaje de personas para la lista de a quién actuar, de 1 a 50 (por defecto 10) |
+| `value_per_outcome` y `cost_per_contact` | No | Margen por buen resultado extra y coste por persona a la que actúas. Envíalos para obtener la sección de dinero. Si envías solo uno, el otro cuenta como 0 |
+| `cost_per_redemption` | No | Solo resultados sí/no: coste que pagas por cada persona tratada que logra el buen resultado, también las que lo habrían logrado igual (un descuento). Se cobra sobre todos los compradores tratados |
+
+La respuesta contiene el efecto medio, el veredicto, las curvas, los grupos y la lista de a quién actuar. El servidor no guarda nada, así que guarda tú la respuesta si la necesitas.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Vuelve al ranking y a los candidatos.</Card>
+<Card title="Mejorar un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta o combina los candidatos antes de probar una acción.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo completo de clientes con un modelo desplegado.</Card>
+</CardGrid>

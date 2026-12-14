@@ -1,0 +1,98 @@
+# Example Caddyfile for the mymlflow.com hosts, with literal names.
+# The repo Caddyfile is driven by PYCARET_*_DOMAIN env vars; set those to the
+# hosts below and add the legacy redirect blocks (the only place the old
+# mlflow.es domain still appears) to keep old links working.
+#
+#   mymlflow.com, www.mymlflow.com -> site     (apex = marketing site)
+#   labs.mymlflow.com              -> web      (mymlflow Labs, the ML app)
+#   app.mymlflow.com               -> portal   (transition portal; other paths 308 to labs)
+#   learning.mymlflow.com          -> learn
+#   notebooks.mymlflow.com         -> notebooks (own origin on purpose)
+{
+	email {$PYCARET_ACME_EMAIL:admin@example.com}
+}
+
+www.mymlflow.com {
+	redir https://mymlflow.com{uri} permanent
+}
+
+mymlflow.com {
+	encode zstd gzip
+	reverse_proxy site:8080
+}
+
+learning.mymlflow.com {
+	encode zstd gzip
+	reverse_proxy learn:8080
+}
+
+notebooks.mymlflow.com {
+	encode zstd gzip
+	reverse_proxy notebooks:8080
+}
+
+# Old address of the ML app: serves the portal at its own pages and redirects (308,
+# keeps method and body, so API clients survive) everything else to labs.mymlflow.com.
+app.mymlflow.com {
+	encode zstd gzip
+	@portal {
+		path / /es /es/ /_next/* /brand/* /es/opengraph-image* /opengraph-image* /favicon.ico /favicon.svg /site.webmanifest /robots.txt /sitemap.xml /healthz /__next* /index.txt /404.html /es/__next* /es/index.txt
+	}
+	handle @portal {
+		reverse_proxy portal:8080
+	}
+	handle {
+		redir https://labs.mymlflow.com{uri} 308
+	}
+}
+
+labs.mymlflow.com {
+	encode zstd gzip
+	reverse_proxy web:8080 {
+		flush_interval -1
+	}
+}
+
+# --- Notebook servers (optional; PYCARET_NOTEBOOK_SERVERS_ENABLED=true) ---
+# A separate origin on purpose: notebook output is untrusted JavaScript, so it must never
+# share an origin with the app. Set PYCARET_NOTEBOOK_SERVER_ORIGIN=https://nb.mymlflow.com.
+# Only the ticket exchange and the proxy are reachable here; everything else is 404.
+# Caddy proxies WebSockets (kernels, terminals) with no extra setting; the long flush keeps
+# streaming output flowing.
+#
+# nb.mymlflow.com {
+# 	encode zstd gzip
+# 	@notebook path_regexp nb ^/api/v1/notebook-servers/[^/]+/(enter|proxy(/.*)?)$
+# 	handle @notebook {
+# 		reverse_proxy api:8020 {
+# 			flush_interval -1
+# 			transport http {
+# 				read_timeout 0
+# 			}
+# 		}
+# 	}
+# 	handle {
+# 		respond "not found" 404
+# 	}
+# }
+
+# --- Legacy redirects: old mlflow.es hosts -> same path on the new host (301) ---
+mlflow.es {
+	redir https://mymlflow.com{uri} permanent
+}
+
+www.mlflow.es {
+	redir https://mymlflow.com{uri} permanent
+}
+
+app.mlflow.es {
+	redir https://labs.mymlflow.com{uri} permanent
+}
+
+learning.mlflow.es {
+	redir https://learning.mymlflow.com{uri} permanent
+}
+
+notebooks.mlflow.es {
+	redir https://notebooks.mymlflow.com{uri} permanent
+}

@@ -1,0 +1,121 @@
+---
+sourceHash: "fe98cf234b8c"
+title: "Líneas base: empieza simple"
+description: "Por qué cada modelo debe superar una línea base trivial, y cómo construir una."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Construir una línea base de clase mayoritaria y una de media"
+  - "Usar una línea base para juzgar si el aprendizaje automático aporta valor"
+  - "Evitar comparar contra hombres de paja"
+prerequisites:
+  - "craft/ml-workflow"
+docs:
+  - "concepts/runs-and-model-candidates"
+tryIt:
+  section: runs
+  label: "Encuentra la línea base en un ranking"
+  steps:
+    - "Abre Ejecuciones y elige una ejecución de clasificación o regresión terminada que haya comparado varios algoritmos."
+    - "En el Ranking, busca la fila marcada como Línea base (un modelo de referencia ficticio)."
+    - "Compara el mejor modelo con la línea base según la métrica de ranking: ¿por cuánto gana, y vale la pena esa diferencia frente a la complejidad adicional?"
+quiz:
+  - q: "En un conjunto de datos donde el 92% de los clientes no abandona, se construye un modelo que siempre responde «no abandonará». ¿Qué exactitud obtiene y qué te dice esto?"
+    options:
+      - "50%; la exactitud no tiene sentido"
+      - "92%; cualquier modelo real debe juzgarse frente a esto, y la exactitud sola oculta que la línea base no encuentra a ningún abandono"
+      - "8%; el modelo es peor que el azar"
+      - "100%; el modelo es perfecto"
+    answer: 1
+    explain: "La línea base de clase mayoritaria obtiene la proporción de la clase más común, aquí 92%. Un modelo con 93% de exactitud apenas mejora sobre ella, así que mira medidas como la sensibilidad, que revelan si encuentra la clase rara."
+  - q: "¿Qué predice una línea base de media en un problema de regresión, y qué R cuadrado obtiene sobre los datos usados para calcular la media?"
+    options:
+      - "La mediana de las entradas; R cuadrado de 1"
+      - "Un número aleatorio; R cuadrado menor que 0"
+      - "El promedio de los valores objetivo de entrenamiento para cada fila; R cuadrado de 0"
+      - "La fila anterior; R cuadrado de 0.5"
+    answer: 2
+    explain: "La línea base de media ignora las entradas y siempre predice el promedio del objetivo. Por la definición de R cuadrado, obtiene 0 sobre los datos con los que se calculó, así que cualquier modelo con R cuadrado mayor que 0 lo hace mejor."
+  - q: "¿Qué comparación es un hombre de paja?"
+    options:
+      - "Comparar un modelo ajustado con una alternativa no ajustada y deliberadamente débil, para que la mejora parezca grande"
+      - "Comparar el modelo con el proceso actual basado en reglas"
+      - "Comparar el modelo con una línea base de clase mayoritaria"
+      - "Comparar el modelo con el valor del mes pasado"
+    answer: 0
+    explain: "Un hombre de paja es una línea base elegida para que sea fácil de superar. Las líneas base justas son triviales pero honestas: la clase mayoritaria, la media, el valor del período anterior o el proceso que la gente usa hoy."
+---
+
+## Intuición
+
+Antes de contratar a un experto caro, quieres saber qué haría un principiante con el mismo trabajo. Si el principiante lo hace casi igual de bien, el experto no vale lo que cuesta. Una **línea base** es ese principiante: un modelo trivialmente simple que fija el nivel que todo modelo real debe superar.
+
+Las líneas base importan por tres razones. Te dicen si el problema es difícil (si una regla de una línea ya funciona bien, quizá no necesitas aprendizaje automático). Te protegen de engañarte con un número que suena bien pero es fácil de alcanzar. Y dan a las partes interesadas una comparación con sentido: «20% mejor que lo que hacemos hoy» es más claro que cualquier puntaje.
+
+Las dos líneas base estándar no requieren ningún aprendizaje:
+
+- **Clase mayoritaria (clasificación).** Predice siempre la clase más común en los datos de entrenamiento.
+- **Media (regresión).** Predice siempre el promedio de los valores objetivo de entrenamiento.
+
+Otras líneas base honestas vienen de cómo funcionan las cosas hoy: «igual que la semana pasada» para pronósticos, o la regla que tu equipo ya aplica a mano. Úsalas cuando existan, porque son la competencia real.
+
+## Visualízalo
+
+<Figure caption="Un ranking ilustrativo. La línea punteada es la línea base. El modelo A apenas supera la línea; solo el modelo C la supera por un margen que probablemente importe.">
+<BaselineBars items={[{ name: "Modelo A", value: 0.31 }, { name: "Modelo B", value: 0.4 }, { name: "Modelo C", value: 0.52 }]} baselineLabel="Línea base" metricLabel="Puntaje (más alto es mejor)" />
+</Figure>
+
+Un modelo que no supera la línea por un margen que importe no vale la pena desplegarlo, por sofisticado que sea. El tamaño de «un margen que importe» surge de la decisión que apoya el modelo, por eso el [planteamiento](/craft/problem-framing/) va primero.
+
+## La matemática
+
+En un problema de clasificación con clases <M tex="1, \dots, K" />, sea <M tex="\pi_k" /> la proporción de la clase <M tex="k" /> en los datos. La línea base de clase mayoritaria siempre predice la clase más grande, así que su exactitud es:
+
+<MathBlock tex="\text{acc}_{\text{base}} = \max_k \pi_k" />
+
+En regresión, la línea base de media predice <M tex="\bar{y}" />, el valor objetivo promedio. Su error cuadrático medio es la varianza del objetivo:
+
+<MathBlock tex="\text{MSE}_{\text{base}} = \frac{1}{n}\sum_{i=1}^{n}(y_i - \bar{y})^2" />
+
+La forma habitual de expresar «cuánto mejor que la línea base» es el **coeficiente de determinación**, R cuadrado:
+
+<MathBlock tex="R^2 = 1 - \frac{\text{MSE}_{\text{modelo}}}{\text{MSE}_{\text{base}}}" />
+
+R cuadrado es 0 para la línea base de media, 1 para un modelo perfecto, y negativo para un modelo peor que la línea base. En general, cualquier «puntaje de habilidad» tiene esta forma: uno menos el error del modelo dividido por el error de la línea base.
+
+## Ejemplo resuelto
+
+**Clasificación.** Una empresa tiene 1,000 clientes, y 80 de ellos abandonan. La línea base de clase mayoritaria siempre predice «se queda». Su exactitud es <M tex="920/1000 = 92\%" />, y no encuentra ninguno de los 80 abandonos (sensibilidad 0).
+
+Ahora toma un modelo real que marca 70 clientes, de los cuales 40 realmente abandonan y 30 no. Los conteos son: 40 verdaderos positivos, 30 falsos positivos, 40 abandonos no detectados y 890 «se queda» correctos. Su exactitud es <M tex="(40 + 890)/1000 = 93\%" />. Eso es un punto por encima de la línea base, lo que parece muy poco. Pero también encuentra <M tex="40/80 = 50\%" /> de los abandonos, con una precisión de <M tex="40/70 = 57\%" />, mientras que la línea base no encuentra ninguno. Para este problema, la exactitud fue la vara de medir equivocada, y la línea base lo dejó al descubierto. (Números ilustrativos.)
+
+**Regresión.** Seis valores de un objetivo: 10, 12, 14, 18, 22 y 24. La media es <M tex="100/6 = 16.67" />. Las desviaciones cuadráticas son 44.44, 21.78, 7.11, 1.78, 28.44 y 53.78, que suman 157.33, así que el MSE de la línea base es <M tex="157.33/6 = 26.22" /> y su RMSE es 5.12.
+
+Un modelo con MSE 9 (un RMSE de 3.0) tiene:
+
+<MathBlock tex="R^2 = 1 - \frac{9}{26.22} = 0.657" />
+
+Así que el modelo elimina cerca del 66% del error que comete la línea base de media. Un modelo con MSE 25 daría <M tex="1 - 25/26.22 = 0.047" />: técnicamente mejor, pero casi no vale la pena desplegarlo.
+
+## Cómo lo hace mymlflow
+
+Cuando entrenas varios algoritmos juntos (una ejecución de comparación) para un pipeline de **clasificación** o **regresión**, mymlflow agrega un modelo de referencia ficticio a la ejecución. Se llama **Línea base**, y usa la clase más frecuente para clasificación y la media del objetivo para regresión. Lo ves en la página de la ejecución:
+
+- En el **Ranking** (la tarjeta **Pruebas**), la línea base muestra una insignia **Línea base** con la pista «Modelo de referencia ficticio, nunca entra al ranking».
+- **Nunca se ordena**, así que no puede aparecer como el mejor modelo. Tampoco puede exportarse, desplegarse, promoverse ni usarse como fuente para modelos de mezcla o apilamiento.
+- El resumen de la **Ficha del modelo** omite la fila de la línea base y describe el mejor modelo real.
+
+Las ejecuciones de agrupamiento, detección de anomalías y pronóstico de series temporales no agregan línea base. Para esas, construye tu propia comparación, por ejemplo «igual que la semana pasada» para un pronóstico.
+
+La línea base es un punto de referencia, no un modelo para enviar a producción. Lee el puntaje del mejor modelo junto a ella, y pregúntate si la diferencia importa para tu decisión.
+
+## Errores comunes
+
+- **Leer la exactitud sin la tasa de la clase mayoritaria.** En datos desbalanceados, una exactitud alta puede ser la línea base disfrazada. Compara con la línea base y mira la sensibilidad y la precisión de la clase rara.
+- **Usar un hombre de paja.** Comparar un modelo ajustado con una alternativa deliberadamente pobre infla la ganancia. Usa líneas base honestas: la clase mayoritaria, la media, el valor del período anterior o el proceso de hoy.
+- **Omitir la línea base humana.** Si las personas ya toman esta decisión con una regla práctica, esa regla es la competencia real. Mídela, aunque sea de forma aproximada.
+- **Declarar victoria por una mejora pequeña.** Un modelo que supera la línea base por poco puede no superarla después del ruido de la validación cruzada. Mira la dispersión entre particiones antes de celebrar.
+- **Olvidar que las líneas base cambian según la métrica.** La línea base de clase mayoritaria obtiene buena exactitud y cero sensibilidad. Elige una métrica que refleje la decisión y compara con ella.
+- **Construir primero el modelo complejo.** Ejecuta la línea base antes que nada. Si ya es lo bastante buena, ahorraste semanas de trabajo.

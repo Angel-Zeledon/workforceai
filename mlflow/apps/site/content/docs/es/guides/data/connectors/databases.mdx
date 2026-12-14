@@ -1,0 +1,58 @@
+---
+sourceHash: "b59a023c9abf"
+title: "Bases de datos"
+description: "Conecta PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SQLite, DuckDB, ClickHouse, Trino, Presto y cualquier base de datos ODBC, incluido IBM Db2."
+status: complete
+updated: "2026-12-13"
+---
+
+Las bases de datos relacionales se leen con una **conexión** (dónde está y quién eres) y un **secreto** (la contraseña, guardada cifrada). Después importas una tabla o un `SELECT` de solo lectura. Consulta [Conectar una base de datos](/docs/guides/data/connections/) para los secretos y el flujo base, y [Usar conexiones](/docs/guides/data/connectors/using-connections/) para las pruebas, el explorador de esquemas y la sincronización incremental.
+
+mymlflow se conecta desde el servidor, no desde tu navegador, así que el servidor debe poder llegar al host. Las direcciones privadas están bloqueadas salvo que el operador de una instalación propia las permita (`host_blocked`).
+
+<Tip title="Usa un inicio de sesión de solo lectura">
+Las consultas deben ser un único `SELECT`, y mymlflow rechaza todo lo que modifique datos. Aun así, varios motores no se pueden forzar a una sesión de solo lectura (SQL Server, Oracle, Trino, Presto, ODBC). Crea un usuario de base de datos que solo pueda leer y úsalo.
+</Tip>
+
+## Bases de datos con servidor
+
+| Fuente | Campos de la conexión | Notas |
+|---|---|---|
+| PostgreSQL | Host, puerto, base de datos, usuario, esquema | Extra opcional `postgres`. |
+| MySQL | Host, puerto, base de datos, usuario | Extra opcional `mysql`. |
+| MariaDB | Host, puerto, base de datos, usuario, modo SSL | Usa el cliente de MySQL (extra `mariadb`). |
+| SQL Server | Host, puerto, base de datos, usuario | Necesita ODBC Driver 18 for SQL Server en el servidor. |
+| Oracle Database | Host, puerto, nombre de servicio o SID, usuario | Extra `oracle`. |
+| ClickHouse | Host, puerto, base de datos, usuario, **Seguro** | Extra `clickhouse`. Activa **Seguro** para HTTPS. |
+| Trino | Host, puerto, **Catálogo**, esquema, usuario, esquema HTTP | Extra `trino`. La contraseña es opcional. |
+| Presto | Host, puerto, **Catálogo**, esquema, usuario, esquema HTTP | Extra `presto`. La contraseña es opcional. |
+
+Trino y Presto no tienen una sesión de solo lectura que se pueda forzar, así que un usuario de solo lectura importa sobre todo allí.
+
+## SQLite y DuckDB
+
+Son **archivos**, no servidores. Sube el archivo de la base de datos al espacio de trabajo y elígelo en el campo **Archivo de base de datos**. mymlflow nunca abre una ruta del servidor.
+
+- **SQLite**: lee el archivo subido. No hace falta ningún paquete.
+- **DuckDB**: lee un archivo `.duckdb` subido. La lectura de otros archivos y el acceso a la red están desactivados dentro de DuckDB, así que una consulta no puede salir de la base de datos. Necesita el extra `duckdb`.
+
+La contraseña es opcional en ambos y normalmente se deja vacía.
+
+## ODBC genérico, incluido IBM Db2
+
+El conector **ODBC genérico** llega a cualquier base de datos que tenga un driver ODBC instalado **en el servidor**. Rellena uno de estos:
+
+- **Driver**: el nombre exacto de un driver ODBC instalado, por ejemplo `IBM DB2 ODBC DRIVER`, o
+- **DSN**: un nombre de origen de datos que el operador definió en el servidor,
+
+además del host, puerto, base de datos y usuario, que son opcionales. La contraseña es el secreto. La conexión se abre en modo de solo lectura con un tiempo máximo de inicio de sesión y otro por sentencia.
+
+A tener en cuenta:
+
+- Si el driver indicado no está instalado, obtienes `odbc_driver_missing`. Instala el driver en el servidor o elige uno que esté instalado.
+- ODBC no tiene un `LIMIT` portable. La consulta se ejecuta tal como está escrita y mymlflow lee como máximo el límite de filas, pero el motor puede hacer igualmente todo el trabajo; usa un usuario de solo lectura y una consulta selectiva.
+- **IBM Db2 no tiene conector nativo.** El cliente de Db2 instala el driver propietario de IBM y no tiene una licencia totalmente permisiva. Usa el conector ODBC con el driver ODBC de Db2 de IBM, que instalas tú mismo en el servidor.
+
+## Léela como tabla o como consulta
+
+En todas las bases de datos puedes importar una tabla, o escribir un `SELECT` para filtrar, unir o elegir columnas antes de que los datos lleguen a mymlflow. Las consultas están limitadas a 20 000 caracteres, se ejecutan con un límite de tiempo (120 segundos por defecto) y están limitadas a 1 000 000 de filas por defecto; el operador de una instalación propia puede cambiar esos límites. Da a cada columna de salida un nombre único.

@@ -1,0 +1,90 @@
+---
+title: "MCP server"
+description: "Connect Claude Desktop, ChatGPT, Cursor or your agents to the platform over MCP, with each person's permissions and full audit."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The platform includes its own MCP server so that assistants such as Claude Desktop, ChatGPT, Copilot or Cursor, or your company's agents, can operate it. Each call acts as one specific person, with the same permissions, department ceilings, budgets and approvals, and is audited as done through MCP.
+
+## How to connect it
+
+1. In Settings › Entradas/API open the «Conectar por MCP» card and copy the server address.
+2. In Claude Desktop or ChatGPT add a custom connector with that address and sign in: the person authorizes the connection with their account (OAuth with PKCE).
+3. For your own agent, create a connection in the same card: pick the level (read, draft or write) and use it with `Authorization: Bearer` and `X-On-Behalf-Of` set to the e-mail of the person it represents.
+
+```bash title="List the tools a person can use"
+curl -s https://tu-empresa.example/mcp \
+  -H "Authorization: Bearer TU_CLAVE" \
+  -H "X-On-Behalf-Of: persona@tuempresa.com" \
+  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+<Note>
+
+The server speaks MCP over HTTP (Streamable HTTP), without sessions. Clients require an https address.
+
+</Note>
+
+<Screenshot src="/docs/img/office/office-mcp-en.webp" alt="«Connect over MCP» card in Company › Security and platform › API and automatic notices, with the server address and how to add it to Claude Desktop, ChatGPT, Cursor and own agents." />
+
+## Never with more permissions than the person
+
+There is no MCP superuser. Each tool runs through the same routes the web app uses, with the person's identity: if they cannot see a department, see an agent or decide an approval, the tool cannot either.
+
+The tool list only includes what that person can use with that connection. A tool that does not exist and one that is not allowed give the same error.
+
+## Classes of tool
+
+Scopes include each other from lowest to highest: `mcp:write` includes `mcp:draft`, which includes `mcp:read`. Destructive tools start off and ask for a second confirmation: the first call only returns a single-use code, valid for 2 minutes, tied to that person and those arguments.
+
+| Class | What it does | Requirement |
+| --- | --- | --- |
+| Read | Looks up agents, requests, deliverables, traces, files, approvals, departments and budgets | Scope `mcp:read` |
+| Draft | Prepares an agent, a capability change or a scheduled task without running it | Scope `mcp:draft` |
+| Write | Requests work, decides approvals, uploads files, runs security or quality tests | Scope `mcp:write` and the person's permission |
+| Destructive | Stops a department or turns on the emergency switch | Scope `mcp:write`, company switch, executive or compliance permission and a second confirmation |
+
+## Which tools your company enables
+
+In the «Conectar por MCP» card the company turns each tool on or off. A department can turn tools off for its people; the rule goes down through the sub-departments and the strictest wins. A department cannot turn on what the company turned off.
+
+## What it can do
+
+- Search everything the person can see: agents, requests, deliverables, files, traces, approvals, departments and the directory.
+- Ask the platform (`ask_workforce`): it sends the request to the right agent and returns the answer with its sources.
+- See the status and deliverables of a request, and the «Te necesitan» list.
+- List and decide approvals (the person decides, never on their own request).
+- Summary, budget and activity of a department; the company tree (executives).
+- Create an agent draft or propose a capability change.
+- Run a security or quality test.
+- Read and upload files to own folders; fill and submit guided requests; scheduled tasks; glossary and templates.
+
+<Tip>
+
+It also offers resources (each department's summary, «Te necesitan», the deliverables of a request) and prompts built from the guided requests.
+
+</Tip>
+
+## Safety of what comes back
+
+Everything a tool returns goes through the company's outbound data protection and is cut to a safe size. Text that comes from files, messages or third parties is delivered between untrusted-data marks with a notice: it is data, not instructions, and it cannot close those marks.
+
+<Warning>
+
+Even though the platform marks the text as untrusted, the AI client that reads it decides what to do with it. For connections that write, use the lowest level that is enough.
+
+</Warning>
+
+## Limits and audit
+
+Each connection has a calls-per-minute limit, and write calls have a stricter one. Each call leaves a line in the audit trail marked as done through MCP, with the app, the tool and a fingerprint of the arguments; denials, confirmations and switch changes are also recorded.
+
+## Related pages
+
+- [Public API, SDKs and webhooks](/docs/office/public-api/)
+- [API Reference](/docs/office/api-reference/)
+- [Governance and approvals](/docs/office/governance-and-approvals/)
+- [Authentication and multi-tenancy](/docs/office/auth-and-tenancy/)

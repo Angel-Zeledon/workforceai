@@ -1,0 +1,46 @@
+---
+sourceHash: "122e38787e45"
+title: "Construye un pipeline en DAG con disparadores"
+description: "Define pasos que se esperan entre sí, somete un modelo a una compuerta frente al actual y lanza el pipeline por un horario, datos nuevos, deriva o un push."
+kind: app
+minutes: 9
+app:
+  section: pipelines
+  demo: false
+theory: ["mlops/retraining", "mlops/reproducibility"]
+docs: ["guides/pipelines/orchestration", "monitoring/retraining"]
+checkpoint: "Deberías ver una versión de pipeline con pasos en un lienzo, una ejecución con un estado por paso y un disparador que lanzó una ejecución por sí solo."
+---
+
+En este paso construirás un flujo que reentrena un modelo y lo publica solo si se lo gana. Importa porque un modelo que solo se entrena a mano es un modelo que no se reentrena.
+
+## La idea
+
+Un **pipeline en DAG** es un conjunto de pasos en el que cada uno dice de qué pasos depende, de modo que los pasos que no dependen entre sí corren en paralelo. Los tipos de paso incluyen cargar datos, validarlos, prepararlos, entrenar (AutoML o tu propio código), **evaluar frente al campeón actual** como compuerta, registrar, pedir aprobación, desplegar, predecir por lotes, notificar y bifurcar. Una ejecución guarda estado, registro, salida y artefactos **por paso**, puede **repetirse desde el paso fallido** (los pasos terminados se reutilizan), usa caché en pasos con las mismas entradas y tiene reintentos y límites de tiempo. Las definiciones están versionadas; la misma definición se puede editar de forma visual, como YAML o en Python. Los **disparadores** lo ponen en marcha: un horario, la llegada de datos, una alerta de deriva, un webhook o un push de Git.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Pipelines** y **Pipelines en DAG**. Crea uno desde la plantilla de reentrenamiento y usa **Añadir paso** para colocar pasos en el lienzo.
+2. Conecta los pasos: haz clic en el punto derecho de uno y luego en el izquierdo del siguiente. Elige un paso para editar sus ajustes. Abre la pestaña **YAML** y usa **Comprobar y aplicar**.
+3. Añade un paso de evaluación que compare el modelo nuevo con el campeón y un paso de aprobación o despliegue que solo corra cuando gane.
+4. Ejecútalo con **Parámetros** y observa cada paso. Si uno falla, usa **Repetir desde el paso fallido** y comprueba que los pasos anteriores se reutilizan.
+5. Abre **Disparadores** y añade uno: horario, llegada de datos, alerta de deriva, webhook o push de Git. Ten en cuenta que un secreto se muestra una sola vez.
+6. Usa **Exportar** para obtener la misma definición para Airflow, Prefect, Kubeflow, GitHub Actions o GitLab CI.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Un entrenamiento sin compuerta. Un reentrenamiento que nunca se compara con el campeón es una regresión esperando a ocurrir.
+- Disparar con cada cambio de datos sin un intervalo mínimo.
+- Poner un secreto en un paso. Usa conexiones.
+
+## Como científico de datos
+
+Un pipeline es donde el proceso de publicación de tu equipo se convierte en código. Guarda la definición en control de versiones y ejecútala también desde CI. La cuenta de evaluación limita pipelines, pasos, ejecuciones diarias, disparadores y paralelismo; una instalación con licencia define los suyos.

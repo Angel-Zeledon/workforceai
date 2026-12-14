@@ -1,0 +1,44 @@
+---
+sourceHash: "b61e235ff463"
+title: "Despliega un modelo y cambia a uno nuevo con sombra, canario o azul/verde"
+description: "Prueba un endpoint, añade un retador, compáralo con tráfico real en modo sombra y mueve el tráfico por pasos con una vuelta atrás automática."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/deploy-and-test", "guides/deployments/rollouts"]
+checkpoint: "Deberías ver un endpoint con una predicción de prueba, un retador en modo sombra con cifras de acuerdo y una tarjeta de cambio que muestra el paso actual, su parte del tráfico y los errores y la latencia del modelo nuevo."
+---
+
+En este paso reemplazarás el modelo detrás de un endpoint sin cambiar su dirección y sin que un modelo malo llegue a todos. Importa porque un cambio que sale mal debe costar unas pocas peticiones, no un día de respuestas erróneas.
+
+## La idea
+
+Un endpoint tiene una URL estable y un modelo que sirve. Un **retador** es un segundo modelo asociado al endpoint. Un **cambio** (rollout) lleva tráfico al retador de una de tres formas. En modo **sombra** el retador puntúa una copia de cada petición y sus respuestas solo se registran, así que quien llama siempre recibe el modelo actual. Un **canario** da al retador una parte creciente de las peticiones, por ejemplo 10 %, luego 25 %, 50 % y todas. **Azul/verde** cambia todas las peticiones de una vez mientras el modelo anterior sigue cargado para volver atrás al instante. Durante un cambio, la plataforma mide errores y latencia del modelo nuevo y devuelve el anterior por sí sola si empeora. Si el modelo nuevo falla una petición, la responde el modelo actual, así que quien llama no ve un error causado por el cambio.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el endpoint desde **Endpoints** y usa el panel de prueba de la pestaña **Servicio** con una fila de muestra real. Revisa la respuesta antes de seguir.
+2. Abre la pestaña **Retadores** y añade el modelo nuevo. Empieza en modo **Sombra** y déjalo correr con tráfico real.
+3. Compara las respuestas de los dos modelos en la tarjeta del retador: con qué frecuencia coinciden y cuánto difieren sus puntuaciones.
+4. En la pestaña **Servicio**, bajo **Cambio**, pulsa **Iniciar cambio**. Elige el retador y la estrategia. Para un canario, fija los pasos (por ejemplo `10, 25, 50`) y cuánto dura cada uno. Para azul/verde, fija cuánto tiempo vigilar tras el cambio.
+5. Sigue la tarjeta: el paso actual, su parte del tráfico, los errores y la latencia medidos en el modelo nuevo, y el historial de pasos.
+6. Al terminar el último paso, el modelo nuevo pasa a ser el del endpoint y el anterior queda como antiguo campeón en pausa.
+
+</Steps>
+
+## Errores comunes
+
+- Saltarse el modo sombra con un modelo que discrepa a menudo del actual. Averigua el motivo antes de que quien llama lo vea.
+- Iniciar un cambio sin suficientes peticiones en cada paso. Un paso acaba a tiempo, y una muestra pequeña dice poco.
+- Esperar que una clave de enrutamiento cambie el reparto. Envía la cabecera `X-Routing-Key` para que quien llama siga viendo el mismo modelo durante un canario.
+
+## Si vienes de…
+
+- **Variantes de producción de SageMaker.** Los pesos de tráfico entre variantes son lo más parecido a un canario. Aquí los pasos y la vuelta atrás automática forman parte del cambio.
+- **Canarios de ingress en Kubernetes.** Reparten el tráfico mediante anotaciones. Aquí el reparto, las métricas y la vuelta atrás se fijan en la plataforma, no en el clúster.
+- **Reparto de tráfico de Vertex AI.** El reparto entre modelos desplegados es parecido. El modo sombra de aquí compara respuestas sin servirlas.

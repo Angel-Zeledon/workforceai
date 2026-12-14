@@ -1,0 +1,102 @@
+---
+sourceHash: "c4a78849b4d4"
+title: "Paginación e idempotencia"
+description: "Recorre listas largas con limit y offset, y reintenta escrituras de forma segura con Idempotency-Key."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Esta página cubre dos temas que importan cuando tu código usa la API durante mucho tiempo: leer listas largas por páginas, y repetir una solicitud tras un fallo sin hacer el trabajo dos veces.
+
+## Paginación
+
+La mayoría de los endpoints de lista devuelven la colección completa como un arreglo JSON. Las listas que pueden crecer sin límite se paginan con dos parámetros de consulta:
+
+| Parámetro | Significado |
+|---|---|
+| `limit` | Número máximo de elementos a devolver |
+| `offset` | Número de elementos que se omiten |
+
+Los elementos se devuelven del más reciente al más antiguo. Los endpoints que devuelven un objeto también informan el `total` de elementos junto a `items`, `limit` y `offset`.
+
+| Endpoint | `limit` predeterminado | `limit` máximo |
+|---|---|---|
+| `GET /projects/{project_id}/runs` | 50 | 200 |
+| `GET /admin/audit-logs` y `GET /workspaces/{workspace_id}/audit-logs` | 100 | 500 |
+| `GET /admin/users` | 100 | 500 |
+| Alertas de drift y decisiones de reentrenamiento | 20 | 200 |
+
+Otras listas paginadas, como los registros de predicciones y los comentarios, funcionan igual. La [referencia interactiva](/docs/api/overview/#referencia-interactiva) muestra los límites exactos de cada endpoint. En los endpoints con máximo, un `limit` superior se rechaza con `422`, salvo `GET /admin/users`, que lo limita.
+
+<Endpoint method="GET" path="/projects/{project_id}/runs" />
+
+Esta solicitud lee la segunda página de 50 ejecuciones, y solo las fallidas:
+
+```bash
+curl -s "$BASE/projects/$PROJECT/runs?limit=50&offset=50&status=failed" \
+  -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+```json
+{
+  "items": [],
+  "total": 120,
+  "limit": 50,
+  "offset": 50
+}
+```
+
+Para leerlo todo, incrementa `offset` en `limit` hasta que `offset` sea mayor o igual que `total`. Si se crean ejecuciones mientras lees, un elemento puede pasar a una página posterior, así que elimina duplicados por `id` cuando necesites una exportación exacta.
+
+## Claves de idempotencia
+
+Una red puede fallar después de que el servidor haya hecho el trabajo, pero antes de que recibas la respuesta. Si reintentas una solicitud que crea algo, podrías terminar con dos copias: dos ejecuciones de entrenamiento o dos trabajos por lotes, y el cómputo que los acompaña.
+
+Una **clave de idempotencia** evita esto. Agrega un encabezado `Idempotency-Key` con un valor único para cada operación *prevista*, por ejemplo un UUID. Si repites la solicitud con la misma clave, mymlflow no inicia trabajo nuevo. Devuelve el recurso que creó la primera solicitud.
+
+```bash
+KEY=$(uuidgen)
+curl -s -X POST "$BASE/experiments/$EXP/runs" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  -d '{"plan": "compare", "data_source_id": "...", "target": "churned"}'
+```
+
+Reglas:
+
+- La clave es una cadena de 1 a 255 caracteres. Un UUID es ideal. Otras longitudes se rechazan con `400`.
+- Crea la clave **una vez por operación** y envía la misma clave en cada reintento de esa operación. No generes una clave nueva en cada intento.
+- Las claves se recuerdan durante 24 horas después de que termina la solicitud. Están asociadas a tu usuario y a la ruta, así que dos usuarios, o dos experimentos, pueden usar el mismo valor sin chocar.
+- Genera una clave nueva para cada operación nueva y reutiliza la misma clave en cada reintento de esa operación. Mantén la clave estable en un job programado para que sea seguro volver a ejecutarlo dentro de 24 horas.
+
+## Qué endpoints las aceptan
+
+| Endpoint | Sobre qué se compara la solicitud |
+|---|---|
+| `POST /experiments/{experiment_id}/runs` | Todo el cuerpo de la solicitud |
+| `POST /deployments/{deployment_ref}/batch` | El despliegue, el nombre del archivo, el hash SHA-256 del contenido del archivo y la opción `ignore_extra_columns` |
+
+El encabezado se ignora en otros endpoints. Otras solicitudes que crean recursos (subir un conjunto de datos, registrar un modelo, desplegar) no están cubiertas, así que no las reintentes a ciegas tras un tiempo de espera. Primero lee la lista para ver si el primer intento funcionó.
+
+## Repeticiones y conflictos
+
+| Situación | Lo que recibes |
+|---|---|
+| Primera solicitud con una clave | La respuesta normal (`202` para una ejecución). La clave se guarda. |
+| Misma clave, misma solicitud, después de que terminó la primera | La ejecución o el trabajo por lotes que creó la primera solicitud, en su estado **actual**, con el encabezado `Idempotent-Replayed: true`. No inicia trabajo nuevo. |
+| Misma clave, solicitud distinta | `422` "Idempotency-Key was already used with a different request". Usa una clave nueva para una solicitud nueva. |
+| Misma clave mientras la primera solicitud sigue en curso | `409` con `Retry-After: 2`. Espera y reintenta con la misma clave. |
+| La primera solicitud falló a medio camino | Su reserva expira después de unos dos minutos (120 segundos por defecto); luego un reintento pasa como solicitud nueva. |
+| El recurso de la primera solicitud fue eliminado | El reintento crea uno nuevo. |
+| El almacén de claves no está disponible | `503` con `Retry-After: 5`. Reintenta; mymlflow rechaza la solicitud en lugar de arriesgar un duplicado. |
+
+Como una repetición devuelve el estado actual, una ejecución repetida puede estar ya en `running` o `succeeded`. Lee siempre el campo `status` de la respuesta en lugar de suponer `queued`.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Errores y límites de tasa" href="/docs/api/errors-and-rate-limits/">Qué errores reintentar y cómo.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo completo con un despliegue.</Card>
+</CardGrid>

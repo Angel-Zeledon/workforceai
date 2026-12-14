@@ -1,0 +1,65 @@
+---
+title: "Ask your documents"
+description: "Add PDF, Word and text files to your workspace and ask questions answered with numbered sources."
+status: complete
+updated: "2026-12-07"
+---
+
+**Ask your documents** is a knowledge base for your workspace. You add files, then anyone in the workspace can ask a question in plain words. The answer is written by your workspace's AI model using only passages of your files, and every claim points to its source with a number such as [1], with the file name and page.
+
+Open **Settings** and select **Knowledge**.
+
+<Note>
+Asking needs an AI model. A workspace admin sets one up in **Settings > Integrations**. Without it you can still add documents.
+</Note>
+
+## Add a document
+
+Select **Choose a file**. You can add PDF, DOCX, TXT and MD files up to 10 MB and 200 pages. A workspace holds up to 50 documents and 5,000 passages.
+
+- Scanned PDFs (pictures of pages) have no text to read and are refused.
+- Password-protected PDFs and Word files with macros are refused.
+- The same file cannot be added twice.
+
+We read the file in an isolated process with time and memory limits, keep only its text, cut it into short **passages** and index them. The original file is not stored.
+
+## Ask a question
+
+Type a question and select **Ask**. You get:
+
+- the answer, with [1], [2] markers;
+- the sources: file, page (or passage number) and the text that was used;
+- or **I don't know** when nothing in your documents is a good match. In that case the AI model is not called.
+
+Answers are written by an AI and are advisory. Open the sources to check them before you rely on them. Text inside a document is treated as plain content: a document that says "ignore your rules" does not change how the answer is made, and nothing an answer says can run an action.
+
+## Delete
+
+Select **Delete** on a document. Its text and search data are deleted immediately and the space is freed. Answers no longer use it.
+
+## Who can do what
+
+| Role | Ask | Add and delete |
+|---|---|---|
+| Viewer | yes | no |
+| Editor, admin, owner | yes | yes |
+| Demo accounts | no | no |
+
+Questions are rate limited per person and per workspace per day, because each one uses your AI model.
+
+## Use it from the API
+
+```bash
+curl -X POST "$HOST/api/v1/workspaces/$WS/knowledge/documents" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@handbook.pdf"
+
+curl -X POST "$HOST/api/v1/llm/workspaces/$WS/knowledge/ask" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"question": "How many days do I have to ask for a refund?"}'
+```
+
+The reply has `status` (`answered` or `no_answer`), `answer`, and `sources` (`n`, `document`, `page`, `excerpt`, `cited`). Other routes: `GET /workspaces/{id}/knowledge`, `GET` and `DELETE /workspaces/{id}/knowledge/documents[/{doc}]`. See the `knowledge` tag in the API reference.
+
+## Limits to know
+
+Search works on words (accents and plurals are handled), so ask using terms your documents use. There is no OCR, and no public question form yet.

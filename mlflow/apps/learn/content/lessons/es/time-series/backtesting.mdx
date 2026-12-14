@@ -1,0 +1,119 @@
+---
+sourceHash: "2aac9f5acb94"
+title: "Backtesting de pronósticos"
+description: "Evalúa pronósticos con ventanas expansivas o deslizantes, nunca mezclando el tiempo, y puntúalos con MASE."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Ejecutar un backtest con ventana expansiva y explicar cada partición"
+  - "Comparar ventanas expansivas y deslizantes"
+  - "Leer MASE y explicar por qué es más seguro que MAPE"
+prerequisites:
+  - "time-series/forecasting-models"
+  - "evaluation/cross-validation"
+docs:
+  - "modeling/cross-validation"
+  - "tasks/time-series"
+tryIt:
+  section: runs
+  label: "Abre la pestaña Pronóstico"
+  steps:
+    - "Abre Ejecuciones y elige una ejecución que pronostique una serie de tiempo."
+    - "Abre la pestaña Pronóstico y compara el pronóstico con los valores reales."
+    - "Abre la pestaña Ranking y busca la columna MASE; compara el mejor modelo con la línea base naive."
+quiz:
+  - q: "Tienes 60 meses de datos de entrenamiento, un horizonte de 6 y 3 particiones con ventana expansiva. ¿Cuántos meses entrena la primera partición?"
+    options:
+      - "42"
+      - "36"
+      - "48"
+      - "54"
+    answer: 0
+    explain: "La última partición debe terminar en el mes 60, así que su bloque evaluado son los meses 55 a 60, y los bloques anteriores son los meses 49 a 54 y 43 a 48. Por lo tanto, la primera partición entrena con los meses 1 a 42."
+  - q: "Un pronóstico tiene MASE = 1.4. ¿Qué dice eso?"
+    options:
+      - "Se equivoca en 1.4%"
+      - "Sus errores son 40% mayores que los de un pronóstico naive simple dentro de la muestra, así que es peor que la línea base"
+      - "Es 40% mejor que la línea base"
+      - "Acierta 1.4 veces de cada 10"
+    answer: 1
+    explain: "MASE divide el error del pronóstico entre el error de la línea base naive sobre los datos de entrenamiento. Un valor mayor que 1 significa que el modelo es peor que esa línea base; menor que 1, que es mejor."
+  - q: "¿Por qué MAPE es una mala elección para una serie que a veces se acerca a cero?"
+    options:
+      - "No se puede calcular"
+      - "Siempre prefiere modelos complejos"
+      - "Dividir entre un valor cercano a cero hace que el error porcentual sea enorme o indefinido"
+      - "Ignora el horizonte"
+    answer: 2
+    explain: "MAPE divide cada error entre el valor real. Cuando el valor real está cerca de cero, el cociente explota, y unos pocos puntos dominan el puntaje. MASE divide en cambio entre una escala tomada de toda la serie de entrenamiento."
+---
+
+## Intuición
+
+Para confiar en un pronosticador, lo pruebas de la forma en que se va a usar: te paras en una fecha pasada, finges que no sabes lo que pasó después, pronosticas y luego comparas con lo que realmente ocurrió. Hacerlo una sola vez da una respuesta ruidosa, así que lo repites en varias fechas pasadas. Eso es un **backtest**.
+
+La regla fundamental es que el tiempo solo avanza. Los datos de entrenamiento deben venir antes de los datos que se evalúan. Si mezclas las filas, como hace la validación cruzada común, el modelo aprende del futuro que se le pide predecir, y el puntaje queda demasiado optimista. Es la versión, para series de tiempo, de la regla de la lección de validación cruzada.
+
+Quedan dos preguntas. ¿Cuánta historia debe usar cada partición para entrenar? Y ¿cómo convertir los errores en un número que puedas comparar entre modelos y series? La primera lleva a las ventanas **expansivas** y **deslizantes**; la segunda, a **MASE**.
+
+## Visualízalo
+
+Cada fila es una partición. El gris es la historia con la que entrena el modelo, el azul es el bloque de períodos futuros que se evalúa, y el punteado son datos que no se usan en esa partición. En la ventana expansiva, la parte de entrenamiento crece. En la deslizante, mantiene la misma longitud y avanza.
+
+<Figure caption="Tres particiones de un backtest expansivo y de un backtest deslizante sobre la misma serie.">
+<BacktestWindows foldLabel="Ronda" trainLabel="Entrenar" validLabel="Evaluar" unusedLabel="No se usa" expandingLabel="Ventana expansiva" slidingLabel="Ventana deslizante" timeLabel="Tiempo" />
+</Figure>
+
+## La matemática
+
+Sea <M tex="n" /> el número de puntos de la serie de entrenamiento, <M tex="H" /> el horizonte en períodos y <M tex="K" /> el número de particiones. Si cada partición avanza <M tex="H" /> períodos y la última termina al final de la serie de entrenamiento, la primera partición entrena con
+
+<MathBlock tex="w = n - \big((K-1)\,H + H\big) = n - K H" />
+
+períodos. La partición <M tex="k" /> entrena con los primeros <M tex="w + (k-1)H" /> puntos (expansiva) o con los últimos <M tex="w" /> puntos antes de su bloque evaluado (deslizante), y se evalúa con los siguientes <M tex="H" /> puntos.
+
+El **error absoluto medio escalado** (MASE) compara los errores del pronóstico con los errores de un pronóstico naive estacional sobre los datos de entrenamiento:
+
+<MathBlock tex="\text{MASE} = \frac{\frac{1}{H}\sum_{j=1}^{H}\lvert y_{T+j}-\hat{y}_{T+j}\rvert}{\frac{1}{n-m}\sum_{t=m+1}^{n}\lvert y_t-y_{t-m}\rvert}" />
+
+donde <M tex="m" /> es el período estacional (1 para una serie no estacional, lo que hace que el denominador sea el error medio de "repetir el último valor"). El numerador es el error absoluto medio del modelo sobre el horizonte; el denominador es una escala fija que sale de los datos de entrenamiento. Un MASE menor que 1 supera la línea base; mayor que 1, pierde contra ella.
+
+En cambio, **MAPE** promedia <M tex="\lvert y - \hat{y}\rvert / \lvert y \rvert" />. No está definido en <M tex="y = 0" />, explota cerca de cero y castiga más los pronósticos por exceso que los pronósticos por defecto.
+
+## Ejemplo resuelto
+
+**Distribución de las particiones.** Una serie de entrenamiento tiene 60 meses, el horizonte es 6 y hay 3 particiones. La primera partición entrena con <M tex="w = 60 - 3 \times 6 = 42" /> meses.
+
+| Partición | Expansiva: entrena con | Deslizante (ventana 42): entrena con | Se evalúa con |
+|---|---|---|---|
+| 1 | meses 1 a 42 | meses 1 a 42 | meses 43 a 48 |
+| 2 | meses 1 a 48 | meses 7 a 48 | meses 49 a 54 |
+| 3 | meses 1 a 54 | meses 13 a 54 | meses 55 a 60 |
+
+La ventana expansiva usa toda la historia y es la mejor cuando el comportamiento es estable. La ventana deslizante olvida los datos antiguos, lo que ayuda cuando la serie deriva, por ejemplo después de un cambio en el negocio.
+
+**MASE.** Los valores de entrenamiento son 10, 12, 11, 13, sin estacionalidad (m = 1).
+
+1. Los errores naive sobre los datos de entrenamiento son |12 - 10| = 2, |11 - 12| = 1, |13 - 11| = 2. Su promedio es 5 / 3, unos 1.667.
+2. El modelo pronostica 13 y 16 para dos períodos donde los valores reales son 14 y 15. Los errores son 1 y 1, así que el MAE es 1.
+3. MASE = 1 / 1.667 = 0.6. El modelo comete errores 40% más pequeños que la línea base naive.
+
+**La trampa de MAPE.** Si un valor real es 0.5 y el pronóstico es 1.5, el error es 1 y el error porcentual es 200%, aunque el fallo sea de solo una unidad. Un punto así puede dominar el promedio.
+
+## Cómo lo hace mymlflow
+
+- **Solo particiones ordenadas en el tiempo.** En un pipeline de pronóstico, la tarjeta **Configuración del pronóstico** tiene **Folds de CV** y una **Estrategia de particiones** de **Expansiva** o **Deslizante**. Las particiones aleatorias y las columnas de grupo no están disponibles para series de tiempo.
+- **Distribución de las particiones.** Cada partición entrena con el pasado y se evalúa con el siguiente horizonte de períodos. El salto entre particiones es igual al horizonte, y la última partición termina al final de la serie de entrenamiento, como en la tabla de arriba. Si la configuración necesita más filas que las que tiene el conjunto de datos, mymlflow te pide bajar el horizonte o el número de particiones.
+- **Conjunto de prueba.** Los últimos **Horizonte de pronóstico** períodos se reservan para evaluar los modelos después de las particiones.
+- **Métrica por defecto.** Los modelos se ordenan por **MASE** (menor es mejor). También hay otras métricas disponibles, como MAE, RMSE, MAPE y SMAPE.
+- **Dónde mirar.** La pestaña **Ranking** de una ejecución muestra los puntajes. La pestaña **Pronóstico** dibuja el pronóstico frente a los valores reales.
+
+## Errores comunes
+
+- **Mezclar las filas.** El modelo ve el futuro durante el entrenamiento y el puntaje queda optimista. Usa siempre particiones ordenadas en el tiempo.
+- **Muy pocas particiones o un horizonte demasiado corto.** Un bloque corto puede ser un período inusual. Usa varias particiones y un horizonte parecido al que pronosticarás en producción.
+- **Comparar MAPE entre series.** Una serie con valores cercanos a cero dominará el resultado. Prefiere MASE para comparar series o modelos.
+- **Elegir la ventana por costumbre.** Expansiva es un buen valor por defecto, pero si la serie cambió de régimen, una ventana deslizante puede puntuar mejor. Prueba ambas y compara.
+- **Ajustar con el backtest y reportar ese mismo puntaje.** Una vez que eliges un modelo por sus puntajes de partición, esos puntajes son optimistas. Confirma la elección final con el horizonte reservado.

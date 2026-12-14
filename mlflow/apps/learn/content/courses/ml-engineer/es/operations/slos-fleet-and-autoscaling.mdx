@@ -1,0 +1,46 @@
+---
+sourceHash: "f6bcc3951c10"
+title: "Fija objetivos de latencia y error, vigila la flota y escala por regla"
+description: "Fija un SLO en un endpoint, lee su presupuesto de error y su tasa de consumo, actúa sobre varios endpoints desde la tabla Flota y define reglas de escalado en un destino de despliegue."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["monitoring/slos-and-load-tests", "guides/deployments/fleet-operations", "guides/deployments/autoscaling-and-gpu-pools"]
+checkpoint: "Deberías ver un SLO con un objetivo de latencia y otro de error en un endpoint, su estado, la tabla Flota ordenada por salud y los ajustes de escalado con una métrica y un mínimo y máximo de réplicas."
+---
+
+En este paso dejarás por escrito la rapidez y la fiabilidad que debe tener cada endpoint, y verás qué endpoints incumplen esa promesa. Importa porque con pocos endpoints puedes revisar cada uno, y con muchos necesitas ver primero los que te necesitan.
+
+## La idea
+
+Un **objetivo de nivel de servicio (SLO)** es una promesa como "el 95 % de las peticiones se responde en menos de 300 ms, y menos del 1 % falla". La **tarjeta de SLO** de la pestaña **Servicio** guarda un objetivo de latencia p95, una tasa máxima de error y la ventana que mide. El estado es **Apagado**, **Sin datos**, **Correcto** o **Incumplido**, y se comprueba cada 30 segundos; un incumplimiento envía el webhook `deployment.slo_breached`, y su recuperación envía `deployment.slo_recovered`. Un **presupuesto de error** es la proporción de peticiones fallidas permitida en 30 días. Su **tasa de consumo** es la tasa de error actual dividida entre el objetivo: un consumo de 1 gasta el presupuesto en 30 días, y uno de 14,4 lo gasta en unos dos días. **Flota**, en **Endpoints**, muestra todos los endpoints en una tabla con salud, latencia, presupuesto, deriva, peticiones, coste y alertas. El escalado lo aplica la plataforma, no mymlflow: tú fijas las reglas y la plataforma añade o quita réplicas.
+
+<Screenshot src="/courses/ml-engineer/slos-fleet-and-autoscaling-es.webp" alt="Opciones de servicio y objetivos de nivel de servicio" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un endpoint, ve a la pestaña **Servicio** y rellena la tarjeta **SLO**: una latencia p95 en milisegundos, una tasa máxima de error como `0.01` y una ventana como 300 segundos.
+2. Lee el estado y las cifras junto a los objetivos. Un incumplimiento indica desde cuándo.
+3. Abre **Flota**. Ordena por **Salud** para ver primero los endpoints críticos, y abre una fila para leer su presupuesto y sus guías de actuación.
+4. Selecciona varias filas para actuar sobre ellas a la vez, por ejemplo **Escalar** o **Pausar**. Lee el plan que muestra el diálogo antes de confirmar; los endpoints omitidos aparecen con su motivo.
+5. Para el escalado automático, abre los ajustes de **Escalado** en un despliegue de destino. Fija las réplicas mínimas y máximas, la métrica y su valor objetivo, y los recursos.
+6. Si usas GPUs, crea un pool de GPUs en **Ajustes** con su capacidad, y elígelo al desplegar para que los endpoints no tomen más GPUs de las que tiene el pool.
+
+</Steps>
+
+## Errores comunes
+
+- Fijar un objetivo de error sin ventana. El estado depende de cuánto mira hacia atrás.
+- Leer un presupuesto sano como seguridad. Una tasa de consumo alta puede gastar el mismo presupuesto en un día.
+- Elegir una métrica de escalado que el destino no admite. La plataforma responde que la combinación no está soportada.
+
+## Si vienes de…
+
+- **Alertas de Prometheus.** Las alertas de tasa de consumo usan la misma idea. Aquí el SLO se fija en el endpoint y el presupuesto se muestra al lado.
+- **Escalado automático de Kubernetes.** El HorizontalPodAutoscaler escala por CPU o métricas propias. Aquí fijas la misma regla en la plataforma, y se aplica a tu clúster.
+- **Balanceadores de carga en la nube.** Informan de latencia y de número de errores. Aquí los objetivos, el presupuesto y las acciones de muchos endpoints están en una sola tabla.

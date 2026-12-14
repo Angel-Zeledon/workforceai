@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+  <Id>7d3b2b0e-5c1a-4e6f-9a54-3c8f1d2a6b91</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>mymlflow</ProviderName>
+  <DefaultLocale>es-ES</DefaultLocale>
+  <DisplayName DefaultValue="mymlflow"/>
+  <Description DefaultValue="=MLFLOW.PREDECIR(): predicciones de tus modelos de mymlflow dentro de una celda."/>
+  <IconUrl DefaultValue="{{BASE}}/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{BASE}}/icon-80.png"/>
+  <SupportUrl DefaultValue="{{SITE}}"/>
+  <AppDomains>
+    <AppDomain>{{SITE}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="SharedRuntime" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{BASE}}/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>Restricted</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <Runtimes>
+          <Runtime resid="Taskpane.Url" lifetime="long"/>
+        </Runtimes>
+        <AllFormFactors>
+          <ExtensionPoint xsi:type="CustomFunctions">
+            <Script>
+              <SourceLocation resid="Functions.Script.Url"/>
+            </Script>
+            <Page>
+              <SourceLocation resid="Taskpane.Url"/>
+            </Page>
+            <Metadata>
+              <SourceLocation resid="Functions.Metadata.Url"/>
+            </Metadata>
+            <Namespace resid="Functions.Namespace"/>
+          </ExtensionPoint>
+        </AllFormFactors>
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStarted.Title"/>
+            <Description resid="GetStarted.Description"/>
+            <LearnMoreUrl resid="GetStarted.LearnMoreUrl"/>
+          </GetStarted>
+          <FunctionFile resid="Taskpane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="MlflowGroup">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="MlflowSettings">
+                  <Label resid="Button.Label"/>
+                  <Supertip>
+                    <Title resid="Button.Label"/>
+                    <Description resid="Button.Tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16"/>
+                    <bt:Image size="32" resid="Icon.32"/>
+                    <bt:Image size="80" resid="Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>MlflowPane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="{{BASE}}/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="{{BASE}}/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="{{BASE}}/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Functions.Script.Url" DefaultValue="{{BASE}}/functions.js"/>
+        <bt:Url id="Functions.Metadata.Url" DefaultValue="{{BASE}}/functions.json"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="{{BASE}}/taskpane.html"/>
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="{{SITE}}/docs/guides/deployments/sheets-and-excel"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Functions.Namespace" DefaultValue="MLFLOW"/>
+        <bt:String id="GetStarted.Title" DefaultValue="mymlflow en Excel"/>
+        <bt:String id="Group.Label" DefaultValue="mymlflow"/>
+        <bt:String id="Button.Label" DefaultValue="Clave de API"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="GetStarted.Description" DefaultValue="Usa =MLFLOW.PREDECIR() en cualquier celda. Abre el panel para guardar tu clave de API."/>
+        <bt:String id="Button.Tip" DefaultValue="Guarda tu clave de API de mymlflow en este equipo."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

@@ -1,0 +1,269 @@
+---
+title: "Prompt registry"
+description: "Keep your prompts in one place with numbered versions that never change, move aliases such as production to roll out or roll back, and see which apps, evaluations and endpoints use each version."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A prompt in your code is easy to change and hard to track: nobody remembers which wording was live last Tuesday, or which one the evaluation scored. The prompt registry keeps every prompt of a workspace with its full history. Each change is saved as a new numbered version, and your applications ask for a named pointer, such as `production`, instead of a hard-coded text. Moving that pointer is how you release a new wording, and moving it back is how you undo it.
+
+Prompts are part of GenAI ops, together with [LLM tracing](/docs/api/llm-tracing/). The feature is on by default; a server administrator can turn it off with `PYCARET_GENAI_ENABLED=false`. On the hosted evaluation account it is available with every option.
+
+## What a prompt holds
+
+A prompt has a **name** that is unique in the workspace, an optional **description** and optional **tags** (key and value pairs). Its content lives in versions. Each version is one of two kinds:
+
+| Kind | Content | Use it for |
+| --- | --- | --- |
+| `text` | one `template` string | completion-style calls, or a single system prompt |
+| `chat` | a list of `messages`, each with a `role` (`system`, `user`, `assistant` or `tool`) and a `content` | chat models, where the system message and a user turn belong together |
+
+When you omit `kind`, it is inferred: `messages` without a `template` means `chat`, anything else means `text`.
+
+### Variables
+
+Mark the parts that change on every call with double braces, for example `{{ customer_name }}` or `{{ order.id }}`. A variable name starts with a letter or an underscore and may contain letters, digits, underscores and dots. Spaces inside the braces are optional. The registry finds the variables when a version is saved and lists them in the version's `variables` field, in order of first appearance.
+
+### Model settings
+
+A version can also carry `model_settings`: a small JSON object with the call settings you intend to use with that wording, for example the LLM endpoint, `temperature` or `max_tokens`. mymlflow stores them with the version and shows them in the comparison, but does not apply them for you: your code reads them and passes them to the model.
+
+## Versions
+
+Creating a prompt saves version 1. Every later change is saved with `POST .../versions` as version 2, 3 and so on. A saved version is never edited, so `support-reply@3` means the same text today and in a year.
+
+- Each version can have a **commit message** (up to 500 characters) that says why it changed. Version 1 gets "First version" when you give none.
+- Saving content identical to the latest version (same kind, text or messages, and model settings) is refused with `genai_prompt_unchanged`, so the history only holds real changes.
+- The **latest** version is always the one with the highest number.
+
+## Aliases
+
+An alias is a movable name that points at one version. Typical aliases are `production` and `staging`, but you can create any you need, for example `canary` or `customer-acme`.
+
+- **Roll out:** save a new version, test it, then point `production` at it with `PUT .../aliases/production`. Every application that loads the prompt by alias gets the new version on its next load. Nothing is redeployed.
+- **Roll back:** point `production` at the previous version number. The bad version stays in the history for later study.
+
+Alias names have 1 to 40 characters: lowercase letters, digits, `-` and `_`, starting with a letter. `latest` is reserved: it always means the newest version and cannot be assigned by hand. A prompt can have up to 20 aliases. Removing an alias does not touch any version.
+
+## Load a prompt at run time
+
+Your application asks for a prompt by name and gets back one version, ready to fill:
+
+<Endpoint method="GET" path="/api/v1/workspaces/{workspace_id}/genai/prompts/by-name/{name}" />
+
+| Query parameter | Meaning |
+| --- | --- |
+| `alias` | the version this alias points at, for example `production` |
+| `version` | an exact version number; it wins when both are given |
+| `app` | the name of your application (up to 120 characters); recorded in the prompt's lineage |
+
+With neither `alias` nor `version` you get the latest version. Loading the latest is handy while you write a prompt; in production prefer an alias, so a new version cannot reach users before you move the alias.
+
+```bash
+export MLFLOW_API_KEY=pck_...
+export WS=<your workspace id>
+
+curl -s "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/prompts/by-name/support-reply?alias=production&app=helpdesk-bot" \
+  -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+```json
+{
+  "prompt_name": "support-reply",
+  "version": 4,
+  "uri": "support-reply@4",
+  "kind": "chat",
+  "messages": [
+    {"role": "system", "content": "You answer for {{ company }}. Reply in {{ language }}."},
+    {"role": "user", "content": "{{ question }}"}
+  ],
+  "variables": ["company", "language", "question"],
+  "model_settings": {"endpoint": "support", "temperature": 0.2},
+  "commit_message": "Shorter answers",
+  "aliases": ["production"],
+  "is_latest": false
+}
+```
+
+The response also has `id`, `prompt_id`, `template` (for `text` prompts), `created_at`, `created_by` and `created_by_name`. Loading needs only the `read` scope. Cache the result in your application for a short time rather than loading it on every request.
+
+On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address.
+
+## Fill the variables
+
+You can fill the variables yourself, or ask the server to do it. Rendering stores nothing and calls no model:
+
+<Endpoint method="POST" path="/api/v1/genai/prompts/{prompt_id}/render" />
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/render" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"alias": "production", "variables": {"company": "Acme", "language": "English", "question": "Where is my order?"}}'
+```
+
+The body takes `version` or `alias` (neither means the latest) and `variables`. The answer has `version`, `kind`, and either `text` or `messages` with the values in place. A variable you did not give stays as written and is listed in `missing`, so your code can stop before sending an incomplete prompt. Render accepts a key with the `read` scope.
+
+## Compare two versions
+
+<Endpoint method="GET" path="/api/v1/genai/prompts/{prompt_id}/diff?from=2&to=3" />
+
+The comparison is line by line. For chat prompts each message starts with a `[role]` line, so a moved or new message is easy to spot. The answer contains:
+
+- `lines`: each line with `op` set to `equal`, `add` or `remove`, plus the counts `added` and `removed`;
+- `variables_added` and `variables_removed`;
+- `model_settings_changes`: each setting that differs, with `before` and `after`;
+- `kind_changed`, and the `commit_message` of the `to` version.
+
+## Where a prompt is used
+
+The lineage of a prompt lists, for each version, who used it, newest first:
+
+<Endpoint method="GET" path="/api/v1/genai/prompts/{prompt_id}/lineage" />
+
+| `kind` | Recorded when |
+| --- | --- |
+| `eval_run` | an [LLM evaluation](/docs/api/llm-evaluation/) run had a candidate that used the version |
+| `app` | an application loaded the version with `?app=`, or sent a trace whose spans name the version (the app is the trace's service name) |
+| `endpoint` | a trace that used the version also went through an [LLM endpoint](/docs/api/llm-endpoints/) |
+
+Each entry has `ref`, `label`, `version`, `first_seen_at` and `last_seen_at`. Use it before you delete an old version's alias, or to answer "what does the help desk bot run right now?". Up to 200 entries are kept per version.
+
+## Use a prompt in LLM evaluation
+
+A candidate of an [LLM evaluation](/docs/api/llm-evaluation/) run can name a registered prompt in `prompt` instead of writing a `system_prompt`:
+
+| Reference | Means |
+| --- | --- |
+| `support-reply` | the latest version |
+| `support-reply@3` | version 3 |
+| `support-reply:production` | the version the `production` alias points at when the run starts |
+
+```json
+{
+  "candidates": [
+    {"endpoint": "support", "prompt": "support-reply:production"},
+    {"endpoint": "support", "prompt": "support-reply@5"}
+  ],
+  "checks": [{"type": "contains"}]
+}
+```
+
+The candidate uses the text of a `text` prompt, or the system messages of a `chat` prompt (all messages when it has no system message). Its label shows the exact version, for example `support / support-reply@5`, and the run is added to that version's lineage. A candidate cannot have both `prompt` and `system_prompt`.
+
+This is the usual way to decide a rollout: compare the version behind `production` with the new one on the same test set, then move the alias if the new one wins.
+
+## Link traces to a prompt version
+
+When your application sends [traces](/docs/api/llm-tracing/), add the attribute `mymlflow.prompt` to the span that used the prompt, with a value such as `support-reply@4` or `support-reply:production`. You can also send `mymlflow.prompt.name` and `mymlflow.prompt.version` as two attributes. An alias is resolved when the span is stored, so moving the alias later does not change traces already received.
+
+The span then shows which prompt version produced it, you can filter traces by prompt and version, and the version's lineage gains your application. The simplest way to fill the attribute is with the `uri` field of the version you loaded.
+
+## Who can do what
+
+- Every member of the workspace, viewers included, can list, load, render and compare prompts and read their lineage.
+- Members who can write in the workspace create prompts and versions, move and remove aliases, edit descriptions and tags, and delete prompts.
+- Demo accounts can read but cannot change anything.
+
+With an API key, reads need the `read` scope and changes need `write`. Deleting a prompt deletes all its versions, aliases and lineage. Traces that used one of its versions keep their data; only their link to the prompt is cleared.
+
+## Limits
+
+| Item | Limit |
+| --- | --- |
+| Prompts per workspace | 200 (server setting `PYCARET_GENAI_MAX_PROMPTS`) |
+| Versions per prompt | 500 (`PYCARET_GENAI_MAX_VERSIONS`) |
+| Template length | 20,000 characters; for chat prompts, all messages together (`PYCARET_GENAI_MAX_TEMPLATE_CHARS`) |
+| Messages in a chat prompt | 50 |
+| Model settings | 4,000 bytes of JSON |
+| Name | 1 to 80 characters: lowercase letters, digits, `.`, `_` and `-`, starting with a letter or digit |
+| Description, commit message | 500 characters each |
+| Tags | 20 per prompt; keys up to 60 characters, values cut to 200 |
+| Aliases | 20 per prompt |
+| Lineage | 200 entries per version |
+
+The values with a setting name are defaults that the operator of a self-hosted server can change.
+
+## API reference
+
+All routes are under `/api/v1`, with the tag `genai` in the OpenAPI document.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /workspaces/{id}/genai/prompts` | list prompts with their latest version and aliases (`q` filters by name) |
+| `POST /workspaces/{id}/genai/prompts` | create a prompt and its version 1: `name`, `description`, `tags`, `kind`, `template` or `messages`, `model_settings`, `commit_message` |
+| `GET /workspaces/{id}/genai/prompts/by-name/{name}` | load one version: `alias`, `version`, `app` |
+| `GET /genai/prompts/{id}` | one prompt with all its versions and the latest one in full |
+| `PATCH /genai/prompts/{id}` | change `description` or `tags` |
+| `DELETE /genai/prompts/{id}` | delete the prompt and all its versions |
+| `POST /genai/prompts/{id}/versions` | save a new version: `kind`, `template` or `messages`, `model_settings`, `commit_message` |
+| `GET /genai/prompts/{id}/versions/{version}` | one version |
+| `PUT /genai/prompts/{id}/aliases/{alias}` | create or move an alias: `{"version": 3}` |
+| `DELETE /genai/prompts/{id}/aliases/{alias}` | remove an alias |
+| `GET /genai/prompts/{id}/diff?from=&to=` | compare two versions |
+| `POST /genai/prompts/{id}/render` | fill the variables: `version` or `alias`, `variables` |
+| `GET /genai/prompts/{id}/lineage` | evaluation runs, apps and endpoints that used each version |
+
+Create a prompt:
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/prompts" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "support-reply",
+    "description": "Help desk answers",
+    "messages": [
+      {"role": "system", "content": "You answer for {{ company }}. Reply in {{ language }}."},
+      {"role": "user", "content": "{{ question }}"}
+    ],
+    "model_settings": {"endpoint": "support", "temperature": 0.2},
+    "commit_message": "First draft"
+  }'
+```
+
+Save a new version and point `production` at it:
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/versions" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "system", "content": "You answer for {{ company }} in two sentences. Reply in {{ language }}."}, {"role": "user", "content": "{{ question }}"}], "commit_message": "Shorter answers"}'
+
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/genai/prompts/$PROMPT_ID/aliases/production" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"version": 2}'
+```
+
+The alias call answers with every alias of the prompt, for example `{"aliases": {"production": 2, "staging": 3}}`.
+
+## Errors
+
+Errors use the body described in [Errors and rate limits](/docs/api/errors-and-rate-limits/), with a stable `code`.
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| `404` | `genai_disabled` | prompts and traces are turned off on this server |
+| `403` | `genai_demo_blocked` | demo accounts cannot change prompts |
+| `422` | `genai_prompt_invalid` | the name, content, tags or model settings are not valid; `reason` says which (for example `bad_name`, `template_empty`, `template_too_long`, `bad_role`, `messages_on_text`, `model_settings_too_large`, `bad_reference`) |
+| `422` | `genai_alias_invalid` | the alias name breaks the rules above, or is `latest` |
+| `404` | `genai_prompt_not_found` | no prompt with that id or name in the workspace |
+| `404` | `genai_prompt_version_not_found` | the prompt has no such version |
+| `404` | `genai_alias_not_found` | the prompt has no such alias |
+| `409` | `genai_prompt_name_taken` | the workspace already has a prompt with that name |
+| `409` | `genai_prompt_unchanged` | the content is the same as the latest version |
+| `409` | `genai_too_many_prompts` | the workspace reached its prompt limit |
+| `409` | `genai_too_many_versions` | the prompt reached its version limit |
+| `409` | `genai_too_many_aliases` | the prompt already has 20 aliases |
+
+The [playground](/docs/api/agent-evaluation/#playground) runs one message on up to three prompt versions or aliases side by side and stores the run as a trace linked to each version, and a [RAG pipeline](/docs/api/rag-pipelines/) can answer with a registry prompt that uses `{{context}}` and `{{question}}`.
+
+## Related
+
+<CardGrid>
+<Card title="LLM tracing" href="/docs/api/llm-tracing/">See every call your application makes, and which prompt version it used.</Card>
+<Card title="Evaluate and monitor LLM endpoints" href="/docs/api/llm-evaluation/">Compare prompt versions on the same test set before you move an alias.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Create the key your application uses to load prompts.</Card>
+</CardGrid>

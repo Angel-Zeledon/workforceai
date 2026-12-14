@@ -1,0 +1,119 @@
+---
+title: "Reproducibility and versioning"
+description: "Version the data, the recipe, the settings and the model so that any result can be rebuilt and explained."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "List what must be versioned to reproduce a model"
+  - "Use immutable artifacts and lineage to trace a prediction back to its sources"
+  - "Reproduce a past result, and explain why a rerun can differ slightly"
+prerequisites:
+  - "craft/ml-workflow"
+docs:
+  - "guides/models/registry"
+  - "concepts/models-and-registry"
+tryIt:
+  section: models
+  label: "Follow a model back to its sources with lineage"
+  steps:
+    - "Open Models and click a registered model."
+    - "Read the Versions list: status (staging, production or archived) and the primary metric of each version."
+    - "Choose View lineage on a version."
+    - "Click a node to focus on it and read the edges: which data and run produced this model, and which deployment serves it."
+quiz:
+  - q: "A colleague says 'I retrained with the same code and got a different score.' Which is the most likely missing piece of the record?"
+    options:
+      - "The colour theme of the editor"
+      - "The name of the endpoint"
+      - "The data version, the random seed or a setting that changed"
+      - "The number of users"
+    answer: 2
+    explain: "Results depend on the data, the code or recipe, the settings and randomness. If any of them is not recorded, you cannot say the rerun was the same experiment."
+  - q: "Why are model versions treated as immutable?"
+    options:
+      - "To save disk space"
+      - "So that a version number always means the same bytes, and a prediction can be traced to an exact model"
+      - "Because the files are read-only for technical reasons only"
+      - "So that models cannot be deployed"
+    answer: 1
+    explain: "If a version could change after the fact, its number would no longer identify anything. A fixed version supports audits and rollback."
+  - q: "Running the same model code twice with the same seed and the same data should give:"
+    options:
+      - "A different result each time"
+      - "A result that depends on the weather"
+      - "The same result"
+      - "No result"
+    answer: 2
+    explain: "A fixed seed fixes the random choices (splits, initial values). With the same data, code and library versions, you should get the same number."
+---
+
+## Intuition
+
+A cook who writes "a bit of salt, bake until done" can never make the same cake twice. A baker who records the exact flour batch, the weights, the oven temperature and the time can make it again next year, and can explain why last month's cake was different.
+
+A machine-learning result is a cake with many ingredients. To **reproduce** it means rebuilding the same model, or at least getting the same score, from a record. To **version** things means giving each ingredient a number or an identity so the record can point at it.
+
+Four kinds of ingredient need a version:
+
+1. **Data.** A dataset changes as rows are added or fixed. Name the exact version used.
+2. **Recipe.** The steps that turn data into a model: cleaning, features, algorithm, hyperparameters. Changing a step is a new version of the recipe.
+3. **Settings.** The random seed, the number of folds, the train and test split. These decide which rows land where.
+4. **Environment.** The versions of the libraries that ran the code. A new library release can change numbers slightly.
+
+The finished model, plus a record of the four ingredients above, forms a **lineage**: the chain from raw data to the prediction a person saw. Lineage is what lets you answer "which data trained the model that approved this loan?" months later.
+
+Two principles make the record trustworthy. **Immutable artifacts**: once a model version is created, it never changes; a fix is a new version. **Recorded links**: each step stores which inputs it used.
+
+## Picture it
+
+<Figure caption="Each box is a versioned item. Each arrow is a recorded link, so you can walk backwards from an endpoint to the data that trained its model.">
+<VersionChain />
+</Figure>
+
+## The math
+
+Reproducibility does not need a formula, but randomness needs care. Many steps are random: how rows are split, which rows a tree sees, the starting weights of a neural network. A **pseudo-random number generator** produces a sequence that looks random but is fully determined by a starting number, the **seed**. Same seed, same sequence.
+
+If a score <M tex="S" /> depends on data <M tex="D" />, recipe <M tex="R" />, seed <M tex="s" /> and environment <M tex="E" />, then
+
+<MathBlock tex="S = f(D, R, s, E)" />
+
+You reproduce <M tex="S" /> by fixing all four. If you fix <M tex="D" />, <M tex="R" /> and <M tex="E" /> but change <M tex="s" />, you get a different draw of the same experiment. The spread of those draws tells you how much of a score difference is just luck.
+
+## Worked example
+
+We trained a random forest of 100 trees on a public breast cancer dataset (569 rows, scikit-learn) with a stratified 80/20 split, so that 114 rows are held out. We repeated it for the seeds 1 to 5, using the same seed for the split and for the model. We computed the accuracy on the 114 held-out rows. Each seed was run twice.
+
+| Seed | Accuracy, first run | Accuracy, second run | Correct rows of 114 |
+|---|---|---|---|
+| 1 | 0.9561 | 0.9561 | 109 |
+| 2 | 0.9737 | 0.9737 | 111 |
+| 3 | 0.9737 | 0.9737 | 111 |
+| 4 | 0.9825 | 0.9825 | 112 |
+| 5 | 0.9649 | 0.9649 | 110 |
+
+Two lessons come from this table.
+
+- **Same seed, same result.** In every row, the two runs agree exactly. This is reproducibility: with the data, recipe and seed recorded, you can rebuild the number.
+- **Different seeds, different results.** The scores range from 0.9561 to 0.9825, a spread of 2.6 percentage points, which is three rows out of 114. A model that scores 0.9825 with seed 4 is not necessarily better than one that scores 0.9561 with seed 1. When two models differ by less than this spread, you cannot tell them apart from one run. Record the seed, and compare using cross-validation or several seeds.
+
+Now imagine that six months later someone cannot match a reported score of 0.8412 on a customer model. The record shows the model was trained on dataset version 2, while today's retrain used version 3 with 2,000 more rows. That is the explanation, found in minutes because the dataset version was recorded. (This second case is illustrative.)
+
+## How mymlflow does it
+
+- **Dataset versions.** A dataset keeps its versions, and a retrain uses the latest version of its data source and records which one.
+- **Pipeline versions.** Each retrain or promotion creates a new pipeline version in the same family. The Versions tab of an endpoint lists them with their SHA-256 hash, and old versions stay available.
+- **Run settings.** A run records its context, including Task, Target, Dataset, Plan, Train size, CV folds and Seed.
+- **Registry versions.** Registered models keep numbered versions with a status of staging, production or archived. Rolling back flips which version is current without changing any version.
+- **Lineage.** The Lineage view under Models shows edges such as a model being trained on a dataset or a deployment being deployed from a model.
+- **Taking a model out.** You can download a model with its requirements and schema, so the environment is recorded too.
+
+## Common mistakes
+
+- **Not recording the seed.** Then a result can never be reproduced exactly. Record it, and when comparing models, do not read differences smaller than the seed-to-seed spread as real.
+- **Editing a dataset in place.** If the file changes under the same name, old results stop matching. Create a new version.
+- **Overwriting the production model.** A model that changes under a fixed name cannot be audited. Create a new version, and keep the old one.
+- **Forgetting the environment.** A library upgrade can change numbers. Keep requirements with the model.
+- **Believing that reproducible means correct.** You can reproduce a wrong model perfectly. Reproducibility makes a result checkable; it does not make it right.

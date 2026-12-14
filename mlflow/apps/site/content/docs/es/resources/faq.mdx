@@ -1,0 +1,126 @@
+---
+sourceHash: "18cd96f0b059"
+title: "Preguntas frecuentes"
+description: "Respuestas a las preguntas comunes sobre datos, entrenamiento, despliegue, precios y alojamiento."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+## Datos
+
+### ¿Qué formatos de archivo puedo subir?
+
+CSV, Excel (`.xlsx`) y Parquet. También puedes conectar una base de datos y leer una tabla o una consulta de solo lectura. Consulta [Añadir datos](/docs/guides/data/add-data/) y [Conectar una base de datos](/docs/guides/data/connections/).
+
+### ¿Necesito limpiar mis datos primero?
+
+No siempre. Abre el perfil del conjunto de datos para ver una puntuación de calidad, los valores faltantes y las advertencias sobre los datos. Después añade pasos de preprocesamiento en tu pipeline, como rellenar valores faltantes, codificar categorías y escalar números. Consulta [Explorar un conjunto de datos](/docs/guides/data/explore/) y [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+### ¿Puede mymlflow leer mi base de datos directamente?
+
+Sí. Creas una conexión con una credencial guardada y registras una tabla o una consulta. mymlflow solo lee: las consultas deben ser un único `SELECT` de solo lectura. Usa un inicio de sesión de la base de datos que solo pueda leer. Consulta [Resumen de seguridad](/docs/security/overview/).
+
+### ¿Dónde se guardan mis datos?
+
+En tu propio servidor, en tu base de datos y en tu almacenamiento de objetos. Consulta [Autoalojamiento](/docs/self-hosting/install/).
+
+## Entrenamiento
+
+### ¿Necesito saber Python?
+
+No. Construyes y entrenas pipelines en la app. Si quieres código, puedes exportar un modelo entrenado como script de Python o cuaderno, y la [API REST](/docs/api/overview/) y el [servidor MCP](/docs/mcp/server/) están disponibles cuando quieras automatizar.
+
+### ¿Qué tipos de problemas puede resolver mymlflow?
+
+Cinco tareas: clasificación, regresión, agrupamiento, detección de anomalías y pronóstico de series temporales. Consulta las páginas de **Tareas de aprendizaje automático** en la barra lateral, empezando por [Clasificación](/docs/tasks/classification/).
+
+### ¿Qué algoritmos hay disponibles?
+
+Todos los algoritmos que el motor instalado en tu servidor ofrece para cada tarea. La lista está en **Ajustes** > **General** > **Biblioteca de modelos**, y en [Algoritmos](/docs/modeling/algorithms/).
+
+### ¿Cómo elige mymlflow el mejor modelo?
+
+Una ejecución entrena muchos candidatos con los mismos datos y los valida con validación cruzada. El ranking los ordena, y su leyenda indica la métrica usada para la clasificación. El mejor modelo es un buen punto de partida, no una garantía: revisa las métricas y las gráficas antes de desplegar. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/) y [Validación cruzada](/docs/modeling/cross-validation/).
+
+### ¿Puedo mejorar un modelo después de la ejecución?
+
+Sí. Abre un candidato de modelo para ajustar sus hiperparámetros, combinar o apilar candidatos, o aplicar bagging y boosting. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+### ¿Qué hace el asesor de IA?
+
+Revisa los datos, sugiere un pipeline y explica las ejecuciones. Solo sugiere: apruebas cada cambio, y el motor determinista hace el trabajo. Primero necesitas configurar un proveedor de IA. Consulta [El asesor de IA](/docs/guides/ai-advisor/).
+
+### Quiero aprender la teoría detrás de estos pasos. ¿Por dónde empiezo?
+
+El sitio de aprendizaje, [learning.mymlflow.com](https://learning.mymlflow.com), enseña los conceptos en lecciones cortas. La mayoría de las páginas de la documentación enlazan con las lecciones que importan para la tarea que tienes entre manos.
+
+## Despliegue
+
+### ¿Cómo pongo un modelo en producción?
+
+Despliégalo como endpoint. Selecciona **Desplegar el mejor modelo** en una ejecución, o **Desplegar** en una versión registrada, elige un slug de endpoint y quién puede llamarlo. Después pruébalo y llámalo desde tu código. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+### ¿Puedo puntuar un archivo en lugar de llamar a un endpoint?
+
+Sí, con predicciones por lotes: sube un archivo CSV, Excel o Parquet y descarga el mismo archivo con las predicciones añadidas. Consulta [Predicciones por lotes](/docs/guides/deployments/batch-predictions/).
+
+### ¿Puedo ejecutar el modelo en otro lugar?
+
+Sí. Descarga el modelo como archivo (`joblib`, `pickle`, `onnx` cuando el modelo lo admite, o un paquete completo), o obtén un kit de despliegue para Docker, AWS, Azure, Google Cloud o Kubernetes. Consulta [Desplegar en cualquier lugar](/docs/deploy/overview/). Aun así puedes monitorear un modelo que se ejecuta en otro lugar; consulta [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+
+### ¿Cómo sé cuándo un modelo empeora?
+
+Las comprobaciones de deriva comparan los datos que recibe tu endpoint con una referencia y abren una alerta cuando una característica se aleja demasiado. También puedes crear reglas de alerta para la latencia, los errores y el volumen de solicitudes. Consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+### ¿Puede mymlflow reentrenar un modelo por sí solo?
+
+Sí, con el reentrenamiento con guardas. Reentrena con datos nuevos y reemplaza el modelo desplegado solo si el nuevo lo supera por un margen que tú defines. La versión anterior sigue disponible para revertir. Consulta [Reentrenamiento](/docs/monitoring/retraining/).
+
+## Cuentas y precios
+
+### ¿Cuánto cuesta?
+
+La licencia de la plataforma es de $20,000 (USD), para instalarla en tus propios servidores. No hay planes mensuales. Contacta al equipo de ventas en sales@mlflow.es para comprarla.
+
+### ¿Puedo probarla antes de comprar?
+
+Sí. La evaluación alojada es gratuita: regístrate con tu correo (o abre la demo) y usa todas las funciones dentro de los límites de volumen. Corre en servidores compartidos sin GPU, y la app alojada guarda tus datos en nuestro servidor, así que usa datos de ejemplo o de prueba. Una licencia no tiene los límites de la evaluación y mantiene tus datos en tus servidores. Consulta [Evaluación y licencia](/docs/resources/evaluation-and-license/).
+
+### ¿Cómo obtengo una cuenta?
+
+Para la evaluación, regístrate en la app con tu correo y confírmalo. En tu propio servidor con licencia, un administrador de la plataforma crea las cuentas (el registro público está desactivado por defecto). Para comprar la licencia, contacta a ventas. Consulta [Iniciar sesión](/docs/getting-started/sign-in/).
+
+### ¿A quién escribo para pedir ayuda?
+
+Quienes evalúan y los clientes con licencia escriben a sales@mlflow.es y reciben una primera respuesta en un día hábil. El contrato de licencia fija las condiciones de soporte para clientes.
+
+### Olvidé mi contraseña. ¿Qué hago?
+
+Usa el enlace "¿Olvidaste tu contraseña?" de la página de inicio de sesión. Si el correo no está configurado en tu servidor, pide a tu administrador del espacio de trabajo que la restablezca. Consulta [Tu cuenta](/docs/guides/account/).
+
+### ¿Cómo permito que mis scripts o mi CI llamen a mymlflow?
+
+Crea una clave de API personal en **Cuenta** > **Claves de API**. Limítala al alcance que necesite, por ejemplo `predict` para un servicio que solo llama a un modelo. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+### ¿Quién puede hacer qué en un espacio de trabajo?
+
+Depende del rol. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/) y [Ajustes del espacio de trabajo](/docs/guides/settings/workspace-settings/).
+
+## Autoalojamiento
+
+### ¿Puedo instalar mymlflow en mi propia infraestructura?
+
+Sí. Consulta [Instalación](/docs/self-hosting/install/), [Configuración](/docs/self-hosting/configuration/) y [Dominios y TLS](/docs/self-hosting/domains-and-tls/).
+
+### ¿Hay límites en un servidor propio?
+
+No. Un servidor con licencia funciona sin los límites de la evaluación: la cuenta es **Autoalojado — sin límites** y todas las cuotas están desactivadas. Consulta **Ajustes** > **Uso y límites**.
+
+### ¿Cómo hago copias de seguridad y actualizo?
+
+Consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/).
+
+### ¿Se envían mis datos a ustedes?
+
+No. mymlflow se ejecuta en tu propio servidor. Las únicas conexiones salientes son las que configuras, como una base de datos, un webhook o un proveedor de IA. Sin un proveedor de IA, ningún dato va a uno. Consulta [Resumen de seguridad](/docs/security/overview/).

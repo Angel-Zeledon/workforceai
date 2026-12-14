@@ -1,0 +1,47 @@
+---
+sourceHash: "81b2a62cfba0"
+title: "Registro, versiones y aprobaciones"
+description: "Registra un candidato, lee sus estados, revierte y exige que una segunda persona apruebe lo que sale en vivo."
+kind: app
+minutes: 8
+app:
+  section: models
+  demo: false
+theory: ["mlops/reproducibility", "mlops/deployment"]
+docs: ["guides/models/registry", "guides/deployments/model-approvals"]
+checkpoint: "Deberías ver un modelo registrado con versiones numeradas y una en producción y, con las aprobaciones activadas, un despliegue nuevo que espera aprobación."
+---
+
+En este paso registrarás un modelo y fijarás la regla de que nadie pone un modelo en marcha solo. Importa porque un modelo en uso es un compromiso: alguien debe saber qué versión es y quién estuvo de acuerdo.
+
+## La idea
+
+El **registro** es la lista de modelos que tu equipo decidió conservar. Un modelo registrado tiene **versiones** numeradas que no cambian, cada una con un estado: **staging** (toda versión nueva), **producción** (como máximo una) y **archivada**. Registrar guarda el pipeline ajustado con sus métricas, parámetros y una suma de verificación, así que la copia es la misma mañana. Las **aprobaciones** añaden una puerta humana: con ellas activadas, desplegar crea un endpoint en **Esperando aprobación** que rechaza predicciones hasta que alguien aprobador lo acepta, y nadie aprueba su propia solicitud. Revertir está permitido a administradores sin esperar, para que un incidente nunca quede bloqueado, y queda en el registro de auditoría.
+
+<Screenshot src="/courses/dsmle/registry-and-approvals-es.webp" alt="Modelo registrado con versiones, alias y opciones de copia" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una ejecución terminada, abre el menú **...** y elige **Registrar el mejor modelo** (o **Promover** en otro candidato). Ponle nombre y pulsa **Registrar**.
+2. Elige **Modelos** en la barra lateral. Abre el modelo y lee **Versiones**: número, estado, quién la registró y su métrica principal. Pasa una versión a producción y comprueba que la anterior queda archivada.
+3. Abre **Ajustes > General > Aprobación de modelos** (administradores) y activa **Exigir aprobación antes de poner un modelo en marcha**; añade **aprobadores** si hace falta.
+4. Despliega una versión. El endpoint se crea en **Esperando aprobación**. Abre **Despliegues**, lee la solicitud y apruébala, o recházala con un motivo de al menos 3 caracteres.
+5. En el modelo, usa **Volver a esta versión** en una versión anterior y revisa la pestaña **Linaje** para seguir la cadena de los datos a la ejecución, la versión y el despliegue.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Registrar todos los candidatos. Registra lo que estarías dispuesto a desplegar.
+- Aprobar sin mirar la evidencia. Da a quien aprueba la ejecución, las métricas y una prueba con datos reales.
+- Ser la única persona aprobadora. La excepción para una sola persona es para equipos de una persona.
+
+## Como científico de datos
+
+Un motivo en cada aprobación y rechazo es el rastro de auditoría más barato que existe. Los roles deciden quién puede registrar, desplegar y aprobar; consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).

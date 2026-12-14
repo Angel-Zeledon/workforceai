@@ -1,0 +1,87 @@
+---
+sourceHash: "024eb4c37ad9"
+title: "Modelos SQL y relleno por fechas"
+description: "Construye tablas con sentencias SELECT que se leen entre sí: referencias, el DAG, resultados como vista, tabla o incremental, pruebas antes de guardar, versiones, documentación generada, ejecuciones, relleno por particiones de fecha y los pasos de pipeline que las ejecutan."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Un **modelo SQL** es un `SELECT` con nombre. Puede leer datasets, tablas de una conexión y otros modelos. Cada ejecución guarda el resultado como un dataset normal (una versión por cambio), así que un modelo es algo que paneles, notebooks, trabajos de entrenamiento y otros modelos pueden leer como cualquier otra tabla. La capa está activa por defecto; un administrador puede apagarla con `PYCARET_TRANSFORMS_ENABLED=false`.
+
+## Escribir un modelo
+
+Un modelo es SQL normal más cuatro marcas entre dobles corchetes.
+
+| Marca | Lee |
+| --- | --- |
+| `[[model:pedidos_limpios]]` | otro modelo del espacio de trabajo |
+| `[[data:Pedidos Shopify]]` | un dataset, por nombre o id |
+| `[[table:Almacen/public.pedidos]]` | una tabla de una conexión, leída donde vive |
+| `[[var:start]]` | un valor de la ejecución (una partición de relleno fija `start`, `end` y `key`) |
+
+```sql
+SELECT o.ciudad, SUM(o.importe) AS total
+FROM [[model:pedidos_limpios]] o
+WHERE o.dia >= [[var:start]] AND o.dia < [[var:end]]
+GROUP BY o.ciudad
+```
+
+Solo se acepta un `SELECT` de solo lectura (opcionalmente con `WITH`): sin comentarios, sin punto y coma, nada que cambie datos. Una variable contiene un número, una fecha o un texto corto y simple, y se escribe en el SQL como literal.
+
+Los nombres de modelo usan minúsculas, dígitos y `_`. El orden de una ejecución sigue las referencias: un modelo se ejecuta después de todo lo que lee, y un círculo de referencias se rechaza con `transform_cycle`.
+
+## Cómo se guarda el resultado
+
+| `materialize` | Qué ocurre |
+| --- | --- |
+| `view` | No se guarda. Los modelos que la leen incluyen su SQL. Ejecutarla comprueba el SQL y sus pruebas sobre una vista previa de 1.000 filas. |
+| `table` | Se reconstruye en cada ejecución. Solo se crea una versión nueva del dataset si el contenido cambió. |
+| `incremental` | Las filas nuevas se combinan con la tabla guardada. Define `unique_key` (las filas con una clave conocida se reemplazan) y/o `incremental_column` (solo se vuelven a leer las filas por encima del máximo guardado). |
+
+`write_to: {connection_id, table, mode, keys}` escribe además el resultado en una tabla de una conexión (`append`, o `merge` por las claves). Usa el `write_frame` del driver; un tipo de conexión que no admite escritura responde `transform_write_unavailable`.
+
+### Dónde se ejecuta
+
+`engine: auto` empuja la consulta al origen cuando todo lo que lee el modelo está en una conexión SQL, así trabaja la base de datos y no se copia nada; si no, se ejecuta localmente con DuckDB (SQLite si DuckDB no está instalado) sobre los datasets que carga. `source` y `duckdb` fuerzan uno. El motor local no tiene acceso a archivos ni a la red, tiene un tope de memoria, un límite de tiempo (`PYCARET_TRANSFORM_TIMEOUT_SECONDS`) y topes de filas (`PYCARET_TRANSFORM_MAX_INPUT_ROWS`, `PYCARET_TRANSFORM_MAX_OUTPUT_ROWS`). Las ejecuciones van a la cola de trabajos, nunca a un hilo de petición.
+
+## Pruebas, versiones y documentación
+
+`tests` es una lista de [reglas de validación de datos](/docs/api/overview/) (`not_null`, `unique`, `range`, `allowed_set`, `row_count`, `expression`, ...) más `{"type": "relationships", "column": "cliente_id", "to_model": "clientes", "to_column": "id"}`. Las pruebas se ejecutan sobre el resultado **antes de guardarlo**: una regla `fail` que falla conserva la versión anterior (`transform_tests_failed`); una regla `warn` solo informa.
+
+Cada cambio del SQL o de cómo se ejecuta el modelo guarda una versión nueva del modelo (`GET /transforms/models/{id}/versions`); las versiones de dataset que produjo se listan en el dataset. `description`, `column_docs` y `tags` alimentan la referencia generada en `GET /workspaces/{id}/transforms/docs` (añade `?format=markdown` para un archivo). El DAG, con el último estado y la frescura de cada modelo, está en `GET /workspaces/{id}/transforms/dag`. Un modelo con `freshness_sla_hours` se marca como desactualizado cuando su última ejecución correcta es más antigua.
+
+## Ejecuciones
+
+```
+POST /api/v1/workspaces/{workspace_id}/transforms/runs
+{"models": ["ventas_diarias"], "upstream": true, "full_refresh": false, "variables": {"start": "2025-01-01"}}
+```
+
+`upstream` añade lo que leen los modelos elegidos, `downstream` lo que los lee, `tags` elige por etiqueta y `full_refresh` reconstruye los modelos incrementales. Un fallo omite solo los modelos que dependen de él (`transform_upstream_failed`); la ejecución termina `succeeded`, `partial` o `failed`. Un fallo reintentable (tiempo agotado, conexión) se prueba una vez más. Historial: `GET /workspaces/{id}/transforms/runs`, con el SQL compilado, las filas leídas y escritas, la versión del dataset y los resultados de las pruebas de cada modelo. Una ejecución fallida envía el webhook `transform.run_failed`.
+
+## Relleno por fechas
+
+```
+POST /api/v1/workspaces/{workspace_id}/transforms/backfills
+{"start": "2025-01-01", "end": "2025-01-31", "granularity": "day",
+ "selection": {"models": ["ventas_diarias"]}, "concurrency": 2, "max_retries": 1}
+```
+
+El rango (ambos extremos incluidos) se corta en particiones por hora, día, semana o mes natural. Cada partición es una ejecución con `start`, `end` (excluido) y `key` fijados; se ejecutan como máximo `concurrency` a la vez y una partición fallida se reintenta `max_retries` veces. Indica `pipeline_id` en lugar de `selection` para rellenar un pipeline DAG: cada partición es una ejecución del pipeline con los parámetros `partition_start`, `partition_end` y `partition_key`. El progreso sobrevive a un reinicio. El máximo de particiones de un relleno es `PYCARET_TRANSFORM_BACKFILL_MAX_PARTITIONS` (366), menor en la cuenta de evaluación.
+
+## Pasos de pipeline
+
+Los [pipelines DAG](/docs/concepts/pipelines/) tienen cinco pasos de datos.
+
+| Paso | Hace |
+| --- | --- |
+| `sql_model` | ejecuta modelos (misma selección que una ejecución) y falla el paso si uno falla (`on_fail: continue` para seguir) |
+| `sync_source` | actualiza una fuente de datos; con una [sincronización incremental](/docs/api/incremental-sync/) solo se leen las filas nuevas |
+| `export` | escribe un dataset en una tabla de una conexión |
+| `wait_for` | espera a que un dataset se actualice (`max_age_hours`, o `since_run_start`) sin retener un worker |
+| `for_each` | divide un rango de fechas en particiones; da a un paso posterior `foreach: "{{ steps.parts.output.items }}"` |
+
+## Límites
+
+En la cuenta de evaluación alojada todas las opciones están disponibles con estos topes, que se ven en Uso y límites: modelos por espacio de trabajo, ejecuciones de modelos al día y particiones por relleno. Más allá, la API responde `transform_model_limit_reached`, `transform_runs_per_day_reached` o `backfill_too_many_partitions`.

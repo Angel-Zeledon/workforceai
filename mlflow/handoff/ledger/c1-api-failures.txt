@@ -1,0 +1,158 @@
+ERROR services/api/tests/test_explain_api.py::test_explain_route_explains_rows_and_logs_nothing
+ERROR services/api/tests/test_mcp_flow_e2e.py::test_api_refusals_carry_the_api_code_and_fix
+ERROR services/api/tests/test_mcp_flow_e2e.py::test_csv_to_endpoint_to_prediction
+ERROR services/api/tests/test_mcp_flow_e2e.py::test_unknown_target_is_a_coded_error_with_a_fix
+ERROR services/api/tests/test_mcp_mount.py::test_keys_never_reach_the_logs - ...
+ERROR services/api/tests/test_mcp_mount.py::test_mounted_mcp_obeys_rest_auth
+ERROR services/api/tests/test_mcp_mount.py::test_oversized_body_is_refused - ...
+ERROR services/api/tests/test_mcp_mount.py::test_revoked_demo_and_inactive_owners_are_refused
+ERROR services/api/tests/test_mcp_mount.py::test_unauthenticated_requests_stop_at_the_gate
+ERROR services/api/tests/test_mcp_mount.py::test_unlisted_host_and_origin_are_rejected
+ERROR services/api/tests/test_mcp_mount.py::test_workspace_bound_key_over_mcp
+ERROR services/api/tests/test_rai_api.py::test_explain_holdout_rows_and_given_rows
+FAILED services/api/tests/test_autofe_api.py::test_search_runs_to_a_result_and_keep_returns_valid_steps
+FAILED services/api/tests/test_backup_restore.py::test_failed_database_load_rolls_back_rows_and_artifacts
+FAILED services/api/tests/test_backup_restore.py::test_restore_caps_the_database_member_before_reading_it
+FAILED services/api/tests/test_backup_restore.py::test_restore_caps_the_member_count_while_scanning
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[bad-json]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[missing]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[not-a-mapping]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[rows-not-a-list]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[unknown-column]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_a_bad_database_dump_before_wiping[unknown-table]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_an_archive_over_the_size_cap
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_garbage_upload
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[absolute]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[backslash]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[dotdot]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[drive]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[dup]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[hardlink]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[nested-dotdot]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[outside-layout]
+FAILED services/api/tests/test_backup_restore.py::test_restore_rejects_unsafe_members_before_wiping[symlink]
+FAILED services/api/tests/test_connections_new_kinds_api.py::test_connection_test_success_and_invalid_name
+FAILED services/api/tests/test_connections_new_kinds_api.py::test_register_data_source_accepts_every_driver_kind_and_rejects_the_rest
+FAILED services/api/tests/test_crm_push.py::test_preview_counts_and_writes_nothing
+FAILED services/api/tests/test_dltrain_e2e.py::test_agent_trains_from_code_registers_and_serves
+FAILED services/api/tests/test_dltrain_frameworks.py::test_lightgbm_booster
+FAILED services/api/tests/test_dltrain_frameworks.py::test_onnx_graph - Asser...
+FAILED services/api/tests/test_dltrain_frameworks.py::test_sklearn_joblib - A...
+FAILED services/api/tests/test_dltrain_frameworks.py::test_sklearn_pickle - A...
+FAILED services/api/tests/test_dltrain_frameworks.py::test_xgboost_booster - ...
+FAILED services/api/tests/test_dltrain.py::test_agent_capabilities_are_filtered
+FAILED services/api/tests/test_dltrain.py::test_bad_package_fails_the_job - A...
+FAILED services/api/tests/test_dltrain.py::test_cancel_reaches_the_agent - As...
+FAILED services/api/tests/test_dltrain.py::test_delete_is_refused_while_serving_or_in_production
+FAILED services/api/tests/test_dltrain.py::test_evaluation_caps - AssertionEr...
+FAILED services/api/tests/test_dltrain.py::test_failure_retries_the_gang_then_fails
+FAILED services/api/tests/test_dltrain.py::test_full_job_logs_package_and_registry
+FAILED services/api/tests/test_dltrain.py::test_multi_node_needs_an_advertised_address
+FAILED services/api/tests/test_dltrain.py::test_old_agents_never_get_training_jobs
+FAILED services/api/tests/test_dltrain.py::test_other_agent_cannot_touch_the_job
+FAILED services/api/tests/test_dltrain.py::test_purge_keeps_package_uploads
+FAILED services/api/tests/test_dltrain.py::test_serve_relay_and_stop - assert...
+FAILED services/api/tests/test_dltrain.py::test_serving_uses_the_package_environment
+FAILED services/api/tests/test_dltrain.py::test_submit_needs_a_capable_online_agent
+FAILED services/api/tests/test_dltrain.py::test_timeout_and_lost_node_sweep
+FAILED services/api/tests/test_dltrain.py::test_worker_never_takes_an_agent_job
+FAILED services/api/tests/test_drift_alerts_retraining.py::test_no_margin_reads_as_the_default_and_an_explicit_zero_is_kept
+FAILED services/api/tests/test_egress.py::test_mssql_connect_is_pinned_and_keeps_certificate_name
+FAILED services/api/tests/test_email_reset.py::test_preference_defaults_and_update
+FAILED services/api/tests/test_error_codes.py::test_codes_are_stable_snake_case
+FAILED services/api/tests/test_error_codes.py::test_every_code_has_a_string[en]
+FAILED services/api/tests/test_error_codes.py::test_every_code_has_a_string[es]
+FAILED services/api/tests/test_error_codes.py::test_no_orphan_strings - Asser...
+FAILED services/api/tests/test_error_codes.py::test_placeholders_match_the_raise_site_params
+FAILED services/api/tests/test_error_codes.py::test_scan_finds_the_codes - As...
+FAILED services/api/tests/test_finetune.py::test_job_validation - AssertionEr...
+FAILED services/api/tests/test_genai_traces.py::test_receiver_auth_workspace_and_size_rules
+FAILED services/api/tests/test_hpo_agent.py::test_agent_study_needs_a_model_and_a_usable_agent
+FAILED services/api/tests/test_hpo_api.py::test_active_and_stored_study_caps
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch0-hpo_space_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch1-hpo_space_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch2-hpo_sampler_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch3-hpo_pruner_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch4-hpo_spec_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch5-hpo_spec_invalid]
+FAILED services/api/tests/test_hpo_api.py::test_bad_specs_are_coded_422[patch6-hpo_grid_too_large]
+FAILED services/api/tests/test_hpo_api.py::test_cancel_resume_and_delete_rules
+FAILED services/api/tests/test_hpo_api.py::test_external_study_needs_a_space_and_known_launcher
+FAILED services/api/tests/test_hpo_api.py::test_model_study_can_be_cancelled_while_running
+FAILED services/api/tests/test_hpo_api.py::test_model_study_checks_metrics_and_task
+FAILED services/api/tests/test_hpo_api.py::test_parallelism_cap - TypeError: ...
+FAILED services/api/tests/test_hpo_api.py::test_parallelism_is_enforced_for_external_workers
+FAILED services/api/tests/test_hpo_api.py::test_pruner_with_two_goals_is_refused
+FAILED services/api/tests/test_hpo_api.py::test_tell_validation_and_closed_trials
+FAILED services/api/tests/test_hpo_api.py::test_train_best_needs_a_model_study_with_a_result
+FAILED services/api/tests/test_hpo_api.py::test_train_best_queues_the_hpo_fit_action
+FAILED services/api/tests/test_hpo_api.py::test_trials_per_study_cap - TypeEr...
+FAILED services/api/tests/test_hpo_api.py::test_two_goals_give_a_pareto_front
+FAILED services/api/tests/test_hpo_inline.py::test_hpo_method_rejects_bad_settings[tuning0-hpo_sampler_invalid]
+FAILED services/api/tests/test_hpo_inline.py::test_hpo_method_rejects_bad_settings[tuning1-hpo_pruner_invalid]
+FAILED services/api/tests/test_hpo_inline.py::test_hpo_method_rejects_bad_settings[tuning2-hpo_space_invalid]
+FAILED services/api/tests/test_hpo_inline.py::test_hpo_method_rejects_bad_settings[tuning3-tuning_n_trials_range]
+FAILED services/api/tests/test_images_hardening.py::test_a_runaway_child_is_killed_at_the_deadline
+FAILED services/api/tests/test_integrations_s3_moto.py::test_missing_bucket_is_a_coded_failure
+FAILED services/api/tests/test_integrations_units.py::test_databricks_sql_guard_accepts_select_rejects_write
+FAILED services/api/tests/test_klaviyo_holded.py::test_governed_push_to_klaviyo_opt_out_unsubscribed_control_and_clearing
+FAILED services/api/tests/test_labeling.py::test_annotator_gets_403_on_every_route_outside_the_allow_list
+FAILED services/api/tests/test_llm_eval.py::test_demo_blocks_every_write_route
+FAILED services/api/tests/test_mcp_mount.py::test_bad_keys_are_rate_limited_per_ip[RATE_LIMIT_MCP_FAILURES]
+FAILED services/api/tests/test_mcp_mount.py::test_bad_keys_are_rate_limited_per_ip[RATE_LIMIT_MCP_IP]
+FAILED services/api/tests/test_mcp_mount.py::test_public_base_url_host_is_allowed_without_more_settings
+FAILED services/api/tests/test_mcp_mount.py::test_real_mcp_client_session - K...
+FAILED services/api/tests/test_mcp_mount.py::test_requests_are_rate_limited_per_key
+FAILED services/api/tests/test_metrics.py::test_drivers_use_the_approved_definition
+FAILED services/api/tests/test_monitor2_engine.py::test_join_by_request_id_and_row_index
+FAILED services/api/tests/test_monitor2_engine.py::test_label_delay_keeps_windows_provisional
+FAILED services/api/tests/test_monitor2_engine.py::test_windows_drift_quality_performance_and_metric_points
+FAILED services/api/tests/test_notebook_management_api.py::test_a_queued_run_can_be_cancelled
+FAILED services/api/tests/test_notebook_management_api.py::test_evaluation_caps_monthly_runs
+FAILED services/api/tests/test_notebook_management_api.py::test_every_save_records_a_deduplicated_version
+FAILED services/api/tests/test_notebook_management_api.py::test_git_push_needs_a_repository
+FAILED services/api/tests/test_notebook_management_api.py::test_parameters_pipeline_step_and_script
+FAILED services/api/tests/test_notebook_management_api.py::test_run_a_notebook_on_an_agent_end_to_end
+FAILED services/api/tests/test_notebook_management_api.py::test_run_without_agent_or_with_bad_parameters_is_refused
+FAILED services/api/tests/test_notebook_management_api.py::test_versions_follow_project_roles
+FAILED services/api/tests/test_notebook_servers_api.py::test_open_enter_and_proxy_flow
+FAILED services/api/tests/test_notebook_servers_api.py::test_the_enter_ticket_is_single_server_and_short_lived
+FAILED services/api/tests/test_onboard_start.py::test_use_template_with_client_without_agency_mode_uses_the_shared_refusal
+FAILED services/api/tests/test_ownership.py::test_owner_cannot_be_removed_or_demoted_by_members_api
+FAILED services/api/tests/test_ownership.py::test_owner_deleting_account_must_transfer_first
+FAILED services/api/tests/test_rai_api.py::test_overview - KeyError: 'attribu...
+FAILED services/api/tests/test_reasoncodes.py::test_a_failure_is_reported_in_the_response_not_hidden
+FAILED services/api/tests/test_reasoncodes.py::test_a_not_allowed_input_is_never_given_as_a_reason
+FAILED services/api/tests/test_reasoncodes.py::test_batch_and_scheduled_tables_get_reason_columns
+FAILED services/api/tests/test_reasoncodes.py::test_check_is_stored_with_the_table_and_read_back
+FAILED services/api/tests/test_reasoncodes.py::test_get_suggests_a_draft_until_something_is_saved
+FAILED services/api/tests/test_reasoncodes.py::test_notice_from_codes_or_from_a_row_and_nothing_of_the_person_is_kept
+FAILED services/api/tests/test_reasoncodes.py::test_online_predictions_carry_reasons_only_for_denials
+FAILED services/api/tests/test_reasoncodes.py::test_preview_shows_reasons_inputs_and_why_one_was_left_out
+FAILED services/api/tests/test_reasoncodes.py::test_saving_needs_a_writer_a_valid_table_and_the_decision_rule
+FAILED services/api/tests/test_repro_costs_api.py::test_budget_blocks_new_runs_with_402
+FAILED services/api/tests/test_run_downloads.py::test_all_models_with_readme_and_metrics
+FAILED services/api/tests/test_run_downloads.py::test_only_the_picked_models_and_spanish_readme
+FAILED services/api/tests/test_scale_core.py::test_asof_nearest_takes_the_closer_side
+FAILED services/api/tests/test_scale_core.py::test_asof_tolerance_turns_a_far_match_into_no_match
+FAILED services/api/tests/test_scale_core.py::test_pushdown_builds_quoted_sql_and_rejects_unknown_columns
+FAILED services/api/tests/test_security_auth_sessions.py::test_token_without_version_claim_matches_version_zero
+FAILED services/api/tests/test_session22.py::test_prediction_log_written_on_error
+FAILED services/api/tests/test_signup.py::test_config_reflects_enabled - Asse...
+FAILED services/api/tests/test_sql_guard.py::test_ipv6_hosts_are_accepted_bare[::ffff:10.0.0.1-::ffff:a00:1]
+FAILED services/api/tests/test_tracking_compat_runs.py::test_fixture_session_of_runs
+FAILED services/api/tests/test_tracking_compat_runs.py::test_nested_runs_and_notes_through_special_tags
+FAILED services/api/tests/test_tracking_import.py::test_evaluation_cap_of_five_imports_a_day
+FAILED services/api/tests/test_tracking_parity.py::test_a_parent_in_another_workspace_is_not_found
+FAILED services/api/tests/test_tracking_parity.py::test_dataset_inputs_are_recorded_once
+FAILED services/api/tests/test_tracking_parity.py::test_evaluation_caps_on_runs_and_usage
+FAILED services/api/tests/test_tracking_parity.py::test_nesting_depth_is_capped
+FAILED services/api/tests/test_tracking_parity.py::test_notes_are_capped - py...
+FAILED services/api/tests/test_tracking_parity.py::test_runs_nest_under_a_parent_and_show_their_children
+FAILED services/api/tests/test_tracking_parity.py::test_usage_page_lists_tracking_items
+FAILED services/api/tests/test_tracking_reports.py::test_export_skips_runs_the_caller_cannot_read
+FAILED services/api/tests/test_tracking.py::test_nginx_routes_tracking_and_the_protocol_prefix_to_the_api
+FAILED services/api/tests/test_tracking.py::test_onnx_model_is_registered_deployed_and_predicts[False]
+FAILED services/api/tests/test_tracking.py::test_onnx_model_is_registered_deployed_and_predicts[True]
+FAILED services/api/tests/test_workspace_bound_keys.py::test_bound_key_reaches_nothing_of_another_workspace
+FAILED services/api/tests/test_xai_shapley.py::test_background_shrinks_to_fit_the_budget

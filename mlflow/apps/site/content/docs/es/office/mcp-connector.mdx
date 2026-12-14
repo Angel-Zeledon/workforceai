@@ -1,0 +1,120 @@
+---
+sourceHash: "b05f5b91fff7"
+title: "Instalar el conector para un servidor MCP de tu red interna"
+description: "Guía para el equipo de TI: instala el conector en tu red para que los agentes usen un servidor MCP interno sin abrir puertos de entrada."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Si el servidor MCP de tu empresa vive en la red interna y no debe publicarse en internet, el conector hace de puente: es un programa pequeño que tu equipo de TI ejecuta dentro de la red y que abre una conexión de salida hacia la plataforma. Los agentes envían sus peticiones por esa conexión y el conector las reenvía solo a las direcciones que tú le permitas. No se abre ningún puerto de entrada.
+
+## Cómo funciona
+
+- El conector abre una conexión de salida por https (puerto 443) hacia la plataforma y la mantiene abierta. Tu cortafuegos solo debe dejar salir ese tráfico.
+- Las direcciones MCP internas a las que puede llegar se guardan en el propio conector (en su archivo `connector.json`), no en la plataforma. Una dirección que no esté en esa lista se rechaza en tu red, aunque alguien la pida desde la plataforma.
+- Cada conector pertenece a una sola empresa y solo atiende las conexiones MCP de esa empresa.
+- Las aprobaciones, las herramientas permitidas a cada agente y la marca de «Solo lectura» funcionan igual que con un servidor accesible desde internet.
+
+<Note>
+
+El conector solo reenvía peticiones MCP. No abre otras rutas hacia tu red y no sigue redirecciones.
+
+</Note>
+
+## Antes de empezar
+
+- Una persona administradora de la empresa en la plataforma.
+- Un equipo o servidor dentro de la red que alcance el servidor MCP interno y pueda salir a internet por el puerto 443. Sirve Linux, Windows o macOS.
+- Si tu red sale a internet por un proxy, define `HTTPS_PROXY` en el entorno del servicio. La conexión con tu servidor MCP interno nunca pasa por el proxy.
+
+## Crear el conector y obtener el código
+
+1. En la plataforma abre Administración, Conexiones y la sección «Conectores de tu red».
+2. Pulsa para crear un conector y ponle un nombre que lo identifique, por ejemplo «Oficina central».
+3. La plataforma muestra una sola vez un código de alta y los comandos de instalación para Windows y Linux. Cópialos: el código no se vuelve a mostrar y caduca a las 24 horas.
+4. Si lo pierdes o caduca, genera un código nuevo desde la misma lista. El conector queda pendiente hasta que se vuelva a dar de alta.
+
+<Warning>
+
+El código de alta equivale a una contraseña de un solo uso. No lo compartas por correo ni lo guardes en un lugar abierto.
+
+</Warning>
+
+## Instalar y dar de alta
+
+Descarga el programa para tu sistema (hay versiones para Linux, Windows y macOS, con su archivo `SHA256SUMS` para comprobarlas). Luego, en el equipo de tu red, ejecuta estos comandos con el código que copiaste:
+
+```bash title="Linux o macOS"
+./connector enrol --server "https://TU-PLATAFORMA/api/v1" --token "wfc_enrol_..."
+./connector allow add "http://erp.interno:8080/mcp"
+./connector check
+./connector run
+```
+
+```text title="Windows (PowerShell)"
+.\connector.exe enrol --server "https://TU-PLATAFORMA/api/v1" --token "wfc_enrol_..."
+.\connector.exe allow add "http://erp.interno:8080/mcp"
+.\connector.exe check
+.\connector.exe run
+```
+
+<Note>
+
+`enrol` cambia el código de un solo uso por una credencial de larga duración, que se guarda en `connector.json` (solo legible por su dueño). `allow add` añade una dirección permitida; repítelo por cada servidor MCP interno. `connector allow list` muestra la lista y `connector allow remove` quita una.
+
+</Note>
+
+## Dejarlo funcionando como servicio
+
+- Linux: `./connector systemd` escribe un archivo de servicio para systemd. Cópialo a `/etc/systemd/system/` y activa el servicio con `systemctl enable --now`.
+- Windows: registra `connector.exe run` como servicio (por ejemplo con NSSM) o como tarea programada que arranque con el equipo.
+- El conector se reconecta solo si se corta la red o si la plataforma se reinicia.
+
+<Tip>
+
+Ejecuta `connector check` después de cada cambio: comprueba desde este equipo que cada dirección permitida responde.
+
+</Tip>
+
+## Conectar el servidor MCP a un agente
+
+1. En Conexiones, añade un servidor MCP y elige la opción de conectarlo a través de un conector de tu red.
+2. Selecciona el conector y escribe la dirección interna, por ejemplo `http://erp.interno:8080/mcp`. Puede ser `http` o `https`, y debe coincidir con una dirección permitida en el conector.
+3. Descubre las herramientas, marca las de solo lectura y da acceso a los agentes igual que con cualquier servidor MCP.
+
+<Note>
+
+Si el conector está desconectado o la dirección no está permitida, la plataforma lo dice con un mensaje claro y la acción no se ejecuta.
+
+</Note>
+
+## Estado, rotación y baja
+
+- La lista muestra para cada conector si está en línea, desconectado o pendiente de alta, cuándo se vio por última vez y qué versión usa.
+- Rotar la credencial la cambia mientras el conector está en línea, sin reinstalar nada.
+- Revocar corta el acceso de inmediato. El conector deja de poder conectarse, y las conexiones MCP que lo usan dejan de funcionar hasta que las muevas a otro conector.
+- La plataforma guarda un registro de cuándo se crea, se da de alta, se conecta, se rota o se revoca un conector, y del nombre de la herramienta de cada llamada. Nunca guarda el contenido de las llamadas.
+
+## Límites
+
+| Límite | Valor |
+| --- | --- |
+| Conectores por empresa | 20 |
+| Validez del código de alta | 24 horas |
+| Tamaño de cada petición | 256 KiB |
+| Tamaño de cada respuesta | 1 MiB |
+| Peticiones a la vez por conector | 16 |
+| Peticiones por minuto y conector | 300 |
+| Tiempo máximo de cada petición | 30 segundos |
+
+## Qué no está incluido
+
+- Un conector no sirve para otro tipo de tráfico: solo reenvía peticiones MCP.
+- Cada instalación del programa corresponde a un conector creado en la plataforma. Para otro equipo, crea otro conector.
+- El inicio de sesión con OAuth de un servidor MCP se configura aparte, en la conexión.
+
+## Páginas relacionadas
+
+- [Servidor MCP](/docs/office/mcp-server/)
+- [Modelo de seguridad](/docs/office/security-model/)

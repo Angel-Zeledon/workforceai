@@ -1,0 +1,8 @@
+# Design: reproducibility + cost management (wave 13, branch feat/studio-v2-repro)
+
+Found: Run.snapshot (immutable config), Dataset.content_hash (DB/HTTP sources only), exports/bundle.py (env at export), Trial.duration_ms, billing/account_limits (wall-time minutes only), LlmUsage (LLM cost), ComputeAgent.info, Notebook/NotebookSession, Deployment.inference_count/last_inference_at.
+Extended, not duplicated: hooks in runs/dispatch.py (run record + budget block), runs/orchestrator.py (trial record at start, usage at finish), agents/service.py + agent hello (agent env).
+
+Part A: tables repro_environments (content-addressed pip freeze), repro_records (run scope + trial scope, write-once, ORM guard refuses updates), run_reproductions. Data hash computed at dispatch from the upload (thin `resolve_dataset_version` to swap for dataval). Determinism rules in repro/determinism.py. Reproduce = dispatch_run with the snapshot (setup_overrides + recipe_source), refuses if data hash changed (unless allow_data_change); comparison computed lazily when read after the repeat ends.
+Part B: cost_prices (customer unit prices per target, micro-units), cost_usage (priced at write time, trial=final, deployment/notebook=per UTC day), cost_budgets + cost_budget_alerts (warn/exceeded once per month, webhook events cost.budget.warn/exceeded, optional 402 block of new runs), idle report, CSV, LLM gateway read from llm_usage.
+Integration notes: dataval -> resolve_dataset_version; dltrain environments/custom jobs -> call record_trial_start/record_trial_usage; tracksrv -> code runs call POST /runs/{id}/repro; serving autoscaling -> deployment size via price default cores.

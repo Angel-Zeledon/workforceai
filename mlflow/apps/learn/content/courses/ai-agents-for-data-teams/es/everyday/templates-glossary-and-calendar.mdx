@@ -1,0 +1,60 @@
+---
+sourceHash: "e09d546f0071"
+title: "Entrega con las plantillas, el glosario y el calendario de tu equipo"
+description: "Sube la plantilla de Excel o Word de tu departamento, mantén un glosario con tus propios términos y lee el calendario del departamento con sus festivos y ciclos con fecha."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "Deberías poder señalar una plantilla de departamento confirmada que los agentes rellenan, un término del glosario con sus palabras prohibidas y la próxima tarea con fecha del calendario del departamento."
+---
+
+En este paso enseñarás a los agentes del departamento tu formato, tu vocabulario y tus fechas. Importa porque una cifra correcta en el libro equivocado, con el nombre equivocado para un concepto y en el día equivocado, igualmente hay que rehacerla a mano.
+
+## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/templates-glossary-and-calendar-es.webp" alt="Carpetas de un departamento y la sección de plantillas del departamento y glosario." />
+
+Cada departamento guarda tres cosas propias, y bajan por el árbol de departamentos para que un subdepartamento herede lo que definió el departamento superior:
+
+- **Plantillas del departamento.** Subes el archivo de Excel (`.xlsx`) o Word (`.docx`) que tu equipo ya usa y marcas para qué pedidos sirve. Los agentes entregan en ese mismo archivo, con tus fórmulas, estilos y encabezados. La plataforma lee los encabezados de cada hoja, propone qué columna guarda qué dato, y la plantilla no se usa hasta que una persona confirma las columnas. No se aceptan archivos con macros y el tamaño máximo es de 20 MB. En algunas pantallas y en la documentación del producto esto se llama **Mi plantilla**.
+- **Glosario.** Las palabras del departamento: qué significa cada término, con qué otros nombres se pide y qué palabras no deben usar los agentes. Se aplica en las respuestas y entregables, y los glosarios de arranque por departamento y país ahorran tiempo.
+- **Calendario del departamento.** Las fechas de los ciclos del departamento (por ejemplo el cierre del mes o la nómina), contadas en días hábiles con los festivos de su país y los días libres propios de la empresa. Cada tarea con fecha se puede activar con un clic para que un agente la ejecute en el momento justo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el departamento y su pestaña **Carpetas**. En **Plantillas del departamento**, escribe un **Nombre de la plantilla** (por ejemplo Conciliación bancaria), escribe **Para qué pedidos sirve**, separados por coma, y pulsa **Subir archivo**.
+2. El estado muestra **por confirmar**. Revisa la tabla: para cada hoja, la **Columna** y el **Dato que se escribe**, y marca **Obligatorio** donde un valor no puede quedar vacío. Corrige los nombres que no se entendieron y pulsa **Confirmar columnas**. El estado pasa a **en uso**.
+3. Pulsa **Probar con datos vacíos**. El informe dice **La plantilla se llena sin errores.** o lista lo que falta, por ejemplo un dato obligatorio, una celda combinada o protegida, o una fórmula que se conservó. Corrige el archivo o la correspondencia y usa **Subir nueva versión** cuando cambie el archivo; las versiones anteriores quedan en **Versiones** y se pueden descargar.
+4. Para dejar de usar una plantilla pulsa **Retirar**; **Volver a usar** la devuelve. **Descargar** te da el archivo.
+5. Debajo de las plantillas, abre **Glosario del departamento**. Pulsa **Agregar término**, escribe el **Término**, **Qué significa en tu departamento**, los **Otros nombres con que se pide** y las **Palabras que no deben usarse**, y luego **Guardar**. Puedes usar **Importar de Excel**, o abrir **Glosarios de arranque por departamento y país** y **Cargar** uno; cualquier término se puede editar o borrar. Un término marcado **de un nivel superior** viene de un departamento superior.
+6. Abre la pestaña **Calendario**. Si dice **Falta elegir el país**, pulsa **País y días propios**, elige el **País**, opcionalmente la **Región** y la **Zona horaria**, y el **Tipo de departamento** si su nombre no basta. En **Días propios de la empresa** añade festivos locales o cierres con **Añadir día**.
+7. Lee **Próximos festivos** y el ciclo con fechas. Cada elemento muestra su **Fecha legal**, su **Fuente** y, si tiene una tarea de agente, cuándo se ejecutará. Pulsa **Activar con un clic** para programarla. Los elementos marcados **Confirma con tu asesor** necesitan una revisión humana antes de depender de la fecha.
+
+</Steps>
+
+<Note>
+Usa una copia de un archivo real con datos inventados para la primera plantilla. La prueba con datos vacíos es un ensayo: revisa el archivo, no contabiliza nada en ningún sitio.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Trata la plantilla como un contrato de esquema: los nombres de hoja, la fila de encabezados y las columnas obligatorias son la interfaz. Conserva una versión cuando el esquema cambie, y revisa el país y la zona horaria del calendario porque las tareas programadas los usan.
+- **Científicos de datos.** El glosario es la forma más barata de que los agentes usen los nombres de métricas de tu equipo, y la lista de palabras que no deben usarse evita que un nombre obsoleto llegue a un informe. No es un almacén de variables: cambia la redacción, no los datos.
+- **Analistas de datos.** Este es el paso que más te importa. Tu libro recurrente, con sus fórmulas y su diseño, pasa a ser lo que devuelve el agente, así que el paquete semanal necesita menos reformateo. Añade los alias que la gente realmente escribe en un pedido.
+
+## Errores comunes
+
+- Subir una plantilla con macros. Se rechaza; guárdala como `.xlsx` o `.docx`.
+- Olvidar confirmar las columnas. Una plantilla por confirmar no la usan los agentes.
+- Poner fórmulas en celdas que el agente debe rellenar. El informe indica cuándo se conservó una fórmula en lugar del valor, así que revísalo antes de depender de él.
+- Dejar el calendario sin país. Solo cuentan los fines de semana y no se programa nada.
+
+## Si vienes de…
+
+- **Plantillas de Excel (.xltx) y libros compartidos.** Una plantilla de Excel es una copia de partida que la gente rellena a mano. Aquí el libro es el formato de salida de un agente, con una confirmación de qué columna recibe qué dato.
+- **Conjuntos de datos de Power BI y definiciones certificadas.** Un conjunto de datos fija la definición de una medida para los informes. El glosario fija las palabras que usan los agentes al escribir, incluidas las que no deben usar.
+- **Elementos rápidos de Word y combinar correspondencia.** Combinar rellena una carta desde una lista. Aquí el agente redacta el contenido y el archivo de Word conserva tus títulos y estilos.
+- **Calendarios de Outlook o Google.** Guardan eventos que crea la gente. Este calendario deriva ciclos con fecha del país, los festivos y tus días propios, y puede asociar una tarea de agente a cada fecha.

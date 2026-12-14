@@ -1,0 +1,51 @@
+---
+sourceHash: "270caf216fad"
+title: "Iniciar una ejecución de entrenamiento"
+description: "Entrena todos los algoritmos del pipeline de bajas y sigue la ejecución mientras trabaja."
+kind: app
+minutes: 6
+app:
+  section: pipelines
+  demo: true
+theory: ["evaluation/cross-validation", "craft/baselines"]
+docs: ["guides/pipelines/pipeline-studio", "guides/runs/read-a-run"]
+checkpoint: "Deberías ver una ejecución con el estado completada y una pestaña Ranking que lista los tres algoritmos más una fila Línea base."
+---
+
+En este paso revisarás tu pipeline de bajas, lanzarás su primera ejecución de entrenamiento y la seguirás hasta que termine. Importa porque la ejecución es el momento en que el pipeline se convierte en números comparables, y porque revisar antes te evita esperar una ejecución que iba a fallar.
+
+## La idea
+
+Tu pipeline es una receta: un conjunto de datos, pasos de preprocesamiento y tres algoritmos candidatos. Una **ejecución** es el momento en que mymlflow cocina la receta. Ajusta cada algoritmo, lo puntúa con validación cruzada (el promedio de varias particiones de entrenamiento y prueba) y los ordena. Un algoritmo sobre una sola partición demuestra poco, porque una partición afortunada puede favorecer a un modelo débil. La ejecución añade además una fila **Línea base**, un modelo ficticio que siempre predice la clase más frecuente. Un modelo real tiene que superarla con claridad.
+
+En pantalla, la receta vive en **Pipelines**, el botón de entrenar en **Revisar y ejecutar**, y el trabajo terminado en **Ejecuciones**.
+
+<Screenshot src="/courses/foundations/start-a-run-es.webp" alt="Paso Entrenar con estimación de tiempo y costo antes de empezar" />
+
+## Paso a paso
+
+<Steps>
+
+1. Selecciona **Pipelines** en la barra lateral del proyecto y abre el pipeline de bajas de la demo.
+2. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**. mymlflow comprueba el pipeline contra el conjunto de datos real y responde "Todo bien" o lista los pasos que necesitan un arreglo, cada uno con un enlace **Abrir el paso N**. Revisar no entrena nada, así que hazlo siempre.
+3. Abre **Modelos** y comprueba que están los tres algoritmos. Mira la tarjeta **Validación cruzada**: **Folds de CV** y **Estrategia de folds**.
+4. De vuelta en **Revisar y ejecutar**, selecciona **Entrenar 3 modelos**. Si tus cambios no están guardados, se guardan antes como una nueva versión. Aparece una pantalla de **Entrenando** con **Algoritmo 1 de 3** y una estimación del tiempo que falta.
+5. Espera, o selecciona **Ejecutar en segundo plano** y abre **Ejecuciones** en la barra lateral. La nueva ejecución muestra el estado `en cola`, luego `en ejecución` y por último `completada`.
+6. Abre la ejecución. Mientras entrena, la pestaña **Registro** muestra la etapa (por ejemplo **Comparando modelos**) y un gráfico en vivo de la métrica de cada candidato. Cuando termina, la ejecución se abre en la pestaña **Ranking**.
+
+</Steps>
+
+<Note>
+La demo permite 10 ejecuciones de entrenamiento y una a la vez. El entrenamiento sigue en el servidor aunque cierres la pestaña; encuentras la ejecución después en la página **Ejecuciones**.
+</Note>
+
+## Errores comunes
+
+- Entrenar sin revisar. **Revisar sin ejecutar** te dice qué paso falla y por qué, antes de gastar cómputo.
+- Lanzar una segunda ejecución mientras la primera sigue en marcha en la demo. Espera a `completada`.
+- Dar por terminado el trabajo cuando ves `fallida`. La página de la ejecución explica qué pasó; corrige el paso que señala y selecciona **Entrenar de nuevo**.
+- Olvidar que los cambios sin guardar se guardan como una versión nueva al entrenar. La ejecución siempre registra la versión exacta que usó.
+
+## Como científico de datos
+
+Compara siempre con una línea base antes de creerte una puntuación, y usa validación cruzada para que una sola partición afortunada no te engañe. La ejecución guarda una **Instantánea de la solicitud** con cada parámetro en su pestaña **Registro**, así que puedes reproducir o explicar cualquier puntuación más tarde; considérala parte del resultado, no un detalle.

@@ -1,0 +1,47 @@
+---
+title: "Scheduled reports and alerts"
+description: "Mail a governed metric or a saved question on a timetable, or get a message only when a number crosses a line, by email with a CSV or through a signed webhook."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/monitoring"
+---
+
+A scheduled report sends the same number to the same people on time, without anybody opening a dashboard. An alert is the same thing, but it only speaks when a condition holds.
+
+You find it under **Settings > Automation > Scheduled reports and alerts**. The workspace **Reports** item in the main menu is something else: versioned documents about tracked runs.
+
+## What a report can show
+
+- **A governed metric.** Only metrics that were approved in **Metric definitions** can be reported, so the number in the mail is the same one everybody else sees. You can group it by one column.
+- **A saved question.** A question you asked in **Ask your data** is stored as a plan and rerun with every report. It never runs free-form SQL.
+
+Both read the data source again at every run, so a database or a web address brings the latest rows.
+
+## Report or alert
+
+- **Report**: always sent, at every run of the timetable.
+- **Alert**: the source must give one number (a metric without grouping, or a question that ends in one value). It sends only when the number meets a condition: greater than, at least, less than, at most, or rises or falls by more than a percentage compared with the previous run.
+
+An alert fires once per breach. It does not fire again while the condition stays true. After the value is back to normal, it must also wait for the **quiet period** (in minutes) counted from its last message.
+
+## When and to whom
+
+Choose daily, weekly, monthly or every N minutes, and a time zone. The shortest interval depends on your limits (see below).
+
+- **Email**: one message per recipient, in the language you choose (English or Spanish), with the table in the message and a CSV attached. Recipients must be workspace members with a verified email.
+- **Webhook**: a signed event sent to the workspace's webhook subscriptions (**Settings > Integrations**). The events are `report.delivered`, `report.alert` and `report.failed`. The signature header is `X-PyCaret-Signature`, an HMAC-SHA256 of the body, as for every other webhook.
+
+## Preview, send now, history
+
+**Preview** calculates the report without sending anything and tells you whether an alert would fire right now. **Send now** runs it immediately, even if paused. Every run, scheduled or manual, is kept in the **Run history** with its status, rows, value, who received it and the error if it failed.
+
+A report that fails repeatedly is shown as failing. If its data source is deleted or its creator can no longer run it in the workspace, it is paused and the history says why.
+
+## Limits
+
+Every workspace has caps on the number of reports, recipients per report, the shortest interval between two runs and the runs per day. The page shows how many you use. Evaluation accounts have every feature with smaller caps. Self-hosted installs can change the safety nets with the `PYCARET_REPORT_*` environment variables.
+
+## For developers
+
+The routes live under the `analyst-reports` tag of the API reference: list, create, preview, update, pause, resume, delete, send now and runs. Viewers can read; members can create and change reports; reports are scoped to one workspace. A report source is a small interface, so dashboards and other saved queries can be added as sources later.

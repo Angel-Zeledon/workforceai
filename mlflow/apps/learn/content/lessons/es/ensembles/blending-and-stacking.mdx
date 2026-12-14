@@ -1,0 +1,123 @@
+---
+sourceHash: "4ad15b564e8b"
+title: "Blending y stacking"
+description: "Combina modelos distintos por votación o promedio, o entrena un metamodelo con sus predicciones out-of-fold."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 14
+objectives:
+  - "Combinar modelos con votación suave, dura o por promedio"
+  - "Apilar modelos con un metamodelo entrenado con predicciones out-of-fold"
+  - "Evitar la fuga de información en el apilamiento"
+prerequisites:
+  - "ensembles/why-ensembles-work"
+  - "evaluation/cross-validation"
+docs:
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Combina o apila desde el ranking"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución terminada de clasificación."
+    - "En el ranking, selecciona tres modelos de familias de algoritmos distintas."
+    - "Haz clic en Combinar, deja el método Automático y haz clic en Iniciar combinación."
+    - "Selecciona otra vez los mismos modelos, haz clic en Apilar, deja el Metamodelo predeterminado, haz clic en Iniciar apilamiento y compara los tres puntajes."
+quiz:
+  - q: "Tres clasificadores dan la probabilidad de la clase 1: 0.55, 0.55 y 0.05. ¿Qué predicen la votación dura y la votación suave, con un umbral de 0.5?"
+    options:
+      - "Ambas predicen la clase 1"
+      - "La votación dura predice la clase 1 (dos votos); la suave predice la clase 0 (promedio 0.38)"
+      - "La votación dura predice la clase 0; la suave predice la clase 1"
+      - "Ambas predicen la clase 0"
+    answer: 1
+    explain: "Dos de tres modelos están por encima de 0.5, así que el voto mayoritario es la clase 1. La probabilidad media es (0.55 + 0.55 + 0.05) / 3 = 0.383, por debajo de 0.5, así que la votación suave dice clase 0."
+  - q: "¿Por qué un metamodelo de apilamiento debe entrenarse con predicciones out-of-fold?"
+    options:
+      - "Porque las predicciones out-of-fold se calculan más rápido"
+      - "Porque el metamodelo no puede usar validación cruzada"
+      - "Porque los modelos base se eliminan después del entrenamiento"
+      - "Porque las predicciones sobre filas con las que un modelo base se entrenó son demasiado buenas, así que el metamodelo aprendería a confiar en exceso en ese modelo"
+    answer: 3
+    explain: "La predicción de un modelo base sobre sus propias filas de entrenamiento es optimista. El metamodelo confiaría más en el modelo más sobreajustado. Las predicciones out-of-fold provienen de modelos que no vieron esas filas."
+  - q: "Apilas cinco modelos y el metamodelo es un bosque aleatorio profundo sobre un ranking pequeño. ¿Cuál es el riesgo principal?"
+    options:
+      - "El ensamble no se puede guardar"
+      - "Los bosques aleatorios no pueden recibir probabilidades"
+      - "El metamodelo sobreajusta las pocas columnas de predicciones base, así que un metamodelo lineal simple suele ser más seguro"
+      - "No hay ningún riesgo"
+    answer: 2
+    explain: "El metamodelo tiene pocas entradas y una cantidad limitada de filas para aprender. Un modelo flexible puede memorizarlas. Los modelos lineales suelen ser los mejores como metamodelo."
+---
+
+## Intuición
+
+Un solo modelo tiene puntos ciegos. Un modelo lineal no capta curvas, un árbol no capta tendencias suaves, y un modelo de vecinos más cercanos sufre cuando hay muchas columnas irrelevantes. Los modelos de familias distintas suelen cometer errores distintos, y eso es exactamente lo que necesita un ensamble.
+
+Hay dos formas comunes de combinarlos:
+
+- **Blending** (combinar por votación): deja que los modelos voten, o promedia sus números. Es simple y no hay nada nuevo que entrenar.
+- **Stacking** (apilar): entrena un segundo modelo, el **metamodelo**, cuyas entradas son las predicciones de los modelos de primer nivel. Aprende cuánto confiar en cada uno, y en qué situaciones.
+
+Una analogía de comité: el blending es una votación a mano alzada en la que cada experto cuenta igual. El stacking es una presidenta que ha observado a los expertos durante muchas decisiones pasadas y sabe que el cardiólogo es confiable para preguntas del corazón y poco confiable para el resto.
+
+## Visualízalo
+
+<Figure caption="A la izquierda: un blend combina directamente las salidas de los modelos base. A la derecha: un stack alimenta las predicciones out-of-fold de los mismos modelos base a un metamodelo, que produce la predicción final.">
+<StackingFlow blendTitle="Combinar" stackTitle="Apilar" baseLabel="Modelo" voteLabel="Voto" oofLabel="Predicciones out-of-fold" metaLabel="Metamodelo" outLabel="Predicción" />
+</Figure>
+
+La caja punteada de la derecha es lo importante. El metamodelo nunca ve predicciones que un modelo base hizo sobre filas con las que fue entrenado.
+
+## La matemática
+
+**Blending, clasificación.** Para los modelos <M tex="m = 1, \dots, M" /> con probabilidades predichas <M tex="p_m(x)" /> de la clase positiva:
+
+- La **votación suave** promedia las probabilidades: <M tex="\bar{p}(x) = \frac{1}{M}\sum_m p_m(x)" />, y predice la clase positiva si <M tex="\bar{p} > 0.5" />.
+- La **votación dura** cuenta votos: cada modelo predice la clase con probabilidad mayor que 0.5, y gana la mayoría.
+
+La votación suave necesita modelos que produzcan probabilidades. El **blending de regresión** es simplemente promediar las predicciones.
+
+**Stacking.** Divide las filas de entrenamiento en <M tex="K" /> particiones. Para cada partición, entrena cada modelo base con las otras <M tex="K-1" /> particiones y predice la partición excluida. Reunidas todas las particiones, cada fila recibe una predicción out-of-fold de cada modelo base: una matriz con una columna por modelo. El metamodelo <M tex="g" /> se ajusta sobre esa matriz:
+
+<MathBlock tex="\hat{y}(x) = g\big(\hat{f}_1(x), \dots, \hat{f}_M(x)\big)" />
+
+Al momento de predecir, los modelos base se reentrenan con todas las filas de entrenamiento, y sus salidas pasan a <M tex="g" />.
+
+**Por qué out-of-fold.** Sobre sus propias filas de entrenamiento, un modelo base flexible es casi perfecto. Ajustar el metamodelo con esas predicciones le enseñaría que ese modelo casi siempre acierta, y luego fallaría con filas nuevas. Es una forma de [fuga de datos](/data/data-leakage/).
+
+## Ejemplo resuelto
+
+**Blending.** Toma tres clasificadores y dos filas:
+
+| Fila | Modelo 1 | Modelo 2 | Modelo 3 | Voto duro | Media suave | Predicción suave |
+|---|---|---|---|---|---|---|
+| A | 0.80 | 0.40 | 0.60 | 1 | 0.600 | 1 |
+| B | 0.55 | 0.55 | 0.05 | 1 | 0.383 | 0 |
+
+Fila A: ambos métodos dicen clase 1. Fila B: dos modelos se inclinan levemente hacia positivo y uno está muy seguro de negativo. El voto duro cuenta dos votos para la clase 1. La votación suave conserva la confianza del modelo 3 y termina en 0.383, así que dice clase 0. Cuando los modelos están bien calibrados, la votación suave usa más información.
+
+**Apilamiento, una predicción.** Supón que el metamodelo es una regresión logística con estos coeficientes ilustrativos: intercepto -1.2, y pesos 2.0, 0.5 y 1.5 para los tres modelos. Para la fila A (0.80, 0.40, 0.60):
+
+<MathBlock tex="z = -1.2 + 2.0(0.80) + 0.5(0.40) + 1.5(0.60) = 1.5, \qquad p = \frac{1}{1 + e^{-1.5}} = 0.818" />
+
+El metamodelo confía más en el modelo 1 (peso 2.0) y menos en el modelo 2 (0.5). Con la fila B (0.55, 0.55, 0.05): z = -1.2 + 1.1 + 0.275 + 0.075 = 0.25, así que p = 0.562, clase 1. El apilamiento pondera los modelos de forma desigual, por lo que puede diferir de un blend simple. Los pesos son inventados para mostrar la aritmética; en una ejecución real, el metamodelo los aprende de la matriz out-of-fold.
+
+## Cómo lo hace mymlflow
+
+- En una ejecución terminada, selecciona **de 2 a 10** modelos en el ranking. Una barra de acciones ofrece **Apilar**, **Combinar** y **Ensamblar…**. El ensamble se entrena como un **modelo nuevo en la misma ejecución**, con la misma división de datos y las mismas particiones de validación cruzada que sus componentes, así que los puntajes son comparables. No se pueden anidar combinaciones ni apilamientos.
+- **Combinar, clasificación.** El **Método de votación** es **Automático** (suave si todos los modelos seleccionados admiten probabilidades; si no, dura), **Suave** o **Dura**. La votación suave se bloquea con un mensaje cuando un modelo seleccionado no ofrece probabilidades de clase.
+- **Combinar, regresión.** Promedio de las predicciones.
+- **Apilar.** Elige un **Metamodelo**. Para clasificación: Logistic Regression (predeterminado), Random Forest o Decision Tree. Para regresión: Linear Regression (predeterminado), Ridge Regression o Random Forest. La pantalla indica que los modelos lineales suelen ser los mejores como metamodelo, y que los metamodelos basados en árboles pueden sobreajustar en rankings pequeños.
+- Combinar y apilar están disponibles para ejecuciones de clasificación y de regresión. Si el ensamble falla, la ejecución sigue terminada y solo ese modelo muestra el error.
+- La página del modelo ensamblado compara su puntaje con el de cada componente, así que puedes ver si superó al mejor modelo base.
+
+Consulta Mejorar un modelo.
+
+## Errores comunes
+
+- **Apilar con predicciones dentro de la muestra.** Usa siempre predicciones out-of-fold para el metamodelo. Usar predicciones de modelos ajustados sobre sus propias filas de entrenamiento hace que el apilamiento confíe en exceso en componentes sobreajustados.
+- **Un metamodelo flexible con pocas entradas.** Empieza con el valor lineal predeterminado. Cambia a un bosque solo con muchas filas, y compruébalo con datos de validación.
+- **Combinar modelos de una sola familia.** Diez variantes de gradient boosting son casi idénticas. Elige componentes diversos.
+- **No comparar con el mejor modelo individual.** Si el ensamble no supera al mejor componente por más que la dispersión entre particiones, conserva el modelo individual.
+- **Ignorar el costo de servicio.** Un stack contiene todos los modelos base más el metamodelo. El tiempo de predicción es la suma de todos ellos.

@@ -1,0 +1,7 @@
+# HT-WS report (branch feat/studio-v2-htws)
+Tips: 26 entries in help/workspace.json (en+es), 19 placed: project tags, invitation, member role (form+column), member status, API key, scopes (legend+column), expiry, prefix, last used, audit target type, result code, LLM provider/model/key/base URL, usage, paid through, superuser, active, backup. Unplaced entries (workspace, project, plan, auditLog, gitRepository, demoAccount) are ready for use.
+Mistakes fixed: (1) blank/padded workspace and project names accepted by server -> trimmed, blank 422 (test_names_trimmed.py); (2) UI sent untrimmed names + no maxLength -> trimmed, maxLength 128; (3) offline: app-wide banner (OfflineBanner + test).
+Already handled (verified in code): session expiry (refresh single-flight, 'expired' reason), lazy-chunk version skew (AppErrorBoundary chunkBody + reload).
+Left over: invite self/duplicate/invalid email server checks, API key expiry out of range server check, signup/reset forms, project delete while open elsewhere, huge lists.
+Not verified: tests of AdminUsers, UsagePlan, workspaceLifecycle, *.i18n, Layout.* (machine overloaded; multi-file singleFork runs leak DOM, run files singly). Passed: HelpTip, i18n, ApiKeysScreen, WorkspaceMembers, LLMSettings, AuditLogViewer, OfflineBanner, typecheck, eslint, ruff, API tests.
+Note: edited shared HelpTip.tsx cast (TFunction typing broke tsc once workspace entries existed).

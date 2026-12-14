@@ -1,0 +1,121 @@
+---
+sourceHash: "6b934201ddfb"
+title: "Documentar modelos"
+description: "Fichas del modelo: para qué sirve, cómo se evaluó y dónde no debe usarse."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Enumerar las secciones de una ficha del modelo"
+  - "Escribir el uso previsto y las limitaciones en lenguaje claro"
+  - "Mantener la documentación junto a la versión del modelo que describe"
+prerequisites:
+  - "craft/working-with-stakeholders"
+docs:
+  - "guides/models/registry"
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Abre una ficha del modelo y expórtala"
+  steps:
+    - "Abre Ejecuciones, haz clic en una ejecución y abre un candidato a modelo."
+    - "Abre la pestaña Ficha del modelo y lee los diagnósticos. Si la ejecución no se ha promovido, promuévela primero."
+    - "En el candidato, escribe tus notas (se admite Markdown) sobre lo que funcionó y lo que conviene revisar."
+    - "Elige Exportar ficha del modelo para descargar un archivo Markdown, y luego añade las secciones que la exportación no contiene (uso previsto, limitaciones)."
+quiz:
+  - q: "¿Qué frase pertenece a la sección 'fuera de alcance' de una ficha del modelo?"
+    options:
+      - "El modelo alcanzó un AUC de 0.91"
+      - "El modelo se entrenó un martes"
+      - "El modelo tiene 100 árboles"
+      - "No uses este modelo para decidir límites de crédito; se entrenó solo con clientes minoristas"
+    answer: 3
+    explain: "Fuera de alcance indica para qué no debe usarse el modelo. Protege a los usuarios de estirar un modelo más allá de los datos y del propósito para el que se construyó."
+  - q: "¿Por qué reportar las métricas por grupo y no solo en conjunto?"
+    options:
+      - "Para que la ficha sea más larga"
+      - "Porque una cifra global puede ocultar un grupo donde el modelo funciona mucho peor"
+      - "Porque las métricas globales siempre son erróneas"
+      - "Porque el algoritmo exige grupos"
+    answer: 1
+    explain: "Los lectores necesitan saber para quién funciona el modelo. Los resultados por grupo, con los tamaños de cada grupo, muestran dónde es más débil."
+  - q: "¿Dónde debe vivir la documentación de un modelo?"
+    options:
+      - "En un hilo de correo"
+      - "Solo en la cabeza del científico de datos"
+      - "En un archivo que se reescribe para cada versión sin historial"
+      - "Junto a la versión concreta del modelo que describe, y actualizarse cuando se crea una versión nueva"
+    answer: 3
+    explain: "Una ficha separada de su modelo, o que describe 'el modelo' en general, queda desactualizada. Atarla a una versión la mantiene verificable."
+---
+
+## Intuición
+
+Los medicamentos vienen con un prospecto: para qué sirven, quién no debe tomarlos, efectos secundarios, cómo se probaron. No tomarías pastillas de un frasco sin etiqueta. Un modelo que toma decisiones sobre personas o dinero merece el mismo prospecto.
+
+Una **ficha del modelo** es un documento breve que describe un modelo entrenado para que alguien que no lo construyó pueda decidir si usarlo y cómo. El objetivo no es el papeleo. Es evitar dos fallas habituales: un modelo usado para un propósito para el que nunca se construyó, y un modelo cuyas debilidades nadie conocía.
+
+Una buena ficha responde a las preguntas de distintos lectores. Un dueño de negocio pregunta "¿para qué sirve y puedo confiar en él?". Un ingeniero pregunta "¿qué necesita como entrada y cómo lo ejecuto?". Un auditor pregunta "¿cómo se evaluó y quién lo aprobó?". Una persona afectada por una decisión pregunta "¿es justo para mí?".
+
+Una ficha se mantiene corta porque se escribe para personas que no leerán un informe largo. Una o dos páginas, en lenguaje claro, con cifras cuando ayudan.
+
+## Visualízalo
+
+<Figure caption="Las secciones habituales de una ficha del modelo. Cada una responde a una pregunta que alguien hará antes de confiar en el modelo.">
+<ModelCardSheet />
+</Figure>
+
+## La matemática
+
+Una ficha del modelo no necesita fórmulas, pero su sección de métricas necesita honestidad sobre la incertidumbre. Una puntuación obtenida con un conjunto de prueba es una estimación. Para una exactitud <M tex="\hat{p}" /> medida en <M tex="n" /> filas de prueba, un margen de error aproximado del 95% es
+
+<MathBlock tex="\pm\, 1.96\sqrt{\frac{\hat{p}\,(1 - \hat{p})}{n}}" />
+
+donde <M tex="\hat{p}" /> es la proporción observada de predicciones correctas y 1.96 es el valor normal estándar que deja el 2.5% en cada cola. La aproximación es burda para muestras muy pequeñas o para valores cercanos a 0 o 1, pero da el orden de magnitud correcto. Reportar "exactitud 0.84 (con un margen de unos más o menos 0.03 sobre 500 filas)" es más honesto que "exactitud 0.84".
+
+## Ejemplo resuelto
+
+Esta es una ficha breve para un modelo ilustrativo. Todas las cifras son inventadas para el ejemplo, salvo el margen, que se deriva de la fórmula.
+
+**Modelo**: churn-classifier, versión 3. Responsable: equipo de analítica de clientes. Fecha: 22 de noviembre de 2026.
+
+**Uso previsto.** Ordenar a los suscriptores activos por su riesgo de cancelar en los próximos 30 días, para que el equipo de retención contacte al 5% superior cada semana. Usuarios previstos: el equipo de retención.
+
+**Fuera de alcance.** No la uses para decidir precios ni para negar el servicio. No la uses con clientes empresariales: no estaban en los datos de entrenamiento.
+
+**Datos de entrenamiento.** 48,000 suscriptores de consumo, de enero de 2025 a junio de 2026, versión 4 del conjunto de datos. Objetivo: canceló en 30 días (11% de las filas).
+
+**Evaluación.** Conjunto de prueba reservado de 9,600 filas del mismo período. Exactitud 0.89. Como solo cancela el 11%, la exactitud engaña, así que también reportamos el recall de quienes cancelan: 0.62, y la precisión: 0.48 con el umbral de contacto.
+
+| Grupo (región) | Filas | Recall de quienes cancelan |
+|---|---|---|
+| Norte | 4,100 | 0.64 |
+| Sur | 3,900 | 0.63 |
+| Islas | 1,600 | 0.51 |
+
+El margen de la exactitud es 1.96 x raíz(0.89 x 0.11 / 9,600) = 1.96 x 0.00319 = unos 0.006, es decir, más o menos 0.6 puntos porcentuales. El grupo Islas es más pequeño y tiene menor recall, lo que se declara en las limitaciones.
+
+**Limitaciones.** Más débil en la región Islas. No se permiten entradas con más de 90 días de antigüedad. El comportamiento después de un cambio de precio no ha sido probado. La deriva se revisa cada semana; el reentrenamiento está protegido por un margen.
+
+**Versión y aprobaciones.** Versión 3 registrada, aprobada por dos personas. La versión anterior, la 2, se conserva para poder volver atrás.
+
+Observa lo que hace la ficha: quien esté a punto de usarla con clientes empresariales o para fijar precios encuentra la advertencia en un solo lugar.
+
+## Cómo lo hace mymlflow
+
+- **Pestaña Ficha del modelo.** En un candidato a modelo, la pestaña Ficha del modelo muestra los diagnósticos del modelo, como gráficos y un resumen de métricas. Requiere que la ejecución esté promovida a un pipeline guardado primero.
+- **Exportar ficha del modelo.** Descarga un archivo Markdown con las métricas del modelo, sus hiperparámetros y la estructura del pipeline: los datos que una máquina puede completar. Tú añades las partes humanas, como el uso previsto, lo que queda fuera de alcance y las limitaciones.
+- **Notas.** Cada candidato tiene un campo de notas (Markdown) para lo que funcionó y lo que conviene revisar.
+- **Registro.** Las versiones de modelo registradas tienen un estado (staging, producción, archivado) y, para producción, un flujo de aprobaciones, para que la ficha se revise antes de promover.
+- **Métricas por cohorte.** La pestaña Validación da métricas por grupo para completar la sección por grupos.
+
+Guarda la ficha junto a la versión. Al promover una versión nueva, actualiza la ficha y conserva la antigua junto a su versión.
+
+## Errores comunes
+
+- **Escribir la ficha después del lanzamiento.** Entonces es un trámite. Redáctala al plantear el problema y complétala antes de la aprobación.
+- **Listar solo las fortalezas.** Una ficha sin limitaciones es publicidad. Indica dónde el modelo es débil, con palabras que entienda un no experto.
+- **Reportar una sola cifra global.** Añade los resultados por grupo, los tamaños de los grupos y el margen de error.
+- **Describir "el modelo" en lugar de una versión.** Las versiones cambian. Ata cada ficha a una versión y a su versión de datos.
+- **Ocultar la ficha.** Si los usuarios no la encuentran donde encuentran el modelo, no la leerán. Enlázala desde la entrada del registro y desde el proyecto.

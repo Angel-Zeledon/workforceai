@@ -1,0 +1,94 @@
+---
+sourceHash: "9c156a9ab718"
+title: "Desplegar en Azure"
+description: "Ejecuta el kit en Azure Container Apps."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+El kit de Azure ejecuta tu modelo en Azure Container Apps. Descárgalo desde la pestaña **Desplegar en cualquier lugar** del panel **Desplegar y exportar**, en la tarjeta **Azure Container Apps**, y descomprímelo. El `README.md` que contiene tiene estos comandos con el nombre y la etiqueta de tu modelo ya completados. Si nunca has usado un kit, lee primero [Elige dónde desplegar](/docs/deploy/overview/).
+
+Necesitas la CLI de Azure (`az`) con sesión iniciada en tu suscripción, y la extensión de Container Apps disponible. En los comandos siguientes, los valores entre paréntesis angulares los completas tú, y `my-model` y `v-1` representan el nombre de imagen y la etiqueta del README de tu kit.
+
+## Subir la imagen a Azure Container Registry
+
+Crea un grupo de recursos y un registro, y luego construye la imagen en Azure. `az acr build` sube la carpeta del kit y construye allí, así que no necesitas Docker en tu equipo.
+
+```bash
+export RG=<RESOURCE_GROUP>
+export LOCATION=<LOCATION>
+export ACR=<ACR_NAME>            # globally unique, lowercase letters and digits
+
+az group create --name $RG --location $LOCATION
+az acr create --resource-group $RG --name $ACR --sku Basic --admin-enabled true
+az acr build --registry $ACR --image my-model:v-1 .
+```
+
+La aplicación de contenedor descarga la imagen con las credenciales de administrador del registro. El kit las lee en variables de shell para que nunca se escriban en un archivo:
+
+```bash
+export ACR_USERNAME=$(az acr credential show --name $ACR --query username -o tsv)
+export ACR_PASSWORD=$(az acr credential show --name $ACR --query "passwords[0].value" -o tsv)
+```
+
+## Crear la aplicación de contenedor
+
+Crea un entorno y luego la aplicación.
+
+```bash
+az containerapp env create --name my-model-env --resource-group $RG --location $LOCATION
+az containerapp create --name my-model --resource-group $RG \
+  --environment my-model-env \
+  --image $ACR.azurecr.io/my-model:v-1 \
+  --registry-server $ACR.azurecr.io \
+  --registry-username "$ACR_USERNAME" --registry-password "$ACR_PASSWORD" \
+  --target-port 8080 --ingress internal \
+  --min-replicas 1 --max-replicas 5 --cpu 1.0 --memory 2.0Gi
+```
+
+Esto ejecuta entre 1 y 5 réplicas, cada una con 1 CPU y 2 GiB de memoria. Cambia estos números para que se ajusten a tu tráfico.
+
+<Warning title="El ingreso es interno a propósito">
+`--ingress internal` hace que la aplicación solo sea accesible desde dentro de la red virtual del entorno de Container Apps, porque el servicio de predicción no tiene autenticación propia. Para llegar desde fuera, pon Azure Front Door o API Management delante y autentica a quien llama allí. Para una prueba corta, puedes usar `--ingress external`. Elimina la aplicación cuando termines.
+</Warning>
+
+### Alternativa declarativa
+
+El kit también incluye `deploy/azure-containerapps/containerapp.yaml`. Completa los marcadores (suscripción, grupo de recursos, ubicación, nombre del registro y credenciales) y ejecuta:
+
+```bash
+az containerapp create --name my-model --resource-group $RG \
+  --yaml deploy/azure-containerapps/containerapp.yaml
+```
+
+El archivo describe la misma aplicación, con sondas de vitalidad y de disponibilidad en `/health`. Guarda la contraseña del registro como secreto de la aplicación, así que no subas el archivo completado a un repositorio.
+
+## Llamar al endpoint
+
+Busca la dirección de la aplicación:
+
+```bash
+az containerapp show --name my-model --resource-group $RG \
+  --query properties.configuration.ingress.fqdn -o tsv
+```
+
+Con ingreso interno, llámala desde un equipo o servicio dentro de la misma red virtual. El cuerpo de la solicitud es el `sample.json` del kit.
+
+```bash
+curl https://<APP_FQDN>/health
+curl -X POST https://<APP_FQDN>/predict \
+  -H "Content-Type: application/json" \
+  -d @sample.json
+```
+
+La respuesta tiene una lista `predictions`, y los modelos de clasificación añaden `probabilities` y `classes`. Las solicitudes están limitadas a 5 MB y 1,000 registros. Las rutas y los códigos de error están en [Desplegar con Docker](/docs/deploy/docker/).
+
+Para dejar de pagar por el modelo, elimina el grupo de recursos cuando ya no lo necesites: `az group delete --name $RG`. Esto borra todo lo que contiene el grupo, así que revisa antes qué más tiene.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar con Docker" href="/docs/deploy/docker/">Prueba la imagen localmente antes de subirla.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Consulta predicciones y deriva de este despliegue en mymlflow.</Card>
+</CardGrid>

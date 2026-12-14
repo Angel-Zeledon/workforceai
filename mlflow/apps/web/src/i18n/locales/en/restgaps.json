@@ -1,0 +1,89 @@
+{
+  "exportScript": "Download as Python script",
+  "audit": {
+    "title": "Check the audit log",
+    "lead": "Every change in this workspace is written to a log that is chained: each entry carries a fingerprint of the one before it. Checking walks the chain and tells you whether anything was altered or removed.",
+    "verify": "Check now",
+    "checking": "Checking...",
+    "okTitle": "The log is intact",
+    "okBody": "Entries checked: {{entries}}, starting at number {{from}}. Nothing was changed or removed since.",
+    "emptyTitle": "Nothing to check yet",
+    "emptyBody": "No entry has been chained yet. New activity is chained as it happens.",
+    "brokenTitle": "The log was altered",
+    "brokenBody": "The chain breaks at entry number {{seq}}: {{reason}}.",
+    "reason": {
+      "gap": "an entry is missing",
+      "link_mismatch": "an entry does not point to the one before it",
+      "hash_mismatch": "the content of an entry changed"
+    },
+    "last": "Last entry checked: number {{seq}}",
+    "unchained": "Older entries written before the chain existed are not covered: {{n}}.",
+    "forbidden": "Only owners, admins and validators can check the log."
+  },
+  "overrides": {
+    "title": "Emergency overrides",
+    "lead": "Times someone put a model live without the independent validation that is required. Each one is kept as audit evidence.",
+    "none": "No override was used.",
+    "loading": "Loading...",
+    "model": "Model",
+    "action": "Action",
+    "reason": "Reason",
+    "by": "By",
+    "at": "When"
+  },
+  "rls": {
+    "title": "How row security applies to me",
+    "lead": "Some data sources show you only the rows that match your attributes. This is what applies to you here.",
+    "notFiltered": "Nothing filters what you see in this workspace.",
+    "filtered": "Your view is filtered.",
+    "role": "Your role",
+    "attributes": "Your attributes",
+    "noAttributes": "You have no attributes set.",
+    "sources": "Data sources that filter you",
+    "unknownSource": "A data source you cannot list"
+  },
+  "tool": {
+    "title": "Use this model as an agent tool",
+    "lead": "A tool definition any agent framework can load: a name, what to send, what comes back and how to call it. It holds no row of your data.",
+    "name": "Tool name",
+    "call": "How to call it",
+    "copy": "Copy the definition",
+    "copied": "Copied",
+    "download": "Download as JSON",
+    "loading": "Loading the definition...",
+    "inactive": "Only an active deployment can be used as a tool."
+  },
+  "key": {
+    "revoke": "Revoke key",
+    "revokeAria": "Revoke the ingestion key of {{name}}",
+    "title": "Revoke the ingestion key?",
+    "body": "The system that sends records for {{name}} will be refused until you create a new key with Rotate key. Records already stored stay.",
+    "confirm": "Revoke"
+  },
+  "pool": {
+    "label": "Compute pool",
+    "none": "No pool of this workspace is meant for serving.",
+    "pick": "Choose a pool",
+    "run": "Run on this pool",
+    "remove": "Remove from the pool",
+    "running": "Runs on the pool {{name}}.",
+    "idle": "Not placed on a pool.",
+    "done": "The runtime was sent to the pool."
+  },
+  "quality": {
+    "title": "Data quality overview",
+    "lead": "The latest result of every validation suite of this workspace, so a failing dataset is visible before it reaches a model.",
+    "pass": "Passing",
+    "warn": "Warnings",
+    "fail": "Failing",
+    "error": "Could not run",
+    "never": "Never run",
+    "none": "No validation suite yet. Open a dataset and add rules to its checks.",
+    "quarantined": "Rows set aside: {{n}}",
+    "usage": "Suites: {{suites}}, runs today: {{runs}}",
+    "usageMax": "Suites: {{suites}} of {{max}}, runs today: {{runs}} of {{runsMax}}",
+    "attention": "Needs attention",
+    "open": "Open the dataset",
+    "disabled": "paused"
+  }
+}

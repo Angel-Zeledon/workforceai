@@ -1,0 +1,143 @@
+---
+sourceHash: "641a11f0705c"
+title: "Predicciones programadas"
+description: "Calcula las predicciones de una fuente de datos según un calendario y recibe la lista por correo, en una hoja de Google o en tu propio sistema."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/deployment"
+---
+
+Una predicción programada calcula las predicciones de una fuente de datos según un calendario, se queda con las filas que te importan y entrega la lista sin que nadie tenga que acordarse. El caso típico: **cada lunes a las 8:00, los clientes con más probabilidad de irse, en tu correo o en una hoja de cálculo.**
+
+Cada ejecución vuelve a leer la fuente de datos, así que una consulta a una base de datos o una dirección web trae las filas nuevas. Un archivo subido siempre da las mismas filas: para seguir datos que cambian, conecta una base de datos o una dirección web en **Datos**.
+
+## Crear una programación
+
+Abre un despliegue (debe estar activo), elige la pestaña **Programación** y **Nueva programación**. El asistente tiene cinco pasos.
+
+<Steps>
+
+### Datos
+
+Ponle un nombre y elige la **fuente de datos**. Necesita las columnas con las que se entrenó el modelo, igual que una [predicción por lotes](/docs/guides/deployments/batch-predictions/).
+
+### Cuándo
+
+Elige **cada día**, **cada semana** o **cada mes**, la hora y la **zona horaria**. "Lunes a las 8:00" sigue el reloj de esa zona, también cuando cambia la hora en verano. Las programaciones mensuales usan un día del 1 al 28. **Avanzado (cron)** acepta una expresión cron de cinco campos, por ejemplo `0 8 * * 1`. Los límites de uso definen cada cuánto puede ejecutarse una programación cron.
+
+### Lista
+
+Decide qué contiene la lista:
+
+- **Conservar solo algunas filas.** Elige una columna, una prueba y un valor, por ejemplo `probability_churn` al menos `0.7`. En los modelos de clasificación la probabilidad de cada clase está en la columna `probability_<clase>`; la columna `prediction` contiene el valor predicho.
+- **Ordenar por** una columna, de mayor a menor o al revés, y quedarte **solo con las primeras** N filas.
+- **Columnas a incluir.** Elige las columnas de identificación que quieras, más la predicción y la probabilidad. Por defecto se entregan todas las columnas.
+- **Columna que identifica la fila.** Permite que el resumen diga cuántas filas son nuevas desde la última ejecución.
+
+Pulsa **Probar con los datos** para leer la fuente y calcularla ahora: los selectores de columnas ofrecen entonces los nombres reales. No se guarda ni se envía nada.
+
+### Envío
+
+Elige adónde va la lista. Puedes combinar los tres:
+
+- **Correo.** Elige miembros del espacio de trabajo. Mira [Correo](#correo).
+- **Enlace privado para una hoja de cálculo.** Mira [Un enlace para Google Sheets](#un-enlace-para-google-sheets).
+- **Webhook.** Mira [Webhook](#webhook).
+
+### Revisar
+
+El último paso muestra el resumen y ejecuta la programación con los datos ahora: las **primeras 20 filas** de la lista, con cuántas filas se leyeron y cuántas cumplen. Pulsa **Crear programación**.
+
+</Steps>
+
+La pestaña **Programación** muestra cada programación con su próxima ejecución, su último resultado y su historial. **Ejecutar ahora** inicia una ejecución al instante. **Pausar** detiene el calendario sin borrar nada. Todas las programaciones de un espacio de trabajo también aparecen en la página **Programaciones**.
+
+## Regla de acción, ids y grupo de control
+
+Con la [regla de acción](/docs/monitoring/real-results/#una-regla-de-acción-en-todas-partes) del despliegue activada, cada lista lleva `decision` (`yes` / `no`, el mismo corte que la API) y `rank`, y los filtros pueden usarlos (por ejemplo `decision` igual a `yes`). Cuando el modelo cambia, la siguiente ejecución usa el corte recalculado.
+
+La **columna de id** también te permite enviar más tarde los [resultados reales](/docs/monitoring/real-results/) con el mismo id. **Grupo de control** (hasta el 50 %) aparta esa parte de las filas de la lista a las que la regla dice sí: llevan `control` = 1, no actúes sobre ellas. Con columna de id, los mismos clientes quedan en el grupo en cada ejecución. Además, cada ejecución se revisa por sí sola en busca de deriva.
+
+## Correo
+
+Cada destinatario recibe un mensaje con un resumen breve y el CSV adjunto:
+
+- cuántas filas se calcularon y cuántas cumplen tu filtro;
+- el cambio desde la última ejecución, por ejemplo "+3 (eran 12)";
+- cuántas filas son nuevas en la lista (si elegiste una columna que identifica la fila).
+
+El correo solo llega a **miembros del espacio de trabajo con la dirección verificada**. No se puede escribir ninguna otra dirección. Así la función no puede usarse para enviar correo a desconocidos. Si un miembro deja el espacio de trabajo, deja de recibirlo. Una programación admite hasta 10 destinatarios y cada espacio de trabajo tiene un límite diario de correos.
+
+Un archivo de más de 2 MB no se adjunta: el mensaje lo dice y remite al historial, donde puedes descargarlo.
+
+## Un enlace para Google Sheets
+
+Un **enlace privado** es una dirección web secreta que siempre devuelve el **último** resultado como archivo CSV. No pide iniciar sesión, así que una hoja de cálculo puede leerlo.
+
+<Steps>
+
+### Crea el enlace
+
+En la programación, bajo **Enlace privado para Google Sheets**, pulsa **Crear enlace**. El enlace y una fórmula lista para usar aparecen **una sola vez**: cópialos ahora. mymlflow solo guarda una huella del enlace, así que no puede mostrarlo de nuevo.
+
+### Pega la fórmula en Google Sheets
+
+Haz clic en una celda y pega la fórmula. Se ve así:
+
+```
+=IMPORTDATA("https://labs.mymlflow.com/p/<secreto>.csv")
+```
+
+La hoja trae la lista y Google la actualiza aproximadamente cada hora. Cada vez que termina una ejecución nueva, la hoja muestra la lista nueva.
+
+</Steps>
+
+Conviene saber:
+
+- **Trata el enlace como una contraseña.** Quien lo tenga puede leer la lista. Los buscadores no lo indexan y nunca aparece en los registros de mymlflow.
+- **Reemplazar enlace** crea uno nuevo y el anterior deja de funcionar al instante. **Desactivar enlace** quita el acceso.
+- El enlace deja de funcionar si la persona dueña de la programación sale del espacio de trabajo, o si un administrador desactiva los enlaces públicos en los ajustes del espacio de trabajo.
+- Antes de la primera ejecución, el enlace responde "no result yet" (aún no hay resultado).
+- Las celdas de texto que empiezan por `=`, `+`, `-` o `@` llevan una comilla delante en todos los CSV (adjunto, enlace y descarga), para que una hoja de cálculo nunca las ejecute como fórmula.
+
+## Webhook
+
+Activa **Avisar a mi sistema (webhook)** y suscribe un [webhook](/docs/api/webhooks/) del espacio de trabajo a `prediction.completed` y `prediction.failed`. El mensaje firmado lleva el resumen (filas, coincidencias, cambio desde la última ejecución), los ids de la programación y de la ejecución y un `download_url` que llamas con una clave de API. Puedes filtrar la suscripción por `schedule_id`. El enlace privado en sí no se incluye: solo se guarda su huella.
+
+## Historial y fallos
+
+Cada ejecución aparece con su estado, hora, filas, duración y envío. Puedes **descargar el CSV de cada ejecución durante 30 días**; el resultado más reciente siempre se conserva y las filas del historial se guardan 180 días.
+
+Si una ejecución falla, la programación muestra el motivo en palabras sencillas (por ejemplo, una columna que no está en los datos). La persona dueña de la programación recibe **un solo correo** al respecto, no uno por ejecución, y nada más hasta que vuelva a funcionar. Tras 10 fallos seguidos la programación se pausa. Si la persona dueña ya no puede editar el espacio de trabajo, se pausa al instante: actívala de nuevo para hacerte cargo.
+
+## Quién puede hacer qué
+
+Los editores (y los administradores del espacio de trabajo) crean, cambian, ejecutan y eliminan programaciones y gestionan el enlace. Los lectores pueden ver programaciones, historial y descargas. Las cuentas de demostración no pueden usar las predicciones programadas. Las fuentes de datos que ejecutan SQL requieren un rol que pueda ejecutar consultas, y eso se comprueba de nuevo en cada ejecución.
+
+## Límites
+
+| | Free | Pro | Team |
+|---|---|---|---|
+| Programaciones por espacio de trabajo | 3 | 25 | 100 |
+| Filas por ejecución | 10.000 | 200.000 | 1.000.000 |
+| Ejecuciones al día (programadas y manuales) | 10 | 200 | 1.000 |
+
+Un servidor autoalojado no tiene límites de evaluación, solo los límites de seguridad que fije su administrador.
+
+## Úsalo desde un asistente
+
+El [servidor MCP](/docs/mcp/server/) tiene `list_prediction_schedules`, `create_prediction_schedule` y `run_prediction_schedule`. El envío por correo, enlace o webhook se configura en la aplicación.
+
+## API
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /deployments/{id}/prediction-schedules` | Lista las programaciones de un despliegue. |
+| `POST /deployments/{id}/prediction-schedules` | Crea una. |
+| `POST /deployments/{id}/prediction-schedules/preview` | Prueba un borrador: primeras 20 filas y recuentos. |
+| `PATCH` / `DELETE /prediction-schedules/{id}` | Cambia o elimina una. |
+| `POST /prediction-schedules/{id}/run-now` | Inicia una ejecución. |
+| `GET /prediction-schedules/{id}/runs` | Historial. |
+| `GET /prediction-runs/{id}/download` | El CSV de una ejecución. |
+| `POST` / `DELETE /prediction-schedules/{id}/link` | Crea o reemplaza el enlace privado (se muestra una vez; requiere una sesión iniciada, no una clave de API), o lo desactiva. |

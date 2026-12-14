@@ -1,0 +1,55 @@
+{
+  "report": {
+    "title": "Informe de validación",
+    "body": "Un registro con versiones de las pruebas que un validador ejecuta sobre un archivo de modelo exacto: discriminación, calibración, ordenación, estabilidad, segmentos y sensibilidad, con un semáforo cada una y los textos del validador. Una versión final no cambia."
+  },
+  "lights": {
+    "title": "Semáforos",
+    "body": "Verde cumple el límite verde, ámbar el ámbar y rojo ninguno. Gris significa que la prueba no se pudo medir, con el motivo. El semáforo global es el peor medido. Los límites se pueden ajustar y quedan escritos en el informe."
+  },
+  "auc": {
+    "title": "AUC y Gini",
+    "body": "Lo bien que la puntuación ordena los casos malos por encima de los buenos: 0,5 es azar y 1 es perfecto. Gini = 2 x AUC - 1, la forma que suelen citar los equipos de crédito.",
+    "example": "AUC 0,78 = Gini 0,56."
+  },
+  "ks": {
+    "title": "Estadístico KS",
+    "body": "La mayor diferencia entre la proporción de casos malos y buenos por debajo de una puntuación. El informe muestra también la puntuación donde esa diferencia es máxima."
+  },
+  "calibration": {
+    "title": "Calibración por banda",
+    "body": "En cada banda de puntuación, la probabilidad media predicha frente a la tasa real. Hosmer-Lemeshow prueba todas las bandas a la vez; una prueba binomial marca las bandas que fallan."
+  },
+  "rankOrdering": {
+    "title": "Ordenación",
+    "body": "La tasa real debe bajar decil a decil desde las puntuaciones más altas. Cada decil con una tasa mayor que el de arriba es una ruptura."
+  },
+  "psi": {
+    "title": "PSI y CSI",
+    "body": "Índice de estabilidad poblacional: cuánto se movió una distribución respecto a la muestra de desarrollo, en sus deciles. PSI es para la puntuación y CSI para cada entrada. Menos de 0,10 estable, de 0,10 a 0,25 un cambio, más de 0,25 grande."
+  },
+  "oot": {
+    "title": "Muestra fuera de tiempo",
+    "body": "Filas etiquetadas de un periodo posterior a los datos de entrenamiento, elegidas entre tus fuentes de datos. Si la eliges, el informe mide la caída de AUC frente a la muestra reservada y compara la estabilidad con ella."
+  },
+  "segments": {
+    "title": "Segmentos",
+    "body": "Columnas para dividir la muestra reservada (por ejemplo región o producto). Cada grupo con suficientes filas de ambos resultados tiene su propio AUC y KS; los grupos pequeños se listan sin medida."
+  },
+  "sensitivity": {
+    "title": "Sensibilidad",
+    "body": "Los factores numéricos principales se mueven +/-10% de uno en uno, con el resto fijo, y se mide el cambio de la puntuación. Con un punto de corte también cuenta cuántas decisiones cambiarían."
+  },
+  "final": {
+    "title": "Finalizar",
+    "body": "Congela el informe: registra quién y cuándo, más un hash sha256 de todo lo que dice. Nada lo cambia después; para revisarlo crea una nueva versión. Necesita resultados y una conclusión."
+  },
+  "monitoring": {
+    "title": "Informe de seguimiento",
+    "body": "Un recálculo programado con datos en vivo: PSI de la puntuación y de las variables, AUC y KS con los resultados que llegaron, deriva de la calibración y, si se registran decisiones, la tasa de anulaciones. Cada ejecución guarda una versión final."
+  },
+  "override": {
+    "title": "Tasa de anulaciones",
+    "body": "Proporción de casos en que la decisión final de la persona difiere de lo que dijo la regla de acción en su punto de corte. Una tasa alta puede indicar que no se confía en el modelo o que no sirve para algunos casos."
+  }
+}

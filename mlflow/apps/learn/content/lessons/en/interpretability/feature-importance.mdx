@@ -1,0 +1,114 @@
+---
+title: "Feature importance"
+description: "Which inputs a model relies on: built-in importance versus permutation importance, and how correlated features distort both."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Compare built-in (impurity) and permutation importance"
+  - "Spot importance artefacts caused by correlated features"
+  - "Explain importance to a stakeholder without overclaiming"
+prerequisites:
+  - "algorithms/random-forests"
+docs:
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Open the feature importance plot"
+  steps:
+    - "Open Runs, choose a classification or regression run and open a model candidate."
+    - "Open the Plots tab and the Explainability group."
+    - "Open Feature importance, then Permutation importance, and compare the order of the bars."
+    - "Note any feature that ranks high in one plot and low in the other."
+quiz:
+  - q: "Which statement about permutation importance is correct?"
+    options:
+      - "It measures how much the score drops on held-out data when one feature's values are shuffled"
+      - "It counts how often a tree splits on a feature"
+      - "It can only be computed for tree models"
+      - "It is computed on the training data only"
+    answer: 0
+    explain: "Permutation importance is model-agnostic: shuffle one column, score again and look at the drop. It is best computed on data the model did not train on."
+  - q: "Two features are near copies of each other. What is likely to happen to their permutation importance?"
+    options:
+      - "Both look very important"
+      - "They cancel to zero"
+      - "Nothing, correlation has no effect"
+      - "Each looks less important than it really is, because the model can use the other copy"
+    answer: 3
+    explain: "When one copy is shuffled, the model still has the other, so the score drops little. The shared information is hidden. Built-in importance, on the other hand, tends to split credit between the copies."
+  - q: "A manager says: the top feature is the reason customers leave. What is the best reply?"
+    options:
+      - "Correct, importance shows causes"
+      - "Importance is meaningless"
+      - "Importance shows what the model uses to predict, not what causes the outcome"
+      - "Only if the feature is numeric"
+    answer: 2
+    explain: "Importance describes the model, not the world. A feature can be useful for prediction because it is correlated with the cause, or because of leakage. Causal claims need other evidence."
+---
+
+## Intuition
+
+You hire a new analyst who predicts well, and you want to know what she looks at. There are two ways to find out. You can ask her, which tells you what she says she uses. Or you can take away one input at a time and see how much her predictions suffer. The first is how **built-in importance** works. The second is **permutation importance**.
+
+Built-in importance comes from the inside of the model. A random forest counts how much each feature reduces impurity (the mixing of classes in a node) across all its splits. A linear model uses the size of its coefficients. It is free, because it is a by-product of training. But it is a statement about how the training went, not about how useful the feature is on new data.
+
+Permutation importance treats the model as a black box. Shuffle the values of one column in held-out data, which breaks the link between that feature and the target, and score the model again. If the score falls a lot, the model needed that column. If it barely moves, the model did not rely on it. It works for any model and measures the effect on real held-out performance, at the cost of extra scoring passes.
+
+## Picture it
+
+The same model, seen two ways. **Size** and **Size copy** carry the same information. Built-in importance gives each a large share. Permutation importance gives each a small score, because shuffling one leaves the other to cover for it, while a feature with unique information, **Age**, stands out. **Noise** gets a share of built-in importance even though shuffling it costs nothing.
+
+<Figure caption="Built-in and permutation importance for the same model (illustrative numbers).">
+<ImportanceCompare />
+</Figure>
+
+## The math
+
+Let <M tex="s" /> be the model's score on a held-out set (higher is better, such as accuracy), and <M tex="s_j^{(r)}" /> the score after permuting feature <M tex="j" /> in repetition <M tex="r" />. With <M tex="R" /> repetitions the permutation importance of feature <M tex="j" /> is
+
+<MathBlock tex="I_j = s - \frac{1}{R}\sum_{r=1}^{R} s_j^{(r)}" />
+
+and the spread across repetitions, <M tex="\sigma_j" />, tells you how stable it is. For an error metric where lower is better, flip the sign so a larger <M tex="I_j" /> still means more important.
+
+Built-in importance of a tree ensemble is the total impurity decrease contributed by feature <M tex="j" />, averaged over trees and normalised to sum to 1:
+
+<MathBlock tex="\text{imp}_j = \frac{\sum_{\text{splits on } j} \Delta \text{impurity}}{\sum_{\text{all splits}} \Delta \text{impurity}}" />
+
+For a linear model on scaled features, the absolute value of the coefficient plays the same role. The scale matters: coefficients are only comparable when the features have comparable scales.
+
+## Worked example
+
+A classifier scores 0.90 accuracy on the held-out set. You shuffle each feature in turn (illustrative numbers, matching the picture):
+
+| Feature | Accuracy after shuffling | Permutation importance | Built-in importance |
+|---|---|---|---|
+| Age | 0.60 | 0.90 - 0.60 = 0.30 | 0.32 |
+| Size | 0.85 | 0.05 | 0.30 |
+| Size copy | 0.86 | 0.04 | 0.28 |
+| Noise | 0.90 | 0.00 | 0.10 |
+
+Read the table in three steps.
+
+1. **Age** is clearly used: removing its information costs 30 points of accuracy.
+2. **Size** and **Size copy** look weak under permutation (0.05 and 0.04). That is the artefact: they carry the same information, so each hides the other. Together they are important. A check is to drop one copy, retrain, and see that the score barely changes.
+3. **Noise** receives 0.10 of the built-in importance but 0.00 under permutation. Impurity-based importance is computed on the training data, where an unhelpful feature can still be used to fit noise. Permutation on held-out data shows it does no good.
+
+A sentence you can say to a stakeholder: "The model mainly relies on age and on the size information. Shuffling age costs 30 accuracy points. This tells us what the model uses, not what causes the outcome."
+
+## How mymlflow does it
+
+- **Where.** Open a run, open a model candidate and go to the **Plots** tab. For classification and regression the **Explainability** group has **Feature importance** and **Permutation importance**.
+- **Feature importance** reads the model's own importances, or the absolute coefficients for linear models. If the model has neither (for example a nearest-neighbour model), the plot cannot be drawn; use permutation importance instead. If preprocessing changes the number of columns, for example by one-hot encoding, bars may be labelled with positions such as feature_0 instead of column names.
+- **Permutation importance** shuffles the columns of the held-out test data and shows the mean drop in score with error bars across 5 repetitions.
+- **Time series and clustering** have no importance plots.
+- The docs page on improving a model shows how to use these plots to decide what to change next.
+
+## Common mistakes
+
+- **Trusting built-in importance of a random forest on its own.** It favours features with many distinct values and is computed on training data. Cross-check with permutation importance.
+- **Reading correlated features one by one.** Importance is split or hidden between them. Group related features, or drop one and compare.
+- **Computing permutation importance on training data.** An overfitted model looks like it relies on features that do not generalise. Use held-out data.
+- **Confusing importance with causation.** A top feature may be a proxy for the real cause, or a leak. Ask whether the feature will be available and meaningful at prediction time.
+- **Reading small differences.** With error bars of similar size, two bars of similar length are tied. Look at the spread across repetitions before ranking.

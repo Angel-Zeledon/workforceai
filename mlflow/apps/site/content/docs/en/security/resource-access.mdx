@@ -1,0 +1,60 @@
+---
+title: "Sharing and who has access"
+description: "Choose who can see and change a dashboard, saved query, pivot, semantic model, agent, workflow, notebook or dataset: owner, editors and viewers, people and groups, restricted items, and the who-has-access panel."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Your **workspace role** decides what kind of thing a member may do: an analyst edits dashboards, a viewer only reads. **Sharing** decides which specific items they can reach. The two work together, and the role always wins: sharing never gives someone more than their role allows.
+
+## What you can share
+
+Dashboards, saved queries, pivots, semantic models, agents, workflows, notebooks and datasets. Open the item and select **Access**.
+
+## Visibility
+
+- **Whole workspace** (the default for every item, including everything that existed before this feature). Every member can open it, and edit it if their role allows. Saved queries and pivots keep their old rule: only the owner and workspace admins edit them, unless you grant more.
+- **Restricted.** Only the owner, the people and groups you add, and workspace admins can see it. Everyone else gets "not found", in lists, search, the lineage graph and by direct link, so a restricted name is never revealed.
+
+## Owner, editors, viewers
+
+| Access | Can |
+|---|---|
+| Viewer | Open it and run it. |
+| Editor | Also change it. |
+| Owner | Also change who has access, and transfer ownership. |
+
+The creator is the owner. Workspace owners and admins always have full access. A grant is capped by the person's workspace role: a workspace viewer who is granted editor still only views, and you cannot make someone an editor of a kind of item their role cannot change (for example an analyst of a dataset).
+
+## Sharing shares results
+
+People you share an item with see its results even if they cannot open the dataset behind it (standard BI sharing). They always see them under **their own** row security rules, never the sharer's. Only someone who can read the data behind an item can share it, create a public link for it or embed it.
+
+## Default visibility of new items
+
+Workspace admins choose in **Settings > Roles & permissions** whether new items start visible to the **whole workspace** (the default) or **restricted to their creator**. Items that already exist do not change.
+
+## Groups
+
+Create **access groups** in **Settings > Roles & permissions** (needs the member-management permission). Share an item with a group instead of each person. Groups kept by your identity provider (SCIM) can be shared with as well, but their members are managed in the provider.
+
+## Who has access
+
+The **Access** panel lists everyone who can open the item now and why: admin, owner, workspace role, a grant by name, or a group. Editors and owners see the whole list; viewers see their own level. The panel also warns about public links and embed tokens that are still live, because restricting an item does not revoke them.
+
+## Private projects and workspaces
+
+A grant never opens a private project: a notebook in a project someone cannot read stays hidden from them. Nothing crosses workspaces: you can only grant to members and groups of the same workspace.
+
+## Audit
+
+Every change is recorded in the audit log: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` and `access_group.member.remove` and `access_settings.update`.
+
+## Limits on evaluation accounts
+
+Evaluation accounts keep a small number of groups and grants (see **Usage & limits**). Licensed installs have no cap.
+
+## API
+
+`GET /workspaces/{id}/resources/{kind}/{item}/access` returns the panel; `PUT .../access/visibility`, `POST .../access/grants`, `DELETE .../access/grants/{grant}` and `PUT .../access/owner` change it. `kind` is one of `dashboard`, `query`, `pivot`, `semantic_model`, `agent`, `workflow`, `notebook`, `data_source`. Groups live under `/workspaces/{id}/access-groups`.

@@ -1,0 +1,55 @@
+---
+sourceHash: "24c2aba0e217"
+title: "Entender la deriva"
+description: "Deriva de datos frente a deriva de concepto, cómo mide el PSI un cambio en las entradas y dónde leerlo en mymlflow."
+kind: concept
+minutes: 8
+app:
+  section: health
+  demo: true
+theory: ["mlops/drift", "mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
+checkpoint: "Deberías ver el panel Umbrales de deriva con el Umbral de PSI (todas las variables) en 0,2 por defecto, y poder decir cuál de los dos tipos de deriva puede medir la app por sí sola."
+---
+
+En este paso aprendes los dos tipos de deriva y encuentras dónde los muestra mymlflow. Importa porque la deriva es la causa habitual de que un buen modelo deje de serlo poco a poco, y leer mal su puntuación lleva a ignorar problemas o a falsas alarmas.
+
+## La idea
+
+Un modelo aprende de una foto del pasado y luego trabaja en un mundo que sigue moviéndose.
+
+**La deriva de datos** significa que cambian las entradas: los clientes son más jóvenes, los precios más altos, un formulario gana una opción nueva. La regla que une entradas y resultado puede seguir valiendo, pero el modelo ve ahora zonas donde tenía pocos ejemplos.
+
+**La deriva de concepto** significa que cambia la relación entre las entradas y el objetivo. El mismo perfil de cliente antes significaba "se queda" y ahora "se va", porque un competidor lanzó un plan más barato. Las entradas parecen idénticas, así que no se ve en ellas.
+
+La deriva de datos solo necesita las entradas que recibe el endpoint, así que mymlflow puede medirla por sí mismo. La de concepto necesita resultados reales, que llegan tarde (sabes si un cliente se dio de baja semanas después). Por eso la deriva de entradas es el aviso temprano, y por eso es un aviso, no una prueba de que las predicciones sean erróneas.
+
+El **Índice de Estabilidad de la Población (PSI)** compara una variable en dos ventanas. Los valores de referencia se reparten en tramos y el PSI suma cuánto cambió el peso de cada tramo. Vale cero si nada se movió y crece cuanto más se separan los pesos. Una lectura habitual: por debajo de 0,1 estable, de 0,1 a 0,2 cambio moderado, por encima de 0,2 cambio significativo. Son convenciones, no leyes. Con pocos valores, el ruido solo puede llevar el PSI por encima de 0,2, y por eso una variable se puntúa únicamente con suficientes valores.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre tu despliegue y selecciona la pestaña **Monitorizar**. En **Umbrales de deriva**, lee **Umbral de PSI (todas las variables)**: por defecto es 0,2.
+2. Lee **Tamaño de la referencia (predicciones)** y **Ventana actual (predicciones)**. La referencia son las primeras predicciones registradas tras entrar en servicio el modelo actual y no se desplaza, así que un cambio lento y constante sigue viéndose en vez de convertirse en la nueva normalidad. La ventana actual son las predicciones más recientes.
+3. Fíjate en **Mín. de valores por variable** y en la línea "La puntuación empieza después de N predicciones de una fila desde que este modelo entró en producción; van M registradas".
+4. Busca **Umbrales por variable** y **Agregar umbral**: así das a una variable volátil su propio umbral sin relajar las demás.
+5. Selecciona **Despliegues** > **Salud**. En **Monitoreo de deriva**, cada fila de informe muestra su gravedad, las **Variables con deriva** y el **PSI promedio**. Abre un informe para ver el **Resumen de deriva por variable**, con el tipo y la puntuación de cada una.
+6. Busca una variable marcada **sin monitorear**: aquella donde ninguna categoría reúne al menos el 5 % de los valores de referencia (un identificador, por ejemplo) no se puede puntuar con PSI. Las variables categóricas reciben un PSI sobre las frecuencias de categoría más la V de Cramer, entre 0 y 1.
+
+</Steps>
+
+<Note>
+La demo no puede registrar suficientes predicciones para puntuar deriva ni guardar umbrales, así que algunos paneles quedan vacíos. La disposición es la misma en un espacio de trabajo completo, donde solo los administradores pueden guardar umbrales o pulsar **Revisar ahora**.
+</Note>
+
+## Errores comunes
+
+- Leer la deriva como una tasa de error. La deriva dice que las entradas se movieron, no que el modelo se equivoque.
+- Poner la ventana o el mínimo demasiado pequeños. La app bloquea el caso extremo ("El mínimo de valores por variable no puede superar el tamaño de la referencia ni el de la ventana actual"), pero valores pequeños siguen dando falsas alarmas.
+- Diluir un problema en el promedio. Unas pocas variables clave pueden derivar con fuerza mientras la media se ve tranquila: lee el **Resumen de deriva por variable** una a una.
+- Ignorar la deriva de concepto porque las entradas salen limpias. Compara las predicciones con los resultados reales cuando lleguen.
+
+## Como científico de datos
+
+Trata el PSI como un detector de humo, no como un veredicto: cuando salta, mira la variable, las fechas y el contexto de negocio antes de actuar. Elige los umbrales según el coste de una falsa alarma frente a una deriva no detectada, y usa umbrales por variable para entradas que se mueven por naturaleza, como las estacionales. Lee [Deriva](/mlops/drift/) para el cálculo del PSI con un ejemplo resuelto, y [Monitorización](/mlops/monitoring/) para el panorama general.

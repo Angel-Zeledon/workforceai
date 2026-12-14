@@ -1,0 +1,5 @@
+#!/bin/sh
+# SageMaker starts the container as `docker run <image> serve`; this wrapper
+# ignores arguments so the same image works on every platform. Cloud Run and
+# similar platforms set PORT; the default is 8080.
+exec uvicorn app:app --host 0.0.0.0 --port "${PORT:-8080}"

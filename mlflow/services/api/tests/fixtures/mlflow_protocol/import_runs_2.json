@@ -1,0 +1,44 @@
+{
+  "runs": [
+    {
+      "info": {
+        "run_id": "r-solo",
+        "experiment_id": "2",
+        "run_name": "solo",
+        "status": "RUNNING",
+        "start_time": 1700000009000,
+        "lifecycle_stage": "active"
+      },
+      "data": {
+        "metrics": [],
+        "params": [
+          {
+            "key": "seed",
+            "value": "7"
+          }
+        ],
+        "tags": []
+      },
+      "inputs": {
+        "dataset_inputs": [
+          {
+            "tags": [
+              {
+                "key": "mlflow.data.context",
+                "value": "training"
+              }
+            ],
+            "dataset": {
+              "name": "customers",
+              "digest": "abc123",
+              "source_type": "local",
+              "source": "{\"uri\": \"customers.csv\"}",
+              "schema": "{\"columns\": 3}",
+              "profile": "{\"rows\": 100}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

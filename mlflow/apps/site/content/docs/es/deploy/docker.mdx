@@ -1,0 +1,155 @@
+---
+sourceHash: "ba746d822b38"
+title: "Desplegar con Docker"
+description: "Construye el kit de despliegue en una imagen de contenedor y ejecútala donde funcione Docker."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+---
+
+El kit de Docker convierte un modelo entrenado en una imagen de contenedor con un pequeño servicio de predicción dentro. La misma imagen se ejecuta en tu portátil, en un servidor y en todas las plataformas de contenedores de las otras guías de despliegue. La construyes tú, así que el modelo se queda en tu infraestructura.
+
+## Descargar el kit de Docker
+
+<Steps>
+
+### Abre el panel Desplegar y exportar
+
+En la página de una ejecución, selecciona **Desplegar el mejor modelo**. En la página de un candidato de modelo, abre la pestaña **Desplegar y exportar**. Si la ejecución tiene varios candidatos, elige uno en el menú **Modelo**.
+
+### Descarga el kit
+
+Abre la pestaña **Desplegar en cualquier lugar**. En la tarjeta **Docker**, selecciona **Descargar kit**. Tu navegador guardará un archivo zip llamado `<modelo>_docker_kit.zip`.
+
+### Descomprímelo
+
+```bash
+unzip my-model_docker_kit.zip -d my-model-kit
+cd my-model-kit
+```
+
+</Steps>
+
+Selecciona **Cómo desplegar** en la tarjeta para ver los mismos pasos en forma breve. El kit no contiene credenciales, y puedes volver a generarlo en cualquier momento.
+
+## Qué contiene
+
+| Archivo | Para qué sirve |
+|---|---|
+| `app.py` | El servicio de predicción (FastAPI). |
+| `pipeline.joblib` | El modelo ajustado: preprocesamiento y estimador juntos. |
+| `input_schema.json` | Las columnas de entrada que acepta el servicio. También contiene una fila de ejemplo y nunca se sirve. |
+| `sample.json` | Un cuerpo de solicitud de ejemplo. |
+| `requirements.txt` | Versiones fijadas de todo lo necesario para cargar el modelo, más el servicio. |
+| `Dockerfile`, `.dockerignore`, `serve` | La construcción del contenedor: usuario sin privilegios de root, puerto 8080 y una comprobación de estado. |
+| `README.md` | Comandos exactos para tu modelo. |
+| `BUNDLE_README.md`, `predict.py`, `model.onnx` | El paquete portable. `model.onnx` está presente solo cuando la familia del modelo puede convertirse. |
+
+El `Dockerfile` parte de una imagen ligera de Python cuya versión menor coincide con la de Python que entrenó el modelo. Esto importa porque los archivos de modelo son sensibles a las versiones de las bibliotecas. `requirements.txt` fija las mismas versiones que estaban instaladas donde se entrenó el modelo.
+
+## Construir y ejecutar
+
+El `README.md` del kit contiene el nombre exacto de la imagen y la etiqueta. El nombre de la imagen sale del identificador del modelo, y la etiqueta, del candidato, así que dos modelos nunca comparten etiqueta. Los ejemplos siguientes usan `my-model:v-1`.
+
+```bash
+docker build -t my-model:v-1 .
+docker run --rm -p 127.0.0.1:8080:8080 my-model:v-1
+```
+
+El `127.0.0.1:` antes del puerto mantiene el servicio accesible solo desde este equipo. Es deliberado: el servicio no tiene autenticación.
+
+<Warning title="No publiques el puerto en internet">
+El servicio de predicción no comprueba quién lo llama y no usa TLS. Para que otros sistemas puedan alcanzarlo, pon delante un proxy inverso, una pasarela de API o una red privada que autentique a quien llama.
+</Warning>
+
+El servicio lee estas variables de entorno. Todas son opcionales.
+
+| Variable | Valor por defecto | Significado |
+|---|---|---|
+| `PORT` | `8080` | Puerto en el que escucha el servicio. |
+| `MAX_BATCH_SIZE` | `1000` | Máximo de registros aceptados en una solicitud. |
+| `MAX_BODY_BYTES` | `5242880` (5 MB) | Tamaño máximo del cuerpo de una solicitud aceptada. |
+
+## Enviar una predicción
+
+El servicio tiene estas rutas:
+
+| Ruta | Propósito |
+|---|---|
+| `GET /health` | Indica que el servicio está en ejecución. |
+| `GET /schema` | Devuelve los nombres de columnas y los tipos de datos que espera el modelo. Nunca devuelve valores de ejemplo. |
+| `POST /predict` | Devuelve predicciones para una lista JSON de registros. |
+| `GET /ping`, `POST /invocations` | Las mismas comprobaciones y predicciones, con los nombres que espera Amazon SageMaker. `/invocations` también acepta CSV con una fila de encabezado. |
+
+Envía una lista de registros. Cada registro debe tener exactamente las columnas de `input_schema.json`: una columna que falte o que sobre hace que la solicitud se rechace con el estado 422. El `sample.json` del kit es una solicitud lista para usar.
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+curl -X POST http://localhost:8080/predict \
+  -H "Content-Type: application/json" \
+  -d @sample.json
+```
+
+</Tab>
+<Tab label="Python">
+
+```python
+import json
+import requests
+
+records = json.load(open("sample.json"))
+response = requests.post("http://localhost:8080/predict", json=records, timeout=30)
+response.raise_for_status()
+print(response.json())
+```
+
+</Tab>
+</Tabs>
+
+También puedes enviar `{"records": [ ... ]}` en lugar de una lista directa. La respuesta tiene una lista `predictions` con un valor por registro. En un modelo de clasificación también tiene `probabilities` (una lista por registro) y `classes` (las etiquetas de clase, en el mismo orden que cada lista de probabilidades). Por ejemplo:
+
+```json
+{
+  "predictions": ["yes"],
+  "probabilities": [[0.18, 0.82]],
+  "classes": ["no", "yes"]
+}
+```
+
+Los errores son breves y nunca incluyen detalles internos. La razón detallada se escribe en los registros del contenedor.
+
+| Estado | Significado |
+|---|---|
+| `413` | El cuerpo supera `MAX_BODY_BYTES`, o el lote tiene más registros que `MAX_BATCH_SIZE`. |
+| `422` | El cuerpo no es JSON válido, los registros tienen columnas que faltan o sobran, o una columna numérica contiene texto. |
+| `500` | El modelo falló con esta entrada. Revisa los registros del contenedor. |
+
+## Comprobación de estado
+
+`GET /health` responde `{"status": "ok"}` en cuanto el modelo está cargado. El `Dockerfile` ya incluye un `HEALTHCHECK` que la llama cada 30 segundos, así que `docker ps` muestra el contenedor como `healthy` o `unhealthy`. Los orquestadores pueden usar la misma ruta como sonda de disponibilidad y de vitalidad.
+
+```bash
+curl http://localhost:8080/health
+```
+
+### Opcional: informar predicciones a mymlflow
+
+El servicio puede enviar cada predicción a mymlflow para que veas el volumen y la deriva de un modelo que se ejecuta fuera de mymlflow. Está desactivado a menos que definas ambas variables, y nunca ralentiza ni hace fallar una predicción.
+
+```bash title="monitor.env"
+PYCARET_MONITOR_URL=<MONITOR_URL>
+PYCARET_MONITOR_KEY=<MONITOR_KEY>
+```
+
+Obtén los valores en la pestaña **Monitorearlo**, como se describe en [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/). Añade `--env-file monitor.env` a `docker run` y mantén el archivo fuera del control de versiones. Los nombres de las variables conservan un prefijo histórico; úsalos exactamente como están escritos.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar en Kubernetes" href="/docs/deploy/kubernetes/">Ejecuta la misma imagen en un clúster con manifiestos listos.</Card>
+<Card title="Desplegar en AWS" href="/docs/deploy/aws/">Sube la imagen a Amazon ECR y ejecútala en ECS o SageMaker.</Card>
+<Card title="Elige dónde desplegar" href="/docs/deploy/overview/">Compara todas las formas de poner un modelo en producción.</Card>
+</CardGrid>

@@ -1,0 +1,89 @@
+---
+title: "My customers"
+description: "From a table of orders to your best customers, who is drifting away and ready churn and value pipelines, without writing code."
+status: complete
+updated: "2026-12-07"
+---
+
+**My customers** turns a table with one row per order into answers a shop owner can use: who your best customers are, who has gone quiet, how many come back after their first order, and a ready-made way to predict who will leave and what each customer will be worth.
+
+The first part is plain arithmetic on your orders. No model is trained, the same file always gives the same numbers and you see results in seconds. The second part creates the tables and pipelines for the predictions.
+
+## What your orders need
+
+One row per order (or per order line), with three columns:
+
+| Column | What it holds |
+|---|---|
+| Customer | An id or e-mail that is the same for every order of that person |
+| Order date | The day of the order |
+| Order amount | What the order was worth, ideally **before tax and shipping** (a subtotal or net sales column). Text such as `1,234.56` or `1.234,56 EUR` is read correctly |
+
+Optional columns make the results richer: an **order number** (several lines of the same order are merged into one), a **product** (adds the product ABC list) and a **channel** (used by the prediction models). Columns are found by name in English and Spanish; you can change any of them.
+
+The orders can be a CSV file, a link, a database table or a [Shopify or WooCommerce connection](/docs/guides/data/connections/) (its `orders` or `order_lines` table: `net_sales`, `counts_as_sale` and `customer_key` are used as they are). Spreadsheet and Parquet uploads are not read as orders. No orders at hand? Use **Try with an example shop**.
+
+### What counts as a sale
+
+The numbers are **net revenue**, so they match your sales report rather than the money that went through the till:
+
+- **Cancelled, voided, failed, pending, draft and test orders** are not sales. Map a status column (or a "cancelled at" date, or a yes/no test flag) under **More columns** and they are left out and counted in the notes.
+- **Returns are subtracted from their order.** With an order number, a negative line is netted against the order it belongs to; an order refunded in full stops counting. A refund column is subtracted too. A negative row that cannot be matched to an order is left out and counted.
+- **Tax and shipping** are taken off a gross total when you map those columns. When only a total with tax is available, the revenue card says so.
+- **Prices that include VAT** (most European shops): for an uploaded file, tick **Prices include tax** under **More columns**. The tax column is subtracted when you choose one; otherwise give the VAT rate and the amounts are divided by 1 + the rate (with 21 %, 121 becomes 100). It is off by default, and store connections do not need it: they already give net sales.
+- **One currency per analysis.** Orders in several currencies are refused with a clear message.
+- With a **cost** column, the value of a customer is **margin**, not revenue.
+
+### Guests and identity
+
+A guest checkout is not a customer id: WooCommerce gives every guest the id `0`, and summing them would create one giant "customer". Ids such as `0`, empty or `guest` fall back to the **e-mail** (trimmed and in lower case, so `Ana@Shop.com ` and `ana@shop.com` are one person). A guest order with neither is left out of every per-customer number and counted in the notes ("12 guest orders are not linked to any customer"). Rows with an unreadable date or amount are left out and counted as well.
+
+<Steps>
+
+1. Open **Datasets** and choose **My customers** (or go to `/workspaces/<id>/customers`).
+2. Pick the orders dataset and select **Analyse my customers**. Check the column choice and change it if needed.
+3. Read the tabs: **Overview**, **Segments**, **Best customers**, **Cohorts** and **Overdue**.
+4. To predict, select **Build prediction models**. Nothing needs configuring.
+
+</Steps>
+
+## What you get
+
+- **Overview**: customers, orders, revenue, average order, share who bought again and how much the top 10% bring, plus notes such as a short history or few repeat buyers.
+- **Segments (RFM)**: each customer gets a score from 1 to 5 for how recently they bought, how often and how much, and is placed in a group such as best customers, loyal, at risk, can't lose or lost. When most customers ordered once, frequency uses fixed bands (1, 2, 3, 4-5, 6+ orders) so that two orders are not already "best customers". The money score decides who is a best customer and who is a "can't lose" big spender. Next to each group you see what that group really did over the following period, measured on your own past orders: the share that ordered again and the average spend. Download every customer with their group as a CSV.
+- **Best customers (ABC)**: customers (and products) sorted by revenue. A brings the first 80%, B the next 15% and C the last 5%.
+- **Cohorts**: customers grouped by the month of their first order, with the share who ordered again after 1, 2, 3 months and so on.
+- **Overdue**: repeat customers who have waited more than twice as long as they usually do between orders, biggest spenders first. A list of whom to watch, with no model involved.
+
+### Who to act on
+
+The customers most likely to leave are not the ones a discount moves most: many have already decided, and others would have come back anyway (they get the discount for nothing). Use the lists to decide whom to watch and talk to, and before sending an offer keep a **control group**: choose "Keep 10% aside" next to the download and the CSV gets a `group` column (`contact` or `control`). The overdue list starts with 10% aside (you can choose none). The same customers stay in the control group every time, and the churn model built from these orders holds out the same customers in its batch files and scheduled lists. People on the workspace's opt-out list are left out of the file. After the campaign, use the results in **Who it works for** (uplift) to learn whom the offer really moved.
+
+## Predict churn and value
+
+**Build prediction models** creates, in one step:
+
+- a **churn training** dataset: one row per active customer and cut-off date with features computed up to that date and a `churned` column;
+- a **value training** dataset with `spend_next` (net revenue in the following period, 365 days by default, shortened when your history is short) or `margin_next` when a cost column is mapped;
+- a **customers today** dataset with the same features at the last day of your data, ready to score;
+- a project with two pipelines, **Churn risk** and the spend one, with sensible steps and models already chosen.
+
+**Churn is a definition you choose, not a fact.** In a shop nobody cancels, they just stop buying. By default a repeat customer counts as lost after **twice their own usual time between orders** (30 to 365 days), and a one-time buyer after the **store window**: the days within which 8 in 10 of your returning customers order again (90 days when there are too few repeat orders to measure). You can type your own store window under **Advanced** (coffee ~45 days, fashion ~120, furniture ~365) or use the same window for everyone.
+
+Only customers who are **still plausibly active** are predicted: someone silent for more than three of their windows has already left and is not a case to predict (they stay in the Lost and Hibernating segments). The training tables stack **up to four cut-off dates a quarter apart** (`snapshot_date`), so one season does not define the model, and cross-validation keeps every customer in a single fold. Features only use orders up to each cut-off and labels only the days after it, so a model never learns from the future.
+
+The spend pipeline is ranked by R2, not by mean absolute error: most customers spend nothing next year, and MAE would reward predicting about zero for everybody. Read its output as tiers (top 10%, next 20% ...), not as an amount per person.
+
+### The tables follow your orders
+
+The three tables are a recipe on your orders, not frozen copies. When the orders refresh (a store connection, a link or a database table that refreshes on a schedule), the tables are made again from the new orders, so a scheduled prediction on "customers today" scores this week's customers and a retrain learns from the latest cut-offs. You can also press **Refresh** on any of the tables. With an uploaded file, upload the new orders or connect the store to get this.
+
+Train a pipeline, deploy the best model and run it on the "customers today" dataset (with [batch](/docs/guides/deployments/batch-predictions/) or scheduled predictions) to get a scored list.
+
+<Warning title="Short history">
+Building prediction tables needs at least 60 days of orders and 50 customers before the cut-off. Predictions get better with six months or more. The value estimate learns only from customers who order again: below about 180 days of orders or 200 repeat customers it still builds, but the Segments tab and the build result warn that it is rough, so use it to rank segments rather than as an amount. The analysis tabs work with any amount of data, and the notes tell you when a result is weak. Values are model estimates of spending in the period, not a promise in money.
+</Warning>
+
+## From the API and MCP
+
+The same analysis is in the API: `POST /api/v1/data-sources/{id}/customers/analyze` (scope `read`), `.../export` (CSV of customers or the overdue list; `control_percent` adds the control group) and `.../build` (scope `write`); `POST /api/v1/workspaces/{id}/customers/example` creates the example. The [MCP server](/docs/mcp/server/) has the read-only tool `analyze_customers`.

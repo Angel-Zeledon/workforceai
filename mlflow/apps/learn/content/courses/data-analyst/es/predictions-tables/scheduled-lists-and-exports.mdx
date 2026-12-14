@@ -1,0 +1,48 @@
+---
+sourceHash: "253149e9d607"
+title: "Programa una lista a tu bandeja, una hoja o un webhook"
+description: "Crea una predicción programada que puntúa una fuente según un calendario, conserva las filas que te importan y entrega la lista."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/scheduled-predictions", "guides/deployments/actions-after-prediction"]
+checkpoint: "Deberías ver un calendario con su próxima ejecución, una vista previa de las primeras 20 filas y una entrega por correo, un enlace privado para Google Sheets o un webhook."
+---
+
+En este paso harás que una lista llegue sola, por ejemplo cada lunes a las 8:00 los clientes con más probabilidad de irse. Importa porque la lista que nadie tiene que acordarse de ejecutar es la que se usa.
+
+## La idea
+
+Una **predicción programada** lee una fuente de datos según un calendario, la puntúa con un despliegue, conserva las filas que eliges y entrega la lista. Cada ejecución vuelve a leer la fuente, así que una consulta a base de datos o una dirección web trae filas nuevas; un archivo subido da siempre las mismas filas. La entrega puede ser por **correo** (resumen más CSV, solo a miembros verificados del espacio de trabajo), un **enlace privado** que siempre devuelve el último CSV o un **webhook**. Con la regla de acción activada, las listas llevan `decision` y `rank`, y un **Grupo de control** aparta algunas filas para medir si actuar funciona.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un despliegue activo, la pestaña **Programación** y **Nueva programación**. En **Datos**, ponle nombre y elige la **fuente de datos** (conecta una base de datos o un enlace en **Datos** si las filas deben cambiar).
+2. En **Cuándo**, elige **cada día**, **cada semana** o **cada mes**, la hora y la **zona horaria**; **Avanzado (cron)** acepta una expresión de cinco campos como `0 8 * * 1`.
+3. En **Lista**, elige **Conservar solo algunas filas** (por ejemplo `probability_churn` al menos `0.7`), **Ordenar por** y **solo las primeras** N, las **Columnas a incluir** y una **Columna que identifica la fila**. Pulsa **Probar con los datos** para ver nombres de columna reales; no se guarda ni se envía nada.
+4. En **Entrega**, elige **Correo** (elige miembros), **Enlace privado para una hoja de cálculo** o **Webhook**, luego **Revisa** las primeras 20 filas y pulsa **Crear programación**. Para el enlace, pulsa **Crear enlace** y copia la fórmula `=IMPORTDATA(...)` enseguida: se muestra una vez.
+5. Usa **Ejecutar ahora** para probar y **Pausar** para detener el calendario. Todas las programaciones aparecen también en la página **Programaciones**. Opcionalmente define un **Grupo de control** (hasta el 50 %) para apartar filas y poder medir.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Programar un archivo subido y esperar filas nuevas. Conecta una base de datos o un enlace.
+- Escribir una dirección de correo. El correo solo va a miembros verificados del espacio de trabajo, hasta 10 por programación.
+- Pegar el enlace privado en un lugar compartido. Cualquiera que lo tenga puede leer el CSV; créalo de nuevo si se filtra.
+
+## Si vienes de…
+
+- **Power BI.** Las suscripciones y las actualizaciones programadas allí entregan un informe según un calendario. Una programación aquí entrega una lista puntuada, con filtro y los N primeros, y dice qué cambió desde la última ejecución.
+- **Tableau.** Las suscripciones envían vistas. Esto envía una tabla con la respuesta del modelo para cada fila, como adjunto, enlace o webhook firmado.
+- **Looker.** Las entregas programadas de una consulta guardada son lo más parecido; esto añade la puntuación del modelo y la regla de acción.
+- **Excel.** Actualizar a mano una consulta conectada cada lunes se convierte en una programación que ya se ejecutó cuando abres el archivo.

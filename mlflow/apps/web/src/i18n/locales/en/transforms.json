@@ -1,0 +1,298 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "page": {
+    "title": "SQL models",
+    "subtitle": "Build tables from SELECT statements that read each other, test them, and keep every result as a dataset version."
+  },
+  "tab": {
+    "label": "SQL models sections",
+    "models": "Models",
+    "dag": "DAG",
+    "runs": "Runs",
+    "contracts": "Contracts and freshness",
+    "docs": "Docs"
+  },
+  "models": {
+    "intro": "A model is one SELECT. It can read datasets, tables of a connection and other models, and its result becomes a dataset.",
+    "new": "New model",
+    "cap": "{{used}} models (limit: {{max}})",
+    "noCap": "none",
+    "emptyTitle": "No SQL models yet",
+    "emptyBody": "Create a model, for example SELECT city, SUM(amount) FROM [[data:Orders]] GROUP BY city, and run it.",
+    "col": {
+      "name": "Model",
+      "kept": "Kept as",
+      "reads": "Reads",
+      "status": "Last run",
+      "freshness": "Freshness",
+      "rows": "Rows"
+    },
+    "testsCount_one": "{{count}} test",
+    "testsCount_other": "{{count}} tests"
+  },
+  "editor": {
+    "back": "Back to models",
+    "newTitle": "New model",
+    "sqlTitle": "SQL",
+    "sqlHint": "One read-only SELECT. Refer to other things with [[model:name]], [[data:Dataset]], [[table:Connection/schema.table]] and [[var:name]].",
+    "placeholder": {
+      "model": "model_name",
+      "data": "Dataset name",
+      "table": "Connection/schema.table",
+      "var": "start"
+    },
+    "preview": "Preview 100 rows",
+    "previewMeta": "{{rows}} rows shown · engine: {{engine}}",
+    "compiled": "Compiled SQL",
+    "runTests": "Run tests on the stored output",
+    "noTests": "This model has no tests.",
+    "testsTitle": "Tests",
+    "testsHint": "A list of data-validation rules, plus relationships. A failing test keeps the new output from being stored.",
+    "testsJsonError": "The tests are not a valid JSON list.",
+    "askColumn": "Column name",
+    "addNotNull": "Add: not empty",
+    "addUnique": "Add: unique",
+    "docsTitle": "Documentation",
+    "description": "Description",
+    "columnNotes": "Column notes",
+    "columnNotesHint": "One per line: column: what it holds",
+    "tags": "Tags (comma separated)",
+    "settingsTitle": "How it runs",
+    "name": "Name",
+    "nameHint": "Lowercase letters, digits and _. Other models read it as [[model:name]].",
+    "materialize": "Keep the result as",
+    "key": "Unique key",
+    "keyHint": "Columns that identify a row, comma separated.",
+    "incColumn": "Incremental column",
+    "engine": "Engine",
+    "sla": "Freshness limit (hours)",
+    "slaHint": "Shown as stale when the last good run is older.",
+    "writeTitle": "Also write to a table",
+    "writeConn": "Connection",
+    "writeNone": "Do not write out",
+    "writeTable": "Table",
+    "writeTableHint": "schema.table",
+    "writeMode": "Write mode",
+    "append": "Append rows",
+    "merge": "Merge on the key",
+    "versionNote": "Note for this version",
+    "save": "Save",
+    "saved": "Saved.",
+    "run": "Run this model",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this model? Its output dataset stays.",
+    "versions": "Versions",
+    "useVersion": "Use this SQL"
+  },
+  "mat": {
+    "view": "View (not stored)",
+    "table": "Table (rebuilt each run)",
+    "incremental": "Incremental table"
+  },
+  "eng": {
+    "auto": "Automatic",
+    "duckdb": "Local (DuckDB)",
+    "source": "On the source"
+  },
+  "modelStatus": {
+    "pending": "Pending",
+    "running": "Running",
+    "succeeded": "Built",
+    "unchanged": "Unchanged",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "cancelled": "Cancelled"
+  },
+  "runStatus": {
+    "queued": "Queued",
+    "running": "Running",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "partial": "Partly succeeded",
+    "cancelled": "Cancelled"
+  },
+  "testStatus": {
+    "pass": "Passed",
+    "warn": "Warning",
+    "fail": "Failed"
+  },
+  "freshness": {
+    "fresh": "Fresh",
+    "stale": "Stale",
+    "never": "Never built",
+    "n/a": "Not stored",
+    "unknown": "Unknown",
+    "no_sla": "No limit set",
+    "age": "Updated {{hours}} h ago",
+    "limit": "limit {{hours}} h"
+  },
+  "dag": {
+    "intro": "Datasets and tables on the left, then one column per layer. Lines show which model reads which.",
+    "emptyTitle": "Nothing to draw yet",
+    "emptyBody": "Create models and the graph of what reads what appears here.",
+    "kind": {
+      "data": "Dataset",
+      "table": "Table"
+    }
+  },
+  "runs": {
+    "runTitle": "Run models",
+    "names": "Models (empty = all)",
+    "namesPlaceholder": "orders_clean, daily_sales",
+    "opt": {
+      "upstream": "Also what they read",
+      "downstream": "Also what reads them",
+      "full_refresh": "Rebuild incremental models",
+      "tests": "Run tests"
+    },
+    "start": "Run",
+    "backfill": "Backfill by date…",
+    "cancel": "Cancel run",
+    "emptyTitle": "No runs yet",
+    "emptyBody": "Runs of your models appear here with what each one did.",
+    "summary": "{{ok}} of {{total}} models · {{rows}} rows added",
+    "trigger": {
+      "manual": "Manual",
+      "schedule": "Schedule",
+      "pipeline": "Pipeline",
+      "backfill": "Backfill",
+      "api": "API"
+    },
+    "col": {
+      "rowsIn": "Rows read",
+      "rowsAdded": "Rows added",
+      "version": "Dataset",
+      "engine": "Engine",
+      "ms": "ms"
+    }
+  },
+  "backfill": {
+    "title": "Backfill",
+    "intro": "Run once per date partition, a few at a time, retrying the ones that fail.",
+    "start": "First day",
+    "end": "Last day (included)",
+    "dateHint": "Like 2025-01-31",
+    "granularity": "Partition size",
+    "gran": {
+      "day": "Day",
+      "hour": "Hour",
+      "week": "Week",
+      "month": "Month"
+    },
+    "models": "Models",
+    "modelsHint": "Names separated by commas. The SQL receives [[var:start]], [[var:end]] and [[var:key]].",
+    "pipelineHint": "The pipeline receives the run parameters partition_start, partition_end and partition_key.",
+    "concurrency": "At the same time",
+    "retries": "Retries per partition",
+    "go": "Start backfill",
+    "progress": "{{done}} of {{total}} partitions done",
+    "failed": "{{count}} failed",
+    "stop": "Stop starting new ones",
+    "part": {
+      "pending": "Waiting",
+      "running": "Running",
+      "succeeded": "Done",
+      "failed": "Failed",
+      "cancelled": "Stopped"
+    }
+  },
+  "docs": {
+    "intro": "Generated from your models: what each one holds, reads and tests.",
+    "markdown": "Download as Markdown",
+    "emptyTitle": "No models to document",
+    "emptyBody": "The reference appears here once you create models.",
+    "undocumented": "Needs notes",
+    "noDescription": "No description yet.",
+    "reads": "Reads",
+    "readBy": "Read by",
+    "column": "Column",
+    "type": "Type",
+    "description": "Description",
+    "tests": "Tests"
+  },
+  "contracts": {
+    "intro": "How fresh each dataset is against its limit, and whether its data contract holds.",
+    "attention": "{{count}} datasets need attention.",
+    "allGood": "Everything is within its limits ({{count}} contracts).",
+    "emptyTitle": "No datasets yet",
+    "emptyBody": "Add data and its freshness appears here.",
+    "col": {
+      "dataset": "Dataset",
+      "freshness": "Freshness",
+      "asOf": "Up to date as of",
+      "contract": "Contract"
+    },
+    "none": "No contract"
+  },
+  "contract": {
+    "title": "Data contract",
+    "intro": "What this dataset promises: size, columns, and how recent it is. It is checked after each refresh and on a schedule; a breach raises an alert once.",
+    "status": {
+      "ok": "Met",
+      "breached": "Breached",
+      "error": "Could not check"
+    },
+    "lastCheck": "Last checked {{when}}",
+    "breachSince": "breached since {{when}}",
+    "violations": "Violations",
+    "wholeTable": "Table",
+    "minRows": "Minimum rows",
+    "maxRows": "Maximum rows",
+    "change": "Largest row change (%)",
+    "sla": "Freshness limit (hours)",
+    "slaHint": "Hours since the data was last brought up to date.",
+    "maxAge": "Newest value at most (hours old)",
+    "dateColumn": "Date column",
+    "columns": "Columns (JSON)",
+    "columnsHint": "[{\"name\": \"id\", \"dtype\": \"int\", \"nullable\": false}]",
+    "columnsJsonError": "The columns are not a valid JSON list.",
+    "onRefresh": "Check after every refresh or model run",
+    "alertWebhook": "Send a webhook",
+    "alertEmail": "Send an email",
+    "schedule": "Also check on a schedule",
+    "nextRun": "Next check {{when}}",
+    "freq": {
+      "off": "Off",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week"
+    },
+    "create": "Create contract",
+    "save": "Save contract",
+    "suggest": "Suggest from the data",
+    "suggested": "Proposal filled in. Review it and save when it is right.",
+    "check": "Check now",
+    "remove": "Remove contract",
+    "removeConfirm": "Remove this data contract and its history?",
+    "history": "Recent checks",
+    "trigger": {
+      "refresh": "after refresh",
+      "schedule": "scheduled",
+      "manual": "manual",
+      "transform": "after model run"
+    },
+    "violationCount_one": "{{count}} violation",
+    "violationCount_other": "{{count}} violations"
+  },
+  "sync": {
+    "title": "Incremental sync",
+    "intro": "Read only new rows on each refresh instead of the whole table.",
+    "mode": "Mode",
+    "modes": {
+      "full": "Read everything",
+      "incremental": "New rows, merged by key",
+      "append": "New rows, added at the end"
+    },
+    "cursor": "Cursor column",
+    "cursorHint": "A column that only grows, like updated_at or id.",
+    "keys": "Key columns",
+    "position": "Position reached: {{cursor}} · last read: {{rows}} rows",
+    "save": "Save sync settings",
+    "readAll": "Refresh and read everything",
+    "reset": "Forget the position"
+  }
+}

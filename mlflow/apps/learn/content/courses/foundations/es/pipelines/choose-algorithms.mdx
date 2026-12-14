@@ -1,0 +1,50 @@
+---
+sourceHash: "b0e927e5f873"
+title: "Elegir algoritmos"
+description: "Elige los algoritmos candidatos en la parte Modelos y configura la validación cruzada."
+kind: app
+minutes: 7
+app:
+  section: pipelines
+  demo: true
+theory: ["craft/baselines", "supervised/classification-basics"]
+docs: ["modeling/algorithms", "modeling/cross-validation"]
+checkpoint: "Deberías ver dos o más tarjetas de algoritmos en la página Algoritmos, una tarjeta Validación cruzada con Folds de CV y Estrategia de folds, y un botón Entrenar que indica el número de algoritmos."
+---
+
+En este paso eliges los algoritmos candidatos en la parte **Modelos**, lees los ajustes de validación cruzada y guardas el resultado como una versión. Importa porque la clasificación del siguiente módulo solo es tan justa como esta configuración.
+
+## La idea
+
+Una ejecución entrena varios algoritmos sobre los mismos datos preparados y los compara en igualdad de condiciones. Ningún algoritmo gana en todo, así que comparas unos pocos de naturaleza distinta. Logistic Regression es una línea base rápida y legible. Random Forest y el gradient boosting son opciones sólidas para datos tabulares y capturan interacciones que un modelo lineal no ve. Cada candidato ve los mismos pasos y los mismos folds de validación cruzada, así que las diferencias de puntuación vienen del algoritmo y no de la configuración. El pipeline de churn preparado compara tres: Logistic Regression, Random Forest Classifier y Gradient Boosting Classifier.
+
+<Screenshot src="/courses/foundations/choose-algorithms-es.webp" alt="Paso Algoritmos con modos de búsqueda" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre tu pipeline y selecciona **Modelos** en la lista de partes (o en las pestañas en una pantalla estrecha). La página se titula **Qué modelos probar**: "Elige uno o varios. Se comparan al ejecutar el pipeline."
+2. Explora los algoritmos de clasificación, agrupados por familia, y usa el cuadro de búsqueda para encontrar uno.
+3. Selecciona **Logistic Regression**, **Random Forest Classifier** y **Gradient Boosting Classifier**. Aparece una tarjeta a la derecha por cada uno.
+4. En una tarjeta, mira el modo. **Automático** usa parámetros por defecto; **Manual** te permite configurarlos en **Parámetros avanzados**, y **Restablecer valores predeterminados** vuelve atrás. Déjalo en **Automático**.
+5. Mira **Ajuste** en una tarjeta: **Ninguno**, **Búsqueda aleatoria**, **Búsqueda en cuadrícula** o **Bayesiana**. Déjalo en **Ninguno**; el ajuste llega en el módulo de entrenamiento.
+6. Busca la tarjeta **Validación cruzada**. Lee **Folds de CV** (por defecto 10) y **Estrategia de folds** (en clasificación, **K-fold estratificada**; un pipeline de regresión ofrece K-fold y K-fold por grupos).
+7. Selecciona **Guardar versión** en la cabecera de la página. Abre **Revisar y ejecutar**: **Entrenar N modelos** indica el número de algoritmos. No lo selecciones todavía.
+
+</Steps>
+
+<Note title="¿Por qué no entrenar ahora?">
+Una demo permite 10 ejecuciones, una a la vez. Guardar no cuesta nada, así que llegas al módulo de entrenamiento con un pipeline limpio.
+</Note>
+
+## Errores comunes
+
+- No seleccionar ningún modelo. **Revisar y ejecutar** dice "Elige al menos un modelo." y ofrece **Ir a Modelos**.
+- Elegir muchos modelos casi idénticos. Suman tiempo de entrenamiento y más oportunidades de elegir un ganador por suerte.
+- Creer que **Automático** ajusta algo. Entrena con parámetros por defecto; el ajuste es la opción aparte **Ajuste**.
+- Olvidar **Guardar versión**: la página muestra **Cambios sin guardar**, y al entrenar se guardaría antes una versión nueva.
+
+## Como científico de datos
+
+Deja siempre una línea base simple en la lista: si se acerca a los modelos complejos, el simple es más fácil de explicar y más barato de ejecutar. Los folds estratificados mantienen igual el equilibrio de clases en cada fold, algo importante con un objetivo como el churn. Empieza con pocos candidatos y ajusta solo a los finalistas.

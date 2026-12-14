@@ -1,0 +1,45 @@
+---
+title: "Describe your tables once with a semantic model"
+description: "Name your tables, their relationships and the measures you report, then ask for any measure by any column without writing joins."
+kind: app
+minutes: 10
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/data/semantic-models"]
+checkpoint: "You should see a semantic model with two linked tables, one active relationship, a measure that uses an approved metric and a query that groups a measure by a column of the other table."
+---
+
+In this step you will teach the platform how your tables fit together and which numbers you report. It matters because after that, everyone asks for "revenue by customer country, by month" and gets the same joins and the same definition every time.
+
+## The idea
+
+A **semantic model** is a short declarative description, not a query language. A **table** is one data source with a short key. Columns are detected from the data: numbers can be measured, dates can be grouped by period, and the rest are dimensions. A **relationship** says that a column in one table points at a column in another. A **measure** is a named number defined once: an aggregate, a governed metric from the metrics list, or a formula built from other measures. Nothing you type is run as code.
+
+<Screenshot src="/courses/data-analyst/semantic-models-en.webp" alt="Semantic models list" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings** and select **Semantic models**. Create a model with a name.
+2. Add the tables it reads, each with a short key such as `orders` and `customers`.
+3. Add a relationship from the column on the "many" side to the key on the "one" side, for example the customer on each order. Choose **Many to one**. Only one relationship between two tables can be active; extra ones stay inactive.
+4. Add measures. An **Aggregate** sums, counts or averages a column, with optional filters. A **Governed metric** points at a metric already approved in **Metrics**, and the answer shows its version. A **Formula** combines measures with `+ - * /`.
+5. Ask for a measure by a column, for example revenue by customer country. The joins are built for you. Use the time helpers in a formula to compare this period with the last one.
+
+</Steps>
+
+## Common mistakes
+
+- A "one" side key that repeats. The query is refused and tells you how many rows repeat.
+- Grouping a measure of the "one" side by a column of the "many" side. It would repeat the numbers, so it is refused with a clear message.
+- Dividing by zero in a formula. The result is empty, not an error. Use **safe_div** where you expect zeros.
+
+## If you come from…
+
+- **Power BI.** Relationships, measures and the one-to-many direction are the same ideas as the data model in Power BI. Here the measures are declared in a form, not written in DAX.
+- **Tableau.** Relationships between logical tables play the role of data-source joins. Measures are defined once and reused, like calculated fields.
+- **Metabase.** Metabase builds joins for each question. A semantic model defines them once, so every question joins the same way.
+- **Excel.** Named measures replace cells that repeat a calculation. The model also checks that a join will not double a total.

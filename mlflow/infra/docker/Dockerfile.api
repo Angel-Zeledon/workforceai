@@ -1,0 +1,211 @@
+# syntax=docker/dockerfile:1.7
+#
+# PyCaret Control Plane — backend API image.
+#
+# Multi-stage build:
+#   - deps: resolve + install dependencies with uv (cached across rebuilds)
+#   - runtime: copy the venv + source, run as a non-root user
+#
+# Build from the repo root:
+#   docker build -f infra/docker/Dockerfile.api -t pycaret-api:dev .
+
+############################################################
+# Stage 1 — deps
+############################################################
+FROM python:3.13-slim AS deps
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_SYSTEM_PYTHON=1 \
+    UV_LINK_MODE=copy
+
+# Install uv (pinned). We copy the binary from the astral-sh/uv image to avoid
+# shipping a compiler into the deps stage.
+COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /uvx /usr/local/bin/
+
+WORKDIR /app
+
+# Copy just the metadata needed for dependency resolution so this layer is
+# cached when only source (not deps) changes.
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY packages/engine/pyproject.toml ./packages/engine/pyproject.toml
+COPY packages/engine/README.md ./packages/engine/README.md
+COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
+COPY services/api/pyproject.toml ./services/api/pyproject.toml
+COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
+
+# Install the runtime deps into a system Python (no venv inside container).
+# `--extra prod` pulls psycopg + boto3 + redis: the Postgres, MinIO and
+# Redis backends that infra/docker/docker-compose.prod.yml selects. Without
+# it the image cannot run the stack it ships with. `--extra scale` adds DuckDB
+# (MIT) for out-of-core data preparation; Dask, Ray and Spark stay optional
+# and are not in the image (see the "Large data" guide).
+RUN uv sync \
+    --package pycaret-server \
+    --extra prod \
+    --extra scale \
+    --no-dev \
+    --frozen \
+    --no-install-project
+
+# Third-party dependencies of the hosted MCP endpoint (/mcp, off unless
+# PYCARET_MCP_ENABLED=true), from the same lock file, on top of the above.
+# The internal packages themselves (mlflow-es, mlflow-es-mcp) are installed
+# from this repository in the runtime stage and are never looked up on an
+# index: they are not published, so anyone could register those names.
+COPY packages/sdk-python/pyproject.toml packages/sdk-python/README.md ./packages/sdk-python/
+COPY packages/mcp-server/pyproject.toml packages/mcp-server/README.md ./packages/mcp-server/
+RUN uv sync \
+    --inexact \
+    --package mlflow-es-mcp \
+    --no-dev \
+    --no-default-groups \
+    --frozen \
+    --no-install-workspace
+
+# The model libraries the product offers: gradient boosting, anomaly detection,
+# forecasting, SHAP and Optuna, plus nbformat (notebook export) and ONNX export.
+# Without them those tasks are missing or fail. Deliberately NOT the server's
+# own `notebook` extra: it adds jupyter-client, a kernel launcher the hosted
+# API must not carry. Same lock file, nothing re-resolved.
+RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra timeseries --extra interpret --extra tuning --extra notebook --no-dev --no-default-groups --frozen --no-install-workspace
+RUN uv sync --inexact --package pycaret-server --extra prod --extra scale --extra export --extra parquet --extra excel --extra mysql --extra oracle --extra sqlserver --no-dev --no-default-groups --frozen --no-install-workspace
+
+############################################################
+# Stage 1b — models: the pinned image-embedding model
+############################################################
+# DINOv2 ViT-S/14 (Apache-2.0), published as ONNX by a Hugging Face staff
+# account at a fixed commit. `ADD --checksum` fails the build if the bytes are
+# not exactly the ones reviewed (see docs/revamp/DECISIONS.md, 2026-11-29).
+# No torch anywhere: the API runs it with onnxruntime.
+FROM scratch AS models
+ADD --chmod=0644 --checksum=sha256:83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122e5a8114b79a8d4179ea \
+    https://huggingface.co/Xenova/dinov2-small/resolve/c2bb04a51fab207c420665f1946016107bffc701/onnx/model.onnx \
+    /dinov2-small.onnx
+COPY --chmod=0644 infra/models/manifest.json /manifest.json
+COPY --chmod=0644 infra/models/LICENSE-dinov2.txt /LICENSE-dinov2.txt
+
+# Text classification (TEXTCLF): multilingual-e5-small (MIT), int8 ONNX converted
+# by the Xenova account, at a fixed commit; the tokenizer file likewise. The
+# checksums are those of the reviewed bytes (infra/models/text/manifest.json).
+ADD --chmod=0644 --checksum=sha256:f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193     https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/onnx/model_quantized.onnx     /text/model.onnx
+ADD --chmod=0644 --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39     https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/tokenizer.json     /text/tokenizer.json
+COPY --chmod=0644 infra/models/text/manifest.json /text/manifest.json
+COPY --chmod=0644 infra/models/text/LICENSE-multilingual-e5.txt /text/LICENSE-multilingual-e5.txt
+
+############################################################
+# Stage 2 — runtime
+############################################################
+FROM python:3.13-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/app/.venv/bin:${PATH}"
+
+# LightGBM and XGBoost need the OpenMP runtime, which the slim image lacks.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
+
+# SQL Server connector: unixODBC (needed by pyodbc) and Microsoft's ODBC Driver 18,
+# installed from Microsoft's own apt repository (ACCEPT_EULA accepts its licence).
+# Build with `--build-arg WITH_MSSQL=0` to leave it out; the Add data dialog then
+# shows SQL Server as "not installed on this server" instead of failing at connect time.
+ARG WITH_MSSQL=1
+RUN if [ "$WITH_MSSQL" = "1" ]; then \
+      apt-get update && \
+      apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc && \
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg && \
+      curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list -o /etc/apt/sources.list.d/mssql-release.list && \
+      apt-get update && \
+      ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 && \
+      apt-get purge -y --auto-remove curl gnupg && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Non-root runtime user
+RUN useradd --create-home --uid 10001 pycaret
+
+WORKDIR /app
+
+# Pull the resolved venv from the deps stage
+COPY --from=deps /app/.venv /app/.venv
+
+# Copy the actual source (workspace members + root metadata)
+COPY --chown=pycaret:pycaret packages/engine ./packages/engine
+COPY --chown=pycaret:pycaret services/api ./services/api
+COPY --chown=pycaret:pycaret packages/sdk-python ./packages/sdk-python
+COPY --chown=pycaret:pycaret packages/mcp-server ./packages/mcp-server
+COPY --chown=pycaret:pycaret pyproject.toml uv.lock README.md LICENSE ./
+
+# Bundled sample datasets — referenced by api/sample_data.py which walks
+# parents of pycaret_server/api/sample_data.py looking for datasets/index.csv.
+# Without this COPY the "Browse samples" feature 500s in container builds
+# (smoke test session 57 caught this).
+COPY --chown=pycaret:pycaret datasets ./datasets
+
+# Final editable install of the workspace members. --no-deps: everything else
+# is already in the venv, and no name is ever resolved against an index.
+RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv \
+    uv pip install --python /app/.venv/bin/python --no-deps \
+        -e ./packages/engine \
+        -e ./services/api \
+        -e ./packages/sdk-python \
+        -e ./packages/mcp-server && \
+    /app/.venv/bin/python -c "import mlflow_es_mcp.http_app, mlflow_es; \
+        assert mlflow_es.__file__.startswith('/app/packages/'), mlflow_es.__file__" && \
+    mkdir -p /data/artifacts /models && chown -R pycaret:pycaret /data /models
+
+# The pinned image-embedding model and its manifest (vision, phase 1).
+# BuildKit gives a file fetched with ADD <url> mode 0600 owner root unless told
+# otherwise, and the API runs as `pycaret`: the files are 0644 here, and a check
+# after `USER pycaret` below reads them as the runtime user. The Apache-2.0
+# licence text of the weights ships next to them.
+COPY --chmod=0644 --from=models /dinov2-small.onnx /opt/models/dinov2-small.onnx
+COPY --chmod=0644 --from=models /manifest.json /opt/models/manifest.json
+COPY --chmod=0644 --from=models /LICENSE-dinov2.txt /opt/models/LICENSE-dinov2.txt
+# COPY --chmod also applies to the parent directory it creates (0644, not traversable): open it up.
+RUN chmod 0755 /opt/models
+RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/models/manifest.json')); \
+    h = hashlib.sha256(open('/opt/models/dinov2-small.onnx', 'rb').read()).hexdigest(); \
+    assert h == m['sha256'], h"
+
+# The text model (settings.texts_model_dir): same 0644 rule, hashes re-checked.
+COPY --chmod=0644 --from=models /text /opt/models/text
+RUN /app/.venv/bin/python -c "import hashlib, json; d = '/opt/models/text/'; m = json.load(open(d + 'manifest.json'));     assert hashlib.sha256(open(d + 'model.onnx', 'rb').read()).hexdigest() == m['sha256'];     assert hashlib.sha256(open(d + 'tokenizer.json', 'rb').read()).hexdigest() == m['tokenizer_sha256'];     import tokenizers"
+
+# Fail the build when a task the product offers would be missing its models.
+RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py
+
+# Fail the build when a database connector the Add data dialog offers cannot load.
+RUN if [ "$WITH_MSSQL" = "1" ]; then \
+      /app/.venv/bin/python /app/services/api/scripts/check_image_drivers.py; \
+    else \
+      /app/.venv/bin/python /app/services/api/scripts/check_image_drivers.py --no-mssql; \
+    fi
+
+ENV PYCARET_DATABASE_URL=sqlite:////data/pycaret.db \
+    PYCARET_ARTIFACT_DIR=/data/artifacts
+
+# Entrypoint manages PYCARET_SECRETS_KEY persistence across restarts.
+# See infra/docker/docker-entrypoint.sh for the rationale.
+COPY --chown=pycaret:pycaret infra/docker/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+USER pycaret
+# Fail the build when the runtime user cannot read the model (the checks above run as root).
+RUN /app/.venv/bin/python -c "import os;     [open(p, 'rb').read(1) for p in ('/opt/models/dinov2-small.onnx', '/opt/models/manifest.json', '/opt/models/LICENSE-dinov2.txt', '/opt/models/text/model.onnx', '/opt/models/text/tokenizer.json', '/opt/models/text/manifest.json')];     assert os.access('/opt/models/dinov2-small.onnx', os.R_OK)"
+VOLUME ["/data"]
+# Port 8020 keeps pycaret out of resumly's way (8000) when both run
+# locally. Containers can still publish whatever host port they want.
+EXPOSE 8020
+
+# /readyz, not /healthz — /healthz returns {"ok": true} with no database
+# check at all, so this reported healthy for a container that could not
+# reach Postgres. urlopen raises on /readyz's 503, so python exits non-zero.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request, sys; \
+                   sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["uvicorn", "pycaret_server.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8020"]

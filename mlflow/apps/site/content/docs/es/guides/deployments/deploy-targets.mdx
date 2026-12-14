@@ -1,0 +1,111 @@
+---
+sourceHash: "b6a41e77f9f2"
+title: "Destinos de despliegue"
+description: "Conecta tu Kubernetes, SageMaker, Azure ML, Vertex AI o Cloud Run, y deja que mymlflow despliegue, sincronice, reparta tráfico y vuelva atrás allí."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **destino de despliegue** es una conexión a una plataforma que tú gestionas: un clúster de Kubernetes, AWS SageMaker, Azure Machine Learning, Google Vertex AI o Google Cloud Run. Una vez conectado, mymlflow le aplica un contenedor, lee su estado, mueve el tráfico entre revisiones y vuelve atrás. El modelo sigue ejecutándose en tu cuenta; mymlflow solo maneja la plataforma.
+
+La imagen del contenedor la construyes con el [kit de despliegue](/docs/deploy/overview/) y se la das al destino. Los destinos no construyen imágenes por ti.
+
+## Conectar un destino
+
+Los administradores del espacio de trabajo abren **Ajustes > Destinos de despliegue** y seleccionan **Conectar destino**. Elige el tipo y rellena sus ajustes. Las credenciales se sellan: mymlflow las guarda cifradas, no las vuelve a mostrar y nunca las devuelve por la API. Con **Probar** llama a la plataforma con ellas y ves la identidad que resuelven.
+
+| Tipo | Ajustes | Credenciales | Destino del kit |
+|---|---|---|---|
+| Kubernetes (simple o KServe) | `api_server` (https), `namespace`, `mode` (`deployment` o `kserve`), `ca_cert` | `token` de una cuenta de servicio | `kubernetes` |
+| AWS SageMaker | `region`, `execution_role_arn`, `instance_type` | `access_key_id`, `secret_access_key`, `session_token` opcional | `aws-sagemaker` |
+| Azure ML | `subscription_id`, `resource_group`, `workspace_name`, `instance_type` | `tenant_id`, `client_id`, `client_secret` | `docker` |
+| Google Vertex AI | `project`, `region`, `machine_type` | `service_account_json` | `docker` |
+| Google Cloud Run | `project`, `region` | `service_account_json` | `gcp-cloudrun` |
+
+Kubernetes acepta el token de una cuenta de servicio y la dirección del servidor de la API, no un archivo kubeconfig. La dirección debe ser https y alcanzable desde el servidor. Si tu operador lo permitió, puedes enviar `"credentials": "ambient"` para usar la identidad del propio servidor (consulta [Destinos de despliegue para operadores](/docs/self-hosting/deploy-targets/)).
+
+<Note title="Cuentas de evaluación">
+Una cuenta de evaluación tiene límites de volumen, no funciones ausentes: 1 destino y 2 despliegues en destinos, con 2 réplicas como máximo cada uno. Consulta [Autoescalado y pools de GPU](/docs/guides/deployments/autoscaling-and-gpu-pools/).
+</Note>
+
+## Desplegar una imagen
+
+<Steps>
+
+### Construye la imagen
+
+Descarga el kit del destino que corresponda (última columna de arriba), construye la imagen y súbela a un registro que la plataforma pueda leer.
+
+### Despliega
+
+En el destino, selecciona **Desplegar**, pon un nombre y escribe la `image`. Elige el motor: `image` (tu contenedor), `kit` (un kit construido desde una versión de modelo registrada o un trial) o `vllm` (consulta [LLM con vLLM](/docs/guides/deployments/llms-with-vllm/)). Ajusta recursos y [autoescalado](/docs/guides/deployments/autoscaling-and-gpu-pools/) si los necesitas.
+
+### Síguelo
+
+El despliegue pasa por los estados de abajo. Cuando está `ready` muestra la URL del endpoint.
+
+</Steps>
+
+| Estado | Significado |
+|---|---|
+| `pending` | Aceptado, aún sin aplicar. |
+| `deploying` | La plataforma está creando o actualizando el endpoint. |
+| `ready` | Sirve las revisiones deseadas. |
+| `degraded` | Funciona, pero la plataforma informa de menos réplicas sanas de las deseadas. |
+| `failed` | La plataforma lo rechazó o no arranca. El detalle dice por qué. |
+| `deleting` | Se está quitando de la plataforma. |
+
+mymlflow sincroniza el estado con regularidad. Selecciona **Sincronizar** para leerlo ahora.
+
+## Revisiones, canary y blue/green
+
+Cada cambio de imagen crea una **revisión**. Como máximo hay dos revisiones activas a la vez y los porcentajes de tráfico suman 100.
+
+- **Añadir revisión** con 100 % sustituye a la activa (blue/green).
+- **Añadir revisión** con menos de 100 % es un canary: la nueva recibe ese porcentaje y el resto sigue en la anterior. Mueve el porcentaje con **Tráfico** hasta llegar a 100.
+- **Volver atrás** regresa a la revisión anterior, o a la que elijas. Vuelve a aplicar los ajustes guardados de esa revisión.
+
+| Capacidad | Kubernetes simple | Kubernetes KServe | SageMaker | Azure ML | Vertex AI | Cloud Run |
+|---|---|---|---|---|---|---|
+| Reparto parcial de tráfico | No (solo blue/green) | Sí | Sí | Sí | Sí | Sí |
+| Escalar a cero | No | Sí | No | No | No | Sí |
+| Métricas de autoescalado | `cpu` | `cpu`, `rps`, `concurrency` | `rps`, `cpu` | `cpu` | `cpu`, `gpu` | `concurrency` |
+
+Pedir un reparto parcial a un destino Kubernetes simple responde `deploy_target_split_unsupported`; usa KServe si necesitas canary allí.
+
+## La puerta del validador
+
+Cada despliegue, nueva revisión y subida de tráfico pasa por la misma puerta que el resto del espacio de trabajo: si el espacio exige validación, el modelo debe estar validado (`validation_required`), y si exige [aprobaciones de modelo](/docs/guides/deployments/model-approvals/), la versión del modelo debe estar aprobada (`target_model_not_approved`). Volver atrás está exento de la comprobación de aprobación, así que siempre puedes regresar a una revisión anterior.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET /workspaces/{id}/deploy-targets` | Destinos, límites y los tipos con su destino de kit y métricas de autoescalado. |
+| `POST /workspaces/{id}/deploy-targets` | Conectar: `{"name", "kind", "config", "credentials"}`. |
+| `POST /deploy-targets/{id}/test` | Comprueba las credenciales: `{"ok", "detail", "identity"}`. |
+| `POST /deploy-targets/{id}/deployments` | Desplegar: `{"name", "engine", "image", "env", "resources", "autoscale", "gpu_pool_id", "monitor"}`. |
+| `GET /target-deployments/{id}` | Estado, revisiones, tráfico. `POST .../sync` lo lee de la plataforma. |
+| `POST /target-deployments/{id}/revisions` | Nueva revisión: `{"image", "traffic_percent": 10}`. |
+| `PUT /target-deployments/{id}/traffic` | `{"traffic": {"<revision_id>": 90, "<revision_id>": 10}}`. |
+| `POST /target-deployments/{id}/rollback` | `{"to_revision_id"}` opcional. |
+| `DELETE /target-deployments/{id}` | Quita de la plataforma; `?forget=true` solo borra el registro. |
+
+Pasa `"monitor": true` al desplegar y la respuesta incluye una clave de ingesta, para monitorizar el modelo como los [modelos desplegados en otro sitio](/docs/monitoring/external-models/).
+
+Los [webhooks](/docs/api/webhooks/) `deploy_target.deployed`, `deploy_target.failed` y `deploy_target.rolled_back` avisan a tus otros sistemas.
+
+## Quién puede hacer qué
+
+| Acción | Rol |
+|---|---|
+| Conectar, editar o borrar un destino; desplegar; cambiar tráfico o escalado; borrar un despliegue | Administrador del espacio de trabajo |
+| Sincronizar y volver atrás | Editor del espacio de trabajo |
+| Ver destinos y despliegues | Cualquier miembro |
+
+<CardGrid>
+<Card title="Autoescalado y pools de GPU" href="/docs/guides/deployments/autoscaling-and-gpu-pools/">Escala lo que corre en el destino.</Card>
+<Card title="Destinos para operadores" href="/docs/self-hosting/deploy-targets/">Extras, ajustes y permisos mínimos.</Card>
+<Card title="Desplegar en cualquier sitio" href="/docs/deploy/overview/">Consigue la imagen del kit.</Card>
+</CardGrid>

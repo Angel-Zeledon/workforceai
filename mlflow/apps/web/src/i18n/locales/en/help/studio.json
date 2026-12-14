@@ -1,0 +1,425 @@
+{
+  "task": {
+    "title": "Task",
+    "body": "What kind of answer you want. Classification picks a category, regression a number, clustering finds groups, anomaly detection flags odd rows, forecasting predicts the future of a series."
+  },
+  "pipelineData": {
+    "title": "Dataset",
+    "body": "The data this pipeline is built on. A snapshot of it is taken when you create the pipeline, so later changes to the file do not alter this pipeline."
+  },
+  "pipelineVersion": {
+    "title": "Pipeline version",
+    "body": "Every time you save, a new version is kept and the old ones stay as they were. Switch versions to compare or go back; runs remember the version they used."
+  },
+  "versionCompare": {
+    "title": "Comparing versions",
+    "body": "Pick any two saved versions to see what changed: steps (per column and setting), algorithms, validation and data. Results show the best stored score of each version's runs; a version without a run has none."
+  },
+  "savedVersion": {
+    "title": "Unsaved changes",
+    "body": "What you see here is not saved yet. Save a version to keep it and to use it in a run; leaving without saving asks you first."
+  },
+  "pipelineTemplate": {
+    "title": "Pipeline templates",
+    "body": "A saved recipe of steps and models. Start a new pipeline from one instead of building it again, then adjust it for your data."
+  },
+  "experimentTemplate": {
+    "title": "Experiment template",
+    "body": "A saved set of options for the setup. Picking one fills in the advanced options below; you can still change any of them."
+  },
+  "setupParams": {
+    "title": "Setup parameters",
+    "body": "The options the engine uses to prepare the data and validate models, as JSON. Only the options you list are set; the rest keep their defaults."
+  },
+  "idLikeColumn": {
+    "title": "Looks like an ID",
+    "body": "Almost every value is different, like an order number or email. It says nothing general about new rows, so using it as a clue usually only makes the model memorise.",
+    "example": "Customer_id: different for every row."
+  },
+  "constantColumn": {
+    "title": "Constant column",
+    "body": "Every row has the same value, so it cannot help tell rows apart. It is best left out."
+  },
+  "dateIndex": {
+    "title": "Date index",
+    "body": "The column that puts rows in time order. Forecasting needs it to know what came before what."
+  },
+  "targetSeries": {
+    "title": "Series to forecast",
+    "body": "The number that changes over time and that you want predicted, for example daily sales."
+  },
+  "valuesColumn": {
+    "title": "Values",
+    "body": "A few sample values, how many different ones there are, and how many cells are empty. Many empty cells may need filling before training."
+  },
+  "columnOperations": {
+    "title": "Steps for a column",
+    "body": "Changes applied to a column before training, like filling empty cells or turning text into numbers. They run in the order shown under Steps."
+  },
+  "preprocessing": {
+    "title": "Data preparation",
+    "body": "Changes applied to the data before the models see it, such as scaling numbers or removing odd rows. They are repeated the same way on new data when you use the model."
+  },
+  "modelsStage": {
+    "title": "Models",
+    "body": "The algorithms that learn from your data. Pick several to compare them on the same split and keep the best, or pick one to train just that."
+  },
+  "reviewStage": {
+    "title": "Train",
+    "body": "A last look before training: the dataset, the steps, the models and anything that would fail. Check validates without training; Train starts the run."
+  },
+  "forecastSettings": {
+    "title": "Forecast settings",
+    "body": "How far ahead to predict and how to test it. Models are tested by predicting a recent stretch they have not seen, in time order, never by shuffling rows."
+  },
+  "useGpu": {
+    "title": "Use GPU",
+    "body": "Trains on the graphics card if the server has one and the model supports it, which can be faster on big data. If it is not available it runs on the processor."
+  },
+  "paramMode": {
+    "title": "Automatic or manual",
+    "body": "Automatic uses the model's recommended settings. Manual lets you set its hyperparameters yourself, which only helps if you know what to change."
+  },
+  "algorithms": {
+    "title": "Algorithms",
+    "body": "The models this template trains and compares. Each is a different way of learning from the data."
+  },
+  "recipes": {
+    "title": "Recipes",
+    "body": "A recipe is the list of transformations a model trains with. The base is your list; a variant is a copy you can change, and Automatic adapts the base to each algorithm."
+  },
+  "llmCandidate": {
+    "title": "LLM candidate",
+    "body": "A language model from your workspace endpoints that reads the text and picks a label. It is scored on the same holdout rows as the classic models and ranked with them."
+  },
+  "llmFewShot": {
+    "title": "Zero-shot and few-shot",
+    "body": "Zero-shot gives the model only the label names. Few-shot also shows it a few solved examples, always taken from the training rows, never from the rows it is scored on."
+  },
+  "llmInvalid": {
+    "title": "Invalid answers",
+    "body": "Answers that are not exactly one of your labels. They count as wrong, and are listed apart so you can see if the model follows the format."
+  },
+  "llmCostPer1k": {
+    "title": "Cost per 1,000 predictions",
+    "body": "What 1,000 predictions would cost: for an LLM, measured from its real token usage and your price table; for a classic model, nothing per call because it runs on your server."
+  },
+  "llmLatency": {
+    "title": "Time per prediction",
+    "body": "Measured here, one prediction at a time. For an LLM it is the whole call to the endpoint; for a classic model it is the saved model predicting one row."
+  },
+  "copilot": {
+    "title": "Copilot",
+    "body": "Write in your own words what you want to know, for example which customers will leave. It looks at your columns and proposes the answer to predict, the type of problem and the columns to leave out. It only suggests: nothing is created until you press Create pipeline.",
+    "example": "Which customers will leave next month?"
+  },
+  "autofe": {
+    "title": "New columns from your data",
+    "body": "The system builds extra columns from the ones you already have, such as the month of a date or one number divided by another. A quick test then shows whether each one makes predictions better. Only the ones you keep join your pipeline.",
+    "example": "Example: price divided by area can predict better than either one alone."
+  },
+  "autofeGain": {
+    "title": "Score and gain",
+    "body": "The score comes from a quick test on part of your rows: the data is split in three, the model learns from two parts and is graded on the third, three times. The gain is how much the score moves when the column is added. Everything the column learns comes only from the learning parts, so the grade is honest."
+  },
+  "autofeWhy": {
+    "title": "Why a column can help",
+    "body": "Each kind of new column captures something a model cannot easily see on its own, such as a rate, a weekday or how a row compares with its group. The test above shows whether it really helps on your data. Columns that learn from the answer are always worked out on other rows only."
+  },
+  "autofeOnnx": {
+    "title": "ONNX",
+    "body": "ONNX is a portable file format for a trained model. A few new columns, such as text length or days since the latest date, cannot be written into it. The model still runs in the app and through the API."
+  },
+  "cfgFeatureSelection": {
+    "title": "Feature selection",
+    "body": "Drops columns that add little, keeping the ones that help most. It can make the model simpler and faster, and sometimes more accurate."
+  },
+  "cfgNormalize": {
+    "title": "Normalize",
+    "body": "Rescales numeric columns to a common range so that large numbers do not dominate small ones. It matters for models that compare distances."
+  },
+  "cfgRemoveOutliers": {
+    "title": "Remove outliers",
+    "body": "Drops training rows with extreme values. It can steady the model, but it also throws data away, so check the extremes are not real cases."
+  },
+  "cfgTransformation": {
+    "title": "Transformation",
+    "body": "Reshapes skewed numeric columns so they look more bell-shaped. Many models work better on such data."
+  },
+  "dpAggFn": {
+    "title": "Calculation",
+    "body": "How the rows of each group are combined into one value: count, sum, average, smallest, largest and so on."
+  },
+  "dpAsOfColumn": {
+    "title": "Date column",
+    "body": "The date or time column on this side. Each row on the left is matched to the nearest row on the right by this column."
+  },
+  "dpAsOfDirection": {
+    "title": "Match direction",
+    "body": "Backward uses the latest right row at or before the date; forward the earliest at or after; nearest the closest either way."
+  },
+  "dpAsOfTolerance": {
+    "title": "Tolerance (days)",
+    "body": "The largest gap in days allowed between matched rows. Beyond it the row gets no match. Empty means no limit."
+  },
+  "dpCoerceKeys": {
+    "title": "Match key types",
+    "body": "Converts key columns to the same type before joining, for example the text \"1\" and the number 1. Use it when keys look equal but do not match."
+  },
+  "dpComputeName": {
+    "title": "New column name",
+    "body": "The name of the column this formula creates. Use a name that is not already in the table, or turn on overwrite."
+  },
+  "dpDedupeColumns": {
+    "title": "Columns that define a duplicate",
+    "body": "Two rows are duplicates when they match on all these columns. Pick none to compare whole rows."
+  },
+  "dpDedupeKeep": {
+    "title": "Which row to keep",
+    "body": "Keep the first or the last row of each duplicate set, or none to remove every row that has a duplicate."
+  },
+  "dpFilterCondition": {
+    "title": "Filter condition",
+    "body": "A rule on a column, such as country equals Spain. Only rows that pass are kept. Add more rules to narrow further."
+  },
+  "dpFilterMode": {
+    "title": "Keep rows when",
+    "body": "All means a row must pass every condition. Any means passing one is enough."
+  },
+  "dpJoinWith": {
+    "title": "Join with",
+    "body": "The second table to bring columns from. Rows are matched on the key columns you choose below."
+  },
+  "dpOverwrite": {
+    "title": "Overwrite",
+    "body": "Allows the formula to replace an existing column with the same name. Off, the step stops with an error instead."
+  },
+  "dpPivotColumns": {
+    "title": "Columns from",
+    "body": "The column whose values become new column headers, such as month."
+  },
+  "dpPivotIndex": {
+    "title": "Rows",
+    "body": "The columns that stay as row labels, one output row per distinct combination."
+  },
+  "dpPivotValues": {
+    "title": "Values",
+    "body": "The column whose numbers fill the new cells. When several rows land in one cell they are combined with the calculation below."
+  },
+  "dpRename": {
+    "title": "Rename columns",
+    "body": "Give a column a new name. Later steps and models use the new name."
+  },
+  "dpSampleMode": {
+    "title": "Sample by",
+    "body": "Take a fixed number of rows or a share of the rows. Sampling makes later steps faster on large tables."
+  },
+  "dpSampleSize": {
+    "title": "Sample size",
+    "body": "How many rows, or what share between 0 and 1, to keep. A random choice, repeatable with the seed."
+  },
+  "dpSelectColumns": {
+    "title": "Columns",
+    "body": "The columns this step keeps or drops. Pick them from the list."
+  },
+  "dpSelectMode": {
+    "title": "Keep or drop",
+    "body": "Keep only the chosen columns, or drop the chosen ones and keep the rest."
+  },
+  "dpSort": {
+    "title": "Sort order",
+    "body": "Orders rows by one or more columns. The first column is the main one; later ones break ties."
+  },
+  "dpUnionOrigin": {
+    "title": "Source column",
+    "body": "Adds a column that says which table each row came from. Leave it empty to skip it."
+  },
+  "dpUnionWith": {
+    "title": "Append table",
+    "body": "The table whose rows are added below this one. Columns are matched by name."
+  },
+  "dpUnpivotKeep": {
+    "title": "Columns to keep",
+    "body": "The columns that stay as they are and repeat on every new row, such as an id."
+  },
+  "dpUnpivotName": {
+    "title": "Name column",
+    "body": "The new column that will hold the old column names."
+  },
+  "dpUnpivotRows": {
+    "title": "Columns to turn into rows",
+    "body": "The columns whose values move into one value column, one row per column. It turns a wide table into a long one."
+  },
+  "dpUnpivotValue": {
+    "title": "Value column",
+    "body": "The new column that will hold the values taken from the old columns."
+  },
+  "orchBackoff": {
+    "title": "Wait between retries",
+    "body": "Seconds to wait before trying a failed step again. A longer wait helps when a service needs time to recover."
+  },
+  "orchCache": {
+    "title": "Reuse results",
+    "body": "If the step and its inputs are unchanged, reuse the earlier result instead of running again. It saves time. Not available for steps with side effects."
+  },
+  "orchCron": {
+    "title": "Cron schedule",
+    "body": "Five fields: minute, hour, day of month, month, weekday. For example 0 6 * * 1 runs every Monday at 06:00. It takes priority over the interval."
+  },
+  "orchEveryMinutes": {
+    "title": "Every N minutes",
+    "body": "Runs the pipeline at this fixed interval. Ignored when a cron schedule is set."
+  },
+  "orchForeach": {
+    "title": "For each",
+    "body": "A list to loop over. The step runs once per item, so you can train several models with one step. It is usually a parameter that holds a list."
+  },
+  "orchMaxParallel": {
+    "title": "Maximum in parallel",
+    "body": "How many repeats of this step may run at the same time. Lower it to protect shared resources."
+  },
+  "orchNeeds": {
+    "title": "Runs after",
+    "body": "The steps that must finish before this one starts. They define the order; steps that do not depend on each other can run in parallel."
+  },
+  "orchOnFailure": {
+    "title": "If the step fails",
+    "body": "Stop the whole pipeline, or continue with the steps that do not depend on this one."
+  },
+  "orchParams": {
+    "title": "Step parameters",
+    "body": "The options this type of step needs. Required ones are marked with an asterisk. Values can use expressions that read earlier results."
+  },
+  "orchParamsJson": {
+    "title": "Parameters as JSON",
+    "body": "The step options written as a JSON object. Invalid JSON is not saved."
+  },
+  "orchRetries": {
+    "title": "Attempts",
+    "body": "How many times a step may run in total if it fails. 1 means no retry."
+  },
+  "orchStepId": {
+    "title": "Step id",
+    "body": "A unique short name used by other steps to refer to this one. Changing it updates references that point to it."
+  },
+  "orchStepName": {
+    "title": "Step name",
+    "body": "A friendly label shown on the graph. It does not change how the step runs."
+  },
+  "orchOutFile": {
+    "title": "Output file",
+    "body": "Path of a file your code logged on its run, as .csv or .parquet. When the job succeeds it is stored as a new version of a dataset. Identical content adds no version."
+  },
+  "orchOutName": {
+    "title": "Dataset name",
+    "body": "Name of the new dataset. Leave empty to use the file name. Ignored when you add to an existing dataset."
+  },
+  "orchOutTarget": {
+    "title": "Existing dataset",
+    "body": "Pick a derived dataset to add a new version to it, or keep a new dataset. Only datasets built by pipelines or transforms can receive an output."
+  },
+  "orchStepParam": {
+    "title": "Step option",
+    "body": "One option of this step. Required options are marked with an asterisk. Pick from the list when one is offered."
+  },
+  "orchStepType": {
+    "title": "Step type",
+    "body": "What the step does, such as train a model or run a check. Changing it resets which options apply."
+  },
+  "orchTimeout": {
+    "title": "Time limit (seconds)",
+    "body": "The step is stopped and marked failed if it runs longer than this. Empty means no limit."
+  },
+  "orchTrigger": {
+    "title": "Trigger",
+    "body": "What starts the pipeline by itself: a schedule, new data, a drift alert, a webhook or a Git push. Without triggers it only runs when you start it."
+  },
+  "orchTriggerBranches": {
+    "title": "Branches",
+    "body": "Only pushes to these branches start the pipeline. Separate several with commas."
+  },
+  "orchTriggerDeployment": {
+    "title": "Deployment (optional)",
+    "body": "Limit the trigger to alerts of one deployment. Empty means any deployment in the workspace."
+  },
+  "orchTriggerEnabled": {
+    "title": "Enabled",
+    "body": "A disabled trigger is kept but does not start the pipeline. Use it to pause automation."
+  },
+  "orchTriggerKind": {
+    "title": "Trigger kind",
+    "body": "The event that starts the pipeline. Each kind asks for its own details below."
+  },
+  "orchTriggerRepo": {
+    "title": "Repository id",
+    "body": "The Git repository, as connected in this workspace, whose pushes start the pipeline."
+  },
+  "orchTriggerSource": {
+    "title": "Data source id",
+    "body": "The data source to watch. When its data is refreshed, the pipeline starts."
+  },
+  "orchWhen": {
+    "title": "Run only if",
+    "body": "An expression that must be true for the step to run, for example the output of an earlier check. If it is false the step is skipped. Empty means always run."
+  },
+  "stepColumns": {
+    "title": "Columns",
+    "body": "The columns this step applies to. Columns the step cannot handle are shown as unavailable."
+  },
+  "stepOperation": {
+    "title": "Operation",
+    "body": "What this step does to the data, such as filling missing values or encoding categories. Steps run in order."
+  },
+  "stepResult": {
+    "title": "Result preview",
+    "body": "A sample of the data after this step, so you can check it did what you expected before training."
+  },
+  "stepSettings": {
+    "title": "Settings",
+    "body": "The options of this operation. Each has a default; change only what you need. Reset returns them all to defaults."
+  },
+  "etName": {
+    "title": "Template name",
+    "body": "The name you will see when starting an experiment from this template."
+  },
+  "etDescription": {
+    "title": "Template description",
+    "body": "One line on when to use this template, so teammates choose the right one."
+  },
+  "pmName": {
+    "title": "Name",
+    "body": "The name of the new pipeline. A clear name helps when you have several versions of an idea."
+  },
+  "pmDataset": {
+    "title": "Dataset",
+    "body": "The data the pipeline will train on. Keep the same dataset to copy as is, or switch to another to reuse the steps on different data."
+  },
+  "pmTargetOptional": {
+    "title": "Target column (optional)",
+    "body": "The column the model learns to predict. Leave empty to keep the one already set; set it when the new dataset names it differently."
+  },
+  "pmTemplateName": {
+    "title": "Template name",
+    "body": "The name other people will see when starting a pipeline from this template."
+  },
+  "pmTarget": {
+    "title": "Target column",
+    "body": "The column the model will learn to predict in this dataset. It must exist in the chosen data."
+  },
+  "cpTask": {
+    "title": "Task",
+    "body": "What kind of answer you want, which decides the models and metrics. The assistant suggests one; you can change it."
+  },
+  "cpTarget": {
+    "title": "Target column",
+    "body": "The column to predict. Pick it carefully, because everything else is used to explain it."
+  },
+  "rcName": {
+    "title": "Recipe name",
+    "body": "A name to find this recipe later. It saves your current choices so you can reuse them."
+  },
+  "orchTriggerRule": {
+    "title": "Alert rule (optional)",
+    "body": "Limit the trigger to one alert rule of the monitor settings. Empty means any rule that opens an alert."
+  }
+}

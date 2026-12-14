@@ -1,0 +1,117 @@
+---
+sourceHash: "2f0d822e8643"
+title: "Estacionariedad y diferenciación"
+description: "Por qué muchos modelos de pronóstico suponen una serie estable, y cómo la diferenciación y las transformaciones permiten llegar a ella."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 10
+objectives:
+  - "Definir la estacionariedad y distinguir una serie estacionaria de una con tendencia"
+  - "Usar la diferenciación y las transformaciones logarítmicas para estabilizar una serie"
+  - "Leer el resultado de una prueba de raíz unitaria"
+prerequisites:
+  - "time-series/components"
+docs:
+  - "tasks/time-series"
+tryIt:
+  section: pipelines
+  label: "Agrega una transformación al objetivo"
+  steps:
+    - "Abre Pipelines y crea un pipeline con la tarea Pronóstico de series temporales."
+    - "En la parte Columnas pulsa Elegir... en una columna numérica y mira el grupo Escalar números."
+    - "Pulsa Elegir... en la serie a pronosticar y elige Logaritmo o Dar forma de campana."
+    - "Entrena y compara la ejecución con una que no tenga transformación."
+quiz:
+  - q: "¿Qué serie es estacionaria en sentido débil?"
+    options:
+      - "Ventas mensuales que crecen unas 2 unidades cada mes"
+      - "Anomalías diarias de temperatura que oscilan alrededor de cero con dispersión constante"
+      - "El precio de una acción que sube durante cinco años"
+      - "Ventas cuyos picos estacionales crecen cada año"
+    answer: 1
+    explain: "Una serie estacionaria tiene media constante, varianza constante, y una relación entre valores que depende solo de la distancia en el tiempo. La tendencia y las oscilaciones estacionales que crecen rompen esa condición."
+  - q: "Una prueba ADF (raíz unitaria) devuelve un p-valor de 0.62. ¿Cuál es una lectura razonable?"
+    options:
+      - "La serie es estacionaria"
+      - "No hay evidencia contra la raíz unitaria, así que trata la serie como no estacionaria y prueba diferenciarla"
+      - "La prueba falló"
+      - "La serie no tiene estacionalidad"
+    answer: 1
+    explain: "La prueba ADF parte del supuesto de que la serie tiene una raíz unitaria. Un p-valor grande significa que ese supuesto no se rechaza, así que vale la pena probar con diferencias. Un p-valor pequeño (por ejemplo, menor que 0.05) es evidencia de estacionariedad."
+  - q: "¿Por qué tomar el logaritmo de una serie cuya oscilación estacional crece con el nivel?"
+    options:
+      - "Porque la serie se hace más larga"
+      - "Porque convierte los cambios multiplicativos en aditivos, así que la oscilación se vuelve constante"
+      - "Porque elimina la columna de fechas"
+      - "Porque garantiza un mejor puntaje"
+    answer: 1
+    explain: "Un crecimiento a un porcentaje constante se convierte en un crecimiento de cantidad constante después del logaritmo. Eso estabiliza la varianza, algo que muchos modelos suponen."
+---
+
+## Intuición
+
+Imagina que te piden describir el clima "típico" de una ciudad. Eso solo tiene sentido si el clima es estable: el promedio y la dispersión de esta década se parecen a los de la anterior. Si el promedio sigue subiendo, lo "típico" depende del año que consultes.
+
+Una serie de tiempo **estacionaria** es aquella cuyo comportamiento estadístico no depende del momento en que la observas. Su promedio no se desplaza, su dispersión no crece, y la forma en que un valor se relaciona con los anteriores se mantiene igual. Muchos modelos de pronóstico clásicos, sobre todo ARIMA, están construidos para este tipo de series: aprenden las relaciones estables y las proyectan hacia adelante. Una serie con tendencia o con una oscilación creciente rompe sus supuestos, así que primero la transformamos en algo estable, pronosticamos eso y deshacemos la transformación al final.
+
+Dos herramientas hacen casi todo el trabajo. La **diferenciación** reemplaza cada valor por su cambio respecto del anterior, lo que elimina una tendencia. La **transformación logarítmica** convierte el crecimiento porcentual en un crecimiento constante en cantidad, lo que estabiliza una oscilación creciente.
+
+## Visualízalo
+
+A la izquierda, el nivel sube, así que el promedio depende del tiempo. A la derecha, los cambios de un paso al siguiente oscilan alrededor de un valor constante.
+
+<Figure caption="Una serie con tendencia y sus primeras diferencias (datos ilustrativos). La serie diferenciada tiene un nivel estable.">
+<DifferencingEffect beforeLabel="Original: el nivel sube" afterLabel="Tras diferenciar: nivel estable" timeLabel="Tiempo" meanLabel="Media constante" />
+</Figure>
+
+## La matemática
+
+Una serie <M tex="y_t" /> es **débilmente estacionaria** cuando se cumplen tres condiciones para todo <M tex="t" /> y todo rezago <M tex="h" />:
+
+<MathBlock tex="\mathbb{E}[y_t] = \mu, \qquad \operatorname{Var}(y_t) = \sigma^2, \qquad \operatorname{Cov}(y_t, y_{t+h}) = \gamma(h)" />
+
+La media <M tex="\mu" /> y la varianza <M tex="\sigma^2" /> son constantes, y la covarianza depende solo del rezago <M tex="h" />, no del tiempo <M tex="t" />.
+
+**Primera diferencia** y **diferencia estacional** con período <M tex="m" />:
+
+<MathBlock tex="\Delta y_t = y_t - y_{t-1}, \qquad \Delta_m y_t = y_t - y_{t-m}" />
+
+El caso clásico de serie no estacionaria es el **camino aleatorio**, <M tex="y_t = y_{t-1} + \varepsilon_t" />, con <M tex="\varepsilon_t" /> un choque aleatorio. Su primera diferencia es simplemente <M tex="\varepsilon_t" />, que sí es estacionaria. Decimos que el camino aleatorio es *integrado de orden 1*; la "I" de ARIMA viene de ahí.
+
+Una **prueba de raíz unitaria**, como la prueba de Dickey-Fuller aumentada (ADF), pregunta si una serie se comporta como un camino aleatorio. Su hipótesis nula es "la serie tiene una raíz unitaria" (no estacionaria). Un p-valor pequeño, por convención menor que 0.05, rechaza esa hipótesis y apoya la estacionariedad. Un p-valor grande no prueba que la serie no sea estacionaria; solo indica que los datos no dan evidencia en contra. Una segunda prueba, KPSS, invierte la hipótesis nula (la nula es la estacionariedad), y ambas suelen leerse juntas.
+
+Para un crecimiento por un factor constante, la **diferencia logarítmica** es la cantidad útil:
+
+<MathBlock tex="\log y_t - \log y_{t-1} = \log\frac{y_t}{y_{t-1}}" />
+
+## Ejemplo resuelto
+
+**Diferenciar una tendencia lineal.** Toma seis valores mensuales: 10, 12, 15, 17, 20, 22.
+
+1. Las primeras diferencias son 2, 3, 2, 3, 2. Varían un poco alrededor de un promedio de 12 / 5 = 2.4.
+2. Un modelo que solo trabaje con las diferencias tiene que pronosticar algo cercano a 2.4 por mes.
+3. Para pronosticar el siguiente nivel, suma la diferencia pronosticada al último valor: 22 + 2.4 = 24.4. Este paso de "deshacer" se llama integración.
+
+**Logaritmo para un crecimiento porcentual.** Una serie crece 10% por mes: 100, 110, 121, 133.1.
+
+1. Las diferencias simples son 10, 11, 12.1. Siguen creciendo, así que la serie todavía no es estable después de una diferencia simple.
+2. Las diferencias logarítmicas son <M tex="\ln(110/100) = \ln(121/110) = \ln(133.1/121) = \ln 1.1 \approx 0.0953" /> cada mes. Son constantes.
+3. En la práctica, tomas primero el logaritmo, luego diferencias, pronosticas y finalmente aplicas la exponencial al pronóstico para volver a la escala original.
+
+**Leer una prueba.** Supón que una prueba ADF sobre la serie original da p = 0.62, y sobre su primera diferencia da p = 0.01. El primer resultado no da razón para rechazar una raíz unitaria; el segundo sí la rechaza. Juntos sugieren que basta una diferencia (d = 1).
+
+## Cómo lo hace mymlflow
+
+- **Transformaciones del objetivo.** En un pipeline de pronóstico puedes poner un paso sobre la serie objetivo. Ahí solo se permiten pasos que no dependen de otros valores y son invertibles: **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos**, **Escalar por el máximo**, **Dar forma de campana** y **Logaritmo**. Se eligen con **Elegir...** sobre la serie a pronosticar, y mymlflow deshace los pasos sobre los pronósticos por ti. El paso logarítmico es log1p, así que necesita valores mayores que -1.
+- **Diferenciación.** No hay un paso de diferenciación. Los modelos de tipo ARIMA (**arima** y **auto_arima**) diferencian dentro del modelo, y auto_arima elige él mismo el número de diferencias, incluidas las estacionales.
+- **Pruebas de raíz unitaria.** mymlflow no muestra en la app el resultado de ADF o KPSS. Para una revisión visual usa el gráfico ACF: en una serie con tendencia las barras decaen muy lentamente en lugar de caer rápido. Si quieres la prueba en sí, ejecútala sobre los datos en un notebook.
+- **Otras columnas.** Los pasos sobre columnas distintas del objetivo preparan las entradas exógenas y son independientes de la serie objetivo.
+
+## Errores comunes
+
+- **Diferenciar una serie ya estacionaria.** Sobrediferenciar agrega ruido y crea una correlación negativa artificial. Diferencia solo cuando la serie o una prueba lo indiquen, y normalmente no más de una o dos veces.
+- **Tratar "no se rechaza" como "demostrado".** Un p-valor ADF grande no prueba una raíz unitaria, y uno pequeño no prueba una estabilidad perfecta. Combina la prueba con un gráfico.
+- **Olvidar deshacer la transformación.** Un pronóstico de diferencias o de logaritmos no es un pronóstico de los valores originales. Usa un pipeline que invierta la transformación, como hacen las transformaciones del objetivo en mymlflow.
+- **Tomar el logaritmo de valores cero o negativos.** El logaritmo no está definido ahí. Desplaza la serie o usa una transformación de potencia que maneje valores negativos.
+- **Quitar la estacionalidad a mano y luego agregar un modelo estacional.** El modelo entonces busca un patrón que ya no existe. Haz una cosa u otra.

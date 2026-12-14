@@ -1,0 +1,81 @@
+---
+title: "Label and extract with AI"
+description: "Sort a text column into categories or pull fields out of it with your AI model, without training anything."
+status: complete
+updated: "2026-12-07"
+---
+
+Sometimes a dataset has a column of free text (reviews, tickets, notes) and you need a category or a few fields from each row. **Label and extract** asks your workspace's AI model to read each text and adds the answers as new columns in a **new version** of the data. You do not train a model: you describe the task and check it on a few rows first.
+
+You find it in the data profile, on the **Label & extract** tab.
+
+## Before you start
+
+- The workspace needs an AI model set up in the workspace AI settings. The calls use your own provider key.
+- **Rows are sent to your AI provider.** The text of every row you process leaves mymlflow for that provider. Do not process text you are not allowed to share with it. By default emails, phone numbers and long digit runs are replaced by `[email]` and `[number]` before sending. A workspace admin can forbid sending rows altogether by setting `allow_data_sharing` to `false` in the provider settings; the feature is then closed.
+- Viewers cannot use it, and demo accounts cannot run it.
+
+## Step 1: describe the task
+
+Pick the text column, then choose one of two tasks.
+
+**Put each row in a category.** Type your categories, one per line (2 to 40). You can add up to 10 examples as `text => category`. Every row gets exactly one of your categories, or is marked as *could not determine*.
+
+**Pull out fields.** Define each field with a name (letters, digits and underscore), a type and, if you like, a short description. Types are text, number, date (written as YYYY-MM-DD) and a choice from a list you write. A value that does not fit its type is left empty, never guessed.
+
+If the data has a column with the right answers, pick it under *Compare with a column that has the right answer*. The preview then shows how often the AI agrees with it.
+
+## Step 2: preview
+
+The task runs on 20 rows. You see the text, the result and the **confidence level** of each row (with the reasons), an estimate of the tokens a full run would use, and the agreement with your answer column if you chose one. Rows with no text and answers outside your categories are marked *could not determine*. Nothing is changed in your data.
+
+## Step 3: run it on every row
+
+Set a **budget** in tokens, tick the confirmation that rows will be sent to your provider and start. The job runs on the server:
+
+- One job per workspace runs at a time, up to 5,000 rows, and each workspace has a daily token limit.
+- The run **pauses** instead of going over the budget, if the provider fails or if the daily limit is reached. Work already done is kept: choose **Continue** (with a higher budget if needed).
+- **Cancel** stops it; you can continue it later.
+- If the data changed after the preview, the job fails and asks you to preview again.
+
+Token counts are estimates (about 4 characters per token); your provider's bill is what counts.
+
+## How sure can you be: confidence levels
+
+The number an AI model reports about its own certainty is not reliable (models tend to say 80-100% even when wrong), so mymlflow does not show it as a confidence. Each row gets a **level** built from evidence:
+
+- **High**: every check passed **and** a second, independent reading gave the same answer.
+- **Medium**: every check passed, but the row was not cross-checked.
+- **Low**: a check failed, the AI hesitated, the two readings differ, or the row could not be determined.
+
+The checks are plain rules: the answer must be one of your categories; numbers and dates must parse; and extracted text, numbers and dates must actually appear in the row's text (the AI cannot invent a name or an amount and still pass). The reasons are listed next to each row.
+
+The **second reading** asks the same question again with different wording and the categories and rows in the opposite order. It costs about as much as the first pass, so before you run it the page shows the extra tokens for the share of rows you choose. By default every row is cross-checked when the data has up to 500 rows with text, and 20% of them above that; choose none, a share or all. Its tokens count against your budget and the daily limit like the first pass. Without a second reading no row can be High.
+
+## Check the answers
+
+When a job is done, **Check the answers** shows a queue: every Low row plus a random sample (50 per level) of the others. Mark each answer as right, or wrong and pick the right one. From the rows checked, the page states how often each level was right, for example *rows marked High were right 94% of the time in 50 reviewed (between 84% and 98%)*. The sample is random on purpose, so the figure holds for all rows of that level. Your corrections replace the AI's answer in the download.
+
+## The result
+
+When the job finishes, the data source gets a **new version** with all your original columns unchanged plus:
+
+| Column | Content |
+|---|---|
+| `<column>_label` (categories) or one column per field | the answer, empty when not determined |
+| `<column>_confidence_band` | `high`, `medium` or `low` (empty when the row has no text) |
+| `<column>_reasons` | why a row is not High, for example `not_in_text:amount` or `second_pass_disagrees` |
+| `<column>_reviewed` | `true` when a person confirmed or corrected the row |
+| `<column>_undetermined` | `true` when the answer could not be determined |
+
+Text answers are plain text: links are removed, and a value starting with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula.
+
+For a data source that comes from a database or a link, a later refresh reads the source again and starts a version without these columns.
+
+## Safety notes
+
+The text in your rows is treated as data, never as instructions: a row that says "ignore the rules" cannot change the task, the categories or the columns. The AI proposes, and mymlflow checks every answer against your categories and types before writing anything. Prompts and answers are not stored in the AI audit log.
+
+## API
+
+The same flow is available over the REST API under the **llm-extract** tag: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (with `budget_tokens`, `confirm_privacy` and optionally `agreement_fraction` from 0 to 1), `.../cancel`, `.../resume` and `GET /extract-jobs/{id}` (which includes the observed accuracy per level in `calibration`). Review: `GET /extract-jobs/{id}/review` (the queue), `POST /llm/extract-jobs/{id}/review` (`row`, `verdict` right or wrong, `values` with the right answer), `DELETE /llm/extract-jobs/{id}/review/{row}` and `GET /extract-jobs/{id}/export.csv` (data with level, reasons and reviewed flag, corrections applied).

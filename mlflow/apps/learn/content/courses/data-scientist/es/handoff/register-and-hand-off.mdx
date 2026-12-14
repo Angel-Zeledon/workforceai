@@ -1,0 +1,49 @@
+---
+sourceHash: "e42d14c1a460"
+title: "Registra un modelo y entrégalo al ingeniero de ML"
+description: "Registra el mejor modelo, lee sus versiones y aprobaciones y deja lo que la siguiente persona necesita."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: ["mlops/deployment", "responsible-ml/model-documentation"]
+docs: ["guides/models/registry", "guides/deployments/model-approvals", "concepts/models-and-registry"]
+checkpoint: "Deberías ver un modelo registrado con una versión y su estado, una solicitud de aprobación en espera cuando se exige aprobación y la pestaña Linaje desde los datos hasta la ejecución y la versión."
+---
+
+En este paso convertirás una buena ejecución en una versión de modelo registrada que el ingeniero de ML pueda desplegar. Importa porque la entrega es donde se atascan la mayoría de los buenos modelos: nadie sabe qué ejecución, qué datos o qué punto de corte.
+
+## La idea
+
+**Registrar** guarda un modelo como versión en el registro con su estado, quién lo registró y su métrica principal. Pasar una versión a producción archiva la anterior. Cuando el espacio de trabajo exige aprobación, un despliegue se crea como **Esperando aprobación** y un aprobador lo acepta o lo rechaza con un motivo. La pestaña **Linaje** sigue los datos hasta la ejecución, la versión y el despliegue, y la ficha del modelo y el registro de reproducibilidad viajan con la versión.
+
+<Screenshot src="/courses/data-scientist/register-and-hand-off-es.webp" alt="Modelo registrado con versiones, alias y opciones de copia" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una ejecución terminada, abre el menú **...** y pulsa **Registrar el mejor modelo** (o **Promover** en otro candidato). Ponle nombre y pulsa **Registrar**.
+2. Pulsa **Modelos** en la barra lateral, abre el modelo y lee **Versiones**: número, estado, quién lo registró, métrica principal. Pasa una versión a producción y comprueba que la anterior queda archivada.
+3. Abre la pestaña **Linaje** y sigue la cadena desde los datos hasta la ejecución, la versión y el despliegue, para que el ingeniero de ML vea exactamente de qué se construyó el modelo.
+4. Si **Exigir aprobación antes de poner un modelo en marcha** está activado (**Ajustes**, **General**, **Aprobación de modelos**), despliega una versión; el endpoint queda **Esperando aprobación**. Abre **Despliegues**, lee la solicitud y apruébala, o recházala con un motivo de al menos 3 caracteres.
+5. Para deshacer una mala publicación, usa **Volver a esta** en una versión anterior. Para un modelo entrenado fuera como paquete, abre **Paquetes de modelo** y regístralo desde ahí.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Registrar sin escribir para qué sirve el modelo y qué punto de corte usar. La siguiente persona no puede adivinarlo.
+- Aprobar tu propia solicitud cuando debería revisarla una segunda persona. Añade aprobadores para que sea otra persona.
+- Volver atrás reentrenando. Vuelve a la versión anterior; es inmediato.
+
+## Si vienes de…
+
+- **MLflow.** El registro tiene versiones, alias y etiquetas, y los clientes que hablan el protocolo de MLflow pueden usar sus llamadas de registro. Las aprobaciones y la validación independiente vienen encima, ligadas al despliegue.
+- **SageMaker / Vertex AI.** Los registros de modelos de esos servicios guardan versiones y un estado de aprobación. Aquí está la misma idea, con la aprobación bloqueando un despliegue y linaje desde los datos hasta el endpoint.
+- **scikit-learn.** El modelo que registraste es un pipeline de scikit-learn (o tu paquete), así que lo que sirve el ingeniero de ML es lo que evaluaste, con el preprocesamiento incluido.

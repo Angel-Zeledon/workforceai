@@ -1,0 +1,78 @@
+---
+sourceHash: "3685fde5290e"
+title: "Catálogo de datos y glosario"
+description: "Encuentra datos en los que confiar: responsables y custodios, etiquetas, certificación y obsolescencia, descripciones y clases de sensibilidad de columnas, términos de glosario, búsqueda por columna, puntaje de confianza, frescura y uso de cada dataset."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+El catálogo responde a "¿qué tabla tiene esto, quién es responsable y puedo fiarme?". No añade ninguna copia de tus datos. Lee los datasets, versiones y columnas que la plataforma ya tiene, el contrato de datos guardado (frescura), las suites de validación (calidad) y el grafo de entidades (linaje, búsqueda), y guarda solo lo que las personas dicen sobre ellos.
+
+## La ficha de un dataset
+
+```
+GET /api/v1/data-sources/{id}/catalog?lineage=true&track=false
+PUT /api/v1/data-sources/{id}/catalog
+{"description": "Una fila por pedido.", "owner_id": "<id de usuario>", "steward_id": "<id de usuario>", "tags": ["finanzas", "diario"]}
+```
+
+El responsable y el custodio deben ser miembros del espacio de trabajo. Las etiquetas son palabras cortas en minúsculas, hasta 20. La ficha devuelve además las columnas con sus notas, el puntaje de confianza con sus partes, la frescura, el estado del contrato, el uso y los consumidores (lo que el grafo de entidades tiene aguas abajo). `track=true` cuenta la petición como una vista; cada persona cuenta una vez al día.
+
+## Columnas y sensibilidad
+
+```
+PUT  /api/v1/data-sources/{id}/catalog/columns/{columna}   {"description": "...", "sensitivity": "pii", "tags": []}
+POST /api/v1/data-sources/{id}/catalog/columns/bulk        {"columns": [{"column": "email", "sensitivity": "pii", "sensitivity_source": "rule"}]}
+```
+
+Cada columna de la versión activa más reciente tiene una ficha, creada al guardar una versión. Una columna que sale de los datos se queda con `present: false`, así no se pierden sus notas. Las clases de sensibilidad, de la menos a la más protegida: `public`, `internal`, `confidential`, `pii`, `phi`, `financial`, `credential`. Un dataset muestra la clase más alta entre sus columnas.
+
+### Sugerencias
+
+```
+POST /api/v1/data-sources/{id}/catalog/sensitivity/suggestions   {"use_llm": false}
+```
+
+Las reglas leen los nombres de columna (en inglés y español: `email`, `correo`, `telefono`, `diagnóstico`, `password`, `iban`...) y las pocas filas de muestra guardadas con la versión (correos, teléfonos, números de tarjeta que pasan la comprobación de Luhn, IBAN). Con `use_llm` responde también el LLM del espacio de trabajo; ve nombres y tipos de columnas, nunca un valor. No se aplica nada: la respuesta lista propuestas y aceptas las que te convenzan con la ruta bulk. Sin un LLM configurado responden las reglas y `llm_fallback` vale `no_llm`. La evaluación limita las sugerencias con LLM por día.
+
+## Certificación
+
+```
+POST /api/v1/data-sources/{id}/catalog/certify     {"note": "Revisado con finanzas"}
+POST /api/v1/data-sources/{id}/catalog/deprecate   {"note": "Movido", "replaced_by_id": "<id del dataset>"}
+POST /api/v1/data-sources/{id}/catalog/uncertify
+```
+
+Un dataset solo se certifica con una descripción y un responsable o custodio (`catalog_certify_requirements` lista lo que falta). Solo un administrador del espacio, el responsable o el custodio pueden certificar, marcar como obsoleto o quitar el estado (`catalog_certify_forbidden`). Cada cambio queda auditado y se envía al feed de actividad.
+
+## Puntaje de confianza
+
+El puntaje va de 0 a 100 y cada punto se explica en `quality.parts`: frescura frente al límite del contrato (25), la última comprobación del contrato (25), columnas descritas y una descripción (20), responsable y custodio (10) y la última ejecución de las suites de validación del dataset (20). Una parte que no aplica (sin suites) se omite y el resto se reescala.
+
+## Glosario
+
+```
+POST   /api/v1/workspaces/{id}/glossary          {"name": "Cliente activo", "definition": "...", "synonyms": ["cliente vigente"], "status": "approved"}
+POST   /api/v1/glossary/{termino}/links          {"kind": "column" | "dataset" | "metric", "id": "<id>"}
+DELETE /api/v1/glossary/{termino}/links/{kind}/{id}
+```
+
+Un vínculo es una arista normal del grafo de entidades `glossary_term --defines--> catalog_column | data_source | metric`, así que también aparece en el linaje y en el panel lateral de cada página. Los nombres son únicos en un espacio de trabajo sin importar mayúsculas.
+
+## Búsqueda
+
+```
+GET /api/v1/workspaces/{id}/catalog/search?q=correo+cliente&certification=certified&sensitivity=pii&tag=crm
+GET /api/v1/workspaces/{id}/catalog?owner=<usuario>&freshness=stale&sort=quality
+```
+
+Las palabras van a la búsqueda del grafo de entidades sobre datasets, columnas (nombre y descripción), términos del glosario, métricas y vistas de features, y los resultados se reagrupan por dataset con lo que coincidió. También se buscan las etiquetas. Facetas: `certification`, `sensitivity`, `freshness` (`fresh`, `stale`, `no_sla`, `unknown`), `tag`, `owner`, `steward`, `term`. La respuesta incluye los conteos de cada faceta. La paleta de comandos y `GET /workspaces/{id}/search?kinds=catalog_column,glossary_term` también encuentran columnas y términos.
+
+## Purview
+
+Cuando se sincroniza una conexión de Microsoft Purview, cada dataset con notas de catálogo se publica como un `DataSet` de Atlas: su descripción, un resumen de una línea con responsable, custodio, certificación, sensibilidad y puntaje de confianza, y `labels` con las etiquetas, `certified` u `deprecated`, y `sensitivity:<clase>`. Unity Catalog recibe solo modelos registrados, así que no lleva etiquetas de datasets.
+
+## Errores y límites
+
+Códigos: `catalog_tags_invalid`, `catalog_person_invalid`, `catalog_text_too_long`, `catalog_sensitivity_invalid`, `catalog_column_not_found`, `catalog_certify_forbidden`, `catalog_certify_requirements`, `catalog_replacement_invalid`, `catalog_term_*`, `catalog_llm_per_day_reached`. Límites de la evaluación: `max_glossary_terms`, `max_catalog_llm_per_day`; ambos tienen un medidor de uso.

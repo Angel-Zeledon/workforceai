@@ -1,0 +1,184 @@
+---
+title: "Feature store"
+description: "Define features once, build training sets without future leakage, and let deployments read the newest values by key."
+status: complete
+updated: "2026-12-09"
+---
+
+The **feature store** keeps reusable features in one place. You describe them once over a dataset, and then:
+
+- **training sets** get the values each row would have seen at its own date, never later ones;
+- **deployments** read the newest values by key, so callers send only `customer_id` instead of every feature;
+- you see how fresh the values are, how they are distributed, whether they drifted and what uses them.
+
+Open it from **Data → Feature store** (the button at the top of the datasets list).
+
+## Feature views
+
+A **feature view** is a named, versioned definition over one dataset:
+
+| Part | What it says | Example |
+|---|---|---|
+| Entity keys | The column or columns that say who or what a row describes | `customer_id`, or `store_id` + `product_id` |
+| Time column | When each value was true (optional) | `as_of` |
+| Features | The columns you want to reuse, with their type (`int`, `float`, `string`, `bool`, `timestamp`) | `orders_90d`, `spend_90d` |
+| Lookback | How old a value may be and still count (optional) | 30 days |
+| Description, owner, tags | Help others find and trust it | `sales`, `churn` |
+
+Without a time column the dataset is read as one current row per entity (a profile table). With one, it is a history: many rows per entity, each valid from its time on.
+
+Search the catalogue by name, description, feature name or tag. Viewers of the workspace can search and read every workspace-wide view; a view created inside a project is visible to that project's members only.
+
+### Versions
+
+Changing the dataset, the keys, the time column or the list of features creates a **new version**. The previous one stays readable, so training sets and models built from it keep pointing at what they used. Descriptions, tags, owner, lookback and the refresh schedule change in place. Only the newest version can be changed.
+
+## Training sets without leakage
+
+**Build training set** joins a **label table** (one row per example, with the target and usually a date) with one or more feature views:
+
+1. Pick the label table and the feature views.
+2. Map each entity key to a column of the label table (columns with the same name are picked for you).
+3. Pick the label's time column. Each row then gets, for every feature, the newest value at or before that time. Later values are never used, so nothing from the future leaks into training. Values older than the view's lookback are left empty.
+4. **Preview** shows the first rows and how many rows found values in each view. **Build** saves the result as a new dataset.
+
+Without a label time column the newest values are used, which is right only when the labels are about today.
+
+The new dataset works like any upload: start an experiment on it, or pick it in the pipeline builder. The pipeline builder also has **Or build one from the feature store**, which opens the same form and selects the result.
+
+When two views share a feature name, the second one is renamed to `<view>__<feature>` and the preview says so.
+
+## Online store and freshness
+
+With **Serve online** on, a **refresh** reads the dataset and publishes the newest value of every entity to the online store. Refresh by hand with **Refresh now**, or choose an **automatic refresh** (every 15 minutes up to once a week). A failed refresh keeps the previous values.
+
+Freshness says whether you can rely on them:
+
+| State | Meaning |
+|---|---|
+| Fresh | Refreshed on time |
+| Stale | More than twice the refresh interval has passed (a day when there is no schedule) |
+| Not published yet | Never refreshed |
+| Offline only | Online serving is off; the view is used for training sets only |
+
+**Try it** reads the values a deployment would get now for a key you type, including whether a value is missing or older than the lookback.
+
+## Statistics and drift
+
+Every refresh records, per feature, the share of missing values, the number of distinct values, the range, mean and quantiles of numbers, and the most common values of text. The first refresh becomes the baseline; later refreshes compare with it using the population stability index (PSI), the same measure deployment monitoring uses. A feature at 0.2 or more is marked as drifted in the catalogue and in the refresh history.
+
+## Deployments that read features by key
+
+On a deployment's **Overview**, the **Feature lookups** card lists the views the endpoint reads. For each one choose the request field that holds each key (by default the key's own name). Then:
+
+- a prediction request needs only the key, and the endpoint fills the features from the online store;
+- a value the caller sends is kept, so you can still override a feature;
+- batch files and scheduled predictions are filled the same way;
+- the response says how many rows found their features (`feature_lookup`).
+
+A feature view that a deployment reads cannot be deleted; remove the lookup first.
+
+```bash
+curl -s -X POST "$BASE/deployments/churn-prod/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"customer_id": "C1042"}]}'
+```
+
+## Online store backends
+
+Each feature view keeps its online values in one of two stores, chosen with **Online store** on the view:
+
+| Store | Good for |
+|---|---|
+| Database | The default. Needs nothing else; reads take a few milliseconds. |
+| Redis | Lower read latency under heavy prediction traffic. |
+
+Redis is offered when the server has a Redis address. Set `PYCARET_FEATURE_REDIS_URL`; when it is empty the platform Redis is used if the server already runs with Redis for its job queue. Switching store empties the old one and marks the view as not published, so refresh it afterwards. A refresh writes a new copy and switches to it at the end, so readers never see a half-published refresh.
+
+Reads go through a small in-process cache. `PYCARET_FEATURE_CACHE_SECONDS` (default 5, `0` turns it off) and `PYCARET_FEATURE_CACHE_MAX_ENTRIES` (default 50,000) set its size; a refresh or a streamed row clears the cached entry. **Backends** shows what the server offers and **Measure latency** on a view reads stored entities one by one and reports p50, p95 and p99 in milliseconds.
+
+## Streaming ingestion
+
+A **stream** pushes feature rows into a view's online store as they happen, instead of waiting for the next refresh. Open the view, choose **Streams** and add one:
+
+- **Source**: the platform Redis, an external Redis Streams broker or a Kafka topic (same sources and broker address rules as the streaming consumers of a deployment).
+- **Input**, an optional **group**, where to **start** (latest or earliest), and the batch size and rate cap.
+- An optional **validation suite**: its row-level rules judge every row, and the rows that fail are set aside in quarantine instead of being published.
+
+Each message holds one row, or `{"rows": [...]}`. A row needs the entity key columns, the event time when the view has a time column, and any of the view's features. Partial rows update only the features they carry. A row older than the stored one is skipped. Rows without a key, without features or with an unreadable time are rejected; the stream shows the counts and the latest rejections.
+
+A new stream starts stopped; start and stop it with its switch. Streams count toward the **feature streams** volume of the evaluation, and the rows they write count toward the online rows.
+
+## On-demand transforms
+
+A **transform set** holds formulas computed at request time from the request fields, the looked-up features and the outputs before them. A deployment applies its sets after its feature lookups, for single predictions, batch files and scheduled predictions. A value the caller sends for an output name is kept.
+
+Under **Feature store → Transforms** declare the input fields and write one formula per output, for example:
+
+```text
+if(items > 0, amount / items, null)
+```
+
+The formulas use the same safe expression language as data preparation. It is parsed by the platform itself and nothing is executed as code:
+
+| Kind | Available |
+|---|---|
+| Values and columns | numbers, `'text'` or `"text"`, `true`, `false`, `null`, column names (use `[odd name]` for names with spaces) |
+| Operators | `+ - * / %`, comparisons, `and`, `or`, `not` |
+| Logic | `if`, `coalesce`, `isnull`, `notnull`, `isin(x, a, b, ...)` |
+| Numbers | `abs`, `round`, `floor`, `ceil`, `sqrt`, `log`, `least`, `greatest` |
+| Dates | `year`, `month`, `day`, `dayofweek`, `dayofyear`, `quarter`, `hour`, `days_between`, `to_date` |
+| Text | `lower`, `upper`, `trim`, `len`, `contains`, `startswith`, `endswith`, `concat`, `replace`, `to_text`, `to_number` |
+
+Formulas are checked when saved: a limit on length and size, no unknown function, and each formula may read only declared inputs and earlier outputs. **Preview** runs the formulas over sample rows without saving. A formula that fails on a row gives an empty value for that row and is reported in `feature_lookup.transforms`; the prediction goes on. Requests with more than `PYCARET_FEATURE_TRANSFORM_MAX_ROWS` rows (default 1000) skip the transforms and say so. A transform set that a deployment applies cannot be deleted.
+
+## Joins in the warehouse
+
+When the label table and the feature views' datasets are tables or queries of the **same warehouse connection** (PostgreSQL, Redshift, MySQL, SQL Server, Oracle, Snowflake or BigQuery), the point-in-time join runs there as one SQL statement instead of reading every table into the server. The result is the same dataset.
+
+Choose the **Join engine** when building a training set:
+
+| Engine | Behavior |
+|---|---|
+| Automatic | Uses the warehouse when it can, otherwise joins on the server |
+| Server | Always reads the tables and joins here |
+| Warehouse | Requires the warehouse; stops with a reason when it cannot |
+
+**Show SQL** returns the statement without running it, or says why the join cannot be pushed down (different connections, a source that is not a SQL table, too many views, a query that would be too long). The statement uses derived tables only, so SQL Server accepts it, with the quoting, current-time function and interval syntax of each dialect. It goes through the same read-only guard as every data-source query: one `SELECT`, a time limit and a row cap.
+
+Keep in mind: keys are compared by the database, so a text key never matches a numeric one (the server join treats `7`, `7.0` and `"7"` as equal). At most 8 views are joined in the warehouse. The preview and the saved dataset tell which engine was used.
+
+## What uses a feature
+
+**Used by** lists the training sets built from the view, the experiments and pipelines on those datasets, the models they produced, and the deployments that were trained on it or read it online. Work in projects you cannot see is left out.
+
+## From the API
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/workspaces/{id}/feature-views?q=` | Search the catalogue |
+| `POST /api/v1/workspaces/{id}/feature-views` | Create a view (`materialize: true` publishes it right away) |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-views/{id}` | Read, change (new version on a definition change), delete |
+| `POST /api/v1/feature-views/{id}/materialize` | Refresh the online values |
+| `GET /api/v1/feature-views/{id}/stats` | Statistics and drift |
+| `POST /api/v1/feature-views/{id}/online` | Newest values for up to 1000 entities |
+| `GET /api/v1/feature-views/{id}/lineage` | What uses the view |
+| `POST /api/v1/workspaces/{id}/training-sets` | Build a training set (`/preview` to try it first) |
+| `PUT /api/v1/deployments/{id}/feature-lookups` | Set the lookups of a deployment |
+| `GET /api/v1/feature-store/backends` | Online stores this server offers (database, Redis), cache settings |
+| `GET /api/v1/feature-views/{id}/online-benchmark` | Read latency of the view's store (p50, p95, p99) |
+| `GET`, `POST /api/v1/feature-views/{id}/streams` | List and add feature streams |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-streams/{id}` | Read, start or stop, change, delete a stream |
+| `GET`, `POST /api/v1/workspaces/{id}/feature-transforms` | List and create transform sets (`/preview` runs formulas on sample rows) |
+| `GET`, `PATCH`, `DELETE /api/v1/feature-transforms/{id}` | Read, change, delete a transform set |
+| `GET`, `PUT /api/v1/deployments/{id}/feature-transforms` | The transform sets a deployment applies |
+| `POST /api/v1/workspaces/{id}/training-sets/sql` | The warehouse SQL of a training set, or why it cannot run there |
+
+Reading online values needs an API key with `read` or `predict`; creating and refreshing need `write`. The assistant tools `list_feature_views`, `get_feature_view` and `get_online_features` read the store (see [MCP server](/docs/mcp/server/)).
+
+## Limits
+
+Evaluation accounts have every feature, with these volumes: **10 feature views**, **100,000 online rows**, **2 feature streams** and **20 transform sets** in total. Your current use is on **Settings → Usage & limits**. With a license there are no limits.
+
+Per request: up to 200 features and 5 key columns per view, 20 views per training set and 1000 entities per online read. Building training sets and refreshing are rate limited per person. Demo accounts can browse the feature store but not change it.

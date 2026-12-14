@@ -1,0 +1,52 @@
+---
+sourceHash: "2f80a0ec79eb"
+title: "Agregar un conjunto de datos"
+description: "Encuentra los datos de ejemplo en la página Datos, agrega otro ejemplo y aprende cómo funciona la subida de un CSV."
+kind: app
+minutes: 6
+app:
+  section: data
+  demo: true
+theory: ["data/data-types"]
+docs: ["guides/data/add-data", "concepts/data"]
+checkpoint: "Deberías ver el ejemplo de empleados en la lista de Fuentes de datos con su número de filas y columnas, y cualquier ejemplo que hayas agregado marcado como Agregado al espacio de trabajo."
+---
+
+En este paso encontrarás los datos que trae la demo, agregarás un segundo ejemplo y verás cómo entraría tu propio archivo en mymlflow. Importa porque todo modelo es función de sus datos: cómo llegan decide si los resultados posteriores son fiables y reproducibles.
+
+## La idea
+
+En mymlflow un conjunto de datos es una **fuente de datos** que pertenece al espacio de trabajo, no a un proyecto. La agregas una vez y cualquier proyecto puede construir pipelines sobre ella. Lo que subas (CSV, Excel, Parquet o JSON) se guarda como tabla, así que todo lo que viene después funciona igual. La fuente recuerda sus columnas y sus tipos, y cada ejecución recuerda qué fuente usó.
+
+El aprendizaje supervisado necesita una columna con el resultado conocido, la **variable objetivo**. No se marca aquí: la eliges al crear un pipeline sobre los datos. El catálogo de ejemplos muestra el **Objetivo** sugerido de cada uno para que veas la idea en la práctica.
+
+<Screenshot src="/courses/foundations/add-a-dataset-es.webp" alt="Cuadro Agregar datos con carga de archivo y ajustes de lectura" />
+
+## Paso a paso
+
+<Steps>
+
+1. Selecciona **Datos** en la barra lateral. La página **Fuentes de datos** lista las fuentes del espacio de trabajo. Busca el ejemplo de empleados que agregó la plantilla de churn, con sus filas y columnas.
+2. Selecciona **Ver ejemplos**. Se abre la ventana **Conjuntos de datos de ejemplo**, con un cuadro de búsqueda y chips para la tarea: **Todos**, **Clasificación**, **Regresión**, **Clustering** y más.
+3. Lee una tarjeta: filas, columnas, tamaño, la columna **Objetivo** y si los datos tienen valores faltantes.
+4. Selecciona **Agregar al espacio de trabajo** en un ejemplo pequeño que te interese. La tarjeta cambia a **Agregado al espacio de trabajo**. Cierra la ventana y comprueba que el ejemplo está en la lista.
+5. Selecciona **Agregar datos**. El diálogo se abre en la pestaña **Subir un archivo**. Fíjate en los tipos admitidos (CSV, Excel, Parquet y JSON), en el botón **Elegir archivo** (o arrastra un archivo) y en el campo **Nombre**. Elige un nombre que diga qué es el archivo, por ejemplo `clientes-2026-11`. La demo acepta archivos de hasta 5 MB; si tienes un CSV pequeño, súbelo; si no, cierra el diálogo.
+6. Si eliges un libro de Excel con varias hojas, aparece un campo **Hoja** que lista cada hoja con sus filas y columnas. La hoja que elijas se convierte en la fuente de datos, y su primera fila se usa como encabezado.
+7. Recuerda el límite de la demo: como máximo 5 fuentes de datos. Elimina una que no necesites antes de agregar más.
+
+</Steps>
+
+<Note title="En una cuenta completa">
+Una cuenta completa acepta archivos de hasta 64 MB y añade la pestaña **Conectar una base de datos**, que no está disponible en la demo. Nunca necesitas convertir Excel, Parquet o JSON a CSV por tu cuenta.
+</Note>
+
+## Errores comunes
+
+- Elegir un archivo demasiado grande o de un tipo no admitido. El diálogo te avisa antes de subir: nombra el archivo y dice que "no es compatible" o que "el servidor acepta archivos de hasta N MB".
+- Reemplazar un archivo antiguo en lugar de agregar uno nuevo. Sube la exportación más reciente con otro nombre, como `clientes-v2`, y conserva la fuente anterior para que las ejecuciones previas sigan siendo reproducibles.
+- Un encabezado que no está en la primera fila, o una columna que mezcla números con unidades escritas a mano. El siguiente paso muestra cómo los expone el perfil.
+- Eliminar una fuente que aún usan pipelines. mymlflow avisa **Esta fuente de datos todavía se usa** y lista lo que depende de ella.
+
+## Como científico de datos
+
+Trata cada subida como una instantánea versionada: ponle fecha en el nombre, nunca la sobrescribas y anota de dónde viene. Revisa la primera fila, los tipos de columna y tu idea de objetivo antes que nada; un encabezado equivocado o una columna de texto que debería ser numérica es más barato de corregir ahora que después de entrenar. Los ejemplos sirven para practicar, pero el aprendizaje real llega con tu propio archivo, con sus defectos.

@@ -1,0 +1,137 @@
+---
+title: "Deploy to AWS"
+description: "Run the kit on Amazon ECS or SageMaker."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+mymlflow offers two AWS kits. Both use the same container image, which you push to Amazon Elastic Container Registry (ECR). They differ in what runs the image. Download the kit from the **Deploy anywhere** tab of the **Deploy & export** panel, on the **AWS ECS** or **AWS SageMaker** card, then unzip it. The `README.md` inside has the commands below with your model's name and tag filled in. Read [Choose where to deploy](/docs/deploy/overview/) first if you have not downloaded a kit before.
+
+You need the AWS CLI configured for your account and Docker installed. Placeholders in angle brackets, such as `<REGION>`, are yours to fill in. Nothing in the kit contains credentials.
+
+## Choose ECS or SageMaker
+
+| | AWS ECS | AWS SageMaker |
+|---|---|---|
+| What it is | Containers on Amazon ECS with Fargate, so no servers to manage | A managed SageMaker real-time endpoint |
+| You call it with | HTTP to a load balancer: `POST /predict` | The SageMaker runtime API: `InvokeEndpoint` |
+| Scaling | You set the number of tasks | You set the instance type and count |
+| Authentication | You add it at the load balancer | AWS IAM signs every request |
+| Choose it when | You already run services on ECS, or want plain HTTP | You want IAM-based access and the SageMaker tooling |
+
+<Warning title="The service has no authentication of its own">
+Neither kit adds authentication to the container. On ECS, put an Application Load Balancer in front and authenticate there. On SageMaker, IAM controls who may invoke the endpoint. Do not expose the container directly to the internet.
+</Warning>
+
+## Push the image to ECR
+
+Both kits start the same way. Set your values, create a repository, log in, then build and push.
+
+```bash
+export AWS_REGION=<REGION>
+export AWS_ACCOUNT_ID=<AWS_ACCOUNT_ID>
+export ECR=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+
+aws ecr create-repository --repository-name my-model --region $AWS_REGION
+aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR
+docker build -t $ECR/my-model:v-1 .
+docker push $ECR/my-model:v-1
+```
+
+In the kit's README, `my-model` and `v-1` are replaced by the image name and tag generated for your model. Use those, not the examples here.
+
+## Deploy on ECS
+
+<Steps>
+
+### Edit the task definition
+
+Open `deploy/aws-ecs/task-definition.json` and replace `<AWS_ACCOUNT_ID>` and `<REGION>`. The file describes one container with 1 vCPU and 2 GB of memory (`cpu` 1024, `memory` 2048), port 8080, a health check on `/health`, and logs sent to CloudWatch. It expects an execution role named `ecsTaskExecutionRole`. Change the name if your account uses a different one.
+
+### Register it
+
+```bash
+aws logs create-log-group --log-group-name /ecs/my-model --region $AWS_REGION
+aws ecs register-task-definition --cli-input-json file://deploy/aws-ecs/task-definition.json --region $AWS_REGION
+```
+
+### Create the cluster and service
+
+```bash
+aws ecs create-cluster --cluster-name my-model --region $AWS_REGION
+aws ecs create-service --cluster my-model --service-name my-model \
+  --task-definition my-model --desired-count 1 --launch-type FARGATE \
+  --network-configuration "awsvpcConfiguration={subnets=[<SUBNET_ID>],securityGroups=[<SECURITY_GROUP_ID>],assignPublicIp=DISABLED}" \
+  --region $AWS_REGION
+```
+
+</Steps>
+
+The service gets no public IP address (`assignPublicIp=DISABLED`). Use private subnets with a NAT gateway, or ECR VPC endpoints, so the task can pull the image. Allow inbound TCP 8080 in the security group only from your load balancer.
+
+To make the model reachable, create an Application Load Balancer with a target group on port 8080 and the health check path `/health`. The load balancer can end TLS and authenticate callers, for example with Amazon Cognito or an OIDC provider. Then add this line to `create-service`:
+
+```bash
+  --load-balancers targetGroupArn=<TARGET_GROUP_ARN>,containerName=my-model,containerPort=8080
+```
+
+## Deploy on SageMaker
+
+The image follows the SageMaker container contract: it listens on port 8080, answers `GET /ping`, accepts `POST /invocations` with JSON records or CSV with a header row, and starts with the `serve` command.
+
+```bash
+export ROLE_ARN=<SAGEMAKER_EXECUTION_ROLE_ARN>
+
+aws sagemaker create-model --model-name my-model \
+  --primary-container Image=$ECR/my-model:v-1 \
+  --execution-role-arn $ROLE_ARN --region $AWS_REGION
+aws sagemaker create-endpoint-config --endpoint-config-name my-model-config \
+  --production-variants VariantName=AllTraffic,ModelName=my-model,InstanceType=ml.m5.large,InitialInstanceCount=1 \
+  --region $AWS_REGION
+aws sagemaker create-endpoint --endpoint-name my-model \
+  --endpoint-config-name my-model-config --region $AWS_REGION
+aws sagemaker wait endpoint-in-service --endpoint-name my-model --region $AWS_REGION
+```
+
+The execution role must be able to pull from ECR. The managed policy `AmazonSageMakerFullAccess` covers this. The kit uses one `ml.m5.large` instance as a starting point. Choose the size and count that suit your traffic. A running endpoint is billed until you delete it, so remove it when you are done:
+
+```bash
+aws sagemaker delete-endpoint --endpoint-name my-model
+```
+
+## Call the endpoint
+
+<Tabs group="client">
+<Tab label="SageMaker">
+
+The kit includes `deploy/aws-sagemaker/sample-request.json`, one record in the right shape.
+
+```bash
+aws sagemaker-runtime invoke-endpoint --endpoint-name my-model \
+  --content-type application/json --body fileb://deploy/aws-sagemaker/sample-request.json \
+  --region $AWS_REGION out.json && cat out.json
+```
+
+</Tab>
+<Tab label="ECS">
+
+Call the load balancer from a network that can reach it, and pass whatever credentials you set up there. The body is the kit's `sample.json`.
+
+```bash
+curl -X POST https://<LOAD_BALANCER_HOST>/predict \
+  -H "Content-Type: application/json" \
+  -d @sample.json
+```
+
+</Tab>
+</Tabs>
+
+Both return a `predictions` list. Classification models also return `probabilities` and `classes`. Requests are limited to 5 MB and 1,000 records, and SageMaker itself limits a request body to 6 MB. The full list of routes and errors is in [Deploy with Docker](/docs/deploy/docker/).
+
+## Next steps
+
+<CardGrid>
+<Card title="Deploy with Docker" href="/docs/deploy/docker/">Test the image on your own machine first.</Card>
+<Card title="Monitor models deployed elsewhere" href="/docs/monitoring/external-models/">See predictions and drift for this deployment in mymlflow.</Card>
+</CardGrid>

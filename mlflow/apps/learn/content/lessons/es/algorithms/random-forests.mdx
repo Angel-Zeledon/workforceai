@@ -1,0 +1,120 @@
+---
+sourceHash: "0eb89d90e804"
+title: "Bosques aleatorios (y extra trees)"
+description: "Entrena muchos árboles de decisión distintos y deja que voten: el promedio cancela buena parte del ruido que un solo árbol memoriza."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar cómo un bosque aleatorio construye muchos árboles distintos y los combina"
+  - "Nombrar los hiperparámetros principales de un bosque y su efecto"
+  - "Decir cuándo un bosque aleatorio es una buena primera opción y dónde se queda corto"
+prerequisites:
+  - "algorithms/decision-trees"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Compara un árbol con un bosque"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "Abre la parte Modelos y agrega Decision Tree Classifier, Random Forest Classifier y Extra Trees Classifier."
+    - "Haz clic en Entrenar 3 algoritmos y abre la ejecución."
+    - "Compara los puntajes con validación cruzada y los tiempos de entrenamiento de los tres candidatos."
+quiz:
+  - q: "¿Por qué los árboles de un bosque aleatorio son distintos entre sí?"
+    options:
+      - "Cada árbol se entrena con una muestra bootstrap de las filas y considera un subconjunto aleatorio de columnas en cada división"
+      - "Cada árbol se entrena para una tarea distinta"
+      - "Cada árbol usa una función de pérdida distinta"
+      - "Los árboles son copias del mismo árbol con nombres distintos"
+    answer: 0
+    explain: "La aleatoriedad en las filas (muestreo bootstrap) y en las columnas candidatas (max_features) hace que los árboles discrepen en los detalles, y eso es lo que hace útil promediarlos."
+  - q: "Subes n_estimators de 100 a 500. ¿Cuál es el efecto más probable?"
+    options:
+      - "Una mejora pequeña y estable del puntaje o ningún cambio, y un entrenamiento más largo"
+      - "Una gran caída del sesgo"
+      - "El bosque empieza a sobreajustarse mucho"
+      - "El puntaje siempre baja"
+    answer: 0
+    explain: "Más árboles reducen la varianza con rendimientos decrecientes. Un bosque rara vez se sobreajusta por tener demasiados árboles; solo se vuelve más lento y más grande."
+  - q: "¿Cuál es una limitación real de los bosques aleatorios frente a un árbol solo o a un modelo lineal?"
+    options:
+      - "Necesitan que las variables estén escaladas"
+      - "No pueden manejar muchas columnas"
+      - "Son más difíciles de explicar y, al usarlos, son más grandes y lentos"
+      - "No se pueden usar para regresión"
+    answer: 2
+    explain: "Un bosque de cientos de árboles no es un diagrama de flujo que una persona pueda leer, y necesita más memoria y tiempo para entrenar y predecir. No requiere escalado y también sirve para regresión."
+---
+
+## Intuición
+
+Pide a una persona que adivine cuántos dulces hay en un frasco y su respuesta puede estar muy lejos. Pide a cien personas y promedia las estimaciones, y el resultado suele estar mucho más cerca. Los errores individuales apuntan en direcciones distintas y se cancelan. Es la "sabiduría de la multitud", y solo funciona si quienes estiman cometen errores distintos.
+
+Un árbol de decisión solo es un estimador muy flexible pero inestable: si cambias unas pocas filas de entrenamiento, el árbol cambia mucho. Un **bosque aleatorio** convierte esa debilidad en una fortaleza. Entrena muchos árboles, cada uno con una vista ligeramente distinta de los datos, y combina sus respuestas: un voto mayoritario en clasificación, un promedio en regresión. Cada árbol sobreajusta a su manera, así que la combinación sobreajusta mucho menos.
+
+Hay dos fuentes de aleatoriedad. Cada árbol se entrena con una **muestra bootstrap**: filas extraídas con reemplazo, de modo que algunas aparecen dos veces y otras ninguna. Y en cada división, cada árbol solo puede considerar un subconjunto aleatorio de columnas. El segundo truco importa: sin él, todos los árboles elegirían primero la misma columna más fuerte y se parecerían.
+
+## Visualízalo
+
+<Figure caption="Tres árboles, cada uno entrenado con una muestra bootstrap distinta, votan sobre la misma fila. El bosque devuelve la mayoría.">
+<ForestVote />
+</Figure>
+
+Un árbol se equivoca en esta fila, pero los otros dos lo superan en votos. Cuanto más independientes son los árboles, más a menudo acierta la multitud cuando los individuos se equivocan.
+
+## La matemática
+
+Supón que un bosque tiene <M tex="B" /> árboles. En regresión la predicción es el promedio de las predicciones de los árboles, y en clasificación es el voto mayoritario (o el promedio de las probabilidades de clase):
+
+<MathBlock tex="\hat{y}(x) = \frac{1}{B}\sum_{b=1}^{B} T_b(x)" />
+
+donde <M tex="T_b" /> es el árbol número <M tex="b" />. Si cada árbol tiene varianza <M tex="\sigma^2" /> y cualquier par de árboles tiene correlación <M tex="\rho" />, la varianza del promedio es
+
+<MathBlock tex="\rho\,\sigma^{2} + \frac{1-\rho}{B}\,\sigma^{2}" />
+
+Esta fórmula explica las dos perillas principales. Agregar árboles (un <M tex="B" /> mayor) solo reduce el segundo término, así que los rendimientos son decrecientes. Bajar la correlación <M tex="\rho" />, muestreando menos columnas en cada división (<M tex="\text{max\_features}" />), reduce el primer término, que es lo que limita al promedio desde el inicio.
+
+Una muestra bootstrap de <M tex="n" /> filas extraídas con reemplazo contiene cerca de <M tex="1 - 1/e \approx 63\%" /> de las filas distintas. El otro 37% queda "fuera de bolsa" para ese árbol y puede usarse para estimar su error sin un conjunto de validación aparte.
+
+Los **extra trees** llevan la aleatoriedad más lejos: en lugar de buscar el mejor umbral en una columna, cada columna candidata recibe un umbral aleatorio, y se conserva la mejor de esas divisiones aleatorias. Los árboles son más distintos y más baratos de entrenar, a costa de un poco más de sesgo.
+
+## Ejemplo resuelto
+
+Supón que cada árbol tiene varianza 1 y que cualquier par de árboles tiene correlación 0.3. La varianza del promedio es 0.3 + 0.7 / B.
+
+| Árboles B | Varianza del promedio |
+|---|---|
+| 1 | 1.00 |
+| 10 | 0.37 |
+| 100 | 0.307 |
+| 1,000 | 0.3007 |
+
+Pasar de 1 a 10 árboles elimina la mayor parte de la varianza reducible. Pasar de 100 a 1,000 cambia el valor en la tercera cifra decimal. El piso lo fija la correlación de 0.3, no la cantidad de árboles.
+
+Una comparación calculada, en un conjunto de datos de muestra con 768 filas, evaluada con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42, exactitud):
+
+| Modelo | Exactitud |
+|---|---|
+| Un árbol de decisión, sin límite de profundidad | 0.700 |
+| Bosque aleatorio, 10 árboles | 0.734 |
+| Bosque aleatorio, 100 árboles | 0.769 |
+| Extra trees, 100 árboles | 0.755 |
+
+El bosque supera al árbol único por siete puntos, y casi toda esa ganancia ya está con diez árboles. Tus números con otros datos serán distintos, pero el orden es típico: un bosque rara vez es peor que un solo árbol.
+
+## Cómo lo hace mymlflow
+
+Los algoritmos son **Random Forest Classifier** y **Random Forest Regressor** (`rf`), y **Extra Trees Classifier** y **Extra Trees Regressor** (`et`). Los parámetros que puedes ajustar incluyen `n_estimators` (se busca de 10 a 300), `max_depth`, `max_features`, `min_samples_leaf`, `min_samples_split`, `criterion`, `bootstrap` y, para clasificación, `class_weight`. Los bosques no necesitan entradas escaladas. Cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo.
+
+## Errores comunes
+
+- **Agregar más árboles para corregir el sobreajuste.** Más árboles no reducen la brecha si cada árbol es profundo y las columnas son ruidosas. Limita `max_depth` o sube `min_samples_leaf`.
+- **Creer que un bosque no puede sobreajustarse.** Se sobreajusta menos que un árbol, pero aún puede memorizar. Revisa el puntaje con validación cruzada, no el de entrenamiento.
+- **Confiar a ciegas en la importancia de variables por defecto.** La importancia basada en impureza favorece columnas con muchos valores distintos y reparte el crédito entre columnas correlacionadas. Verifica con importancia por permutación.
+- **Usar un bosque cuando necesitas extrapolar.** Un bosque predice promedios de valores vistos en el entrenamiento, así que no puede salirse del rango del objetivo. Un modelo lineal sí puede.
+- **Ignorar el tamaño y la velocidad.** Cientos de árboles profundos ocupan memoria y tiempo al predecir. Si la latencia importa, mídela antes de desplegar.

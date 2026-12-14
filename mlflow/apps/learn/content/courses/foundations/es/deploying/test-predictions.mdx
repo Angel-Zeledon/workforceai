@@ -1,0 +1,50 @@
+---
+sourceHash: "7c8cc853b6be"
+title: "Probar predicciones"
+description: "Envía filas de prueba a tu endpoint, lee la respuesta y mira la petición que enviaría tu propio código."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitoring"]
+checkpoint: "Deberías ver una Respuesta con una Predicción y probabilidades P(class), y el contador Predicciones de la pestaña Resumen subiendo."
+---
+
+En este paso enviarás filas de prueba a tu endpoint desde la app y leerás las respuestas. Importa porque un modelo desplegado solo es digno de confianza cuando le has hecho preguntas: los tipos equivocados, los campos que faltan y las probabilidades extremas aparecen aquí, antes de que los encuentre el tráfico real.
+
+## La idea
+
+La pestaña **Probar** llama al mismo endpoint que llamaría tu propia aplicación. La tarjeta **Probar una predicción** contiene un arreglo JSON de filas, rellenado con un ejemplo real de los datos de entrenamiento. Para cada fila la respuesta da una **Predicción** y, en clasificación, la probabilidad de cada clase (**P(class)**), además de la latencia y un ID de solicitud. El preprocesamiento vive dentro del modelo, así que envías valores en bruto.
+
+Cada llamada al endpoint, incluida esta tarjeta, queda registrada para las comprobaciones de deriva. Unas pocas filas de prueba no bastan para medir la deriva, pero son el primer tráfico que ve tu monitor.
+
+<Screenshot src="/courses/foundations/test-predictions-es.webp" alt="Prueba de una predicción en un endpoint" />
+
+## Paso a paso
+
+<Steps>
+
+1. Selecciona **Despliegues**, abre tu endpoint y selecciona la pestaña **Probar**.
+2. En la tarjeta **Probar una predicción**, lee **Filas (arreglo JSON)**. La sugerencia indica cuántas variables espera el modelo. Cambia un valor, por ejemplo haz que la antigüedad de un cliente sea mucho menor.
+3. Selecciona **Enviar solicitud**. En el área **Respuesta** lee la latencia en milisegundos, el ID de la solicitud y una tabla con la **Predicción** y **P(class)**.
+4. Añade un segundo objeto al arreglo con valores muy distintos y envía de nuevo. Compara las probabilidades de las dos filas.
+5. Abre la pestaña **Resumen** y lee **Predicciones**, **Latencia p50**, **Latencia p95** y **Predicciones recientes**.
+6. En el **Resumen**, abre **Usar este endpoint** y sus pestañas de código (curl, Python, JavaScript). El cuerpo usa las columnas reales de tu modelo. Es la petición que enviaría tu propio código; la respuesta tiene una entrada por fila con `prediction`, `probabilities` para los modelos que puntúan clases, y `latency_ms`.
+
+</Steps>
+
+## Qué mirar en los números
+
+Dos filas con entradas claramente distintas no deberían recibir probabilidades idénticas. Si pasa, comprueba que de verdad cambiaste campos que el modelo usa.
+
+## Errores comunes
+
+- Enviar JSON no válido o nombres de campo mal escritos. La llamada falla y el área **Respuesta** muestra el error en lugar de una tabla; compara tus claves con las variables de la sugerencia.
+- Probar con una sola fila típica. Prueba también los extremos: una antigüedad muy corta, una categoría rara, un valor opcional ausente.
+- Tomar una sola predicción como prueba de calidad. La calidad la dan las métricas de la ejecución; esta prueba solo comprueba que el endpoint se comporta.
+
+## Como científico de datos
+
+Comprueba que la respuesta se mueve en el sentido esperado cuando cambias un campo cada vez; es la prueba de cordura más barata que harás. Guarda el cuerpo de ejemplo de **Usar este endpoint** en las notas del proyecto para que la siguiente persona pueda probar tras una reversión. Puntuar un archivo entero es la siguiente lección.

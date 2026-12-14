@@ -1,0 +1,102 @@
+---
+sourceHash: "9d4314c3aa34"
+title: "Registro de cambios"
+description: "Qué cambió en mymlflow, de lo más reciente a lo más antiguo."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Esta página enumera lo que cambió en mymlflow, de lo más reciente a lo más antiguo. Cada entrada indica qué es nuevo, qué funciona de forma distinta y qué se corrigió.
+
+## 2026-11
+
+### Cambios incompatibles
+
+- **Las predicciones por lotes ignoran las columnas extra por defecto.** Un archivo con columnas que el modelo no usa ya no falla: quedan fuera de la entrada del modelo, se conservan en el archivo de resultados y se listan en `ignored_columns` del trabajo, igual que en el endpoint en línea. Para mantener el comportamiento estricto anterior, envía `ignore_extra_columns=false`. Una clave de idempotencia anterior a este cambio puede dejar de coincidir, porque cambió el valor por defecto de la opción.
+
+- **Los webhooks de alerta de deriva se envían una vez por incidente.** El webhook `drift.alert` ahora se envía cuando la deriva de una variable alcanza o supera por primera vez su umbral y abre una alerta. Ya no se envía después de cada comprobación, y no se repite mientras la alerta sigue abierta. El cuerpo conserva sus campos anteriores y agrega el id de la alerta, el umbral, el PSI más alto y la lista de variables que superan su umbral. Si tu integración contaba con un mensaje por cada comprobación, cámbiala. Consulta [Webhooks](/docs/api/webhooks/).
+- **Las claves de API sin alcances no pueden usar los endpoints de administración.** Una clave creada sin alcances mantiene `read`, `write` y `predict`. Los endpoints bajo `/admin` (usuarios, copia y restauración, colas, workers, registros de auditoría) ahora necesitan una clave creada con el alcance `admin`. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+### Nuevo
+
+**Herramientas para desarrolladores**
+
+- **Servidor MCP.** El servidor MCP alojado en `/mcp` permite que asistentes de IA como Claude listen datos, entrenen, registren, desplieguen y predigan con tu clave de API, con vistas previas para las acciones que cuestan dinero. Consulta [Servidor MCP](/docs/mcp/server/).
+- **Una API REST documentada y versionada.** Una referencia interactiva en `/api/docs`, un esquema OpenAPI, alcances de clave (`read`, `write`, `predict`, `admin`), un límite de tasa por clave con encabezados `X-RateLimit-*`, y `Idempotency-Key` para crear ejecuciones y trabajos por lotes. Consulta [Resumen de la API REST](/docs/api/overview/).
+- **Documentación y un sitio de aprendizaje.** Estos documentos, y learning.mymlflow.com, que enseña conceptos de aprendizaje automático y enlaza con las pantallas correspondientes de la aplicación.
+
+**Construcción de modelos**
+
+- **Pipeline Studio.** Construye un pipeline columna por columna: decide qué pasa con cada columna, selecciona algoritmos y ajustes de validación cruzada, revisa y entrena. Admite series temporales y detección de anomalías, y validación cruzada consciente de grupos.
+- **Sugerencias.** Recomendaciones de pasos deterministas, y un asistente de IA opcional que propone un pipeline. El asistente es orientativo: tú apruebas cada cambio.
+- **Algoritmos con todos los hiperparámetros.** Elige algoritmos uno por uno, configura sus hiperparámetros a mano y lee la ayuda de cada hiperparámetro, en inglés y en español.
+- **Ajuste, mezcla y apilamiento.** Ajusta un modelo con búsqueda aleatoria o bayesiana, y mezcla o apila los mejores candidatos desde la pantalla de resultados.
+- **Modelo base.** Cada comparación de clasificación y regresión ahora incluye un modelo base, para que veas qué aporta cada algoritmo. El mejor modelo ignora el modelo base.
+- **Redes neuronales y texto.** Estimadores de redes neuronales, y un paso opcional que convierte las columnas de texto en variables numéricas.
+- **Explicabilidad.** Explicaciones por modelo para un candidato entrenado.
+
+**Datos**
+
+- **Diálogo para agregar datos.** Sube archivos CSV, Excel y Parquet, o agrega un conjunto de datos de ejemplo, desde un solo lugar.
+- **Señales de calidad.** El perfil de datos muestra hallazgos automáticos sobre la calidad de un conjunto de datos, y te avisa en Nuevo experimento.
+- **Conectores.** Un catálogo de conectores de datos, incluidas las fuentes HTTP paginadas.
+- **Casos de uso y primera ejecución.** Una galería de casos de uso listos, y una lista de verificación de primer uso que guía a las personas nuevas.
+
+**Resultados y despliegue**
+
+- **Desplegar y exportar.** Un panel en las páginas de Resultados y Modelos para desplegar un modelo o exportarlo.
+- **Paquete de modelo portable** y **kits de despliegue**, para ejecutar un modelo fuera de mymlflow.
+- **Despliegues externos.** Monitoriza un modelo que se ejecuta en otro lugar.
+- **Predicciones por lotes.** Puntúa un archivo completo con un despliegue y descarga los resultados.
+
+**Monitorización**
+
+- **Umbrales y alertas de deriva.** Configura un umbral para cada variable y cada despliegue, y recibe una alerta cuando se supere.
+- **Reentrenamiento programado con protección.** Reentrena un despliegue según un calendario; un modelo nuevo reemplaza al actual solo si es mejor por un margen que tú defines.
+
+**Cuentas y equipos**
+
+- **Registro, inicio de sesión y páginas legales**, y **restablecimiento de contraseña por correo**.
+- **Verificación de correo electrónico** para cuentas de autoservicio, con un aviso de seguridad cuando se cambia o restablece una contraseña.
+- **Página Cuenta.** Perfil, contraseña, notificaciones, exportación de datos y claves de API en un solo lugar.
+- **Notificaciones por correo.** Elige qué correos recibes: una ejecución fallida viene activada por defecto; una ejecución terminada y una alerta de deriva están desactivadas hasta que las actives.
+- **Roles de proyecto y comentarios.** Controla quién puede ver y cambiar cada proyecto, y comenta los resultados.
+- **Planes y cuotas.** Los espacios de trabajo pueden tener un plan con límites y una página Usage and plan. Las instalaciones propias no tienen límites.
+- **Límites de tasa** en el inicio de sesión, el registro y el restablecimiento de contraseña.
+
+**La aplicación**
+
+- **Nueva navegación y diseño.** Resumen, Datos, Pipelines, Ejecuciones, Modelos y Despliegues, con un centro de Ajustes para cada espacio de trabajo y una página Cuenta.
+- **Inglés y español** en toda la aplicación.
+
+### Mejorado
+
+- La tabla de posiciones y las métricas de los modelos ahora muestran la media de todos los pliegues de validación cruzada. Antes mostraban solo el primer pliegue.
+- Los reportes de deriva incluyen el valor de PSI de cada variable, incluidas las categóricas. Una variable que PSI no puede medir se muestra como no monitorizada, en lugar de como 0.000.
+- Recargar una página, o abrir un enlace directamente, ya no cierra tu sesión.
+- Los mensajes de error explican qué está mal, por ejemplo cuando un nombre no es válido o cuando falla una prueba de conexión.
+- La validación cruzada de series temporales evalúa el pronóstico puntual, y los modelos sin intervalos de predicción ahora obtienen métricas de validación cruzada.
+
+### Corregido
+
+- Una ejecución terminada ya no envía su webhook y su correo dos veces.
+- Dos comprobaciones que se ejecutaban al mismo tiempo ya no abren dos veces la misma alerta de deriva.
+- Una mezcla o un apilamiento fallido ya no cambia el estado de la ejecución.
+- La lista de verificación de primeros pasos ahora cuenta las fuentes de Excel, Parquet y base de datos como conjuntos de datos.
+- Varios problemas menores de la aplicación web, en modo oscuro y en los gráficos de series temporales y anomalías.
+
+### Seguridad
+
+- El inicio de sesión, el restablecimiento de contraseña y la verificación de correo tienen límite de tasa. Las respuestas no revelan si existe una cuenta.
+- Los tokens de refresco rotan, y la reutilización de uno antiguo revoca todas las sesiones de ese usuario.
+- Las subidas, restauraciones y descargas se comprueban en tamaño y estructura, y las descargas desde una URL aceptan solo direcciones públicas.
+- Las funciones de IA envían menos datos, y las claves que se guardan para ellas se cifran.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Copias de seguridad y actualizaciones" href="/docs/self-hosting/backups-and-upgrades/">Actualiza una instalación propia.</Card>
+<Card title="Inicio rápido" href="/docs/getting-started/quickstart/">Entrena y despliega tu primer modelo.</Card>
+<Card title="Resumen de la API REST" href="/docs/api/overview/">Construye sobre la API.</Card>
+</CardGrid>

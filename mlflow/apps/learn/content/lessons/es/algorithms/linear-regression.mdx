@@ -1,0 +1,116 @@
+---
+sourceHash: "ca676382b984"
+title: "Regresión lineal (y ridge, lasso, elastic net)"
+description: "Ajusta la recta, o el plano plano, más cercano a tus datos, y observa cómo una penalización lo vuelve más estable."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar cómo un modelo lineal convierte las entradas en una predicción y cómo los mínimos cuadrados eligen los pesos"
+  - "Describir qué hace la intensidad de la penalización en ridge, lasso y elastic net"
+  - "Decir cuándo un modelo lineal es una buena primera opción y cuándo no"
+prerequisites:
+  - "supervised/regression-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/regression"
+tryIt:
+  section: pipelines
+  label: "Compara regresión simple, ridge y lasso"
+  steps:
+    - "Abre Pipelines y elige un pipeline de regresión (por ejemplo, uno basado en un conjunto de precios de casas o de resistencia del concreto)."
+    - "Abre la parte Modelos, busca Linear Regression, Ridge Regression y Lasso Regression, y agrega los tres."
+    - "Haz clic en Entrenar 3 algoritmos y abre la ejecución cuando termine."
+    - "Compara el R2 y el RMSE con validación cruzada de los tres candidatos. Si están cerca, prefiere el más simple."
+quiz:
+  - q: "¿Qué elige el método de mínimos cuadrados ordinarios?"
+    options:
+      - "Los pesos que hacen que el residuo más grande sea cero"
+      - "Los pesos que clasifican correctamente la mayor cantidad de filas"
+      - "Los pesos que hacen que la suma de los residuos al cuadrado sea lo más pequeña posible"
+      - "Los pesos que hacen que todos los coeficientes sean positivos"
+    answer: 2
+    explain: "Un residuo es la diferencia entre el valor real y la predicción. Los mínimos cuadrados eligen la recta o el plano con la menor suma de diferencias al cuadrado en las filas de entrenamiento."
+  - q: "Aumentas mucho la intensidad de la penalización (alpha) de un modelo lasso. ¿Qué es lo más probable que ocurra?"
+    options:
+      - "Más coeficientes se vuelven exactamente cero y el modelo se simplifica"
+      - "Todos los coeficientes crecen"
+      - "El error de entrenamiento llega a cero"
+      - "El modelo empieza a sobreajustarse"
+    answer: 0
+    explain: "Un alpha más grande encoge los coeficientes con más fuerza. Lasso (una penalización L1) puede llevar algunos exactamente a cero, lo que elimina esas columnas. Un alpha demasiado grande causa subajuste, no sobreajuste."
+  - q: "¿Qué situación no es adecuada para un modelo lineal simple?"
+    options:
+      - "El objetivo depende de una interacción o de una curva que no agregaste como variable"
+      - "El objetivo sube aproximadamente la misma cantidad por cada unidad de una entrada"
+      - "Necesitas coeficientes que puedas explicar a un interesado"
+      - "Quieres una base rápida y estable"
+    answer: 0
+    explain: "Un modelo lineal solo puede sumar efectos rectos. Las curvas e interacciones necesitan variables adicionales (como cuadrados o productos) o un algoritmo distinto."
+---
+
+## Intuición
+
+Imagina que colocas una regla rígida sobre una nube de puntos y la mueves hasta que quede lo más cerca posible de todos ellos. La regla es un modelo lineal. Para predecir una fila nueva, lees la regla en el valor de entrada correspondiente.
+
+Con una sola entrada, el modelo es una recta. Con muchas entradas, es una superficie plana (un plano, o un hiperplano en dimensiones mayores). Cada entrada tiene un **peso** que indica cuánto se mueve la predicción cuando esa entrada sube una unidad, manteniendo fijas las demás. Por eso los modelos lineales son fáciles de explicar: "cada metro cuadrado adicional suma aproximadamente tanto al precio".
+
+La regla se coloca mediante **mínimos cuadrados**. Para cada fila de entrenamiento, el **residuo** es el valor real menos la predicción. Los mínimos cuadrados eligen los pesos que hacen más pequeña la suma de los residuos al cuadrado. Elevar al cuadrado hace que cada residuo cuente y castiga más los errores grandes que los pequeños.
+
+Un modelo lineal simple no tiene una perilla que controle su flexibilidad, así que puede sobreajustarse cuando hay muchas entradas, sobre todo si son casi copias unas de otras. **Ridge**, **lasso** y **elastic net** agregan una penalización sobre el tamaño de los pesos. A cambio de aceptar un poco más de error en las filas de entrenamiento, obtienen pesos más estables en filas nuevas.
+
+## Visualízalo
+
+<Figure caption="La recta ajustada minimiza la suma de las diferencias verticales al cuadrado (los residuos) entre cada punto y la recta.">
+<LeastSquaresLine />
+</Figure>
+
+La recta no tiene que pasar por ningún punto. Equilibra las diferencias por encima con las que quedan por debajo. Si mueves un punto lejos de los demás, la recta se inclina para seguirlo, porque una diferencia grande, al elevarse al cuadrado, domina la suma.
+
+## La matemática
+
+Para las entradas <M tex="x_1, \dots, x_p" />, el modelo predice
+
+<MathBlock tex="\hat{y} = b + w_1 x_1 + w_2 x_2 + \dots + w_p x_p" />
+
+donde <M tex="b" /> es la intersección (la predicción cuando todas las entradas valen cero) y <M tex="w_j" /> es el peso de la entrada <M tex="j" />. Los mínimos cuadrados eligen <M tex="b" /> y los <M tex="w_j" /> para minimizar
+
+<MathBlock tex="\sum_{i=1}^{n} \left(y_i - \hat{y}_i\right)^2" />
+
+con <M tex="n" /> filas de entrenamiento. Con una sola entrada existe una fórmula cerrada. Sean <M tex="\bar{x}" /> y <M tex="\bar{y}" /> las medias:
+
+<MathBlock tex="w = \frac{\sum_i (x_i - \bar{x})(y_i - \bar{y})}{\sum_i (x_i - \bar{x})^2}, \qquad b = \bar{y} - w\,\bar{x}" />
+
+Las versiones penalizadas minimizan el mismo error cuadrático más una penalización, donde <M tex="\alpha \ge 0" /> es la intensidad de la penalización:
+
+- **Ridge** agrega <M tex="\alpha \sum_j w_j^2" /> (una penalización L2). Encoge todos los pesos hacia cero, pero rara vez deja uno exactamente en cero.
+- **Lasso** agrega <M tex="\alpha \sum_j |w_j|" /> (una penalización L1). Puede poner algunos pesos exactamente en cero, así que también selecciona variables.
+- **Elastic net** combina ambas. El parámetro <M tex="\text{l1\_ratio}" /> desplaza la mezcla hacia lasso (1) o hacia ridge (0).
+
+La intersección no se penaliza. Como la penalización depende del tamaño de los pesos, las entradas deben estar en escalas comparables; consulta [Escalado y normalización](/features/scaling/). La idea detrás de la penalización se explica en [Regularización](/supervised/regularization/).
+
+## Ejemplo resuelto
+
+Toma cinco puntos: x = 1, 2, 3, 4, 5 e y = 2.1, 3.9, 6.2, 7.8, 10.1. Las medias son <M tex="\bar{x} = 3" /> y <M tex="\bar{y} = 6.02" />.
+
+- El numerador es (-2)(-3.92) + (-1)(-2.12) + 0 + (1)(1.78) + (2)(4.08) = 7.84 + 2.12 + 1.78 + 8.16 = 19.9.
+- El denominador es 4 + 1 + 0 + 1 + 4 = 10.
+- Entonces el peso es 19.9 / 10 = 1.99, y la intersección es 6.02 - 1.99 x 3 = 0.05.
+
+El modelo es <M tex="\hat{y} = 0.05 + 1.99\,x" />. Para x = 6 predice 11.99. Los residuos son 0.06, -0.13, 0.18, -0.21 y 0.10, y sus cuadrados suman 0.107. Comparado con 39.708 de predecir siempre la media, esto da un R2 de aproximadamente 0.997. Verificamos estos números con `LinearRegression` de scikit-learn.
+
+Ahora agrega una penalización ridge con alpha = 10. Para una sola entrada centrada, el peso se convierte en el numerador dividido entre (denominador + alpha): 19.9 / (10 + 10) = 0.995. El peso se reduce a la mitad y la predicción en x = 6 baja a 9.005. Lasso con alpha = 1 da 1.49 con los mismos datos, y con alpha = 4 o más da exactamente 0, lo que significa "ignora esta entrada". Ambos encogimientos son intencionales: con datos ruidosos y muchas entradas, un peso más pequeño suele estar más cerca de la verdad en filas nuevas.
+
+## Cómo lo hace mymlflow
+
+Los pipelines de regresión ofrecen **Linear Regression** (`lr`), **Ridge Regression** (`ridge`), **Lasso Regression** (`lasso`) y **Elastic Net** (`en`). La regresión lineal simple no tiene parámetros ajustables. Ridge, lasso y elastic net exponen `alpha` y `fit_intercept` (y `l1_ratio` para elastic net); cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo. Para clasificación, los modelos lineales equivalentes son Logistic Regression y Ridge Classifier. Agrega un paso de escalado antes de cualquiera de ellos. Las páginas de documentación enlazadas abajo listan todos los algoritmos y parámetros.
+
+## Errores comunes
+
+- **Olvidar escalar antes de un modelo penalizado.** La penalización trata un peso sobre una columna de valores muy pequeños de forma distinta a uno sobre una columna de valores enormes. Agrega primero un paso de escalado.
+- **Leer un peso como prueba de causa.** Un peso describe el patrón de los datos, con las demás entradas fijas. Las entradas correlacionadas se reparten el crédito de forma inestable. No presentes los pesos como causas.
+- **Usar un modelo lineal en una relación curva sin agregar variables.** El ajuste quedará sesgado. Agrega cuadrados, logaritmos o interacciones, o cambia a árboles.
+- **Dejar que unas pocas filas extremas decidan la recta.** El error cuadrático amplifica los valores atípicos. Revisa el gráfico de residuos y consulta [Valores atípicos](/data/outliers/).
+- **Subir alpha hasta que el puntaje se vea bien en los datos de entrenamiento.** El error de entrenamiento siempre sube con alpha. Elige alpha según el puntaje con validación cruzada.

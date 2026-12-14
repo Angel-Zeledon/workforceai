@@ -1,0 +1,181 @@
+{
+  "title": "Notebook servers",
+  "subtitle": "Your own Jupyter server, running on a compute agent of this workspace. Your files stay in your home volume.",
+  "loading": "Loading...",
+  "loadFailed": "Could not load notebook servers.",
+  "isolationNote": "Each user gets a separate server and home volume. Servers never run on the API host, and they stop by themselves when idle.",
+  "sizeSpec": "{{cpu}} CPU, {{ram}} GB RAM, {{gpu}} GPU",
+  "disabled": {
+    "title": "Notebook servers are not enabled",
+    "body": "Ask an administrator to turn on notebook servers for this install. Browser notebooks in your projects keep working."
+  },
+  "flavors": {
+    "jupyterlab": "JupyterLab",
+    "code-server": "code-server (VS Code)"
+  },
+  "access": {
+    "full": "Full access",
+    "read_only": "Read-only"
+  },
+  "accessHelp": {
+    "full": "The server can read your data and write results back.",
+    "read_only": "The server can read your data but not change anything in the workspace."
+  },
+  "agentStatus": {
+    "online": "online",
+    "offline": "offline"
+  },
+  "status": {
+    "pending": "Pending",
+    "starting": "Starting",
+    "running": "Running",
+    "stopping": "Stopping",
+    "stopped": "Stopped",
+    "failed": "Failed"
+  },
+  "unavailable": {
+    "plan_cpu": "Needs more CPU than your plan allows.",
+    "plan_memory": "Needs more memory than your plan allows.",
+    "plan_gpu": "GPUs are not part of your plan.",
+    "agent_cpu": "The compute agent has too few CPUs for this size.",
+    "agent_memory": "The compute agent has too little memory for this size.",
+    "agent_gpu": "The compute agent has no GPU."
+  },
+  "start": {
+    "title": "Start a server",
+    "size": "Size",
+    "flavor": "Editor",
+    "agent": "Compute agent",
+    "agentAuto": "Any online agent",
+    "access": "Access",
+    "idle": "Stop when idle after (minutes)",
+    "idleHelp": "Between {{min}} and {{max}} minutes.",
+    "button": "Start server",
+    "starting": "Starting...",
+    "addAgent": "Add a compute agent",
+    "sshKeys": "SSH public keys (optional)",
+    "sshKeysPlaceholder": "ssh-ed25519 AAAA... you@laptop",
+    "sshKeysHelp": "One key per line, up to 5. With a key, VS Code on your computer and `mymlflow ssh` can log in. Needs an image built with sshd."
+  },
+  "current": {
+    "title": "Your server",
+    "size": "Size",
+    "flavor": "Editor",
+    "agent": "Agent",
+    "access": "Access",
+    "started": "Started",
+    "idle": "Idle shutdown",
+    "idleIn": "in about {{minutes}} min if unused",
+    "notConnected": "The agent has not reported this server yet. It can take a minute.",
+    "open": "Open",
+    "stop": "Stop",
+    "openVscode": "Open in VS Code (browser)"
+  },
+  "usage": {
+    "title": "Usage and limits",
+    "servers": "Running servers",
+    "hours": "Server hours this month",
+    "runs": "Notebook runs this month",
+    "ofCap": "{{used}} of {{cap}}",
+    "noLimit": "{{used}} (no limit)",
+    "evaluationNote": "Evaluation accounts have these caps. When one is reached, new servers or runs are refused until usage drops or the limit is raised."
+  },
+  "device": {
+    "title": "Sign in the command line",
+    "intro": "Type the code shown by mymlflow login to let that terminal use your account.",
+    "code": "Code",
+    "warning": "Approve only a code you just requested yourself.",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approvedTitle": "Approved",
+    "approvedBody": "{{client}} is signed in. You can close this page.",
+    "deniedTitle": "Denied",
+    "deniedBody": "The request was denied. Nothing was signed in."
+  },
+  "versions": {
+    "button": "Versions",
+    "title": "Version history",
+    "empty": "No saved versions yet.",
+    "version": "Version {{n}}",
+    "compare": "Compare with latest",
+    "restore": "Restore",
+    "restored": "Restored version {{from}} as version {{to}}.",
+    "diffTitle": "Differences",
+    "diffHeading": "Version {{from}} to version {{to}}",
+    "noChanges": "No differences.",
+    "cell": "cell {{n}}",
+    "source": {
+      "save": "saved",
+      "git": "git",
+      "restore": "restore",
+      "upload": "upload"
+    },
+    "op": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed"
+    }
+  },
+  "git": {
+    "push": "Git push",
+    "pull": "Git pull",
+    "pushed": "Pushed to {{path}}.",
+    "pulled": "Updated from {{path}}.",
+    "upToDate": "Already up to date."
+  },
+  "step": {
+    "copy": "Copy pipeline step",
+    "copied": "Pipeline step copied to the clipboard."
+  },
+  "runs": {
+    "button": "Run as job",
+    "title": "Run as job",
+    "intro": "Runs the saved notebook on a compute agent with the parameters below. Outputs are kept with the run.",
+    "noParameters": "This notebook has no parameters cell.",
+    "badValue": "The value of {{name}} is not valid.",
+    "yes": "Yes",
+    "no": "No",
+    "submit": "Run",
+    "submitting": "Submitting...",
+    "history": "Runs",
+    "empty": "No runs yet.",
+    "status": "Status",
+    "started": "Created",
+    "download": "Download output",
+    "cancel": "Cancel"
+  },
+  "lite": {
+    "title": "Browser notebooks: limits",
+    "noEngine": "No pycaret engine: only the libraries bundled for the browser.",
+    "noGpu": "No GPU.",
+    "noBackground": "No background runs: the notebook only runs while this tab is open.",
+    "sample": "Data samples are capped at {{mb}} MB.",
+    "apiKey": "The API is reachable only with a short-lived read key.",
+    "createKey": "Create a read key",
+    "keyOnce": "Shown once. It expires on {{when}}.",
+    "copy": "Copy snippet",
+    "copied": "Copied"
+  },
+  "servers": {
+    "link": "Notebook servers"
+  },
+  "flavorHelp": {
+    "jupyterlab": "Notebooks, terminal and files in the browser. The best start for exploring data.",
+    "code-server": "VS Code in the browser (open source code-server): editor, terminal and extensions. Needs an image built with code-server."
+  },
+  "connect": {
+    "title": "Connect your editor",
+    "vscodeBrowser": "Open in VS Code (browser) opens the editor in a new tab.",
+    "sshIntro": "SSH goes through the platform: no port is open on the compute agent. Only your listed keys can log in.",
+    "sshCommand": "Terminal",
+    "sshConfig": "Add to ~/.ssh/config",
+    "vscodeDesktop": "Then in VS Code choose Remote-SSH: Connect to Host and pick {{alias}}.",
+    "openDesktop": "Open this folder in VS Code on your computer",
+    "reason": {
+      "notebook_flavor_not_code_server": "This server runs JupyterLab. Start a code-server server to get VS Code in the browser.",
+      "notebook_server_not_running": "The server is not running yet.",
+      "notebook_ssh_not_enabled": "SSH is off for this server. Stop it and start it again with an SSH public key.",
+      "notebook_ssh_unavailable": "SSH is only available on servers that run on a compute agent."
+    }
+  }
+}

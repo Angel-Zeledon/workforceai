@@ -1,0 +1,53 @@
+---
+sourceHash: "05c7f575a7bc"
+title: "Alertas y reentrenamiento con salvaguardas"
+description: "Cómo funcionan las alertas de deriva y el reentrenamiento con salvaguardas en una cuenta completa, y qué puedes ver en la demo."
+kind: app
+minutes: 7
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/retraining", "mlops/drift"]
+docs: ["monitoring/drift-and-alerts", "monitoring/retraining"]
+checkpoint: "Deberías ver Alertas de deriva con su filtro de estado y la tarjeta Reentrenamiento programado en la pestaña Monitorizar, y poder describir, con tus propias palabras, qué hacen Mejora requerida y el Registro de decisiones."
+---
+
+En este paso encuentras dónde lanza mymlflow las alertas de deriva y dónde reentrena según una programación un modelo desplegado. Importa porque detectar la deriva solo sirve si alguien se entera, y porque un reentrenamiento automático sin salvaguardas puede sustituir un buen modelo por uno peor. Casi todo está bloqueado en la demo, así que primero miras lo que puedes ver y después lees lo que hace una cuenta completa.
+
+## La idea
+
+Alertas y reentrenamiento son dos herramientas unidas por tu criterio. Una **alerta** es un mensaje: una variable superó su umbral de PSI. mymlflow abre una alerta por incidente y la actualiza mientras la deriva continúa, en lugar de mandar un mensaje nuevo en cada revisión. El **reentrenamiento con salvaguardas** es una acción: entrenar de nuevo con los datos más recientes, comparar con el modelo desplegado y promover solo si el nuevo gana por un margen que fijas tú. El margen importa porque dos entrenamientos de la misma receta difieren un poco por azar.
+
+<Screenshot src="/courses/foundations/alerts-and-retraining-es.webp" alt="Monitoreo de un endpoint con umbrales de deriva e informes" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre tu despliegue y selecciona la pestaña **Monitorizar**.
+2. Busca **Alertas de deriva** y su filtro de estado: **Todos los estados**, **Abierta**, **Reconocida**, **Resuelta**. La lista dice "No hay alertas de deriva" porque ninguna revisión ha abierto una todavía.
+3. Busca la tarjeta **Reentrenamiento programado**. Lee **Reentrenar según una programación**, **Frecuencia**, **Métrica principal**, **Tipo de margen** y **Mejora requerida**, aunque la demo bloquee guardarlos. Debajo está el **Registro de decisiones**.
+4. Selecciona **Despliegues** > **Salud** y mira **Monitoreo**. **Nueva regla** permite a una cuenta completa avisar sobre **Latencia p95**, **Tasa de errores**, **Puntuación de deriva** y más, con **Slack**, **Correo electrónico** o **Webhook** como destino. En la demo está bloqueada.
+
+</Steps>
+
+## En una cuenta completa
+
+Cada revisión de deriva programada compara la ventana actual con la referencia. Cuando una variable alcanza su umbral de PSI, se abre una alerta (con el **PSI máx.** y las variables que superan el límite) y avisa a los webhooks del espacio de trabajo mediante el evento `drift.alert` y, si está configurado, por correo. Selecciona **Reconocer** para indicar al equipo que alguien se ocupa. La alerta se resuelve sola tras el número establecido de revisiones limpias consecutivas (**Revisiones limpias para resolver**, 2 por defecto).
+
+Para reentrenar, un administrador activa **Reentrenar según una programación**, elige **Frecuencia**, **Métrica principal**, **Tipo de margen** (**Absoluto (unidades de la métrica)** o **Relativo (% del actual)**) y **Mejora requerida**, y selecciona **Guardar programación**. **Ejecutar ahora** lanza uno al instante, por ejemplo cuando se abre una alerta. En cada ejecución mymlflow reentrena el pipeline del modelo desplegado con la última versión de su conjunto de datos y compara el resultado. Cada desenlace (**Promovido**, **Se mantuvo el actual**, **Falló**, **Omitido**) pasa al **Registro de decisiones** con su motivo y un enlace **Ver ejecución**. Una promoción crea una nueva versión del pipeline, así que la anterior sigue en **Versiones** y **Volver a la v** siempre está disponible. Los despliegues servidos fuera de mymlflow no se pueden promover así.
+
+<Warning>
+Reentrenar con datos que no han cambiado puede sustituir un buen modelo por puro ruido aleatorio. El margen lo evita: el candidato debe ser estrictamente mejor, y al menos por el margen que fijes. Las métricas de error, como RMSE, cuentan mejor cuanto más bajas.
+</Warning>
+
+## Errores comunes
+
+- Fijar un margen menor que la variación normal de tu métrica entre ejecuciones. Si no la conoces, empieza con un margen relativo del 1 % al 2 %.
+- Esperar que **Ejecutar ahora** funcione enseguida. Sigue deshabilitado con "Primero guarda una programación activa y sin problemas" hasta que la programación sea válida.
+- Leer **Se mantuvo el actual** como un fallo. Significa que el candidato no superó el margen; la línea del motivo muestra ambas puntuaciones.
+- Dejar una alerta **Abierta** durante días. Reconócela para que el equipo sepa que tiene responsable.
+
+## Como científico de datos
+
+Alerta solo sobre lo que vas a atender: una alerta de deriva por incidente y unas pocas reglas de latencia o errores, no decenas. Elige la métrica principal y el margen antes del primer reentrenamiento, según lo que importe al negocio, y lee el **Registro de decisiones** como un cuaderno de laboratorio: cada línea es evidencia de cuántas veces reentrenar ayuda de verdad.

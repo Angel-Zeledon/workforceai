@@ -1,0 +1,93 @@
+---
+sourceHash: "603d457c9c02"
+title: "De un CSV a un endpoint desde tu editor"
+description: "Conecta Claude Code, Cursor o VS Code a mymlflow y ve de los datos a un endpoint de predicción en dos o tres llamadas."
+status: complete
+updated: "2026-11-29"
+lessons: []
+---
+
+No necesitas saber de aprendizaje automático. Conecta tu agente de programación una vez y di lo que quieres: "Entrena un modelo con este CSV para predecir `churned`, dime cuál ganó y dame un endpoint."
+
+## Conecta tu editor
+
+En la aplicación abre **Cuenta** y elige la pestaña **Conecta tu editor**. Crea una clave de API con los permisos `read`, `write` y `predict` y muestra la configuración para pegar, ya rellena con la clave. La clave se muestra una sola vez.
+
+Sin la aplicación, crea la clave tú mismo (consulta [Claves de API y permisos](/docs/api/api-keys/)) y usa la dirección alojada `https://labs.mymlflow.com/mcp` con la cabecera `Authorization: Bearer <clave de API>`.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http mlflow-es https://labs.mymlflow.com/mcp --header "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Cursor**: guárdalo como `.cursor/mcp.json`
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "url": "https://labs.mymlflow.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_API_KEY" }
+    }
+  }
+}
+```
+
+**VS Code**: guárdalo como `.vscode/mcp.json`
+
+```json
+{
+  "servers": {
+    "mlflow-es": {
+      "type": "http",
+      "url": "https://labs.mymlflow.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_API_KEY" }
+    }
+  }
+}
+```
+
+No subas a git un archivo con una clave real. En un repositorio compartido guarda la clave en una variable de entorno.
+
+## Las tres herramientas
+
+| Herramienta | Qué le das | Qué obtienes |
+|---|---|---|
+| `quick_train` | Los datos (texto CSV, una URL pública o un conjunto de datos existente) y la columna a predecir | Los 5 mejores modelos con la métrica principal en palabras sencillas, o un id de ejecución para seguirla |
+| `deploy_best` | El id de la ejecución | La URL del endpoint, el modelo que lo sirve, una petición de ejemplo y fragmentos listos (curl, JavaScript, Python) |
+| `explain_run` | El id de la ejecución | Qué ganó, por cuánto, qué significa la métrica, avisos y el siguiente paso |
+
+`quick_train` deduce si el problema es de clasificación (predecir una categoría) o de regresión (predecir un número) y te explica por qué. Entrena un conjunto pequeño y rápido de algoritmos adaptado al tamaño de tus datos, con preparación automática de los datos y validación cruzada, y espera hasta 90 segundos. Si la ejecución tarda más devuelve el id; `get_run_status` muestra el progreso y `deploy_best` funciona en cuanto termina bien.
+
+`deploy_best` registra el mejor modelo (o el que elijas con `trial_id`) con un nombre libre sugerido y lo sirve. El acceso es `workspace` (miembros del espacio de trabajo) o `api-key`. Un endpoint nunca puede hacerse público desde el servidor MCP.
+
+### Llama al endpoint
+
+`deploy_best` devuelve fragmentos con HTTP simple. Por ejemplo en Python:
+
+```python
+import os
+import requests
+
+res = requests.post(
+    "https://labs.mymlflow.com/api/v1/deployments/churn-random-forest/predict",
+    headers={"X-API-Key": os.environ["MLFLOW_ES_API_KEY"]},
+    json={"rows": [{"age": 41, "plan": "a"}]},
+    timeout=30,
+)
+res.raise_for_status()
+print(res.json()["predictions"])
+```
+
+La petición de ejemplo se construye con las columnas de los datos de entrenamiento y valores típicos; nunca contiene una fila real.
+
+## Límites y seguridad
+
+- Se aplican las mismas reglas de la API de siempre: roles, permisos de la clave, límites de uso y límites de frecuencia. El servidor MCP es solo un cliente de la API.
+- `quick_train` acepta como máximo 200.000 filas y 2.000.000 de caracteres de CSV en línea. Las URL deben ser direcciones públicas; se rechazan las privadas e internas.
+- Las cuentas de demostración no pueden usar el servidor MCP.
+- Los resultados nunca contienen tu clave de API.
+- Los errores indican el código de error de la API y una solución en una línea.
+
+El servidor ofrece además un prompt `getting-started` que explica este flujo a tu agente.

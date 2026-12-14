@@ -1,0 +1,72 @@
+---
+sourceHash: "3ff2b737d7bb"
+title: "Maneja la plataforma desde Claude, ChatGPT, Cursor o Copilot por MCP"
+description: "Conecta una herramienta de IA al servidor MCP propio de la plataforma, autorízala como tú, elige su nivel y entiende la confirmación antes de acciones destructivas."
+kind: app
+app:
+  product: office
+  path: "/empresa"
+minutes: 10
+theory: []
+docs: []
+checkpoint: "Deberías ver una conexión en Conectar por MCP con su nivel y su último uso, una herramienta de IA que lista herramientas tras iniciar sesión y un segundo paso de confirmación cuando se llama a una herramienta destructiva."
+---
+
+En este paso dejarás que tu herramienta de IA opere la plataforma en tu nombre, con los mismos límites que tienes en la aplicación. Importa porque la gente ya trabaja dentro de un editor o de un asistente de chat, y una puerta aparte con sus propias reglas es como se saltan las reglas.
+
+## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/drive-the-platform-over-mcp-es.webp" alt="Tarjeta «Conectar por MCP» en Empresa › Seguridad y plataforma › API y avisos automáticos, con la dirección del servidor y cómo agregarlo en Claude Desktop, ChatGPT, Cursor y agentes propios." />
+
+La plataforma tiene su propio **servidor MCP** (Model Context Protocol, una forma estándar de que una herramienta de IA llame a herramientas), en la ruta `/mcp` de tu instalación. No es un camino nuevo hacia los datos: cada llamada pasa por las mismas comprobaciones que la aplicación web, con la identidad de la persona, así que se aplican los permisos, los techos del departamento, el interruptor de emergencia, los presupuestos, las aprobaciones y la auditoría. Funciona dentro de tu propia instalación y no depende de ningún servicio externo.
+
+Cinco puntos que conviene tener presentes.
+
+- **Actúa como tú.** El inicio de sesión usa OAuth con PKCE, el estándar para herramientas que no pueden guardar un secreto. Autorizas la conexión con tu cuenta, la herramienta actúa como tú y nunca puede más de lo que tú puedes hacer hoy. Puedes revocarla. Existe una clave de servicio para los agentes de la empresa, pero debe indicar en cada llamada a qué persona representa.
+- **Niveles.** Una conexión tiene uno de tres niveles, y cada uno incluye el anterior: **Lectura**, **Borrador (lectura y borradores)** y **Escritura (todo lo anterior y acciones)**.
+- **Clases de riesgo.** Cada herramienta es de Lectura, Borrador, Escritura o Destructiva. Una escritura sigue pasando por las aprobaciones de siempre. Una herramienta destructiva, por ejemplo detener el trabajo de un departamento, empieza apagada, necesita que la empresa la encienda, necesita la función adecuada (dirección o cumplimiento) y pide una **segunda confirmación**: la primera llamada no cambia nada y devuelve un código de vida corta (vale 2 minutos, se usa una sola vez y está atado a ti, a la herramienta y a los argumentos); solo la llamada repetida con ese código se ejecuta.
+- **Reglas de la empresa y del departamento.** La empresa enciende o apaga cada herramienta. Un departamento solo puede apagar herramientas para su propia gente; la regla baja por sus subdepartamentos y gana la más estricta. Una herramienta que no existe y una que no está permitida devuelven el mismo error, de modo que no se pueden distinguir.
+- **Salida segura.** El texto que viene de archivos, mensajes o terceros se devuelve dentro de un bloque marcado como datos, no como instrucciones. La salida pasa por las reglas de protección de datos y se recorta a un tamaño máximo.
+
+Entre las herramientas hay algunas de especial interés para el trabajo con datos: buscar en toda la plataforma, listar y describir agentes, enviar un pedido al agente adecuado y recibir la respuesta con sus fuentes, leer las trazas y los entregables de las solicitudes, listar y buscar archivos, listar aprobaciones y leer el presupuesto y las capacidades de un departamento.
+
+## Paso a paso
+
+<Steps>
+
+1. Un administrador abre **Empresa**, luego la pestaña **Seguridad y plataforma**, luego la sección **API y avisos automáticos**. La primera tarjeta es **Conectar por MCP**. Copia la **Dirección del servidor MCP**. Debe ser https; si no lo es, la tarjeta avisa de que hay que configurar la dirección pública de tu instalación.
+2. En **Conexiones**, dentro de esa tarjeta, indica un **Nombre de la conexión**, un **Nivel** (empieza por **Lectura**) y el modo **Inicio de sesión de cada persona**. En **Direcciones de retorno** escribe las que te da tu herramienta de IA (una por línea). Selecciona **Crear conexión**. Para un agente de la empresa, usa **Clave de servicio** y copia la clave al momento: **Copia la clave ahora: no se vuelve a mostrar.**
+3. En la tarjeta **Cómo agregarlo**, sigue el bloque de tu herramienta. En Claude Desktop: Ajustes, Conectores, agregar un conector personalizado, pegar la dirección e iniciar sesión. En ChatGPT: Ajustes, Conectores, modo desarrollador, agregar un servidor MCP, pegar la dirección y elegir OAuth. En Cursor: pegar el bloque que se ofrece en su archivo de configuración de MCP. Una herramienta como Copilot que hable MCP por HTTP puede usar la misma dirección.
+4. Tu herramienta de IA abre la pantalla **Autorizar aplicación** de la plataforma. Dice que la aplicación quiere actuar en tu nombre, lista lo que podrá hacer y añade la nota de que solo podrá hacer lo que tú ya puedes hacer. Selecciona **Autorizar** (o **Cancelar**).
+5. En tu herramienta de IA, pídele que liste sus herramientas. Deberías ver solo las que permiten tu nivel, tu rol y tu departamento. Prueba primero una lectura, como pedir tus aprobaciones pendientes.
+6. De vuelta en la tarjeta, bajo **Herramientas que habilita la empresa**, revisa la lista. Cada herramienta muestra su clase (**Lectura**, **Borrador**, **Escritura**, **Destructiva**) y un interruptor **Activa / Apagada**. Apaga lo que no quieras que esté disponible.
+7. Bajo **Reglas por departamento**, elige una **Herramienta** y un **Departamento** y selecciona **Apagar para este departamento**. Baja por los subdepartamentos; usa **Quitar regla** para deshacerlo.
+8. Vuelve a **Conexiones** para leer cada una: su nivel, **último uso** y **llamadas en 30 días**. Usa **Revocar** si se pierde un portátil o alguien se va; su clave y las autorizaciones dejan de funcionar al instante.
+9. Para ver la segunda confirmación, una persona con la función adecuada y una conexión de Escritura pide a la herramienta detener un departamento. La primera respuesta explica qué ocurrirá y da un código; nada ha cambiado. Repite el pedido con el código dentro de 2 minutos solo si de verdad lo quieres.
+10. Comprueba la auditoría: las llamadas por MCP se registran como hechas por MCP, con la aplicación, la herramienta y un hash de los argumentos, no los argumentos mismos.
+
+</Steps>
+
+<Note>
+Sigue el ejercicio con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. Crear conexiones requiere la función de administración de la plataforma. Nunca pruebes una herramienta destructiva sobre trabajo real.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Los pipelines y los scripts pueden llamar a la plataforma con una clave de servicio que nombra a la persona por la que actúan, así que un job puede abrir una solicitud o leer una cola de aprobaciones con el mismo rastro de auditoría que una persona. Usa el nivel más bajo que haga el trabajo y rota la clave como cualquier otra.
+- **Científicos de datos.** Desde Cursor o Claude puedes pedir un análisis a los agentes de la plataforma, o leer una traza, sin salir de tu editor. Trata la respuesta como la de un compañero: nombra sus fuentes, y lo que no autorizaste no puede hacerlo.
+- **Analistas de datos.** Desde ChatGPT o Copilot puedes preguntar por el estado de una solicitud o de un entregable con tus propios permisos. Si la herramienta dice que no encuentra algo, puede ser un permiso y no un fallo.
+
+## Errores comunes
+
+- Dar **Escritura** a una conexión que solo necesita leer. Empieza por **Lectura** y súbela cuando aparezca una necesidad real.
+- Usar una clave de servicio para una persona y olvidar que debe nombrarla en cada llamada. Prefiere el inicio de sesión.
+- Compartir la clave copiada en un ticket o un chat. Se muestra una sola vez; trátala como una contraseña.
+- Encender herramientas destructivas «por si acaso». Empiezan apagadas por una razón.
+- Leer un «no encontrado» de la herramienta como una función que falta. Una herramienta apagada y una inexistente se ven igual a propósito.
+
+## Si vienes de…
+
+- **El cliente de MLflow.** El cliente habla con un servidor de seguimiento con un token y actúa por su API. Aquí la herramienta de IA habla con la plataforma con tu identidad y un nivel, y una regla de la empresa puede apagar herramientas aunque tengas el permiso.
+- **La API de Apache Airflow.** Se llama desde un orquestador con una identidad de servicio. La clave de servicio de la plataforma se parece, pero debe nombrar a la persona por la que actúa, y cada llamada se audita como hecha por MCP.
+- **Los conectores de Copilot o ChatGPT.** Esos dejan que su asistente llegue a otros sistemas. Esto es la dirección inversa y complementaria: tu asistente llega a esta plataforma, con tus permisos y los interruptores de herramientas de la empresa.

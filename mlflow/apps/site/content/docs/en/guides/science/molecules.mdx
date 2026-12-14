@@ -1,0 +1,29 @@
+---
+title: "Molecules"
+description: "Check molecules, compute descriptors, compare structures and predict properties."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Paste SMILES, one per line, or take them from a dataset column.
+
+## Tools
+
+- **Formula and mass** from a formula or SMILES, with composition and an isotope pattern; **balance a reaction** and find the limiting reagent and theoretical yield.
+- **Validate** SMILES with canonical form, formula and mass per row.
+- **Descriptors**: logP, molar refractivity, TPSA, hydrogen-bond donors and acceptors, rotatable bonds, rings, with Lipinski and Veber flags.
+- **Similarity and substructure**: Morgan fingerprints with Tanimoto or Dice ranking and a similarity matrix; SMARTS search with match counts; a 2-D drawing with optional highlight.
+- **Property prediction**: a QSAR model on your table (fingerprints plus descriptors, ridge and random forest, cross-validated error, predicted-versus-observed plot) and quick rule-based estimates such as ESOL solubility.
+
+## Good to know
+
+Structure handling uses RDKit, an optional library (extra `science`). Without it, formula, mass and stoichiometry still work and the other tools say which library is missing. A QSAR model is only as good as its training set: read the cross-validated error, not the training fit.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("chem.descriptors", ...)`.

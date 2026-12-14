@@ -1,0 +1,152 @@
+---
+sourceHash: "874a90a322df"
+title: "Mejorar un modelo"
+description: "Ajusta hiperparámetros, combina o apila candidatos, y lee la página del candidato del modelo."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "tuning/search-strategies"
+  - "ensembles/blending-and-stacking"
+  - "ensembles/bagging"
+  - "interpretability/feature-importance"
+---
+
+Una primera ejecución te dice qué algoritmos se ajustan a tus datos. El siguiente paso es mejorar los mejores. mymlflow te ofrece tres formas, y todas funcionan con los candidatos de una ejecución terminada:
+
+- **Ajustar** busca mejores hiperparámetros de un algoritmo.
+- **Combinar** o **apilar** une varios candidatos en un solo modelo.
+- **Empaquetar** o **impulsar** envuelve un algoritmo en un conjunto (ensamble).
+
+Cada acción entrena un candidato nuevo dentro de la misma ejecución. El candidato nuevo aparece en el ranking junto a los demás, con una etiqueta que indica cómo se creó (`ajustado`, `combinado`, `apilado`, `ensamblado`). Nada se reemplaza, así que siempre puedes comparar el resultado con el punto de partida.
+
+<Note>
+Estas acciones necesitan el rol de Editor en el proyecto y una ejecución que haya terminado con éxito. Cada una es un trabajo de entrenamiento, así que cuenta para los límites de uso como cualquier otro.
+</Note>
+
+## La página del candidato del modelo
+
+Selecciona **Ver detalles** en un candidato del ranking. La página muestra el puesto del candidato y su **Métrica principal**, con una nota sobre si menor o mayor es mejor, y la diferencia **vs. la mejor**. Las pestañas son:
+
+| Pestaña | Qué muestra |
+|---|---|
+| **Resumen** | Todas las métricas, el **Contexto de la ejecución** (tarea, variable objetivo, conjunto de datos, plan, tamaño del entrenamiento, **Folds de CV**, semilla) y tus **Notas** (Markdown, guardadas con el candidato) |
+| **Pipeline** | Los pasos del pipeline ajustado como diagrama, con colores según el tipo. Selecciona un paso para ver sus parámetros |
+| **Hiperparámetros** | Los valores que usó el algoritmo |
+| **Gráficos** | Gráficos de diagnóstico y explicabilidad para la tarea. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/#gráficos-y-detalles-del-modelo) |
+| **Predecir** | Prueba el modelo: la entrada se llena con una fila real, y **Ejecutar predicción** muestra la predicción, con probabilidades por clase en clasificación |
+| **Validación** | La **Validación cruzada** por fold y las **Métricas por cohorte**: divide los resultados por una columna para ver dónde el modelo es más débil |
+| **Artefacto** | El archivo del modelo guardado y su suma de verificación **SHA-256** |
+
+En un candidato creado por ajuste, combinación o apilamiento, la página también muestra de qué se construyó. Una combinación o un apilamiento muestra su **Aporte de la combinación** o **Aporte del apilamiento**: por ejemplo, **Supera al mejor modelo base por** un número, o **Queda detrás del mejor modelo base por** un número. Si un ensamble no supera a su mejor miembro, ganas complejidad sin nada a cambio.
+
+Desde esta página también puedes usar **Comparar** (elige otro candidato para verlos lado a lado), **Descargar pipeline** y **Exportar ficha del modelo**, que guarda un resumen en Markdown con las métricas, los parámetros y la estructura del pipeline.
+
+Para los gráficos de esta página, la lección sobre [importancia de variables](https://learning.mymlflow.com/interpretability/feature-importance/) explica cómo leer los gráficos de explicabilidad.
+
+## Ajustar
+
+Ajustar prueba distintos valores de hiperparámetros para un algoritmo y conserva el mejor. Hay dos formas de ajustar.
+
+### Ajustar después de una ejecución
+
+<Steps>
+
+### Abre un candidato
+
+Abre la página del candidato del algoritmo que quieres mejorar.
+
+### Selecciona Ajustar
+
+Selecciona **Ajustar**. Se abre el diálogo **Ajustar** *nombre del modelo*. Ejecuta una búsqueda aleatoria sobre el espacio de hiperparámetros propio del algoritmo, con la misma configuración de validación cruzada que la ejecución.
+
+### Define la búsqueda
+
+- **Iteraciones de búsqueda**: cuántas combinaciones probar. Más iteraciones pueden encontrar mejores valores, pero tardan más. El valor predeterminado es 10 y el rango va de 1 a 200.
+- **Métrica a optimizar**: la métrica que puntúa cada combinación durante la búsqueda. Déjala en el valor predeterminado del motor, o elige, por ejemplo, **Exhaustividad (Recall)** si perder un caso positivo es costoso.
+
+Selecciona **Iniciar ajuste**.
+
+### Sigue el proceso
+
+El registro de eventos se abre a la derecha para que veas la búsqueda. Cuando termina, aparece un candidato nuevo `ajustado` en la ejecución.
+
+</Steps>
+
+### Ajustar durante el entrenamiento
+
+En Pipeline Studio, cada tarjeta de algoritmo de la parte **Modelos** del editor del pipeline tiene una opción de **Ajuste**, así que la búsqueda ocurre como parte de la ejecución:
+
+| Método | Qué hace |
+|---|---|
+| **Ninguno** | Usa los valores predeterminados o manuales del algoritmo |
+| **Búsqueda aleatoria** | Prueba un número fijo de combinaciones aleatorias (**Iteraciones**) |
+| **Búsqueda en cuadrícula** | Prueba todas las combinaciones de los valores a buscar. Se rechaza si habría más de 500 combinaciones, y lo indica |
+| **Bayesiano** | Usa los puntajes obtenidos hasta el momento para elegir la siguiente combinación. Define **Pruebas** (predeterminado 20, rango de 1 a 200) y **Tiempo límite (s)** (predeterminado 600, rango de 10 a 3600). Cuando se agota el tiempo límite, la prueba en curso termina y se conserva el mejor resultado hasta ese momento |
+
+La búsqueda bayesiana necesita un componente opcional en el servidor. Si falta, la opción lo indica. Los parámetros que fijas a mano (modo **Manual**) se mantienen fijos y no se buscan. El ajuste está disponible para clasificación y regresión.
+
+La página del candidato de un modelo ajustado tiene un gráfico de **Historial de ajuste**: el puntaje de validación cruzada de cada prueba y el mejor puntaje hasta el momento, además de los **Mejores hiperparámetros**. Revísalo: si el mejor puntaje apareció en las últimas pruebas, una búsqueda más larga podría mejorar el resultado. Una línea de resumen indica cuántas pruebas se ejecutaron, por ejemplo `Búsqueda bayesiana (optuna): 20 de 20 pruebas ejecutadas`, y si el tiempo límite la detuvo.
+
+<Tip>
+Ajusta después de elegir el algoritmo, no antes. Comparar muchos algoritmos con valores predeterminados es rápido, y ajustar solo el primero o los dos primeros es más barato que ajustarlos todos. Lee la lección sobre [estrategias de búsqueda](https://learning.mymlflow.com/tuning/search-strategies/) para decidir entre búsqueda aleatoria, en cuadrícula y bayesiana.
+</Tip>
+
+## Combinar y apilar
+
+Una **combinación** o un **apilamiento** une varios candidatos entrenados en un solo modelo. La idea es que los modelos cometen errores distintos, así que una combinación puede ser mejor que cualquiera por separado.
+
+- **Combinar**: los modelos votan, o promedian sus predicciones. En clasificación eliges votación **Suave** (promedia las probabilidades predichas), votación **Dura** (clase mayoritaria) o **Automático**, que usa la votación suave cuando todos los modelos pueden dar probabilidades. En regresión, las predicciones se promedian. La votación suave se bloquea cuando un modelo seleccionado no puede dar probabilidades, y el diálogo lo indica.
+- **Apilar**: un segundo modelo, el **Metamodelo**, aprende de las predicciones validadas cruzadamente de los modelos seleccionados cuánto confiar en cada uno. Un metamodelo lineal suele ser un buen punto de partida; el diálogo advierte que los basados en árboles pueden sobreajustar en conjuntos pequeños.
+
+<Steps>
+
+### Selecciona candidatos
+
+En la pestaña **Ranking**, marca las casillas de dos a diez candidatos. Aparece una barra con el número seleccionado y las acciones **Combinar**, **Apilar** y **Ensamblar**. Selecciona **Limpiar** para empezar de nuevo.
+
+### Elige combinar o apilar
+
+Selecciona **Combinar** o **Apilar**. Elige el **Método** o el **Metamodelo**, y luego **Iniciar combinación** o **Iniciar apilamiento**.
+
+### Lee el resultado
+
+Se entrena un candidato nuevo `combinado` o `apilado` en la ejecución. Ábrelo y lee su aporte frente al mejor miembro.
+
+</Steps>
+
+Reglas que conviene conocer:
+
+- Combinar y apilar están disponibles para ejecuciones de clasificación y regresión.
+- Un candidato debe tener un modelo guardado para ser una fuente. La fila **Línea base** y los candidatos fallidos no se pueden seleccionar, y las combinaciones y apilamientos no se pueden anidar entre sí.
+- Necesitas al menos 2 y como máximo 10 candidatos.
+
+Lee la lección sobre [combinación y apilamiento](https://learning.mymlflow.com/ensembles/blending-and-stacking/) para la teoría.
+
+## Empaquetar e impulsar un modelo
+
+En la página de un candidato, selecciona **Ensamblar**. El diálogo **Ensamblar** envuelve el algoritmo en un conjunto formado por muchas copias de sí mismo:
+
+- **Empaquetado (bagging)** entrena las copias con muestras aleatorias de las filas y las promedia. Reduce la varianza, así que ayuda a un algoritmo que sobreajusta.
+- **Impulso (boosting)** entrena las copias una tras otra, y cada una se enfoca en los errores de la anterior. Reduce el sesgo, así que ayuda a un algoritmo demasiado simple.
+
+Elige el **Método**, define el número de estimadores base y selecciona **Iniciar empaquetado** o **Iniciar impulso**. El resultado es un candidato nuevo `ensamblado`. Consulta la lección sobre [empaquetado](https://learning.mymlflow.com/ensembles/bagging/).
+
+## Ficha del modelo
+
+Para el mejor modelo de una ejecución, **Ficha del modelo** (en el menú **...** de la ejecución) abre una página con las métricas principales y los gráficos de diagnóstico, organizados en **Diagnóstico**, **Explicabilidad**, **Curvas** y **Datos brutos**. Es útil para compartir con alguien que no estuvo en la ejecución.
+
+La ficha del modelo necesita un pipeline guardado. Si la ejecución todavía no se registró ni se promovió, la página dice **Esta ejecución todavía no se promovió** y ofrece **Promover ejecución**. Promover guarda el modelo ajustado en el registro del espacio de trabajo; consulta [Registrar y administrar modelos](/docs/guides/models/registry/).
+
+## Descargar el modelo
+
+- **Descargar pipeline** en la página de un candidato guarda el modelo ajustado como archivo.
+- **Descargar el mejor modelo** en el menú **...** de la ejecución hace lo mismo para el mejor candidato.
+- **Desplegar el mejor modelo** abre un diálogo con más opciones de exportación (incluido un kit de despliegue) y la opción de desplegar en este servidor. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Registrar y administrar modelos" href="/docs/guides/models/registry/">Promueve el candidato que elegiste.</Card>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Pon el modelo detrás de un endpoint.</Card>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Vuelve al ranking y compara.</Card>
+</CardGrid>

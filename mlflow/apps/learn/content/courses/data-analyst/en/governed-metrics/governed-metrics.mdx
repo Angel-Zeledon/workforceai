@@ -1,0 +1,49 @@
+---
+title: "Define a metric once and use it everywhere"
+description: "Write a metric definition, get it approved and see Ask your data and Why it changed use it by name."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/data/metric-definitions"]
+checkpoint: "You should see an approved metric with a version and approver, and an answer in Ask your data that says Using definition with that metric's name."
+---
+
+In this step you will agree how a number is computed and make the platform use it. It matters because two people asking for "sales last month" should get the same answer.
+
+## The idea
+
+A **metric definition** is the agreed way to compute a number such as net sales: what to add up, which rows to leave out and which date to use. It has a name and other words in English and Spanish (a word points to one approved definition only). It is a **draft** until a workspace owner or admin approves it; a draft is never used. Editing an approved metric makes a new version and the approved one stays in force until the new one is approved. There is no SQL: a column or a simple formula such as `total_price - coalesce(total_tax, 0)`.
+
+<Screenshot src="/courses/data-analyst/governed-metrics-en.webp" alt="Metric definitions with approved and suggested metrics" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings** and select **Metrics**. On an orders-like data source you can select **Suggest from my columns** to draft net sales, orders, customers and average order value.
+2. Create or edit a definition: **Name** and **other words** ("sales", "ventas"), **How to calculate** (add up, count rows, count different values, average or a ratio of two metrics), **Column or formula**, **Default filters** (for example status is none of cancelled, refunded), **Date column**, **unit** (money, count, percent), currency, description and owner.
+3. Ask an owner or admin to approve it. Open **History** to see each version, who approved it and when.
+4. Back in **Ask your data**, ask "what were net sales last month?". The answer shows **Using definition: Net sales (v2, approved by ...)**.
+5. In **Why it changed**, pick the approved metric in **Defined metric**. Sums, counts, averages and ratios of sums can be broken down; a count of different values cannot.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Approving a draft without reading its default filters. Cancelled and refunded rows are the usual ones to leave out.
+- Giving two definitions the same other word. A word can point to one approved definition only.
+- Expecting the AI to create a definition. It only reads definitions as context; it can never create or approve one.
+
+## If you come from…
+
+- **Looker.** A measure in a modelling layer is the same idea: define once, reuse in every question. Here the definition is a short form with no code, and approval is a built-in step.
+- **Power BI.** A measure in a semantic model gives one number everywhere it is used. Here the definitions are workspace settings that the question tools read, with versions and an audit trail.
+- **Excel.** The formula in a cell that everyone copies is how definitions drift. A named, approved definition replaces the copy.
+- **Metabase.** Saved metrics there give you named calculations. Here a metric also has other words, an owner and an approval history.

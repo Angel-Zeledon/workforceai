@@ -1,0 +1,46 @@
+---
+title: "Query your data with the SQL editor and save the query"
+description: "Write one read-only SELECT with parameters, design a query without SQL, run it, export the rows and save it with its history."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/sql-editor"]
+checkpoint: "You should see a result table from a query you wrote or designed, a value set in the Parameters panel, a CSV download and a saved query with a History entry after you change it."
+---
+
+In this step you will ask your data a question with a query and keep that query for later. It matters because a query anyone can rerun is more useful than a number someone copied from a screen.
+
+## The idea
+
+The **SQL editor** runs one read-only `SELECT` (or `WITH`) statement at a time. It reads a database connection that speaks SQL, or an uploaded file, which appears as one table called `data`. Anything that writes, changes or deletes data is refused before it reaches the database. Each run has a time limit and a row limit; when the result is cut, a notice says so. A saved query keeps its text or design, its parameters and its source. Each change to the query creates a new version.
+
+<Screenshot src="/courses/data-analyst/sql-editor-and-saved-queries-en.webp" alt="SQL editor with a saved query" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, then **SQL editor**. In the source list, choose a database connection or an uploaded file.
+2. Open the **Tables** panel and select a table to see its columns. Click a column name to insert it into the query.
+3. Write the query. Put `:name` wherever a value goes, for example `WHERE units > :min_units`. Each parameter appears in the **Parameters** panel, where you choose its type, an optional default and the value for this run.
+4. Run the query. Check the typed columns and the time the run took. Use **Download CSV** for every returned row, or **Copy as CSV** for the clipboard.
+5. To build the query without SQL, switch to **Visual builder**: pick a table, the columns to show, totals, filters, grouping, sorting and a row limit. **Edit as SQL** turns the design into SQL you can continue by hand.
+6. Select **Save**. Later, open **History** on the saved query to load an older version.
+
+</Steps>
+
+## Common mistakes
+
+- Writing two statements, or a statement that changes data. Only one `SELECT` runs, and writes are refused.
+- Typing a value into the query text instead of using a parameter. Parameters are checked against their type, so a value is always just a value.
+- Missing a cut result. Read the notice before you trust a total.
+
+## If you come from…
+
+- **Excel.** A query reads a whole table at once, where a formula reads cells. Parameters replace the cells you change by hand, and their types are checked.
+- **Power BI.** Power BI can use SQL as a source. Here the editor is read-only by design, so a saved query cannot change the data it reads.
+- **Tableau.** Custom SQL in a data source is similar. Here every run shows its time and row limit.
+- **Metabase.** Native questions with variables are the closest match. The difference is that parameter values are typed before they run.

@@ -1,0 +1,113 @@
+---
+sourceHash: "83e1ba274710"
+title: "Calibración: ¿puedes confiar en las probabilidades?"
+description: "Un modelo puede ordenar bien y aun así dar probabilidades incorrectas. Lee una curva de calibración y aprende el escalado de Platt y la calibración isotónica."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 12
+objectives:
+  - "Leer una curva de calibración (de confiabilidad)"
+  - "Explicar el escalado de Platt y la calibración isotónica"
+  - "Saber cuándo la calibración importa"
+prerequisites:
+  - "evaluation/roc-auc"
+docs:
+  - "tasks/classification"
+tryIt:
+  section: runs
+  label: "Abre la curva de calibración"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución de clasificación binaria terminada y haz clic en un modelo candidato."
+    - "Abre la pestaña Gráficos y elige Calibración."
+    - "Compara la curva con la diagonal. Los puntos por debajo de la diagonal indican que el modelo tiene exceso de confianza; los puntos por encima indican que tiene poca confianza."
+    - "Abre un segundo candidato (por ejemplo, un modelo lineal y uno basado en árboles) y compara qué tan cerca está cada uno de la diagonal."
+quiz:
+  - q: "En una curva de calibración, un punto en (0.8, 0.6) significa qué?"
+    options:
+      - "El 60% de las filas recibieron una probabilidad de 0.8"
+      - "El AUC del modelo es 0.6"
+      - "Entre las filas con una probabilidad cercana a 0.8, cerca del 60% eran positivas"
+      - "El modelo tiene 80% de exactitud y 60% de precisión"
+    answer: 2
+    explain: "El eje horizontal es la probabilidad que predijo el modelo y el eje vertical es con qué frecuencia esas filas eran realmente positivas. Por debajo de la diagonal significa exceso de confianza."
+  - q: "¿Puede un modelo tener un AUC alto y una calibración deficiente?"
+    options:
+      - "No, siempre van juntos"
+      - "Solo en regresión"
+      - "Solo si los datos están balanceados"
+      - "Sí, el AUC solo depende del orden de los puntajes, no de sus valores"
+    answer: 3
+    explain: "Cualquier cambio monótono de los puntajes conserva el AUC, pero cambia las probabilidades. Un modelo puede ordenar perfecto y aun así decir 0.9 cuando la tasa real es 0.6."
+  - q: "¿En qué caso importa más la calibración?"
+    options:
+      - "Cuando reportas la exactitud"
+      - "Cuando multiplicas la probabilidad por un costo o un ingreso para tomar una decisión"
+      - "Cuando el modelo tiene pocas variables"
+      - "Cuando solo necesitas ordenar a los clientes del más probable al menos probable"
+    answer: 1
+    explain: "Ordenar solo necesita el orden. Las decisiones de valor esperado, los límites de riesgo y cualquier cifra que se le muestre a una persona como porcentaje necesitan que el número mismo sea correcto."
+---
+
+## Intuición
+
+Cuando un pronóstico del clima dice “70 por ciento de probabilidad de lluvia”, esperas que llueva en unos 7 de cada 10 días así. Si llueve solo en 4 de cada 10, el pronosticador quizá sea bueno distinguiendo los días más lluviosos de los más secos, pero el número 70 no es confiable. Esa diferencia es la **calibración**: ¿las probabilidades predichas coinciden con la frecuencia con que el evento realmente ocurre?
+
+Ordenar y calibrar son habilidades separadas. El AUC de la lección anterior solo verifica el orden. Muchos modelos fuertes, como los ensambles de árboles, los árboles con boosting y las máquinas de vectores de soporte, producen buenos órdenes y puntajes que no son probabilidades reales. Otros, como la regresión logística, tienden a estar mejor calibrados. Si solo ordenas una lista (“llama a los 100 clientes principales”), la calibración no importa. Si multiplicas la probabilidad por dinero, o la muestras a una persona como porcentaje, sí importa.
+
+## Visualízalo
+
+Una **curva de calibración**, también llamada diagrama de confiabilidad, agrupa las filas en intervalos según la probabilidad predicha. Para cada intervalo grafica la probabilidad predicha promedio (horizontal) contra la proporción de filas que eran realmente positivas (vertical). Un modelo perfecto cae sobre la diagonal.
+
+<Figure caption="Un modelo con exceso de confianza: todos los puntos están por debajo de la diagonal. Cuando dice 0.9, la tasa real es 0.78. Las barras verticales muestran las diferencias.">
+<CalibrationCurve />
+</Figure>
+
+Los puntos por debajo de la diagonal indican exceso de confianza (predice más de lo que ocurre); los puntos por encima indican poca confianza. Una forma de S, con probabilidades bajas demasiado bajas y altas demasiado altas, es común en modelos que empujan los puntajes hacia los extremos.
+
+## La matemática
+
+Dos números resumen la calibración. El **puntaje de Brier** es la diferencia cuadrática media entre la probabilidad predicha <M tex="p_i" /> y el resultado <M tex="y_i \in \{0, 1\}" />. Menor es mejor:
+
+<MathBlock tex="\text{Brier} = \frac{1}{n}\sum_{i=1}^{n} (p_i - y_i)^2" />
+
+El **error de calibración esperado** agrupa las filas en intervalos <M tex="b" />, con <M tex="n_b" /> filas, predicción media <M tex="\bar{p}_b" /> y tasa observada <M tex="\bar{y}_b" />:
+
+<MathBlock tex="\text{ECE} = \sum_b \frac{n_b}{n}\,\big|\bar{p}_b - \bar{y}_b\big|" />
+
+Para reparar la calibración, ajusta un segundo modelo pequeño que convierta los puntajes en probabilidades, usando filas que el primer modelo no usó para entrenar:
+
+- **El escalado de Platt** ajusta una sigmoide al puntaje crudo <M tex="s" />: <M tex="p = 1 / (1 + e^{A s + B})" />. Solo tiene dos números, así que funciona con pocos datos, pero supone que la distorsión tiene forma de sigmoide.
+- **La regresión isotónica** ajusta una función escalonada libre que nunca decrece. Puede corregir cualquier distorsión monótona, pero necesita más datos (una regla práctica son miles de filas) o sobreajusta.
+
+Ambos conservan el orden de los puntajes, así que dejan el ranking (y casi el AUC) sin cambios.
+
+## Ejemplo resuelto
+
+Un modelo de abandono da probabilidades, que agrupamos en cinco intervalos sobre 1,000 clientes de holdout (números ilustrativos):
+
+| Intervalo | Predicción media | Tasa observada | Clientes | Diferencia × clientes |
+|---|---|---|---|---|
+| 1 | 0.10 | 0.05 | 400 | 0.05 × 400 = 20 |
+| 2 | 0.30 | 0.18 | 250 | 0.12 × 250 = 30 |
+| 3 | 0.50 | 0.42 | 150 | 0.08 × 150 = 12 |
+| 4 | 0.70 | 0.58 | 120 | 0.12 × 120 = 14.4 |
+| 5 | 0.90 | 0.78 | 80 | 0.12 × 80 = 9.6 |
+
+El ECE es (20 + 30 + 12 + 14.4 + 9.6) / 1,000 = 86 / 1,000 = **0.086**. Todos los intervalos quedan por debajo de la diagonal: el modelo tiene exceso de confianza en todas partes.
+
+Un ejemplo pequeño de Brier con cuatro filas: predicciones 0.9, 0.8, 0.3, 0.6 y resultados 1, 1, 0, 0 dan ((0.1)² + (0.2)² + (0.3)² + (0.6)²) / 4 = (0.01 + 0.04 + 0.09 + 0.36) / 4 = **0.125**.
+
+Por qué importa: un cupón cuesta 5 y genera una ganancia de 20 si el cliente regresa, así que conviene cuando la probabilidad supera 5 / 20 = 0.25. El modelo dice 0.30 para el intervalo 2, así que la ganancia esperada parece 0.30 × 20 - 5 = **+1**. La tasa real es 0.18, así que la ganancia esperada real es 0.18 × 20 - 5 = **-1.4**. El orden era correcto, pero la regla de decisión estaba mal porque la probabilidad no era honesta. Ajustar una regresión isotónica a estos intervalos asignaría 0.30 a cerca de 0.18 y corregiría la regla. Como siempre, ajusta el calibrador con filas que el modelo no usó para entrenar, y revisa la curva de nuevo con otras filas.
+
+## Cómo lo hace mymlflow
+
+La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene un gráfico de **Calibración**: diez intervalos de probabilidad predicha contra la proporción observada de positivos, calculados sobre las filas de holdout. Úsalo para comparar candidatos. La aplicación no agrega por sí sola un paso de calibración. Si trabajas directamente con la biblioteca del motor, allí hay disponible un envoltorio de clasificador calibrado. Consulta [Clasificación](https://mymlflow.com/es/docs/tasks/classification/) para los gráficos disponibles por tarea.
+
+## Errores comunes
+
+- **Equiparar un AUC alto con probabilidades confiables.** El AUC solo verifica el orden. Revisa la curva de calibración antes de usar una probabilidad en un cálculo.
+- **Calibrar con las filas de entrenamiento.** Los puntajes del modelo en las filas con que se entrenó son demasiado buenos, así que la corrección aprende una transformación equivocada. Usa filas separadas o validación cruzada.
+- **Usar regresión isotónica con un conjunto de datos pequeño.** Construye una función escalonada con muchos escalones y sobreajusta. Prefiere el escalado de Platt cuando tienes pocas filas.
+- **Leer una curva irregular con pocas filas por intervalo.** Un intervalo con 10 filas tiene una tasa observada muy ruidosa. Revisa cuántas filas representa cada punto.
+- **Olvidar que la calibración se desvía.** Si cambia la proporción de positivos en producción, las probabilidades calibradas vuelven a ser incorrectas. Monitorea la curva con datos nuevos.

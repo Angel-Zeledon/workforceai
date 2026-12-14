@@ -1,0 +1,158 @@
+---
+title: "API keys and scopes"
+description: "Create personal API keys for scripts, CI and AI assistants, limit what each key can do, and revoke keys you no longer need."
+status: complete
+updated: "2026-11-21"
+lessons:
+  - "mlops/deployment"
+---
+
+An API key lets code call the mymlflow REST API on your behalf: a CI job that retrains a model, a service that calls a deployment, your own scripts or the [MCP server](/docs/mcp/server/) used by an AI assistant. People signing in to the web app use a session instead; see [Authentication](/docs/api/authentication/).
+
+## How keys work
+
+- **A key acts as you.** It belongs to the user who created it and has that user's workspace and project roles. A key can never do more than you can; [scopes](#scopes) can make it do less.
+- **It is shown once.** mymlflow stores only a SHA-256 hash of the key. The plaintext appears a single time, right after you create it.
+- **It looks like `pck_` followed by 43 random characters.** The first 12 characters (for example `pck_3fA9x2Lm`) are the key's prefix; the app shows the prefix so you can tell keys apart.
+- **It can expire.** You choose a lifetime from 1 to 3650 days, or no expiry.
+- **It can be revoked at any time.** A revoked key stops working on the next request. Revoking keeps the key in the list (and in the audit trail) with the status `revoked`.
+
+Keys are personal: they are not tied to a single workspace, and they reach every workspace you are a member of.
+
+## Create a key
+
+<Steps>
+
+### Open your API keys
+
+Open the user menu at the bottom of the sidebar and select **API keys**. This opens **Account** on the **API keys** tab.
+
+### Fill in the form
+
+Under **New API key**:
+
+- **Name** (required): what the key is for, for example `ci-bot` or `laptop-local`. You will see this name in the list.
+- **Expires in (days)**: from 1 to 3650. Leave it blank for a key that never expires.
+- **Scopes**: leave every box unchecked for a key with default access (read, write and predict), or check **predict (call deployed models)** for a key that can only call deployments. See [Scopes](#scopes).
+
+Select **Create key**.
+
+### Copy the key now
+
+The card **API key created — copy it now** shows the full key. Select **Copy** and store it in a secret manager or your CI's secret store. When you select **I've saved it**, the key disappears from the page and cannot be shown again.
+
+</Steps>
+
+<Screenshot src="/docs/img/api-keys-created.png" alt="Account, API keys tab, with the card that shows a new key once" />
+
+<Warning title="Treat a key like a password">
+Anyone with the key can act as you within its scopes. Do not commit it to a repository or paste it in a chat. If a key leaks, revoke it and create a new one.
+</Warning>
+
+## Use a key
+
+Send the key in the `X-API-Key` header on every request:
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+export MLFLOW_API_KEY=pck_...
+curl -s https://labs.mymlflow.com/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+</Tab>
+<Tab label="MCP">
+
+```bash
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp 
+  --header "Authorization: Bearer pck_..."
+# Self-hosted: https://<your-domain>/mcp
+```
+
+</Tab>
+</Tabs>
+
+On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address. The older header `X-PyCaret-Key` is still accepted for existing integrations; use `X-API-Key` for anything new.
+
+If a request carries both a session token (`Authorization: Bearer ...`) and an API key, the session token is used and the key is ignored.
+
+## Scopes
+
+A scope limits which requests a key may make. There are four:
+
+| Scope | Allows | Notes |
+|---|---|---|
+| `read` | `GET`, `HEAD` and `OPTIONS` requests: list and inspect workspaces, datasets, runs, models, deployments | Also a few read-like `POST` calls, such as waiting for a run (`POST /runs/{id}/wait`) and validating a pipeline |
+| `write` | Everything `read` allows, plus creating, changing and deleting resources, plus predictions | `write` includes `read` and `predict` |
+| `predict` | Calling deployments only: online predictions, batch prediction jobs and reading their results, and a pipeline's input schema | The right scope for a service that only consumes a model |
+| `admin` | Platform administration routes (`/api/v1/admin/...`) | Only a platform superuser can grant it; it does not include `read` or `write` |
+
+A key created **with no scopes** gets `read`, `write` and `predict`: everything you can do except platform administration.
+
+Scopes are checked from the request itself: every `GET` needs `read`, every other method needs `write`, and the prediction routes accept `predict`. New API routes are covered automatically.
+
+<Note title="Choosing scopes in the app">
+The **Scopes** section of the form offers **predict** and, for platform superusers, **admin**. To create a key with another combination, for example a read-only key, use the API from a signed-in session (below).
+</Note>
+
+### Give each key the narrowest scope
+
+- A service that calls a deployed model: `predict`.
+- A dashboard or an AI assistant that only looks at runs and leaderboards: `read`.
+- A CI job that uploads data, trains and deploys: default access (no scopes), or `write`.
+- Platform maintenance scripts run by a superuser: `admin`, plus `read` or `write` if they also touch workspaces.
+
+A superuser's key without `admin` is treated as a regular member, so everyday keys of administrators do not carry platform powers.
+
+## Requests a key cannot make
+
+Some actions need an interactive session, even with a full-access key. With a key they return `403` "this endpoint needs an interactive session; API keys are not accepted":
+
+- creating API keys (`POST /api/v1/auth/api-keys`), so a leaked key cannot mint new ones;
+- changing your password, deleting your account or exporting your data;
+- opening billing checkout or the billing portal.
+
+## Manage keys
+
+The **Your keys** list on the same tab shows each key's **Name**, **Prefix**, **Status** (`active`, `revoked` or `expired`), **Expires** and **Created** date. Select **Revoke** and confirm to disable a key; this cannot be undone.
+
+From the API, list your keys with `GET /api/v1/auth/api-keys` (the response includes each key's `scopes` and `last_used_at`) and revoke one with `DELETE /api/v1/auth/api-keys/{id}`. Revoking twice is harmless.
+
+### Create a key from the API
+
+Creating a key needs a session token, which you get by signing in. Pass `scopes` to choose any combination:
+
+```bash
+TOKEN=$(curl -s -X POST https://labs.mymlflow.com/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "..."}' | jq -r .access_token)
+
+curl -s -X POST https://labs.mymlflow.com/api/v1/auth/api-keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "dashboard", "scopes": ["read"], "expires_in_days": 90}'
+```
+
+The response contains the key once, in the `token` field. Unknown scope names are rejected with `422`.
+
+## Errors
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `401` "missing Authorization or X-API-Key header" | No credentials were sent | Add the `X-API-Key` header |
+| `401` "invalid API key" | The key does not exist, or was mistyped | Check the value; create a new key if it was lost |
+| `401` "API key revoked" / "API key expired" | The key was revoked or reached its expiry date | Create a new key |
+| `403` "this API key lacks the required scope ('write')" | The request needs a scope the key does not have | Use a key with the right scope |
+| `403` with `code: "email_unverified"` | The key's owner has not verified their email address | Verify the email, then retry |
+| `429` "API key rate limit exceeded" | Too many requests in the current window | Wait for the `Retry-After` delay; see [Errors and rate limits](/docs/api/errors-and-rate-limits/) |
+
+Each key is limited to 600 requests per 60 seconds by default (your server's operator can change this). Responses made with a key carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers so your code can slow down before it is limited.
+
+## Related
+
+<CardGrid>
+<Card title="Authentication" href="/docs/api/authentication/">Session tokens and API keys side by side.</Card>
+<Card title="MCP server" href="/docs/mcp/server/">Give an AI assistant a narrow key to work with mymlflow.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">What your roles allow, and therefore what your keys allow.</Card>
+</CardGrid>

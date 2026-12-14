@@ -1,0 +1,53 @@
+---
+sourceHash: "38a9d8cb269f"
+title: "Aprobación de modelos"
+description: "Haz que una segunda persona apruebe un modelo antes de que responda peticiones reales."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/deployment"
+---
+
+Con la **aprobación de modelos** activada, nada nuevo llega a quienes consumen tu endpoint hasta que alguien con derecho a aprobar diga que sí. Sirve para equipos y agencias donde "nadie debe poner un modelo en marcha solo" es una regla.
+
+Viene desactivada y, mientras lo esté, todo funciona exactamente como antes. Todas las cuentas la tienen, también la cuenta de evaluación alojada.
+
+## Actívala
+
+Abre **Ajustes > General > Aprobación de modelos** (solo administradores del espacio) y activa **Exigir aprobación antes de poner un modelo en marcha**.
+
+- Los **aprobadores** son los administradores del espacio, más los miembros que un administrador añada a la lista (personas que pueden editar; los roles de solo lectura no pueden ser aprobadores).
+- Nadie aprueba su propia solicitud. La única excepción es cuando es la única persona que podría aprobar.
+
+Los endpoints existentes siguen funcionando. A partir de ahora:
+
+| Lo que haces | Lo que pasa |
+|---|---|
+| Desplegar un modelo | El endpoint se crea como **Esperando aprobación**. Rechaza predicciones hasta que un aprobador lo apruebe. |
+| Hacer que un retador sea el modelo que responde | Se abre una solicitud, aunque seas administrador. El modelo cambia cuando se aprueba. |
+| Un reentrenamiento programado encuentra un modelo mejor | El modelo nuevo espera como retador en pausa con una solicitud. El actual sigue respondiendo. |
+| Volver a una versión anterior | Solo lo permite a los administradores del espacio (para no bloquear una incidencia) y queda en el registro de auditoría. |
+
+## Decide una solicitud
+
+Las solicitudes que esperan tu decisión aparecen arriba en **Despliegues**, y cada endpoint tiene una pestaña **Aprobaciones** con su historial completo. Aprueba (el motivo es opcional) o **rechaza** (hace falta un motivo de al menos 3 caracteres, para que la persona pueda corregirlo). Un endpoint rechazado se puede **enviar de nuevo a aprobación** con una nota.
+
+Cada solicitud y decisión queda en el registro de auditoría con su motivo. Los aprobadores reciben un correo cuando algo los espera (si tu instalación tiene correo configurado) y quien lo pidió recibe otro con la respuesta.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET` / `PUT /workspaces/{id}/approval-settings` | Lee o cambia `required` y `approver_ids` (administradores). |
+| `GET /workspaces/{id}/model-approvals?state=pending` | Solicitudes del espacio. |
+| `GET /deployments/{id}/model-approvals` | Historial de un endpoint. |
+| `POST /model-approvals/{id}/approve` | Cuerpo `{"reason": "..."}` (opcional). |
+| `POST /model-approvals/{id}/reject` | Cuerpo `{"reason": "..."}` (obligatorio). |
+| `POST /deployments/{id}/approval-requests` | Enviar de nuevo a aprobación un endpoint rechazado. |
+
+Los [webhooks](/docs/guides/settings/integrations-and-automation/) `approval.requested`, `approval.approved` y `approval.rejected` llevan el endpoint, el modelo y el motivo.
+
+<CardGrid>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Crea el endpoint que pasa por aprobación.</Card>
+<Card title="Prueba con tus propios datos" href="/docs/guides/deployments/test-with-your-data/">Dale al aprobador evidencia real antes.</Card>
+</CardGrid>

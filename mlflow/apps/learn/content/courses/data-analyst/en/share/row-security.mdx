@@ -1,0 +1,49 @@
+---
+title: "Show each viewer only their own rows"
+description: "Write rules that match a viewer's attribute to a column, preview a member with View as, and understand why a request is refused."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["security/row-security"]
+checkpoint: "You should see a row rule on a data source, a member with a region attribute, a View as preview showing only that member's rows and the How row security applies to me panel for that member."
+---
+
+In this step you will let one data source serve many viewers, each of whom sees only their own rows: a sales rep sees their region, a client sees their own orders. It matters because a shared dataset is only safe to share when the filter is enforced where the data is read.
+
+## The idea
+
+A **rule** is attached to a data source and says: a row is visible when a column equals some value, or one of some values. The value comes from an attribute of the viewer (for example their `region`), from their role or user id, or from a fixed list you type. A rule also says who it covers: roles, individual users, groups or embeds. Several rules add up: a row is visible when any covering rule allows it. The check runs where the query runs, so the query builder, Ask your data, saved queries, pivots, dashboards, reports and embedded views all follow it.
+
+Owners, admins and editors are not filtered. Viewers, service accounts and embed tokens are.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Security**, then **Row security**.
+2. Give each member the attributes the rules need, one `name=value` line each, for example `region=north`. The name `group` lists the groups a member belongs to.
+3. Add a rule: choose the data source, the column, the comparison, where the value comes from and who the rule covers.
+4. Use **View as** to preview a member. Check that the rows and the totals match what that person should see.
+5. Ask any member to open **Settings**, then **Security**, and read **How row security applies to me**: it says whether their view is filtered and by what.
+
+</Steps>
+
+## Why a request is refused
+
+Once a data source has a rule, it fails closed. A request is refused rather than shown in full when no rule covers the viewer (`rls_no_policy`), when the viewer has no value for the attribute the rule needs (`rls_attribute_missing`), when the rule's column is not in the data (`rls_column_missing`), or when an "equals" rule gets more than one value. Pages that return raw rows, such as the dataset profile, are closed to filtered viewers too.
+
+## Common mistakes
+
+- Forgetting the attribute. A member without `region` sees an error, not all regions.
+- Testing only as an admin. Admins are not filtered, so always use **View as**.
+- Trusting a column summary without checking. Counts and sample values are computed on the allowed rows only, so they agree with the filter.
+
+## If you come from…
+
+- **Power BI.** Row-level security there is written as roles and DAX filters in the model. Here it is a rule on a data source, with no formulas to write.
+- **Tableau.** User filters on a published data source play this role. Here the rule also covers queries, dashboards and embedded views.
+- **Metabase.** Sandboxing a table by attribute is the closest idea. Here a missing attribute refuses the request instead of showing everything.
+- **Excel.** Hiding rows with a filter the reader can clear is not a security control. Here the filter runs on the server.

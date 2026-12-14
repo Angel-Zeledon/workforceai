@@ -1,0 +1,208 @@
+{
+  "title": "Explorar datos",
+  "subtitle": "Divide un conjunto de datos por filas, columnas y medidas sin escribir código.",
+  "dataset": "Conjunto de datos",
+  "shape": "Qué construir",
+  "loading": "Leyendo los datos...",
+  "rowsRead": "{{rows}} filas leídas.",
+  "rowsTruncated": "Solo se usan las primeras {{max}} filas.",
+  "rows": "Filas",
+  "columns": "Columnas",
+  "addRow": "Añadir campo de fila",
+  "addColumn": "Añadir campo de columna",
+  "kinds": {
+    "pivot": "Tabla dinámica",
+    "segment_compare": "Comparar segmentos",
+    "cohort": "Cohortes",
+    "funnel": "Embudo"
+  },
+  "empty": {
+    "title": "No hay conjuntos de datos para explorar",
+    "body": "Añade primero un conjunto de datos; después podrás dividirlo aquí.",
+    "action": "Ir a conjuntos de datos"
+  },
+  "dim": {
+    "asIs": "Tal cual",
+    "bucket": "Agrupar por fecha",
+    "part": "Parte de la fecha",
+    "bins": "Rangos numéricos",
+    "pick": "Elige un campo",
+    "topN": "Top N",
+    "other": "Agrupar el resto como Otros",
+    "field": "Campo {{n}} de {{group}}",
+    "shape": "Agrupación {{n}} de {{group}}",
+    "unit": "Unidad {{n}} de {{group}}",
+    "binCount": "Rangos {{n}} de {{group}}",
+    "topNLabel": "Top N {{n}} de {{group}}",
+    "remove": "Quitar el campo {{n}} de {{group}}"
+  },
+  "units": {
+    "day": "Día",
+    "week": "Semana",
+    "month": "Mes",
+    "quarter": "Trimestre",
+    "year": "Año",
+    "weekday": "Día de la semana",
+    "hour": "Hora"
+  },
+  "measure": {
+    "title": "Medidas",
+    "kindFn": "Cálculo",
+    "kindRatio": "Razón",
+    "kindMetric": "Métrica aprobada",
+    "kind": "Tipo de la medida {{n}}",
+    "fn": "Función de la medida {{n}}",
+    "column": "Campo de la medida {{n}}",
+    "rowsCount": "Filas",
+    "numerator": "Numerador de la razón {{n}}",
+    "numeratorPick": "Campo del numerador",
+    "denominator": "Denominador de la razón {{n}}",
+    "denominatorPick": "Campo del denominador",
+    "metric": "Métrica de la medida {{n}}",
+    "metricPick": "Elige una métrica",
+    "remove": "Quitar la medida {{n}}",
+    "add": "Añadir una medida"
+  },
+  "fn": {
+    "sum": "Suma",
+    "mean": "Promedio",
+    "median": "Mediana",
+    "min": "Mínimo",
+    "max": "Máximo",
+    "count": "Recuento",
+    "nunique": "Recuento distinto"
+  },
+  "ops": {
+    "eq": "es",
+    "ne": "no es",
+    "gt": "es mayor que",
+    "gte": "es al menos",
+    "lt": "es menor que",
+    "lte": "es como máximo",
+    "in": "es uno de",
+    "not_in": "no es ninguno de",
+    "between": "está entre",
+    "is_null": "está vacío",
+    "not_null": "no está vacío",
+    "contains": "contiene",
+    "starts_with": "empieza por"
+  },
+  "filter": {
+    "title": "Filtros",
+    "add": "Añadir un filtro",
+    "field": "Campo del filtro {{n}} de {{group}}",
+    "op": "Condición del filtro {{n}} de {{group}}",
+    "value": "Valor del filtro {{n}} de {{group}}",
+    "value2": "Valor superior del filtro {{n}} de {{group}}",
+    "remove": "Quitar el filtro {{n}} de {{group}}",
+    "listHint": "a, b, c",
+    "dateHint": "AAAA-MM-DD"
+  },
+  "percent": {
+    "label": "Mostrar como porcentaje",
+    "none": "Valores",
+    "row": "Porcentaje de la fila",
+    "column": "Porcentaje de la columna",
+    "total": "Porcentaje del total"
+  },
+  "totals": {
+    "rows": "Totales de fila",
+    "columns": "Totales de columna",
+    "subtotals": "Subtotales",
+    "title": "Totales"
+  },
+  "segments": {
+    "name": "Nombre del segmento {{n}}",
+    "filters": "El segmento {{n}} ({{name}}) incluye las filas donde",
+    "by": "Comparar por"
+  },
+  "cohort": {
+    "entity": "Quién (cliente, usuario, titular del pedido)",
+    "date": "Fecha del evento",
+    "period": "Periodo de la cohorte",
+    "periods": "Periodos a seguir",
+    "value": "Seguir",
+    "valueNone": "Número de entidades distintas",
+    "percent": "Mostrar como porcentaje del primer periodo"
+  },
+  "funnel": {
+    "entity": "Quién recorre los pasos",
+    "date": "Fecha (los pasos deben ocurrir en orden)",
+    "dateNone": "Ignorar el orden en el tiempo",
+    "stepName": "Nombre del paso {{n}}",
+    "stepFilters": "El paso {{n}} ({{name}}) se alcanza cuando",
+    "addStep": "Añadir un paso",
+    "removeStep": "Quitar el último paso",
+    "steps": "Pasos del embudo"
+  },
+  "run": "Ejecutar",
+  "running": "Ejecutando...",
+  "missing": {
+    "dataset": "Elige un conjunto de datos.",
+    "entity": "Elige a quién contar.",
+    "date": "Elige el campo de fecha.",
+    "stepFilter": "Da a cada paso al menos una condición completa.",
+    "measure": "Completa todas las medidas.",
+    "row": "Añade al menos un campo por el que comparar.",
+    "segmentName": "Pon nombre a los dos segmentos.",
+    "field": "Elige al menos un campo de fila o de columna completo."
+  },
+  "result": {
+    "title": "Resultado",
+    "meta": "{{matched}} de {{total}} filas coinciden.",
+    "truncated": "La evaluación lee un número limitado de filas, así que este resultado cubre solo las primeras.",
+    "metrics": "Métricas aprobadas usadas: {{list}}.",
+    "csv": "Descargar CSV"
+  },
+  "save": {
+    "name": "Nombre para guardar",
+    "action": "Guardar",
+    "update": "Actualizar la guardada",
+    "copy": "Guardar como copia",
+    "updatedNote": "\"{{name}}\" se actualizó con los campos actuales."
+  },
+  "saved": {
+    "title": "Exploraciones guardadas",
+    "delete": "Eliminar {{name}}",
+    "rename": "Renombrar {{name}}",
+    "renameField": "Nuevo nombre para {{name}}",
+    "renameSave": "Renombrar",
+    "renameCancel": "Cancelar",
+    "owner": "Propietario: {{name}}",
+    "noOwner": "Sin propietario",
+    "updated": "actualizada el {{date}}",
+    "ownerNote": "Solo el propietario de una exploración o un administrador del espacio puede renombrarla o actualizarla."
+  },
+  "grid": {
+    "label": "Tabla de resultados",
+    "total": "Total",
+    "all": "Todo",
+    "other": "Otros",
+    "empty": "(vacío)",
+    "noRows": "Ninguna fila coincide.",
+    "help": "Cómo leer el resultado"
+  },
+  "chart": {
+    "empty": "No hay nada que dibujar para este resultado.",
+    "legend": "Series",
+    "typeLabel": "Tipo de gráfico",
+    "types": {
+      "bar": "Barras",
+      "line": "Líneas",
+      "stacked_bar": "Barras apiladas",
+      "area": "Área",
+      "funnel": "Embudo"
+    },
+    "summary": "{{title}}: gráfico de {{type}}, {{points}} puntos, series {{series}}, valores de {{min}} a {{max}}.",
+    "funnelSummary": "{{title}}: embudo con los pasos {{steps}}.",
+    "truncatedSeries": "Solo se dibujan las primeras series.",
+    "clippedPoints": "Se muestran los primeros {{shown}} puntos; {{count}} más están en la tabla.",
+    "ofFirst": "{{pct}} del primer paso",
+    "ofPrev": "{{pct}} del paso anterior"
+  },
+  "view": {
+    "label": "Mostrar el resultado como",
+    "table": "Tabla",
+    "chart": "Gráfico"
+  }
+}

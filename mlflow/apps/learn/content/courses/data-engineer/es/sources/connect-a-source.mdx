@@ -1,0 +1,49 @@
+---
+sourceHash: "6f5272efd85d"
+title: "Conecta una base de datos o una tienda"
+description: "Crea una conexión con su secreto, pruébala y convierte una tabla o una consulta de solo lectura en una fuente de datos."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/connections", "guides/data/add-data"]
+checkpoint: "Deberías ver una conexión que supera su prueba y una fuente de datos en la página Datos, creada desde una tabla o una consulta, con sus filas y columnas."
+---
+
+En este paso conectarás mymlflow a una base de datos o a una tienda y registrarás una tabla, o el resultado de una consulta, como fuente de datos. Importa porque todo trabajo posterior (comprobaciones, variables, pipelines, entrenamiento) parte de una fuente que puedes nombrar, volver a leer y en la que puedes confiar.
+
+## La idea
+
+Una **conexión** dice dónde vive una fuente (servidor, puerto, base de datos, usuario) y apunta a un **secreto** que guarda la contraseña o la clave, cifrada. Una **fuente de datos** es una tabla o un `SELECT` de solo lectura leído a través de una conexión. Los datos se quedan en tu base de datos: mymlflow los lee para perfilarlos y para guardarlos como versión de un conjunto de datos. Las lecturas son de solo lectura y con tiempo limitado, pero conviene además entrar a la base con un usuario que solo pueda leer.
+
+<Screenshot src="/courses/data-engineer/connect-a-source-es.webp" alt="Cuadro Agregar datos con carga de archivo y ajustes de lectura" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos** y pulsa **Agregar datos**. Elige la pestaña **Conectar una base de datos**. En **Conector** elige el tipo de fuente (PostgreSQL y MySQL son los estables; otras bases, almacenes y conectores de tienda llevan la etiqueta **Experimental**).
+2. Elige una **Conexión** existente o **Crear una conexión nueva**. Ponle un **Nombre de la conexión** como `prod-warehouse`, rellena **Servidor**, **Puerto**, **Base de datos** y **Usuario** y escribe la **Contraseña**. Se guarda como un secreto cifrado del espacio de trabajo y no se vuelve a mostrar. También puedes elegir un secreto guardado con **Usar un secreto guardado**.
+3. Pulsa **Probar conexión**. Deberías leer **La conexión funciona**; si lees **La conexión falló**, el motivo indica qué corregir.
+4. Elige el modo de importación. Con **Tabla**, escoge una en **Elige una tabla**. Con **Consulta SQL**, escribe un solo `SELECT` que filtre filas, una tablas o elija columnas antes de que lleguen a mymlflow, y da a cada columna de salida un nombre único.
+5. Pulsa **Vista previa de filas**, escribe un **Nombre de la fuente de datos** y pulsa **Agregar fuente de datos**. Después, gestiona conexiones y secretos en **Ajustes**, **Conexiones y secretos**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar un usuario que puede escribir. Crea un usuario de base de datos que solo lea; la sesión de solo lectura es una segunda capa, no la única.
+- Traer una tabla entera cuando una consulta con filtro bastaría. Una fuente basada en consulta se detiene en un millón de filas por defecto, y el error nombra el límite.
+- Olvidar que borrar un secreto rompe todas las conexiones que lo usan. Reemplázalo en lugar de borrarlo.
+
+## Si vienes de…
+
+- **Fivetran.** Las herramientas tipo Fivetran copian datos a un almacén según un calendario. Aquí una conexión lee una tabla o una consulta y guarda el resultado como conjunto de datos versionado dentro del espacio de trabajo, así que es una fuente para modelar y analizar y no un cargador de almacén.
+- **Airflow.** Una conexión de Airflow guarda credenciales que usa el código de las tareas. Aquí la conexión y su secreto alimentan una fuente de datos que todo el espacio de trabajo puede perfilar, comprobar y usar en pipelines, sin escribir un hook.
+- **dbt.** Una fuente de dbt nombra una tabla sobre la que se construyen modelos. Una fuente de datos aquí cumple el mismo papel: un punto de partida con nombre, con la diferencia de que además se copia y se versiona.

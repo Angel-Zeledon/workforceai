@@ -1,0 +1,10 @@
+You are CHATDATA-FIX for the mlflow product. First read LEDGER\brief-common.md (LEDGER = C:\Users\Jahir\Documents\mymlflow\pycaret\.worktrees\studio-v2\.superpowers\sdd\2026-11-11-studio-v2) and follow all its rules. Also read LEDGER\task-chatdata-review.md (the security review whose fixes were applied) and LEDGER\task-chatdata-report.md.
+
+Worktree C:/Users/Jahir/Documents/mymlflow/pycaret/.worktrees/sv2-chatdata, branch feat/studio-v2-chatdata (ask-your-data feature). The security-review fix commit ce4ec401 is BROKEN: services/api/pycaret_server/ask_data/executor.py around line 73 contains `blob[:65536].split(b"` followed by a REAL newline (an escape sequence `\n` was turned into a literal newline when the file was written; the next line likely has a literal TAB where `\t` was meant). This makes the module a SyntaxError, so all chatdata/LLM tests error out (see LEDGER\chatdata5.log).
+
+Tasks:
+1. Fix every mangled escape in that commit: scan all files changed by ce4ec401 (`git show --stat ce4ec401`) for string/bytes literals broken across lines or containing raw tab/NUL characters where an escape was meant. Use Python `ast.parse` / `compile` locally on each changed .py file to confirm they all parse (that is allowed: it is not a test run). For .ts/.tsx files look for the same pattern by eye.
+2. Merge main into the branch (it is 18 commits behind; resolve conflicts carefully, keep both sides; single alembic head — chatdata migration c5a1d7e3b902 must be chained after main's current head, check `down_revision` chains).
+3. Verify on the VPS: the chatdata pytest files (names in the report), services/api/tests/test_llm_advisories.py, test_security_minor_llm.py, test_public_api.py, test_error_codes.py, plus vpsci ALL.
+4. Confirm each item of task-chatdata-review.md's MUST/SHOULD list is actually addressed in code (list file:line evidence for each in your report); fix any that are missing.
+Write LEDGER\task-chatdata-fix-report.md. Final message: what you fixed, totals on your final commit, any review item not addressed.

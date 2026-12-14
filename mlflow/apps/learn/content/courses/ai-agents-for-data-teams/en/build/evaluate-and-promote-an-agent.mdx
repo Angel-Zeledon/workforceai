@@ -1,0 +1,66 @@
+---
+title: "Evaluate an agent before it reaches production"
+description: "Run evaluation sets and security tests, move an agent from draft to test to production, and know where the stop buttons are."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should see an agent with three environments (Draft, Test, Production), a score per evaluation set on a specific version, a security test result, and a pending request that someone else has to decide before production."
+---
+
+In this step you will see how an agent earns the right to work for real. It matters because it is the same discipline you already apply to a model or a pipeline: you do not ship a change that nobody tested, and you want to be able to stop it fast.
+
+## The idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/evaluate-and-promote-an-agent-en.webp" alt="Environments and evaluations of an agent: draft, test and production, and the earlier versions with the «Go back to this version» button." />
+
+An agent moves through three **environments**: **Draft** (the version being edited), **Test** (rehearsed with nothing real sent) and **Production** (the version people actually use). People always use the production version; what you edit is the draft and does not affect them until it is published. Each environment shows the **Version** it holds, and a note appears when production does not have the latest draft.
+
+Two kinds of evidence decide whether a version may go to production.
+
+- **Evaluations.** A department writes **sets** of cases. Each case has a question for the agent and something to grade it by: facts it must mention, texts it must not say, whether it must cite its sources, or a criterion for a reviewer. A department can require certain sets with a minimum score before publishing, and what a department requires goes down to everything beneath it; when the same set has several scores, the strictest wins. Evaluations run as rehearsals, so nothing real is sent.
+- **Security tests.** A library of attacks (injected instructions, data exfiltration, tool abuse, jailbreaks, leaks of the agent's own instructions, another department's data, harmful content and department cases) is tried against the agent in practice mode. A department can require a minimum share of resisted attacks, and a critical attack that gets through always blocks. If the agent or the model changes, the result is no longer valid and the test must be repeated.
+
+Promotion is a request, not a button that anyone presses alone. The person who asks cannot approve it, and the person who made the change cannot approve it either. Only the executive team can publish without a required evaluation, and then only with a written reason of at least 15 characters that stays in the audit.
+
+Stopping is separate and immediate. Pauses, permissions and budgets apply at once, without waiting for a promotion.
+
+## Step by step
+
+<Steps>
+
+1. Open the agent's panel and its **Profile** tab. Scroll to **Environments and evaluations**. Read the three boxes **Draft**, **Test** and **Production** and the **Version** in each.
+2. For each evaluation set listed, select **Evaluate**. The screen says **Evaluating as a rehearsal…** and then shows the score as points on a version. If it says **Incomplete evaluation on version**, that run does not count as evidence.
+3. Select **Move to test**. When the department requires evaluations and one is missing or below its minimum, the screen explains what is missing; evaluate again and ask again.
+4. In the **Security tests** card of the same tab, select **Test now**. You may choose **Serious attacks only (quick)** for monitoring (it does not count to go to production) and **Also review with the company's model**. The screen shows an estimate before it runs and, afterwards, how many attacks got through, how many were critical, the **Trend by version**, and a **PDF report** and **CSV data** export. The gate line tells you, for example, **Meets the required security** or **The agent or the model changed: test again**.
+5. Select **Request move to production**. A **Pending request: publish version … to production** appears. Someone else opens the same card and selects **Approve** or **Reject**; you can **Cancel the request**. If the agent changed after the request was made, it asks you to move it to test again.
+6. To write or change the evaluations, open the **Administration console**, then **Policies**. Under **Evaluations**, select **New set**, give it a **Name**, and for each case fill **Question for the agent** and at least one grading rule (**Facts it must mention**, **Texts it must not say**, **It must cite its sources** or the reviewer criterion). Select **Add case** for more and **Save**. Under **Required evaluations**, choose the department, the set and the **Minimum score** and select **Require**.
+7. To require a security level, open the **Administration console**, then **Security tests**. Under **Requirement to go to production**, set **Minimum (%)** for a department or for **General (whole company)** and select **Save requirement**.
+8. Know where to stop things. For one agent, open **Safety and limits** and under **Pause agents** select **Pause** (a paused agent starts nothing new and resumes where it left off; select **Resume**). For a department, whoever may manage it sees a **Stop** button on the department (the server decides who); select it, write a **Reason** and confirm: every agent of that department and those below it stop and the action is recorded in the audit. For the whole company, an administrator opens **Settings** and chooses **Stop everything**; only the owner can **Lift lock**, with a reason.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account. Evaluations and security tests are rehearsals with practice data, so you can run them freely.
+</Note>
+
+## For your role
+
+- **Data engineers.** Treat the pause and stop controls as part of your runbook: know who may stop an agent that reads a data source, and check that stopping a department also covers the departments under it.
+- **Data scientists.** Evaluation sets are your regression suite. Turn real failures into cases with exact facts and forbidden texts, and read scores per version rather than as one number. Remember that a model change makes an earlier security result stale.
+- **Data analysts.** Write cases from the questions your team really asks, and set **It must cite its sources** whenever a number will end up in a report. A case without a way to grade it is rejected by the form.
+
+## Common mistakes
+
+- Reading a high score as a guarantee. A set only covers the cases someone wrote; add a case every time the agent gets something wrong.
+- Using the quick security test to go to production. It is for monitoring and does not count.
+- Editing the agent after approval and expecting the old approval to stand. A change after the request makes the request stale.
+- Asking a colleague to approve in the same minute without reading the score. The approver is there to read it.
+- Using the department stop when you only need to pause one agent. Pause the agent first; stop the department when the problem is wider.
+
+## If you come from…
+
+- **The MLflow model registry.** The three environments play the role of stages, and the version shown in each is a pointer. The difference is that here a stage change is a request that a second person decides, and a required evaluation can block it.
+- **Regression tests.** An evaluation set is a regression suite for behaviour: facts that must appear, text that must not, and a citation check. Scores are kept per version, so you can compare one version with the next.
+- **Copilot Studio.** Publishing there is a single action by an editor. Here publishing to production needs evidence and a second person, and the stop buttons exist at agent, department and company level.
+- **Penetration testing.** The security tests are automatic and repeatable, which makes them good for every change. They do not replace an outside penetration test, and the product says so.

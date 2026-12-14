@@ -1,0 +1,285 @@
+---
+sourceHash: "eb134e49ea28"
+title: "Conectar una base de datos"
+description: "Conecta PostgreSQL, MySQL y otras fuentes, guarda las credenciales como secretos y consulta tablas en solo lectura."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+En lugar de subir archivos, puedes conectar mymlflow a una base de datos y usar una tabla o una consulta como fuente de datos. Los datos se quedan en tu base de datos. mymlflow los lee para perfilarlos y para tomar una instantánea cuando entrenas.
+
+Dos cosas hacen esto posible:
+
+- Una **conexión** guarda dónde está la base de datos (host, puerto, base de datos, usuario) y un vínculo a una credencial.
+- Un **secreto** guarda la contraseña o la clave, cifrada. La conexión lo referencia, así que la contraseña nunca se copia en la conexión ni en una fuente de datos.
+
+## Fuentes compatibles
+
+| Fuente | Madurez |
+|---|---|
+| PostgreSQL | Estable |
+| MySQL | Estable |
+| Amazon Redshift | Experimental |
+| SQL Server | Experimental |
+| Oracle | Experimental |
+| Snowflake | Experimental |
+| BigQuery | Experimental |
+| API HTTP JSON | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
+| Klaviyo | Experimental |
+| Holded | Beta |
+| Google Sheets | Experimental ([guía](/docs/guides/data/connect-google-sheets/)) |
+
+**Beta** (Holded) significa que sigue la API documentada del proveedor pero algunas respuestas aún se suponen: compara sus cifras con las tuyas. **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
+
+Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y la **Ruta de los registros**, por ejemplo `data.items`). Lee tablas, no consultas SQL.
+
+## Tiendas y CRM: Shopify, WooCommerce, HubSpot, Klaviyo, Holded
+
+Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave o app**: no hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
+
+| Conector | Qué puedes leer | La clave que pegas |
+|---|---|---|
+| Shopify | Pedidos, líneas de pedido, devoluciones, clientes, productos | El **ID de cliente y el secreto de cliente** de una app creada en el **Dev Dashboard** de Shopify, unidos por dos puntos. Mira [Shopify: tu tienda o la de un cliente](#shopify-tu-tienda-o-la-de-un-cliente). Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
+| WooCommerce | Pedidos, líneas de pedido, devoluciones, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
+| HubSpot | Contactos, empresas, negocios | Un **token de app privada** con acceso de lectura a esos objetos. |
+| Klaviyo | Perfiles, pedidos, aperturas y clics de email, bajas | Una **clave privada de API**. Mira [Klaviyo y Holded](#klaviyo-y-holded). |
+| Holded | Contactos, pedidos, líneas de pedido, devoluciones | Una **clave de API** de Holded. Solo lectura. |
+
+- **Fecha de inicio** (Shopify y WooCommerce, opcional): una fecha como `2026-01-01`, para leer menos. En pedidos son los pedidos hechos desde ese día; en clientes y productos, los cambiados desde ese día.
+- Clientes y productos se aplanan: los detalles anidados pasan a ser columnas y las listas, un recuento (por ejemplo `addresses_count`). Los pedidos llegan como ventas, mira abajo.
+- La vista previa muestra las primeras 100 filas. **Actualizar** y la actualización programada leen todo de nuevo, así puedes reentrenar cada semana con los pedidos nuevos.
+- Los conectores son **Experimentales**: siguen la documentación pública de cada proveedor y aún no se han verificado contra una tienda real.
+
+### Klaviyo y Holded
+
+**Klaviyo** (email marketing). Pega una **clave privada de API** (empieza por `pk_`; lectura de perfiles, eventos y métricas, y escritura de perfiles para devolver puntuaciones). Tablas:
+
+- `profiles`: una fila por persona con `email`, `customer_key`, fechas, país, `email_consent` y `email_suppressed` (baja, rebote, spam), y `mymlflow_score` y `mymlflow_decision` si se escribieron antes.
+- `orders`: los eventos **Placed Order** con la misma forma que los pedidos de una tienda (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo solo guarda el valor que envió la tienda, así que `net_sales` es ese valor (puede incluir impuestos o envío); para ventas netas exactas lee la tienda.
+- `email_opens`, `email_clicks`, `unsubscribes`: los eventos **Opened Email**, **Clicked Email** y **Unsubscribed**, una fila cada uno. `events` lee cualquier otra métrica: indica su nombre en el campo **Métrica a leer como eventos** (`metric`) de la conexión.
+
+Si la cuenta no tiene esa métrica (por ejemplo, ninguna tienda envía pedidos a Klaviyo), recibes un mensaje claro en vez de una tabla vacía. Leer gasta la cuota de API de la cuenta y espera cuando Klaviyo responde "demasiadas peticiones".
+
+**Enviar puntuaciones a Klaviyo.** La pestaña **Enviar al CRM** del despliegue (o `POST /deployments/{id}/crm-push`) funciona como con cualquier CRM: primero la lista de oposición, la regla sí/no, el grupo de control estable, vista previa y confirmación, ejecución en segundo plano con registro y vaciado de quien se oponga después. En Klaviyo el destino es `profiles`, el id es el id de perfil de Klaviyo o, con `id_property: "email"`, el email, y los dos campos se guardan como propiedades del perfil `mymlflow_score` y `mymlflow_decision` (Klaviyo las crea en la primera escritura). Vaciar elimina las propiedades.
+
+**Bajas.** Una persona dada de baja o suprimida en Klaviyo **no se escribe** y se cuenta como `suppressed_at_destination` (se muestra como "Dadas de baja en el destino"). Su baja de Klaviyo no se copia a la lista de oposición del espacio de trabajo, porque darse de baja de los emails no es lo mismo que pedir no ser puntuado; añade tú a la lista de oposición a quien lo pida. La tabla `profiles` te da la lista de suprimidos si quieres hacerlo.
+
+**Holded** (facturación y ERP, España), solo lectura. Pega la **clave de API** de Holded (Configuración, Más, Desarrolladores). Tablas:
+
+- `contacts`: id, nombre, email, NIF, tipo.
+- `orders`: facturas y facturas simplificadas. `net_sales` es el importe **sin IVA**; los borradores y los documentos anulados tienen `counts_as_sale = false`; una factura rectificativa que apunta a una factura se descuenta de ella (`returns`). `customer_key` es el email del contacto o, si no tiene, su id. Si tus facturas anuladas no se reconocen, indica los números de estado de Holded en el campo **Valores de estado anulado** (`cancelled_status`, separados por comas) de la conexión.
+- `order_lines`: una fila por línea con unidades, precio unitario, descuento, IVA e importe neto.
+- `refunds`: facturas rectificativas (importe positivo, sin IVA).
+
+**Klaviyo** es **Experimental**. **Holded** es **Beta**: probado con la API documentada de Holded; avísanos si las cifras no coinciden con tus facturas. Ninguno se ha probado aún con una cuenta real.
+
+### Pedidos como ventas
+
+Las tablas de pedidos están hechas para cuadrar con el informe de ventas de tu tienda, no con la respuesta en bruto de la API:
+
+| Tabla | Una fila por | Columnas principales |
+|---|---|---|
+| `orders` | Pedido | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Línea de producto | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (en Shopify también `refunded_quantity` y `returns`) |
+| `refunds` | Devolución | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Ventas netas** = ventas brutas (precio por cantidad, sin impuestos) menos descuentos menos devoluciones. Impuestos y envío van en columnas aparte, así el valor de un cliente no se infla con el IVA ni con el envío.
+- Los **pedidos de prueba** (Shopify) se dejan fuera. Los **pedidos cancelados** quedan como filas con `cancelled = true` y `counts_as_sale = false`; los pedidos de WooCommerce sin pagar, fallidos o en borrador también tienen `counts_as_sale = false`. Para sumar ventas, quédate con las filas donde `counts_as_sale` es verdadero.
+- **Quién compró**: agrupa por `customer_key`, el correo en minúsculas, o el id del cliente cuando no hay correo. Las compras como invitado conservan su propio correo; nunca se juntan en un único cliente (WooCommerce da a todos los invitados el id `0`, que se descarta). Como el correo va primero, los pedidos como invitado y los de la cuenta de un comprador con el mismo correo cuentan como un solo cliente, igual que en Shopify.
+- Los importes van en la moneda de la tienda (`currency`). Shopify cuenta una devolución el día del reembolso; aquí `returns` está en la fila del pedido y cada devolución conserva su fecha en `refunds`.
+- WooCommerce solo informa las devoluciones como totales: su `returns` es el dinero devuelto, con impuestos y envío.
+
+### Shopify: tu tienda o la de un cliente
+
+Desde el 1 de enero de 2026 ya no se pueden crear apps dentro del panel de Shopify; se crean en el **Dev Dashboard**. En la conexión, **De quién es la tienda** elige cómo entra mymlflow:
+
+- **Mi propia tienda**: en el Dev Dashboard de la organización de la tienda crea una app, dale los permisos de lectura `read_orders`, `read_all_orders`, `read_customers` y `read_products`, publícala e instálala en la tienda. Pega `ID de cliente:secreto de cliente`. mymlflow pide a Shopify una clave que dura 24 horas y pide otra antes de que caduque, así las actualizaciones programadas siguen funcionando. Solo funciona si la app y la tienda son de la misma organización.
+- **La tienda de un cliente** (agencias): usa la app de tu agencia con **distribución personalizada**, añade a la app la URL de redirección de esta instalación: `<dirección pública>/api/v1/connectors/shopify/callback`, que en el servicio alojado es `https://labs.mymlflow.com/api/v1/connectors/shopify/callback` y en una instalación propia usa tu propio dominio (el formulario de la conexión y la conexión muestran la URL exacta para copiarla), pega su `ID de cliente:secreto de cliente`, guarda y pulsa **Autorizar en Shopify**. El dueño de la tienda aprueba la app una vez; mymlflow guarda una clave que dura 1 hora y la renueva con una clave de renovación (90 días, que se renueva en cada uso), así nadie tiene que volver a entrar mientras se use la conexión.
+- **Un token que ya tengas**: un token de acceso de la API Admin (`shpat_...`) de una app creada en el panel antes de 2026 sigue funcionando; pégalo tal cual.
+
+**¿Solo 60 días de pedidos?** Sin el permiso **Read all orders** (`read_all_orders`), Shopify devuelve solo los pedidos de los últimos 60 días, sin ningún error. **Probar** y cada actualización, también las programadas, revisan los permisos; la conexión y cada fuente de datos que lee a través de ella avisan: *Conectado, pero solo verás los pedidos de los últimos 60 días*. Añade el permiso a la app (una app de tu propia organización no necesita la aprobación de Shopify; una app de partner lo solicita en **Settings, Access requests**), instala la nueva versión y vuelve a probar.
+
+### Límites y seguridad
+
+- La lectura respeta los límites de peticiones de cada proveedor: mlflow espacia las llamadas y espera cuando el servicio se lo pide. Si el servicio sigue rechazando, recibes un mensaje claro y no se guarda nada.
+- Una lectura se detiene con un error, nunca con un corte silencioso, cuando supera lo que permite el servidor (filas, páginas o tiempo). Redúcela con una fecha de inicio.
+- Las claves se guardan cifradas como secretos. Solo se usan direcciones públicas y nunca se sigue una redirección, así que una clave no puede enviarse a otra dirección.
+- Solo editores y roles superiores pueden probar, previsualizar o actualizar estas conexiones, porque leen datos de clientes y gastan tu cuota del proveedor.
+
+### Escribir la lista de un modelo (puntuación, sí/no, grupo de control)
+
+Para escribir lo que dice un modelo de cada persona, usa el despliegue, no los pares sueltos de más abajo. En la aplicación, abre el despliegue y usa la pestaña **Enviar al CRM**: elige el destino, las personas a puntuar y la columna de id, fija un grupo de control si quieres (los modelos de retención sugieren 10%), mira las cifras y las primeras filas, confirma y sigue el envío en el historial. Lo mismo por la API: `POST /api/v1/deployments/{deployment}/crm-push` puntúa una fuente de datos y escribe dos campos por persona, con las mismas reglas que los [archivos por lotes y las listas programadas](/docs/guides/deployments/scheduled-predictions/):
+
+1. **Primero, la lista de oposición.** Las personas de la lista de oposición del espacio de trabajo nunca se escriben y se cuentan como `opted_out`. En HubSpot con `id_property: "email"` la columna de id se comprueba como email.
+2. **La regla de decisión guardada.** `mymlflow_decision` recibe `yes` o `no` según el umbral y `mymlflow_score` la puntuación. Sin regla activada solo se escribe la puntuación (y la respuesta te avisa).
+3. **El grupo de control.** Con `control_pct` (0 a 50) se aparta el mismo grupo estable que en tus listas. Esas personas se escriben con `mymlflow_decision = control` y sin puntuación, para que nadie las trabaje por error. HubSpot, Shopify (etiqueta `mymlflow_decision:control`) y WooCommerce pueden guardar la marca. El grupo no se aplica solo: elígelo; para modelos de retención la respuesta sugiere uno.
+4. **Una ejecución registrada.** Cada envío real se guarda con sus cifras (`written`, `skipped`, `opted_out`, `control`, `failed`) y entra en la monitorización, así que los [resultados reales por id](/docs/monitoring/real-results/) también lo cubren. Quien falló al escribirse no cuenta como contactado.
+
+Primero va una vista previa: `dry_run` está activo por defecto y devuelve las cifras y diez filas de ejemplo sin escribir nada. Para escribir, envía `dry_run: false` y `confirm_write` con el número `to_write` de la vista previa. Si la lista cambió entre medias, recibes las cifras nuevas y confirmas de nuevo. Los nombres de campo deben empezar por `mymlflow_` y las propiedades deben existir en HubSpot.
+
+Un envío real responde al instante y se ejecuta como tarea en segundo plano, por lotes de 100 personas y respetando los límites del servicio: espera cuando el servicio lo pide y repite un lote tras un límite de peticiones o un error del servidor. El progreso se guarda tras cada lote. Puedes cancelar un envío en espera o en curso con **Cancelar envío** en el historial (o `POST /api/v1/deployments/{deployment}/crm-pushes/{run}/cancel`): se detiene tras el lote actual y lo ya escrito se queda. Un envío sin avance durante 30 minutos (por ejemplo porque el servidor se reinició) lo marca como fallido la limpieza que se ejecuta cada pocos minutos. Una clave rechazada lo detiene; el historial muestra lo escrito y cuántas personas del lote interrumpido quedan sin confirmar. El máximo de seguridad es 50.000 personas por envío (el ajuste del servidor `PYCARET_CRM_PUSH_MAX_PEOPLE`) y las cuentas de evaluación también tienen el límite de filas de predicción.
+
+```json
+{
+  "connection_id": "…",
+  "data_source_id": "…",
+  "target": "contacts",
+  "id_column": "email",
+  "id_property": "email",
+  "control_pct": 10,
+  "dry_run": true
+}
+```
+
+`GET /api/v1/deployments/{deployment}/crm-pushes` lista las ejecuciones.
+
+**Quien se opone después de haberse escrito.** En cada envío, a quien esté en la lista de oposición y este espacio de trabajo haya escrito antes se le vacían `mymlflow_score` y `mymlflow_decision` en el destino (HubSpot: propiedad vaciada; Shopify: etiquetas quitadas; WooCommerce: meta vaciado). Se cuentan como `cleared` en la ejecución. Se comprueban las personas de la lista que envías ahora y los ids de envíos anteriores, hasta 5.000 por envío, y se repite en cada envío, así que es seguro volver a ejecutarlo. Solo vacía los dos campos que escribió con los nombres que usaste; el resto de tu CRM no se toca. Google Sheets y Excel piden las predicciones con fórmulas, así que el servidor no escribe nada ahí.
+
+### Escribir valores sueltos (avanzado)
+
+Puedes escribir un valor por cliente, por ejemplo una puntuación de abandono. Estas escrituras sueltas solo dejan fuera a la lista de oposición (`opted_out` en la respuesta); no saben nada del modelo. Con la API, envía `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "mymlflow_churn_score",
+  "records": [{ "id": "ana@ejemplo.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` es `contacts` en HubSpot (escribe esa propiedad, que creas antes en HubSpot; `id_property: "email"` permite que `id` sea un email) y `customers` en Shopify (añade la etiqueta `field:value`, sustituyendo una anterior con el mismo `field:`) y WooCommerce (escribe un campo meta del cliente).
+- `dry_run` está activo por defecto: comprueba los valores y cuenta lo que se enviaría. Ponlo en `false` para escribir. La clave necesita permiso de escritura.
+- Como máximo 200 registros por llamada y 10 ejecuciones reales por persona y hora. Los fallos sueltos aparecen en `errors`.
+
+## Crea una conexión
+
+Puedes crear una conexión en dos lugares: desde el diálogo **Agregar datos** mientras agregas datos, o en la configuración del espacio de trabajo.
+
+### Desde el diálogo Agregar datos
+
+<Steps>
+
+### Abre la pestaña de base de datos
+
+En la página **Datos**, selecciona **Agregar datos** y elige la pestaña **Conectar una base de datos**.
+
+### Elige un conector
+
+En **Conector**, elige el tipo de fuente. Si el espacio de trabajo ya tiene conexiones de ese tipo, elige una en **Conexión**, o selecciona **Crear una conexión nueva**.
+
+### Completa los datos de conexión
+
+Pon a la conexión un **Nombre de la conexión**, por ejemplo `almacen-prod`. Luego completa los campos del conector. Para PostgreSQL y MySQL son **Host**, **Puerto**, **Base de datos** y **Usuario** (PostgreSQL también tiene **Esquema (predeterminado: public)**), más la **Contraseña**. Para BigQuery indicas el **ID del proyecto**, el **Conjunto de datos** y una **Clave de cuenta de servicio (JSON)**. Déjala vacía para usar las credenciales de Google del propio servidor.
+
+La contraseña se guarda como secreto cifrado del espacio de trabajo y nunca se vuelve a mostrar.
+
+### Prueba la conexión
+
+Selecciona **Probar conexión**. Verás **La conexión funciona** o **La conexión falló** con un motivo. Consulta [Resultados de la prueba](#resultados-de-la-prueba).
+
+</Steps>
+
+### Desde la configuración del espacio de trabajo
+
+En la barra lateral, selecciona **Configuración** y abre la sección **Conexiones y secretos**. La lista muestra cada conexión con su estado (`ok` o `error`) y la hora de la última prueba. Selecciona **Nueva conexión**, escribe un **Nombre** y un **Tipo**, y completa los datos. Usa **Probar** para comprobar una conexión y **Eliminar** para quitarla.
+
+Si eliminas una conexión, las fuentes de datos que la usan siguen en la lista, pero no pueden leer datos hasta que crees una nueva conexión para ellas.
+
+## Secretos
+
+Los secretos son credenciales que usan las conexiones y otras funciones: contraseñas de bases de datos, claves de API, claves de cuentas de servicio. Viven en la misma sección **Conexiones y secretos** de la configuración del espacio de trabajo, en **Secretos**.
+
+- Selecciona **Nuevo secreto**. Escribe un **Nombre**, elige el **Tipo** (**Genérico opaco**, **Contraseña de base de datos**, **Clave de API**, **PAT de Git** o **Clave secreta de S3**) e introduce el **Valor**.
+- mymlflow guarda el valor cifrado. Después de guardarlo, el valor nunca se vuelve a mostrar; la lista solo muestra los últimos cuatro caracteres.
+- Un secreto solo se puede usar dentro de su propio espacio de trabajo. Solo un administrador del espacio de trabajo o la persona que creó el secreto puede asociarlo a una conexión.
+- En el formulario de una conexión, **Usar un secreto guardado** te permite elegir un secreto existente en lugar de escribir una contraseña.
+
+<Warning title="Eliminar un secreto no se puede deshacer">
+Las conexiones que usan un secreto eliminado dejan de funcionar. Crea un secreto nuevo y asócialo a la conexión.
+</Warning>
+
+## Consulta una tabla
+
+Después de que una conexión pasa su prueba, úsala para crear una fuente de datos.
+
+<Steps>
+
+### Elige qué importar
+
+En el diálogo **Agregar datos**, debajo de la conexión, elige el modo de importación: **Tabla** o **Consulta SQL**. Con **Tabla**, mymlflow lista las tablas de la base de datos (**Listando tablas…**) y eliges una en **Elige una tabla**. Si la lista está vacía, verás **No se encontraron tablas**.
+
+También puedes seleccionar **Explorar tablas** en una conexión dentro de la configuración y luego **Registrar como DataSource**.
+
+### O escribe una consulta
+
+Elige **Consulta SQL** y escribe una sola sentencia `SELECT`, por ejemplo `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Usa una consulta para filtrar filas, unir tablas o elegir columnas antes de que los datos lleguen a mymlflow.
+
+### Vista previa
+
+Selecciona **Vista previa de filas** para ver las primeras filas. La vista previa muestra cuántas filas se devolvieron y cuántas se muestran.
+
+### Nombra y agrega
+
+Escribe un **Nombre de la fuente de datos** y selecciona **Agregar fuente de datos**. La nueva fuente aparece en la página **Datos** como cualquier otra.
+
+</Steps>
+
+Para obtener datos más recientes después, abre **Versiones** en la fuente de datos y selecciona **Actualizar ahora**. Esto vuelve a leer la tabla o a ejecutar la consulta, y guarda una nueva versión, de modo que las ejecuciones conservan un registro de los datos exactos que usaron.
+
+## Mantener los datos al día
+
+Una fuente de datos que viene de un enlace o de una conexión se puede actualizar de forma programada: ábrela y usa **Mantener estos datos al día** para elegir cada hora, día o semana. Dos cosas te avisan cuando deja de estar al día:
+
+- **Límite de frescura (horas, opcional).** Lo máximo que una copia puede pasar sin una actualización correcta, de 1 a 8760 horas. Déjalo vacío para no tener límite. La tarjeta muestra *Última actualización ..., hace N h, límite M h* y una insignia ámbar **Obsoleto** cuando la copia supera el límite. Los paneles de control que leen la fuente muestran la misma insignia en sus paneles.
+- **Una actualización fallida.** La tarjeta muestra *Falló la última actualización* con el código de error, y la copia anterior sigue en uso.
+
+Se avisa al propietario una vez por problema, en la bandeja de entrada y por e-mail, y se dispara un evento de webhook si tienes uno configurado: `data_source.stale` cuando se pasa el límite y `data_source.refresh_failed` cuando falla una actualización programada. El aviso vuelve a activarse solo después de la siguiente actualización correcta. Solo los administradores del espacio de trabajo pueden cambiar el límite.
+
+## Límites
+
+- **Solo consultas de lectura.** Una consulta debe ser una sola sentencia `SELECT`. mymlflow rechaza sentencias que cambian datos o la base de datos (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` y similares), más de una sentencia, comentarios SQL y algunas otras construcciones. La consulta se ejecuta dentro de una transacción de solo lectura, con tiempo limitado, que siempre se revierte. Las consultas están limitadas a 20,000 caracteres.
+- **Límite de filas.** Una fuente de datos basada en consulta puede devolver hasta 1,000,000 de filas al tomar la instantánea, por defecto. Un resultado mayor falla con un mensaje que indica el límite. El operador de un servidor autoalojado puede cambiarlo.
+- **Límite de tiempo.** Una consulta se detiene a los 120 segundos, por defecto.
+- **Columnas de salida.** Da a cada columna de salida un nombre único. Por ejemplo, si unes dos tablas que tienen una columna `id`, renombra una con `AS`.
+- **Roles.** Para probar una conexión, listar tablas, ver una vista previa o ejecutar una consulta, necesitas un rol del espacio de trabajo que pueda escribir. Los lectores y las cuentas de servicio son de solo lectura y no pueden hacerlo.
+
+<Tip title="Usa un inicio de sesión de solo lectura">
+En SQL Server, Snowflake, BigQuery y Oracle, la base de datos no se puede forzar a una sesión de solo lectura. Crea un usuario o rol de base de datos que solo pueda leer, y usa sus credenciales. El formulario de conexión te lo recuerda. Es una buena práctica para cualquier base de datos.
+</Tip>
+
+## Acceso a la red
+
+mymlflow se conecta a tu base de datos desde el servidor, no desde tu navegador. El servidor debe poder llegar al host y al puerto.
+
+- Los **hosts públicos** están permitidos.
+- Las **direcciones privadas** (una base de datos en la misma máquina o en una red interna) están bloqueadas por defecto. En una instalación autoalojada, un administrador puede permitirlas. Consulta [Configuración](/docs/self-hosting/configuration/).
+- Las **direcciones de enlace local y de metadatos de la nube** siempre están bloqueadas.
+
+El nombre del host se comprueba cada vez que mymlflow se conecta, para proteger tu red de que se llegue a ella a través de una fuente de datos.
+
+### Resultados de la prueba
+
+Si una prueba falla, el mensaje señala la causa:
+
+| Mensaje | Qué revisar |
+|---|---|
+| Falló la autenticación | El nombre de usuario, y la contraseña o la clave |
+| No se pudo llegar al servidor de la base de datos | El host y el puerto, y que mymlflow tenga permiso para conectarse a esa dirección |
+| Se agotó el tiempo de conexión | El host, el puerto y cualquier cortafuegos entre mymlflow y la base de datos |
+| No se encontró la base de datos | El nombre de la base de datos |
+| Inicio de sesión correcto, pero este usuario no puede usar la base de datos | Los permisos del usuario |
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Explorar un conjunto de datos" href="/docs/guides/data/explore/">Perfila la nueva fuente de datos antes de entrenar.</Card>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Usa los datos para entrenar un modelo.</Card>
+<Card title="Configuración del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Miembros, plan y conexiones en un solo lugar.</Card>
+</CardGrid>

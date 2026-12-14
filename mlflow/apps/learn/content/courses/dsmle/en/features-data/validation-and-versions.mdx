@@ -1,0 +1,46 @@
+---
+title: "Check data, version it and see the impact"
+description: "Create a suite of checks, decide what happens at each step, compare two versions of a dataset and see what a change would affect."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/data-leakage"]
+docs: ["guides/data/data-quality", "guides/data/explore"]
+checkpoint: "You should see a check suite with a result per rule, a list of immutable versions you can compare, and an Impact card listing the runs, models and deployments built from a data source."
+---
+
+In this step you will turn "the data looked fine" into rules that run on their own, and learn which models depend on which data. It matters because most model failures start as a data change nobody noticed.
+
+## The idea
+
+A **check suite** is a named list of rules your data must follow (columns exist, share of empty values, ranges, allowed values, duplicates, freshness, distribution change against the earlier version). Each rule ends as pass, warning or fail. The suite is useful when it runs by itself, at each step: when new data arrives, on refresh, before training, before scoring and on a schedule, with a policy of **Skip**, **Warn only** or **Block**. Every refresh also keeps a **version** that never changes, with a fingerprint of the content, so a model can say exactly which data it saw. **Impact** follows the lineage forward from a data source to the runs, model versions and deployments built from it, so you know what a change touches before you make it.
+
+<Screenshot src="/courses/dsmle/validation-and-versions-en.webp" alt="Dataset versions table with rows, columns and fingerprint" />
+
+## Step by step
+
+<Steps>
+
+1. Open a data source from **Data** and choose the **Checks** tab. Select **Suggest checks from my data**, then **Edit rules** to adjust them.
+2. Select **Run now** and read each rule with the values that broke it.
+3. Under **What happens at each step**, choose **Skip**, **Warn only** or **Block** for **New data**, **Refresh**, **Before training** and **Before scoring**, and set a **Schedule**.
+4. Open **Versions**. Pick two under **Compare two versions**; add key columns to see rows added, removed or changed.
+5. Open the **Lineage** page, select a data source and read the **Impact** card: the runs, model versions and deployments built from it.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Blocking at every step on day one. Start with **Warn only**, learn which rules are noisy, then block.
+- Writing rules from an unusual month. Suggestions come from today's data; read them.
+- Deleting a data source without looking at its impact.
+
+## As a data scientist
+
+Treat data like code: rules, versions and a way to see what depends on it. Block before training only for rules a human would also stop for. The evaluation account has up to 10 suites and 50 runs a day; past that, the automatic steps are skipped instead of stopping your work.

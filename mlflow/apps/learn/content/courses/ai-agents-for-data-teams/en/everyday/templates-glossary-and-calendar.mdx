@@ -1,0 +1,59 @@
+---
+title: "Deliver in your team's own templates, glossary and calendar"
+description: "Upload your department's Excel or Word template, keep a glossary of your own terms and read the department calendar with its holidays and dated cycles."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "You should be able to point to a confirmed department template that agents fill, a glossary term with its forbidden words, and the next dated task in the department calendar."
+---
+
+In this step you will teach the department's agents your format, your vocabulary and your dates. It matters because a correct number in the wrong workbook, with the wrong name for a concept, on the wrong day, still has to be redone by hand.
+
+## The idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/templates-glossary-and-calendar-en.webp" alt="A department's folders and the department templates and glossary sections." />
+
+Each department keeps three things of its own, and they come down the department tree so that a subdepartment inherits what the department above defined:
+
+- **Department templates.** You upload the Excel (`.xlsx`) or Word (`.docx`) file that your team already uses and mark which requests it serves. The agents deliver in that same file, with your formulas, styles and headers. The platform reads the headers of each sheet, proposes which column holds which data, and the template is not used until a person confirms the columns. Files with macros are not accepted, and the maximum size is 20 MB. In some screens and in the product documentation this is called **My template**.
+- **Glossary.** The words of the department: what each term means, the other names it is asked by, and the words that agents must not use. It applies to replies and deliverables, and starter glossaries by department and country save time.
+- **Department calendar.** The dates of the department's cycles (for example month close or payroll), counted in business days with the holidays of its country and the company's own days off. Each dated task can be switched on with one click so an agent runs it at the right moment.
+
+## Step by step
+
+<Steps>
+
+1. Open the department, then the tab **Folders**. Under **Department templates**, type a **Template name** (for example Bank reconciliation), write **Which requests it serves**, separated by commas, and select **Upload file**.
+2. The status shows **to confirm**. Review the table: for each sheet, the **Column** and the **Data written**, and tick **Required** where a value cannot be empty. Fix the names that were not understood, then select **Confirm columns**. The status becomes **in use**.
+3. Select **Try with empty data**. The report says **The template fills without errors.** or lists what is missing, for example a required value, a merged or protected cell, or a formula that was kept. Fix the file or the mapping and use **Upload a new version** when the file changes; earlier versions stay under **Versions** and can be downloaded.
+4. To stop using a template select **Retire**; **Use again** brings it back. **Download** gives you the file.
+5. Below the templates, open **Department glossary**. Select **Add term**, type the **Term**, **What it means in your department**, the **Other names it is asked by** and the **Words not to use**, then **Save**. You can use **Import from Excel**, or open **Starter glossaries by department and country** and **Load** one; any term can be edited or deleted. A term marked **from a higher level** comes from a department above.
+6. Open the tab **Calendar**. If it says **Country not chosen yet**, select **Country and own days**, choose the **Country**, optionally the **Region** and **Time zone**, and the **Kind of department** if its name is not enough. Under **Company's own days** add local holidays or closures with **Add day**.
+7. Read **Upcoming holidays** and the dated cycle. Each item shows its **Legal date**, its **Source** and, when it has an agent task, when it will run. Select **Switch on with one click** to schedule it. Items marked **Confirm with your advisor** need a human check before you rely on the date.
+
+</Steps>
+
+<Note>
+Use a copy of a real file with made-up data for the first template. The test with empty data is a rehearsal: it checks the file, it does not post anything anywhere.
+</Note>
+
+## For your role
+
+- **Data engineers.** Treat the template like a schema contract: the sheet names, header row and required columns are the interface. Keep a version when the schema changes, and check the calendar's country and time zone because scheduled tasks use them.
+- **Data scientists.** The glossary is the cheapest way to make agents use the metric names of your team, and the list of words not to use stops a deprecated name from reaching a report. It is not a feature store: it changes wording, not data.
+- **Data analysts.** This is the step that matters most for you. Your recurring workbook, with its formulas and layout, becomes what the agent returns, so the weekly pack needs less reformatting. Add the aliases people actually type in a request.
+
+## Common mistakes
+
+- Uploading a template with macros. It is refused; save it as `.xlsx` or `.docx`.
+- Forgetting to confirm the columns. A template to confirm is not used by agents.
+- Putting formulas in cells that the agent is expected to fill. The report says when a formula was kept instead of the value, so check it before relying on it.
+- Leaving the calendar without a country. Only weekends count, and nothing is scheduled.
+
+## If you come from…
+
+- **Excel templates (.xltx) and shared workbooks.** An Excel template is a starting copy that people fill by hand. Here the workbook is the output format of an agent, with a confirmation of which column gets which data.
+- **Power BI datasets and certified definitions.** A dataset fixes a measure's definition for reports. The glossary fixes the words that agents use when they write, including those not to use.
+- **Word quick parts and mail merge.** Merge fills a letter from a list. Here the agent writes the content and the Word file keeps your headings and styles.
+- **Outlook or Google calendars.** Those hold events people create. This calendar derives dated cycles from the country, the holidays and your own days, and can attach an agent task to each date.

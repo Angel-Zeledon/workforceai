@@ -1,0 +1,239 @@
+{
+  "modules": [
+    {
+      "slug": "craft",
+      "title": {
+        "en": "The data-scientist craft",
+        "es": "El oficio del científico de datos"
+      },
+      "description": {
+        "en": "How data scientists frame problems, plan the work and talk about results.",
+        "es": "Cómo plantean los problemas, planifican el trabajo y comunican resultados los científicos de datos."
+      },
+      "lessons": [
+        "what-is-machine-learning",
+        "problem-framing",
+        "ml-workflow",
+        "working-with-stakeholders",
+        "baselines"
+      ]
+    },
+    {
+      "slug": "data",
+      "title": {
+        "en": "Data",
+        "es": "Datos"
+      },
+      "description": {
+        "en": "Know your data before you model it: types, exploration, missing values, outliers, leakage and splits.",
+        "es": "Conoce tus datos antes de modelar: tipos, exploración, faltantes, atípicos, fugas y particiones."
+      },
+      "lessons": [
+        "data-types",
+        "exploratory-data-analysis",
+        "missing-values",
+        "outliers",
+        "data-leakage",
+        "train-test-split",
+        "imbalanced-data"
+      ]
+    },
+    {
+      "slug": "features",
+      "title": {
+        "en": "Feature engineering and preprocessing",
+        "es": "Ingeniería de variables y preprocesamiento"
+      },
+      "description": {
+        "en": "Turn raw columns into inputs a model can learn from.",
+        "es": "Convierte columnas en bruto en entradas de las que un modelo puede aprender."
+      },
+      "lessons": [
+        "scaling",
+        "encoding",
+        "imputation",
+        "transformations",
+        "feature-engineering",
+        "pca",
+        "feature-selection"
+      ]
+    },
+    {
+      "slug": "supervised",
+      "title": {
+        "en": "Supervised learning",
+        "es": "Aprendizaje supervisado"
+      },
+      "description": {
+        "en": "Regression, classification, loss functions, overfitting and regularization.",
+        "es": "Regresión, clasificación, funciones de pérdida, sobreajuste y regularización."
+      },
+      "lessons": [
+        "regression-basics",
+        "classification-basics",
+        "loss-functions",
+        "overfitting-bias-variance",
+        "regularization"
+      ]
+    },
+    {
+      "slug": "algorithms",
+      "title": {
+        "en": "Algorithms explained",
+        "es": "Algoritmos explicados"
+      },
+      "description": {
+        "en": "How the most used algorithms work, what they assume and when to pick them.",
+        "es": "Cómo funcionan los algoritmos más usados, qué suponen y cuándo elegirlos."
+      },
+      "lessons": [
+        "linear-regression",
+        "logistic-regression",
+        "decision-trees",
+        "random-forests",
+        "gradient-boosting",
+        "support-vector-machines",
+        "k-nearest-neighbors",
+        "naive-bayes",
+        "neural-networks"
+      ]
+    },
+    {
+      "slug": "evaluation",
+      "title": {
+        "en": "Evaluation",
+        "es": "Evaluación"
+      },
+      "description": {
+        "en": "Measure what matters: metrics per task, curves, calibration and cross-validation.",
+        "es": "Mide lo que importa: métricas por tarea, curvas, calibración y validación cruzada."
+      },
+      "lessons": [
+        "regression-metrics",
+        "classification-metrics",
+        "confusion-matrix",
+        "roc-auc",
+        "precision-recall-curves",
+        "calibration",
+        "cross-validation"
+      ]
+    },
+    {
+      "slug": "tuning",
+      "title": {
+        "en": "Hyperparameter tuning",
+        "es": "Ajuste de hiperparámetros"
+      },
+      "description": {
+        "en": "Search for better settings without fooling yourself.",
+        "es": "Busca mejores configuraciones sin engañarte."
+      },
+      "lessons": [
+        "hyperparameters",
+        "search-strategies",
+        "validation-overfitting"
+      ]
+    },
+    {
+      "slug": "ensembles",
+      "title": {
+        "en": "Ensembles",
+        "es": "Ensambles"
+      },
+      "description": {
+        "en": "Combine models: bagging, boosting, blending and stacking.",
+        "es": "Combina modelos: bagging, boosting, blending y stacking."
+      },
+      "lessons": [
+        "why-ensembles-work",
+        "bagging",
+        "boosting",
+        "blending-and-stacking"
+      ]
+    },
+    {
+      "slug": "unsupervised",
+      "title": {
+        "en": "Unsupervised learning",
+        "es": "Aprendizaje no supervisado"
+      },
+      "description": {
+        "en": "Find structure without labels: clustering, anomalies and dimensionality reduction.",
+        "es": "Encuentra estructura sin etiquetas: clustering, anomalías y reducción de dimensionalidad."
+      },
+      "lessons": [
+        "clustering",
+        "evaluating-clusters",
+        "anomaly-detection",
+        "dimensionality-reduction"
+      ]
+    },
+    {
+      "slug": "time-series",
+      "title": {
+        "en": "Time series",
+        "es": "Series temporales"
+      },
+      "description": {
+        "en": "Trend, seasonality, stationarity, forecasting models and honest backtests.",
+        "es": "Tendencia, estacionalidad, estacionariedad, modelos de pronóstico y backtests honestos."
+      },
+      "lessons": [
+        "components",
+        "stationarity",
+        "forecasting-models",
+        "backtesting"
+      ]
+    },
+    {
+      "slug": "interpretability",
+      "title": {
+        "en": "Interpretability",
+        "es": "Interpretabilidad"
+      },
+      "description": {
+        "en": "Explain what a model learned and why it made a prediction.",
+        "es": "Explica qué aprendió un modelo y por qué hizo una predicción."
+      },
+      "lessons": [
+        "feature-importance",
+        "shap",
+        "partial-dependence"
+      ]
+    },
+    {
+      "slug": "mlops",
+      "title": {
+        "en": "MLOps",
+        "es": "MLOps"
+      },
+      "description": {
+        "en": "Ship, monitor and maintain models in production.",
+        "es": "Despliega, monitoriza y mantiene modelos en producción."
+      },
+      "lessons": [
+        "deployment",
+        "monitoring",
+        "drift",
+        "retraining",
+        "reproducibility"
+      ]
+    },
+    {
+      "slug": "responsible-ml",
+      "title": {
+        "en": "Responsible ML",
+        "es": "ML responsable"
+      },
+      "description": {
+        "en": "Fairness, privacy and documentation.",
+        "es": "Equidad, privacidad y documentación."
+      },
+      "lessons": [
+        "fairness",
+        "privacy",
+        "model-documentation"
+      ]
+    }
+  ]
+}

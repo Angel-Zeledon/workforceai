@@ -1,0 +1,45 @@
+---
+title: "Set latency and error targets, watch the fleet and scale by rule"
+description: "Set an SLO on an endpoint, read its error budget and burn rate, act on many endpoints from the Fleet table, and set scaling rules on a deploy target."
+kind: app
+minutes: 10
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["monitoring/slos-and-load-tests", "guides/deployments/fleet-operations", "guides/deployments/autoscaling-and-gpu-pools"]
+checkpoint: "You should see an SLO with a latency target and an error target on an endpoint, its state, the Fleet table sorted by health, and scaling settings with a metric and minimum and maximum replicas."
+---
+
+In this step you will write down how fast and how reliable each endpoint must be, and see which endpoints are breaking that promise. It matters because with a few endpoints you can check each one, and with many you need to see the ones that need you first.
+
+## The idea
+
+A **service level objective** is a promise such as "95% of requests answered within 300 ms, and fewer than 1% failing". The **SLO card** on the **Serving** tab holds a p95 latency target, a maximum error rate and the window the measurement looks at. The state is **Off**, **No data**, **OK** or **Breach**, checked every 30 seconds; a breach sends the webhook `deployment.slo_breached`, and its recovery sends `deployment.slo_recovered`. An **error budget** is the share of failed requests allowed in 30 days. Its **burn rate** is the current error rate divided by the target: a burn of 1 spends the budget in 30 days, and a burn of 14.4 spends it in about two days. **Fleet**, under **Deployments**, shows every endpoint in one table with health, latency, budget, drift, requests, cost and alerts. Scaling is applied by the platform, not by mymlflow: you set the rules and the platform adds or removes replicas.
+
+<Screenshot src="/courses/ml-engineer/slos-fleet-and-autoscaling-en.webp" alt="Serving options and service level objectives" />
+
+## Step by step
+
+<Steps>
+
+1. Open an endpoint, go to the **Serving** tab and fill the **SLO** card: a p95 latency in milliseconds, a maximum error rate such as `0.01`, and a window such as 300 seconds.
+2. Read the state and the numbers beside the targets. A breach shows since when.
+3. Open **Fleet**. Sort by **Health** to see the critical endpoints first, and open a row to read its budget and its runbooks.
+4. Select several rows to act on them together, for example **Scale** or **Pause**. Read the plan the dialog shows before you confirm; skipped endpoints are listed with the reason.
+5. For autoscaling, open the endpoint's **Scaling** settings on a target deployment. Set the minimum and maximum replicas, the metric and its target value, and the resources.
+6. If you use GPUs, create a GPU pool in **Settings** with its capacity, then choose it when you deploy so the endpoints cannot take more GPUs than the pool holds.
+
+</Steps>
+
+## Common mistakes
+
+- Setting an error target without a window. The state depends on how far back it looks.
+- Reading a healthy budget as safety. A high burn rate can spend the same budget in a day.
+- Choosing a scaling metric the target does not support. The platform answers that the combination is unsupported.
+
+## If you come from…
+
+- **Prometheus alerting.** Burn-rate alerts there use the same idea. Here the SLO is set on the endpoint and the budget is shown beside it.
+- **Kubernetes autoscaling.** The HorizontalPodAutoscaler scales on CPU or custom metrics. Here you set the same rule in the platform, and it is applied to your cluster.
+- **Cloud load balancers.** They report latency and error counts. Here the targets, the budget and the actions for many endpoints live in one table.

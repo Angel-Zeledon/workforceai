@@ -1,0 +1,57 @@
+---
+title: "Databases"
+description: "Connect PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SQLite, DuckDB, ClickHouse, Trino, Presto and any ODBC database, including IBM Db2."
+status: complete
+updated: "2026-12-13"
+---
+
+Relational databases are read with a **connection** (where it is and who you are) and a **secret** (the password, stored encrypted). You then import a table or a read-only `SELECT`. See [Connect a database](/docs/guides/data/connections/) for secrets and the base workflow, and [Using connections](/docs/guides/data/connectors/using-connections/) for tests, the schema browser and incremental sync.
+
+mymlflow connects from the server, not from your browser, so the server must be able to reach the host. Private addresses are blocked unless the operator of a self-hosted install allows them (`host_blocked`).
+
+<Tip title="Use a read-only login">
+Queries must be a single `SELECT`, and mymlflow rejects anything that changes data. Still, several engines cannot be forced into a read-only session (SQL Server, Oracle, Trino, Presto, ODBC). Create a database user that can only read and use it.
+</Tip>
+
+## Server-based databases
+
+| Source | Connection fields | Notes |
+|---|---|---|
+| PostgreSQL | Host, port, database, user, schema | Optional extra `postgres`. |
+| MySQL | Host, port, database, user | Optional extra `mysql`. |
+| MariaDB | Host, port, database, user, SSL mode | Uses the MySQL client (extra `mariadb`). |
+| SQL Server | Host, port, database, user | Needs ODBC Driver 18 for SQL Server on the server. |
+| Oracle Database | Host, port, service name or SID, user | Extra `oracle`. |
+| ClickHouse | Host, port, database, user, **Secure** | Extra `clickhouse`. Turn **Secure** on for HTTPS. |
+| Trino | Host, port, **Catalog**, schema, user, HTTP scheme | Extra `trino`. The password is optional. |
+| Presto | Host, port, **Catalog**, schema, user, HTTP scheme | Extra `presto`. The password is optional. |
+
+Trino and Presto have no read-only session to force, so a read-only login matters most there.
+
+## SQLite and DuckDB
+
+These are **files**, not servers. Upload the database file to the workspace and pick it in the **Database file** field. mymlflow never opens a path on the server.
+
+- **SQLite**: reads the uploaded file. No package is needed.
+- **DuckDB**: reads an uploaded `.duckdb` file. Reading other files and network access are disabled inside DuckDB, so a query cannot reach outside the database. Needs the `duckdb` extra.
+
+A password is optional for both and normally empty.
+
+## Generic ODBC, including IBM Db2
+
+The **Generic ODBC** connector reaches any database that has an ODBC driver installed **on the server**. Fill in either:
+
+- **Driver**: the exact name of an installed ODBC driver, for example `IBM DB2 ODBC DRIVER`, or
+- **DSN**: a data source name that the operator defined on the server,
+
+plus the optional host, port, database and user. The password is the secret. The connection opens in read-only mode with a login timeout and a per-statement timeout.
+
+Things to know:
+
+- If the named driver is not installed you get `odbc_driver_missing`. Install the driver on the server, or choose one that is installed.
+- ODBC has no portable `LIMIT`. The query runs as written and mymlflow reads at most the row limit, but the engine may still do the full work, so use a read-only login and a selective query.
+- **IBM Db2 has no native connector.** The Db2 client installs IBM's proprietary driver and has no fully permissive licence. Use the ODBC connector with IBM's Db2 ODBC driver, which you install on the server yourself.
+
+## Read it as a table or as a query
+
+For every database you can import a table, or write one `SELECT` to filter, join or choose columns before the data reaches mymlflow. Queries are limited to 20,000 characters, run with a time limit (120 seconds by default) and are capped at 1,000,000 rows by default; operators of a self-hosted install can change those limits. Give every output column a unique name.

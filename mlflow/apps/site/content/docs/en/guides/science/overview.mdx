@@ -1,0 +1,37 @@
+---
+title: "Science tools"
+description: "Statistics, symbolic maths, numerical solvers, units, experiment design, molecules, spectra and curve fitting in one workbench."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The **Science** page adds tools for statisticians, mathematicians, physicists and chemists. It changes nothing in the rest of the app: open it from **Analyze**.
+
+Pick an area, pick a tool, fill the form (every field has a **(?)** that explains it, and **Fill example** loads a working case), and run. Results come back as tables, plots, typeset equations and key numbers.
+
+| Area | Guide |
+|---|---|
+| Statistics | [Statistics](/docs/guides/science/statistics/) |
+| Symbolic math | [Symbolic math](/docs/guides/science/symbolic-math/) |
+| Numerical solvers | [Numerical solvers](/docs/guides/science/numerical-solvers/) |
+| Units and uncertainty | [Units and uncertainty](/docs/guides/science/units-uncertainty/) |
+| Design of experiments | [Design of experiments](/docs/guides/science/design-of-experiments/) |
+| Molecules | [Molecules](/docs/guides/science/molecules/) |
+| Spectra and signals | [Spectra and signals](/docs/guides/science/spectra-signals/) |
+| Curve fitting | [Curve fitting](/docs/guides/science/curve-fitting/) |
+| Instrument files | [Instrument files](/docs/guides/science/instrument-files/) |
+
+See also [reports, sweeps and tracking](/docs/guides/science/reports-sweeps/).
+
+## Install
+
+The tools run on SciPy, statsmodels and SymPy. Molecule handling and the long tail of units use RDKit and Pint: `pip install "pycaret-server[science]"`. Without them the related tools say which library is missing.
+
+## From a notebook
+
+```python
+res = client.science.run("units.convert", values="1, 2.5", from_unit="atm", to_unit="Pa")
+res.table()                      # a pandas DataFrame
+client.science.describe("stats.ttest")  # parameters, help and an example
+```

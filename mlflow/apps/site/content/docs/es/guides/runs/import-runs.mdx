@@ -1,0 +1,94 @@
+---
+title: "Importar ejecuciones"
+description: "Trae ejecuciones de un servidor que hable el protocolo REST de MLflow, o de archivos exportados de W&B, a un proyecto."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Si tus experimentos viven en otro lugar, puedes copiarlos a un proyecto de mymlflow. Las ejecuciones importadas se ven como cualquier otra: puedes buscarlas, compararlas y ponerlas en [informes](/docs/guides/runs/reports/).
+
+Necesitas el rol **editor** en el proyecto de destino. Las cuentas de demostración no pueden importar. La importación está en **Informes**: selecciona **Importar ejecuciones**.
+
+Una importación es una tarea: pasa por **En cola**, **En curso** y termina como **Lista**, **Lista con huecos** o **Fallida**. La lista del diálogo se actualiza mientras la tarea corre y muestra los totales de ejecuciones, métricas, archivos y modelos, cuántos elementos se omitieron y cuántas ejecuciones fallaron. En un espacio de trabajo solo corre una importación a la vez, y puede iniciar hasta 20 importaciones al día (menos en una cuenta de evaluación).
+
+## Desde un servidor de seguimiento
+
+Úsalo con un servidor que hable el protocolo REST de MLflow (consulta [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/)).
+
+<Steps>
+
+### Abre la pestaña
+
+Abre **Informes**, selecciona **Importar ejecuciones** y la pestaña **Desde un servidor de seguimiento**. Elige el **Proyecto** que recibirá las ejecuciones.
+
+### Escribe la dirección
+
+Escribe la **Dirección del servidor**, por ejemplo `https://tracking.example.com`. Debe ser una dirección `http` o `https` sin usuario ni contraseña.
+
+### Añade un token si hace falta
+
+Si el servidor lo pide, pega un **Token de acceso**. Solo se usa mientras la tarea corre y nunca se guarda; tampoco aparece en la lista de tareas.
+
+### Elige qué traer
+
+Si quieres, indica los **Experimentos** por nombre, separados por comas (vacío importa todos). Fija el **Máximo de ejecuciones a importar** (hasta 5.000; una cuenta de evaluación admite menos). Marca **Incluir archivos** para copiar los archivos de las ejecuciones e **Incluir modelos** para anotar los modelos registrados.
+
+### Inicia
+
+Selecciona **Iniciar importación**.
+
+</Steps>
+
+Qué se trae:
+
+| Del servidor | En mymlflow |
+|---|---|
+| Experimentos | Experimentos del proyecto con el mismo nombre; si ya existe uno, se reutiliza |
+| Ejecuciones | Ejecuciones con nombre, hora de inicio y fin, parámetros, etiquetas y notas |
+| Estado de la ejecución | Finalizada pasa a completada, fallida sigue fallida, cancelada pasa a cancelada; una ejecución que seguía en curso pasa a fallida con una nota |
+| Métricas | Cada punto con su paso y hora originales |
+| Ejecuciones anidadas | El vínculo con el padre se reconstruye cuando existen todas las ejecuciones |
+| Datasets que usó una ejecución | Se anotan en la ejecución como entradas |
+| Archivos (opcional) | Se copian a la ejecución; los que superan el límite de tamaño se omiten y se cuentan |
+| Modelos registrados (opcional) | Versiones anotadas para revisión, con un enlace a la dirección de origen |
+
+<Warning title="Las versiones de modelo importadas no se pueden desplegar">
+Las versiones de modelo llegan solo como registros. mymlflow no descarga ni carga archivos de modelo, así que una versión importada no se puede desplegar. Reentrénala en la aplicación o registra un archivo ONNX.
+</Warning>
+
+### Límites y seguridad
+
+- **Direcciones.** El servidor debe ser accesible desde el servidor de mymlflow. Las direcciones privadas, de bucle local y de enlace local (por ejemplo `127.0.0.1`, `10.x.x.x` o una dirección de metadatos de la nube) se rechazan, salvo que el administrador de un servidor autoalojado permita direcciones privadas. No se siguen redirecciones.
+- **Tiempo y tamaño.** Cada petición tiene un tiempo máximo, se rechaza una respuesta de más de 20 MB y una tarea se detiene tras una hora.
+- **Al llegar a un límite** (el máximo de ejecuciones que elegiste, el límite de ejecuciones o de almacenamiento del espacio de trabajo) la tarea se detiene y termina como **Lista con huecos**, conservando lo importado.
+
+## Desde archivos exportados de W&B
+
+Úsalo para traer archivos exportados de W&B. Abre la pestaña **Desde archivos exportados de W&B** y añade cualquiera de los dos archivos, o ambos:
+
+1. **Tabla de ejecuciones (CSV)**: la exportación de la tabla de ejecuciones de un proyecto de W&B.
+2. **Archivos de historial (JSON)**: un archivo por ejecución con el historial de métricas.
+
+Selecciona **Subir e importar**. Los archivos pueden sumar hasta 50 MB.
+
+### Cómo se lee la tabla de ejecuciones
+
+La primera fila es la cabecera. La columna `Name` es obligatoria. Estas columnas fijan campos de la ejecución: `State` (finished, failed, crashed, killed o running), `Created` (una hora ISO), `Runtime` (segundos), `Notes`, `Tags`, `User` y `Sweep`. Cualquier otra columna es un valor de configuración o de resumen, y la regla es sencilla:
+
+- Si todas las celdas no vacías de la columna son números, la columna es una **métrica** y cada ejecución recibe un punto (paso 0).
+- Si no, la columna es un **parámetro** y se guarda el texto de la celda.
+- Las celdas vacías se omiten.
+
+Como una tabla no tiene tipos, un valor de configuración como una tasa de aprendizaje que siempre es un número se importa como métrica. A las ejecuciones con el mismo nombre se les añade `(2)`, `(3)`.
+
+### Cómo se leen los archivos de historial
+
+Un archivo contiene un arreglo JSON de filas, o un objeto JSON por línea. Cada fila tiene `_step`, `_timestamp` (segundos o milisegundos) y nombres de métricas con números; las demás columnas se ignoran. Una fila pertenece a la ejecución nombrada en su campo `run` o `name`, o si no a la ejecución con el nombre del archivo (sin `.json`). Las ejecuciones que solo aparecen en los archivos de historial también se crean.
+
+Si un archivo no se puede leer, recibes un mensaje que nombra el problema (no es texto UTF-8, falta la columna `Name`, no es JSON, no hay métricas numéricas, demasiadas filas) y no se importa nada.
+
+## Relacionado
+
+- [Informes](/docs/guides/runs/reports/)
+- [Registra experimentos desde tu código](/docs/api/track-experiments/)

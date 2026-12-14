@@ -1,0 +1,55 @@
+---
+sourceHash: "0d2a156bc3e7"
+title: "Detectar problemas en los datos"
+description: "Reconoce valores faltantes, valores atípicos, desbalance, duplicados y fuga de datos, y dónde los marca mymlflow."
+kind: concept
+minutes: 8
+app:
+  section: data
+  demo: true
+theory: ["data/missing-values", "data/outliers", "data/imbalanced-data", "data/data-leakage"]
+docs: ["guides/data/explore", "concepts/data"]
+---
+
+En este paso aprenderás a reconocer los problemas que más daño hacen (valores faltantes, atípicos, desbalance, columnas duplicadas o tipo ID, fuga) y a encontrar cada uno en el **Perfil de datos**. Importa porque un modelo aprende en silencio todo lo que contienen los datos, incluidos sus errores.
+
+## La idea
+
+**Los valores faltantes** son celdas vacías. Muchos algoritmos no saben manejarlos, y la razón por la que falta un valor puede aportar información. Decides si los rellenas (imputación), si eliminas la columna o si conservas una señal de que el valor faltaba.
+
+**Los valores atípicos** están muy alejados del resto. Algunos son errores, como una edad de 250; otros son reales, como un cliente enorme. En ambos casos pueden distorsionar las medias y la escala de una columna, así que decides por columna si los conservas, los recortas o los investigas.
+
+**El desbalance de clases** significa que un resultado es mucho más raro que otro. Un modelo puede lograr una exactitud alta prediciendo siempre la clase común y perdiendo todos los casos que te importan.
+
+**Los duplicados y las columnas constantes o tipo ID** no aportan información. Las filas duplicadas pueden meter el mismo caso en el entrenamiento y en la prueba. Una columna con un valor distinto en cada fila, como un número de pedido, invita al modelo a memorizar filas en vez de aprender un patrón.
+
+**La fuga de datos** es lo más peligroso: una columna contiene información que no tendrás al hacer una predicción real, por ejemplo un campo que se rellena después del resultado. El modelo parece excelente en las pruebas y falla en el uso.
+
+## Paso a paso
+
+<Steps>
+
+1. Selecciona **Datos**, luego **Explorar** en la fuente de datos de empleados, y abre **Faltantes**. Lee la **Tasa de faltantes por columna**.
+2. Abre **Columnas**. En una columna numérica lee **Atípicos (IQR)**. Busca columnas etiquetadas **Tipo ID** (un valor distinto en cada fila) o **Constante** (un único valor).
+3. Abre **Calidad**. Lee **Todos los avisos**, agrupados por gravedad.
+4. En la misma pestaña lee las tres tarjetas que necesitan un objetivo: **Fuga de la variable objetivo** (una asociación con el objetivo de 0,80 o más se marca como posible fuga), **Columnas duplicadas** y **Balance de clases** (una proporción de 3 o más entre la clase mayoritaria y la minoritaria es un aviso).
+5. Elige el aviso que más te preocupe y anota qué harías. La corrección se hace en **Pipeline Studio**, en la parte **Columnas**: pulsa **Elegir...** en una columna, o usa su fila **Sugerencia:** y pulsa **Aplicar**. Las operaciones de relleno y de valores extremos resuelven huecos y atípicos; **Quitar columna** elimina IDs y duplicados.
+
+</Steps>
+
+<Note>
+mymlflow informa y sugiere; nunca cambia tus datos por su cuenta. Las sugerencias son reglas calculadas a partir del perfil, y aceptas o deshaces cada una.
+</Note>
+
+## Errores comunes
+
+- Confiar en el puntaje de calidad sin abrir los avisos que hay detrás.
+- Rellenar los valores faltantes con la media sin preguntarte por qué faltan.
+- Eliminar atípicos que son reales e importantes, como tus mejores clientes.
+- Juzgar un modelo por la exactitud cuando las clases están muy desequilibradas. **Balance de clases** te avisa; mira la precisión y la exhaustividad (recall).
+- Conservar una columna que solo se conoce después del resultado porque "mejora" la puntuación. **Fuga de la variable objetivo** lista las asociaciones más fuertes con el objetivo.
+- Tratar una marca como prueba. Una asociación fuerte puede ser legítima; pregúntate si ese valor existe en el momento de la predicción.
+
+## Como científico de datos
+
+Una puntuación sospechosamente buena es motivo para buscar fugas primero, no para celebrar. Decide por columna y anota el motivo, de modo que el pipeline que construyas en mymlflow documente tus decisiones. Para profundizar, lee [Valores faltantes](/data/missing-values/), [Valores atípicos](/data/outliers/), [Datos desbalanceados](/data/imbalanced-data/) y [Fuga de datos](/data/data-leakage/).

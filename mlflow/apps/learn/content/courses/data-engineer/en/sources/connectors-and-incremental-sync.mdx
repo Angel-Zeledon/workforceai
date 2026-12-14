@@ -1,0 +1,45 @@
+---
+title: "Pick a connector and refresh only the new rows"
+description: "Find the right source among files, databases, cloud stores, NoSQL, warehouses and APIs, then sync a growing table incrementally with a cursor column."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/connectors/index", "guides/data/connectors/using-connections"]
+checkpoint: "You should see a connection with a successful test, a schema preview of one table and a sync set to incremental with a cursor column and a key, plus a reset option that forgets the saved position."
+---
+
+In this step you will connect a source, read its schema and copy a large table without copying it all again each day. It matters because most sources are read-only, growing tables, and a full copy of them on every refresh is slow and expensive.
+
+## The idea
+
+Every connector is **read-only**: the platform reads a file, database, bucket, NoSQL store, warehouse or API and copies it into the workspace as a versioned data source. The connector list tells you what each source can do: browse its tables or files, show a schema before import, run a read-only `SELECT`, and sync incrementally. Incremental sync applies to SQL sources such as PostgreSQL, MySQL, SQL Server, Oracle, Redshift, Snowflake, BigQuery and Databricks. It remembers the last value of a **cursor column** that only grows (an `updated_at` or an auto-increment id) and asks the database only for newer rows. Rows with a known **key** replace the stored ones; the rest are added.
+
+## Step by step
+
+<Steps>
+
+1. Open **Datasets** and start a new connection. Choose the kind from the connector list, then fill in its settings and secrets. Secrets are stored encrypted and never shown again.
+2. Select **Test** to check the connection, then browse the tables or collections it can see.
+3. Open one table to see its schema before you import it. For NoSQL stores the schema is inferred from a sample, so fields missing from the sample are not shown.
+4. Import the table. Then open the sync settings and choose **Incremental**.
+5. Set the **cursor column** (it must only grow) and the **keys** that identify a row, for example `id`.
+6. Refresh. The first refresh after a change reads everything. Later refreshes read only the rows above the saved cursor.
+7. Run a **full** refresh every so often, and use **Reset** when you need to forget the saved position.
+
+</Steps>
+
+## Common mistakes
+
+- Choosing a cursor column that can go down or be edited without changing. Rows changed that way are never seen.
+- Expecting deletes. A sync sees rows that exist; a deleted row stays in the copy until a full refresh.
+- Using a sync mode `append` for a table whose old rows change. Append only adds rows at the end.
+- Forgetting the connector needs its client library on the server. A missing one fails the test with `driver_unavailable`.
+
+## If you come from…
+
+- **Fivetran.** Managed connectors do the schema and sync work for you. Here you choose the cursor and the key yourself, which keeps the rule visible and under your control.
+- **Airflow.** Airflow has hooks and operators you write to move data. Here the connector and the sync are settings, not code.
+- **Spark.** Spark can read a table with a filter on a column, which is the same idea as a cursor. Here the platform keeps the position for you between refreshes.

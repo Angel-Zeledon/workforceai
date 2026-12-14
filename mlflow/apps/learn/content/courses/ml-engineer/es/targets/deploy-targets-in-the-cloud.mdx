@@ -1,0 +1,44 @@
+---
+sourceHash: "f12421f70be5"
+title: "Conecta una plataforma en la nube y despliega, sincroniza y vuelve atrás desde mymlflow"
+description: "Conecta Kubernetes, SageMaker, Azure ML, Vertex AI o Cloud Run como destino de despliegue, mantén sus credenciales selladas, despliega una imagen y lee su estado de vuelta."
+kind: app
+minutes: 10
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/deployments/deploy-targets", "self-hosting/deploy-targets"]
+checkpoint: "Deberías ver un destino conectado que pasa su prueba, un despliegue en ese destino con el estado leído desde la plataforma, y los controles de tráfico o de revisión de ese despliegue."
+---
+
+En este paso dejarás que mymlflow dirija una plataforma que ya tienes. Importa porque el modelo entonces se ejecuta en tu cuenta, con tus permisos, y el mismo endpoint y la misma monitorización funcionan sobre él.
+
+## La idea
+
+Un **destino de despliegue** es una conexión a una plataforma: un clúster de Kubernetes, AWS SageMaker, Azure Machine Learning, Google Vertex AI o Google Cloud Run. mymlflow aplica un contenedor en él, lee su estado de vuelta, mueve el tráfico entre revisiones y vuelve atrás. No construye la imagen; la construyes con el kit de despliegue y entregas la imagen al destino. Las credenciales van selladas: se guardan cifradas, no se vuelven a mostrar y la API nunca las devuelve. El botón **Probar** llama a la plataforma y muestra la identidad que resuelven esas credenciales. Los administradores del espacio de trabajo conectan los destinos en **Ajustes**, en **Destinos de despliegue**.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Destinos de despliegue**, y pulsa **Conectar destino**. Elige el tipo y rellena sus ajustes: en Kubernetes, el servidor de API (https), el espacio de nombres y el modo; en una plataforma en la nube, su región y los ajustes de cuenta.
+2. Introduce las credenciales de esa plataforma. En Kubernetes, usa un token de cuenta de servicio limitado a un espacio de nombres, no un archivo kubeconfig.
+3. Pulsa **Probar**. Lee la identidad que resuelve y corrige los ajustes si la prueba falla.
+4. Descarga el kit del destino, construye la imagen y súbela a un registro que la plataforma pueda leer.
+5. En el destino, pulsa **Desplegar** y entrega la imagen. El estado se lee de vuelta en cada intervalo de sincronización; un despliegue que deja de responder se marca.
+6. Usa los controles de tráfico para cambiar entre revisiones, y **Volver atrás** para regresar a la última buena.
+
+</Steps>
+
+## Errores comunes
+
+- Pegar un archivo kubeconfig donde se pide un token. Las conexiones de Kubernetes piden un token y una dirección https.
+- Usar una cuenta con más permisos de los que necesita el despliegue. Da a cada destino una credencial que solo pueda desplegar en su espacio de nombres o proyecto.
+- Olvidar los límites propios de la plataforma. Las cuotas de la nube y la disponibilidad de GPUs pueden detener un despliegue aunque mymlflow esté bien configurado.
+
+## Si vienes de…
+
+- **Endpoints de SageMaker.** Aquí conectas la cuenta de SageMaker una vez y despliegas en ella desde el mismo sitio que tus destinos de Kubernetes o Cloud Run.
+- **Despliegues de Kubernetes a mano.** Los manifiestos que escribirías los genera el kit. La plataforma lee su estado de vuelta en lugar de que ejecutes `kubectl` en cada cambio.
+- **Despliegues en Cloud Run.** Las revisiones y el reparto de tráfico son las mismas ideas. Aquí se controlan desde la página del endpoint, junto a su monitorización.

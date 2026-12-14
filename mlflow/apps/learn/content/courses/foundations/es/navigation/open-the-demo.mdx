@@ -1,0 +1,54 @@
+---
+sourceHash: "022f9e769950"
+title: "Abrir la demo gratuita"
+description: "Inicia una cuenta demo temporal y llega a un pipeline de churn ya preparado."
+kind: app
+minutes: 5
+app:
+  section: overview
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["getting-started/quickstart", "getting-started/what-is-mlflow"]
+checkpoint: "Deberías ver un aviso que indica que la cuenta demo caduca en un número de horas, y Pipeline Studio con la parte **Columnas** abierta: una tabla con una fila por cada columna del conjunto de datos de churn y una lista **Pasos en orden** con los pasos de preprocesamiento."
+---
+
+En este paso inicias la demo gratuita de mymlflow y ves qué te ofrece. Importa porque todo el curso ocurre ahí: tienes una cuenta temporal con un ejemplo de churn ya preparado, así que puedes probar cada parte del producto sin instalar nada y sin tocar datos reales.
+
+## La idea
+
+Una cuenta demo es una cuenta real de mymlflow que dura 24 horas. Trae su propio **Espacio de trabajo demo** (el hogar de los datos y modelos de tu equipo) y un proyecto creado a partir del caso de uso de churn: un conjunto de datos de ejemplo, un pipeline y tres algoritmos candidatos. Empiezas en mitad del trabajo, en el pipeline, y no ante una página vacía, para que veas adónde lleva todo el camino antes de recorrerlo.
+
+Ese camino es el de cualquier proyecto de ciencia de datos: entender la pregunta, mirar los datos, prepararlos, entrenar varios modelos, elegir uno, ponerlo a trabajar y vigilarlo. El resto del curso sigue ese orden, siempre dentro de la app.
+
+<Screenshot src="/courses/foundations/open-the-demo-es.webp" alt="Inicio del espacio de trabajo" />
+
+## Paso a paso
+
+<Steps>
+
+1. Ve a **https://app.mymlflow.com/login?demo=1**, o selecciona **Probar la demo gratuita** en la parte superior de esta página.
+2. Selecciona **Probar la demo**. Al hacerlo aceptas las Condiciones de uso y la Política de privacidad enlazadas debajo del botón. No hay contraseña que elegir.
+3. Espera a que termine **Iniciando la demo…**. mymlflow crea una cuenta temporal con su propio **Espacio de trabajo demo** y te inicia sesión.
+4. Llegas a un pipeline en **Pipeline Studio**. La barra de flujo bajo la barra superior (**Datos**, **Pipeline**, **Entrenar**, **Resultados**, **Desplegar**, **Monitorear**) muestra en qué punto del trabajo estás. El editor tiene tres partes, **Columnas**, **Modelos** y **Revisar y ejecutar**. En **Columnas**, cada fila de la tabla es una columna del conjunto de datos, con las transformaciones elegidas como etiquetas; **Pasos en orden** enumera cada paso en el orden en que se ejecuta.
+5. Busca el aviso en la parte superior de la pantalla. Dice "Cuenta demo: caduca en N h." y cuenta hacia atrás. Pasado ese tiempo, la demo deja de funcionar.
+6. Selecciona **Resumen** en la barra lateral. Es la primera página del proyecto que creó la demo para ti y tu punto de partida durante el resto del curso.
+
+</Steps>
+
+<Note title="Qué limita la demo">
+Una demo dura 24 horas y permite 10 entrenamientos, uno a la vez, hasta 5 conjuntos de datos y subidas de hasta 5 MB. Las funciones que requieren una cuenta completa, como las claves de API, invitar miembros, las conexiones, los trabajos programados y los notebooks, no están disponibles en la demo. Cada red puede iniciar una sola demo. Los pasos de este curso que necesitan una cuenta completa lo indican.
+</Note>
+
+## Errores comunes
+
+- Iniciar una segunda demo desde la misma red. mymlflow responde "Ya usaste tu demo gratuita desde esta red." Abre app.mymlflow.com de nuevo en el mismo navegador para seguir con la primera.
+- Esperar demasiado. Cuando se acaba el tiempo, el aviso dice "Cuenta demo: esta demo ha caducado." y una página titulada "Tu demo ha terminado" te ofrece crear una cuenta o contactar con ventas.
+- Subir un archivo grande. La demo rechaza las subidas de más de 5 MB; volverás a encontrarte con este límite en el módulo de datos.
+
+<Tip>
+Si cierras la pestaña, abre app.mymlflow.com otra vez en el mismo navegador mientras no hayan pasado las 24 horas. No inicies una demo nueva.
+</Tip>
+
+## Como científico de datos
+
+Aprende en un entorno de pruebas con un ejemplo realista: elimina la barrera habitual del principio, encontrar datos y montar herramientas, y te deja centrarte en lo que importa. Usa también la cuenta atrás como hábito: decide qué quieres aprender en cada sesión, porque todo proyecto real tiene plazo y un presupuesto de ejecuciones. La pregunta de churn (¿quién es probable que se vaya?) la hace casi cualquier negocio, así que lo que practicas aquí se traslada directamente.

@@ -1,0 +1,154 @@
+---
+sourceHash: "3e36e329f9da"
+title: "Usar conexiones"
+description: "Prueba una conexión y lee su código de error, explora esquemas, define opciones de importación, sincroniza de forma incremental y usa una conexión desde SQL, Ask your data, notebooks y pipelines."
+status: complete
+updated: "2026-12-13"
+---
+
+Esta página cubre lo que es común a todas las fuentes de [Todas las fuentes](/docs/guides/data/connectors/): cómo probar una conexión, qué significa cada error, cómo explorar e importar, y cómo se usan los datos después.
+
+## Probar la conexión y códigos de error
+
+Selecciona **Probar conexión** (o **Probar** en **Configuración, Conexiones y secretos**). Verás **La conexión funciona** o **La conexión falló** con un mensaje. El mensaje lo escribe mymlflow, nunca se copia del driver del proveedor, porque los mensajes de los drivers pueden contener hosts, usuarios e ids de petición. Cada fallo tiene un **código** estable, que también devuelven la API y el SDK.
+
+| Código | Mensaje | Qué hacer |
+|---|---|---|
+| `auth_failed` | La autenticación falló. Revisa el nombre de usuario y la contraseña o la clave. | Vuelve a escribir las credenciales; reemplaza el secreto si cambió. |
+| `host_unreachable` | No se pudo llegar al servidor de la base de datos. Revisa el host y el puerto, y que este servidor tenga permiso para conectarse. | Revisa el host, el puerto y el firewall de la fuente. |
+| `timeout` | La conexión superó el tiempo de espera. Revisa el host y el puerto, y cualquier firewall entre este servidor y la base de datos. | Igual que arriba; comprueba también que el servicio esté en marcha. |
+| `database_not_found` | No se encontró la base de datos. Revisa su nombre. | Corrige el nombre de la base de datos. |
+| `permission_denied` | Se inició sesión, pero este usuario no tiene permiso para usar la base de datos. | Da al usuario permisos de lectura sobre lo que quieres importar. |
+| `invalid_config` | Un mensaje concreto que nombra el campo a corregir, por ejemplo *Escribe el host de MongoDB.* | Corrige el campo indicado. |
+| `ssl_failed` | Falló la conexión segura (SSL/TLS). Comprueba que la base de datos acepta conexiones cifradas, o cambia el ajuste de SSL. | Cambia el **Modo SSL** o **TLS**, o activa el cifrado en la fuente. |
+| `host_blocked` | Esta dirección no está permitida. Este servicio solo se conecta a direcciones públicas. | Usa una dirección pública. En una instalación propia, el operador puede permitir las privadas. |
+| `driver_unavailable` | Este tipo de base de datos no está instalado en este servidor. | Usa otro tipo o pide al operador que instale el extra (consulta [Todas las fuentes](/docs/guides/data/connectors/)). |
+| `collection_not_found` | No se encontró la tabla, colección, índice u hoja. Revisa su nombre y que este usuario pueda verla. | Revisa el nombre y actualiza la lista. |
+| `invalid_filter` | El filtro no es JSON válido, o usa un operador que no está permitido (se rechazan los scripts del servidor y las escrituras). | Corrige el JSON o quita el operador bloqueado. |
+| `iam_auth_failed` | Falló el inicio de sesión en la nube (IAM, Microsoft Entra o una cuenta de servicio). Revisa el rol o la identidad, la región y que el token no haya caducado. | Revisa la identidad, la región y la clave. |
+| `api_not_enabled` | La API del servicio no está activada para este proyecto o cuenta. Actívala en la consola de la nube y vuelve a intentarlo. | Activa la API y prueba de nuevo. |
+| `quota_exceeded` | El servicio rechazó la petición porque se alcanzó una cuota o un límite de peticiones. Espera un momento y vuelve a intentarlo. | Espera, o lee menos datos. |
+| `sheet_not_shared` | La hoja de cálculo no está compartida con esta cuenta de servicio. Compártela (con lector basta) con el correo que está dentro del archivo de la clave. | Comparte la hoja con el `client_email` de la clave. |
+| `odbc_driver_missing` | El driver ODBC indicado en la conexión no está instalado en este servidor. Instálalo, o elige uno de los drivers instalados. | Instala el driver o usa uno instalado. |
+| `token_expired` | El token de acceso ha caducado. Crea un token nuevo y actualiza el secreto. | Crea un token nuevo y reemplaza el secreto. |
+| `file_format_unreadable` | No se pudo leer el archivo en el formato elegido. Revisa el formato, el delimitador, la codificación y la fila de encabezado. | Cambia esos ajustes en el paso de inspección. |
+| `row_limit_reached` | La importación se detuvo en el límite de filas de esta cuenta. Añade un filtro o un rango más pequeño, o importa por partes. | Filtra, limita o importa de forma incremental. |
+
+Otros códigos que puedes encontrar son propios del almacenamiento y las apps: `bucket_not_found`, `object_not_found`, `credentials_missing`, `ambient_credentials_disabled`, `warehouse_unavailable` y los de Shopify. Sus mensajes dicen qué corregir.
+
+Una prueba fallida no elimina la conexión. Una prueba correcta registra la hora; la lista muestra `ok` o `error`.
+
+## Explorar el esquema
+
+Cuando una conexión funciona, abre su lista de tablas. **Explorar** lista las tablas, colecciones, índices, hojas o patrones de claves que puede ver. Selecciona una para ver sus columnas: nombre, tipo y si puede estar vacía.
+
+- En las fuentes SQL, las columnas vienen del catálogo de la base de datos (no se lee ningún dato).
+- En las fuentes NoSQL, las columnas se **infieren de una muestra** de documentos, así que pueden faltar campos poco frecuentes.
+- En las fuentes que no pueden describir una tabla, ves una vista previa pequeña.
+
+## Opciones de importación
+
+Al importar, una tabla o una colección puede tener opciones propias. Se guardan con la fuente de datos, así que cada actualización las usa.
+
+| Opción | Fuentes | Efecto |
+|---|---|---|
+| Tabla o **consulta SQL** | Fuentes SQL | Una tabla, o un `SELECT` de solo lectura. |
+| **Filtro** | MongoDB, Elasticsearch, OpenSearch, Firestore | Lee solo los documentos que coinciden. |
+| **Proyección** | MongoDB, Elasticsearch, OpenSearch, DynamoDB | Lee solo los campos indicados. |
+| **Límite** | La mayoría de las fuentes | Una importación más pequeña a propósito. |
+| **Tamaño de muestra** | NoSQL | Documentos usados para inferir el esquema (200 por defecto). |
+| Opciones de formato | Archivos y buckets | Delimitador, codificación, hoja, fila de encabezado. Consulta [Archivos](/docs/guides/data/connectors/files/). |
+| **Clave incremental** | Fuentes marcadas como Incremental | Consulta más abajo. |
+
+## Sincronización incremental
+
+La primera importación copia todo. En tablas grandes puedes hacer que las actualizaciones posteriores traigan solo las filas nuevas.
+
+1. En la fuente de datos, define una **Clave incremental**: una columna que solo crece, como un id o una marca de tiempo `updated_at`.
+2. Opcionalmente define una **Clave única** (por ejemplo, la clave primaria).
+3. **Actualiza**. mymlflow busca el mayor valor de la clave en la versión anterior, lee solo las filas con una clave mayor y las añade a las filas anteriores como una versión nueva.
+
+Reglas y límites:
+
+- La **primera importación siempre es una lectura completa**, igual que una actualización cuando no hay versión anterior o la columna clave no está en ella. También puedes forzar una lectura completa.
+- Con una **Clave única**, una fila que cambió reemplaza su copia anterior (una actualización). Sin ella, las filas solo se añaden, así que una fila actualizada aparece dos veces.
+- **Las filas eliminadas se quedan.** La clave solo sube, así que una fila eliminada en el origen permanece en tu copia. Haz una lectura completa para quitarla.
+- Solo se ven las filas cuya clave es **mayor** que la mayor ya vista. Un cambio que no sube la clave no se detecta.
+- Una columna nueva en el origen se añade, vacía en las filas anteriores.
+- La clave debe ser un número, una fecha o una marca de tiempo, o un texto que se ordene bien. Un booleano no puede ser clave.
+- Cassandra necesita una clave indexada (o **Permitir filtrado**). Redis y Bigtable no tienen clave incremental. Los archivos, las APIs y los buckets no la admiten.
+
+## Límites de la evaluación
+
+<Note title="Solo cuentas de evaluación">
+Estos son límites de la **evaluación alojada**, no del producto. Una **instalación con licencia no tiene límite** de conexiones ni de filas por importación, aparte de los límites de seguridad del propio servidor.
+</Note>
+
+En una cuenta de evaluación:
+
+- Un espacio de trabajo puede tener **15 conexiones**. La página de Uso muestra cuántas usas. Crear una más falla con un mensaje que te pide eliminar una que ya no uses.
+- Cada importación está limitada a **250 000 filas**. Una importación que sería mayor se detiene con `row_limit_reached` y no se guarda nada. Añade un filtro, baja el límite o usa una clave incremental para traer los datos por partes.
+
+La evaluación es para probar con datos de muestra o no sensibles: lo que importas se guarda en nuestro servidor.
+
+Toda cuenta tiene además los límites de seguridad del propio servidor: las consultas se ejecutan como máximo 120 segundos y devuelven como máximo 1 000 000 de filas por defecto, y el operador de una instalación propia puede cambiar ambos.
+
+## Usar una conexión desde SQL
+
+Las conexiones que admiten **SQL** aceptan un único `SELECT` de solo lectura. Úsalo para filtrar, unir o elegir columnas antes de que los datos lleguen a mymlflow:
+
+```sql
+SELECT order_id, customer_id, total, created_at
+FROM sales.orders
+WHERE created_at >= '2026-01-01'
+```
+
+- **Vista previa de filas** muestra hasta 50 filas sin guardar nada.
+- **Añadir fuente de datos** ejecuta la consulta y guarda el resultado como la versión 1 de una fuente de datos. **Actualizar ahora** la ejecuta de nuevo y guarda una versión nueva.
+- Se rechazan las sentencias que modifican datos o la base de datos, varias sentencias y los comentarios. Las consultas están limitadas a 20 000 caracteres.
+- Las fuentes sin SQL (archivos, NoSQL, APIs) usan filtros y proyecciones.
+
+## Ask your data
+
+**Ask your data** funciona sobre una fuente de datos, que es una copia. Importa primero la tabla. Después de la primera copia, abre la fuente de datos y haz tu pregunta en lenguaje natural; la respuesta sale de la copia, no de una consulta en vivo a la fuente. Tras una actualización, vuelve a preguntar para obtener las cifras nuevas. Consulta [Definiciones de métricas](/docs/guides/data/metric-definitions/) para ver cómo se aplican las definiciones acordadas.
+
+## Notebooks y el SDK
+
+En un notebook o un script, `client.connectors` hace lo mismo que la app. La credencial se guarda como secreto y nunca vuelve en una respuesta.
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+ws = client.workspaces.list()[0].id
+
+secret = client.connectors.create_secret(ws, name="orders-db-pw", value="...")
+conn = client.connectors.create(
+    ws, name="orders-db", kind="postgres",
+    config={"host": "db.example.com", "database": "shop", "user": "reader"},
+    secret_id=secret["id"],
+)
+
+client.connectors.test(ws, conn["id"])              # {"ok": True, ...} o {"ok": False, "error_code": ...}
+client.connectors.tables(ws, conn["id"])            # ["public.customers", "public.orders"]
+df = client.connectors.read(ws, conn["id"], table="public.orders", limit=1000)
+
+ds = client.connectors.import_table(
+    ws, conn["id"], table="public.orders",
+    options={"incremental_key": "updated_at", "incremental_unique_key": "order_id"},
+)
+client.connectors.refresh(ds.id)                    # más tarde: solo las filas nuevas
+```
+
+`client.connectors.catalog()` lista todas las fuentes con sus campos, y `client.connectors.kinds("nosql")` lista los tipos de un grupo.
+
+## Pipelines
+
+Un pipeline toma una **fuente de datos** como su dataset. Importa primero la tabla (el pipeline lee la copia y registra qué versión usó) y luego elige la fuente de datos en el paso **Dataset** del pipeline. Para reentrenar con filas nuevas, actualiza la fuente de datos (a mano o con una programación) y vuelve a ejecutar el pipeline. Consulta [Crear un pipeline en Pipeline Studio](/docs/guides/pipelines/pipeline-studio/) y [Pipelines en DAG y orquestación](/docs/guides/pipelines/orchestration/).
+
+## Seguridad
+
+- Las contraseñas y claves se guardan cifradas como secretos y no se vuelven a mostrar.
+- mymlflow se conecta desde el servidor y, por defecto, solo a direcciones públicas.
+- La lectura es de solo lectura en todas partes; se rechazan los filtros que ejecutan código o escriben.
+- Solo los miembros que pueden escribir en el espacio de trabajo pueden probar, explorar, previsualizar o importar.

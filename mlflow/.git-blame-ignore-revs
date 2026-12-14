@@ -1,0 +1,18 @@
+# Revisions to skip when running `git blame`.
+#
+# Only whole-tree mechanical reformats belong here — commits that moved
+# lines around without changing what the code does. Never add a commit
+# that contains a logic change, however small: blame would silently
+# attribute that change to whoever touched the line before.
+#
+# Enable it once per clone:
+#
+#     git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# (GitHub honours this file automatically in its blame view.)
+
+# style: `ruff format` the repo (FORMAT-ONLY — safe to skip in blame)
+# 2026-08-09 — 78 files, whitespace and quote style only. Verified
+# AST-identical before and after. This is the commit that first made
+# `ruff check . && ruff format --check .` pass repo-wide.
+30360fcca104e57e5ad8e73a384d9c3d76d9368c

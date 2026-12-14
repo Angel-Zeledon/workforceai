@@ -1,0 +1,79 @@
+---
+sourceHash: "eb51d6cd035b"
+title: "Conectar una hoja de Google"
+description: "Lee una hoja de Google Sheets como fuente de datos viva: compartida por enlace, con una clave de API o con una cuenta de servicio de solo lectura, y actualízala de forma programada."
+status: complete
+updated: "2026-12-14"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Una conexión de **Google Sheets** lee una hoja de cálculo como una tabla cada vez que la actualizas. Es una fuente viva: a diferencia de un archivo subido, se puede actualizar de forma programada y vigilar con un [límite de frescura](/docs/guides/data/connections/). mlflow solo lee; nunca escribe en tu hoja.
+
+Abre **Datos > Añadir datos > Conectar una base de datos**, elige **Google Sheets** (o usa **Ajustes > Conexiones > Nueva conexión**) y rellena:
+
+| Campo | Qué escribir |
+|---|---|
+| **Hoja de cálculo (enlace o id)** | La dirección de la hoja (`https://docs.google.com/spreadsheets/d/...`) o solo su id. Solo se aceptan direcciones de Google. |
+| **Pestaña de la hoja (opcional)** | La pestaña que se lee. Vacía lee la primera pestaña. |
+| **Rango (opcional)** | Parte de la pestaña en estilo A1, por ejemplo `A1:F200`. Vacío lee toda la pestaña. |
+| **Cómo lee mlflow la hoja** | Uno de los tres modos de abajo. |
+
+La primera fila de la pestaña (o del rango) debe tener los nombres de las columnas. Una columna sin nombre se llama `column_1`, `column_2` y así sucesivamente, y los nombres repetidos reciben un sufijo. Una hoja puede tener hasta 500.000 filas; para hojas más grandes elige un rango menor.
+
+## Tres formas de dar acceso
+
+<Tabs>
+<Tab label="Cualquiera con el enlace">
+
+Sin ninguna clave. Es el modo por defecto.
+
+1. En Google Sheets pulsa **Compartir**.
+2. En **Acceso general** elige **Cualquier persona con el enlace** y pon el rol **Lector**.
+3. Pega el enlace en **Hoja de cálculo** y pulsa **Probar conexión**.
+
+En este modo no aparece el campo de clave. Solo se ofrece como tabla la pestaña que indiques, porque sin clave no se puede pedir a la hoja su lista de pestañas.
+
+</Tab>
+<Tab label="Clave de API de Google">
+
+Para una hoja que ya está compartida por enlace, leída con la API de Google Sheets.
+
+1. En Google Cloud Console activa la **API de Google Sheets** y crea una **clave de API**.
+2. Limita la clave a la API de Google Sheets.
+3. Elige **Clave de API de Google** y pega la clave. En este modo es obligatoria.
+
+La clave se guarda cifrada como secreto del espacio de trabajo y no se vuelve a mostrar. Con clave, cada pestaña de la hoja se ofrece como tabla.
+
+</Tab>
+<Tab label="Cuenta de servicio">
+
+Para una hoja privada.
+
+1. En Google Cloud Console crea una **cuenta de servicio** y añade una **clave JSON**.
+2. Elige **Cuenta de servicio (hoja privada)** y pega la clave JSON completa. En este modo es obligatoria.
+3. El formulario lee el e-mail de la cuenta desde la clave y lo muestra: **comparte la hoja con ese e-mail como Lector**.
+4. En Google Sheets pulsa **Compartir**, añade ese e-mail con el rol **Lector** y pulsa **Probar conexión**.
+
+Cada pestaña que la cuenta puede ver se ofrece como tabla.
+
+</Tab>
+</Tabs>
+
+## Añadir los datos
+
+Tras una prueba correcta, elige la pestaña en la lista **Tabla** (cada pestaña es una tabla), revísala con **Vista previa de filas**, ponle nombre y pulsa **Añadir fuente de datos**. Desde entonces funciona como cualquier fuente: Explorar, métricas, paneles de control y entrenamiento la leen.
+
+## Mantenerla al día
+
+Abre la fuente de datos y usa **Mantener estos datos al día** para actualizarla cada hora, día o semana. Fija un **Límite de frescura** en horas y mlflow marca los datos como **Obsoletos**, y avisa al propietario, cuando la última actualización correcta es más antigua que ese límite. Una actualización fallida mantiene en uso la copia anterior y también avisa al propietario. Consulta [Conectar una base de datos](/docs/guides/data/connections/) y [Paneles de control en profundidad](/docs/modeling/dashboards-in-depth/).
+
+## Notas de seguridad
+
+- **Solo lectura.** A la clave de la cuenta de servicio solo se le pide el permiso `spreadsheets.readonly`, así que puede leer hojas y nada más. Comparte la hoja como **Lector**; la cuenta nunca necesita más.
+- **Solo se contacta con Google.** mlflow construye la dirección a partir del id de la hoja y nunca sigue una dirección tomada de lo que escribes. Habla con `docs.google.com`, `sheets.googleapis.com` y la dirección de tokens de Google, y sigue como máximo dos redirecciones, solo dentro de Google.
+- **Una hoja no compartida se dice como tal.** Si Google pide iniciar sesión, la prueba indica que la hoja no está compartida y cómo compartirla.
+- **Las claves son secretos.** La clave de API o la clave JSON se cifra en el espacio de trabajo y no se vuelve a mostrar. Borra la clave en Google Cloud Console para cortar el acceso al instante.
+- **Tamaño.** Cada lectura está limitada en bytes y en filas, así que una hoja enorme se rechaza con un mensaje en lugar de ralentizar el servidor.
+
+Volver a [Conectar una base de datos](/docs/guides/data/connections/).

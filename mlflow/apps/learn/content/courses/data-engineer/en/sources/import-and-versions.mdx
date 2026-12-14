@@ -1,0 +1,48 @@
+---
+title: "Import files and links, and read dataset versions"
+description: "Upload a file or add a link, then open Versions to compare two copies row by row."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/data/add-data", "guides/data/data-quality"]
+checkpoint: "You should see the new data source in the list with its rows and columns, and on its Versions tab a comparison of two versions that counts rows added, removed or changed by key."
+---
+
+In this step you will bring in a file or a link, and then read how its versions differ. It matters because a pipeline is only repeatable if you can say which copy of the data it used and what changed since.
+
+## The idea
+
+A dataset arrives as a file (CSV, Excel, Parquet, JSON or JSON Lines up to 64 MB), as a link (a shared spreadsheet or a file URL) or from a connection. Whatever the format, it is converted to a table, so every format behaves the same afterwards. Each time the data is copied, a **version** is saved that never changes: a fingerprint of the content, the rows and columns, and where it came from. Runs record the version they trained on.
+
+<Screenshot src="/courses/data-engineer/import-and-versions-en.webp" alt="Dataset versions table with rows, columns and fingerprint" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, select **Add data** and, on **Upload a file**, drag a file or select **Choose file**. For an Excel workbook pick the **Sheet**; to use two sheets, upload twice.
+2. Change the **Name** to something you will recognise, for example `customers-2026-q3`, and select **Upload**. Or use the **From a URL** tab for a shared spreadsheet or a file address, which can be refreshed later.
+3. Select **Explore** on the new data source to confirm column types and row counts before anything else uses it.
+4. Open the data source and its **Versions** tab. Each row shows a version, its rows, columns and where it came from. After a second copy exists (a refresh, or a new upload of a link), pick two under **Compare two versions**.
+5. Add key columns, for example `id`, to also see how many rows were added, removed or changed. Without key columns only columns and totals are compared.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Uploading a file larger than 64 MB. Keep big data in a database and connect it, or prepare it for large data.
+- Expecting an uploaded file to change. An upload always gives the same rows; to follow changing data, connect a database or add a link.
+- Comparing versions without a key. Totals can match while many rows changed.
+
+## If you come from…
+
+- **Spark / Databricks.** Delta-style tables let you read an earlier state of a table. Here the unit is the dataset version: a read-only snapshot with a fingerprint, compared with a key-based row diff, and the runs that used it point at it.
+- **dbt.** A dbt snapshot records how rows change over time inside the warehouse. A version here is a whole-copy snapshot kept by the platform, so it suits reproducing a training run more than modelling history.
+- **Fivetran.** Loaders keep a destination table in step with a source. Here the copy is a dataset version in the workspace, and older versions keep their record even when their file is pruned.

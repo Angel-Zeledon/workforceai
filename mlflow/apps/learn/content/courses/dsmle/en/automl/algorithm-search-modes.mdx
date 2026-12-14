@@ -1,0 +1,46 @@
+---
+title: "Let AutoML search for you"
+description: "Choose a search mode and set model, time and early-stopping budgets on the Models step."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: false
+theory: ["tuning/search-strategies"]
+docs: ["guides/pipelines/pipeline-studio", "modeling/algorithms"]
+checkpoint: "You should see the Algorithm search card with a mode selected, your budgets, and a run that trains the models the mode chose."
+---
+
+In this step you will let mymlflow choose the algorithms instead of picking them one by one. It matters because the best algorithm is rarely known in advance, and a search with a budget is cheaper than guessing.
+
+## The idea
+
+An **AutoML mode** is a policy for how deep the search goes. **Quick** trains a short list of fast, usually strong algorithms with 3 folds. **Autopilot** tries the usual algorithms on part of the rows, then retrains the best few on all rows with a small search. **Comprehensive** tries every algorithm the server has on all rows and tunes the best ones more. **Manual** trains exactly what you pick. Sampling in the first stage is a trade: much faster, with a small risk of ranking the models a little differently than the full data would. That is why the second stage uses all the rows. Budgets (most models, most minutes, stop early) limit what the search may spend.
+
+<Screenshot src="/courses/dsmle/algorithm-search-modes-en.webp" alt="Choose algorithms step with search modes" />
+
+## Step by step
+
+<Steps>
+
+1. Open Pipeline Studio, choose or create a pipeline and go to the **Models** step. Find the **Algorithm search** card.
+2. Choose **Quick**, **Autopilot**, **Comprehensive** or **Manual**. With a mode other than Manual, the algorithm list is not used: the mode chooses.
+3. Set **Most models**, **Most minutes** and **Stop early after** (models in a row without improvement). If your account allows less than you asked for, the card says the run will use the limit.
+4. For a yes/no model with a rare outcome, open **Rare class** and choose a method (next steps cover it).
+5. Review the pipeline and start the run. The review says the mode and that the algorithms are chosen for you.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using Comprehensive as a first look. Start with Quick, then spend time where it paid off.
+- Not setting any budget. A budget is a decision about cost made before the run, not after.
+- Reading the first-stage ranking as final. Only models retrained on all rows are compared fairly.
+
+## As a data scientist
+
+Pick the mode from the stakes: Quick to learn what is learnable, Autopilot as the default, Comprehensive when a point of accuracy is worth hours. The evaluation account limits models, minutes and daily runs, and shows what is left on the Usage page.

@@ -1,0 +1,46 @@
+---
+title: "Prompts, traces and evaluation for LLM apps"
+description: "Version prompts with aliases, send traces from your app and score a test set before you change anything."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["mlops/monitoring", "mlops/reproducibility"]
+docs: ["api/prompts", "api/llm-tracing", "api/llm-evaluation"]
+checkpoint: "You should see a prompt with versions and a production alias, a trace tree with tokens and cost, and an evaluation that compares two candidates on the same rows."
+---
+
+In this step you will apply the habits of model operations to an LLM application. It matters because a prompt is code that changes behaviour, and without a history and a test nobody knows whether the last change helped.
+
+## The idea
+
+A **prompt** in the registry has a name, immutable numbered **versions** (text with variables like `{{ customer_name }}`, or chat messages) and movable **aliases** such as `production`: roll out by pointing the alias at a new version, roll back by pointing it at the old one, with nothing redeployed. A **trace** records every step of one request (model calls, retrieval, tools, agents) as spans with timing, tokens and cost, received over the standard OpenTelemetry protocol, so the answer to "why did it say that?" is a tree you can read. **Evaluation** scores a test set against candidates (an endpoint with an optional prompt) using checks such as exact match, contains, pattern, valid JSON and schema, plus an optional AI judge that is an opinion, never a verdict. The three together close the loop: change a prompt, test it, release it by alias, watch the traces.
+
+<Screenshot src="/courses/dsmle/prompts-traces-evaluation-en.webp" alt="Prompt registry" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Prompts** and select **New prompt**. Choose **Text** or **Chat messages**, write the template with variables and create it. Use **Try it** to fill the variables.
+2. Change the wording and **Save version** with a **What changed (optional)** note. Use **Compare versions** to see the lines and variables that changed. Under **Aliases**, use **Point alias here** to move `production`.
+3. Open **Where it is used** to see which evaluation runs, apps and endpoints load each version.
+4. Open **Traces**, select **Send traces** and follow the steps: a `track` API key and an OTLP/HTTP exporter. Open a trace and read the spans, tokens and cost.
+5. In **Models**, **LLMs**, create a test set, pick two candidates (two models, or two prompt versions) and choose the checks. Compare pass rates, then move the alias if the new version wins.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Editing a prompt in code instead of saving a version.
+- Evaluating on a test set that contains the examples you tuned the prompt on.
+- Trusting the AI judge as a verdict. Read rows yourself.
+
+## As a data scientist
+
+Put the prompt version in the trace (a `mymlflow.prompt` attribute) so that a bad answer points at the wording that produced it. The feature is on by default and available on the evaluation account with caps; sensitive text can be masked in traces.

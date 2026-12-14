@@ -1,0 +1,9 @@
+# Design: trackcompat
+
+- **Conformance.** A black-box script (`handoff/testrig/conformance/conformance.py`) bootstraps a server over HTTP, mints a `track` API key and runs the official client (2.x or 3.x) against it. The client is pip-installed only in the throwaway image built by `conformance/Dockerfile`; it is in no pyproject, lock file or product image. `run.sh` starts the server under test from the working tree in a second container on a private network.
+- **Multipart.** `create` returns server-signed part URLs (HMAC over upload id and part number, key `jwt_secret`); parts are staged in `<artifact_dir>/.mpu/<id>` (swept after 24 h); `complete` streams the joined parts through `stream_upload`, so the per-file cap and workspace quota are the single-PUT ones.
+- **Alerts.** `tracking/alerts.evaluate` runs after `log_batch` commits, never raises, evaluates only the rules whose metric key was logged, opens an event after N consecutive breaching points, and resolves it on the first clean later point. Delivery reuses `monitoring.delivery` (daemon thread).
+- **Dashboards.** Panels are validated pydantic models stored as JSON on `TrackingDashboard`; data is computed on read through the report readers, so visibility rules are the same as reports.
+- **Tables/media.** One preview/raw/table route family; tables are parsed into columns/rows and queried server-side with a byte cap.
+- **MLflow models.** `dltrain/mlmodel.py` reads the `MLmodel` YAML (safe_load, 256 KB cap), picks a loadable flavor and writes a package manifest the agents already understand (`options.model_file`, `options.serialization`). The server never loads model bytes.
+- **Seams.** Traces and prompts compat map onto genaiops tables (`genai/ingest`, `genai/prompts`); not done (see report). Importer-side download of model files from other servers is not done.

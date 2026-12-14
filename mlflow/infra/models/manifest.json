@@ -1,0 +1,15 @@
+{
+  "id": "dinov2-small",
+  "name": "DINOv2 ViT-S/14 (image embeddings)",
+  "file": "dinov2-small.onnx",
+  "sha256": "83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122e5a8114b79a8d4179ea",
+  "bytes": 88459888,
+  "dim": 384,
+  "licence": "Apache-2.0",
+  "licence_note": "Code and weights Apache-2.0 (facebook/dinov2-small model card). Training data LVD-142M (see ADR 2026-11-29).",
+  "upstream": "https://huggingface.co/facebook/dinov2-small",
+  "onnx_source": "https://huggingface.co/Xenova/dinov2-small/resolve/c2bb04a51fab207c420665f1946016107bffc701/onnx/model.onnx",
+  "onnx_source_commit": "c2bb04a51fab207c420665f1946016107bffc701",
+  "preprocessing": "resize short side 256 bicubic, centre crop 224, scale 1/255, ImageNet mean/std",
+  "output": "last_hidden_state[:, 0, :] (CLS token), L2 normalised"
+}

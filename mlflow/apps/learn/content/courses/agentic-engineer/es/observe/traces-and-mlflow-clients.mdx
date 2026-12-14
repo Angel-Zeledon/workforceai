@@ -1,0 +1,46 @@
+---
+sourceHash: "d4cbcb85b57f"
+title: "Envía trazas desde tu aplicación y mantén funcionando los clientes del protocolo MLflow"
+description: "Apunta un exportador de OpenTelemetry a la plataforma, busca trazas por sesión y coste, da retroalimentación sobre respuestas y registra ejecuciones desde un cliente del protocolo MLflow."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-tracing", "api/mlflow-protocol"]
+checkpoint: "Deberías ver una traza de tu aplicación con sus spans por tipo (llm, retrieval, tool), una sesión con dos turnos, una puntuación de retroalimentación en una respuesta y una ejecución registrada desde un cliente del protocolo MLflow."
+---
+
+En este paso verás qué hizo tu aplicación en cada petición y conectarás tus herramientas de experimentos existentes al mismo servidor. Importa porque una respuesta equivocada rara vez dice por qué: la traza muestra los pasajes recuperados, las llamadas a herramientas, la versión del prompt y el coste.
+
+## La idea
+
+Las trazas llegan por el protocolo estándar de OpenTelemetry, por HTTP con cuerpos JSON o protobuf (no se acepta gRPC). Una **traza** es una petición; sus **spans** son pasos, cada uno con un tipo: `llm`, `retrieval`, `tool`, `chain`, `agent`, `embedding` u `other`. Los spans forman un árbol con una línea temporal. Un span raíz con el atributo `session.id` agrupa varias peticiones en una conversación. Creas una clave con el ámbito **track** para la aplicación; esa clave solo puede enviar datos. La dirección del exportador es la ruta OTLP de la plataforma, y el espacio de trabajo lo indica una clave vinculada a un solo espacio o la cabecera `X-Workspace-Id`.
+
+La **compatibilidad con el protocolo MLflow** significa que los clientes escritos para ese protocolo pueden registrar ejecuciones en la plataforma: pon la dirección de seguimiento de tu servidor sin ruta y usa una clave de API como token. Un nombre de experimento se asigna a un proyecto y a un experimento, así que `churn/baseline` va al proyecto `churn`. Las ejecuciones registradas así aparecen en los mismos proyectos que las entrenadas en la aplicación.
+
+## Paso a paso
+
+<Steps>
+
+1. Crea una clave de API con el ámbito **track** para la aplicación, en las claves de API de tu cuenta.
+2. Configura las variables del exportador de OpenTelemetry: el endpoint OTLP de tu servidor, el protocolo, las cabeceras con la clave y el espacio de trabajo, y un nombre de servicio como `bot-soporte`.
+3. Haz una petición y abre **Trazas**. Lee el span raíz y luego los spans llm, retrieval y tool en orden.
+4. Añade el atributo `session.id` al span raíz de cada petición de una conversación. Abre la sesión para leer sus turnos en orden.
+5. Da retroalimentación sobre una respuesta desde la vista de la traza. La retroalimentación se guarda con la traza para revisarla después.
+6. Para un cliente que registra ejecuciones, pon `MLFLOW_TRACKING_URI` apuntando a tu servidor y `MLFLOW_TRACKING_TOKEN` con la clave, registra una ejecución y búscala en el proyecto.
+
+</Steps>
+
+## Errores comunes
+
+- Enviar trazas con una clave que solo tiene el ámbito de lectura. Las trazas necesitan el ámbito track.
+- Usar gRPC en el exportador. Usa HTTP.
+- Reutilizar un identificador de sesión en conversaciones sin relación, lo que mezcla sus turnos.
+
+## Si vienes de…
+
+- **LangSmith o Langfuse.** Recogen trazas con sus propios SDK. Aquí funciona cualquier exportador de OpenTelemetry, y las mismas trazas alimentan también las evaluaciones y los costes.
+- **Jaeger o Tempo.** Guardan solo spans. Aquí los spans se leen como pasos de LLM, con tokens, coste, retroalimentación y jueces.
+- **El propio MLflow.** Un cliente escrito para MLflow registra en este servidor con la misma idea de token. Aquí las ejecuciones quedan en los proyectos del espacio de trabajo, junto a los modelos entrenados en la aplicación.

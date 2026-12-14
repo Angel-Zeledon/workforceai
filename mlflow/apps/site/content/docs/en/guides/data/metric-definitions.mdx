@@ -1,0 +1,40 @@
+---
+title: "Metric definitions"
+description: "Agree once how net sales, orders and average order value are calculated, so every answer uses the same number."
+status: complete
+updated: "2026-12-09"
+---
+
+A **metric definition** is the agreed way to compute a number such as net sales: what to add up, which rows to leave out (cancelled orders) and which date to use. Once an admin approves it, **Ask your data** and **Why it changed** use it, and say which version they used. Two people asking "sales last month" get the same answer.
+
+Open **Settings** and select **Metrics**.
+
+## What a definition holds
+
+- **Name** and **other words** in English and Spanish ("sales", "ventas"). A word can point to one approved definition only.
+- **How to calculate**: add up, count rows, count different values, average, or a ratio of two other metrics.
+- **Column or formula**: a column name or a simple formula such as `total_price - coalesce(total_tax, 0)`. It supports `+ - * /`, parentheses, `abs`, `coalesce`, `max` and `min`. There is no SQL.
+- **Default filters**: rows that are never counted, for example status is none of cancelled, refunded.
+- **Date column**, **unit** (money, count, percent) and **currency**, a description and an owner.
+
+## Draft and approved
+
+Anyone who can edit the workspace creates drafts. Only a workspace owner or admin approves. A draft is never used in answers.
+
+Editing an approved metric creates a new version. The approved version stays in force until the new one is approved. **History** shows every version, who approved it and when.
+
+## Suggested drafts
+
+On a data source that looks like an orders table, **Suggest from my columns** drafts net sales, orders, customers and average order value from the detected columns. Review them, then approve.
+
+## In Ask your data
+
+When your question uses a word of an approved definition, the answer is computed with it and shows **Using definition: Net sales (v2, approved by Ana)**. If no definition applies, the answer says it was computed ad hoc from the columns. The AI model only reads definitions as context. It can never create or approve one.
+
+## In Why it changed
+
+Pick an approved metric in **Defined metric**. Sums, counts, averages and ratios of sums can be broken down; a count of different values cannot.
+
+## Audit and API
+
+Creating, approving and editing a definition are recorded in the audit log. The REST routes are under `/api/v1/metrics` and the MCP server has the read tools `list_metric_definitions` and `get_metric_definition`.

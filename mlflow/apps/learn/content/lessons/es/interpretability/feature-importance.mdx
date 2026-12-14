@@ -1,0 +1,115 @@
+---
+sourceHash: "b3ff429e2976"
+title: "Importancia de variables"
+description: "Qué entradas usa realmente un modelo: importancia integrada frente a importancia por permutación, y cómo las variables correlacionadas distorsionan ambas."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Comparar la importancia integrada (por impureza) y la importancia por permutación"
+  - "Detectar artefactos de importancia causados por variables correlacionadas"
+  - "Explicar la importancia a un responsable de negocio sin exagerar"
+prerequisites:
+  - "algorithms/random-forests"
+docs:
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Abre el gráfico de importancia de variables"
+  steps:
+    - "Abre Ejecuciones, elige una ejecución de clasificación o regresión y abre un modelo candidato."
+    - "Abre la pestaña Gráficos y el grupo Explicabilidad."
+    - "Abre Importancia de variables, luego Importancia por permutación, y compara el orden de las barras."
+    - "Anota cualquier variable que quede alta en un gráfico y baja en el otro."
+quiz:
+  - q: "¿Cuál afirmación sobre la importancia por permutación es correcta?"
+    options:
+      - "Mide cuánto baja el puntaje sobre datos de prueba cuando se mezclan los valores de una variable"
+      - "Cuenta cuántas veces un árbol divide según una variable"
+      - "Solo se puede calcular para modelos de árboles"
+      - "Se calcula solo con los datos de entrenamiento"
+    answer: 0
+    explain: "La importancia por permutación es independiente del modelo: mezclas una columna, vuelves a puntuar y miras la caída. Se calcula mejor con datos que el modelo no usó para entrenar."
+  - q: "Dos variables son casi copias una de la otra. ¿Qué es probable que pase con su importancia por permutación?"
+    options:
+      - "Ambas parecen muy importantes"
+      - "Se cancelan y llegan a cero"
+      - "Nada, la correlación no tiene efecto"
+      - "Cada una parece menos importante de lo que es, porque el modelo puede usar la otra copia"
+    answer: 3
+    explain: "Cuando se mezcla una copia, el modelo todavía tiene la otra, así que el puntaje baja poco. La información compartida queda oculta. La importancia integrada, en cambio, tiende a repartir el crédito entre las copias."
+  - q: "Un gerente dice: la variable más importante es la razón por la que los clientes se van. ¿Cuál es la mejor respuesta?"
+    options:
+      - "Correcto, la importancia muestra causas"
+      - "La importancia no significa nada"
+      - "La importancia muestra lo que el modelo usa para predecir, no lo que causa el resultado"
+      - "Solo si la variable es numérica"
+    answer: 2
+    explain: "La importancia describe el modelo, no el mundo. Una variable puede servir para predecir porque está correlacionada con la causa, o por una fuga de información. Las afirmaciones causales requieren otra evidencia."
+---
+
+## Intuición
+
+Contratas a una nueva analista que predice bien, y quieres saber en qué se fija. Hay dos formas de averiguarlo. Puedes preguntarle, lo que te dice qué dice ella que usa. O puedes quitarle una entrada a la vez y ver cuánto empeoran sus predicciones. La primera es la forma en que funciona la **importancia integrada**. La segunda es la **importancia por permutación**.
+
+La importancia integrada sale del interior del modelo. Un bosque aleatorio cuenta cuánto reduce cada variable la impureza (la mezcla de clases en un nodo) a lo largo de todas sus divisiones. Un modelo lineal usa el tamaño de sus coeficientes. Es gratis, porque es un subproducto del entrenamiento. Pero es una afirmación sobre cómo fue el entrenamiento, no sobre lo útil que es la variable con datos nuevos.
+
+La importancia por permutación trata al modelo como una caja negra. Mezclas los valores de una columna en los datos de prueba, lo que rompe el vínculo entre esa variable y el objetivo, y vuelves a puntuar el modelo. Si el puntaje cae mucho, el modelo necesitaba esa columna. Si casi no se mueve, el modelo no dependía de ella. Funciona para cualquier modelo y mide el efecto sobre el rendimiento real en datos de prueba, a cambio de pasadas de puntuación adicionales.
+
+## Visualízalo
+
+El mismo modelo, visto de dos formas. **Tamaño** y **Tamaño bis** llevan la misma información. La importancia integrada les da una parte grande a ambas. La importancia por permutación les da un puntaje pequeño, porque al mezclar una, la otra cubre el hueco; en cambio, una variable con información propia, **Edad**, destaca. **Ruido** recibe una parte de la importancia integrada aunque mezclarla no cueste nada.
+
+<Figure caption="Importancia integrada y por permutación para el mismo modelo (valores ilustrativos).">
+<ImportanceCompare builtInTitle="Importancia integrada" permutationTitle="Importancia por permutación" names={["Tamaño", "Tamaño bis", "Edad", "Ruido"]} />
+</Figure>
+
+## La matemática
+
+Sea <M tex="s" /> el puntaje del modelo en un conjunto de prueba (mayor es mejor, como la exactitud), y <M tex="s_j^{(r)}" /> el puntaje después de permutar la variable <M tex="j" /> en la repetición <M tex="r" />. Con <M tex="R" /> repeticiones, la importancia por permutación de la variable <M tex="j" /> es
+
+<MathBlock tex="I_j = s - \frac{1}{R}\sum_{r=1}^{R} s_j^{(r)}" />
+
+y la dispersión entre repeticiones, <M tex="\sigma_j" />, indica cuán estable es. Para una métrica de error, donde menor es mejor, se invierte el signo para que un <M tex="I_j" /> mayor siga significando más importancia.
+
+La importancia integrada de un conjunto de árboles es la reducción total de impureza que aporta la variable <M tex="j" />, promediada sobre los árboles y normalizada para que sume 1:
+
+<MathBlock tex="\text{imp}_j = \frac{\sum_{\text{divisiones sobre } j} \Delta \text{impureza}}{\sum_{\text{todas las divisiones}} \Delta \text{impureza}}" />
+
+Para un modelo lineal con variables escaladas, el valor absoluto del coeficiente cumple el mismo papel. La escala importa: los coeficientes solo son comparables cuando las variables tienen escalas parecidas.
+
+## Ejemplo resuelto
+
+Un clasificador obtiene una exactitud de 0.90 en el conjunto de prueba. Mezclas cada variable por turno (números ilustrativos, en línea con la figura):
+
+| Variable | Exactitud tras mezclar | Importancia por permutación | Importancia integrada |
+|---|---|---|---|
+| Edad | 0.60 | 0.90 - 0.60 = 0.30 | 0.32 |
+| Tamaño | 0.85 | 0.05 | 0.30 |
+| Tamaño bis | 0.86 | 0.04 | 0.28 |
+| Ruido | 0.90 | 0.00 | 0.10 |
+
+Lee la tabla en tres pasos.
+
+1. **Edad** claramente se usa: quitar su información cuesta 30 puntos de exactitud.
+2. **Tamaño** y **Tamaño bis** parecen débiles con permutación (0.05 y 0.04). Ese es el artefacto: llevan la misma información, así que cada una oculta a la otra. Juntas son importantes. Una comprobación es quitar una copia, reentrenar y ver que el puntaje casi no cambia.
+3. **Ruido** recibe 0.10 de importancia integrada, pero 0.00 por permutación. La importancia basada en impureza se calcula sobre los datos de entrenamiento, donde una variable poco útil todavía puede usarse para ajustar ruido. La permutación sobre datos de prueba muestra que no aporta nada.
+
+Una frase que puedes decirle a un responsable de negocio: "El modelo depende sobre todo de la edad y de la información de tamaño. Mezclar la edad cuesta 30 puntos de exactitud. Esto nos dice qué usa el modelo, no qué causa el resultado."
+
+## Cómo lo hace mymlflow
+
+- **Dónde.** Abre una ejecución, abre un modelo candidato y ve a la pestaña **Gráficos**. Para clasificación y regresión, el grupo **Explicabilidad** tiene **Importancia de variables** e **Importancia por permutación**.
+- **Importancia de variables** lee las importancias propias del modelo, o los coeficientes absolutos en modelos lineales. Si el modelo no tiene ninguna de las dos (por ejemplo, un modelo de vecinos más cercanos), el gráfico no se puede dibujar; usa la importancia por permutación. Si el preprocesamiento cambia el número de columnas, por ejemplo con one-hot encoding, las barras pueden llevar etiquetas de posición como feature_0 en lugar de nombres de columna.
+- **Importancia por permutación** mezcla las columnas de los datos de prueba y muestra la caída media del puntaje con barras de error sobre 5 repeticiones.
+- **Las series de tiempo y el clustering** no tienen gráficos de importancia.
+- La página de la documentación sobre mejorar un modelo muestra cómo usar estos gráficos para decidir qué cambiar después.
+
+## Errores comunes
+
+- **Confiar solo en la importancia integrada de un bosque aleatorio.** Favorece a las variables con muchos valores distintos y se calcula sobre datos de entrenamiento. Verifícala con la importancia por permutación.
+- **Leer variables correlacionadas una por una.** La importancia se reparte u oculta entre ellas. Agrupa las variables relacionadas, o quita una y compara.
+- **Calcular la importancia por permutación sobre datos de entrenamiento.** Un modelo sobreajustado parece depender de variables que no generalizan. Usa datos de prueba.
+- **Confundir importancia con causalidad.** Una variable principal puede ser un sustituto de la causa real, o una fuga. Pregunta si la variable estará disponible y tendrá sentido en el momento de predecir.
+- **Leer diferencias pequeñas.** Con barras de error de tamaño parecido, dos barras de longitud similar están empatadas. Mira la dispersión entre repeticiones antes de ordenar.

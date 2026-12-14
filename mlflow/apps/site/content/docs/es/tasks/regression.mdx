@@ -1,0 +1,78 @@
+---
+sourceHash: "2994806d5e27"
+title: "Regresión"
+description: "Predice un número: configuración, métricas, gráficas de residuos y algoritmos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "supervised/regression-basics"
+  - "evaluation/regression-metrics"
+  - "algorithms/linear-regression"
+---
+
+La regresión predice un número. La columna objetivo es numérica, por ejemplo un precio, un tiempo de entrega o un gasto mensual.
+
+## Cuándo usarla
+
+Usa regresión cuando la respuesta es una cantidad en una escala continua. Si la respuesta es una etiqueta como "abandono" o "no abandono", usa [Clasificación](/docs/tasks/classification/). Si los números son una serie en el tiempo y quieres valores futuros, usa [Pronóstico de series temporales](/docs/tasks/time-series/).
+
+## Configurarla
+
+<Steps>
+
+### Crea el pipeline
+
+En tu proyecto, abre **Pipelines**, selecciona **Nuevo** y después **Nuevo pipeline**. Escribe un **Nombre**, define **Tarea** como **Regresión**, elige el **Conjunto de datos** y la **Columna objetivo**, y selecciona **Crear pipeline**. La lista de conjuntos de datos muestra solo las fuentes de datos añadidas como archivos CSV.
+
+### Añade preprocesamiento
+
+Añade pasos de imputación, codificación y escalado según sea necesario. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/). El escalado importa para los algoritmos basados en distancias o márgenes; los algoritmos basados en árboles no lo necesitan.
+
+### Elige algoritmos y validación
+
+Abre la parte **Modelos** del editor del pipeline y marca los algoritmos que quieres comparar. En la tarjeta **Validación cruzada** define **Folds de CV** (de 2 a 20, predeterminado 10) y **Estrategia de folds**: **K-fold** (la predeterminada) o **Group k-fold** con una **Columna de grupo**. Consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/). Selecciona **Entrenar N modelos**.
+
+</Steps>
+
+Igual que en clasificación, el motor reserva el 30 por ciento de las filas de forma predeterminada y ejecuta la validación cruzada sobre el 70 por ciento restante.
+
+## Métricas
+
+El ranking muestra MAE, MSE, RMSE, R2, RMSLE y MAPE. R2 es de mayor es mejor; las otras cinco son errores, donde menor es mejor. mymlflow conoce la dirección de cada métrica, así que la tarjeta **Mejor modelo** y el orden predeterminado eligen al ganador correcto. Consulta la [Referencia de métricas](/docs/modeling/metrics/).
+
+## Gráficas
+
+Abre un modelo con **Ver detalles**.
+
+| Pestaña | Gráficas |
+|---|---|
+| **Diagnósticos** | Predicho vs. real, Residuos vs. predicción, Distribución de residuos |
+| **Explicabilidad** | Importancia de variables, Importancia por permutación |
+| **Curvas** | Curva de aprendizaje |
+
+Revisa primero las gráficas de residuos. Los residuos son las diferencias entre el valor real y el predicho. Deben dispersarse alrededor de cero sin ningún patrón. Una curva o una forma de embudo significa que el modelo no captura alguna estructura o que su error crece con el tamaño del valor.
+
+## Algoritmos
+
+El catálogo incluye modelos lineales simples y regularizados (Linear Regression, Lasso, Ridge, Elastic Net y otros), modelos lineales robustos (Huber, Random Sample Consensus, TheilSen), métodos de kernel, vecinos más cercanos, árboles, bosques, boosting, una red neuronal y una línea base ficticia. Consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/#regression). La ejecución también entrena un modelo de referencia **Línea base** que nunca entra al ranking.
+
+## Objetivos asimétricos
+
+Los precios, las duraciones y los conteos suelen estar sesgados: muchos valores pequeños y unos pocos muy grandes. Unos cuantos valores grandes pueden dominar métricas de error cuadrático como RMSE. Opciones en mymlflow:
+
+- Compara MAE con RMSE. Si RMSE es mucho mayor que MAE, unos pocos errores grandes determinan la puntuación.
+- Añade un paso **Log Transform** o **Power Transformer** a las columnas de variables sesgadas.
+- Usa RMSLE cuando importan más los errores relativos que los absolutos. Trabaja con valores logarítmicos, así que penaliza más un fallo de 10 sobre un valor de 20 que un fallo de 10 sobre un valor de 2,000.
+
+<Note>
+MAPE ignora las filas cuyo valor real es 0, porque un porcentaje de cero no está definido. Si tu objetivo contiene muchos ceros, prefiere MAE o RMSE.
+</Note>
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Referencia de métricas" href="/docs/modeling/metrics/">Qué mide cada columna del ranking.</Card>
+<Card title="Pasos de preprocesamiento" href="/docs/modeling/preprocessing/">Escalado, transformaciones y codificación.</Card>
+<Card title="Hiperparámetros y ajuste" href="/docs/modeling/hyperparameters/">Mejora un modelo con parámetros y búsqueda.</Card>
+<Card title="Lee una ejecución" href="/docs/guides/runs/read-a-run/">Ranking y gráficas en detalle.</Card>
+</CardGrid>

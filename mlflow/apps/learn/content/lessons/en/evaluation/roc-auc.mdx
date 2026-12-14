@@ -1,0 +1,119 @@
+---
+title: "ROC curves and AUC"
+description: "See how a classifier ranks positives above negatives at every threshold, build a ROC curve by hand from eight examples, and learn when AUC flatters a model."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Build a ROC curve from thresholds"
+  - "Interpret AUC as a ranking probability"
+  - "Know when ROC AUC is too optimistic"
+prerequisites:
+  - "evaluation/confusion-matrix"
+docs:
+  - "modeling/metrics"
+  - "tasks/classification"
+tryIt:
+  section: runs
+  label: "Open the ROC curve"
+  steps:
+    - "Open Runs, open a finished classification run and click a model candidate."
+    - "Open the Plots tab and choose ROC curve."
+    - "Compare the curve with the diagonal. The further it bows toward the top-left corner, the better the ranking."
+    - "Compare the AUC column on the leaderboard with the area under the curve you see."
+quiz:
+  - q: "A model has AUC = 0.80. What is the best plain-language reading?"
+    options:
+      - "It is right 80 percent of the time"
+      - "If you pick one random positive and one random negative, the model scores the positive higher 80 percent of the time"
+      - "It finds 80 percent of the positives"
+      - "80 percent of its predicted positives are real"
+    answer: 1
+    explain: "AUC is the probability that a random positive is ranked above a random negative. It does not depend on a threshold, and it is not accuracy, recall or precision."
+  - q: "What does a point on the ROC curve represent?"
+    options:
+      - "One decision threshold, with its false positive rate and true positive rate"
+      - "One fold of cross-validation"
+      - "One feature"
+      - "One model"
+    answer: 0
+    explain: "Each threshold turns scores into class predictions and gives one pair of rates. Sweeping the threshold from high to low draws the curve."
+  - q: "You have 10,000 negatives and 100 positives. At a false positive rate of 5 percent the model catches 80 percent of positives. Why can this still be a poor model for finding positives?"
+    options:
+      - "A 5 percent false positive rate is impossible"
+      - "5 percent of 10,000 negatives is 500 false alarms against 80 true positives, so only about 14 percent of alerts are real"
+      - "ROC AUC is always wrong"
+      - "Because recall is too high"
+    answer: 1
+    explain: "The false positive rate is divided by the large negative class, so a small rate can still mean many false alarms. Precision (80 of 580 alerts) is low. This is why ROC AUC can look optimistic on imbalanced data."
+---
+
+## Intuition
+
+Most classifiers do not just say "yes" or "no". They give each row a score, such as a probability, and a **threshold** turns the score into a decision: above it, predict positive. Move the threshold down and you catch more positives, but you also raise more false alarms. Move it up and the opposite happens.
+
+Think of airport security with a sensitivity dial. Turned low, nobody dangerous gets through but every passenger is searched. Turned high, the queue is quick but threats slip by. Every dial position is a different trade-off. The **ROC curve** plots all of the trade-offs in one picture, so you can judge the scoring itself, before choosing a threshold.
+
+Each point shows two rates. The **true positive rate** (the same as recall) is the share of real positives caught. The **false positive rate** is the share of real negatives wrongly flagged. A good model reaches a high true positive rate while the false positive rate is still small.
+
+## Picture it
+
+The curve starts at the bottom-left (threshold so high that nothing is flagged) and ends at the top-right (threshold so low that everything is flagged). The dashed diagonal is a model that guesses at random. The shaded area under the curve is the **AUC**.
+
+<Figure caption="ROC curve built from the eight-example ranking in the worked example. Each step is one threshold. The shaded area is 13/16 = 0.8125.">
+<RocCurve />
+</Figure>
+
+## The math
+
+For a threshold <M tex="t" />, count the confusion matrix and compute:
+
+<MathBlock tex="\text{TPR}(t) = \frac{TP(t)}{TP(t) + FN(t)} \qquad \text{FPR}(t) = \frac{FP(t)}{FP(t) + TN(t)}" />
+
+The ROC curve is the set of points <M tex="(\text{FPR}(t), \text{TPR}(t))" /> for all thresholds. The area under it has a neat meaning. Let <M tex="s(x)" /> be the model score of row <M tex="x" />. Then
+
+<MathBlock tex="\text{AUC} = P\big(s(x^{+}) > s(x^{-})\big)" />
+
+where <M tex="x^{+}" /> is a random positive row and <M tex="x^{-}" /> a random negative one (ties count half). AUC = 1 is a perfect ranking, 0.5 is random, and below 0.5 means the ranking is reversed. Because it only uses the order of the scores, AUC does not change if you rescale all scores, and it needs no threshold.
+
+## Worked example
+
+Eight examples, four positive (P) and four negative (N), with the scores a model gave. Sorted from the highest score:
+
+| Score | 0.95 | 0.80 | 0.70 | 0.60 | 0.50 | 0.35 | 0.30 | 0.10 |
+|---|---|---|---|---|---|---|---|---|
+| True class | P | P | N | P | N | P | N | N |
+
+Lower the threshold one example at a time. After each example, record how many positives (out of 4) and negatives (out of 4) have been flagged:
+
+| Threshold just below | Positives flagged | Negatives flagged | TPR | FPR |
+|---|---|---|---|---|
+| none | 0 | 0 | 0 | 0 |
+| 0.95 | 1 | 0 | 0.25 | 0 |
+| 0.80 | 2 | 0 | 0.50 | 0 |
+| 0.70 | 2 | 1 | 0.50 | 0.25 |
+| 0.60 | 3 | 1 | 0.75 | 0.25 |
+| 0.50 | 3 | 2 | 0.75 | 0.50 |
+| 0.35 | 4 | 2 | 1 | 0.50 |
+| 0.30 | 4 | 3 | 1 | 0.75 |
+| 0.10 | 4 | 4 | 1 | 1 |
+
+These points are the curve in the figure. Two ways to get the AUC give the same answer:
+
+- **Area**: the horizontal steps have widths 0.25 at heights 0.5, 0.75, 1 and 1. Area = 0.25 × 0.5 + 0.25 × 0.75 + 0.25 × 1 + 0.25 × 1 = 0.125 + 0.1875 + 0.25 + 0.25 = **0.8125**.
+- **Pairs**: there are 4 × 4 = 16 positive-negative pairs. The positive 0.95 beats all 4 negatives, 0.80 beats 4, 0.60 beats 3 (not 0.70) and 0.35 beats 2. That is 13 of 16 pairs, and 13 / 16 = **0.8125**.
+
+Now the warning. Imagine 10,000 negatives and 100 positives, and a threshold with FPR = 0.05 and TPR = 0.80. That is 0.05 × 10,000 = 500 false positives and 80 true positives, so precision = 80 / 580 = **0.14**. The ROC point looks excellent (0.05, 0.80), yet 86 percent of the alerts are false. FPR is divided by the huge negative class, so it hides the volume of false alarms. The next lesson shows the curve that does not.
+
+## How mymlflow does it
+
+The leaderboard has an **AUC** column for classification (two classes: area under the ROC curve; more classes: computed one class against the rest and weighted). The **Plots** tab of a model candidate shows the **ROC curve**, computed on the held-out test rows. See the [metrics reference](https://mymlflow.com/docs/modeling/metrics/) and [Classification](https://mymlflow.com/docs/tasks/classification/) in the docs.
+
+## Common mistakes
+
+- **Treating AUC as accuracy.** An AUC of 0.8 does not mean 80 percent correct. It says nothing about any one threshold. Pick a threshold and report precision and recall there.
+- **Trusting ROC AUC on rare positives.** Many false alarms can hide behind a small false positive rate. Check precision, and look at the precision-recall curve.
+- **Comparing AUC of models with different test sets.** A different mix of rows changes the score. Compare on the same folds.
+- **Ignoring the region that matters.** Two models with the same AUC can differ a lot at the low false positive rates you can afford. Look at the curve, not only the area.
+- **Expecting calibrated probabilities from a good AUC.** AUC only needs the order of scores. A model can rank perfectly and still output poor probabilities (see the calibration lesson).

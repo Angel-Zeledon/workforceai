@@ -1,0 +1,101 @@
+---
+title: "Use a model in Google Sheets and Excel"
+description: "Call a deployed model from a spreadsheet cell with =PREDECIR() in Google Sheets or =MLFLOW.PREDECIR() in Excel, with your API key kept out of the file."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/deployment"
+---
+
+If your data already lives in a spreadsheet, you do not need to export it to get predictions. Two functions call a [deployed model](/docs/guides/deployments/deploy-and-test/) from a cell:
+
+- `PREDECIR(endpoint, range)` returns the model's prediction for every row of the range.
+- `PREDECIR_PROB(endpoint, range, [class])` returns the probability of a class, or the confidence in the predicted class when you leave the class out. It works with classification models that return probabilities.
+- `PREDECIR_DECISION(endpoint, range)` returns `yes` or `no` for every row: the [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) of the deployment, with the same cut-off as the API, batch files and scheduled lists. It needs the rule turned on in the deployment's **Overview** tab; otherwise the cell says how to turn it on.
+
+In Google Sheets the names are `=PREDECIR()` and `=PREDECIR_PROB()`. In Excel they live in the `MLFLOW` namespace: `=MLFLOW.PREDECIR()` and `=MLFLOW.PREDECIR_PROB()`.
+
+`PREDECIR_DECISION` is `=PREDECIR_DECISION()` in Google Sheets and `=MLFLOW.PREDECIR_DECISION()` in Excel. It never reuses an answer older than 10 minutes, so a cut-off recalculated after a model change reaches the sheet quickly.
+
+Everything you need is in the deployment page, on the **Sheets and Excel** tab. It shows the install steps with your endpoint and the model's column order already filled in, the formulas to copy and a sample sheet to download.
+
+## Before you start
+
+The deployment must be in **API key** mode (or **public**). Create a key that can only predict: on the **Sheets and Excel** tab select **Create API key with predict scope**, or create one in [API keys and scopes](/docs/api/api-keys/) and give it only the `predict` scope. The key is shown once; copy it.
+
+## Google Sheets
+
+<Steps>
+
+### Open the script editor
+
+In your sheet choose **Extensions** then **Apps Script**.
+
+### Paste the script
+
+Delete the code that is there and paste the script from the tab (it is one file). Save.
+
+### Store your key
+
+Reload the sheet. A new **mymlflow** menu appears; choose **API key** and paste the key. It is saved in your own script user properties. It is never written to the sheet, so sharing the sheet does not share the key.
+
+### Write the formula
+
+Next to your data, in the cell after the last column, write for example `=PREDECIR("my-model", A1:D100)`. The first row of the range must hold the column names.
+
+</Steps>
+
+The answer has the same height as the range: the first cell is the label `prediccion` and each following cell is the prediction for the row on its left. You can also give the headers and the rows separately, `=PREDECIR("my-model", A1:D1, A2:D100)`, and then only the predictions come back.
+
+## Excel
+
+<Steps>
+
+### Add the add-in
+
+In Excel choose **Insert** then **Add-ins** then **My Add-ins** then **Upload My Add-in**, and upload the manifest file from the tab. The add-in files are served from your mymlflow address, so the address must be reachable over https. Organisations can also distribute the manifest through the Microsoft 365 admin centre.
+
+### Store your key
+
+Open the **mymlflow** panel from the **Home** tab and paste the key. It is stored in the add-in's storage on that device, not in the workbook.
+
+### Write the formula
+
+For example `=MLFLOW.PREDECIR("my-model", A1:D100)`. The result spills down next to your data, with the same shape as in Google Sheets.
+
+</Steps>
+
+## Columns in any order
+
+Your sheet does not need the columns in the order the model was trained with. mymlflow matches each header to the model's column by name, ignoring upper and lower case, accents, spaces and dashes: `Total Charges`, `total_charges` and `TotalCharges` are the same column. Headers the model does not use are ignored. If two of your headers match the same model column, the cell shows an error naming both. A blank cell counts as a missing value.
+
+The same matching is available to any program: send `{"columns": [...], "values": [[...], ...]}` to the [predict endpoint](/docs/guides/deployments/deploy-and-test/) instead of `rows`. The response lists the matches in `column_mapping`.
+
+## Limits and speed
+
+- **One call per range.** A range is sent in one request of up to 500 rows (larger ranges are cut into several), and a formula accepts up to 5,000 rows.
+- **Identical rows are answered from a cache.** Google Sheets keeps them for six hours; Excel keeps the newest rows in the add-in's storage. Recalculating a sheet does not call the model again for rows it already knows.
+- **Google Sheets stops a custom function after 30 seconds.** The script stops a little earlier. Rows that could not be done show `ERROR: Out of time` and the finished rows stay cached, so recalculating continues where it stopped. Google Apps Script also limits the number of external requests per day for your account.
+- **Each key has a call limit** (600 per minute by default). If you reach it, the cell shows how many seconds to wait.
+
+## When a cell says ERROR
+
+Errors are written in the cell as text so you can read them without opening a log:
+
+| Message starts with | What to do |
+|---|---|
+| Missing API key / The API key was rejected | Paste the key again in the mymlflow menu or panel. |
+| This API key cannot predict | Create a key with the `predict` scope. |
+| Endpoint not found | Check the slug in the formula. |
+| Too many requests | Wait the number of seconds shown. |
+| The model could not score these rows | Check that your headers and values match the model's columns (the **Sheets and Excel** tab lists them). |
+| Too much data in one call | Use a smaller range. |
+| Out of time | Recalculate to finish the remaining rows. |
+
+After you change a key, edit any argument of the formula so the sheet recalculates.
+
+Cells show only these fixed messages: server and error details stay out of shared sheets.
+
+## Where the key goes
+
+The first argument is the model's slug (for example `"my-model"`). The key is saved for one server address, the one this script or add-in came from, and is sent only there: a formula that names another host is refused, so a shared sheet or workbook cannot make your key leave. If you point the sidebar or panel at another address, it shows that address next to the key status and keeps a separate key for it.

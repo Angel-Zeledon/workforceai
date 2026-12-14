@@ -1,0 +1,46 @@
+---
+title: "Registry, versions and approvals"
+description: "Register a candidate, read its statuses, roll back, and require a second person to approve what goes live."
+kind: app
+minutes: 8
+app:
+  section: models
+  demo: false
+theory: ["mlops/reproducibility", "mlops/deployment"]
+docs: ["guides/models/registry", "guides/deployments/model-approvals"]
+checkpoint: "You should see a registered model with numbered versions and one in production, and, with approvals on, a new deployment that waits for approval."
+---
+
+In this step you will register a model and set the rule that nobody puts a model live alone. It matters because a model in use is a commitment: someone must know which version it is and who agreed to it.
+
+## The idea
+
+The **registry** is the list of models your team decided to keep. A registered model has numbered **versions** that never change, each with a status: **staging** (every new version), **production** (at most one) and **archived**. Registering saves the fitted pipeline with its metrics, parameters and a checksum, so the copy is the same tomorrow. **Approvals** add a human gate: with them on, deploying creates an endpoint that is **Waiting for approval** and refuses predictions until an approver agrees, and nobody approves their own request. Rolling back is allowed for admins without waiting, so an incident is never blocked, and it is recorded in the audit log.
+
+<Screenshot src="/courses/dsmle/registry-and-approvals-en.webp" alt="Registered model with versions, aliases and copy options" />
+
+## Step by step
+
+<Steps>
+
+1. Open a finished run, open the **...** menu and select **Register best model** (or **Promote** on another candidate). Name it and select **Register**.
+2. Select **Models** in the sidebar. Open the model and read **Versions**: number, status, who registered it, its main metric. Move a version to production and see the previous one become archived.
+3. Open **Settings > General > Model approvals** (admins) and switch on **Require approval before a model goes live**; add **Approvers** if needed.
+4. Deploy a version. The endpoint is created as **Waiting for approval**. Open **Deployments**, read the request, and approve it, or reject it with a reason of at least 3 characters.
+5. On the model, use **Roll back to this** on an older version, and check the **Lineage** tab to follow the chain from data to run to version to deployment.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Registering every candidate. Register what you would be willing to deploy.
+- Approving without looking at evidence. Give the approver the run, the metrics and a test on real data.
+- Making yourself the only approver. The exception for a single person is for a one-person team.
+
+## As a data scientist
+
+A reason in every approval and rejection is the cheapest audit trail there is. Roles decide who may register, deploy and approve; see [Roles and permissions](/docs/concepts/roles-and-permissions/).

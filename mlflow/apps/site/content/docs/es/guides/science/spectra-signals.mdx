@@ -1,0 +1,28 @@
+---
+title: "Espectros y señales"
+description: "Filtra, encuentra picos, corrige líneas base y transforma espectros y señales."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Elige las columnas x e y de una tabla (tiempo, longitud de onda, número de onda, 2-theta...).
+
+## Tools
+
+- **Frecuencia**: espectro de amplitud y densidad espectral de potencia de Welch con la ventana que elijas, frecuencias dominantes, espectrograma.
+- **Limpiar**: Butterworth pasa-bajos, pasa-altos, pasa-banda y rechaza-banda (fase cero), Savitzky-Golay, medias móviles y filtros de mediana; corrección de línea base (mínimos cuadrados asimétricos, polinómica, mínimo móvil); normalización (min-max, área, SNV, vectorial).
+- **Medir**: búsqueda de picos con posición, altura, prominencia, FWHM y área; integración entre límites; derivadas de Savitzky-Golay; estimaciones de ruido y relación señal-ruido; retardo por correlación cruzada.
+- **Remodelar**: remuestrear a una malla uniforme o diezmar con anti-aliasing.
+
+## Conviene saber
+
+Los filtros corren hacia delante y hacia atrás para que los picos no se desplacen. Los gráficos se reducen a una cantidad razonable de puntos; los cálculos usan todos.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("signal.find_peaks", ...)`.

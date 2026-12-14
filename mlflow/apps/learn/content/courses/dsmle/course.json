@@ -1,0 +1,177 @@
+{
+  "id": "dsmle",
+  "product": "labs",
+  "level": "intermediate",
+  "hours": 4,
+  "title": {
+    "en": "mymlflow for data scientists and ML engineers",
+    "es": "mymlflow para científicos de datos e ingenieros de ML"
+  },
+  "summary": {
+    "en": "Learn the whole platform beyond the basics, screen first and ideas second: track experiments, work in notebooks and code jobs, search with AutoML and optimization, reuse features and check data, govern and validate models, serve and roll them out, monitor and explain them, automate pipelines and operate LLM apps. Every step names the screens to open and the idea behind them. An evaluation account has every feature, with clear volume limits.",
+    "es": "Aprende toda la plataforma más allá de lo básico, primero la pantalla y después las ideas: sigue experimentos, trabaja en notebooks y trabajos de código, busca con AutoML y optimización, reutiliza variables y comprueba datos, gobierna y valida modelos, sírvelos y despliégalos poco a poco, monitorízalos y explícalos, automatiza pipelines y opera aplicaciones con LLM. Cada paso indica las pantallas que abrir y la idea que hay detrás. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Search, compare and report on the runs your code logs",
+      "Run notebooks and your own training code, with pinned environments and model packages",
+      "Search with AutoML and optimization studies and read the results honestly",
+      "Build training sets without leakage and keep data checked and versioned",
+      "Govern models with approvals, independent validation and signed evidence",
+      "Serve, roll out, monitor, explain and automate with pipelines, prompts and traces"
+    ],
+    "es": [
+      "Buscar, comparar e informar sobre las ejecuciones que registra tu código",
+      "Ejecutar notebooks y tu propio código de entrenamiento, con entornos fijados y paquetes de modelo",
+      "Buscar con AutoML y estudios de optimización y leer los resultados con honestidad",
+      "Crear conjuntos de entrenamiento sin fugas y mantener los datos comprobados y versionados",
+      "Gobernar modelos con aprobaciones, validación independiente y evidencia firmada",
+      "Servir, desplegar poco a poco, monitorizar, explicar y automatizar con pipelines, prompts y trazas"
+    ]
+  },
+  "modules": [
+    {
+      "id": "tracking",
+      "title": {
+        "en": "Experiment tracking",
+        "es": "Seguimiento de experimentos"
+      },
+      "description": {
+        "en": "Search and compare the runs your code logs, write reports, and bring in history from other trackers.",
+        "es": "Busca y compara las ejecuciones que registra tu código, escribe informes y trae el historial de otros sistemas de seguimiento."
+      },
+      "steps": [
+        "runs-from-code",
+        "compare-and-report",
+        "import-and-log-models"
+      ]
+    },
+    {
+      "id": "notebooks-jobs",
+      "title": {
+        "en": "Notebooks and code jobs",
+        "es": "Notebooks y trabajos de código"
+      },
+      "description": {
+        "en": "Work in a notebook server, run your own training code on your machines and package the result.",
+        "es": "Trabaja en un servidor de notebooks, ejecuta tu propio código de entrenamiento en tus máquinas y empaqueta el resultado."
+      },
+      "steps": [
+        "notebook-servers",
+        "training-jobs",
+        "environments-and-packages"
+      ]
+    },
+    {
+      "id": "automl",
+      "title": {
+        "en": "AutoML in depth",
+        "es": "AutoML en profundidad"
+      },
+      "description": {
+        "en": "Choose a search mode, read what the search did and handle rare classes and forecasts correctly.",
+        "es": "Elige un modo de búsqueda, lee lo que hizo la búsqueda y trata bien las clases poco frecuentes y los pronósticos."
+      },
+      "steps": [
+        "algorithm-search-modes",
+        "read-the-search",
+        "rare-classes-and-forecasts"
+      ]
+    },
+    {
+      "id": "optimization",
+      "title": {
+        "en": "Optimization and distributed training",
+        "es": "Optimización y entrenamiento distribuido"
+      },
+      "description": {
+        "en": "Search settings with a study, read the result honestly and spread a job over GPUs and machines.",
+        "es": "Busca ajustes con un estudio, lee el resultado con honestidad y reparte un trabajo entre GPU y máquinas."
+      },
+      "steps": [
+        "optimization-study",
+        "distributed-training"
+      ]
+    },
+    {
+      "id": "features-data",
+      "title": {
+        "en": "Feature store and data quality",
+        "es": "Almacén de variables y calidad de datos"
+      },
+      "description": {
+        "en": "Reuse features without leakage, check and version your data, and work with tables that do not fit in memory.",
+        "es": "Reutiliza variables sin fugas, comprueba y versiona tus datos y trabaja con tablas que no caben en memoria."
+      },
+      "steps": [
+        "feature-views",
+        "validation-and-versions",
+        "large-data"
+      ]
+    },
+    {
+      "id": "governance",
+      "title": {
+        "en": "Registry, governance and validation",
+        "es": "Registro, gobierno y validación"
+      },
+      "description": {
+        "en": "Register versions, require approvals and independent validation, and keep signed evidence.",
+        "es": "Registra versiones, exige aprobaciones y validación independiente y conserva evidencia firmada."
+      },
+      "steps": [
+        "registry-and-approvals",
+        "independent-validation",
+        "evidence-and-audit"
+      ]
+    },
+    {
+      "id": "serving",
+      "title": {
+        "en": "Serving and rollouts",
+        "es": "Servicio y despliegues graduales"
+      },
+      "description": {
+        "en": "Choose where a model runs, replace it safely and put numbers on how the endpoint should behave.",
+        "es": "Elige dónde corre un modelo, reemplázalo con seguridad y pon números a cómo debe comportarse el endpoint."
+      },
+      "steps": [
+        "serving-runtimes",
+        "rollouts",
+        "async-slos-load-tests"
+      ]
+    },
+    {
+      "id": "monitoring-rai",
+      "title": {
+        "en": "Monitoring and responsible AI",
+        "es": "Monitorización e IA responsable"
+      },
+      "description": {
+        "en": "Watch a model window by window, explain it, find where it fails and check fairness at the decision.",
+        "es": "Vigila un modelo ventana a ventana, explícalo, encuentra dónde falla y comprueba la equidad en la decisión."
+      },
+      "steps": [
+        "model-monitoring",
+        "explain-and-error-analysis",
+        "fairness-and-reason-codes"
+      ]
+    },
+    {
+      "id": "pipelines-genai",
+      "title": {
+        "en": "Pipelines, GenAI ops and access",
+        "es": "Pipelines, operaciones de IA generativa y acceso"
+      },
+      "description": {
+        "en": "Automate the release process, operate LLM apps with prompts, traces and tests, and keep access tight.",
+        "es": "Automatiza el proceso de publicación, opera aplicaciones con LLM con prompts, trazas y pruebas, y mantén el acceso ajustado."
+      },
+      "steps": [
+        "dag-pipelines",
+        "prompts-traces-evaluation",
+        "roles-and-sign-in"
+      ]
+    }
+  ]
+}

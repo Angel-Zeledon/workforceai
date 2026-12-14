@@ -1,0 +1,52 @@
+---
+sourceHash: "56f387748ca3"
+title: "Separar y validar"
+description: "Por qué reservas datos, cómo la validación cruzada da una puntuación más estable y dónde configurarla en mymlflow."
+kind: concept
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["data/train-test-split", "evaluation/cross-validation", "data/data-leakage"]
+docs: ["modeling/cross-validation", "guides/pipelines/pipeline-studio"]
+---
+
+En este paso aprenderás por qué se reserva una parte de los datos, cómo la validación cruzada da una puntuación más estable y dónde leerla y configurarla en la parte **Modelos** de Pipeline Studio. Importa porque una puntuación medida con filas que el modelo ya vio es halagadora, y desplegarías sobre una promesa falsa.
+
+## La idea
+
+Un modelo puntuado con las filas con las que aprendió parece mejor de lo que es, porque puede memorizarlas. Para estimar cómo se comportará con casos nuevos, reservas filas y nunca dejas que el modelo aprenda de ellas. Las filas para aprender son los datos de **entrenamiento**; las apartadas son los datos de **hold-out** (o de prueba). La puntuación sobre las filas de hold-out es la estimación honesta.
+
+Una sola división tiene una debilidad: la puntuación depende de qué filas cayeron en el hold-out. La **validación cruzada** reduce esa suerte. Las filas de entrenamiento se dividen en partes llamadas folds. El modelo entrena con todos menos uno y se puntúa con el que queda fuera, una vez por fold, y se promedian las puntuaciones. Más folds dan una estimación más estable, pero tardan más.
+
+Todo lo que aprende de los datos debe aprender solo de las filas de entrenamiento: la media de un escalador, el valor de relleno de un imputador, las categorías de un codificador. Si ven las filas de hold-out, la información se filtra y la puntuación es demasiado optimista. Hay dos casos delicados. Si varias filas pertenecen a la misma persona, tienda o cliente, mantén cada grupo en un solo lado. Si los datos son una serie temporal, los folds deben seguir el tiempo, para no entrenar nunca con el futuro.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el pipeline de churn de la demo desde **Pipelines** en la barra lateral del proyecto y selecciona la parte **Modelos**.
+2. Busca la tarjeta **Validación cruzada**. Lee **Folds de CV** (de 2 a 20, por defecto 10) y **Estrategia de folds**.
+3. Abre las opciones de **Estrategia de folds**: **K-fold estratificada** mantiene igual la proporción de cada clase en todos los folds y es la opción por defecto en clasificación; **K-fold** reparte al azar; **K-fold por grupos** y **K-fold estratificada por grupos** mantienen juntas las filas relacionadas. Pulsa "?" junto al campo para leer la explicación.
+4. Cuando las filas van juntas (visitas de un mismo paciente), elige una **Columna de grupo**, para que cada grupo quede entero en un fold.
+5. Todavía no cambies nada. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar** para ver que el pipeline es válido.
+6. Después de una ejecución, recuerda que las métricas del **Ranking** vienen de la validación cruzada sobre las filas de entrenamiento. Un conjunto de hold-out (por defecto el 30 por ciento de las filas) nunca se usa para entrenar ni para puntuar los folds, y los gráficos de evaluación, como la matriz de confusión, lo utilizan.
+
+</Steps>
+
+<Tip>
+Los pasos de preprocesamiento de la parte **Columnas** se ajustan solo con filas de entrenamiento, y los mismos pasos ajustados se aplican a las filas posteriores. Obtienes el orden correcto sin hacer nada, y por eso un modelo desplegado acepta valores sin procesar.
+</Tip>
+
+## Errores comunes
+
+- Preparar todo el conjunto de datos (escalar, imputar, codificar) antes de dividirlo. En mymlflow deja que lo hagan los pasos de **Columnas**, que se ajustan solo con filas de entrenamiento.
+- Informar la puntuación de entrenamiento como si fuera el rendimiento con datos nuevos.
+- Dividir filas relacionadas, como las visitas de un mismo paciente, entre entrenamiento y prueba. Usa una **Columna de grupo**.
+- Usar folds aleatorios en una serie temporal.
+- Pedir más folds de los que una clase rara puede soportar. La ejecución se adapta y te lo dice: "La validación cruzada usó N particiones en vez de M: la clase más pequeña tiene solo K filas."
+- Ajustar una y otra vez frente a la puntuación de hold-out hasta que deje de medir algo nuevo.
+
+## Como científico de datos
+
+Decide el esquema de validación antes de mirar resultados y ajústalo al uso real del modelo: los clientes nuevos piden folds por grupos, los pronósticos de mañana piden orden temporal. Cita la puntuación de validación cruzada, no una partición afortunada. En mymlflow cada ejecución conserva su configuración de validación cruzada, así que siempre puedes explicar cómo se obtuvo una puntuación. Para profundizar, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).

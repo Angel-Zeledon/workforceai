@@ -1,0 +1,117 @@
+---
+sourceHash: "446564605ea5"
+title: "Dependencia parcial y efectos individuales"
+description: "Observa cómo cambia la predicción de un modelo cuando una variable se mueve, en promedio y fila por fila."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 10
+objectives:
+  - "Leer gráficos de dependencia parcial e ICE"
+  - "Detectar interacciones entre variables"
+  - "Evitar leer curvas en regiones con pocos datos"
+prerequisites:
+  - "interpretability/feature-importance"
+docs:
+  - "deploy/download-model"
+tryIt:
+  section: runs
+  label: "Explora un modelo candidato"
+  steps:
+    - "Abre Ejecuciones, elige una ejecución y abre un modelo candidato."
+    - "Abre la pestaña Gráficos y anota la variable más importante en Importancia por permutación."
+    - "Descarga el modelo y dibuja su dependencia parcial para esa variable en un notebook, como se muestra en esta lección."
+quiz:
+  - q: "¿Qué muestra una curva de dependencia parcial?"
+    options:
+      - "La correlación de la variable con el objetivo"
+      - "El error de entrenamiento a medida que cambia la variable"
+      - "La predicción promedio cuando una variable toma cada valor de una malla, dejando las demás variables con sus valores reales en los datos"
+      - "La predicción para la fila más típica"
+    answer: 2
+    explain: "Para cada valor de la malla, la variable se fija a ese valor en todas las filas, el modelo predice y las predicciones se promedian. Las demás variables conservan sus valores reales."
+  - q: "Las líneas ICE de una variable se abren en abanico: algunas suben de forma pronunciada, otras quedan planas, mientras el promedio sube suavemente. ¿Qué sugiere esto?"
+    options:
+      - "El modelo está roto"
+      - "La variable no se usa"
+      - "La malla es demasiado gruesa"
+      - "La variable interactúa con otra variable, y el promedio oculta dos comportamientos"
+    answer: 3
+    explain: "Cuando filas distintas responden de forma distinta a la misma variable, el efecto depende de otras variables. El promedio de líneas empinadas y planas es una pendiente suave que no describe a nadie."
+  - q: "¿Por qué hay que tener cuidado con el extremo derecho de una curva de dependencia parcial si pocas filas tienen valores tan grandes?"
+    options:
+      - "Ahí no se dibuja el gráfico"
+      - "Los valores grandes siempre son atípicos"
+      - "Se le pide al modelo predecir combinaciones que casi no vio, así que la curva es una extrapolación"
+      - "El promedio se vuelve cero"
+    answer: 2
+    explain: "Donde hay pocos datos, la respuesta del modelo es sobre todo una suposición, y fijar la variable en un valor extremo en todas las filas crea combinaciones que quizá no existen en la realidad."
+---
+
+## Intuición
+
+La importancia de variables te dice que el **tamaño** importa. No te dice cómo: ¿las casas más grandes siempre cuestan más? ¿El efecto se desvanece? ¿Salta en algún valor? La **dependencia parcial** responde esto haciendo un experimento hipotético sobre el modelo.
+
+Toma tu conjunto de datos. Fija el tamaño de todas las casas en 60 y deja que el modelo prediga, y luego promedia las predicciones. Repítelo con 80, 100 y así sucesivamente. Grafica el promedio de las predicciones contra el tamaño que impusiste. El resultado, un **gráfico de dependencia parcial** (PDP), muestra la respuesta promedio del modelo a una variable, mientras las demás se quedan como están en los datos.
+
+El promedio puede ocultar cosas. Las líneas **ICE** (esperanza condicional individual) dibujan la misma curva hipotética para cada fila por separado: una línea fina por casa. Si todas las líneas son paralelas, el promedio cuenta toda la historia. Si se abren en abanico o se cruzan, el efecto de la variable depende de otras variables. Eso es una **interacción**, y ICE es la forma más rápida de verla.
+
+## Visualízalo
+
+Cada línea gris es una fila a medida que cambia la variable. La línea azul gruesa es su promedio, la dependencia parcial. Tres filas suben de forma pronunciada y tres casi no se mueven, así que la línea azul muestra una subida moderada que no describe a ninguno de los dos grupos. La zona sombreada a la derecha tiene pocas filas: la curva ahí es una extrapolación.
+
+<Figure caption="Líneas ICE y su promedio (ilustrativo). El abanico de líneas revela una interacción que el promedio oculta.">
+<PartialDependence xLabel="Valor de la variable" yLabel="Predicción" iceLabel="Una línea por fila (ICE)" averageLabel="Promedio (dependencia parcial)" sparseLabel="Pocas filas" />
+</Figure>
+
+## La matemática
+
+Para un modelo <M tex="f" />, una variable <M tex="j" /> y las demás variables <M tex="x_C" /> (el complemento), la dependencia parcial en el valor <M tex="x" /> es el promedio sobre las <M tex="n" /> filas de los datos:
+
+<MathBlock tex="\mathrm{PD}_j(x) = \frac{1}{n}\sum_{i=1}^{n} f\big(x,\; x_C^{(i)}\big)" />
+
+donde <M tex="x_C^{(i)}" /> son los valores de las demás variables en la fila <M tex="i" />. La curva ICE de la fila <M tex="i" /> es un solo término de esta suma:
+
+<MathBlock tex="\mathrm{ICE}_j^{(i)}(x) = f\big(x,\; x_C^{(i)}\big)" />
+
+Así, el PDP es el promedio de las curvas ICE. Este cálculo supone que la variable puede cambiar de forma independiente de las demás. Si la variable <M tex="j" /> está muy correlacionada con otra, fijarla a un valor en todas las filas crea filas poco realistas (una casa diminuta con diez dormitorios), y las respuestas del modelo ahí no deben confiarse.
+
+Un **PDP de dos variables** promedia sobre todas las demás variables mientras mueve dos a la vez, y se dibuja como un mapa de calor o de contornos; muestra el efecto conjunto de un par.
+
+## Ejemplo resuelto
+
+Un modelo de precios (ilustrativo) se comporta así: si el edificio tiene menos de 20 años, precio = 50 + 2 x tamaño; si no, precio = 50 + 0.5 x tamaño, con el tamaño en metros cuadrados y el precio en miles. Cuatro casas de los datos tienen edades de 5, 10, 40 y 60 años.
+
+1. **ICE con tamaño 60.** Las dos casas nuevas: 50 + 2 x 60 = 170 cada una. Las dos antiguas: 50 + 0.5 x 60 = 80 cada una.
+2. **PDP con tamaño 60.** El promedio es (170 + 170 + 80 + 80) / 4 = 125.
+3. **ICE con tamaño 100.** Nuevas: 50 + 200 = 250. Antiguas: 50 + 50 = 100.
+4. **PDP con tamaño 100.** (250 + 250 + 100 + 100) / 4 = 175.
+5. **Pendientes.** El PDP sube 175 - 125 = 50 en 40 metros cuadrados, es decir, 1.25 por metro cuadrado. Las pendientes ICE son 2 para las casas nuevas y 0.5 para las antiguas. El promedio de las cuatro pendientes, (2 + 2 + 0.5 + 0.5) / 4 = 1.25, coincide con el PDP.
+
+Nadie en los datos tiene una pendiente de 1.25. Quien viera solo el PDP diría que "cada metro cuadrado suma 1.25"; las líneas ICE muestran que son 2 en edificios nuevos y 0.5 en antiguos. La antigüedad del edificio cambia el valor del espacio.
+
+## Cómo lo hace mymlflow
+
+mymlflow no muestra gráficos de dependencia parcial en la app por ahora. La pestaña **Gráficos** ofrece **Importancia de variables** e **Importancia por permutación** en su grupo **Explicabilidad**. Para dibujar las curvas PDP e ICE, descarga el modelo y usa un notebook. El paquete contiene pipeline.joblib, el pipeline ajustado con su preprocesamiento, que recibe como entrada las columnas originales:
+
+```python
+import joblib
+from sklearn.inspection import PartialDependenceDisplay
+
+pipe = joblib.load("pipeline.joblib")
+
+# average (PDP) and per-row (ICE) curves for one feature
+PartialDependenceDisplay.from_estimator(
+    pipe, X_test, features=["size"], kind="both", subsample=200
+)
+```
+
+Aquí X_test es un data frame con las columnas originales, y "size" es un nombre de columna. Usa una submuestra de filas para que el gráfico sea legible y el cálculo rápido. Consulta la página de la documentación sobre descargar el modelo para conocer los formatos de exportación.
+
+## Errores comunes
+
+- **Leer la curva como una ley de la naturaleza.** Describe el modelo, no la realidad. Donde el modelo se equivoca, la curva también.
+- **Leer solo el promedio.** Un promedio plano puede ocultar dos efectos opuestos que se cancelan. Mira siempre las líneas ICE cuando sospeches interacciones.
+- **Confiar en regiones con pocos datos.** Marca dónde los datos son escasos, por ejemplo con una alfombra de puntos sobre el eje, y no interpretes la curva ahí.
+- **Usar PDP con variables muy correlacionadas.** Fijar una variable sin la otra crea filas poco realistas. Considera un gráfico conjunto de dos variables, u otros métodos pensados para entradas correlacionadas.
+- **Usar solo la variable más importante.** La importancia indica dónde mirar; la forma de la curva, y si es monótona, salta o se satura, dice lo que el modelo aprendió. Compara la forma con el conocimiento del dominio.

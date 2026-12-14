@@ -1,0 +1,114 @@
+---
+title: "Alias y promoción de modelos entre espacios de trabajo e instalaciones"
+description: "Apunta @champion a una versión, copia una versión a otro espacio de trabajo y mueve paquetes firmados entre instalaciones con una puerta de validación al importar."
+status: complete
+updated: "2026-12-09"
+---
+
+Esta página explica tres herramientas del registro: los **alias**, **copiar una versión a otro espacio de trabajo** y los **paquetes firmados** para llevar una versión a otra instalación de mymlflow. También explica los comentarios en modelos y despliegues.
+
+## Alias
+
+Un alias es un nombre como `champion` o `challenger` que apunta a una versión de un modelo registrado. Al mover el alias cambia lo que carga tu código (`models:/churn@champion`) sin tocar la versión.
+
+1. Abre el modelo en el registro y elige el panel **Alias**.
+2. Elige una versión junto al nombre del alias y selecciona **Apuntar alias aquí**. Selecciona **Quitar** para borrarlo.
+
+Un alias debe tener de 1 a 100 caracteres. `latest` y nombres como `v3` están reservados. Un modelo puede tener 100 alias. Cada movimiento es un evento del registro, así que los webhooks y los estados de GitHub lo ven (consulta [Eventos del registro](/docs/guides/models/registry-events-and-ci/)).
+
+```bash
+curl -X PUT "$MYMLFLOW/api/v1/registered-models/$MODEL/aliases/champion" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"version": 3}'
+```
+
+```python
+from mlflow_es import Client
+
+c = Client("https://mymlflow.example.com", api_key="pck_...")
+c.governance.set_alias(model_id, "champion", version=3)
+print(c.governance.aliases(model_id))
+```
+
+## Copiar una versión a otro espacio de trabajo
+
+Usa **Copiar a espacio de trabajo** en una versión cuando la misma instalación aloja un espacio de desarrollo y otro de producción. Necesitas permiso de escritura en ambos.
+
+Lo que recibe el espacio de destino:
+
+- Una versión nueva en **staging**. Nunca pasa a ser la versión actual ni llega a producción por sí sola.
+- Los bytes del modelo, las métricas, los parámetros, las notas y el commit con el que se construyó.
+- Una fila en el historial de transferencias de ambos espacios, para que la página de linaje muestre de dónde vino.
+- Si el espacio de destino exige validación independiente, una **solicitud de validación** para la versión nueva. Nadie puede ponerla en producción hasta que un validador la apruebe (la misma puerta que cualquier otra forma de registrar un modelo).
+
+```python
+result = c.governance.copy_version(model_id, version_id, target_workspace_id, name="churn")
+print(result["version_id"], result["validation"])  # none | requested | approved
+```
+
+## Paquetes firmados entre instalaciones
+
+Un paquete es un ZIP con el modelo, un manifiesto y una firma. El manifiesto contiene el hash del modelo y la **evidencia** que viaja con la versión: métricas, decisiones de validación, aprobaciones y el commit. La instalación firma el manifiesto con su propia clave Ed25519, así que nada puede cambiar durante el traslado.
+
+**Exportar** (en la instalación de origen)
+
+1. Abre la versión y elige **Exportar paquete**. Necesitas permiso de escritura.
+2. Guarda el archivo. La clave pública de la instalación está en el panel **Transferencias** (**Copiar clave**).
+
+**Confiar** (en la instalación de destino, un administrador del espacio)
+
+1. Abre el espacio de destino, **Transferencias**, **Instalaciones de confianza**.
+2. Pega la clave pública de la instalación de origen y ponle una etiqueta. Los paquetes firmados con cualquier otra clave se rechazan.
+
+**Importar** (en el espacio de destino)
+
+1. Elige **Importar paquete** y selecciona el archivo. Primero mymlflow muestra qué contiene: modelo, versión, métricas, quién firmó, si la firma es válida y si el origen validó la versión.
+2. Confirma. La versión se crea en **staging** con la puerta de validación descrita arriba.
+
+Una instalación siempre confía en su propia clave, así que un paquete exportado e importado en la misma instalación no necesita configuración.
+
+Un administrador del espacio también puede activar **Aceptar solo versiones validadas en el origen**. Con eso, se rechaza un paquete cuya evidencia no tenga una validación aprobada.
+
+```bash
+# exportar, inspeccionar e importar
+curl -H "Authorization: Bearer $KEY" -o churn-v3.mlbundle.zip \
+  "$SRC/api/v1/registered-models/$MODEL/versions/$VERSION/bundle"
+curl -H "Authorization: Bearer $KEY2" -F file=@churn-v3.mlbundle.zip \
+  "$DST/api/v1/workspaces/$WS/model-bundles/inspect"
+curl -H "Authorization: Bearer $KEY2" -F file=@churn-v3.mlbundle.zip \
+  "$DST/api/v1/workspaces/$WS/model-bundles?name=churn"
+```
+
+```python
+src.governance.export_bundle(model_id, version_id, "churn-v3.mlbundle.zip")
+dst.governance.trust_key(ws, src_public_key, "instalación de producción")
+print(dst.governance.inspect_bundle(ws, "churn-v3.mlbundle.zip")["would_import"])
+dst.governance.import_bundle(ws, "churn-v3.mlbundle.zip")
+```
+
+### Rechazos
+
+| Motivo | Qué significa |
+|---|---|
+| `bundle_signature_invalid` | La firma o el hash del modelo no cuadra. No se importa nada. |
+| `bundle_key_untrusted` | La instalación que firmó no está en la lista de confianza de este espacio. |
+| `bundle_not_validated` | El espacio solo acepta versiones validadas en el origen. |
+| `bundle_too_large` | El paquete supera `PYCARET_TRANSFER_MAX_BYTES` (512 MiB por defecto). |
+| `model_transfers_limit_reached` | Se alcanzó el tope diario de la evaluación. |
+
+### Límites y ajustes
+
+- `PYCARET_TRANSFER_MAX_BYTES`: el modelo más grande que puede llevar un paquete (por defecto 536870912).
+- Las cuentas de evaluación aceptan hasta **10 importaciones o copias por espacio y día** (`max_model_transfers_per_day`).
+- Las versiones creadas desde archivos registrados desde código conservan su marca `deployable`: un paquete nunca hace servible una versión que no lo era.
+
+## Comentarios en modelos y despliegues
+
+Los modelos y los despliegues ya tienen un hilo de conversación como los experimentos y las ejecuciones. Cualquier miembro del espacio puede leerlo; quienes pueden escribir, publicar. Las menciones `@handle` se resuelven entre los miembros del espacio. Al borrar un modelo o un despliegue se borra su hilo.
+
+```python
+c.governance.comment_model(model_id, "Reentrenado con datos de marzo, listo para revisar @maria")
+print(c.governance.model_comments(model_id)["total"])
+```
+
+Las rutas son `GET` y `POST` `/registered-models/{id}/comments` y `/deployments/{id}/comments`. Para editar y borrar se usan `PATCH` y `DELETE` `/comments/{id}`, como antes.

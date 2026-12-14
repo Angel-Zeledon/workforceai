@@ -1,0 +1,142 @@
+---
+title: "Training environments"
+description: "Describe the Python packages, conda environment or container image your training code needs, keep versions, and let agents reuse what they built."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+An **environment** says what your training command needs to run: Python packages, a conda environment or a whole container image. You create it once in the workspace and choose it when you submit a [training job](/docs/training/custom-jobs/). The agent that runs the job builds it the first time and reuses it afterwards.
+
+Environments are listed in the workspace settings, under **Environments**.
+
+## Kinds
+
+| Kind | What you write in the spec | What the agent does |
+|---|---|---|
+| `pip` | The text of a `requirements.txt` file, one package per line. | Creates a virtual environment with the Python version you chose and installs the packages. |
+| `conda` | The text of an `environment.yml` file. | Creates the conda environment. The machine needs conda; without it the job fails with a clear error. |
+| `image` | An image reference, for example `nvcr.io/nvidia/pytorch:24.05-py3`. | Runs your command inside that image with Docker. Only agents allowed to use Docker take these jobs; see [Bring your own container image](/docs/training/distributed/#bring-your-own-container-image). |
+
+Other fields:
+
+- **Python version**, for `pip` environments (for example `3.12`).
+- **GPU**, a flag that marks the environment as meant for GPU machines.
+- **Description**, free text for your team.
+
+## Versions
+
+Environments are versioned by name. Each version is fixed for good: you never edit one, you add a new version.
+
+- Saving an environment with a new name creates version 1.
+- Saving under an existing name with a different spec creates the next version.
+- Saving under an existing name with the same spec as the latest version creates nothing: you get that latest version back.
+
+A job records the exact version it used, so re-running or retrying a job always uses the same packages.
+
+## Build cache on the agent
+
+Each version has a fingerprint of its spec (`spec_hash`). The agent keeps what it builds in its environment cache folder, one subfolder per fingerprint, and reuses it for every later job with the same spec. Only the first job on each machine waits for the build.
+
+The cache folder is set on the agent with `MLFLOW_AGENT_ENV_CACHE`. Give it enough disk: a GPU deep learning environment can take several gigabytes. Deleting the folder is safe; the next job builds again.
+
+<Tip>
+
+Pin the versions in your requirements (`torch==2.5.1`, not `torch`). An unpinned spec keeps the same fingerprint while the packages it installs change over time, so two machines can end up with different builds.
+
+</Tip>
+
+## Images and digests
+
+By default a `pip` or `conda` environment is a virtual environment on the machine. A machine that runs its jobs in containers can build the environment into a **container image** instead, and then every run records the image it used.
+
+1. Start the agent with `MLFLOW_AGENT_DOCKER=1` and `MLFLOW_AGENT_BUILD_IMAGES=1` (it needs access to a Docker daemon).
+2. The first job that uses a `pip` or `conda` version builds an image tagged `mymlflow-env:<first 20 characters of the spec_hash>` and runs your command inside it. The build output appears in the job log. Later jobs on that machine reuse the image.
+3. For an `image` environment the agent pulls the image when it is not on the machine yet.
+
+Whenever a job runs in an image, the agent reports its **digest** (`sha256:...`, the image's content fingerprint, taken from the registry digest when there is one and from the image id otherwise). The platform keeps it:
+
+- on the job (`image` in the job detail and in the SDK's `job.image`);
+- as the tags `mymlflow.image_digest` and `mymlflow.image_ref` on the job's tracking run;
+- in the environment version's list of images (**Settings > Environments**, open a version, **Images**; or `GET /api/v1/training-environments/{id}/builds`). The newest 50 per version are kept.
+
+### Reproduce a run from its digest
+
+Open the job, copy the image digest, and run your code again in that exact image on a machine that has it:
+
+```bash
+docker run --rm -it mymlflow-env:0123456789abcdef0123 python train.py
+```
+
+Two runs with the same digest ran on the same software. If the image is gone from the machine, create the environment version again: the same spec gives the same version, and a new build gives a new digest you can compare. Pin the versions in the spec for the build to be repeatable.
+
+### Settings on the agent
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `MLFLOW_AGENT_DOCKER` | Allow jobs that run in a container. Required. | off |
+| `MLFLOW_AGENT_BUILD_IMAGES` | Build `pip` and `conda` environments as images and record digests. | off |
+| `MLFLOW_AGENT_BASE_IMAGE` | Base image for `pip` builds. | `python:<version>-slim` |
+| `MLFLOW_AGENT_CONDA_BASE_IMAGE` | Base image for `conda` builds. Pinned to a version tag; change it to move to another version. | `condaforge/miniforge3:24.9.2-0` |
+| `MLFLOW_AGENT_PUSH_IMAGES` | Push built images to the workspace registry and pull known ones by digest. Set `0` to turn it off. | on when the workspace has a registry |
+| `MLFLOW_AGENT_GPU_BASE_IMAGE` | Base image for environments marked GPU. | the two above |
+| `MLFLOW_AGENT_BUILD_TIMEOUT` | Seconds a build may take. | `1800` |
+
+### Image registry
+
+A workspace can have one optional container registry. When it is set, an agent that builds an image pushes it as `<registry>/mymlflow-env:<hash>` and reports the digest the registry gave back. The next agent that needs the same spec pulls the image by that digest, checks it, and skips the build. If the pull fails or the digest does not match, it builds the image itself.
+
+Set it in **Settings > Environments > Image registry** (workspace admins), with the SDK (`client.training_registry.set(ws, url=..., username=..., password=...)`) or with `PUT /api/v1/workspaces/{workspace_id}/training-registry`. The address has no `https://`, for example `registry.example.com/team`. The password is stored encrypted as a workspace secret, is never returned by the API (only its last four characters) and is sent only to the agents that run your jobs. The agent logs in with `--password-stdin` into a temporary Docker config folder that it deletes afterwards, so the password is never in a command line or in a log.
+
+A failed push is a warning in the job log; the job still runs. To stop an agent from pushing or pulling, set `MLFLOW_AGENT_PUSH_IMAGES=0` on it.
+
+#### Retention
+
+The registry would grow forever, so mymlflow keeps the last **10** pushed digests per environment (`PYCARET_TRAINING_REGISTRY_KEEP_DIGESTS`, 1 to 1000) and asks the agent to delete older ones. A digest is never deleted while a training job created in the last **30 days** refers to it (`PYCARET_TRAINING_REGISTRY_PROTECT_DAYS`). Deletion is best effort: the agent calls `DELETE /v2/<repo>/manifests/<digest>` with the workspace credential when it starts a job, at most 5 per job. Many registries refuse this (delete disabled, or no permission); the attempt is logged in the job log with a short reason, shown on the build (`registry_delete_error`), retried once a day, and never fails the job. A deleted copy is no longer used for pulls, so the next job builds the image again.
+
+### Security
+
+- The build context holds only the generated Dockerfile and your spec file. Your code, your data and your secrets never enter it, and no build arguments are passed.
+- Without a registry, images stay on the machine that built them and the platform stores only the reference and the digest. With a [registry](#image-registry), agents push the images they build there.
+- Everything else about a job (code, data, connections, tracking key) reaches the container at run time, as for any other job.
+
+## Archive
+
+Archive a version you no longer want offered. Archived versions stay attached to the jobs that used them, and you can still list them. A version that an active job is using cannot be archived (error `training_environment_in_use`); wait for the job to finish or cancel it.
+
+## From the REST API
+
+Listing needs the viewer role; creating and archiving needs the editor role in the workspace.
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/training-environments" />
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/training-environments" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "torch-gpu",
+    "kind": "pip",
+    "python_version": "3.12",
+    "spec": "torch==2.5.1\ntorchvision==0.20.1\npandas==2.2.3\n",
+    "gpu": true,
+    "description": "PyTorch for the image models"
+  }'
+```
+
+The answer is `201` with the new version, or `200` with the latest version when the spec did not change. It includes `id`, `version`, `spec_hash` and `jobs_using`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/workspaces/{workspace_id}/training-environments` | Every version, newest first. Add `include_archived=true` to see archived ones. |
+| `GET /api/v1/training-environments/{id}` | One version. |
+| `GET /api/v1/training-environments/{id}/builds` | Container images built or pulled for the version, newest first (50 at most). |
+| `DELETE /api/v1/training-environments/{id}` | Archives the version (`204`), or `409` while an active job uses it. |
+
+## Related
+
+<CardGrid>
+<Card title="Training jobs" href="/docs/training/custom-jobs/">Use an environment in a job.</Card>
+<Card title="Distributed training" href="/docs/training/distributed/">Container images and GPUs.</Card>
+<Card title="Model packages" href="/docs/training/model-packages/">List what the model needs to be served.</Card>
+</CardGrid>

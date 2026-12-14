@@ -1,0 +1,167 @@
+{
+  "id": "data-engineer",
+  "product": "labs",
+  "level": "intermediate",
+  "hours": 3,
+  "title": {
+    "en": "mymlflow for data engineers",
+    "es": "mymlflow para ingenieros de datos"
+  },
+  "summary": {
+    "en": "Learn how to do a data engineer's job in mymlflow, task first: connect sources, import and version datasets, check and quarantine data, keep it fresh, publish features, handle large tables, orchestrate pipelines, trace lineage and hand clean data to scientists and analysts. Every lesson ends with a short comparison for people who come from Airflow, dbt, Fivetran, Great Expectations, Feast or Spark. An evaluation account has every feature, with clear volume limits.",
+    "es": "Aprende a hacer el trabajo de un ingeniero de datos en mymlflow, empezando por la tarea: conectar fuentes, importar y versionar conjuntos de datos, comprobar y poner en cuarentena datos, mantenerlos al día, publicar variables, manejar tablas grandes, orquestar pipelines, seguir el linaje y entregar datos limpios a científicos y analistas. Cada lección termina con una comparación breve para quien viene de Airflow, dbt, Fivetran, Great Expectations, Feast o Spark. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Connect databases and stores and turn tables and queries into versioned data sources",
+      "Profile, check and quarantine data, and keep it fresh on a schedule",
+      "Publish features and build training sets without leakage",
+      "Handle large tables and chain the work in DAG pipelines with triggers",
+      "Trace lineage, check contracts and watch drift",
+      "Hand clean datasets, features and metrics to scientists and analysts"
+    ],
+    "es": [
+      "Conectar bases de datos y tiendas y convertir tablas y consultas en fuentes de datos versionadas",
+      "Perfilar, comprobar y poner en cuarentena datos, y mantenerlos al día con un calendario",
+      "Publicar variables y crear conjuntos de entrenamiento sin fugas",
+      "Manejar tablas grandes y encadenar el trabajo en pipelines DAG con disparadores",
+      "Seguir el linaje, comprobar contratos y vigilar la deriva",
+      "Entregar conjuntos de datos limpios, variables y métricas a científicos y analistas"
+    ]
+  },
+  "modules": [
+    {
+      "id": "sources",
+      "title": {
+        "en": "Connect and import",
+        "es": "Conectar e importar"
+      },
+      "description": {
+        "en": "Connect a database or a store, import files and links, and read dataset versions.",
+        "es": "Conecta una base de datos o una tienda, importa archivos y enlaces y lee las versiones de un conjunto de datos."
+      },
+      "steps": [
+        "connect-a-source",
+        "import-and-versions",
+        "connectors-and-incremental-sync"
+      ]
+    },
+    {
+      "id": "quality",
+      "title": {
+        "en": "Profile and data quality",
+        "es": "Perfil y calidad de datos"
+      },
+      "description": {
+        "en": "Profile a source, run the data doctor, write checks and quarantine bad rows.",
+        "es": "Perfila una fuente, pasa el doctor de datos, escribe comprobaciones y pon en cuarentena las filas malas."
+      },
+      "steps": [
+        "profile-and-doctor",
+        "checks-and-quarantine"
+      ]
+    },
+    {
+      "id": "transforms",
+      "title": {
+        "en": "SQL transformations",
+        "es": "Transformaciones SQL"
+      },
+      "description": {
+        "en": "Build tables from SQL models that read each other, store them as views, tables or incremental results, and backfill old dates.",
+        "es": "Crea tablas con modelos SQL que se leen entre sí, guárdalas como vistas, tablas o resultados incrementales, y recalcula fechas antiguas."
+      },
+      "steps": [
+        "sql-models-and-backfill"
+      ]
+    },
+    {
+      "id": "freshness",
+      "title": {
+        "en": "Keep data fresh",
+        "es": "Mantener los datos al día"
+      },
+      "description": {
+        "en": "Refresh on a schedule and decide what happens when columns change.",
+        "es": "Actualiza con un calendario y decide qué pasa cuando cambian las columnas."
+      },
+      "steps": [
+        "keep-data-fresh",
+        "data-contracts"
+      ]
+    },
+    {
+      "id": "features",
+      "title": {
+        "en": "Feature store",
+        "es": "Almacén de variables"
+      },
+      "description": {
+        "en": "Publish reusable features and build training sets that only see the past.",
+        "es": "Publica variables reutilizables y crea conjuntos de entrenamiento que solo ven el pasado."
+      },
+      "steps": [
+        "feature-store"
+      ]
+    },
+    {
+      "id": "scale",
+      "title": {
+        "en": "Scale",
+        "es": "Escala"
+      },
+      "description": {
+        "en": "Work with tables that do not fit in memory: partitions, samples, refits and partitioned scoring.",
+        "es": "Trabaja con tablas que no caben en memoria: particiones, muestras, reajustes y puntuación por particiones."
+      },
+      "steps": [
+        "large-data"
+      ]
+    },
+    {
+      "id": "pipelines",
+      "title": {
+        "en": "Pipelines and schedules",
+        "es": "Pipelines y calendarios"
+      },
+      "description": {
+        "en": "Chain data, checks, training and gates into a DAG with triggers and reruns.",
+        "es": "Encadena datos, comprobaciones, entrenamiento y puertas en un DAG con disparadores y reejecuciones."
+      },
+      "steps": [
+        "dag-pipelines"
+      ]
+    },
+    {
+      "id": "governance",
+      "title": {
+        "en": "Lineage, contracts and monitoring",
+        "es": "Linaje, contratos y monitorización"
+      },
+      "description": {
+        "en": "See what depends on your data, check a contract and watch freshness and drift.",
+        "es": "Mira qué depende de tus datos, comprueba un contrato y vigila frescura y deriva."
+      },
+      "steps": [
+        "lineage-and-contracts",
+        "monitor-data-health",
+        "catalog-and-glossary",
+        "search-lineage-and-inbox"
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": {
+        "en": "Hand-off",
+        "es": "Entrega"
+      },
+      "description": {
+        "en": "Package derived datasets, features and metrics for data scientists and analysts.",
+        "es": "Empaqueta conjuntos derivados, variables y métricas para científicos de datos y analistas."
+      },
+      "steps": [
+        "hand-data-to-ds-and-da"
+      ]
+    }
+  ]
+}

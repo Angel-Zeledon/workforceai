@@ -1,0 +1,128 @@
+---
+sourceHash: "1c532a7b92dc"
+title: "Clases desbalanceadas"
+description: "Cuando una clase es rara, la exactitud engaña. Métricas y soluciones que respetan a la clase minoritaria."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Medir el desbalance de clases"
+  - "Elegir métricas que respeten a la clase minoritaria"
+  - "Comparar pesos de clase, remuestreo y cambios de umbral"
+prerequisites:
+  - "evaluation/classification-metrics"
+docs:
+  - "tasks/classification"
+  - "guides/data/explore"
+tryIt:
+  section: data
+  label: "Revisa la señal de desbalance"
+  steps:
+    - "Abre Datos y elige un conjunto de datos con un objetivo categórico."
+    - "Haz clic en Explorar y abre la pestaña Calidad."
+    - "Busca la tarjeta Balance de clases y lee la razón entre la clase mayoritaria y la minoritaria."
+    - "Abre la pestaña Resumen y busca una advertencia de desbalance de clases en el objetivo."
+quiz:
+  - q: "Un conjunto de datos tiene 950 negativos y 50 positivos. ¿Qué exactitud tiene un modelo que siempre predice negativo?"
+    options:
+      - "50%"
+      - "5%"
+      - "0%"
+      - "95%"
+    answer: 3
+    explain: "Acierta en los 950 negativos y falla en los 50 positivos: 950 de 1,000, o sea 95%, sin encontrar ninguno de los casos que te importan."
+  - q: "¿Qué cambio NO altera el modelo, solo cómo sus puntajes se convierten en decisiones?"
+    options:
+      - "Pesos de clase"
+      - "Mover el umbral de decisión"
+      - "Sobremuestreo de la clase minoritaria"
+      - "Reunir más filas de la clase minoritaria"
+    answer: 1
+    explain: "El umbral se aplica a la probabilidad predicha después del entrenamiento. Los pesos y el remuestreo cambian el entrenamiento; más datos cambian el conjunto de datos."
+  - q: "¿Dónde debe hacerse el sobremuestreo en un flujo de validación?"
+    options:
+      - "En todo el conjunto de datos, antes de dividir"
+      - "Solo en el conjunto de prueba"
+      - "No importa"
+      - "Solo en la parte de entrenamiento de cada partición, nunca en las filas que se van a puntuar"
+    answer: 3
+    explain: "Las filas duplicadas o sintéticas copiadas a la parte de validación hacen que el puntaje sea optimista, porque el modelo ya vio casi copias de las filas con las que se le evalúa."
+---
+
+## Intuición
+
+Imagina un detector de humo que nunca suena. En un edificio donde los incendios son muy raros, acierta casi todos los días. Nadie diría que es bueno. Un clasificador entrenado con datos donde una clase es rara cae en la misma trampa: predecir siempre la clase común da una exactitud alta y un modelo inútil.
+
+El **desbalance de clases** significa que las clases tienen tamaños muy distintos. Es normal en fraude, detección de fallas, enfermedades raras y abandono de clientes. No es un defecto de los datos; así es el mundo. Los problemas empiezan cuando se usa la vara de medir equivocada, o cuando el modelo tiene muy pocas filas de la clase minoritaria de las que aprender.
+
+Hay tres niveles de respuesta, del más barato al más costoso:
+
+1. **Medir con honestidad.** Usa métricas que miren a la clase minoritaria.
+2. **Mover el umbral de decisión.** Decide cuánto cuesta un caso perdido comparado con una falsa alarma.
+3. **Cambiar el entrenamiento.** Dale más peso a las filas minoritarias, remuestrea o reúne más de ellas.
+
+## Visualízalo
+
+<Figure caption="Un objetivo de 1,000 filas con 50 filas minoritarias. Una división 70/30 estratificada mantiene la misma proporción en ambas partes. Un modelo que siempre dice 'mayoritaria' aún obtiene 95% de exactitud.">
+<ClassImbalanceBars allLabel="1,000 filas: 950 mayoritarias, 50 minoritarias (19 a 1)" trainLabel="Entrenamiento: 665 + 35" testLabel="Prueba: 285 + 15" trapLabel="Predecir siempre la clase mayoritaria: 95% de exactitud, 0 filas minoritarias encontradas" />
+</Figure>
+
+La proporción minoritaria es una franja delgada. Por eso la exactitud, que cuenta cada fila por igual, esconde lo que pasa con ella.
+
+## La matemática
+
+Sean <M tex="n_{\text{maj}}" /> y <M tex="n_{\text{min}}" /> las filas de cada clase. La **razón de desbalance** es
+
+<MathBlock tex="\rho = \frac{n_{\text{maj}}}{n_{\text{min}}}" />
+
+y la exactitud del modelo que siempre predice la mayoritaria es <M tex="n_{\text{maj}}/(n_{\text{maj}}+n_{\text{min}})" />.
+
+Con una matriz de confusión (verdaderos positivos TP, falsos positivos FP, falsos negativos FN, verdaderos negativos TN), tres métricas que respetan a la minoritaria:
+
+<MathBlock tex="\text{precision} = \frac{TP}{TP+FP}, \qquad \text{recall} = \frac{TP}{TP+FN}, \qquad F_1 = \frac{2\,\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}" />
+
+**La exactitud balanceada** es el promedio del recall de cada clase: <M tex="\tfrac{1}{2}\left(\tfrac{TP}{TP+FN} + \tfrac{TN}{TN+FP}\right)" />.
+
+**Los pesos de clase** reescalan la pérdida. Una elección común da a la clase <M tex="c" /> el peso
+
+<MathBlock tex="w_c = \frac{n}{K\, n_c}" />
+
+donde <M tex="n" /> es el número de filas, <M tex="K" /> el número de clases y <M tex="n_c" /> las filas de la clase <M tex="c" />. Las clases raras reciben pesos mayores, así que cada error en ellas cuesta más.
+
+## Ejemplo resuelto
+
+Tenemos 1,000 filas: 950 negativas, 50 positivas. La razón de desbalance es 19 a 1, que el perfil reporta como advertencia (ver abajo). Predecir siempre negativo da 95% de exactitud y recall 0.
+
+Un modelo real produce esta matriz de confusión con el umbral por defecto de 0.5:
+
+| | Predicho positivo | Predicho negativo |
+|---|---|---|
+| Real positivo (50) | TP = 30 | FN = 20 |
+| Real negativo (950) | FP = 40 | TN = 910 |
+
+- Exactitud = (30 + 910) / 1000 = **0.94**, menor que la del modelo que no hace nada.
+- Precisión = 30 / 70 = 0.43, recall = 30 / 50 = 0.60, F1 = **0.50**.
+- Exactitud balanceada = (0.60 + 910/950) / 2 = **0.78**.
+
+Con la exactitud, este modelo parece peor que no hacer nada. Con F1 y recall es claramente útil. Esa es la clave de la lección: la métrica decide el veredicto.
+
+**Mover el umbral.** Si perder un positivo cuesta mucho más que una falsa alarma, baja el umbral. Supón que, con un umbral más bajo, el modelo atrapa 40 de los 50 positivos, con 100 falsas alarmas (TP = 40, FP = 100, FN = 10, TN = 850). El recall sube a 0.80, la precisión baja a 0.29, el F1 es 0.42 y la exactitud 0.89. Si eso es mejor depende de los costos: si cada caso perdido cuesta diez veces una falsa alarma, sí lo es. Estos números se calculan a partir de las matrices de arriba; las matrices mismas son ilustrativas.
+
+**Pesos de clase.** Con 950 y 50 filas, los pesos son 1000 / (2 x 950) = 0.53 para la mayoritaria y 1000 / (2 x 50) = 10 para la minoritaria. Cada fila minoritaria cuenta unas 19 veces más, así que el peso total de las dos clases queda igual.
+
+## Cómo lo hace mymlflow
+
+- **Señal de desbalance.** El perfil de datos compara la clase más grande y la más pequeña del objetivo. Una razón de **3 a 1 o más** muestra una advertencia de **desbalance de clases**; de **10 a 1 o más** la muestra como error. La tarjeta **Balance de clases** de la pestaña **Calidad** muestra la razón, y la advertencia indica los conteos reales y sugiere F1, exactitud balanceada o AUC ROC. Una clase con menos de 2 filas genera un error de **clase rara**, porque no puede aparecer en ambos lados de una división.
+- **División estratificada.** Para clasificación, la división de reserva y la estrategia de particiones por defecto (**K-fold estratificada**) mantienen las proporciones de clase iguales en cada parte.
+- **Pesos de clase.** Algunos algoritmos exponen un hiperparámetro `class_weight` (por ejemplo `balanced`, que da más importancia a las clases raras, y `None`, que cuenta cada fila por igual). La ayuda de hiperparámetros de la app explica cada opción.
+- **Umbral.** El gráfico **Barrido de umbral** de una ejecución muestra cómo se mueven la precisión y el recall al cambiar el umbral, para que elijas un valor según tus propios costos.
+- **Todavía no hay paso de remuestreo.** La lista de transformaciones de Pipeline Studio no tiene, por ahora, un paso de sobremuestreo o submuestreo, así que el remuestreo debe hacerse en los datos que subes, lo que requiere cuidado (ver abajo).
+
+## Errores comunes
+
+- **Juzgar por la exactitud.** Premia a la clase mayoritaria. Usa recall, precisión, F1, exactitud balanceada o la curva precisión-recall, y revisa la matriz de confusión.
+- **Remuestrear antes de dividir.** Duplicar o sintetizar filas antes de la división pone copias de la misma fila a ambos lados. Remuestrea solo dentro de la parte de entrenamiento.
+- **Tratar 0.5 como sagrado.** El umbral por defecto supone costos iguales. Elígelo según el costo de cada tipo de error.
+- **Balancear el conjunto de prueba.** El conjunto de prueba debe reflejar la mezcla real de clases; si no, la precisión engaña. Balancea el entrenamiento, no la evaluación.
+- **Ignorar minorías diminutas.** Con 15 positivos en un conjunto de prueba, cada métrica es ruidosa. Reporta la incertidumbre, prefiere validación cruzada o reúne más filas minoritarias. Más datos reales suele ser la mejor solución.

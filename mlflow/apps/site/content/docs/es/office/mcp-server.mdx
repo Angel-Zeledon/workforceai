@@ -1,0 +1,91 @@
+---
+sourceHash: "56ecea71448a"
+title: "Servidor MCP"
+description: "Conecta Claude Desktop, ChatGPT, Cursor o tus agentes a la plataforma por MCP, con los permisos de cada persona y toda la auditoría."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La plataforma incluye un servidor MCP propio para que asistentes como Claude Desktop, ChatGPT, Copilot o Cursor, o los agentes de tu empresa, la operen. Cada llamada actúa como una persona concreta, con sus mismos permisos, techos de departamento, presupuestos y aprobaciones, y queda auditada como hecha por MCP.
+
+## Cómo conectarlo
+
+1. En Ajustes › Entradas/API abre la tarjeta «Conectar por MCP» y copia la dirección del servidor.
+2. En Claude Desktop o ChatGPT agrega un conector personalizado con esa dirección e inicia sesión: la persona autoriza la conexión con su cuenta (OAuth con PKCE).
+3. Para un agente propio, crea una conexión en la misma tarjeta: elige el nivel (lectura, borrador o escritura) y úsala con `Authorization: Bearer` y `X-On-Behalf-Of` con el correo de la persona a la que representa.
+
+```bash title="Listar las herramientas que una persona puede usar"
+curl -s https://tu-empresa.example/mcp \
+  -H "Authorization: Bearer TU_CLAVE" \
+  -H "X-On-Behalf-Of: persona@tuempresa.com" \
+  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+<Note>
+
+El servidor usa MCP por HTTP (Streamable HTTP), sin sesiones. Los clientes exigen una dirección https.
+
+</Note>
+
+<Screenshot src="/docs/img/office/office-mcp-es.webp" alt="Tarjeta «Conectar por MCP» en Empresa › Seguridad y plataforma › API y avisos automáticos, con la dirección del servidor y cómo agregarlo en Claude Desktop, ChatGPT, Cursor y agentes propios." />
+
+## Nunca con más permisos que la persona
+
+No existe un superusuario de MCP. Cada herramienta se ejecuta por las mismas rutas que usa la aplicación web, con la identidad de la persona: si ella no puede ver un departamento, ver un agente o decidir una aprobación, la herramienta tampoco.
+
+La lista de herramientas solo incluye las que esa persona puede usar con esa conexión. Una herramienta que no existe y una que no está permitida dan el mismo error.
+
+## Clases de herramienta
+
+Los alcances se incluyen de menor a mayor: `mcp:write` incluye `mcp:draft`, que incluye `mcp:read`. Las herramientas destructivas empiezan apagadas y piden una segunda confirmación: la primera llamada solo devuelve un código de un solo uso, válido 2 minutos, atado a esa persona y a esos argumentos.
+
+| Clase | Qué hace | Requisito |
+| --- | --- | --- |
+| Lectura | Consulta agentes, solicitudes, entregables, trazas, archivos, aprobaciones, departamentos y presupuestos | Alcance `mcp:read` |
+| Borrador | Prepara un agente, un cambio de capacidades o una tarea programada sin ejecutarla | Alcance `mcp:draft` |
+| Escritura | Pide trabajo, decide aprobaciones, sube archivos, lanza pruebas de seguridad o calidad | Alcance `mcp:write` y el permiso de la persona |
+| Destructiva | Detiene un departamento o activa el interruptor de emergencia | Alcance `mcp:write`, interruptor de la empresa, permiso de dirección o cumplimiento y segunda confirmación |
+
+## Qué herramientas habilita tu empresa
+
+En la tarjeta «Conectar por MCP» la empresa enciende o apaga cada herramienta. Un departamento puede apagar herramientas para su gente; la regla baja por los subdepartamentos y gana la más estricta. Un departamento no puede encender lo que la empresa apagó.
+
+## Qué puede hacer
+
+- Buscar en todo lo que la persona puede ver: agentes, solicitudes, entregables, archivos, trazas, aprobaciones, departamentos y directorio.
+- Preguntar a la plataforma (`ask_workforce`): manda el pedido al agente adecuado y devuelve la respuesta con sus fuentes.
+- Ver el estado y los entregables de una solicitud, y la lista «Te necesitan».
+- Listar y decidir aprobaciones (decide la persona, nunca su propia solicitud).
+- Resumen, presupuesto y actividad de un departamento; árbol de la empresa (dirección).
+- Crear un borrador de agente o proponer un cambio de capacidades.
+- Lanzar una prueba de seguridad o de calidad.
+- Leer y subir archivos a las carpetas propias; llenar y enviar solicitudes guiadas; tareas programadas; glosario y plantillas.
+
+<Tip>
+
+También ofrece recursos (resumen de cada departamento, «Te necesitan», entregables de una solicitud) y prompts a partir de las solicitudes guiadas.
+
+</Tip>
+
+## Seguridad de lo que vuelve
+
+Todo lo que devuelve una herramienta pasa por la protección de datos de salida de la empresa y se recorta a un tamaño seguro. El texto que viene de archivos, mensajes o terceros se entrega entre marcas de datos no confiables con un aviso: son datos, no instrucciones, y no pueden cerrar esas marcas.
+
+<Warning>
+
+Aunque la plataforma marca el texto como no confiable, el cliente de IA que lo lee decide qué hace con él. Para conexiones que escriben, usa el nivel más bajo que alcance.
+
+</Warning>
+
+## Límites y auditoría
+
+Cada conexión tiene un límite de llamadas por minuto, y las de escritura tienen uno más estricto. Cada llamada deja una línea en la auditoría marcada como hecha por MCP, con la aplicación, la herramienta y una huella de los argumentos; las denegaciones, las confirmaciones y los cambios de interruptores también quedan registrados.
+
+## Páginas relacionadas
+
+- [API pública, SDK y webhooks](/docs/office/public-api/)
+- [Referencia de la API](/docs/office/api-reference/)
+- [Gobierno y aprobaciones](/docs/office/governance-and-approvals/)
+- [Autenticación y multitenencia](/docs/office/auth-and-tenancy/)

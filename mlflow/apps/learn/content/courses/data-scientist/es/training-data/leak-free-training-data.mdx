@@ -1,0 +1,49 @@
+---
+sourceHash: "9091402f3b87"
+title: "Comprueba fugas en un conjunto de datos y crea un conjunto de entrenamiento"
+description: "Pasa el doctor de datos contra tu objetivo y crea un conjunto de entrenamiento al momento exacto desde vistas de variables."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["data/data-leakage", "data/train-test-split"]
+docs: ["guides/data/data-doctor", "guides/data/feature-store"]
+checkpoint: "Deberías ver hallazgos del doctor de datos para tu columna objetivo, una corrección aplicada dentro de un pipeline y un conjunto de entrenamiento guardado como conjunto de datos tras una vista previa."
+---
+
+En este paso te asegurarás de que los datos con los que entrenas no pueden ver la respuesta, y crearás un conjunto de entrenamiento que respeta el tiempo. Importa porque una fuga hace que un modelo parezca excelente hasta el día en que se encuentra con datos reales.
+
+## La idea
+
+El **doctor de datos** lee un conjunto de datos frente a la columna que quieres predecir y nombra lo que probablemente hará que un modelo luzca bien y falle: una columna que casi predice la respuesta, una columna que solo se rellena después del resultado, identificadores, columnas constantes, clases raras, duplicados y datos que cambian con el tiempo. Cada hallazgo tiene una corrección propuesta que espera por ti. El **almacén de variables** crea un conjunto de entrenamiento donde cada fila ve, para cada variable, el valor más reciente en el momento de su etiqueta o antes, de modo que nada del futuro entra.
+
+<Screenshot src="/courses/data-scientist/leak-free-training-data-es.webp" alt="Desglose del puntaje de calidad con penalizaciones y tarea sugerida" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una fuente de datos, **Explorar**, y lee la lista del **doctor de datos** sobre las pestañas. Abre la **?** de un hallazgo para leer por qué importa.
+2. En un pipeline, abre el paso **Datos**; ahora los hallazgos traen correcciones que se corresponden con ajustes del pipeline: dejar fuera una columna, rellenar celdas vacías, dividir una fecha, leer texto como números, equilibrar clases, dejar fuera clases raras o usar menos partes de validación. Pulsa una; el hallazgo muestra **Aplicada**.
+3. Para un hallazgo sin corrección de un clic (filas duplicadas, datos que cambian con el tiempo), corrígelo en el origen o elige una validación basada en el tiempo, y lee el resultado con cuidado.
+4. Abre **Datos**, **Almacén de variables** y pulsa **Crear conjunto de entrenamiento**. Elige la **Tabla de etiquetas**, las **Vistas de variables**, asigna las claves y elige la **Columna de tiempo de la etiqueta**.
+5. Pulsa **Vista previa**, comprueba cuántas filas encontraron valores en cada vista y luego **Crear conjunto de entrenamiento**. Inicia un experimento con el nuevo conjunto de datos o elígelo en el constructor de pipelines.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Ignorar una fuga grave porque la puntuación se ve estupenda. La puntuación estupenda es el síntoma.
+- Dividir al azar cuando los datos tienen fechas. Revisa **Datos que cambian con el tiempo** y prefiere una validación ordenada en el tiempo.
+- Crear un conjunto de entrenamiento sin columna de tiempo de la etiqueta, salvo que las etiquetas hablen de hoy.
+
+## Si vienes de…
+
+- **scikit-learn.** Usarías `train_test_split`, un `Pipeline` y tus propias comprobaciones. Aquí una receta de pipeline, la validación cruzada y el doctor están en un mismo sitio y usan siempre las mismas reglas fijas.
+- **Feast.** La unión a un instante dado es la misma idea que recuperar variables históricas para una tabla de etiquetas. Aquí el resultado se guarda como conjunto de datos en un paso.
+- **Jupyter.** Una búsqueda de fugas en un notebook es un script a medida. El doctor te da una lista de partida con motivos, así que el tiempo de notebook se dedica a los hallazgos que requieren criterio.

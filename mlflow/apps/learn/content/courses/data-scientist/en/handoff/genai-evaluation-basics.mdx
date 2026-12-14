@@ -1,0 +1,46 @@
+---
+title: "Evaluate an LLM app: prompts, traces and test sets"
+description: "Version a prompt, send traces and compare two candidates on a test set before moving an alias."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/prompts", "api/llm-tracing", "api/llm-evaluation"]
+checkpoint: "You should see a prompt with versions and a production alias, a trace with spans, tokens and cost, and a comparison of two candidates by pass rate."
+---
+
+In this step you will treat a prompt like code: versioned, traced and tested before it ships. It matters because a wording change can improve one case and break ten, and only a test set shows it.
+
+## The idea
+
+A **prompt** is a template with variables that has versions, a **Compare versions** view and **aliases** such as `production`. **Traces** record each call of an app, with spans, tokens and cost. A **test set** holds cases and **checks**; you pick two candidates (two models, or two prompt versions) and compare pass rates. The model and the prompt version can then be promoted by moving an alias, not by editing the app.
+
+## Step by step
+
+<Steps>
+
+1. Open **Prompts** and select **New prompt**. Choose **Text** or **Chat messages**, write the template with variables and create it. Use **Try it** to fill the variables.
+2. Change the wording and **Save version** with a **What changed (optional)** note. Use **Compare versions** to see the lines and variables that changed. Under **Aliases** use **Point alias here** to move `production`.
+3. Open **Traces** and select **Send traces**: create an API key with the scope `track` and use an OTLP/HTTP exporter. Open a trace and read the spans, tokens and cost.
+4. In **Models**, **LLMs**, create a test set, pick two candidates and choose the checks. Compare pass rates.
+5. If the new version wins, move the alias. **Where it is used** shows which evaluation runs, apps and endpoints load each version.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Judging a prompt on three examples. Build a test set with the awkward cases.
+- Editing a prompt in place. Save a version so you can compare and go back.
+- Reading cost only per call. Look at cost per passing case.
+
+## If you come from…
+
+- **MLflow.** If you already use tracing and evaluation helpers, an OTLP exporter and the same key as run tracking get traces in; prompts and aliases are here in the app.
+- **Weights & Biases.** Trace trees, token and cost views and side-by-side comparisons are the familiar shape; here they sit next to the model registry and the prompt aliases that actually serve traffic.
+- **Jupyter.** An evaluation loop in a notebook is fine for a first look. A saved test set and a versioned prompt make the same check something a colleague can rerun.

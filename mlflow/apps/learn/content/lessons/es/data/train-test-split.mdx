@@ -1,0 +1,117 @@
+---
+sourceHash: "08c82e25518d"
+title: "Dividir los datos: entrenamiento, validación y prueba"
+description: "Por qué reservamos datos, cuántos y cómo dividir cuando las filas no son independientes."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Explicar el papel de los conjuntos de entrenamiento, validación y prueba"
+  - "Elegir un tamaño de división"
+  - "Elegir divisiones estratificadas, por grupo o ordenadas en el tiempo"
+prerequisites:
+  - "data/data-types"
+docs:
+  - "modeling/cross-validation"
+tryIt:
+  section: pipelines
+  label: "Abre la configuración de validación cruzada"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "Abre la parte Modelos y busca la tarjeta Validación cruzada."
+    - "Mira Folds de CV y Estrategia de folds: estos definen cómo se divide la parte de entrenamiento para validar."
+    - "En el asistente de entrenamiento rápido, mueve el control División entrenamiento / prueba y observa cuántas filas van a cada lado."
+quiz:
+  - q: "¿Para qué sirve el conjunto de prueba?"
+    options:
+      - "Elegir hiperparámetros"
+      - "Una estimación final y única del desempeño, con datos que no participaron en el entrenamiento ni en la elección del modelo"
+      - "Hacer más grande el conjunto de entrenamiento"
+      - "Revisar valores faltantes"
+    answer: 1
+    explain: "Cada decisión que se toma con un puntaje (algoritmo, hiperparámetros, variables) gasta algo de la honestidad de esos datos. El conjunto de prueba se aparta para que un solo puntaje siga siendo honesto."
+  - q: "Un conjunto de datos tiene 1,000 filas y solo 5% son positivas. ¿Por qué usar una división estratificada?"
+    options:
+      - "Mantiene la proporción de cada clase más o menos igual en ambas partes, para que la parte de prueba tenga su parte justa de positivos"
+      - "Hace el entrenamiento más rápido"
+      - "Elimina la clase minoritaria"
+      - "Aumenta el número de filas"
+    answer: 0
+    explain: "Con una división 70/30 totalmente aleatoria, la parte de prueba espera 15 positivos, pero podría tener fácilmente 10 o 20. La estratificación fija la proporción y hace el puntaje más confiable."
+  - q: "Pronosticas las ventas diarias de los próximos 30 días. ¿Qué división es apropiada?"
+    options:
+      - "Una división 70/30 aleatoria de los días"
+      - "Probar con los días más antiguos y entrenar con el resto"
+      - "Entrenar con los días anteriores y probar con los días posteriores"
+      - "Cualquier división, siempre que esté mezclada"
+    answer: 2
+    explain: "En producción el modelo solo tiene el pasado. La prueba debe venir después de los datos de entrenamiento; si no, el modelo se evalúa con días que pudo haber aprendido del futuro."
+---
+
+## Intuición
+
+Un estudiante que practica con el examen del año pasado y luego se califica con el mismo examen no demuestra nada. Para saber si alguien aprendió la materia, se le califica con preguntas que no ha visto. El aprendizaje automático sigue la misma lógica: **un modelo debe evaluarse con filas de las que no aprendió.**
+
+Eso lleva a tres papeles para los datos:
+
+- **Conjunto de entrenamiento**: las filas de las que aprende el modelo.
+- **Conjunto de validación**: filas que se usan para comparar opciones, como algoritmos o hiperparámetros. Miras estos puntajes una y otra vez mientras tomas decisiones.
+- **Conjunto de prueba**: filas que se usan una sola vez, al final, para la estimación final.
+
+¿Por qué separar validación y prueba? Porque cada vez que eliges algo basándote en un puntaje, te ajustas un poco a esos datos. Después de muchas decisiones, el puntaje de validación resulta halagador. El conjunto de prueba no participó en ninguna elección, así que es el único número que puedes citar sin reservas.
+
+En la práctica rara vez apartas un conjunto de validación fijo. Reservas el conjunto de prueba, luego divides la parte de entrenamiento en particiones y vas rotando cuál hace de validación. Eso es la [validación cruzada](/evaluation/cross-validation/).
+
+## Visualízalo
+
+<Figure caption="Una división en una parte de entrenamiento y una de prueba. La parte de entrenamiento se corta en particiones; en cada ronda, una partición es el conjunto de validación. La parte de prueba se usa una vez, al final.">
+<DataSplitBar allLabel="Todas las filas (100%)" trainLabel="Parte de entrenamiento (70%)" testLabel="Prueba (30%)" foldLabel="Partición" validLabel="Validación en esta ronda" testNote="Se usa una vez, al final" />
+</Figure>
+
+## La matemática
+
+Sean <M tex="n" /> filas y una proporción de entrenamiento <M tex="r" />. Entonces la parte de entrenamiento tiene <M tex="rn" /> filas y la de prueba <M tex="(1-r)n" /> filas. Con <M tex="n = 1000" /> y <M tex="r = 0.7" />, son 700 y 300.
+
+El puntaje de prueba es una estimación, y su precisión depende del tamaño de la parte de prueba. Para una exactitud <M tex="p" /> medida en <M tex="m" /> filas de prueba independientes, el error estándar es aproximadamente
+
+<MathBlock tex="\text{SE} = \sqrt{\frac{p\,(1-p)}{m}}" />
+
+y un intervalo aproximado del 95% es <M tex="p \pm 1.96\,\text{SE}" />. Una parte de prueba más grande da una estimación más precisa, pero le quita filas al entrenamiento. La elección de <M tex="r" /> equilibra dos errores: un modelo demasiado débil por haber visto pocos datos, y un puntaje demasiado ruidoso por haberse medido con muy pocos.
+
+Para una clase rara, la división aleatoria misma agrega ruido. Si una fracción <M tex="q" /> de las filas son positivas y la parte de prueba tiene <M tex="m" /> filas, una división aleatoria da un número de positivos en prueba con media <M tex="mq" /> y una dispersión que la estratificación elimina.
+
+## Ejemplo resuelto
+
+Tenemos 1,000 filas, 5% positivas (50 filas), y una exactitud verdadera de alrededor de 0.80.
+
+**Elegir el tamaño.** Usando la fórmula con <M tex="p = 0.8" />:
+
+| Filas de prueba | Error estándar | Semiancho del intervalo del 95% |
+|---|---|---|
+| 100 | 0.040 | 0.078 |
+| 300 | 0.023 | 0.045 |
+| 600 | 0.016 | 0.032 |
+
+Con 100 filas de prueba, un 0.80 medido podría significar cualquier cosa entre aproximadamente 0.72 y 0.88. Con 300 filas el intervalo es casi la mitad de ancho. Por eso los conjuntos de prueba diminutos dan números poco convincentes.
+
+**Estratificar.** Con una división aleatoria 70/30 simple, la parte de prueba (300 filas) espera 15 positivos, pero la desviación estándar de ese conteo es cerca de 3.2 (calculada con la distribución hipergeométrica), así que 12 o 18 positivos son normales. Una división estratificada pone 35 positivos en entrenamiento y 15 en prueba, siempre. Con 15 positivos, el recall seguirá siendo una estimación gruesa (cada caso perdido mueve el valor casi 7 puntos), lo que es una razón para preferir la validación cruzada en datos pequeños o desbalanceados.
+
+**Grupos y tiempo.** Si las filas pertenecen a pacientes, tiendas o usuarios, divide por grupo para que ningún grupo tenga filas en ambos lados. Si las filas están ordenadas en el tiempo y pronosticas el futuro, entrena con la parte anterior y prueba con la parte posterior. Una división aleatoria en estos casos permite que el modelo vea a los vecinos de la respuesta, como se explica en [Fuga de datos](/data/data-leakage/).
+
+## Cómo lo hace mymlflow
+
+- **Hold-out por defecto.** Por defecto, el 70% de las filas se usan para entrenar y el 30% se reservan como conjunto de prueba. En el asistente de entrenamiento rápido, el control **División entrenamiento / prueba** cambia esto y muestra el número de filas de cada lado.
+- **Estratificado para clasificación.** En clasificación, el hold-out se estratifica por el objetivo, así que las proporciones de clase coinciden en ambos lados. La regresión se divide al azar.
+- **Columna de grupo.** Con una **Columna de grupo** elegida en la tarjeta **Validación cruzada**, cada grupo queda completo de un lado, y la proporción de entrenamiento cuenta grupos en lugar de filas. Necesitas al menos tantos grupos como particiones.
+- **Particiones dentro de la parte de entrenamiento.** Los algoritmos se comparan con validación cruzada solo en la parte de entrenamiento (**Folds de CV** de 2 a 20, por defecto 10), para que las filas reservadas no se usen para elegir un modelo.
+- **Series de tiempo.** Los pipelines de pronóstico usan la **Configuración del pronóstico** con una columna de fecha, un horizonte de pronóstico y particiones expansivas o deslizantes, así que la validación siempre viene después del entrenamiento.
+
+## Errores comunes
+
+- **Dividir después del preprocesamiento.** Las estadísticas aprendidas de todas las filas filtran información de prueba. Divide primero; usa pasos de pipeline para todo lo demás.
+- **Leer el puntaje de prueba muchas veces.** Si pruebas diez ideas y te quedas con la que mejor puntúa en el conjunto de prueba, el conjunto de prueba ahora es de validación y su puntaje es optimista.
+- **Un conjunto de prueba demasiado pequeño para significar algo.** Con unas pocas decenas de filas, acepta una gran incertidumbre o usa validación cruzada.
+- **Divisiones aleatorias para datos agrupados o ordenados en el tiempo.** Usa divisiones por grupo o ordenadas en el tiempo siempre que el modelo vaya a encontrar grupos nuevos o el futuro.
+- **Olvidar la clase rara.** Sin estratificación, una clase rara puede casi desaparecer de la parte de prueba.
+- **Separar el conjunto de prueba y volver a agregarlo para ajustar.** Reentrenar con todas las filas al final está bien una vez tomadas las decisiones, pero nunca uses las filas de prueba para tomar esas decisiones.

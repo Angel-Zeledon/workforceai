@@ -1,0 +1,141 @@
+---
+title: "All sources"
+description: "Every file format, database, cloud service, NoSQL store, warehouse and API mymlflow can read, with what you can do with each one."
+status: complete
+updated: "2026-12-13"
+---
+
+mymlflow reads data from files, databases, cloud services, NoSQL stores, warehouses and APIs, and copies it into the workspace as a versioned data source. This page lists every source. The next pages explain each group; [Using connections](/docs/guides/data/connectors/using-connections/) covers testing, the schema browser, incremental sync and limits.
+
+All connectors are **read-only**: mymlflow never writes to a database or an API it reads from. The only exceptions are the bucket connections, which can write files back when you turn that on.
+
+## What the columns mean
+
+- **Browse**: the app lists the tables, collections, indexes, sheets or files the connection can see.
+- **Schema**: the app shows the columns of one table before you import it. For NoSQL stores the schema is inferred from a sample of documents, so fields that are not in the sample are not shown.
+- **SQL**: you can write a read-only `SELECT` against the source.
+- **Incremental**: later refreshes can bring only rows newer than the last copy, using a key column. See [incremental sync](/docs/guides/data/connectors/using-connections/#incremental-sync).
+- **Package / extra**: some sources need an optional client library on the server. On a licensed install the operator installs it with the listed extra (for example `pip install pycaret-server[mongodb]`). If a client is not installed, the test fails with the code `driver_unavailable`. "None" means nothing extra is needed.
+
+## Files
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| CSV, TSV | yes | preview | no | no | none |
+| Excel (.xlsx, .xlsm, .xls) | yes | preview | no | no | `.xls` only: xlrd (`excel-legacy`), BSD-3-Clause |
+| OpenDocument (.ods) | yes | preview | no | no | none |
+| JSON, JSON Lines | yes | preview | no | no | none |
+| Parquet, ORC | yes | preview | no | no | none |
+| Avro | yes | preview | no | no | fastavro (`avro`), MIT |
+| XML (simple tables) | yes | preview | no | no | none |
+| Link (HTTPS) | yes | preview | no | no | none |
+| Bucket (S3, GCS, Azure) | yes | preview | no | no | see [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/), [Google](/docs/guides/data/connectors/google/) |
+
+See [Files](/docs/guides/data/connectors/files/).
+
+## Databases
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| PostgreSQL | yes | yes | yes | yes | psycopg (`postgres`), LGPL-3.0 |
+| MySQL | yes | yes | yes | yes | pymysql (`mysql`), MIT |
+| MariaDB | yes | yes | yes | yes | pymysql (`mariadb`), MIT |
+| SQL Server | yes | yes | yes | yes | pyodbc (`sqlserver`), MIT; ODBC Driver 18 on the server |
+| Oracle Database | yes | yes | yes | yes | oracledb (`oracle`), Apache-2.0 / UPL-1.0 |
+| SQLite (uploaded file) | yes | yes | yes | yes | none |
+| DuckDB (uploaded file) | yes | yes | yes | yes | duckdb (`duckdb`), MIT |
+| ClickHouse | yes | yes | yes | yes | clickhouse-connect (`clickhouse`), Apache-2.0 |
+| Trino | yes | yes | yes | yes | trino (`trino`), Apache-2.0 |
+| Presto | yes | yes | yes | yes | presto-python-client (`presto`), Apache-2.0 |
+| Generic ODBC (Db2 included) | yes | yes | yes | yes | pyodbc (`odbc`), MIT; the vendor's ODBC driver on the server |
+
+See [Databases](/docs/guides/data/connectors/databases/).
+
+## AWS
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| Amazon Redshift | yes | yes | yes | yes | psycopg (`postgres`), LGPL-3.0 |
+| Amazon RDS / Aurora PostgreSQL | yes | yes | yes | yes | psycopg (`postgres`), LGPL-3.0 |
+| Amazon RDS / Aurora MySQL | yes | yes | yes | yes | pymysql (`mysql`), MIT |
+| Amazon Athena | yes | yes | yes | yes | pyathena (`athena`), MIT |
+| Amazon DynamoDB | yes | sample | no | yes | boto3 (`aws`), Apache-2.0 |
+| Amazon S3 / S3-compatible | yes | preview | no | no | boto3 (`s3`), Apache-2.0 |
+
+IAM sign-in for RDS and Redshift also needs the `aws` extra. See [AWS](/docs/guides/data/connectors/aws/).
+
+## Azure
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| Azure SQL Database / Managed Instance | yes | yes | yes | yes | pyodbc (`sqlserver`), MIT |
+| Azure Synapse Analytics | yes | yes | yes | yes | pyodbc (`sqlserver`), MIT |
+| Azure Database for PostgreSQL | yes | yes | yes | yes | psycopg (`postgres`), LGPL-3.0 |
+| Azure Database for MySQL | yes | yes | yes | yes | pymysql (`mysql`), MIT |
+| Azure Cosmos DB (NoSQL API) | yes | sample | no | yes | azure-cosmos (`cosmos`), MIT |
+| Azure Blob Storage | yes | preview | no | no | azure-storage-blob (`azure`), MIT |
+| Azure Data Lake Storage Gen2 | yes | preview | no | no | azure-storage-blob (`azure`), MIT |
+
+Microsoft Entra sign-in also needs the `azure` extra. See [Azure](/docs/guides/data/connectors/azure/).
+
+## Google Cloud
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| BigQuery | yes | yes | yes | yes | google-cloud-bigquery (`bigquery`), Apache-2.0 |
+| Cloud SQL for PostgreSQL | yes | yes | yes | yes | psycopg (`postgres`), LGPL-3.0 |
+| Cloud SQL for MySQL | yes | yes | yes | yes | pymysql (`mysql`), MIT |
+| Cloud SQL for SQL Server | yes | yes | yes | yes | pyodbc (`sqlserver`), MIT |
+| Cloud Spanner | yes | yes | yes | yes | google-cloud-spanner (`spanner`), Apache-2.0 |
+| Firestore | yes | sample | no | yes | google-cloud-firestore (`firestore`), Apache-2.0 |
+| Cloud Bigtable | yes | sample | no | no | google-cloud-bigtable (`bigtable`), Apache-2.0 |
+| Google Sheets | yes | yes | no | no | google-auth (`sheets`), Apache-2.0 |
+| Cloud Storage (GCS) | yes | preview | no | no | google-cloud-storage (`gcs`), Apache-2.0 |
+
+Cloud SQL **connector mode** is not verified against the real service. See [Google](/docs/guides/data/connectors/google/).
+
+## NoSQL
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| MongoDB | yes | sample | no (JSON filter) | yes | pymongo (`mongodb`), Apache-2.0 |
+| Apache Cassandra | yes | sample | no | yes | cassandra-driver (`cassandra`), Apache-2.0 |
+| Elasticsearch | yes | sample | no (JSON filter) | yes | none |
+| OpenSearch | yes | sample | no (JSON filter) | yes | none |
+| Redis | yes | sample | no | no | redis (`redis`), MIT |
+| Amazon DynamoDB, Azure Cosmos DB, Firestore, Bigtable | listed above under their cloud | | | | |
+
+See [NoSQL](/docs/guides/data/connectors/nosql/).
+
+## Warehouses
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| Snowflake | yes | yes | yes | yes | snowflake-connector-python (`snowflake`), Apache-2.0 |
+| Databricks SQL | yes | yes | yes | yes | databricks-sql-connector (`databricks`), Apache-2.0 |
+| Spark Connect | yes | yes | yes | yes | pyspark (`spark`), Apache-2.0 |
+
+Delta Lake tables are read through the bucket connections. See [Warehouses](/docs/guides/data/connectors/warehouses/).
+
+## APIs and applications
+
+| Source | Browse | Schema | SQL | Incremental | Package (extra) and licence |
+|---|---|---|---|---|---|
+| REST / JSON API | yes | preview | no | no | none |
+| Shopify, WooCommerce, HubSpot, Klaviyo, Holded | yes | preview | no | no | none |
+| Google Sheets | yes | yes | no | no | see Google Cloud above |
+
+See [APIs and applications](/docs/guides/data/connectors/apis/).
+
+## Sources that are not offered, and why
+
+Two sources are missing on purpose, because the only available clients carry licences mymlflow does not ship.
+
+| Source | Reason | What to do instead |
+|---|---|---|
+| SFTP | The Python SFTP clients are LGPL, EPL or GPL licensed. | Copy the file to a bucket (S3, GCS, Azure) or an HTTPS link, or upload it. |
+| IBM Db2 (native) | The `ibm_db` client installs IBM's proprietary driver, and no fully permissive client exists. | Use the generic ODBC connector with the IBM Db2 ODBC driver that you install on the server. |
+
+<Note title="Evaluation and licensed installs">
+On the hosted evaluation, a workspace can keep a limited number of connections and each import is limited in rows. A licensed install has no such limits. Details are in [Using connections](/docs/guides/data/connectors/using-connections/#evaluation-limits).
+</Note>

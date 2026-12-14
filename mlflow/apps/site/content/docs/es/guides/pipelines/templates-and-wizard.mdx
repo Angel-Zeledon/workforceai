@@ -1,0 +1,126 @@
+---
+sourceHash: "138d647a4c44"
+title: "Casos de uso, plantillas y el asistente rápido"
+description: "Empieza más rápido desde un caso de uso, una plantilla de pipeline, un ejemplo o el asistente de entrenamiento rápido."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/baselines"
+  - "craft/problem-framing"
+---
+
+Un pipeline vacío no es la única forma de empezar. mymlflow tiene cuatro atajos, desde el más guiado hasta el más flexible:
+
+| Atajo | Qué obtienes | Ideal para |
+|---|---|---|
+| **Casos de uso** | Un proyecto nuevo, un conjunto de datos de ejemplo y un pipeline listo | Aprender el producto con un ejemplo realista |
+| **Probar un conjunto de datos de ejemplo** | Un proyecto y un pipeline construidos sobre un ejemplo que tú elijas | Una primera ejecución rápida |
+| **Plantillas de pipeline** | Tus propios pasos y algoritmos guardados, aplicados a cualquier conjunto de datos | Repetir una receta que funciona |
+| **Asistente de entrenamiento rápido** | Una sola pantalla: nombre, tarea, conjunto de datos, variable objetivo, y luego ejecutar | Una línea base con la configuración predeterminada |
+
+<Note>
+Estos atajos crean proyectos, pipelines y ejecuciones, así que necesitas un rol del espacio de trabajo que pueda escribir. Los lectores son de solo lectura.
+</Note>
+
+## Empieza desde un caso de uso
+
+Un caso de uso es un ejemplo curado y listo para usar. Cada uno incluye un conjunto de datos de ejemplo, una variable objetivo, algunos pasos de preprocesamiento y una lista corta de algoritmos.
+
+<Steps>
+
+### Abre Casos de uso
+
+En la página de inicio del espacio de trabajo (la página **Proyectos**), selecciona **Empezar desde un caso de uso**. La galería muestra una tarjeta por plantilla.
+
+### Lee la tarjeta
+
+Cada tarjeta indica la tarea y enumera el **Conjunto de datos de ejemplo**, el **Objetivo**, los **Algoritmos** y los pasos de **Preprocesamiento**. La tarjeta también muestra un número de versión (`v1`).
+
+### Selecciona Usar esta plantilla
+
+Selecciona **Usar esta plantilla**. mymlflow crea un proyecto, registra el conjunto de datos de ejemplo en tu espacio de trabajo y construye el pipeline. Luego abre el pipeline en Pipeline Studio.
+
+</Steps>
+
+Los casos de uso disponibles hoy son:
+
+| Caso de uso | Tarea | Conjunto de datos de ejemplo |
+|---|---|---|
+| **Predicción de abandono (churn)** | Clasificación | Datos de empleados, para predecir quién se va (un sustituto del abandono de clientes) |
+| **Regresión de precios** | Regresión | Datos de diamantes, para predecir el precio |
+| **Riesgo de impago de crédito** | Clasificación | Datos de crédito, para predecir el impago |
+| **Segmentación de clientes** | Clustering | Clientes de joyería, agrupados por similitud |
+| **Clasificar fotos de producto** | Clasificación de imágenes | Patrones de tela generados, tres clases (imágenes sintéticas, no fotos reales). Consulta [Clasificar imágenes](/docs/guides/data/classify-images/) |
+
+Usar una plantilla dos veces crea un segundo proyecto con un nombre numerado, por ejemplo `Predicción de abandono (churn) (2)`. El conjunto de datos de ejemplo se reutiliza si ya está en tu espacio de trabajo. Si el ejemplo de una plantilla falta en tu servidor, verás un error que indica que el conjunto de datos de ejemplo no está disponible.
+
+El pipeline es un pipeline normal: cambia lo que quieras y luego entrena. Consulta [Crear un pipeline](/docs/guides/pipelines/pipeline-studio/).
+
+## Plantillas de pipeline
+
+Una **plantilla de pipeline** es una receta que hiciste tú: los pasos y la selección de algoritmos, sin conjunto de datos. Las plantillas pertenecen al espacio de trabajo, así que todo tu equipo puede usarlas.
+
+### Guarda una plantilla
+
+En la lista de **Pipelines**, selecciona **Guardar como plantilla** en un pipeline, escribe un **Nombre de la plantilla** y selecciona **Guardar plantilla**. Se copian los pasos y la selección de modelos. El conjunto de datos no se copia.
+
+### Usa una plantilla
+
+La sección **Plantillas** de la página Pipelines lista tus plantillas guardadas, cada una con su tarea y su número de pasos. Selecciona **Usar plantilla**. Elige un **Conjunto de datos** y, si hace falta, una **Variable objetivo**, y luego selecciona **Crear pipeline**.
+
+Si eliges un conjunto de datos, mymlflow comprueba que las columnas nombradas en los pasos de la plantilla existan en ese conjunto. Un paso que apunta a una columna inexistente se informa para que lo corrijas en el editor. Una plantilla creada sin conjunto de datos muestra **Todavía sin conjunto de datos** como su conjunto de datos.
+
+Para eliminar una plantilla, selecciona su botón de eliminar. Los pipelines que ya se crearon a partir de ella no se ven afectados.
+
+## Prueba un conjunto de datos de ejemplo
+
+Si quieres una primera ejecución en un minuto, usa un ejemplo. Hay dos rutas:
+
+- En la página de inicio del espacio de trabajo, la lista **Primeros pasos** tiene **Probar un conjunto de datos de ejemplo**. Crea un proyecto de ejemplo y abre su pipeline.
+- Selecciona **Ver ejemplos** para elegir un conjunto de datos específico. Consulta [Agregar datos](/docs/guides/data/add-data/#agregar-un-conjunto-de-datos-de-ejemplo).
+
+Un ejemplo debe ser un conjunto de datos de clasificación o de regresión, porque esos tienen variable objetivo. Otros ejemplos se pueden agregar como datos, pero no convertirse en un proyecto con un solo clic.
+
+La lista **Primeros pasos** registra tu avance con cuatro elementos: **Subir un conjunto de datos**, **Construir un pipeline**, **Entrenar algoritmos** y **Revisar resultados**. Cada elemento se marca solo cuando lo haces. Selecciona **Descartar** para ocultar la lista.
+
+## Asistente de entrenamiento rápido
+
+El asistente de entrenamiento rápido es una sola pantalla para una línea base rápida. En un proyecto, selecciona **Pipelines**, luego **Nuevo** y después **Asistente de entrenamiento rápido**.
+
+<Steps>
+
+### Nombre y tarea
+
+Escribe un **Nombre del experimento** y elige una **Tarea**: **Clasificación**, **Regresión**, **Clustering**, **Detección de anomalías** o **Series temporales**. Cada tarea muestra una descripción de una línea.
+
+### Elige los datos
+
+En **Fuente de datos**, elige un CSV del espacio de trabajo. Elige la **Variable objetivo**, o selecciona **Elegir desde los datos** para explorar las columnas. El asistente muestra una línea **Sugerido para este conjunto de datos** con la tarea que encaja con los datos, pero la decisión es tuya.
+
+### Revisa la configuración
+
+La sección **Configuración** contiene los valores predeterminados para la división de entrenamiento y prueba, el preprocesamiento y la validación cruzada. Los valores predeterminados son razonables. Ábrela solo si quieres cambiar algo. También puedes elegir una plantilla de experimento guardada en **Empezar desde plantilla** para completar estos ajustes.
+
+### Crea y ejecuta
+
+El resumen indica qué va a pasar, por ejemplo que creará un experimento llamado baseline, que predice el abandono y que después comparará modelos con tu conjunto de datos. Selecciona **Crear y ejecutar experimento**. mymlflow entrena un conjunto de algoritmos con la configuración predeterminada y abre la ejecución.
+
+</Steps>
+
+Si configuraste un proveedor de IA, **Preguntar a la IA** propone una configuración. Es solo orientativa: copias los valores que te gusten y nada se ejecuta sin tu aprobación. Consulta [El asesor de IA](/docs/guides/ai-advisor/).
+
+<Tip title="Cuándo usar cada uno">
+Empieza con el asistente o con un ejemplo para obtener una línea base. Una línea base te dice qué tan bueno es un enfoque trivial, así que puedes saber si vale la pena más trabajo. Después pasa a Pipeline Studio para controlar los pasos y los algoritmos.
+</Tip>
+
+### Plantillas de experimento
+
+La lista **Empezar desde plantilla** del asistente usa **Plantillas de experimento**: paquetes guardados con una tarea y valores de configuración. Se administran en la configuración del espacio de trabajo, en la sección **Plantillas**. Los administradores pueden crearlas y eliminarlas, y los demás miembros pueden leerlas. Son distintas de las plantillas de pipeline, que guardan pasos y algoritmos.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Edita los pasos y elige los algoritmos tú mismo.</Card>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Entiende el ranking de tu primera ejecución.</Card>
+<Card title="Agregar datos" href="/docs/guides/data/add-data/">Trae tu propio archivo en lugar de un ejemplo.</Card>
+</CardGrid>

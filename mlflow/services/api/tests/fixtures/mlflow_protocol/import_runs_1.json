@@ -1,0 +1,90 @@
+{
+  "runs": [
+    {
+      "info": {
+        "run_id": "r-parent",
+        "experiment_id": "1",
+        "run_name": "sweep",
+        "status": "FINISHED",
+        "start_time": 1700000000000,
+        "end_time": 1700000060000,
+        "artifact_uri": "mlflow-artifacts:/1/r-parent/artifacts",
+        "lifecycle_stage": "active"
+      },
+      "data": {
+        "metrics": [
+          {
+            "key": "loss",
+            "value": 0.2,
+            "timestamp": 1700000003000,
+            "step": 2
+          },
+          {
+            "key": "acc",
+            "value": 0.9,
+            "timestamp": 1700000003000,
+            "step": 2
+          }
+        ],
+        "params": [
+          {
+            "key": "lr",
+            "value": "0.01"
+          },
+          {
+            "key": "depth",
+            "value": "4"
+          }
+        ],
+        "tags": [
+          {
+            "key": "mlflow.runName",
+            "value": "sweep"
+          },
+          {
+            "key": "mlflow.note.content",
+            "value": "best sweep so far"
+          },
+          {
+            "key": "team",
+            "value": "ml"
+          }
+        ]
+      }
+    },
+    {
+      "info": {
+        "run_id": "r-child",
+        "experiment_id": "1",
+        "run_name": "fold-1",
+        "status": "FAILED",
+        "start_time": 1700000001000,
+        "end_time": 1700000005000,
+        "artifact_uri": "mlflow-artifacts:/1/r-child/artifacts",
+        "lifecycle_stage": "active"
+      },
+      "data": {
+        "metrics": [
+          {
+            "key": "loss",
+            "value": 0.5,
+            "timestamp": 1700000002000,
+            "step": 0
+          }
+        ],
+        "params": [
+          {
+            "key": "fold",
+            "value": "1"
+          }
+        ],
+        "tags": [
+          {
+            "key": "mlflow.parentRunId",
+            "value": "r-parent"
+          }
+        ]
+      }
+    }
+  ]
+}

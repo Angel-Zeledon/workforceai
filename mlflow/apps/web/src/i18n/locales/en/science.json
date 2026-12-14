@@ -1,0 +1,240 @@
+{
+  "title": "Science",
+  "subtitle": "Statistics, math, units, chemistry, signals and curve fitting, with history, sweeps and reports.",
+  "loading": "Loading...",
+  "tabs": {
+    "label": "Science sections",
+    "tools": "Tools",
+    "history": "History",
+    "sweeps": "Sweeps",
+    "reports": "Reports"
+  },
+  "caps": {
+    "label": "Evaluation limits:",
+    "seconds": "{{n}} s per run",
+    "sweepPoints": "{{n}} points per sweep",
+    "reports": "{{used}} of {{n}} saved reports"
+  },
+  "catalogHelp": {
+    "about": "About {{term}}"
+  },
+  "empty": {
+    "catalogTitle": "No tools available",
+    "catalogBody": "The server did not list any science tool. Ask an administrator to install the science extra."
+  },
+  "rail": {
+    "label": "Areas and tools",
+    "pickTool": "Pick a tool to fill in its form."
+  },
+  "tool": {
+    "run": "Run",
+    "fillExample": "Fill example",
+    "running": "Running... {{seconds}} s",
+    "secondsCap": "Up to {{seconds}} s per run",
+    "viewOnly": "You can read results here but not run tools: your role is read-only.",
+    "fixFields": "Some fields need attention.",
+    "result": "Result",
+    "took": "{{ms}} ms",
+    "heavy": "Heavy",
+    "missingDeps": "This tool needs a library that is not installed on the server ({{names}}). It may run in a reduced mode or fail with a clear message."
+  },
+  "form": {
+    "none": "None",
+    "pickColumn": "Pick a column",
+    "noColumns": "Add the table first to see its columns.",
+    "range": "Between {{min}} and {{max}}",
+    "minOnly": "At least {{min}}",
+    "maxOnly": "At most {{max}}",
+    "formulaSyntax": "formula syntax",
+    "smilesPlaceholder": "One SMILES per line, for example CCO",
+    "numbersPlaceholder": "Numbers separated by commas or spaces, for example 1, 2.5, 3",
+    "fileLoaded": "{{name}} ({{kb}} KB) ready to send",
+    "errors": {
+      "required": "This field is required.",
+      "notNumber": "Enter a number.",
+      "notInteger": "Enter a whole number.",
+      "tooSmall": "Must be at least {{min}}.",
+      "tooBig": "Must be at most {{max}}.",
+      "badJson": "This is not valid JSON.",
+      "noTable": "No rows could be read from this text.",
+      "tooLarge": "The file is larger than {{mb}} MB."
+    }
+  },
+  "table": {
+    "source": "Table source",
+    "paste": "Paste text",
+    "dataset": "Workspace dataset",
+    "placeholder": "Paste CSV or tab-separated text. The first row can be the column names.",
+    "parsed": "{{rows}} rows, {{cols}} columns: {{names}}",
+    "pickDataset": "Pick a dataset",
+    "pickColumns": "Columns of {{name}} to use",
+    "allIfNone": "If you pick none, all columns are used.",
+    "loadingColumns": "Loading columns..."
+  },
+  "result": {
+    "copyCsv": "Copy as CSV",
+    "copyLatex": "Copy LaTeX",
+    "copied": "Copied",
+    "truncated": "Showing the first {{rows}} rows only.",
+    "warnings": "Warnings",
+    "metrics": "Metrics",
+    "noBlocks": "The tool returned no result blocks.",
+    "moleculeAlt": "Drawing of the molecule {{smiles}}"
+  },
+  "plot": {
+    "untitled": "Chart",
+    "empty": "Nothing to draw: there are no finite values.",
+    "legend": "Legend",
+    "seriesN": "Series {{n}}"
+  },
+  "actions": {
+    "track": "Save to tracking",
+    "addToReport": "Add to report",
+    "sweep": "Sweep this",
+    "downloadJson": "Download result JSON",
+    "copyCurl": "Copy API call (curl)",
+    "copySdk": "Copy SDK code",
+    "autoSaved": "Every run is kept in History automatically.",
+    "project": "Project",
+    "pickProject": "Pick a project",
+    "noProjects": "This workspace has no projects yet.",
+    "trackNow": "Save",
+    "tracked": "Saved as a tracking run.",
+    "openTracking": "Open tracking",
+    "report": "Report",
+    "pickReport": "Pick a report",
+    "newReport": "New report...",
+    "newReportName": "Name of the new report",
+    "addNow": "Add",
+    "added": "Added to {{name}}."
+  },
+  "history": {
+    "filter": "Tool",
+    "allTools": "All tools",
+    "total": "{{total}} saved runs",
+    "emptyTitle": "No runs yet",
+    "emptyBody": "Run a tool and it appears here, ready to open again with its inputs.",
+    "open": "Open",
+    "rename": "New name",
+    "renameAria": "Rename {{name}}",
+    "deleteAria": "Delete {{name}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirmDelete": "Delete for good",
+    "prev": "Previous",
+    "next": "Next",
+    "ms": "{{ms}} ms",
+    "tracked": "in tracking"
+  },
+  "sweeps": {
+    "intro": "A sweep runs one tool many times while some numbers change, then charts an output metric.",
+    "createTitle": "New sweep",
+    "tool": "Tool",
+    "name": "Name",
+    "axes": "What changes",
+    "param": "Parameter",
+    "mode": "How",
+    "modes": {
+      "values": "List of values",
+      "linear": "Even steps",
+      "log": "Log steps"
+    },
+    "values": "Values",
+    "start": "From",
+    "stop": "To",
+    "count": "Steps",
+    "addAxis": "Add a parameter",
+    "removeAxis": "Remove this parameter",
+    "noNumeric": "This tool has no numeric parameter to vary.",
+    "method": "Method",
+    "methods": {
+      "grid": "Grid (all combinations)",
+      "lhs": "Latin hypercube",
+      "sobol": "Sobol",
+      "random": "Random"
+    },
+    "samples": "Number of points",
+    "metric": "Output metric",
+    "metricPlaceholder": "Name of a result metric",
+    "backend": "Runs on",
+    "backends": {
+      "local": "This server (limited)",
+      "agents": "Compute agents"
+    },
+    "estimate": "This makes about {{n}} points.",
+    "estimateCap": "This makes about {{n}} points; the limit is {{cap}}.",
+    "overCap": "Reduce the steps or the number of points.",
+    "create": "Start sweep",
+    "emptyTitle": "No sweeps yet",
+    "emptyBody": "Create one above to explore how a result changes with its inputs.",
+    "open": "Open",
+    "hide": "Hide",
+    "detail": "Sweep detail",
+    "progress": "Progress",
+    "points": "{{done}} of {{total}} done, {{failed}} failed",
+    "pointsWord": "points",
+    "pointStatus": "Status",
+    "pointStates": {
+      "queued": "Waiting",
+      "running": "Running",
+      "succeeded": "Done",
+      "failed": "Failed"
+    },
+    "status": {
+      "queued": "Waiting",
+      "running": "Running",
+      "succeeded": "Finished",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "cancel": "Cancel sweep",
+    "delete": "Delete sweep",
+    "tracked": "Saved to tracking.",
+    "noChart": "No finished point has this metric yet.",
+    "noMetric": "Choose an output metric when creating a sweep to see a chart.",
+    "created": "Created {{when}}"
+  },
+  "reports": {
+    "intro": "A report mixes text, equations and results of your runs, and exports to Markdown, LaTeX or HTML.",
+    "cap": "{{used}} of {{cap}} reports",
+    "atCap": "You have reached the limit of {{cap}} saved reports. Delete one to create another.",
+    "newName": "New report name",
+    "create": "Create report",
+    "emptyTitle": "No reports yet",
+    "emptyBody": "Create a report, then add results from your runs.",
+    "blocksCount_one": "{{count}} block",
+    "blocksCount_other": "{{count}} blocks",
+    "open": "Open",
+    "close": "Close",
+    "editor": "Report editor",
+    "name": "Report name",
+    "save": "Save report",
+    "delete": "Delete report",
+    "noBlocks": "This report has no blocks yet.",
+    "addBlock": "Add:",
+    "blockTypes": {
+      "heading": "Heading",
+      "text": "Text",
+      "equation": "Equation",
+      "run": "Run result"
+    },
+    "headingText": "Heading text of block {{n}}",
+    "textBody": "Text of block {{n}}",
+    "textHint": "Markdown: **bold**, *italic*, `code`, lists. Math between $...$ or $$...$$.",
+    "latex": "LaTeX of block {{n}}",
+    "preview": "Preview",
+    "latexFailed": "The preview is not available for this formula.",
+    "pickRun": "Run of block {{n}}",
+    "chooseRun": "Pick a run",
+    "moveUp": "Move block {{n}} up",
+    "moveDown": "Move block {{n}} down",
+    "removeBlock": "Remove block {{n}}",
+    "export": "Export",
+    "formats": {
+      "md": "Markdown",
+      "tex": "LaTeX",
+      "html": "HTML"
+    },
+    "saveFirst": "Save the report to export it."
+  }
+}

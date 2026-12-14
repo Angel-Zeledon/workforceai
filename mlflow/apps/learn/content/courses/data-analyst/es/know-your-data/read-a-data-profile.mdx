@@ -1,0 +1,49 @@
+---
+sourceHash: "d589ee5e4243"
+title: "Lee un perfil de datos antes de fiarte de un número"
+description: "Abre el perfil de un conjunto de datos y lee su puntuación de calidad, valores vacíos, columnas y muestra."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/outliers"]
+docs: ["guides/data/explore"]
+checkpoint: "Deberías ver el Perfil de datos con su puntuación de calidad, las columnas con más celdas vacías y una muestra de filas, y poder decir si los datos sirven para tu pregunta."
+---
+
+En este paso leerás en pocos minutos el perfil de un conjunto de datos. Importa porque la mayoría de los números equivocados vienen de los datos, no de la fórmula.
+
+## La idea
+
+El **perfil de datos** resume un conjunto de datos en un solo lugar con reglas fijas (sin IA, así que los mismos datos dan siempre el mismo perfil): tamaño, qué contiene cada columna, dónde faltan valores, qué columnas se mueven juntas y qué parece incorrecto. Empieza por la **puntuación de calidad** de 0 a 100, una suma ponderada de ocho comprobaciones, y abre los componentes para ver por qué es la que es.
+
+<Screenshot src="/courses/data-analyst/read-a-data-profile-es.webp" alt="Perfil del conjunto de datos con puntaje de calidad, doctor de datos y verificación del contrato" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos** y pulsa **Explorar** en una fuente de datos. Se abre el **Perfil de datos** con seis pestañas: **Resumen**, **Columnas**, **Correlaciones**, **Vacíos**, **Calidad** y **Muestra**.
+2. En **Resumen** lee **Calidad**, **Filas**, **Columnas**, **Vacíos** y **Duplicados**, y luego **Columnas con más faltantes**.
+3. Abre **Columnas** y lee el tipo y el rango de cada una; busca una columna que sea texto pero debería ser una fecha o un número.
+4. Abre **Calidad** para ver cada componente de la puntuación con su penalización y su peso, y **Muestra** para mirar filas reales.
+5. Decide: ¿sirve este conjunto de datos para la pregunta que te hicieron? Si no, anota qué corregir y quién es responsable de la fuente.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Tratar una puntuación alta como prueba. La puntuación comprueba unas pocas cosas; lee la muestra.
+- Ignorar los duplicados cuando cuentas filas. Cuentan el mismo hecho dos veces.
+- Perfilar una vez y olvidarlo. Los perfiles se recalculan cuando cambian los datos.
+
+## Si vienes de…
+
+- **Excel.** Los filtros, CONTAR.BLANCO y las tablas dinámicas te llevan allí columna a columna. El perfil da una página para toda la tabla.
+- **Power BI.** Power Query tiene vistas de calidad y distribución de columnas mientras das forma a los datos. La página de perfil hace lo mismo para cualquier fuente de datos del espacio de trabajo, sin abrir un modelo.
+- **Tableau.** Las herramientas de preparación de datos muestran un perfil por campo. Aquí la página equivalente además puntúa la calidad global y lista columnas sospechosas.

@@ -1,0 +1,1217 @@
+{
+  "categories": {
+    "structural": "Structural",
+    "imputation": "Imputation",
+    "scaling": "Scaling",
+    "encoding": "Encoding",
+    "dimensionality": "Dimensionality",
+    "featureSelection": "Feature selection",
+    "outliers": "Outliers",
+    "datetime": "Date & time",
+    "text": "Text",
+    "other": "Other"
+  },
+  "paramInput": {
+    "none": "— none —",
+    "columnPlaceholder": "column name",
+    "noColumns": "No columns available.",
+    "listPlaceholder": "type a value, press Enter",
+    "removeValue": "Remove {{value}}"
+  },
+  "canvas": {
+    "rows_one": "{{formatted}} row",
+    "rows_other": "{{formatted}} rows",
+    "cols_one": "{{formatted}} col",
+    "cols_other": "{{formatted}} cols"
+  },
+  "runStatus": {
+    "execution": "Execution",
+    "openFullRun": "Open full run →",
+    "status": {
+      "loading": "loading",
+      "queued": "queued",
+      "running": "running",
+      "succeeded": "succeeded",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    }
+  },
+  "assistant": {
+    "title": "Pipeline assistant",
+    "aboutAria": "About the pipeline assistant",
+    "aboutBody": "Sends this dataset’s profile to your workspace’s LLM provider: column names (long ones shortened), types, missing values, cardinality and the average / spread of numeric columns with many distinct values. It never sends rows, individual values, minimums or maximums, or statistics of constant, few-valued, sparse or ID-like integer and text columns. The suggestion is checked against the real step and algorithm catalogues, and nothing changes until you accept it.",
+    "suggesting": "Suggesting…",
+    "suggestAgain": "Suggest again",
+    "suggest": "Suggest a pipeline",
+    "asking": "Asking {{model}} for a pipeline…",
+    "suggestError": "Could not get a suggestion: {{error}}",
+    "intro": "Get suggested transform steps and algorithms for this dataset. You review the changes as a diff before anything is applied.",
+    "providerError": "The LLM provider failed: {{error}}",
+    "riskFlagsAria": "Risk flags",
+    "noUsable": "No usable suggestion: every proposed step and algorithm failed validation.",
+    "steps": "Steps",
+    "noSteps": "No steps.",
+    "algorithms": "Algorithms",
+    "noAlgorithms": "No algorithms suggested; the current selection is kept.",
+    "applied": "Applied to the editor. Save to keep it as a new version.",
+    "rejected": "Suggestion rejected. Nothing was changed.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "matchesCurrent": "Matches the current pipeline.",
+    "diffAdded": "Added",
+    "diffRemoved": "Removed",
+    "diffKept": "Unchanged"
+  },
+  "diagram": {
+    "unavailable": "Pipeline diagram unavailable — the trial pickle could not be inspected.",
+    "input": "Input data",
+    "output": "Predictions",
+    "branches_one": "{{count}} branch",
+    "branches_other": "{{count}} branches",
+    "moreColumns_one": "+{{count}} more",
+    "moreColumns_other": "+{{count}} more",
+    "dropColumns": "Drop columns",
+    "keepColumns": "Other columns, unchanged",
+    "collapse": "collapse",
+    "params_one": "{{count}} param",
+    "params_other": "{{count}} params",
+    "category": {
+      "imputer": "Imputer",
+      "scaler": "Scaler",
+      "encoder": "Encoder",
+      "transformer": "Transformer",
+      "selector": "Selector",
+      "estimator": "Estimator",
+      "compose": "Composite",
+      "passthrough": "Passthrough",
+      "other": "Step"
+    },
+    "pipeline": "Pipeline",
+    "plain": {
+      "inputCheck": "Check the data and fill gaps",
+      "fillLeftGaps": "Fill any gaps left by the steps",
+      "boolToInt": "Turn yes/no into 0 and 1",
+      "autoPrepare": "Automatic preparation",
+      "autoScale": "Automatic scaling",
+      "nonNegative": "Shift values above zero",
+      "AutoImputer": "Fill missing values",
+      "BoolToInt": "Turn yes/no into 0 and 1",
+      "AutoFeaturePrep": "Automatic preparation",
+      "AutoScaler": "Automatic scaling",
+      "NonNegativeShift": "Shift values above zero",
+      "SimpleImputer": "Fill missing values",
+      "KNNImputer": "Fill missing values from similar rows",
+      "IterativeImputer": "Fill missing values with a model",
+      "StandardScaler": "Standardize",
+      "MinMaxScaler": "Scale to 0-1",
+      "RobustScaler": "Scale, robust to outliers",
+      "MaxAbsScaler": "Scale by the largest value",
+      "Normalizer": "Normalize rows",
+      "QuantileTransformer": "Spread values evenly",
+      "PowerTransformer": "Make values less skewed",
+      "Log1p": "Take the logarithm",
+      "OneHotEncoder": "One column per category",
+      "OrdinalEncoder": "Categories as numbers",
+      "LabelEncoder": "Labels as numbers",
+      "FrequencyEncoder": "Category by how often it appears",
+      "FrequencyEncoding": "Category by how often it appears",
+      "TargetEncoder": "Category by its average result",
+      "TargetEncoding": "Category by its average result",
+      "BinaryEncoding": "Categories as binary digits",
+      "DateExtraction": "Parts of a date",
+      "CyclicalEncoding": "Cyclical values",
+      "Winsorization": "Cap extreme values",
+      "OutlierTreatment": "Handle outliers",
+      "RenameColumns": "Rename columns",
+      "ChangeDtype": "Change the column type",
+      "TfidfVectorizer": "Text to word weights",
+      "CountVectorizer": "Text to word counts",
+      "TruncatedSVD": "Compress text features",
+      "PCA": "Combine columns into main components",
+      "VarianceThreshold": "Remove columns that barely change",
+      "CorrelationRemoval": "Remove repeated columns",
+      "ImportanceSelector": "Keep the most useful columns",
+      "ColumnTransformer": "Steps by column",
+      "FeatureUnion": "Combined features",
+      "Pipeline": "Steps"
+    },
+    "technicalName": "Technical name:",
+    "stepParams": "Settings"
+  },
+  "tasks": {
+    "classification": "classification",
+    "regression": "regression",
+    "clustering": "clustering",
+    "anomaly": "anomaly detection",
+    "time_series": "time series"
+  },
+  "versions": {
+    "menu": "Saved versions",
+    "menuWith": "Versions · v{{version}}",
+    "openNow": "open",
+    "saveAs": "Save as version…",
+    "saveAsNothing": "There are no new changes to save as a version.",
+    "saveAsTitle": "Save as version",
+    "saveAsBody": "Your changes are already saved as you go. A version is a point you can return to, compare or restore. One is made by itself when you train.",
+    "saveAsMessage": "Message (optional)",
+    "saveAsPlaceholder": "e.g. scaled income, removed the id",
+    "saveAsSubmit": "Save as v{{version}}",
+    "title": "Compare versions",
+    "body": "What changed between two saved versions of this pipeline, like a commit diff.",
+    "compare": "Compare versions",
+    "close": "Close",
+    "from": "From",
+    "to": "To",
+    "loading": "Comparing…",
+    "identical": "These two versions are the same.",
+    "truncated": "The list of changes is long: only the first items of each part are shown.",
+    "noMessage": "No message",
+    "restoredFrom": "Restored from v{{version}}",
+    "forkedFrom": "Forked from {{name}} v{{version}}",
+    "forkedFromDeleted": "Forked from {{name}} v{{version}} (deleted)",
+    "deletedPipeline": "Deleted",
+    "sections": {
+      "steps": "Steps",
+      "recipes": "Recipes",
+      "models": "Algorithms",
+      "validation": "Validation",
+      "forecast": "Forecast",
+      "data": "Data"
+    },
+    "allColumns": "all columns",
+    "columnsAdded": "now also on",
+    "columnsRemoved": "no longer on",
+    "turnedOn": "turned on",
+    "turnedOff": "turned off",
+    "reordered": "The order of the steps changed",
+    "recipeLine": "{{name}} ({{count}} steps)",
+    "renamed": "{{from}} → {{to}}",
+    "dataset": "Dataset: {{from}} → {{to}}",
+    "noDataset": "none",
+    "target": "Target column: {{from}} → {{to}}",
+    "manual": "manual settings",
+    "tuned": "tuned ({{method}})",
+    "nowManual": "now uses manual settings",
+    "nowAuto": "now uses automatic settings",
+    "tuning": "tuning: {{method}}",
+    "tuningOff": "tuning turned off",
+    "recipeChange": "recipe: {{from}} → {{to}}",
+    "recipe": {
+      "base": "base steps",
+      "auto": "automatic",
+      "custom": "custom recipe"
+    },
+    "results": "Results",
+    "resultsMetric": "Results ({{metric}})",
+    "openRun": "Open run",
+    "noRun": "v{{version}} has no finished run",
+    "noScore": "v{{version}} has no scored run for this metric",
+    "noRunsAtAll": "Neither version has a finished run yet, so there is nothing to compare.",
+    "noScoresAtAll": "The runs of these versions have no stored score to compare.",
+    "duplicate": "Duplicate as a new pipeline",
+    "restore": "Restore v{{version}}",
+    "restoreMenu": "Restore this version",
+    "restoreTitle": "Restore v{{version}}?",
+    "restoreBody": "Saves v{{version}} again as the newest version of this pipeline. The history stays as it is: nothing is overwritten.",
+    "restoreSubmit": "Restore",
+    "labelField": "What did you change? (optional)",
+    "labelPlaceholder": "e.g. scaled income, dropped id"
+  },
+  "management": {
+    "snapshotError": "Could not snapshot this data source.",
+    "duplicateTitle": "Duplicate pipeline",
+    "duplicateBody": "Creates an independent copy with its own version history. Pick another dataset to re-use the recipe there; column references are re-checked.",
+    "duplicateSubmit": "Duplicate",
+    "duplicateSubmitting": "Duplicating…",
+    "copyName": "{{name}} (copy)",
+    "datasetLabel": "Dataset",
+    "sameDataset": "Same dataset as the original",
+    "targetOptionalLabel": "Target column (optional)",
+    "keepTargetPlaceholder": "Keep the original target",
+    "saveTemplateTitle": "Save as template",
+    "saveTemplateBody": "Saves the steps and model selection, without any dataset, so you can start new pipelines from it.",
+    "saveTemplateSubmit": "Save template",
+    "templateNameLabel": "Template name",
+    "deleteTitle": "Delete pipeline",
+    "deleteBody": "\"{{name}}\" and all of its versions will be removed from the list. Existing runs keep their own snapshots.",
+    "deleting": "Deleting…",
+    "deleteTemplateTitle": "Delete template",
+    "deleteTemplateBody": "Template \"{{name}}\" will be deleted. Pipelines already created from it are not affected.",
+    "deleteTemplateAria": "Delete template {{name}}",
+    "useTemplate": "Use template",
+    "useTemplateNamed": "Use \"{{name}}\"",
+    "useTemplateBody": "Creates a new pipeline from this template. With a dataset, the template's column references are validated against it.",
+    "createPipeline": "Create pipeline",
+    "creating": "Creating…",
+    "noDatasetYet": "No dataset yet",
+    "targetLabel": "Target column",
+    "targetPlaceholder": "e.g. churn",
+    "templatesAria": "Pipeline templates",
+    "templatesTitle": "Templates",
+    "templatesEmpty": "No templates yet. Use \"Save as template\" on a pipeline above to reuse its steps and model selection.",
+    "templateMeta_one": "{{task}} · {{count}} step",
+    "templateMeta_other": "{{task}} · {{count}} steps"
+  },
+  "workspaceList": {
+    "title": "Recipes",
+    "subtitle": "Every recipe across all projects of this workspace. Open a project to create or train one.",
+    "project": "Project",
+    "allProjects": "All projects",
+    "emptyTitle": "No recipes yet",
+    "emptyBody": "Open a project and create your first recipe there.",
+    "emptyCta": "Go to Projects",
+    "loadError": "Could not load the recipes of {{name}}.",
+    "dagLink": "Workflows"
+  },
+  "list": {
+    "title": "Recipes",
+    "subtitle": "Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten.",
+    "new": "New",
+    "quickTrain": "Quick train wizard",
+    "newPipeline": "New recipe",
+    "emptyTitle": "No recipes yet",
+    "emptyBody": "Assemble a chain of preprocessing steps and a model selection, then run it against a dataset.",
+    "emptyCta": "Create your first recipe",
+    "emptyNextStep": "Train it",
+    "emptyNextData": "Upload your data",
+    "neverTrained": "Not trained yet",
+    "training": "Training…",
+    "lastRun_one": "Latest run",
+    "lastRun_other": "Latest of {{count}} runs",
+    "lastFailed": "The latest run failed",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "version": "v{{version}}",
+    "duplicateAria": "Duplicate {{name}}",
+    "saveTemplateAria": "Save {{name}} as template",
+    "deleteAria": "Delete {{name}}",
+    "createBody": "Pick a task and dataset to start building. You can edit everything after creating it.",
+    "namePlaceholder": "e.g. customer churn recipe",
+    "taskLabel": "Task",
+    "noCsvSources": "No data sources in this workspace yet — add one first.",
+    "needName": "To create it, give it a name.",
+    "needDataSource": "To create it, pick a data source.",
+    "needTarget": "To create it, pick the target column.",
+    "uploadCsv": "Add data",
+    "pickDataSource": "— pick a data source —",
+    "pickColumn": "— pick a column —",
+    "timeSeriesTargetHint": "The series to forecast. A single date column becomes the time index; other columns are used as exogenous inputs.",
+    "taskOptions": {
+      "classification": "Classification",
+      "regression": "Regression",
+      "clustering": "Clustering",
+      "anomaly": "Anomaly detection",
+      "time_series": "Time series forecasting"
+    },
+    "fromFeatureStore": "Or build one from the feature store"
+  },
+  "editor": {
+    "noDataSourceError": "Could not resolve the data source backing this pipeline’s dataset.",
+    "loading": "Loading pipeline…",
+    "notFound": "Pipeline not found.",
+    "versionAria": "Version",
+    "unsaved": "Unsaved changes",
+    "savedAgo": "Saved · {{ago}}",
+    "savedDraft": "Saved",
+    "savingDraft": "Saving…",
+    "offlineDraft": "Saved in this browser · offline · {{ago}}",
+    "notKept": "Not saved",
+    "notKeptHelp": "This browser cannot keep your changes by itself: save a version before leaving.",
+    "draftHelp": "Your changes are saved as you type. They become a new version when you train or when you choose “Save as version”.",
+    "openLatest": "Open the latest version",
+    "saveAnyway": "Save mine as a new version",
+    "comments": "Comments",
+    "commentsBody": "One thread per pipeline, shared by all its versions.",
+    "noDataSource": "No data source backs this pipeline’s dataset anymore — it may have been deleted. Checking and training will not work until the dataset is reconnected.",
+    "forecastStepsNote": "Time series: a step on <mono>{{target}}</mono> transforms the series itself and is undone on the forecasts (scalers, power and log transforms only). Steps on other columns prepare the exogenous inputs. The date column orders the series and cannot be used by a step.",
+    "runsHeading": "Earlier runs",
+    "noRuns": "No runs yet.",
+    "saveVersion": "Save version",
+    "readOnly": "You can look at this pipeline but not change it. Ask an editor of the project.",
+    "readOnlyTrain": "Only project editors can train.",
+    "savedAndTraining": "Saved as v{{version}}. Training…",
+    "trainingDone": "Training is ready",
+    "seeResults": "View results",
+    "allSaved": "All changes saved"
+  },
+  "stepForm": {
+    "columns": {
+      "search": "Filter columns…",
+      "searchAria": "Filter columns",
+      "clear": "Select none",
+      "selected_one": "{{count}} column selected",
+      "selected_other": "{{count}} columns selected",
+      "noMatches": "No columns match.",
+      "gone": "This column is not in the dataset. Untick it to take it out.",
+      "none": "This dataset has no columns to transform.",
+      "missing": "{{pct}} missing",
+      "unique": "{{count}} unique",
+      "aboutColumn": "About {{name}}",
+      "sample": "Sample values: {{values}}",
+      "noSample": "No sample values in the profile.",
+      "targetBadge": "series to forecast",
+      "blocked": {
+        "target": "The models predict it, so it is not transformed.",
+        "dateIndex": "It puts the series in order.",
+        "consumed": "Step {{index}} ({{step}}) already replaced it.",
+        "dtype": "Does not work on this type of column."
+      },
+      "all": "Select all {{count}}",
+      "showBlocked_one": "Show {{count}} column it cannot use",
+      "showBlocked_other": "Show {{count}} columns it cannot use",
+      "hideBlocked": "Hide the columns it cannot use"
+    },
+    "params": {
+      "none": "This transformation has no settings.",
+      "reset": "Reset to defaults",
+      "default": "Default: {{value}}",
+      "noDefault": "No default.",
+      "noDescription": "No description from the server.",
+      "aboutParam": "About {{name}}",
+      "requiredAria": "required",
+      "errors": {
+        "required": "This setting is required.",
+        "notNumber": "Enter a number.",
+        "notInteger": "Enter a whole number.",
+        "min": "Must be at least {{min}}.",
+        "max": "Must be at most {{max}}.",
+        "choice": "Pick one of the listed options."
+      },
+      "newName": "New name",
+      "newNameFor": "New name for {{name}}",
+      "fillHint": "Leave it blank to use 0 for numbers and \"missing_value\" for text."
+    },
+    "preview": {
+      "loading": "Trying it on a sample…",
+      "sampleRows_one": "Tried on {{formatted}} sample row.",
+      "sampleRows_other": "Tried on {{formatted}} sample rows.",
+      "before": "Before",
+      "after": "After",
+      "tableAria": "{{label}}: first rows",
+      "newColumns": "New columns ({{count}})",
+      "removedColumns": "Removed columns ({{count}})",
+      "noColumnChange": "The same columns stay; only their values change.",
+      "invalid": "This would fail:",
+      "unavailable": "There is no preview for this data source. You can still use the step.",
+      "unsupported": "This server does not offer previews yet. You can still use the step.",
+      "failed": "Could not load the preview:",
+      "retry": "Retry",
+      "empty": "No sample rows to show.",
+      "nullValue": "empty",
+      "waiting": "The preview appears when the settings are complete.",
+      "aria": "Before and after"
+    }
+  },
+  "ops": {
+    "imputation_mean": {
+      "name": "Fill missing: average",
+      "what": "Empty cells get the average of the column."
+    },
+    "imputation_median": {
+      "name": "Fill missing: median",
+      "what": "Empty cells get the middle value. Safer when there are extreme values."
+    },
+    "imputation_most_frequent": {
+      "name": "Fill missing: most common",
+      "what": "Empty cells get the value that appears most often."
+    },
+    "imputation_constant": {
+      "name": "Fill missing: fixed value",
+      "what": "Empty cells get one value that you choose."
+    },
+    "standard_scaler": {
+      "name": "Standardise",
+      "what": "Average 0 and spread 1. A good default for most models."
+    },
+    "minmax_scaler": {
+      "name": "Scale from 0 to 1",
+      "what": "The smallest value becomes 0 and the largest becomes 1."
+    },
+    "robust_scaler": {
+      "name": "Scale ignoring extremes",
+      "what": "Like Standardise, but extreme values count less."
+    },
+    "maxabs_scaler": {
+      "name": "Scale by the maximum",
+      "what": "Divides by the largest value. Zeros stay zero."
+    },
+    "normalizer": {
+      "name": "Scale each row",
+      "what": "Gives every row the same overall size, across the chosen columns."
+    },
+    "quantile_transformer": {
+      "name": "Spread values evenly",
+      "what": "Ranks the values and spreads them evenly between 0 and 1."
+    },
+    "power_transformer": {
+      "name": "Make it bell-shaped",
+      "what": "Corrects a lopsided column so it looks more like a bell curve."
+    },
+    "log_transform": {
+      "name": "Logarithm",
+      "what": "Shrinks very large values. Needs values above -1."
+    },
+    "one_hot_encoding": {
+      "name": "One-hot",
+      "what": "One new 0/1 column per category. Best with few categories."
+    },
+    "ordinal_encoding": {
+      "name": "Number the categories",
+      "what": "Each category becomes a number, in alphabetical order."
+    },
+    "label_encoding": {
+      "name": "Label encoding",
+      "what": "Same result as numbering the categories."
+    },
+    "frequency_encoding": {
+      "name": "How common it is",
+      "what": "Replaces each category with how often it appears. Good with many categories."
+    },
+    "target_encoding": {
+      "name": "Average result per category",
+      "what": "Replaces each category with the average of the target."
+    },
+    "target_encoding_plus": {
+      "name": "Safe average result per category",
+      "what": "Replaces each category with what the target did for it (average, weight of evidence or one share per class), using other rows only."
+    },
+    "lag_features": {
+      "name": "Past values",
+      "what": "Adds the value a few rows back and the average of the previous rows, in date order. A row never sees its own value."
+    },
+    "stability_selection": {
+      "name": "Stable column selection",
+      "what": "Keeps the number columns a simple model picks again and again on random halves of the data."
+    },
+    "binary_encoding": {
+      "name": "Binary code",
+      "what": "Fewer new columns than one-hot when there are many categories."
+    },
+    "date_extraction": {
+      "name": "Split into date parts",
+      "what": "Year, month, day... each in its own column."
+    },
+    "cyclical_encoding": {
+      "name": "Treat as a cycle",
+      "what": "For months or hours: puts December next to January."
+    },
+    "winsorization": {
+      "name": "Cap the extremes",
+      "what": "Pulls in the lowest and highest few percent of values."
+    },
+    "outlier_treatment": {
+      "name": "Clip outliers",
+      "what": "Values far outside the usual range move to its edge."
+    },
+    "drop_columns": {
+      "name": "Remove column",
+      "what": "The models will not see this column."
+    },
+    "rename_columns": {
+      "name": "Rename",
+      "what": "Gives the column another name."
+    },
+    "change_dtype": {
+      "name": "Change type",
+      "what": "Reads the values as another type of data."
+    },
+    "tfidf": {
+      "name": "Word importance (TF-IDF)",
+      "what": "One column per word: how much each word stands out."
+    },
+    "bag_of_words": {
+      "name": "Word counts",
+      "what": "One column per word: how many times it appears."
+    },
+    "svd_text_features": {
+      "name": "Topics (SVD)",
+      "what": "Summarises the text in a few numbers, by words that go together."
+    },
+    "sentence_embeddings": {
+      "name": "Meaning (embeddings)",
+      "what": "Turns each text into numbers that capture what it means."
+    },
+    "pca": {
+      "name": "Combine columns (PCA)",
+      "what": "Summarises several number columns in a few new ones."
+    },
+    "low_variance_removal": {
+      "name": "Remove columns that hardly change",
+      "what": "Drops columns whose values are almost always the same."
+    },
+    "correlation_removal": {
+      "name": "Remove repeated information",
+      "what": "When two columns say the same thing, keeps only one."
+    },
+    "feature_selection": {
+      "name": "Keep the most useful columns",
+      "what": "Keeps the columns that help the most to predict."
+    },
+    "date_features": {
+      "name": "Date features",
+      "what": "Year, month, weekday, weekend flag and repeating versions, from a date."
+    },
+    "numeric_combination": {
+      "name": "Combine numbers",
+      "what": "A new column from two number columns: divided, subtracted or multiplied."
+    },
+    "group_statistics": {
+      "name": "Group statistics",
+      "what": "The average of a number within each category, and how common the category is."
+    },
+    "missing_indicator": {
+      "name": "Flag missing values",
+      "what": "A 0/1 column that says whether the value was missing."
+    },
+    "text_statistics": {
+      "name": "Text length",
+      "what": "The number of characters and of words of a text."
+    }
+  },
+  "stages": {
+    "aria": "Steps of this pipeline",
+    "stepOf": "Step {{n}} of {{total}} · {{name}}",
+    "names": {
+      "data": "Data",
+      "columns": "Columns",
+      "models": "Algorithms",
+      "train": "Train",
+      "results": "Results",
+      "deploy": "Deploy"
+    },
+    "state": {
+      "done": "done",
+      "todo": "to do",
+      "problem": "needs attention"
+    },
+    "here": "You are here",
+    "summary": {
+      "columns_zero": "No changes yet",
+      "columns_one": "{{count}} transformation",
+      "columns_other": "{{count}} transformations",
+      "models_zero": "None chosen",
+      "models_one": "{{count}} chosen",
+      "models_other": "{{count}} chosen",
+      "notTrained": "Not run yet",
+      "training": "Running now",
+      "trained": "Last run finished",
+      "failed": "Last run failed",
+      "results_one": "{{count}} run with results",
+      "results_other": "{{count}} runs with results",
+      "trainFirst": "Train first",
+      "notDeployed": "Not deployed yet",
+      "deploy_one": "{{count}} endpoint",
+      "deploy_other": "{{count}} endpoints"
+    },
+    "back": "Back: {{stage}}",
+    "next": "Next: {{stage}}",
+    "navAria": "Previous and next step"
+  },
+  "board": {
+    "title": "What to do with each column",
+    "lead": "Press \"Choose\" to pick a transformation, or press one to change it.",
+    "loading": "Reading the columns…",
+    "noProfile": "The columns could not be read.",
+    "noSource": "There is no dataset connected, so there are no columns to show.",
+    "search": "Find a column…",
+    "searchAria": "Find a column",
+    "filterAria": "Show columns of type",
+    "filterAll": "All",
+    "noMatches": "No column matches.",
+    "headColumn": "Column",
+    "headValues": "Values",
+    "headOps": "Transformations",
+    "tableAria": "Columns and their transformations",
+    "selectAll_one": "Select the {{count}} column shown",
+    "selectAll_other": "Select the {{count}} columns shown",
+    "selectRow": "Select {{name}}",
+    "kinds": {
+      "numeric": "Number",
+      "categorical": "Category",
+      "datetime": "Date",
+      "boolean": "Yes / No",
+      "text": "Text",
+      "empty": "Empty",
+      "other": "Other"
+    },
+    "kindsPlural": {
+      "numeric": "Numbers",
+      "categorical": "Categories",
+      "datetime": "Dates",
+      "boolean": "Yes / No",
+      "text": "Text",
+      "empty": "Empty",
+      "other": "Other"
+    },
+    "badges": {
+      "target": "Target",
+      "targetSeries": "Series to forecast",
+      "dateIndex": "Date index",
+      "idLike": "Looks like an ID",
+      "constant": "Always the same"
+    },
+    "blocked": {
+      "target": "This is what the models predict. It is not transformed.",
+      "dateIndex": "It puts the series in order. It is not transformed."
+    },
+    "missing": "{{pct}} empty",
+    "distinct_one": "{{formatted}} distinct value",
+    "distinct_other": "{{formatted}} distinct values",
+    "noSample": "No sample values",
+    "noChanges": "No changes",
+    "noChangesWhat": "Leave the column as it is.",
+    "choose": "Choose…",
+    "chooseAria": "Choose a transformation for {{name}}",
+    "another": "Choose another…",
+    "chipAria": "{{op}}, step {{index}}: change it for {{name}}",
+    "chipOff": "off",
+    "chipProblem": "has a problem",
+    "suggested": "Suggested:",
+    "apply": "Apply",
+    "applyAria": "Apply {{op}} to {{name}}",
+    "whyAria": "Why {{op}} is suggested",
+    "applyAll_one": "Apply the suggestion",
+    "applyAll_other": "Apply all {{count}} suggestions",
+    "selected_one": "{{count}} column selected",
+    "selected_other": "{{count}} columns selected",
+    "bulkChoose_one": "Choose for {{count}} column",
+    "bulkChoose_other": "Choose for {{count}} columns",
+    "bulkClear": "Remove their transformations",
+    "bulkCancel": "Clear selection",
+    "bulkBarAria": "Selected columns",
+    "replacedBy": "Replaced by new columns: {{names}}",
+    "replacedByMany": "Replaced by {{count}} new columns: {{names}}…"
+  },
+  "picker": {
+    "title": "What should happen to {{name}}?",
+    "titleMany_one": "What should happen to this column?",
+    "titleMany_other": "What should happen to these {{count}} columns?",
+    "lead": "Pick one and it is applied at once. You can change it or undo it.",
+    "close": "Close",
+    "recommended": "Recommended",
+    "applied": "In use",
+    "replaces": "Replaces: {{op}}",
+    "partial": "For {{count}} of {{total}} columns",
+    "more_one": "Show {{count}} less common option",
+    "more_other": "Show {{count}} less common options",
+    "less": "Hide the less common options",
+    "none": "Nothing can be applied here.",
+    "groups": {
+      "fill": "Fill missing values",
+      "encode": "Turn categories into numbers",
+      "scale": "Scale numbers",
+      "distribution": "Change the shape of the values",
+      "outliers": "Extreme values",
+      "dates": "Dates",
+      "text": "Text",
+      "structure": "Name and type",
+      "other": "Other",
+      "remove": "Remove column"
+    }
+  },
+  "opPanel": {
+    "title": "{{op}} on {{name}}",
+    "where": "Step {{index}} of {{total}}",
+    "operation": "Transformation",
+    "shared_one": "{{count}} other column uses the same step. What you change here only affects {{name}}.",
+    "shared_other": "{{count}} other columns use the same step. What you change here only affects {{name}}.",
+    "editAll": "Edit the step for all of them",
+    "openStep": "Open the whole step",
+    "earlier": "Do it earlier",
+    "later": "Do it later",
+    "remove": "Remove",
+    "removeAria": "Remove {{op}} from {{name}}",
+    "done": "Done",
+    "off": "This step is turned off, so it does nothing for now.",
+    "turnOn": "Turn it on",
+    "notSaved": "Not applied yet: fix the marked setting."
+  },
+  "stepList": {
+    "title": "Transformations in order",
+    "lead": "Press any step to see it or redo it.",
+    "count_one": "{{count}} step",
+    "count_other": "{{count}} steps",
+    "empty": "No steps yet. Choose a transformation for any column and it appears here, in the order it runs.",
+    "show": "Show the steps",
+    "hide": "Hide the steps",
+    "open": "Step {{index}}: {{name}}. Open it",
+    "menu": "Options for step {{index}}",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "duplicate": "Duplicate",
+    "disable": "Turn off",
+    "enable": "Turn on",
+    "remove": "Delete",
+    "off": "Off",
+    "unfinished": "Not finished",
+    "noColumns": "No columns",
+    "unknown": "Unknown step",
+    "moreColumns_one": "+{{count}} more",
+    "moreColumns_other": "+{{count}} more",
+    "keyboard": "Alt + up or down arrow changes the order.",
+    "fixRemove": "Delete this step",
+    "fixColumns": "Choose columns"
+  },
+  "problems": {
+    "empty": "Choose at least one column.",
+    "missing": "This column does not exist here: {{columns}}.",
+    "consumed": "Step {{index}} already replaced {{columns}}. Move this step before it.",
+    "target": "{{columns}} is what the models predict, so it cannot be transformed.",
+    "dateIndex": "{{columns}} puts the series in order, so it cannot be transformed.",
+    "dtype": "It does not work on this type of column: {{columns}}.",
+    "single": "It works on one column at a time: {{columns}}.",
+    "params": "A setting is missing or not valid.",
+    "rename": "Another column is already called {{columns}}.",
+    "components": "It keeps more components than there are columns here. Lower the number of components."
+  },
+  "stepEditor": {
+    "title": "Step {{index}} of {{total}}",
+    "back": "Back to all columns",
+    "operation": "What this step does",
+    "operationHelp": "You can change it for another one. The columns that fit are kept.",
+    "dropped_one": "{{count}} column was left out because this does not work on it: {{columns}}.",
+    "dropped_other": "{{count}} columns were left out because this does not work on them: {{columns}}.",
+    "columns": "Columns",
+    "settings": "Settings",
+    "result": "Before and after",
+    "save": "Save step",
+    "cancel": "Cancel",
+    "remove": "Delete step",
+    "off": "This step is turned off.",
+    "unchanged": "No changes",
+    "previewInvalid": "This step would fail. See the reason below."
+  },
+  "across": {
+    "title": "Across several columns",
+    "lead": "These use several columns together, so they are not in the table.",
+    "use": "Use",
+    "useAria": "Use {{op}}",
+    "edit": "Change",
+    "editAria": "Change {{op}}, step {{index}}",
+    "inUse": "In use: step {{index}}",
+    "needsColumns": "Needs at least two columns of numbers.",
+    "show_one": "Show {{count}} option",
+    "show_other": "Show {{count}} options",
+    "hide": "Hide"
+  },
+  "modelsStage": {
+    "loading": "Loading the algorithms…",
+    "title": "Which models to try",
+    "lead": "Choose one or several. They are compared when you run the pipeline."
+  },
+  "undo": {
+    "undo": "Undo",
+    "dismiss": "Dismiss",
+    "applied_one": "Applied to {{count}} column.",
+    "applied_other": "Applied to {{count}} columns.",
+    "cleared_one": "Transformations removed from {{count}} column.",
+    "cleared_other": "Transformations removed from {{count}} columns.",
+    "removed": "{{op}} removed from {{name}}.",
+    "replaced": "{{op}} took the place of {{previous}} on {{name}}.",
+    "stepRemoved": "Step {{index}} deleted.",
+    "stepSaved": "Step {{index}} updated.",
+    "stepAdded": "{{op}} added as step {{index}}."
+  },
+  "datasetStrip": {
+    "loading": "Reading the dataset…",
+    "unnamed": "Dataset",
+    "none": "No dataset connected",
+    "missing": "{{pct}} empty",
+    "predicts": "Predicts",
+    "forecasts": "Forecasts",
+    "targetAria": "About the target column",
+    "targetHint": "Chosen when the pipeline was created. To predict another column, duplicate the pipeline from the list and pick another target.",
+    "dateIndex": "Dates in",
+    "profileLink": "See the data",
+    "builtFrom": "Prepared from {{names}}"
+  },
+  "reviewStage": {
+    "title": "Train",
+    "lead": "This is what will be trained. Press \"Change\" to go back to any step.",
+    "change": "Change",
+    "changeAria": "Change: {{stage}}",
+    "noSteps": "The columns go in as they are. Missing values and categories are prepared automatically.",
+    "noModels": "Choose at least one model.",
+    "check": "Check without running",
+    "checking": "Checking…",
+    "train_one": "Train {{count}} model",
+    "train_other": "Train {{count}} models",
+    "running": "Training…",
+    "starting": "Starting…",
+    "valid_one": "All good: {{count}} column reaches the models.",
+    "valid_other": "All good: {{count}} columns reach the models.",
+    "invalid_one": "{{count}} step needs a fix:",
+    "invalid_other": "{{count}} steps need a fix:",
+    "openStep": "Open step {{index}}",
+    "saves": "Your unsaved changes are saved as a new version first.",
+    "goModels": "Go to Algorithms",
+    "latest": "See the latest results",
+    "dataset": "Dataset",
+    "predicts": "predicts {{target}}"
+  },
+  "coach": {
+    "ok": "Got it",
+    "new": {
+      "title": "Step 2 of 6: your columns.",
+      "body": "Choose what to do with each column, or press “Apply the suggestion”. Then go on to the algorithms and train."
+    },
+    "case": {
+      "title": "Everything is ready.",
+      "body": "This case already comes with its columns ({{steps}} transformations) and {{models}} algorithms. Press Train, or change them first with the steps on the left."
+    }
+  },
+  "context": {
+    "older": "You are looking at v{{version}}, an older version. The newest is v{{newest}}.",
+    "openVersion": "Open v{{version}}",
+    "runOther": "This run was trained with v{{runVersion}}; v{{version}} is open."
+  },
+  "runsCompare": {
+    "tab": "Compare runs",
+    "lead": "Compare the best model of this run with the one of another run: it shows whether a change made the result better.",
+    "with": "Compare with",
+    "needTwo": "You need at least two finished runs to compare them. Change something and train again.",
+    "metric": "Metric",
+    "change": "Change",
+    "bestModel": "Best model",
+    "models": "Models trained"
+  },
+  "runPicker": {
+    "run": "Run {{n}}",
+    "label_one": "Run",
+    "label_other": "Run ({{count}} in total)",
+    "unknown": "Current run",
+    "newest": "Newest"
+  },
+  "dataStage": {
+    "title": "Data",
+    "lead": "The dataset this pipeline learns from.",
+    "change": "Use another dataset",
+    "changeBody": "The transformations belong to these columns, so this makes a copy of the pipeline (version {{version}}, the last one saved) with the dataset you choose and opens it. This pipeline stays as it is.",
+    "changeUnsaved": "Your unsaved changes are not in the copy. Save a version first to include them.",
+    "chooseDataset": "Choose a dataset",
+    "changeSubmit": "Make the copy and open it",
+    "explore": "Explore it in Data",
+    "rows": "Rows",
+    "columns": "Columns",
+    "empty": "Empty cells",
+    "duplicates": "Repeated rows",
+    "noTarget": "No column to predict: this pipeline looks for patterns.",
+    "warnings_zero": "Warnings",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "noWarnings": "Nothing to warn about in this dataset.",
+    "fewer": "Show fewer",
+    "allWarnings": "Show all {{n}}",
+    "sample_one": "{{count}} example row",
+    "sample_other": "{{count}} example rows",
+    "quality": "Data quality: {{score}} of 100"
+  },
+  "trainStage": {
+    "runTitle": "Training of this pipeline",
+    "seeResults": "See its results",
+    "gone": "This run is no longer available. Choose another one."
+  },
+  "resultsStage": {
+    "title": "Results",
+    "lead": "The models this pipeline trained. Open, compare, download or deploy any of them.",
+    "tabsAria": "Sections of the results",
+    "noneTitle": "There are no results yet",
+    "noneBody": "Results appear here when this pipeline is trained.",
+    "goTrain": "Go to Train",
+    "back": "Back to results",
+    "modelOf": "Model: {{model}}",
+    "deployBest": "Deploy the best model",
+    "deployOne": "Deploy a model",
+    "openRun": "Open this run's page",
+    "runsError": "The runs of this pipeline could not be loaded."
+  },
+  "deployStage": {
+    "title": "Deploy",
+    "lead": "Put any model of this pipeline to work and try it here.",
+    "noneTitle": "There is no model to deploy yet",
+    "noneBody": "Train this pipeline first: every model it trains can be deployed.",
+    "trainingTitle": "The models are still training",
+    "trainingBody": "They can be deployed as soon as the training finishes.",
+    "existing_zero": "Endpoints of this pipeline",
+    "existing_one": "{{count}} endpoint of this pipeline",
+    "existing_other": "{{count}} endpoints of this pipeline",
+    "noDeployments": "No model of this pipeline is deployed yet. Deploy one below.",
+    "tryIt": "URL and test",
+    "hide": "Hide",
+    "openDeployment": "Open its page",
+    "newTitle": "Deploy a model",
+    "noModelsTitle": "This run has no model to deploy",
+    "noModelsBody": "Choose another run, or look at why its models did not finish.",
+    "goResults": "Go to Results",
+    "viewerOnly": "Only project editors can deploy a model."
+  },
+  "draft": {
+    "otherTab": "This pipeline was also changed in another tab.",
+    "otherTabBody": "If you stay here, whatever is saved last overwrites the other. You can bring the other tab’s changes here or keep yours.",
+    "otherTabGone": "The other tab saved or discarded its changes. Keeping yours saves them again.",
+    "otherTabLoad": "Bring the other tab’s changes",
+    "otherTabKeep": "Keep mine",
+    "restored": "Picking up where you left off: we brought back your unsaved changes",
+    "details": "Details",
+    "from": "from {{date}}",
+    "newerSaved": "They were made on version {{version}}, and version {{newest}} was saved later. Nothing is replaced: saving asks first, and version {{newest}} is kept.",
+    "discard": "Discard",
+    "discarded": "Unsaved changes discarded",
+    "other": "You have unsaved changes made on version {{version}} ({{date}}).",
+    "openOther": "Open them",
+    "kept": "Kept as a draft until you save: you can leave and come back."
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "body": "Your changes to this pipeline are not saved yet. If you leave now, they are lost.",
+    "confirm": "Leave without saving"
+  },
+  "recipes": {
+    "title": "Recipe",
+    "groupAria": "Recipe to edit",
+    "base": "Base (all algorithms)",
+    "baseShort": "Base",
+    "auto": "Automatic",
+    "missing": "(deleted variant)",
+    "new": "New variant",
+    "rename": "Rename",
+    "delete": "Delete",
+    "defaultName": "Variant {{n}}",
+    "newTitle": "New variant",
+    "newBody": "It starts as a copy of the base. Change it here, then choose it for the algorithms that should use it.",
+    "renameTitle": "Rename variant",
+    "nameLabel": "Name",
+    "nameTaken": "Another variant already has this name.",
+    "create": "Create variant",
+    "save": "Save",
+    "cancel": "Cancel",
+    "deleteTitle": "Delete \"{{name}}\"?",
+    "deleteBody": "The variant and its transformations are removed. The base is not changed.",
+    "deleteBodyUsed_one": "The variant is removed. {{count}} model that used it goes back to the base steps.",
+    "deleteBodyUsed_other": "The variant is removed. {{count}} models that used it go back to the base steps.",
+    "noVariants": "Want to try other transformations for some algorithms? Make a variant: a copy of the base you can change.",
+    "tooMany": "You can have up to {{max}} variants.",
+    "banner": "You are editing the variant \"{{name}}\"; the base is unchanged.",
+    "locked": "Finish or cancel the open transformation before changing recipe.",
+    "forecastNote": "Recipes are not used for forecasting: every model trains with the same transformations.",
+    "deleted": "Variant \"{{name}}\" deleted"
+  },
+  "llm": {
+    "title": "LLM candidates",
+    "lead": "Let a language model from your workspace compete with the classic algorithms. It reads the text column and answers with one of your labels.",
+    "reason": {
+      "no_text_column": "LLM candidates need a free-text column (tickets, reviews, emails). This data has none.",
+      "group_split": "LLM candidates need the ordinary random holdout. Remove the group column in the validation settings."
+    },
+    "add": "Add LLM candidate",
+    "remove": "Remove LLM candidate {{n}}",
+    "endpoint": "Endpoint",
+    "mode": "Mode",
+    "modes": {
+      "zero_shot": "Zero-shot (label names only)",
+      "few_shot": "Few-shot (with examples)"
+    },
+    "shots": "Examples",
+    "textColumn": "Text column",
+    "rows": "Rows to score",
+    "rowsHint": "{{sample}} of {{holdout}} holdout rows, the same rows for every model.",
+    "estimate": "About {{cost}} USD for {{rows}} rows",
+    "estimateLocal": "Runs on your own server: no cost per token ({{rows}} rows)",
+    "priceUnknown": "This model has no price. Add one in the LLMs price table first.",
+    "overBudget": "More than the budget left on this endpoint ({{left}} USD).",
+    "total": "Estimated cost of all LLM candidates: {{cost}} USD",
+    "totalFree": "The LLM candidates run on your own servers: no cost per token.",
+    "confirm": "I confirm this run will spend about {{cost}} USD",
+    "needConfirm": "Confirm the estimated cost of the LLM candidates (Algorithms step) before training.",
+    "template": {
+      "title": "Prompt template (fixed)",
+      "lead": "Every candidate gets exactly these words, so scores are comparable. The text goes between the text tags and the answer must be one of your labels.",
+      "system": "System message",
+      "user": "User message (few-shot shown)"
+    }
+  },
+  "llmvs": {
+    "tab": "LLM vs classic",
+    "title": "LLM vs classic models",
+    "lead": "Every model scored on the same {{rows}} holdout rows (text column: {{column}}). Training rows are never used.",
+    "caption": "Classic and LLM models ranked on the same holdout rows",
+    "waitClassic": "Classic models are scored here when the run finishes.",
+    "scoringClassic": "Scoring the classic models on the same rows...",
+    "cancel": "Cancel LLM scoring",
+    "col": {
+      "model": "Model",
+      "accuracy": "Accuracy",
+      "f1": "F1 (macro)",
+      "latency": "Time per prediction",
+      "cost": "Cost per 1,000",
+      "invalid": "Invalid answers"
+    },
+    "kind": {
+      "llm": "LLM",
+      "classic": "Classic"
+    },
+    "mode": {
+      "zero_shot": "Zero-shot",
+      "few_shot": "Few-shot, {{k}} examples"
+    },
+    "progress": "{{done}} of {{total}} rows",
+    "baseline": "(reference)",
+    "cost": {
+      "self": "Runs on your server",
+      "usage": "{{cost}} USD"
+    },
+    "invalidAnswers": "{{n}} invalid answers (not one of the labels, counted as wrong)",
+    "failedCalls": "{{n}} calls failed (counted as wrong)",
+    "timeouts": "{{n}} calls timed out (counted as wrong)",
+    "stoppedBudget": "Stopped early: the endpoint budget ran out, {{n}} rows were not run",
+    "error": {
+      "unknown": "The LLM candidate could not be scored",
+      "llm_budget_exceeded": "The endpoint budget is used up",
+      "llm_all_failed": "The endpoint failed on every call",
+      "llm_upstream_timeout": "The endpoint did not answer in time",
+      "llmvs_no_answers": "The endpoint gave no answer",
+      "llmvs_interrupted": "The server restarted while scoring; run it again"
+    },
+    "deploy": {
+      "body": "An LLM cannot be deployed as a model file. Call its endpoint alias instead, with the same prompt:",
+      "show": "How to call it",
+      "hide": "Hide"
+    }
+  },
+  "compute": {
+    "legend": "Where to train",
+    "server": "mymlflow server",
+    "serverHint": "No setup. CPU only.",
+    "none": "Want to train on your own computer or a GPU?",
+    "add": "Add a machine",
+    "gpuOnline": "A machine with a GPU is online: it can train GPU models.",
+    "agentNote": "Training runs on your machine. The model stays there: results, ranking and charts appear here, but to predict with it use the ONNX file or your machine."
+  },
+  "copilot": {
+    "title": "Describe what you want to predict",
+    "placeholder": "For example: which customers will leave next month?",
+    "needData": "Pick or upload your data first.",
+    "sample": "Share 3 example rows with the assistant",
+    "sampleHelpLabel": "About sharing example rows",
+    "sampleHelp": "Off by default. When on, up to 3 rows of your data (each value cut to 30 characters, e-mails and long numbers hidden) are sent to {{provider}}, the assistant your workspace uses. They are never saved here. Column names and your goal are always sent.",
+    "providerFallback": "the assistant",
+    "suggest": "Suggest a setup",
+    "working": "Thinking…",
+    "fromLlm": "Suggested by your assistant. Check it before using it.",
+    "fromRules": "Suggested by basic rules. Check it before using it.",
+    "noteNoLlm": "This workspace has no assistant set up, so basic rules were used. Add one in settings for better suggestions.",
+    "noteFailed": "The assistant did not answer, so basic rules were used.",
+    "template": "Matches the case: {{title}}",
+    "pickTask": "— pick a task —",
+    "dropHeading": "Columns to leave out",
+    "dropNone": "No column needs to be left out.",
+    "dropAria": "Leave out {{column}}",
+    "models": "Models to compare: {{list}}",
+    "use": "Use this proposal",
+    "discard": "Discard",
+    "applied": "Applied. Review the fields below, then create the pipeline.",
+    "reasons": {
+      "id_like": "Looks like an identifier: it cannot help predict.",
+      "constant": "Every row has the same value, so it says nothing.",
+      "leakage": "Almost perfectly tied to the answer; you would probably not know it in advance."
+    },
+    "flags": {
+      "no_target_found": "No column to predict was found. Pick it yourself.",
+      "no_task_found": "The type of problem could not be worked out. Pick it yourself.",
+      "target_looks_continuous": "The column to predict has many different numbers: regression may fit better than classification.",
+      "target_not_numeric_for_regression": "Regression needs a numeric column to predict.",
+      "target_has_many_missing_values": "The column to predict is empty in many rows.",
+      "target_chosen_by_rules": "The column to predict was chosen by basic rules, not by the assistant.",
+      "small_sample": "There are few rows, so results may be unstable.",
+      "target_leakage_suspected": "A column may reveal the answer. Check the columns left out.",
+      "class_imbalance": "One answer is much rarer than the others.",
+      "other": "Note: {{flag}}"
+    }
+  },
+  "autofe": {
+    "title": "Suggest new columns",
+    "lead": "The system tries new columns built from the ones you have (date parts, ratios, group averages, text length and more), measures with a quick test whether each one helps, and you keep the ones that do.",
+    "noTarget": "Choose the column to predict first; new columns are measured against it.",
+    "readOnly": "You can see the results of a search here. Starting one needs the editor role, and it is not available in the demo.",
+    "limitsHint": "rows, columns to try, time",
+    "rows": "Rows to test on",
+    "candidates": "Columns to try",
+    "seconds": "Seconds to spend",
+    "look": "Look for new columns",
+    "lookAgain": "Look again",
+    "looking": "Looking...",
+    "stop": "Stop",
+    "progressAria": "Progress of the search for new columns",
+    "phase": {
+      "loading": "Reading the dataset...",
+      "preparing": "Getting the data ready...",
+      "baseline": "Measuring the starting score...",
+      "candidates": "Testing column {{done}} of {{total}}...",
+      "combined": "Testing the helpful ones together...",
+      "done": "Done.",
+      "cancelled": "Stopped."
+    },
+    "failed": "The search failed.",
+    "cancelled": "The search was stopped.",
+    "baseline": "Starting score without new columns: {{score}} ({{metric}}).",
+    "metric": {
+      "roc_auc": "area under the curve, higher is better",
+      "f1_macro": "F1 averaged over the classes, higher is better",
+      "r2": "R squared, higher is better"
+    },
+    "measuredOn": "Measured on {{rows}} of {{total}} rows.",
+    "stoppedEarly": "The time ran out before every column was tested.",
+    "none": "No new columns to suggest for this dataset.",
+    "combined": "The {{count}} helpful columns together change the score by {{gain}}.",
+    "onnxWarning_one": "One chosen column cannot go into a downloaded ONNX model. It still works in the app and the API.",
+    "onnxWarning_other": "{{count}} chosen columns cannot go into a downloaded ONNX model. They still work in the app and the API.",
+    "keep_one": "Add {{count}} to the pipeline",
+    "keep_other": "Add {{count}} to the pipeline",
+    "keepOne": "Keep {{title}}",
+    "notOnnx": "Works in the app and the API, not in a downloaded ONNX model.",
+    "verdict": {
+      "helps": "Helps",
+      "neutral": "No clear change",
+      "hurts": "Makes it worse",
+      "skipped": "Not tested",
+      "failed": "Could not test"
+    },
+    "kind": {
+      "date_parts": "Date parts and cycles of {{column}}",
+      "days_since": "Days since the latest date in {{column}}",
+      "group_stats": "Average of {{values}} within each {{by}}",
+      "ratio": "{{a}} divided by {{b}}",
+      "difference": "{{a}} minus {{b}}",
+      "missing_flag": "Whether {{column}} was missing",
+      "frequency": "How common each {{column}} value is",
+      "text_length": "Length of {{column}}",
+      "product": "{{a}} times {{b}}",
+      "log_scale": "Log and square root of {{column}}",
+      "binning": "{{column}} grouped into bins",
+      "target_encoding": "Average outcome for each {{column}} value"
+    },
+    "why": {
+      "date_parts": "Results often follow the calendar; month, weekday and hour make that visible.",
+      "days_since": "How old a row is can matter more than its exact date.",
+      "group_stats": "Compares a row with the typical value of its group, which one row cannot show.",
+      "ratio": "A rate (one number per another) often explains the result better than either number.",
+      "difference": "The gap between two numbers can matter more than each number.",
+      "product": "Two numbers can matter together: the effect of one depends on the other.",
+      "log_scale": "A long tail of very large values hides differences among most rows; a log or square root spreads them out.",
+      "binning": "Steps capture thresholds and effects that are not a straight line.",
+      "missing_flag": "Whether a value is missing can itself carry information.",
+      "frequency": "How common a category is often says more than its label.",
+      "target_encoding": "Replaces a category with the average result seen for it, worked out on other rows only so it cannot leak the answer.",
+      "text_length": "The length of a text is a cheap sign of detail, effort or type."
+    },
+    "explain": {
+      "gain_helps": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. Worth keeping.",
+      "gain_neutral": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. The change is within noise, so it adds little.",
+      "gain_hurts": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. It made the model worse, so leave it out.",
+      "skipped_budget": "Not tested: the time ran out before this one.",
+      "failed": "It could not be tested on this data."
+    },
+    "kept_one": "{{count}} new column added to the pipeline.",
+    "kept_other": "{{count}} new columns added to the pipeline."
+  }
+}

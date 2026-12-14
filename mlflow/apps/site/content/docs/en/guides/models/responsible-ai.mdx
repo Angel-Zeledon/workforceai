@@ -1,0 +1,188 @@
+---
+title: "Responsible AI"
+description: "Understand why a model answers what it does, where it fails, what would change an answer, and share it all in a scorecard."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A model that scores well can still be hard to trust. Responsible AI is the set of tools that answers four plain questions about any trained classification or regression model:
+
+- **Why** did it give this answer? (explanations)
+- **Which inputs** matter overall, and how does the answer move when one changes? (importance and partial dependence)
+- **Where** does it fail? (error analysis)
+- **What would have to change** to get a different answer? (counterfactual examples)
+
+The same tools work for every model, whatever the algorithm, and for deployed models too. They sit next to the fairness check of the run, and a one-page **scorecard** gathers everything to share with reviewers.
+
+Every account has them, including the hosted evaluation account, with the caps listed at the end of this page.
+
+## Explanations
+
+An explanation shows how much each input pushed one answer up or down. The numbers are **Shapley values**, which follow a simple rule that you can check:
+
+> base value + the sum of all contributions = the model's value for that row
+
+The **base value** is the average answer over a background sample of the model's own holdout rows. A positive contribution pushed the answer up (for a classifier, toward the explained class), a negative one pushed it down. Contributions are always in the same units as the answer: probability for a classifier, the target's units for a regression.
+
+Three methods are available, and `auto` picks for you:
+
+| Method | When | Result |
+|---|---|---|
+| `tree` | Tree-based models | Exact values, fast. |
+| `kernel` | Any model (the `auto` fallback) | Exact when the model has few inputs, a seeded estimate otherwise, so the same row always gives the same answer. |
+| `permutation` | Any model | Averages over random orders of the inputs. The sum can differ slightly from the value; the response reports the gap. |
+
+For classification, choose which class to explain with `class`; the default is the positive class.
+
+Explain rows you type in, or holdout rows by their position, from the model page:
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/explain" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "class": "yes", "top": 5}'
+```
+
+### On a deployed model
+
+The same call exists for a deployment, and it logs nothing:
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/deployments/$DEPLOYMENT_ID/explain" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "method": "auto"}'
+```
+
+### Explain while predicting
+
+Add `"explain": true` to a prediction request (or `?explain=true` in the address) and each answer comes back with its explanation:
+
+```bash
+curl -s https://labs.mymlflow.com/api/v1/deployments/churn-prod/predict \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "contract": "basic"}], "explain": true, "explain_class": "yes"}'
+```
+
+Each row gets an `explanation` (base value, value and one contribution per input), and the response adds `explanation_info` with the method used. The prediction itself is never held back: if something prevents the explanation, the response carries an `explanation_error` with a `code` and a `detail` instead.
+
+Explanations are deliberately capped, so a call stays fast and cheap:
+
+- Only the **first 10 rows** of a call are explained; the rest come back without one.
+- One request evaluates the model at most 60,000 times and runs for at most 8 seconds.
+- Evaluation accounts can explain **2,000 rows per day** in total (on-demand, sampled from production and from `explain=true`). When it is used up, you get `explain_daily_limit` and the predictions still work.
+- Anonymous calls to a **public** endpoint are never explained (`explain_not_for_public`), so strangers cannot probe your model.
+- Answers served by a challenger model, and text models, are not explained.
+
+To follow explanations over time, see [explanation sampling](/docs/guides/deployments/model-monitoring/#explanation-sampling).
+
+## Importance and partial dependence
+
+**Global importance** is the average size of the contributions of each input over a sample of holdout rows: which inputs the model leans on most. It works for any model, not only the ones that report their own importance, and is cached for 10 minutes (`GET .../rai/importance`).
+
+**Partial dependence (PDP)** shows how the average answer moves as one input goes across its range with the others left as they are. **ICE** curves draw the same for individual rows, so you can see whether the average hides very different behaviors. Ask for one input (`feature`), or two for a grid up to 12 x 12 (`feature2`); choose 2 to 40 grid points and up to 50 ICE rows, and `centered` to start every curve at zero so you compare shapes.
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/pdp" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"feature": "tenure", "grid_points": 20, "ice_rows": 10, "centered": true}'
+```
+
+Read a curve as a description of the model, not of the world: it shows what the model does, which is not always what would happen in reality.
+
+## Error analysis
+
+The model scores its holdout rows, and a short decision tree then learns **which kinds of rows** it gets wrong. A row is an error when the predicted class differs from the real one, or, for a regression, when the absolute error is above a threshold (by default the worst quarter).
+
+You get a list of **cohorts**, each described by a few readable conditions such as `region in {north, east} and tenure < 12`, with its size, its error rate and its share of all errors, sorted worst first. You can set `max_depth` (1 to 4), the smallest cohort (`min_leaf_rows`), the inputs to use (`features`), and for a regression the `error_threshold`. A **heatmap** of the error rate over one or two inputs (`heat_x`, `heat_y`) shows where the trouble concentrates.
+
+Use cohorts to decide where to collect more data, where to add a rule, or where a human should review the answer.
+
+## Counterfactual examples
+
+A counterfactual answers "what is the smallest change that gives a different answer?". Send a row and a goal:
+
+- classification: `{"class": "no"}`
+- regression: `{"op": "at_least", "value": 100}` (also `at_most` and `about`, with an optional `tolerance`)
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/counterfactuals" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+        "row": {"tenure": 14, "contract": "basic", "monthly_charges": 53.5, "sex": "F"},
+        "goal": {"class": "no"},
+        "immutable": ["contract"],
+        "ranges": {"monthly_charges": {"min": 30, "max": 60}, "contract": {"choices": ["basic", "annual"]}},
+        "max_changes": 3,
+        "count": 3
+      }'
+```
+
+You decide what is allowed to move:
+
+- **Fixed inputs** (`immutable`): keep their value.
+- **Ranged inputs** (`ranges`): a number may change only inside `{"min", "max"}`, a category only among `{"choices": [...]}`. Values are also kept inside what the model saw in training.
+- **Protected and id-like inputs never change**, whatever you send: columns that look like sex, age, nationality or similar attributes, and identifiers. This cannot be turned off.
+- `max_changes` (1 to 5) limits how many inputs can change at once and `count` (1 to 5) how many different examples you get.
+
+Examples are ranked by how small the change is, and they favor different sets of inputs before repeating one. The search is deterministic and bounded in work and time, so it can return fewer examples than you asked for, or none, when no feasible change reaches the goal.
+
+<Note>
+A counterfactual describes the model, not the world. "If the contract were annual, the model would say no" does not mean that moving the customer to that contract will make them stay. Use it to understand the model and to find questions worth testing.
+</Note>
+
+On the model page and on a deployment, the **What if** view uses the same tools for a row you edit: its explanation and its counterfactuals (`.../whatif/explain`, `.../whatif/counterfactuals`).
+
+## Data balance
+
+Models learn from the rows they get. **Data balance** looks at the training rows: the share of each class (or the spread of the target for a regression) and, for each category input, how large each group is and what the rate of the positive class, or the average target, is inside it.
+
+A column whose name looks like a protected attribute is flagged when its smallest group holds less than 5% of the rows or when the rates between groups differ by more than 20 points (classification). A flag is a hint to run the fairness check, not a verdict.
+
+## Treatment effect
+
+When the data of the run has columns that look like an **action someone received** (a discount, a campaign, a contact, a variant) with two values, the scorecard says so and links to [Who it helps](/docs/guides/runs/uplift/), the tab that estimates how much the action changes the outcome. If there is no such column, the scorecard says it was not assessed.
+
+The explanations and counterfactuals on this page do not say that an input **causes** the answer: they describe the model. Only a randomized test, read in the Uplift tab, supports a statement about what an action does.
+
+## Scorecard
+
+The **scorecard** gathers the model on one short document: its performance, fairness, the inputs that matter most, the weakest cohorts, data balance, the state of monitoring when the model is deployed, the treatment-effect note, and a list of **what was not assessed** (so a missing piece is never silently skipped). Every number is computed from the model's holdout rows and stored analyses; the text comes from fixed templates, not from a language model.
+
+```bash
+# Data
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.json" \
+  -H "X-API-Key: $MLFLOW_API_KEY"
+
+# PDF, in English or Spanish
+curl "https://labs.mymlflow.com/api/v1/runs/$RUN_ID/trials/$TRIAL_ID/rai/scorecard.pdf?lang=en" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -o scorecard.pdf
+```
+
+<Note>
+The scorecard documents how a model behaves; it is not legal advice and does not certify compliance with any regulation.
+</Note>
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Rows explained per call | 10 |
+| Work per explanation or analysis request | 60,000 model evaluations or 8 seconds |
+| Explained rows per day (all sources) | 2,000 on evaluation accounts |
+| PDP grid | 2 to 40 points, up to 50 ICE rows, 2-input grid up to 12 x 12 |
+| Error analysis tree depth | 1 to 4 |
+| Counterfactuals | up to 5 changes and 5 examples per request |
+| Requests to these tools | rate limited per person per minute; the demo account has a lower rate |
+
+Assistants connected through the [MCP server](/docs/mcp/server/) can read the overview and the scorecard of a model.
+
+## What the model relies on, and files from the compute agent
+
+- **Overview tab, "What the model relies on".** The stored permutation importance of each column on held-out rows, with its spread, and the overfitting signal (score on training rows against rows the model never saw). It is computed when training finishes; without it the card says so (`GET /trials/{id}/explain`).
+- **Artifact tab, "Files from the compute agent".** The files your agent uploaded for a model and what became of each: quarantined (never opened on the server), verified, rejected or not checked. Only a verified ONNX graph has a download button (`GET /runs/{run}/trials/{trial}/agent-artifacts`).
+
+<CardGrid>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Metrics and plots of a candidate model.</Card>
+<Card title="Who it helps" href="/docs/guides/runs/uplift/">Estimate what an action really changes.</Card>
+<Card title="Model monitoring" href="/docs/guides/deployments/model-monitoring/">Follow a deployed model over time.</Card>
+</CardGrid>

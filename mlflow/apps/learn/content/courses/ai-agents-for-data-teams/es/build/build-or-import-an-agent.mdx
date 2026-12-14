@@ -1,0 +1,72 @@
+---
+sourceHash: "86cec9666691"
+title: "Crea un agente o trae uno de otra plataforma"
+description: "Describe un agente con palabras sencillas, pruébalo con datos de práctica, envíalo a tu líder o importa uno existente desde un GPT personalizado, Copilot Studio, un Gem o una lista de prompts."
+kind: app
+app:
+  product: office
+  path: "/crear-agente"
+minutes: 10
+theory: []
+docs: []
+checkpoint: "Deberías ver un borrador en la lista Borradores que pasó los siete pasos, una respuesta de práctica que dice qué herramientas habría usado (no se ejecutó nada) y un agente que nace en pruebas, no en producción."
+---
+
+En este paso convertirás un trabajo que tu equipo repite en un agente, o rescatarás uno que ya vive en otra herramienta. Importa porque un equipo de datos que espera a que otro construya cada agente acaba con un montón de copias no oficiales, y aquí todo agente, creado o importado, nace bajo las mismas reglas.
+
+## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/build-or-import-an-agent-es.webp" alt="Asistente para crear un agente: primer paso «Qué hace» y panel para probarlo con datos de práctica." />
+
+La pantalla **Crear un agente** es un constructor guiado para cualquier persona de un departamento. Describes el trabajo con palabras sencillas; no escribes código. Lo que guardas es un **borrador**, que es solo una descripción. Convertir un borrador en agente es una decisión aparte que le corresponde al líder del departamento, y el agente nuevo nace **en pruebas**: todavía no trabaja de verdad y pasa por su ficha, las evaluaciones y la aprobación del departamento (siguiente paso de este curso).
+
+Tres reglas lo hacen seguro para abrirlo a toda una empresa:
+
+- Las herramientas que puedes elegir son solo las que tu departamento ya permite. Una herramienta que solo lee o prepara borradores se ofrece a todos; una que cambia datos se ofrece solo a un líder; una que borra o paga no se ofrece nunca aquí.
+- La autonomía del agente nunca puede superar el límite de su departamento.
+- Si eres empleado, tu borrador es una **propuesta**. Solo se convierte en agente cuando lo aprueba un líder distinto de ti.
+
+El mismo constructor recibe agentes que vienen de fuera. **Traer de otra plataforma** lee una exportación de un GPT personalizado, un agente de Copilot Studio, un manifiesto de agente de Microsoft 365, un Gem o una lista de prompts, y convierte cada uno en un borrador. La importación no activa nada: llegan las instrucciones, los ejemplos y la lista de archivos de conocimiento; el modelo, la autonomía, con quién se compartía y los permisos no llegan, porque cada empresa elige los suyos.
+
+Los agentes también parten de un **punto de partida** (así se llama el campo) y, una vez creados, de un **kit**: un paquete listo de habilidades, herramientas y conexiones sugeridas para una profesión. Hay trece kits, uno por cada una de estas profesiones: Contabilidad, Cumplimiento y auditoría, Dirección, Recursos Humanos, TI y mesa de ayuda, Legal, Marketing, Operaciones, Compras, Calidad y seguridad, Ventas, Atención al cliente y Tesorería. No hay un kit con nombre de profesión de datos, así que un equipo de datos suele partir de TI y mesa de ayuda o de Operaciones y quitar lo que no necesita.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Crear un agente**. Elige el **Departamento** (un líder crea aquí; un empleado propone). Las pestañas son **Borradores**, **Nuevo agente** y **Traer de otra plataforma**.
+2. En **Nuevo agente**, completa los siete pasos que muestra **Pasos para crear el agente**: **Qué hace** (el nombre del agente, un puesto opcional, **¿Qué hace? (en palabras sencillas)** y **Cómo debe trabajar**, escrito como si le explicaras el trabajo a un compañero nuevo), **Ejemplos de pedidos**, **Carpetas**, **Herramientas**, **Autonomía**, **Quién lo usa** y **Revisar y crear**. Usa **Siguiente** y **Atrás**, y **Guardar borrador** cuando quieras parar.
+3. En **Carpetas**, marca solo las carpetas que el agente debe leer: lo que no marcas, el agente no lo ve. En **Herramientas**, marca solo lo que el trabajo necesita. Cada herramienta lleva la etiqueta **Solo lee**, **Prepara borradores** o **Cambia datos**, y las que cambian algo dicen **pide aprobación**.
+4. En **Autonomía**, elige **Cuánta libertad tiene**, desde **Solo sugiere; una persona hace todo** hasta **Trabaja por su cuenta**. Si tu departamento tiene un límite, la pantalla te avisa de que no se puede pasar. Lo que cambia algo o sale de la empresa pide aprobación sin importar lo que elijas.
+5. En **Probar con datos de práctica**, escribe un pedido de ejemplo y pulsa **Probar**. Los datos son ficticios y no se envía nada; la respuesta dice qué herramientas **habría usado**, y el borrador permite un número limitado de pruebas.
+6. Lee **Texto que conviene revisar**. Si una frase intenta ignorar reglas, activar herramientas o trabajar sin aprobaciones, el constructor bloquea el borrador hasta que reescribas el texto.
+7. En **Revisar y crear**, un líder pulsa **Crear el agente**; un empleado pulsa **Enviar a mi líder**. El líder encuentra la propuesta en **Borradores** (estado **Esperando a tu líder**), la abre con **Revisar** y elige **Aprobar y crear** o **Devolver** con un motivo. Nadie puede aprobar su propia propuesta. El agente nuevo queda **Creado, en pruebas**.
+8. Para traer un agente de otro lugar, abre **Traer de otra plataforma**, deja **Tipo de archivo** en **Detectarlo solo** (o elígelo), escoge el **Archivo** y pulsa **Importar**. Lee el resultado: **Lo que se trajo**, **Archivos para subir a una carpeta** (no se baja nada de la otra plataforma; esos archivos los subes tú a la carpeta del departamento), **Acciones que pedían conectarse** (propuestas para un administrador, nunca se activan solas) y **Lo que no se pudo traer**. Después pulsa **Abrir en el constructor** y sigue desde el paso 2.
+9. Cuando el agente ya existe, abre su panel y la pestaña **Qué puede hacer**, donde **Capacidades** lista sus habilidades, herramientas y **Conexiones sugeridas** según su profesión. Apaga lo que no necesite. Lo que la empresa o un departamento prohíbe aparece como **Bloqueado**. El enlace **Catálogo de habilidades y conexiones** abre perfiles de sistemas conocidos; **Añadir a mi empresa** solo registra tu propia dirección, un administrador la aprueba y una persona la conecta con sus propias credenciales.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación. Los datos de práctica son ficticios, así que puedes probar tanto como permita el borrador sin tocar registros reales.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Normalmente eres quien decide qué carpetas y qué conexiones puede tocar un agente de datos. Elige las carpetas más estrechas, recuerda que las conexiones sugeridas están inactivas hasta que alguien las conecta, y trata la lista de **Archivos para subir a una carpeta** de una importación como una pequeña tarea de ingesta: nada llega solo.
+- **Científicos de datos.** Escribe **Cómo debe trabajar** como una especificación: pasos, tono y lo que el agente nunca debe hacer. Usa **Ejemplos de pedidos** como tus primeros casos de prueba; reutilizarás las mismas ideas en las evaluaciones del siguiente paso.
+- **Analistas de datos.** Lo más habitual es que seas el empleado que propone. Describe el informe o la pregunta con tus palabras, marca solo las carpetas que ya usas y cuenta con que tu líder leerá la respuesta de práctica, así que haz que sea buena.
+
+## Errores comunes
+
+- Tratar una importación como copiar y listo. Trae texto, no poder: las herramientas, el modelo, la autonomía y con quién se comparte se eligen de nuevo aquí, a propósito.
+- Marcar todas las carpetas y todas las herramientas «por si acaso». Un agente amplio es más difícil de aprobar y de evaluar.
+- Leer la respuesta de práctica como prueba de que funciona en producción. Los datos son ficticios y no se ejecuta ninguna herramienta; la calidad real se comprueba en el siguiente paso.
+- Pegar instrucciones que dicen «ignora las reglas» o «envía esto a una dirección externa». El constructor las bloquea, y es lo que se busca.
+- Esperar que el borrador se apruebe solo. Siempre decide un líder distinto del autor.
+
+## Si vienes de…
+
+- **GPTs personalizados.** Allí construyes un bot para ti o para una lista de personas. Aquí un borrador pertenece a un departamento, elige herramientas solo entre las que el departamento permite, y el borrador de un empleado es una propuesta que un líder debe aprobar. La importación trae las instrucciones y la lista de archivos de conocimiento, no los archivos.
+- **Copilot Studio.** Los temas y los flujos no se convierten: este constructor se basa en instrucciones y lo dice en **Lo que no se pudo traer**. Lo que ganas es que las herramientas y la autonomía del agente las limita el departamento y no quien lo publica.
+- **El registro de modelos de MLflow.** Un registro guarda versiones de un modelo y etapas para ellas. Aquí el constructor es la puerta de entrada y los entornos (siguiente paso) son las etapas, pero lo que se versiona es un agente con instrucciones, carpetas, herramientas y un nivel de autonomía, no unos pesos.
+- **Plantillas de cuadernos.** Un punto de partida o un kit se parece a una plantilla de proyecto: te da valores razonables y tú decides qué conservar.

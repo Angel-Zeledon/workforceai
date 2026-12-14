@@ -1,0 +1,25 @@
+name: Mark stale issues and pull requests
+
+# Disabled on push. Maintainer runs this manually via workflow_dispatch when
+# they're ready to sweep stale issues; we don't want it to fire every day
+# during the 4.0 revamp while issues are still being triaged.
+on:
+  workflow_dispatch:
+
+jobs:
+  stale:
+
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+
+    steps:
+    - uses: actions/stale@v9
+      with:
+        repo-token: ${{ secrets.GITHUB_TOKEN }}
+        stale-issue-message: 'Stale issue message: This issue will be automatically closed by GitHub Actions in 1 week if there is no further activity.'
+        stale-pr-message: 'Stale pull request message: This PR will be automatically closed by GitHub Actions in 1 week if there is no further activity.'
+        stale-issue-label: 'no-issue-activity'
+        stale-pr-label: 'no-pr-activity'
+        exempt-issue-labels: 'bug,enhancement,help wanted'

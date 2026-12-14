@@ -1,0 +1,79 @@
+---
+sourceHash: "5beeb3f15096"
+title: "Modelos semánticos"
+description: "Describe una vez tus tablas, cómo se relacionan y las medidas que reportas, y pide cualquier medida por cualquier columna, incluido este periodo frente al anterior."
+status: complete
+updated: "2026-12-13"
+---
+
+Un **modelo semántico** dice a la plataforma cómo encajan tus tablas y qué cifras reportas. Una vez creado pides una medida por una columna ("ingresos por país del cliente, por mes") y las uniones se hacen solas, siempre igual. Es una descripción declarativa pequeña, no un lenguaje de consultas: no escribes SQL y nada de lo que tecleas se ejecuta como código.
+
+Abre **Ajustes** y elige **Modelos semánticos**.
+
+## Tablas
+
+Una **tabla** (entidad) es una fuente de datos que el modelo lee, con una clave corta como `orders`. Las columnas se detectan de los datos: los números se pueden medir, las fechas se agrupan por periodo y el resto son dimensiones.
+
+## Relaciones
+
+Una relación dice que una columna de una tabla apunta a una columna de otra, por ejemplo el cliente de un pedido.
+
+- **Muchos a uno**: muchos pedidos apuntan a un cliente. La clave del cliente no puede repetirse; si lo hace, la consulta se rechaza y te dice cuántas filas se repiten.
+- **Uno a uno**: cada fila encaja con como máximo una fila de la otra tabla.
+- Solo una relación **activa** puede unir dos tablas, así el camino nunca es ambiguo. Las demás quedan inactivas y se pueden usar en una sola consulta.
+- Un conjunto de vínculos que forme un ciclo se rechaza.
+
+Los filtros y agrupaciones viajan del lado "uno" al lado "muchos". Agrupar las cifras del lado "uno" por una columna del lado "muchos" (clientes contados por estado del pedido) las repetiría, así que se rechaza con un mensaje claro en lugar de dar una cifra errónea. Dos medidas de tablas distintas ("ingresos" de pedidos y "reembolsos" de devoluciones) se suman por separado y luego se unen por la agrupación, de modo que una nunca multiplica a la otra.
+
+## Medidas
+
+Una medida es una cifra con nombre definida una vez.
+
+- **Agregado**: suma, recuento de filas, recuento distinto, media, mínimo o máximo de una columna o de una fórmula simple como `precio * cantidad`, con filtros opcionales.
+- **Métrica gobernada**: apunta a una métrica ya aprobada en **Métricas**. La medida usa siempre la versión aprobada y la respuesta indica cuál. **Añadir métricas gobernadas** añade una medida por cada métrica aprobada de las fuentes del modelo; si lo repites no duplica nada.
+- **Fórmula**: combina otras medidas con `+ - * /`, paréntesis y las funciones `abs`, `round`, `coalesce`, `min`, `max` y `safe_div`. Dividir entre cero da un valor vacío, nunca un error.
+
+### Ayudas de tiempo
+
+Las fórmulas pueden usarlas sobre cualquier medida, incluidas las métricas gobernadas y los recuentos distintos. Necesitan exactamente una agrupación por fecha con periodo (año, trimestre, mes o día) en la consulta.
+
+| Ayuda | Significado |
+|---|---|
+| `prev_period(x)` | el valor un periodo antes |
+| `yoy(x)` | el mismo periodo un año antes |
+| `ytd(x)`, `qtd(x)`, `mtd(x)` | acumulado desde el inicio del año, trimestre o mes (`mtd` necesita días) |
+| `rolling(x, n)` | el total de los últimos n periodos |
+| `rolling_avg(x, n)` | la media de los últimos n periodos |
+| `growth(x)`, `yoy_growth(x)` | cambio frente al periodo anterior o al mismo periodo del año pasado |
+
+Los periodos sin datos aparecen con cero y los anteriores al inicio de tus datos quedan vacíos, no en cero. Un filtro sobre la columna de fecha conserva periodos completos y se aplica después del cálculo, así que el crecimiento interanual de un año filtrado sigue viendo el año anterior.
+
+## Jerarquías
+
+Una jerarquía es un conjunto ordenado de niveles por los que profundizar: año, trimestre, mes, día para una columna de fecha, o columnas como país, región, ciudad. Una consulta nombra un nivel en lugar de una columna.
+
+## Vista previa
+
+Tras guardar, elige medidas y una columna para agrupar y pulsa **Ejecutar**. Guardar siempre crea una versión nueva; se conservan las últimas 30 y se puede consultar una anterior por su número.
+
+## Preguntar con palabras
+
+En lugar de elegir medidas y columnas, escribe una pregunta como "ingresos por región el último trimestre". El modelo de IA solo ve el vocabulario del modelo (tablas, columnas visibles con su rol, medidas con unidades y descripciones, jerarquías), nunca filas. Responde con una **petición**: medidas, dimensiones, filtros, orden y límite. Ves primero la petición propuesta; es orientativa y no se guarda nada. Nuestro propio código la valida y la ejecuta con las uniones del modelo y tu seguridad por filas, y si la primera petición se rechaza recibe el motivo una vez para corregirla. Una frase corta describe después el resultado.
+
+Si la pregunta no se puede responder con el modelo, la respuesta lo dice (`ask_unanswerable`) en lugar de adivinar. Las preguntas tienen un límite de longitud (se devuelve junto al vocabulario del modelo) y consumen el presupuesto de IA del espacio de trabajo; sin un modelo de IA configurado, el constructor guiado sigue funcionando.
+
+## Desde código y desde asistentes
+
+- **SDK de Python**: `client.semantic.list(ws)`, `.get(ws, model_id)`, `.vocabulary(ws, model_id)`, `.query(ws, model_id, measures=[...], dimensions=[...], filters=[...], order=[...], limit=...)`, `.frame(...)` (igual que `query` pero devuelve un DataFrame de pandas) y `.ask(ws, model_id, "pregunta")`.
+- **MCP** ([servidor MCP](/docs/mcp/server/)): `list_semantic_models`, `describe_semantic_model`, `query_semantic_model` y `ask_semantic_model`. Las tres primeras necesitan el permiso `read`; preguntar necesita `llm` o `write`.
+- **API**: `GET /api/v1/workspaces/{id}/semantic-models/{model_id}/ask/schema` para el vocabulario y `POST /api/v1/llm/workspaces/{id}/semantic-models/{model_id}/ask` con `{"question": "..."}`.
+
+Un panel también puede leer un modelo: consulta [Paneles de control en profundidad](/docs/modeling/dashboards-in-depth/).
+
+## Límites y seguridad
+
+Un modelo admite hasta 12 tablas, 24 relaciones, 60 medidas y 12 jerarquías. Las consultas tienen topes de filas cargadas y tocadas, de grupos y periodos y de tiempo. Las cuentas de evaluación pueden guardar hasta 5 modelos y tocar 5.000.000 de filas por consulta; ambas cifras están en la página **Uso**. Todo se ejecuta sobre los datos guardados de las fuentes, que debes poder leer, con los mismos topes de filas y memoria que Pregunta a tus datos.
+
+## API
+
+Rutas bajo `/api/v1/workspaces/{id}/semantic-models`: listar, crear, validar, leer, guardar una versión nueva, archivar, `query` e `import-metrics`, además de `GET /api/v1/semantic-models/schema` para el vocabulario. Los miembros leen y consultan; editores y administradores cambian los modelos.

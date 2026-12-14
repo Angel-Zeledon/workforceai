@@ -1,0 +1,98 @@
+---
+sourceHash: "8d921c4f6bda"
+title: "Datos: conjuntos y fuentes"
+description: "Conjuntos de datos, cargas, conexiones a bases de datos, versiones y el perfil de datos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/data-types"
+  - "data/exploratory-data-analysis"
+  - "data/data-leakage"
+---
+
+Todo modelo empieza con datos. En mymlflow, los datos entran a un espacio de trabajo como una **fuente de datos**, y los pipelines de un proyecto leen de ella. Esta página explica las palabras que encuentras en las páginas de **Datos**. Para instrucciones paso a paso, consulta [Agregar datos](/docs/guides/data/add-data/).
+
+## Conjuntos de datos y fuentes
+
+Una **fuente de datos** es un puntero con nombre a datos: un archivo subido, o una tabla o consulta en una base de datos. Tiene un nombre único dentro del espacio de trabajo, un tipo (de archivo o de base de datos) y una descripción. La página **Datos** lista las fuentes de datos del espacio de trabajo con sus filas y columnas. Un **conjunto de datos** es lo que contiene una fuente en un momento dado: sus columnas, su número de filas y su tamaño.
+
+De aquí se desprenden dos propiedades:
+
+- **Las fuentes de datos pertenecen al espacio de trabajo.** Cualquier proyecto del espacio de trabajo puede usarlas. Un pipeline indica la fuente de datos que lee.
+- **Eliminar una fuente de datos no elimina tu base de datos.** Los archivos subidos se quitan del disco; las tablas de la base de datos nunca se tocan.
+
+## Cargas y conexiones
+
+Puedes traer datos de tres maneras:
+
+| Forma | Detalles |
+|---|---|
+| **Subir un archivo** | CSV, Excel (.xlsx, .xls) o Parquet. Los libros de Excel se leen desde su primera hoja. De forma predeterminada, una sola carga puede pesar hasta 64 MB, y un archivo puede tener hasta 10 millones de filas. |
+| **Conectar una base de datos** | Elige un **Conector** y una **Conexión**, y luego importa una **Tabla** o una **consulta SQL**. mymlflow solo ejecuta consultas `SELECT` de solo lectura, con un límite de tiempo y, de forma predeterminada, un límite de 1,000,000 de filas. |
+| **Explorar ejemplos** | Conjuntos de datos públicos incluidos que agregas al espacio de trabajo. Consulta [Conjuntos de datos de ejemplo](#conjuntos-de-datos-de-ejemplo). |
+
+Los conectores incluyen PostgreSQL, MySQL, SQL Server, Oracle, Redshift, BigQuery, Snowflake y APIs HTTP. Las cargas de archivos, PostgreSQL y MySQL están probadas con archivos y servicios reales. Los demás conectores están marcados como experimentales, así que pruébalos con tu propia base de datos antes de depender de ellos.
+
+Una **conexión** guarda las credenciales una sola vez, cifradas, para que varias fuentes de datos la reutilicen. Selecciona **Probar conexión** para verificarla antes de importar. Las conexiones y los secretos se gestionan en **Ajustes** > **Conexiones y secretos**; consulta [Conectar una base de datos](/docs/guides/data/connections/).
+
+<Warning title="Usa un usuario de base de datos de solo lectura">
+mymlflow limita las consultas a sentencias `SELECT` de solo lectura, pero en algunas bases de datos, como Snowflake y BigQuery, el servidor no puede forzar una sesión de solo lectura. Da a la conexión un usuario que solo pueda leer.
+</Warning>
+
+Los roles de espacio de trabajo de solo lectura no pueden subir datos ni agregar conectores. Tampoco pueden ejecutar consultas sobre conexiones.
+
+## Versiones
+
+Una fuente de datos conserva un historial de **versiones**. Abre la página **Versiones** de una fuente de datos y selecciona **Actualizar ahora** para capturar una nueva: mymlflow vuelve a leer la fuente y registra la versión 1, 2, 3 y así sucesivamente. Cada versión registra:
+
+- el **esquema**: cada columna con su **Tipo de dato**, si admite valores vacíos (**Nullable**) y un valor de **Muestra**;
+- el número de filas y el tamaño;
+- hasta 20 **Filas de muestra**, visibles solo para los roles que pueden leer los datos.
+
+Una versión es un registro de cómo se veían los datos en ese momento. No guarda una segunda copia de los datos. Actualizar también borra el perfil en caché, así que el siguiente perfil refleja los datos actuales.
+
+Una columna que desapareció o cambió de tipo entre dos versiones es la razón más común de que un pipeline deje de funcionar cuando cambian los datos, así que revisa el esquema cuando eso ocurra.
+
+## El perfil y las señales de datos
+
+Selecciona **Explorar** en una fuente de datos para abrir el **Perfil de datos**. Tiene seis pestañas:
+
+| Pestaña | Qué ves |
+|---|---|
+| **Resumen** | La calificación de calidad, filas, columnas, celdas faltantes, duplicados, memoria, tipos de columna y las columnas con más valores faltantes. |
+| **Columnas** | Cada columna con su tipo (numérico, categórico, fecha y hora, booleano o texto), conteo de faltantes y conteo de valores únicos. Expande una columna para ver su distribución, sus estadísticas (mínimo, cuartiles, media, desviación estándar, asimetría, curtosis, ceros y valores atípicos según la regla del IQR) y sus valores más frecuentes. |
+| **Correlaciones** | Una matriz de correlación de Pearson de las columnas numéricas y los pares más fuertes. |
+| **Faltantes** | Total de celdas, celdas faltantes y la tasa de faltantes de cada columna. |
+| **Calidad** | La puntuación de calidad, todas las advertencias, la tarea sugerida, la fuga de datos del objetivo, las columnas duplicadas y el balance de clases. |
+| **Muestra** | Las primeras filas de los datos. |
+
+La pestaña **Calidad** convierte el perfil en señales. Provienen de reglas fijas aplicadas a los datos, sin IA y sin clave de API, así que los mismos datos siempre dan la misma respuesta. Cada advertencia nombra la columna y el número que la activó.
+
+- Las columnas **constantes** y **tipo ID** no aportan información a un modelo: todas las filas son iguales, o todas son distintas.
+- Las columnas de **alta cardinalidad** y con **faltantes** necesitan un paso cuidadoso de codificación o imputación.
+- Los **duplicados** son filas repetidas. Las columnas duplicadas tienen valores idénticos en todas las filas, así que conservas una sola.
+- La **posible fuga** marca una columna muy fuertemente asociada con el objetivo (0.80 o más en la escala mostrada). Una columna así puede contener la respuesta. Es una advertencia, no un veredicto: decides tú. No se hace ninguna afirmación de fuga para conjuntos con menos de 20 filas.
+- El **desbalance de clases** y la **clase rara** describen qué tan desigualmente se reparten las clases objetivo.
+- La **tarea sugerida** propone clasificación, regresión y otras a partir de la columna objetivo. Puedes cambiarla.
+
+Si el conjunto de datos no tiene un objetivo registrado, la fuga y el balance de clases no se evalúan. Quedan fuera de la puntuación en lugar de contarse como limpios.
+
+Las lecciones [Tipos de datos](https://learning.mymlflow.com/data/data-types/), [Análisis exploratorio de datos](https://learning.mymlflow.com/data/exploratory-data-analysis/) y [Fuga de datos](https://learning.mymlflow.com/data/data-leakage/) explican por qué importa cada una de estas revisiones.
+
+<Screenshot src="/docs/img/data-profile-quality.png" alt="La pestaña Calidad del perfil de datos con la puntuación, las advertencias y la tarea sugerida" />
+
+## Conjuntos de datos de ejemplo
+
+**Ver ejemplos** abre un catálogo de conjuntos de datos públicos incluidos, con su tarea, filas, columnas y columna objetivo. Busca por nombre, tarea u objetivo, filtra por tarea y selecciona **Agregar al espacio de trabajo**. El espacio de trabajo guarda un puntero al archivo incluido, así que un ejemplo no usa almacenamiento adicional. Las plantillas de casos de uso también usan estos ejemplos: **Predicción de abandono** usa el ejemplo `employee`.
+
+<Note>
+El diálogo **Nuevo pipeline** actualmente lista solo conjuntos CSV, aunque **Agregar datos** también acepta archivos Excel y Parquet. Para usar hoy un conjunto Excel o Parquet en un pipeline, súbelo como CSV.
+</Note>
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Agregar datos" href="/docs/guides/data/add-data/">Sube un archivo o conecta una base de datos, paso a paso.</Card>
+<Card title="Explorar un conjunto de datos" href="/docs/guides/data/explore/">Lee el perfil y actúa sobre las advertencias.</Card>
+<Card title="Pipelines" href="/docs/concepts/pipelines/">Convierte un conjunto de datos en una receta entrenable.</Card>
+</CardGrid>

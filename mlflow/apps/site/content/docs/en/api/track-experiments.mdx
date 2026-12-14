@@ -1,0 +1,157 @@
+---
+title: "Track experiments from your code"
+description: "Log runs, params, metrics, files, datasets and models over REST, nest runs, and find them again with the search filter."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Besides the training you start in the app, you can log your own experiments from any script, notebook or job: a run with its params, the metrics it produced over time, files and the models it made. They show next to the other runs of the project, where you can search, compare and put them in [reports](/docs/guides/runs/reports/). This page lists the REST endpoints involved. Paths are relative to `https://labs.mymlflow.com/api/v1` (on a self-hosted server, use your own address).
+
+If you already use a client that speaks the MLflow REST protocol, you do not need to call these endpoints yourself: see [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/).
+
+## Access
+
+Create an [API key](/docs/api/api-keys/) with the scope `track` to log, or `read` to only look at results, and send it in the `X-API-Key` header. A session token works too. Writing needs the **editor** role on the project; reading needs **viewer**. The demo account cannot log runs.
+
+| Concept | What it is |
+|---|---|
+| Experiment | A named group of runs inside a project, for example "churn-baseline" |
+| Run | One execution: params, tags, metrics over steps, files, notes, a status and a parent when nested |
+| Params | Text values set once per run (a param cannot change after it is logged) |
+| Metrics | Numbers logged with a step and a timestamp; the last value is what lists and search use |
+| Tags | Text labels you can change |
+
+## Experiments
+
+<Endpoint method="POST" path="/tracking/experiments" />
+
+Body `{"project_id": "...", "name": "churn-baseline"}`. It returns the experiment, creating it when the name is new. `GET /tracking/experiments?project_id=...` (or `workspace_id=...`) lists them; add `view=deleted` or `view=all` to include deleted ones. `PATCH /tracking/experiments/{id}` renames or changes tags, `DELETE` hides an experiment and `POST /tracking/experiments/{id}/restore` brings it back.
+
+## Runs
+
+<Endpoint method="POST" path="/tracking/runs" />
+
+Body `{"experiment_id": "...", "name": "run 1", "start_time": 1735000000000, "params": {}, "tags": {}, "parent_run_id": null, "notes": ""}`. Only `experiment_id` is required. Times are Unix milliseconds. The run starts with status `running`.
+
+| Call | Use |
+|---|---|
+| `POST /tracking/runs/{id}/log-batch` | Params, tags and metric points in one request (all or nothing) |
+| `POST /tracking/runs/{id}/params`, `/tags`, `/metrics` | The same, one kind at a time |
+| `POST /tracking/runs/{id}/finish` | `{"status": "succeeded" \| "failed" \| "cancelled", "end_time": ...}` |
+| `PATCH /tracking/runs/{id}` | Rename, edit notes, change the parent |
+| `DELETE /tracking/runs/{id}` and `POST .../restore` | Soft delete and restore |
+| `DELETE /tracking/runs/{id}/tags/{key}` | Remove a tag |
+| `GET /tracking/runs/{id}` | The run with params, tags, last metric values, files, inputs, models and the number of children |
+
+A metric point is `{"key": "rmse", "value": 0.31, "step": 4, "timestamp": 1735000005000}`. `step` and `timestamp` are whole numbers; the value must be a finite number. Read a series back with `GET /tracking/runs/{id}/metrics?key=rmse&max_points=500`.
+
+```bash
+BASE=https://labs.mymlflow.com/api/v1
+H="X-API-Key: $MLFLOW_API_KEY"
+RUN=$(curl -s -X POST "$BASE/tracking/runs" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"experiment_id":"EXP_ID","name":"baseline","params":{"lr":"0.1"}}' | jq -r .id)
+curl -s -X POST "$BASE/tracking/runs/$RUN/log-batch" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"metrics":[{"key":"rmse","value":0.42,"step":0},{"key":"rmse","value":0.31,"step":1}]}'
+curl -s -X POST "$BASE/tracking/runs/$RUN/finish" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"status":"succeeded"}'
+```
+
+### Nested runs
+
+Give `parent_run_id` when you create a run, or set it later with `PATCH`. The parent must be a run of the same workspace; a run cannot be its own ancestor and nesting stops at 20 levels. The runs table shows children under their parent.
+
+### Notes
+
+`notes` is free text (up to 50,000 characters) shown on the run page. Set it on creation or with `PATCH /tracking/runs/{id}`.
+
+## Files
+
+<Endpoint method="PUT" path="/tracking/runs/{id}/files/{path}" />
+
+Send the file's bytes as the request body. The path is relative, uses `/` between folders and has no `..`; the same path replaces the earlier file. `GET /tracking/runs/{id}/artifacts?path=plots` lists one folder level, `GET .../files/{path}` downloads and `DELETE .../files/{path}` removes. `GET .../preview/{path}` returns a safe preview of images, CSV, JSON, text and HTML, and a file `confusion_matrices/<name>.json` with `{"labels": [...], "matrix": [[...]]}` is drawn as a confusion matrix.
+
+One file can be up to 50 MB, a run holds up to 500 files and 500 MB, and the workspace has a storage limit (shown in your usage). Files are always downloaded as attachments; a pickle is stored but never loaded.
+
+## Datasets a run used
+
+<Endpoint method="POST" path="/tracking/runs/{id}/inputs" />
+
+Body `{"datasets": [{"dataset_id": "...", "context": "training"}]}`. Give a `dataset_id` of this workspace to link the run to a dataset version (it then appears in the lineage), or describe an outside dataset with `name`, `digest`, `source_type`, `source`, `schema`, `profile`. Repeating the same name, digest and context changes nothing.
+
+## Logged models
+
+A logged model keeps a model's files and description next to the run that made it.
+
+1. `POST /tracking/models` with `{"experiment_id": "...", "run_id": "...", "name": "churn", "flavor": "sklearn", "signature": {...}, "input_example": {...}}` creates it as `pending`.
+2. `PUT /tracking/models/{id}/files/{path}` uploads each file.
+3. `POST /tracking/models/{id}/finalize` with `{"status": "ready"}` closes it.
+4. `POST /tracking/models/{id}/register` with `{"registered_model_name": "churn"}` creates a version in the [registry](/docs/guides/models/registry/).
+
+<Warning title="Versions made from code are not deployable">
+The server never loads files you upload, because loading some formats runs code. A registry version made from a logged model is recorded for lineage and review but cannot be deployed or used for batch predictions. To serve a model, train it in the app or register an ONNX file through the models endpoint.
+</Warning>
+
+## Search runs
+
+<Endpoint method="POST" path="/tracking/runs/search" />
+
+```json
+{
+  "project_id": "...",
+  "filter": "metrics.rmse < 0.35 AND params.model = 'xgb'",
+  "order_by": ["metrics.rmse ASC"],
+  "max_results": 50,
+  "include": ["params", "metrics"]
+}
+```
+
+Give `experiment_ids` (1 to 50) or a `project_id`. `max_results` is 1 to 1000 (default 100). Each run in the answer has `id`, `name`, `experiment_id`, `status`, `started_at`, `finished_at`, `duration_ms`, `parent_run_id`, `created_by` and, as asked in `include`, `params`, `tags` and `metrics` (the last value of each). When more runs match, the answer has a `next_page_token`; send it back as `page_token` with the same query. `view` is `active` (default), `deleted` or `all`. A key with scope `read` or `track` can search.
+
+### The filter language
+
+A filter is clauses joined by `AND` (up to 20 clauses, 4,000 characters). Each clause is `<field> <operator> <value>`.
+
+| Field | Meaning |
+|---|---|
+| `metrics.<key>` | The last value of a metric |
+| `params.<key>` | A param (text) |
+| `tags.<key>` | A tag (text) |
+| `attributes.<name>` | `run_id`, `run_name`, `status`, `start_time`, `end_time` (Unix ms), `duration` (ms), `user_id`, `parent_run_id`, `experiment_id` |
+| `datasets.<name>` | `name`, `digest` or `context` of a dataset the run used |
+
+Put keys that contain spaces or dots in backticks or quotes: `` metrics.`val acc` > 0.9 ``. Status accepts `running`, `queued`, `succeeded`, `failed`, `cancelled` and also `FINISHED`, `KILLED`, `RUNNING`, `FAILED`.
+
+| Operators | For |
+|---|---|
+| `=` `!=` `<` `<=` `>` `>=` | Metrics and numeric attributes |
+| `=` `!=` `LIKE` `ILIKE` `IN` `NOT IN` | Text (params, tags, text attributes, datasets); `%` matches any text in `LIKE` |
+| `IS NULL` `IS NOT NULL` | Any field: the run has, or lacks, that value |
+
+Values are numbers, `'single'` or `"double"` quoted text, or a list such as `('a','b')`.
+
+```text
+metrics.acc >= 0.9 AND params.model = 'xgb'
+tags.team IN ('growth', 'risk') AND attributes.status = 'succeeded'
+params.note ILIKE '%baseline%' AND metrics.loss IS NOT NULL
+attributes.start_time > 1735000000000 AND datasets.name = 'customers'
+```
+
+`order_by` takes up to 5 entries of the form `<field> [ASC|DESC]`, for example `metrics.rmse ASC` or `attributes.start_time DESC`. You can sort by metrics, params, tags and the attributes `start_time`, `end_time`, `run_name`, `status` and `duration`. Runs without the sort key come last; ties are broken by newest start, then id. The default is newest first.
+
+A filter the server cannot read answers `422` with the code `tracking_search_invalid`, and the `position` and `reason` of the problem. A page token only works with the query that produced it.
+
+## Compare runs
+
+`GET /tracking/compare?run_id=a&run_id=b` takes 2 to 20 runs and returns attributes, params (with which ones differ), last metrics and the series for charts.
+
+## Limits
+
+Defaults for a self-hosted server (an evaluation account has every feature with lower volumes, shown in your usage): 500 params, 100 tags and 500 metric keys per run; 100,000 metric points per run; 1,000 metric points per request; 500 experiments per workspace. Going over a limit answers `422` with a code that names it.
+
+## Related
+
+- [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/)
+- [Import runs](/docs/guides/runs/import-runs/)
+- [Reports](/docs/guides/runs/reports/)
+- [API keys and scopes](/docs/api/api-keys/)

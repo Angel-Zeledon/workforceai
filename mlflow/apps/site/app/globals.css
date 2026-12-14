@@ -1,0 +1,253 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  /* Thin, quiet scrollbars for the sticky docs sidebar and TOC. */
+  .docs-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--ink-200)) transparent;
+  }
+}
+
+@media print {
+  header,
+  footer {
+    display: none !important;
+  }
+  .docs-code div {
+    overflow: visible !important;
+  }
+  .docs-code pre {
+    white-space: pre-wrap;
+  }
+  .docs-prose a:not(.docs-anchor) {
+    color: inherit !important;
+  }
+}
+
+@layer base {
+  :root {
+    --ink-50: 250 250 250;
+    --ink-100: 244 244 245;
+    --ink-200: 228 228 231;
+    --ink-300: 212 212 216;
+    --ink-400: 161 161 170;
+    --ink-500: 113 113 122;
+    --ink-600: 82 82 91;
+    --ink-700: 63 63 70;
+    --ink-800: 39 39 42;
+    --ink-900: 24 24 27;
+    --ink-950: 9 9 11;
+    --surface: 255 255 255;
+    --canvas: 247 247 248;
+    --line: 236 236 239;
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: rgb(var(--surface));
+    color: rgb(var(--ink-800));
+    font-family: 'Geist Variable', system-ui, sans-serif;
+  }
+}
+
+/*
+ * Long-form content (docs + lessons). Shared block: identical in
+ * apps/site and apps/learn globals.css. Light mode only on the public sites.
+ */
+@layer components {
+  .docs-prose {
+    color: rgb(var(--ink-700));
+    font-size: 15px;
+    line-height: 1.75;
+  }
+  .docs-prose > :first-child {
+    margin-top: 0;
+  }
+  .docs-prose p,
+  .docs-prose ul,
+  .docs-prose ol {
+    margin: 0.9em 0;
+  }
+  .docs-prose h2 {
+    margin: 2.2em 0 0.6em;
+    font-size: 1.35rem;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: rgb(var(--ink-900));
+  }
+  .docs-prose h3 {
+    margin: 1.8em 0 0.5em;
+    font-size: 1.08rem;
+    line-height: 1.4;
+    font-weight: 600;
+    color: rgb(var(--ink-900));
+  }
+  .docs-prose h4 {
+    margin: 1.4em 0 0.4em;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: rgb(var(--ink-900));
+  }
+  .docs-heading {
+    position: relative;
+    scroll-margin-top: 8.5rem; /* site header + mobile docs bar */
+  }
+  .docs-anchor {
+    display: inline-flex;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+    color: rgb(var(--ink-400));
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  @media (min-width: 1024px) {
+    .docs-heading {
+      scroll-margin-top: 5.5rem;
+    }
+  }
+  .docs-heading:hover .docs-anchor,
+  .docs-anchor:focus {
+    opacity: 1;
+  }
+  .docs-prose a:not(.docs-anchor):not(.group) {
+    color: #1d4ed8;
+    text-decoration: underline;
+    text-decoration-color: #bfdbfe;
+    text-underline-offset: 3px;
+  }
+  .docs-prose a:not(.docs-anchor):not(.group):hover {
+    text-decoration-color: #1d4ed8;
+  }
+  .docs-prose strong {
+    font-weight: 600;
+    color: rgb(var(--ink-900));
+  }
+  .docs-prose ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .docs-prose ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .docs-prose li {
+    margin: 0.3em 0;
+  }
+  .docs-prose li::marker {
+    color: rgb(var(--ink-400));
+  }
+  .docs-prose :not(pre) > code {
+    border: 1px solid rgb(var(--line));
+    background: rgb(var(--canvas));
+    border-radius: 6px;
+    padding: 0.1em 0.35em;
+    font-family: 'Geist Mono Variable', ui-monospace, monospace;
+    font-size: 0.86em;
+    color: rgb(var(--ink-800));
+  }
+  .docs-prose blockquote {
+    margin: 1.2em 0;
+    border-left: 3px solid rgb(var(--ink-200));
+    padding-left: 1em;
+    color: rgb(var(--ink-600));
+  }
+  .docs-prose hr {
+    margin: 2.5em 0;
+    border-color: rgb(var(--line));
+  }
+  .docs-prose img {
+    border-radius: 12px;
+  }
+  .docs-table {
+    margin: 1.4em 0;
+    overflow-x: auto;
+    border: 1px solid rgb(var(--line));
+    border-radius: 12px;
+  }
+  .docs-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .docs-table th {
+    background: rgb(var(--canvas));
+    text-align: left;
+    font-weight: 600;
+    color: rgb(var(--ink-900));
+  }
+  .docs-table th,
+  .docs-table td {
+    padding: 0.55em 0.85em;
+    border-bottom: 1px solid rgb(var(--line));
+    vertical-align: top;
+  }
+  .docs-table tr:last-child td {
+    border-bottom: 0;
+  }
+  .docs-code pre {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    background: transparent !important;
+    font-family: 'Geist Mono Variable', ui-monospace, monospace;
+  }
+  .docs-code code {
+    font-family: inherit;
+  }
+  .docs-callout p {
+    margin: 0.35em 0;
+  }
+  .docs-callout p:first-child {
+    margin-top: 0;
+  }
+  .docs-callout p:last-child {
+    margin-bottom: 0;
+  }
+  .docs-tabpanel > .docs-code:first-child {
+    margin-top: 0.75rem;
+  }
+  /* <Steps>: each ### becomes a numbered step on a vertical rail. */
+  .docs-steps {
+    counter-reset: step;
+    margin-left: 0.85rem;
+    border-left: 1px solid rgb(var(--line));
+    padding-left: 1.6rem;
+  }
+  .docs-steps h3 {
+    counter-increment: step;
+    position: relative;
+    margin-top: 1.6em;
+  }
+  .docs-steps h3:first-child {
+    margin-top: 0;
+  }
+  .docs-steps h3::before {
+    content: counter(step);
+    position: absolute;
+    left: -2.45rem;
+    top: 0;
+    display: flex;
+    height: 1.7rem;
+    width: 1.7rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--line));
+    background: rgb(var(--surface));
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: rgb(var(--ink-700));
+  }
+  .docs-cards a {
+    text-decoration: none;
+  }
+}

@@ -1,0 +1,47 @@
+{{- if .Values.migrations.enabled }}
+# Runs `pycaret-server migrate` (alembic upgrade head) before the new
+# version starts. Needs pre-existing Secrets: a pre-install hook runs before
+# the chart's own resources exist. See values.yaml (migrations) and the README.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pycaret.migrate.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": {{ .Values.migrations.hooks | quote }}
+    "helm.sh/hook-weight": {{ .Values.migrations.hookWeight | quote }}
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "pycaret.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.api "component" "migrate" "inherit" true) | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.api.image) }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          command: ["pycaret-server", "migrate"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            {{- include "pycaret.serverEnv" . | trim | nindent 12 }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+{{- end }}

@@ -1,0 +1,76 @@
+---
+sourceHash: "6449a118afa6"
+title: "Desplegar en Google Cloud"
+description: "Ejecuta el kit en Cloud Run."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+El kit de Google Cloud ejecuta tu modelo en Cloud Run. Descárgalo desde la pestaña **Desplegar en cualquier lugar** del panel **Desplegar y exportar**, en la tarjeta **Google Cloud Run**, y descomprímelo. El `README.md` que contiene tiene estos comandos con el nombre y la etiqueta de tu modelo ya completados. Si nunca has usado un kit, lee primero [Elige dónde desplegar](/docs/deploy/overview/).
+
+Necesitas la CLI `gcloud` con sesión iniciada en un proyecto con facturación activa, y Docker. Los valores entre paréntesis angulares los completas tú. `my-model` y `v-1` representan el nombre de imagen y la etiqueta del README de tu kit.
+
+## Subir la imagen a Artifact Registry
+
+Crea un repositorio de Docker en Artifact Registry, deja que Docker se autentique en él, y luego construye y sube la imagen.
+
+```bash
+export PROJECT_ID=<PROJECT_ID>
+export REGION=<REGION>
+export REPO=<ARTIFACT_REGISTRY_REPO>
+export IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/my-model:v-1
+
+gcloud artifacts repositories create $REPO --repository-format=docker --location=$REGION --project=$PROJECT_ID
+gcloud auth configure-docker $REGION-docker.pkg.dev
+docker build -t $IMAGE .
+docker push $IMAGE
+```
+
+## Desplegar en Cloud Run
+
+```bash
+gcloud run deploy my-model --image $IMAGE --region $REGION --project $PROJECT_ID \
+  --port 8080 --memory 2Gi --cpu 1 --min-instances 0 --max-instances 5 \
+  --no-allow-unauthenticated
+```
+
+Esto asigna a cada instancia 1 CPU y 2 GiB de memoria, y escala de cero a cinco instancias. Con `--min-instances 0` el servicio no cuesta nada mientras está inactivo, pero la primera solicitud después de un periodo de calma espera a que una instancia arranque y cargue el modelo. Usa `--min-instances 1` si esa demora importa.
+
+<Warning title="Mantén el servicio privado">
+`--no-allow-unauthenticated` hace que Cloud Run compruebe una identidad de Google en cada solicitud. El servicio de predicción no tiene autenticación propia, así que usa `--allow-unauthenticated` solo si el modelo debe ser público.
+</Warning>
+
+### Alternativa declarativa
+
+El kit incluye `deploy/gcp-cloudrun/service.yaml`. Completa `<REGION>`, `<PROJECT_ID>` y `<ARTIFACT_REGISTRY_REPO>` en la línea de la imagen, y luego ejecuta:
+
+```bash
+gcloud run services replace deploy/gcp-cloudrun/service.yaml --region $REGION
+```
+
+El archivo define los mismos límites, una concurrencia de 20 solicitudes por instancia, una sonda de inicio y una sonda de vitalidad en `/health`.
+
+## Llamar al endpoint
+
+Obtén la dirección del servicio y llámalo con un token de identidad de tu propia cuenta:
+
+```bash
+SERVICE_URL=$(gcloud run services describe my-model --region $REGION --format 'value(status.url)')
+
+curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" $SERVICE_URL/health
+
+curl -X POST $SERVICE_URL/predict \
+  -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
+  -H "Content-Type: application/json" \
+  -d @sample.json
+```
+
+Tu cuenta necesita el rol Cloud Run Invoker sobre el servicio. Para que otro servicio llame al modelo, dale a su cuenta de servicio ese mismo rol. La respuesta tiene una lista `predictions`, y los modelos de clasificación añaden `probabilities` y `classes`. Las solicitudes están limitadas a 5 MB y 1,000 registros. Las rutas y los códigos de error están en [Desplegar con Docker](/docs/deploy/docker/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar con Docker" href="/docs/deploy/docker/">Prueba la imagen localmente antes de subirla.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Consulta predicciones y deriva de este despliegue en mymlflow.</Card>
+</CardGrid>

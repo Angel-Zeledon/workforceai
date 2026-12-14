@@ -1,0 +1,120 @@
+---
+sourceHash: "de84798e5eb7"
+title: "Regresión"
+description: "Predecir un número: la configuración, la pérdida y cómo leer los errores."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Definir la regresión con entradas, objetivo y pérdida"
+  - "Leer los residuales"
+  - "Elegir una primera métrica de regresión"
+prerequisites:
+  - "craft/problem-framing"
+docs:
+  - "tasks/regression"
+tryIt:
+  section: pipelines
+  label: "Entrena un pipeline de regresión"
+  steps:
+    - "Abre Pipelines y elige Nuevo pipeline."
+    - "Pon Task en Regression, elige un conjunto de datos (el caso de uso Price regression usa una muestra de diamantes) y elige la columna price como Target column."
+    - "Abre el pipeline, ve a la parte Modelos y elige algunos algoritmos."
+    - "Entrena y luego abre la ejecución y lee la tabla de posiciones, que indica la métrica con la que se ordena."
+quiz:
+  - q: "¿Cuál de estos es un problema de regresión?"
+    options:
+      - "Decidir si un correo es spam"
+      - "Agrupar clientes en segmentos parecidos sin etiquetas"
+      - "Predecir el precio de venta de una casa"
+      - "Elegir cuál de tres planes comprará un cliente"
+    answer: 2
+    explain: "La regresión predice un número en una escala continua, como un precio. Spam y la elección de plan son categorías (clasificación), y agrupar sin etiquetas es agrupamiento (clustering)."
+  - q: "Un modelo predice 4.0 para un diamante cuyo precio real es 4.4 (en miles). ¿Cuál es el residual?"
+    options:
+      - "0.4"
+      - "-0.4"
+      - "4.4"
+      - "1.1"
+    answer: 0
+    explain: "Residual = real menos predicho = 4.4 - 4.0 = 0.4. Un residual positivo significa que el modelo predijo demasiado bajo."
+  - q: "¿Por qué RMSE y MAE suelen diferir para el mismo modelo?"
+    options:
+      - "Se miden sobre datos distintos"
+      - "RMSE eleva los errores al cuadrado, así que los errores grandes pesan más que en MAE"
+      - "MAE siempre es mayor"
+      - "RMSE ignora el signo del objetivo"
+    answer: 1
+    explain: "Elevar al cuadrado hace que un error grande cuente mucho más que varios errores pequeños. Por eso RMSE es al menos tan grande como MAE, y la diferencia crece cuando algunos errores son mucho mayores que el resto."
+---
+
+## Intuición
+
+La **regresión** es la tarea de predecir un número. ¿Cuánto se venderá este diamante? ¿Cuántas unidades venderá la tienda la próxima semana? ¿Cuánto tardará la entrega? Lo que comparten estas preguntas es que la respuesta está en una escala continua, no en una lista de categorías.
+
+Todo problema de regresión tiene las mismas partes:
+
+- **Entradas** (también llamadas variables): las columnas que conoces al momento de predecir, como el peso, el corte y el color de un diamante.
+- **Objetivo**: el número que quieres predecir, como el precio.
+- **Modelo**: una regla que convierte las entradas en un número predicho.
+- **Pérdida**: una medida de qué tan equivocada está una predicción. Entrenar significa encontrar el modelo que hace pequeña la pérdida total sobre las filas de entrenamiento. La lección sobre [funciones de pérdida](/supervised/loss-functions/) muestra cómo.
+
+El modelo más simple es una recta. Con una entrada, dice "cada unidad extra de la entrada suma esto a la predicción". Muchos modelos reales son más flexibles, pero todos responden a la misma pregunta: ¿qué tan lejos están las predicciones de los valores reales?
+
+## Visualízalo
+
+<Figure caption="Cinco puntos y la mejor recta que pasa por ellos. Los segmentos punteados son los residuales: la distancia vertical entre el valor real y la predicción.">
+<RegressionResiduals xLabel="quilates" yLabel="precio (miles)" lineLabel="recta ajustada" residualLabel="residual = real - predicho" title="Una recta ajustada y sus residuales" />
+</Figure>
+
+Un punto por encima de la recta tiene un residual positivo (el modelo predijo demasiado bajo). Un punto por debajo tiene un residual negativo. Un buen ajuste tiene residuales pequeños y sin patrón: algunos por encima, otros por debajo, sin ningún tramo de la recta donde todos se inclinen en la misma dirección. Una curva visible en los residuales significa que el modelo no captura alguna estructura.
+
+## La matemática
+
+Para una fila <M tex="i" /> con valor real <M tex="y_i" /> y predicción <M tex="\hat{y}_i" />, el **residual** es
+
+<MathBlock tex="e_i = y_i - \hat{y}_i" />
+
+Para una recta con una entrada, <M tex="\hat{y} = b_0 + b_1 x" />, donde <M tex="b_0" /> es la ordenada al origen y <M tex="b_1" /> la pendiente. La forma clásica de elegirlas es **mínimos cuadrados**: escoger los valores que hacen más pequeña la suma de los residuales al cuadrado.
+
+<MathBlock tex="\min_{b_0, b_1} \sum_{i=1}^{n} \big(y_i - b_0 - b_1 x_i\big)^2" />
+
+Tres métricas resumen los residuales sobre <M tex="n" /> filas:
+
+<MathBlock tex="\text{MAE} = \frac{1}{n}\sum_i |e_i|, \qquad \text{RMSE} = \sqrt{\frac{1}{n}\sum_i e_i^2}, \qquad R^2 = 1 - \frac{\sum_i e_i^2}{\sum_i (y_i - \bar{y})^2}" />
+
+- **MAE** (error absoluto medio) es el tamaño promedio del error, en las unidades del objetivo.
+- **RMSE** (raíz del error cuadrático medio) también está en las unidades del objetivo, pero da más peso a los errores grandes.
+- **R cuadrada** compara el modelo con el predictor más simple posible, que siempre adivina la media <M tex="\bar{y}" />. Un valor de 1 es un ajuste perfecto, 0 significa que no es mejor que la media, y los valores negativos significan que es peor que la media.
+
+Como primera métrica, usa MAE si quieres una respuesta que puedas explicar a cualquiera ("en promedio nos equivocamos por 220 dólares"), y RMSE si los errores grandes son costosos. La lección sobre [métricas de regresión](/evaluation/regression-metrics/) profundiza en el tema.
+
+## Ejemplo resuelto
+
+Estos cinco diamantes son inventados para ilustrar (el precio está en miles de dólares):
+
+| Quilates | Precio | Predicho | Residual |
+|---|---|---|---|
+| 0.5 | 1.2 | 1.33 | -0.13 |
+| 0.7 | 2.4 | 2.32 | 0.08 |
+| 1.0 | 4.2 | 3.82 | 0.38 |
+| 1.2 | 4.4 | 4.82 | -0.42 |
+| 1.5 | 6.4 | 6.31 | 0.09 |
+
+Mínimos cuadrados da la recta precio = -1.17 + 4.99 × quilates: cada quilate extra suma unos 5 mil dólares a la predicción. Los residuales suman 0, lo que siempre es cierto para una recta de mínimos cuadrados con ordenada al origen.
+
+- **MAE** = (0.13 + 0.08 + 0.38 + 0.42 + 0.09) / 5 = 1.10 / 5 = **0.22**, así que el modelo se equivoca por unos 220 dólares en promedio.
+- **RMSE**: los residuales al cuadrado son 0.016, 0.006, 0.145, 0.174 y 0.008, que suman 0.348. Dividido entre 5 da 0.0696, y su raíz cuadrada es **0.26**. Es mayor que la MAE por los dos residuales más grandes.
+- **Una referencia base.** Predecir siempre el precio medio, 3.72, da una MAE de 1.54 y un RMSE de 1.79. La recta es mucho mejor que la referencia.
+- **R cuadrada** = 1 - 0.348 / 15.97 = **0.98**.
+
+Con cinco puntos, una R cuadrada tan alta dice poco: cualquier recta que pase por tan pocos puntos se ve bien. En datos reales siempre evalúas con filas que el modelo no ha visto, usando [validación cruzada](/evaluation/cross-validation/).
+
+## Errores comunes
+
+- **Juzgar una regresión por un solo número.** Un RMSE es difícil de interpretar por sí solo. Compáralo con una referencia como la media y revisa la gráfica de residuales.
+- **Evaluar con las filas de entrenamiento.** El error de entrenamiento es optimista. Usa particiones de validación o un conjunto de prueba aparte.
+- **Ignorar las unidades.** Un RMSE de 300 es excelente para precios de casas y terrible para una temperatura. Lee siempre el error en las unidades del objetivo.
+- **Dejar que unos cuantos valores atípicos dirijan el ajuste.** Los errores al cuadrado dejan que un valor extremo jale la recta. Revisa los residuales más grandes y decide si son errores en los datos o casos reales.
+- **Predecir fuera del rango de los datos de entrenamiento.** Una recta sigue subiendo para siempre, pero la relación real quizá no. Ten cuidado con entradas muy lejos de lo que el modelo ha visto.

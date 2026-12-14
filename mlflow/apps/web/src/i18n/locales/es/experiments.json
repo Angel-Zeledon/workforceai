@@ -1,0 +1,542 @@
+{
+  "dynamicForm": {
+    "noneOption": "— ninguno —",
+    "columnPlaceholder": "nombre de la columna",
+    "requiredAria": "obligatorio"
+  },
+  "parameterField": {
+    "aboutAria": "Acerca de {{name}}",
+    "resetAria": "Restablecer {{name}}",
+    "resetTitle": "Volver al valor predeterminado",
+    "hintRange": "rango {{min}}–{{max}}",
+    "hintDefault": "predeterminado {{value}}",
+    "defaultOption": "{{value}} · predeterminado",
+    "boolOn": "activado",
+    "boolOff": "desactivado",
+    "suggestionsAria": "Sugerencias para {{name}}",
+    "help": {
+      "whatTitle": "Qué es",
+      "rangeTitle": "Rango",
+      "allowed": "Permitido: {{range}}",
+      "suggested": "Rango de búsqueda sugerido {{min}} – {{max}}",
+      "default": "Predeterminado: {{value}}",
+      "effectTitle": "Efecto",
+      "increasing": "Al aumentarlo:",
+      "decreasing": "Al reducirlo:",
+      "optionsTitle": "Opciones",
+      "toggleTitle": "Activado / Desactivado",
+      "on": "Activado:",
+      "off": "Desactivado:",
+      "noteTitle": "Nota",
+      "onlyWhen": "Solo se usa cuando {{condition}}."
+    }
+  },
+  "algorithms": {
+    "recommended": {
+      "title": "Para empezar:",
+      "why": "Son rápidos, fiables y se entienden bien; sirven para casi cualquier dato.",
+      "use": "Elegir los recomendados",
+      "done": "Ya elegidos"
+    },
+    "tasks": {
+      "classification": "Clasificación",
+      "regression": "Regresión",
+      "clustering": "Clustering",
+      "anomaly": "Anomalías",
+      "time_series": "Serie temporal"
+    },
+    "list": {
+      "taskAria": "Tarea",
+      "otherTaskTitle": "La tarea de este pipeline es {{task}}",
+      "searchAria": "Buscar algoritmos",
+      "searchPlaceholder": "Buscar algoritmo",
+      "noMatch": "Ningún algoritmo coincide.",
+      "otherFamily": "Otros"
+    },
+    "card": {
+      "collapseAria": "Contraer {{name}}",
+      "expandAria": "Expandir {{name}}",
+      "modeAria": "Modo de {{name}}",
+      "automatic": "Automático",
+      "manual": "Manual",
+      "removeAria": "Quitar {{name}}",
+      "loadingParams": "Cargando parámetros…",
+      "loadParamsError": "No se pudieron cargar los parámetros de este algoritmo.",
+      "advanced": "Parámetros avanzados ({{n}})",
+      "resetDefaults": "Restablecer valores predeterminados",
+      "usesDefaults": "Usa los valores predeterminados del algoritmo."
+    },
+    "tuningDisabled": {
+      "taskUnsupported": "El ajuste está disponible para clasificación y regresión.",
+      "loadFailed": "No se pudieron cargar los parámetros de este algoritmo.",
+      "noSearchSpace": "Este algoritmo no tiene un espacio de búsqueda para ajustar.",
+      "allManual": "Todos los parámetros que se pueden buscar están fijados manualmente."
+    },
+    "tuning": {
+      "label": "Ajuste",
+      "aboutAria": "Acerca del ajuste de {{name}}",
+      "about": "Busca en los rangos de hiperparámetros propios de este algoritmo después del entrenamiento. La búsqueda aleatoria prueba un número fijo de combinaciones; la búsqueda en cuadrícula prueba todas (como máximo {{max}}); la búsqueda inteligente usa el motor de optimización: aprende de los puntajes obtenidos para elegir la siguiente combinación y puede detener pronto las pruebas flojas. Los parámetros que fijas manualmente no cambian y no se buscan.",
+      "methodAria": "Ajuste de {{name}}",
+      "none": "Ninguno",
+      "random": "Búsqueda aleatoria",
+      "grid": "Búsqueda en cuadrícula",
+      "bayesian": "Bayesiana",
+      "bayesianUnavailable": "La búsqueda bayesiana necesita optuna, que no está instalado en este servidor (pycaret-server[tuning]).",
+      "iterations": "Iteraciones",
+      "trials": "Pruebas",
+      "trialsAboutAria": "Acerca de las pruebas",
+      "trialsAbout": "Cuántas combinaciones de hiperparámetros puede probar la búsqueda inteligente (de {{min}} a {{max}}, predeterminado {{default}}). Cada prueba es un entrenamiento con validación cruzada, así que más pruebas suelen encontrar mejores valores, pero tardan proporcionalmente más.",
+      "timeout": "Tiempo límite (s)",
+      "timeoutAboutAria": "Acerca del tiempo límite del ajuste",
+      "timeoutAbout": "Límite de tiempo real para la búsqueda, en segundos (de {{min}} a {{max}}, predeterminado {{default}}). Cuando se agota, no empieza ninguna prueba nueva; la que está en curso termina y se conserva el mejor resultado hasta ese momento. La página de la prueba muestra cuántas pruebas se ejecutaron.",
+      "folds": "Particiones de validación cruzada",
+      "gridSize": "La búsqueda en rejilla probará {{count}} combinaciones.",
+      "gridTooBig": "La búsqueda en rejilla probaría {{count}} combinaciones, más que el límite de {{max}}. Si la mantienes, el servidor hará una búsqueda aleatoria de {{trials}} intentos.",
+      "useRandom": "Usar búsqueda aleatoria ({{trials}} intentos)",
+      "smart": "Búsqueda inteligente",
+      "smartUnavailable": "La búsqueda inteligente no está disponible en este servidor.",
+      "sampler": "Método",
+      "pruner": "Parada temprana",
+      "samplers": {
+        "tpe": "Bayesiana (TPE)",
+        "random": "Aleatoria",
+        "cmaes": "CMA-ES",
+        "nsga2": "NSGA-II"
+      },
+      "pruners": {
+        "none": "Desactivada",
+        "median": "Mediana",
+        "percentile": "Percentil",
+        "asha": "ASHA",
+        "hyperband": "Hyperband"
+      },
+      "ranges": "Rangos de búsqueda ({{count}})",
+      "rangesEdited": "editados",
+      "rangesHint": "Estrecha o amplía el rango de cada parámetro, o deja alguno fuera. Sin cambios se usan los rangos propios del modelo.",
+      "rangesLegend": "Rangos de búsqueda de {{name}}",
+      "rangesReset": "Usar los rangos propios del modelo"
+    },
+    "step": {
+      "selected_one": "{{count}} algoritmo seleccionado",
+      "selected_other": "{{count}} algoritmos seleccionados",
+      "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
+      "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
+      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar.",
+      "reasonSpace": "Corrige los rangos de búsqueda en Modelos para continuar."
+    },
+    "recipe": {
+      "title": "Transformaciones",
+      "auto": "Automática",
+      "base": "Base",
+      "missing": "(variante eliminada)",
+      "selectAria": "Transformaciones de {{name}}",
+      "whyAria": "Por qué estas transformaciones en {{name}}",
+      "addAgain": "Añadir de nuevo con otra receta",
+      "noneLeft": "Este algoritmo ya usa todas las recetas.",
+      "legacyHint": "Este pipeline se guardó antes de las recetas, así que mantiene los pasos de la base. Prueba Automática para adaptarlos a cada algoritmo.",
+      "autoDetail": {
+        "scale": "base + Estandarizar",
+        "scaleCovered": "igual que la base: ya escala",
+        "noScale": "base sin escalado",
+        "nonNegative": "base + desplazada a no negativos",
+        "same": "igual que la base"
+      },
+      "reason": {
+        "distance_based": "Este algoritmo compara distancias entre filas, así que las columnas de mayor escala pesarían más si no se estandarizan.",
+        "margin_based": "Este algoritmo busca una frontera entre clases y funciona mejor cuando todas las columnas tienen una escala parecida.",
+        "gradient_based": "Este algoritmo aprende paso a paso y entrena más rápido y con más fiabilidad si las columnas tienen una escala parecida.",
+        "regularised": "Este algoritmo penaliza los pesos grandes, así que las columnas deben compartir escala para tratarse con justicia.",
+        "tree_splits": "Este algoritmo corta por umbrales, así que escalar no cambia nada y Automática lo omite.",
+        "scale_free": "Este algoritmo no depende de la escala de las columnas, así que Automática deja la base tal cual.",
+        "non_negative_input": "Este algoritmo solo acepta valores de cero o más, así que Automática desplaza las columnas hacia arriba.",
+        "not_assessed": "No hemos estudiado este algoritmo, así que Automática mantiene los pasos de la base."
+      }
+    },
+    "breadth": {
+      "title": "Más modelos y métricas",
+      "lead": "Opcional: añade redes neuronales, ordena por tu propia métrica o trae tu propio estimador.",
+      "neural": "Incluir redes neuronales",
+      "neuralAbsent": "Las redes neuronales no están instaladas en este servidor.",
+      "neuralCpu": "Sin imagen con GPU: las redes neuronales se entrenarán en CPU y tardarán más.",
+      "metrics": "Métricas propias",
+      "noMetrics": "Aún no hay métricas propias para esta tarea.",
+      "estimators": "Tus propios estimadores",
+      "noEstimators": "Aún no hay estimadores propios para esta tarea.",
+      "define": "Defínelos en Ajustes",
+      "pythonMetric": "Métrica en Python: necesita un agente de cómputo.",
+      "needsAgent": "Tu propio código solo se ejecuta en un agente de cómputo. Elige uno en el paso Entrenar antes de empezar."
+    }
+  },
+  "forecast": {
+    "title": "Configuración del pronóstico",
+    "dateColumn": "Columna de fecha",
+    "dateColumnAboutAria": "Acerca de la columna de fecha",
+    "dateColumnAbout": "La columna de fechas o marcas de tiempo que ordena las filas en el tiempo. Se convierte en el índice temporal de la serie, así que ningún paso puede usarla. Automático elige la única columna que parece contener fechas. Sin columna de fecha, se asume que las filas ya están en orden temporal; si hay varias, tienes que elegir una. Las fechas faltantes o repetidas detienen el entrenamiento con una explicación.",
+    "automatic": "Automático",
+    "looksLikeDates": "{{column}} (parece contener fechas)",
+    "horizon": "Horizonte de pronóstico",
+    "horizonAboutAria": "Acerca del horizonte de pronóstico",
+    "horizonAbout": "Cuántos periodos futuros cubre cada pronóstico (con datos mensuales, 12 significa un año hacia adelante). Rango de {{min}} a {{max}}. Los últimos {{fh}} periodos se reservan para evaluar los modelos, y cada partición de validación cruzada también pronostica {{fh}} periodos, así que un horizonte más largo necesita una serie más larga y suele ser más difícil de pronosticar bien.",
+    "periods": "periodos",
+    "folds": "Particiones de validación cruzada",
+    "foldsAboutAria": "Acerca de las particiones de validación cruzada",
+    "foldsAbout": "Cuántas veces se entrena cada modelo con el pasado y se evalúa con los siguientes {{fh}} periodos. Rango de {{min}} a {{max}}. Más particiones dan un puntaje más estable, pero tardan más y necesitan más historial.",
+    "foldStrategy": "Estrategia de particiones",
+    "foldStrategyAboutAria": "Acerca de la estrategia de particiones",
+    "foldStrategyAbout": "Expansiva: cada partición entrena con todo el historial hasta su corte, así que las particiones posteriores ven más datos. Deslizante: cada partición entrena con una ventana de la misma longitud que avanza, lo que conviene a series cuyo comportamiento cambia con el tiempo.",
+    "expanding": "Expansiva",
+    "sliding": "Deslizante",
+    "noDateNotice": "Sin columna de fecha: se asume que las filas ya están en orden temporal.",
+    "severalDates": "Varias columnas parecen contener fechas ({{columns}}). Elige la columna de fecha que ordena la serie.",
+    "tooShort": "Esta configuración necesita al menos {{needed}} filas; este conjunto de datos tiene {{rows}}. Reduce el horizonte o el número de particiones.",
+    "minRows": "Esta configuración necesita al menos {{needed}} filas de historial.",
+    "seriesColumn": "Columna de series",
+    "seriesColumnAboutAria": "Sobre la columna de series",
+    "seriesColumnAbout": "Elígela cuando un archivo tiene muchas series, como ventas por producto (SKU) o por tienda. Cada valor de la columna es su propia serie sobre el mismo calendario, cada algoritmo se entrena con cada serie y los resultados muestran cada serie y el promedio. Hay un máximo de series por ejecución; se conservan las más grandes. Una sola serie: todo el archivo es una serie.",
+    "singleSeries": "Una sola serie",
+    "gapFill": "Días que faltan",
+    "gapFillAboutAria": "Sobre los días que faltan",
+    "gapFillAbout": "Qué significa una fecha sin fila (o un valor vacío). Cero: ese día no pasó nada, como en una exportación del TPV donde un día sin ventas no tiene fila; úsalo para ventas, unidades o pedidos. Estimado: no se tomó la lectura y se estima a partir de sus vecinos; úsalo para stock, precios o temperaturas. Los pipelines nuevos cuya serie se llama como ventas empiezan con cero; los guardados antes de que existiera este ajuste siguen estimando hasta que lo cambies.",
+    "gapFillAuto": "Sin elegir (estimado)",
+    "gapFillRules": {
+      "zero": "cero",
+      "interpolate": "estimado"
+    },
+    "calendar": "Festivos",
+    "calendarAboutAria": "Sobre los festivos",
+    "calendarAbout": "Añade tres columnas a partir de las fechas: festivos nacionales del país (con Semana Santa y los festivos trasladados a lunes), días puente entre un festivo y el fin de semana y, si lo marcas, eventos comerciales (Black Friday, Cyber Monday, Hot Sale, Buen Fin). Solo los usan los algoritmos que leen columnas extra, como ARIMA y los pronosticadores basados en regresión. Las fechas de los eventos comerciales siguen el patrón típico de cada campaña; no incluye festivos regionales ni festivos decretados para un solo año.",
+    "calendarOff": "Desactivados",
+    "retailEvents": "Eventos comerciales",
+    "countries": {
+      "AR": "Argentina",
+      "CL": "Chile",
+      "CO": "Colombia",
+      "CR": "Costa Rica",
+      "ES": "España",
+      "MX": "México",
+      "PE": "Perú",
+      "US": "Estados Unidos"
+    }
+  },
+  "validation": {
+    "title": "Validación cruzada",
+    "folds": "Folds de CV",
+    "foldsAboutAria": "Acerca de los folds de validación cruzada",
+    "foldsAbout": "En cuántas partes se dividen las filas de entrenamiento. Cada modelo se entrena con todas las partes menos una y se evalúa con la que queda fuera, una vez por parte, y se promedian las puntuaciones. Rango {{min}} a {{max}} (por defecto {{fallback}}). Más folds dan una puntuación más estable pero tardan proporcionalmente más; con una columna de grupo necesitas al menos tantos grupos como folds.",
+    "foldStrategy": "Estrategia de folds",
+    "foldStrategyAboutAria": "Acerca de la estrategia de folds",
+    "foldStrategyAbout": "Cómo se reparten las filas entre los pliegues. Estratificado mantiene la proporción de cada clase en todos los pliegues (clasificación). K-fold reparte las filas al azar. Por grupos mantiene todas las filas de un grupo en un pliegue, así el modelo siempre se evalúa con grupos que no vio. Estratificado por grupos hace eso y además equilibra las clases. Las estrategias por grupos necesitan una columna de grupo. Fechas más recientes deja como prueba las filas más nuevas (según una columna de fecha) y evalúa cada pliegue con fechas posteriores a las que aprendió: úsala cuando el modelo se vaya a usar con los datos del mes siguiente.",
+    "groupColumn": "Columna de grupo",
+    "groupColumnAboutAria": "Acerca de la columna de grupo",
+    "groupColumnAbout": "Elige una columna cuando varias filas pertenecen a lo mismo (un paciente, una tienda, un usuario) y el modelo debe funcionar con casos nuevos. Cada grupo queda entero: en un solo fold y en un solo lado de la división train/test, así las puntuaciones no se filtran entre filas relacionadas. La columna no se usa como variable, no puede ser el objetivo ni la puede usar un paso. Con columna de grupo, la proporción de holdout cuenta grupos, no filas. Ninguna: las filas se dividen de forma independiente.",
+    "noGroups": "Ninguna",
+    "groupNote": "Las filas con el mismo valor de {{column}} quedan juntas en cada división; {{column}} no se usa como variable.",
+    "needsGroupColumn": "Esta estrategia de folds necesita una columna de grupo. Elige una o una estrategia sin grupos.",
+    "needsGroupStrategy": "Una columna de grupo necesita una estrategia por grupos (Por grupos o Estratificada por grupos).",
+    "strategies": {
+      "stratifiedkfold": "K-fold estratificada",
+      "kfold": "K-fold",
+      "groupkfold": "K-fold por grupos",
+      "stratifiedgroupkfold": "K-fold estratificada por grupos",
+      "time_holdout": "Fechas más recientes"
+    },
+    "timeColumn": "Columna de fecha",
+    "pickTimeColumn": "Elige una columna",
+    "timeNote": "El modelo se prueba con las filas más recientes según {{column}}, que no ve mientras aprende; cada pliegue se puntúa con fechas posteriores a las que usó para aprender. Los pipelines nuevos empiezan así cuando los datos tienen fechas.",
+    "needsTimeColumn": "Probar con las fechas más recientes necesita una columna de fecha. Elige una, o elige otra estrategia.",
+    "dateSuggestion": "Tus datos tienen fechas ({{column}}). Para saber cómo funcionará el modelo el mes que viene, pruébalo con los meses más recientes, que no ve al aprender.",
+    "useDates": "Probar con las fechas más recientes",
+    "useRandomSplit": "Usar una división al azar"
+  },
+  "trialsCard": {
+    "title": "Pruebas",
+    "filterAria": "Filtrar pruebas por tipo",
+    "kindOptions": {
+      "all": "Todos los tipos",
+      "compare": "Comparación",
+      "tuned": "Ajustada",
+      "ensembled": "Ensamblada",
+      "blended": "Combinada",
+      "stacked": "Apilada",
+      "manual": "Manual"
+    },
+    "kind": {
+      "compare": "comparación",
+      "tuned": "ajustada",
+      "ensembled": "ensamblada",
+      "blended": "combinada",
+      "stacked": "apilada",
+      "manual": "manual"
+    },
+    "status": {
+      "queued": "en cola",
+      "running": "en ejecución",
+      "succeeded": "completada",
+      "failed": "fallida",
+      "cancelled": "cancelada"
+    },
+    "loading": "Cargando pruebas…",
+    "emptyTitle": "Aún no hay pruebas",
+    "emptyBody": "Ejecuta un plan de comparación o creación arriba para generar pipelines candidatos.",
+    "standalone": "Independiente",
+    "runGroup": "Ejecución · {{id}}…",
+    "trials_one": "{{count}} prueba",
+    "trials_other": "{{count}} pruebas",
+    "columns": {
+      "kind": "Tipo",
+      "primaryMetric": "Métrica principal",
+      "age": "Antigüedad"
+    },
+    "open": "Abrir"
+  },
+  "designer": {
+    "title": "Diseñador de experimentos con IA",
+    "intro": "Describe lo que quieres hacer y elige un conjunto de datos; el LLM propone un RunConfig completo.",
+    "datasetLabel": "Conjunto de datos",
+    "datasetPlaceholder": "— elige un CSV subido —",
+    "noCsvs": "Aún no hay CSV en este espacio de trabajo. Sube uno desde la página de inicio del espacio de trabajo y vuelve.",
+    "goalLabel": "Objetivo",
+    "goalPlaceholder": "p. ej. Predecir la deserción con un modelo de alto recall; comparar modelos base logísticos y basados en árboles.",
+    "submit": "Diseñar experimento",
+    "submitting": "Diseñando…",
+    "suggestedAction": "Acción sugerida",
+    "reasoning": "Razonamiento",
+    "riskFlags": "Señales de riesgo",
+    "suggestedConfig": "RunConfig sugerido",
+    "advisoryNote": "Solo es una sugerencia: copia los valores en el asistente de abajo. Aplicarlo con un clic llegará cuando <code>RunConfig</code> sea un modelo Pydantic de primera clase (salida de MVP-1 en el ROADMAP).",
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuente oculta).",
+    "hiddenSources_other": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuentes ocultas)."
+  },
+  "newExperiment": {
+    "crumb": "Nuevo experimento",
+    "title": "Asistente de entrenamiento rápido",
+    "subtitle": "Configura la ejecución, elige un conjunto de datos y lánzala, todo en una sola pantalla.",
+    "askAi": "Preguntar a la IA",
+    "askAiTitle": "Pide a la IA que proponga una configuración",
+    "templateLabel": "Empezar desde una plantilla",
+    "templatePlaceholder": "— elige una para prellenar los parámetros de setup —",
+    "templateHint": "Las plantillas prellenan la configuración avanzada. Igual puedes ajustar cualquier parámetro antes de enviar.",
+    "optionsDropped": "Cambiaste la tarea, así que se restablecieron las opciones que habías fijado (o rellenado desde una plantilla). Vuelve a elegir la plantilla si las quieres de nuevo.",
+    "tasks": {
+      "classification": {
+        "label": "Clasificación",
+        "description": "Predice una categoría o etiqueta.",
+        "inSentence": "clasificación"
+      },
+      "regression": {
+        "label": "Regresión",
+        "description": "Predice un valor numérico.",
+        "inSentence": "regresión"
+      },
+      "clustering": {
+        "label": "Clustering",
+        "description": "Descubre grupos en datos sin etiquetar.",
+        "inSentence": "clustering"
+      },
+      "anomaly": {
+        "label": "Detección de anomalías",
+        "description": "Marca filas inusuales.",
+        "inSentence": "detección de anomalías"
+      },
+      "time_series": {
+        "label": "Serie temporal",
+        "description": "Pronostica un valor a lo largo del tiempo.",
+        "inSentence": "serie temporal"
+      }
+    },
+    "identity": {
+      "title": "Identidad y tarea",
+      "description": "Ponle un nombre y cuéntanos qué tipo de modelo quieres.",
+      "nameLabel": "Nombre del experimento",
+      "namePlaceholder": "p. ej. baseline",
+      "taskLabel": "Tarea"
+    },
+    "suggestion": {
+      "suggested": "Sugerida para este conjunto de datos: <strong>{{task}}</strong>.",
+      "suggestedOther": "Sugerida para este conjunto de datos: <strong>{{task}}</strong> (elegiste otra tarea).",
+      "notPreselected": "No se preseleccionó (no se conoce la variable objetivo):",
+      "noTask": "No hay tarea sugerida."
+    },
+    "data": {
+      "title": "Fuente de datos",
+      "description": "Elige un CSV de este espacio de trabajo. Cada experimento se ejecuta sobre un conjunto de datos.",
+      "loading": "Cargando fuentes de datos…",
+      "emptyTitle": "Aún no hay fuentes de datos en este espacio de trabajo",
+      "emptyBody": "Necesitas subir un CSV antes de configurar un experimento. Ve al espacio de trabajo, suelta un archivo y vuelve aquí.",
+      "uploadCta": "Subir un CSV →",
+      "targetLabel": "Columna objetivo",
+      "targetPlaceholder": "— elige una columna —",
+      "targetInputPlaceholder": "p. ej. churn",
+      "chooseFromData": "Elegir de los datos",
+      "targetAutoHint": "Detectada automáticamente por los nombres de las columnas. Cámbiala arriba si quieres otra columna.",
+      "targetHint_one": "La columna que el modelo aprenderá a predecir. {{name}} tiene {{count}} columna.",
+      "targetHint_other": "La columna que el modelo aprenderá a predecir. {{name}} tiene {{count}} columnas.",
+      "rows_one": "{{rows}} fila",
+      "rows_other": "{{rows}} filas",
+      "cols_one": "{{count}} col.",
+      "cols_other": "{{count}} cols.",
+      "exploreTitle": "Abrir el panel de EDA",
+      "explore": "Explorar →",
+      "hiddenSources_one": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuente oculta).",
+      "hiddenSources_other": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuentes ocultas)."
+    },
+    "config": {
+      "title": "Configuración",
+      "description": "División entrenamiento/prueba, preprocesamiento y validación cruzada. Los valores por defecto son razonables: ajusta lo que necesites.",
+      "loading": "Cargando el esquema desde el motor…"
+    },
+    "launch": {
+      "title": "¿Listo para lanzar?",
+      "needName": "Ponle un nombre al experimento para continuar.",
+      "needSource": "Elige una fuente de datos arriba para continuar.",
+      "needTarget": "Elige la columna objetivo para continuar.",
+      "loadingSchema": "Cargando el esquema del motor…",
+      "ready": "Todo listo cuando quieras.",
+      "summary": "Se creará \"{{name}}\", un experimento de {{task}}.",
+      "summaryTarget": "Se creará \"{{name}}\", un experimento de {{task}} que predice {{target}}.",
+      "summarySource": "Se creará \"{{name}}\", un experimento de {{task}}, y luego se compararán modelos con {{dataset}}.",
+      "summaryTargetSource": "Se creará \"{{name}}\", un experimento de {{task}} que predice {{target}}, y luego se compararán modelos con {{dataset}}.",
+      "submit": "Crear y ejecutar experimento",
+      "submitting": "Creando…",
+      "schemaNotLoaded": "El esquema de setup aún no se ha cargado.",
+      "missing": "Falta: {{items}}.",
+      "needNameItem": "un nombre",
+      "needSourceItem": "una fuente de datos",
+      "needTargetItem": "la columna objetivo",
+      "viewerOnly": "Tu rol en este proyecto es de solo lectura, así que no puedes crear experimentos."
+    }
+  },
+  "experimentDetail": {
+    "task": {
+      "classification": "clasificación",
+      "regression": "regresión",
+      "clustering": "clustering",
+      "anomaly": "anomalías",
+      "time_series": "serie temporal"
+    },
+    "target": "objetivo: <col>{{target}}</col>",
+    "tabsAria": "Secciones del experimento",
+    "tabs": {
+      "runs": "Ejecuciones",
+      "setup": "Parámetros de setup",
+      "comments": "Comentarios"
+    },
+    "runsEmptyTitle": "Aún no hay ejecuciones",
+    "runsEmptyBody": "La primera ejecución se envía al crear el experimento. Pulsa Nueva ejecución para lanzar una.",
+    "columns": {
+      "plan": "Plan",
+      "dataset": "Conjunto de datos",
+      "duration": "Duración"
+    },
+    "status": {
+      "queued": "en cola",
+      "running": "en ejecución",
+      "succeeded": "completada",
+      "failed": "fallida",
+      "cancelled": "cancelada"
+    },
+    "setupEmpty": "Se usan los valores por defecto del motor para todos los parámetros (ninguno modificado).",
+    "newRun": {
+      "title": "Nueva ejecución",
+      "description": "Envía otra ejecución de \"{{name}}\".",
+      "planLabel": "Plan",
+      "plans": {
+        "compare": "Comparar modelos (ranking)",
+        "create": "Entrenar un modelo",
+        "search": "Buscar preprocesamiento × modelos",
+        "setup": "Solo preprocesamiento"
+      },
+      "modelLabel": "Modelo",
+      "modelOption": "{{id}} — {{name}}",
+      "modelOptionUnavailable": "{{id}} — {{name}} (requiere instalación)",
+      "sourceLabel": "Fuente de datos",
+      "csvGroup": "CSV del espacio de trabajo",
+      "samplesGroup": "Ejemplos incluidos",
+      "sampleOption": "{{name}} ({{task}})",
+      "noCsvs": "Aún no hay CSV en este espacio de trabajo.",
+      "uploadOne": "Subir uno →",
+      "defaultsHint": "Por defecto usa la misma fuente que la ejecución anterior.",
+      "submit": "Enviar ejecución",
+      "submitting": "Enviando…",
+      "planShort": {
+        "compare": "Comparar modelos",
+        "create": "Entrenar un modelo",
+        "search": "Búsqueda de preprocesamiento",
+        "setup": "Solo preprocesamiento"
+      },
+      "hiddenSources_one": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuente oculta)",
+      "hiddenSources_other": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuentes ocultas)"
+    },
+    "delete": {
+      "action": "Eliminar experimento",
+      "title": "¿Eliminar este experimento?",
+      "body": "\"{{name}}\" y todas sus ejecuciones, pruebas y comentarios se eliminarán de forma permanente. No se puede deshacer.",
+      "typeToConfirm": "Escribe {{name}} para confirmar",
+      "confirm": "Eliminar experimento",
+      "deleting": "Eliminando…"
+    }
+  },
+  "configForm": {
+    "advancedHint": "Validación cruzada, semilla, GPU",
+    "split": {
+      "title": "División entrenamiento / prueba",
+      "train": "Entrenamiento {{pct}}",
+      "test": "Prueba {{pct}}",
+      "trainRows_one": "· {{rows}} fila",
+      "trainRows_other": "· {{rows}} filas",
+      "testRows_one": "{{rows}} fila ·",
+      "testRows_other": "{{rows}} filas ·",
+      "sliderAria": "Proporción de entrenamiento",
+      "sliderValue": "Entrenamiento {{train}}, prueba {{test}}"
+    },
+    "preprocessing": {
+      "title": "Preprocesamiento",
+      "hint": "Activa o desactiva las transformaciones que se aplican a las variables numéricas antes de entrenar.",
+      "normalize": "Normalizar",
+      "normalizeBody": "Escala las variables numéricas con z-score. Ayuda a KNN, SVM, redes neuronales: todo lo basado en distancias.",
+      "transformation": "Transformación",
+      "transformationBody": "Transformación de potencia Yeo-Johnson: acerca las variables numéricas sesgadas a una gaussiana.",
+      "removeOutliers": "Quitar valores atípicos",
+      "removeOutliersBody": "Descarta las filas que marca Isolation Forest antes de entrenar. Desactivado por defecto: a veces los atípicos son señal.",
+      "featureSelection": "Selección de variables",
+      "featureSelectionBody": "Pasada rápida de importancia; descarta las variables con poca señal. Acelera los conjuntos de datos anchos."
+    },
+    "cv": {
+      "title": "Validación cruzada y ejecución",
+      "hint": "Cómo valida el motor cada modelo y qué fijar para que sea reproducible.",
+      "folds": "Particiones (folds)",
+      "foldsDecreaseAria": "Menos particiones",
+      "foldsIncreaseAria": "Más particiones",
+      "foldStrategy": "Estrategia de partición",
+      "seed": "Semilla aleatoria (opcional)",
+      "seedPlaceholder": "aleatoria",
+      "clear": "borrar",
+      "useGpu": "Usar GPU",
+      "gpuOn": "GPU activada",
+      "gpuOff": "Solo CPU",
+      "strategies": {
+        "kfold": "K-fold",
+        "stratifiedkfold": "Estratificada",
+        "groupkfold": "Por grupos",
+        "stratifiedgroupkfold": "Estratificada por grupos",
+        "time_holdout": "Fechas más recientes"
+      },
+      "groupColumn": "Columna de grupo",
+      "groupColumnPlaceholder": "ninguna"
+    },
+    "others": {
+      "title": "Otras opciones",
+      "hint": "Respaldo basado en el esquema: vienen del motor pero aún no tienen un control propio."
+    },
+    "paramLabels": {
+      "target": "Columna objetivo",
+      "preprocess": "Preprocesar los datos",
+      "n_jobs": "Trabajos en paralelo",
+      "log_experiment": "Registrar eventos del motor",
+      "verbose": "Salida detallada",
+      "fh": "Horizonte de pronóstico",
+      "seasonal_period": "Período estacional"
+    }
+  }
+}

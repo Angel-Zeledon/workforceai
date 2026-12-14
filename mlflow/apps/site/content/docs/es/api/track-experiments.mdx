@@ -1,0 +1,157 @@
+---
+title: "Registra experimentos desde tu código"
+description: "Registra ejecuciones, parámetros, métricas, archivos, datasets y modelos por REST, anida ejecuciones y encuéntralas con el filtro de búsqueda."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Además del entrenamiento que inicias en la aplicación, puedes registrar tus propios experimentos desde cualquier script, notebook o tarea: una ejecución con sus parámetros, las métricas que produjo a lo largo del tiempo, archivos y los modelos que generó. Aparecen junto a las demás ejecuciones del proyecto, donde puedes buscarlas, compararlas y ponerlas en [informes](/docs/guides/runs/reports/). Esta página lista los endpoints REST que intervienen. Las rutas son relativas a `https://labs.mymlflow.com/api/v1` (en un servidor autoalojado, usa tu propia dirección).
+
+Si ya usas un cliente que habla el protocolo REST de MLflow, no necesitas llamar a estos endpoints tú mismo: consulta [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/).
+
+## Acceso
+
+Crea una [clave de API](/docs/api/api-keys/) con el alcance `track` para registrar, o `read` para solo consultar resultados, y envíala en la cabecera `X-API-Key`. Un token de sesión también sirve. Escribir requiere el rol **editor** en el proyecto; leer requiere **lector**. La cuenta de demostración no puede registrar ejecuciones.
+
+| Concepto | Qué es |
+|---|---|
+| Experimento | Un grupo con nombre de ejecuciones dentro de un proyecto, por ejemplo "churn-baseline" |
+| Ejecución | Una corrida: parámetros, etiquetas, métricas por paso, archivos, notas, un estado y un padre cuando está anidada |
+| Parámetros | Valores de texto que se fijan una vez por ejecución (un parámetro no cambia después de registrarlo) |
+| Métricas | Números registrados con un paso y una marca de tiempo; el último valor es el que usan las listas y la búsqueda |
+| Etiquetas | Rótulos de texto que puedes cambiar |
+
+## Experimentos
+
+<Endpoint method="POST" path="/tracking/experiments" />
+
+Cuerpo `{"project_id": "...", "name": "churn-baseline"}`. Devuelve el experimento y lo crea si el nombre es nuevo. `GET /tracking/experiments?project_id=...` (o `workspace_id=...`) los lista; añade `view=deleted` o `view=all` para incluir los eliminados. `PATCH /tracking/experiments/{id}` renombra o cambia etiquetas, `DELETE` oculta un experimento y `POST /tracking/experiments/{id}/restore` lo recupera.
+
+## Ejecuciones
+
+<Endpoint method="POST" path="/tracking/runs" />
+
+Cuerpo `{"experiment_id": "...", "name": "run 1", "start_time": 1735000000000, "params": {}, "tags": {}, "parent_run_id": null, "notes": ""}`. Solo `experiment_id` es obligatorio. Los tiempos son milisegundos Unix. La ejecución empieza con estado `running`.
+
+| Llamada | Uso |
+|---|---|
+| `POST /tracking/runs/{id}/log-batch` | Parámetros, etiquetas y puntos de métricas en una petición (todo o nada) |
+| `POST /tracking/runs/{id}/params`, `/tags`, `/metrics` | Lo mismo, un tipo cada vez |
+| `POST /tracking/runs/{id}/finish` | `{"status": "succeeded" \| "failed" \| "cancelled", "end_time": ...}` |
+| `PATCH /tracking/runs/{id}` | Renombrar, editar notas, cambiar el padre |
+| `DELETE /tracking/runs/{id}` y `POST .../restore` | Borrado lógico y restauración |
+| `DELETE /tracking/runs/{id}/tags/{key}` | Quitar una etiqueta |
+| `GET /tracking/runs/{id}` | La ejecución con parámetros, etiquetas, últimos valores de métricas, archivos, entradas, modelos y número de hijas |
+
+Un punto de métrica es `{"key": "rmse", "value": 0.31, "step": 4, "timestamp": 1735000005000}`. `step` y `timestamp` son números enteros; el valor debe ser un número finito. Lee una serie con `GET /tracking/runs/{id}/metrics?key=rmse&max_points=500`.
+
+```bash
+BASE=https://labs.mymlflow.com/api/v1
+H="X-API-Key: $MLFLOW_API_KEY"
+RUN=$(curl -s -X POST "$BASE/tracking/runs" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"experiment_id":"EXP_ID","name":"baseline","params":{"lr":"0.1"}}' | jq -r .id)
+curl -s -X POST "$BASE/tracking/runs/$RUN/log-batch" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"metrics":[{"key":"rmse","value":0.42,"step":0},{"key":"rmse","value":0.31,"step":1}]}'
+curl -s -X POST "$BASE/tracking/runs/$RUN/finish" -H "$H" -H 'Content-Type: application/json' \
+  -d '{"status":"succeeded"}'
+```
+
+### Ejecuciones anidadas
+
+Indica `parent_run_id` al crear una ejecución, o fíjalo después con `PATCH`. El padre debe ser una ejecución del mismo espacio de trabajo; una ejecución no puede ser su propio ancestro y el anidamiento llega como máximo a 20 niveles. La tabla de ejecuciones muestra las hijas bajo su padre.
+
+### Notas
+
+`notes` es texto libre (hasta 50.000 caracteres) que se muestra en la página de la ejecución. Fíjalo al crearla o con `PATCH /tracking/runs/{id}`.
+
+## Archivos
+
+<Endpoint method="PUT" path="/tracking/runs/{id}/files/{path}" />
+
+Envía los bytes del archivo como cuerpo de la petición. La ruta es relativa, usa `/` entre carpetas y no lleva `..`; la misma ruta reemplaza el archivo anterior. `GET /tracking/runs/{id}/artifacts?path=plots` lista un nivel de carpeta, `GET .../files/{path}` descarga y `DELETE .../files/{path}` elimina. `GET .../preview/{path}` devuelve una vista previa segura de imágenes, CSV, JSON, texto y HTML, y un archivo `confusion_matrices/<name>.json` con `{"labels": [...], "matrix": [[...]]}` se dibuja como matriz de confusión.
+
+Un archivo puede pesar hasta 50 MB, una ejecución guarda hasta 500 archivos y 500 MB, y el espacio de trabajo tiene un límite de almacenamiento (visible en tu uso). Los archivos siempre se descargan como adjuntos; un pickle se guarda pero nunca se carga.
+
+## Datasets que usó una ejecución
+
+<Endpoint method="POST" path="/tracking/runs/{id}/inputs" />
+
+Cuerpo `{"datasets": [{"dataset_id": "...", "context": "training"}]}`. Indica un `dataset_id` de este espacio de trabajo para enlazar la ejecución con una versión de dataset (aparece entonces en el linaje), o describe un dataset externo con `name`, `digest`, `source_type`, `source`, `schema`, `profile`. Repetir el mismo nombre, digest y contexto no cambia nada.
+
+## Modelos registrados desde código
+
+Un modelo registrado desde código guarda los archivos y la descripción de un modelo junto a la ejecución que lo generó.
+
+1. `POST /tracking/models` con `{"experiment_id": "...", "run_id": "...", "name": "churn", "flavor": "sklearn", "signature": {...}, "input_example": {...}}` lo crea como `pending`.
+2. `PUT /tracking/models/{id}/files/{path}` sube cada archivo.
+3. `POST /tracking/models/{id}/finalize` con `{"status": "ready"}` lo cierra.
+4. `POST /tracking/models/{id}/register` con `{"registered_model_name": "churn"}` crea una versión en el [registro](/docs/guides/models/registry/).
+
+<Warning title="Las versiones creadas desde código no se pueden desplegar">
+El servidor nunca carga los archivos que subes, porque cargar algunos formatos ejecuta código. Una versión del registro creada a partir de un modelo registrado desde código queda anotada para trazabilidad y revisión, pero no se puede desplegar ni usar en predicciones por lotes. Para servir un modelo, entrénalo en la aplicación o registra un archivo ONNX mediante el endpoint de modelos.
+</Warning>
+
+## Buscar ejecuciones
+
+<Endpoint method="POST" path="/tracking/runs/search" />
+
+```json
+{
+  "project_id": "...",
+  "filter": "metrics.rmse < 0.35 AND params.model = 'xgb'",
+  "order_by": ["metrics.rmse ASC"],
+  "max_results": 50,
+  "include": ["params", "metrics"]
+}
+```
+
+Indica `experiment_ids` (de 1 a 50) o un `project_id`. `max_results` va de 1 a 1000 (por defecto 100). Cada ejecución de la respuesta tiene `id`, `name`, `experiment_id`, `status`, `started_at`, `finished_at`, `duration_ms`, `parent_run_id`, `created_by` y, según `include`, `params`, `tags` y `metrics` (el último valor de cada una). Cuando coinciden más ejecuciones, la respuesta trae un `next_page_token`; envíalo de vuelta como `page_token` con la misma consulta. `view` es `active` (por defecto), `deleted` o `all`. Una clave con alcance `read` o `track` puede buscar.
+
+### El lenguaje de filtro
+
+Un filtro son cláusulas unidas por `AND` (hasta 20 cláusulas y 4.000 caracteres). Cada cláusula es `<campo> <operador> <valor>`.
+
+| Campo | Significado |
+|---|---|
+| `metrics.<key>` | El último valor de una métrica |
+| `params.<key>` | Un parámetro (texto) |
+| `tags.<key>` | Una etiqueta (texto) |
+| `attributes.<name>` | `run_id`, `run_name`, `status`, `start_time`, `end_time` (ms Unix), `duration` (ms), `user_id`, `parent_run_id`, `experiment_id` |
+| `datasets.<name>` | `name`, `digest` o `context` de un dataset que usó la ejecución |
+
+Pon entre comillas invertidas o comillas las claves que tengan espacios o puntos: `` metrics.`val acc` > 0.9 ``. El estado acepta `running`, `queued`, `succeeded`, `failed`, `cancelled` y también `FINISHED`, `KILLED`, `RUNNING`, `FAILED`.
+
+| Operadores | Para |
+|---|---|
+| `=` `!=` `<` `<=` `>` `>=` | Métricas y atributos numéricos |
+| `=` `!=` `LIKE` `ILIKE` `IN` `NOT IN` | Texto (parámetros, etiquetas, atributos de texto, datasets); `%` equivale a cualquier texto en `LIKE` |
+| `IS NULL` `IS NOT NULL` | Cualquier campo: la ejecución tiene, o no tiene, ese valor |
+
+Los valores son números, texto entre `'comillas simples'` o `"comillas dobles"`, o una lista como `('a','b')`.
+
+```text
+metrics.acc >= 0.9 AND params.model = 'xgb'
+tags.team IN ('growth', 'risk') AND attributes.status = 'succeeded'
+params.note ILIKE '%baseline%' AND metrics.loss IS NOT NULL
+attributes.start_time > 1735000000000 AND datasets.name = 'customers'
+```
+
+`order_by` admite hasta 5 entradas con la forma `<campo> [ASC|DESC]`, por ejemplo `metrics.rmse ASC` o `attributes.start_time DESC`. Puedes ordenar por métricas, parámetros, etiquetas y por los atributos `start_time`, `end_time`, `run_name`, `status` y `duration`. Las ejecuciones sin la clave de orden van al final; los empates se resuelven por inicio más reciente y luego por id. Por defecto se ordena de más reciente a más antigua.
+
+Un filtro que el servidor no puede leer responde `422` con el código `tracking_search_invalid`, y la `position` y la `reason` del problema. Un token de página solo funciona con la consulta que lo produjo.
+
+## Comparar ejecuciones
+
+`GET /tracking/compare?run_id=a&run_id=b` recibe de 2 a 20 ejecuciones y devuelve atributos, parámetros (con cuáles difieren), últimas métricas y las series para los gráficos.
+
+## Límites
+
+Valores por defecto de un servidor autoalojado (una cuenta de evaluación tiene todas las funciones con volúmenes menores, visibles en tu uso): 500 parámetros, 100 etiquetas y 500 claves de métrica por ejecución; 100.000 puntos de métrica por ejecución; 1.000 puntos de métrica por petición; 500 experimentos por espacio de trabajo. Pasar un límite responde `422` con un código que lo nombra.
+
+## Relacionado
+
+- [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/)
+- [Importar ejecuciones](/docs/guides/runs/import-runs/)
+- [Informes](/docs/guides/runs/reports/)
+- [Claves de API y alcances](/docs/api/api-keys/)

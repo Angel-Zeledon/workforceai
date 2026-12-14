@@ -1,0 +1,134 @@
+---
+sourceHash: "427511a24308"
+title: "Equidad"
+description: "Cómo un modelo puede tratar de forma distinta a grupos de personas, cómo medir las brechas y qué mitigaciones existen."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Definir métricas de equidad por grupo: tasa de selección, tasa de verdaderos positivos y tasa de falsos positivos por grupo"
+  - "Encontrar por dónde entra el sesgo: datos, etiquetas, variables y retroalimentación"
+  - "Describir las opciones de mitigación y sus compensaciones"
+prerequisites:
+  - "evaluation/classification-metrics"
+docs:
+  - "guides/runs/read-a-run"
+tryIt:
+  section: runs
+  label: "Compara la calidad del modelo entre grupos"
+  steps:
+    - "Abre Ejecuciones, haz clic en una ejecución de clasificación y abre un candidato a modelo."
+    - "Abre la pestaña Validación y busca Métricas por cohorte."
+    - "En Segmentar por columna, elige una columna que describa grupos (por ejemplo una región o un tipo de cliente)."
+    - "Compara n, exactitud, F1, precisión y recall entre los grupos. ¿Qué grupo tiene las cifras más débiles, y cuántas filas tiene?"
+quiz:
+  - q: "Un modelo de préstamos aprueba al 47.5% de los solicitantes del grupo A y al 28% del grupo B. ¿Qué medida compara esto?"
+    options:
+      - "Tasa de verdaderos positivos"
+      - "Calibración"
+      - "Tasa de selección (la proporción que recibe el resultado positivo)"
+      - "Exactitud"
+    answer: 2
+    explain: "La tasa de selección es la fracción de cada grupo que el modelo etiqueta como positiva. Compararla entre grupos se llama paridad demográfica."
+  - q: "¿Por qué un modelo puede ser 'justo' según una métrica e 'injusto' según otra?"
+    options:
+      - "Las métricas son aleatorias"
+      - "Solo cuenta la exactitud"
+      - "Las métricas de equidad no se pueden calcular"
+      - "Las definiciones responden preguntas distintas y, cuando las tasas base de los grupos difieren, normalmente no pueden cumplirse todas a la vez"
+    answer: 3
+    explain: "Tasas de selección iguales, tasas de error iguales y precisión igual son metas distintas. Si los grupos difieren en qué tan a menudo ocurre realmente el resultado, en general no puedes cumplirlas todas juntas."
+  - q: "Quitar la columna 'género' de los datos de entrenamiento basta para que un modelo sea justo."
+    options:
+      - "Falso, otras columnas pueden actuar como variables sustitutas, y el sesgo de las etiquetas permanece"
+      - "Verdadero, el modelo no puede conocer el género"
+      - "Verdadero, si también quitas el objetivo"
+      - "Falso, pero solo para regresión"
+    answer: 0
+    explain: "El código postal, el cargo o el historial de compras pueden correlacionarse con el atributo eliminado. Además necesitas medir los resultados por grupo, lo que requiere conocer el grupo."
+---
+
+## Intuición
+
+Imagina una escuela que califica un examen de matemáticas escrito en un idioma que la mitad de la clase habla como segunda lengua. El promedio parece bien, pero un grupo queda sistemáticamente perjudicado por algo que no es matemáticas. Un modelo puede hacer lo mismo con las personas. La exactitud general es buena, pero un grupo recibe decisiones peores.
+
+**Equidad** en aprendizaje automático significa revisar si las decisiones o los errores de un modelo difieren de forma dañina entre grupos, normalmente definidos por un **atributo sensible** como la edad, el género, la etnia, la discapacidad o la región.
+
+El sesgo entra por varias puertas:
+
+- **Datos.** Si un grupo está subrepresentado, el modelo ve pocos ejemplos de él y lo aprende peor.
+- **Etiquetas.** Si las decisiones pasadas fueron sesgadas (por ejemplo, a quién contrataron o a quién le dieron un préstamo), un modelo entrenado para imitarlas aprende ese sesgo. La etiqueta es un registro de decisiones humanas, no de la verdad.
+- **Variables.** Las columnas pueden actuar como **variables sustitutas** de un atributo sensible: un código postal puede representar la etnia, un nombre de pila el género.
+- **Retroalimentación.** Las decisiones de un modelo cambian el mundo que produce sus siguientes datos de entrenamiento. Si solo se observa que pagan los solicitantes aprobados, el modelo nunca aprende sobre los rechazados.
+
+Ninguna herramienta puede decirte qué es justo. Lo que sí puedes hacer es **medir** las diferencias, **discutirlas** con las personas afectadas y decidir una política.
+
+Cuando se encuentra una brecha, hay tres familias de mitigación. **Antes del entrenamiento**: reunir más datos del grupo débil, corregir las etiquetas o reponderar las filas. **Durante el entrenamiento**: añadir una restricción o una penalización de equidad. **Después del entrenamiento**: usar umbrales de decisión distintos por grupo, o enviar los casos dudosos a una persona. Cada una tiene una compensación: exactitud, simplicidad, o la cuestión legal y ética de tratar a los grupos de forma distinta a propósito. A menudo el paso más eficaz no es técnico: mejorar cómo se recopilan los datos.
+
+## Visualízalo
+
+<Figure caption="El ejemplo trabajado de abajo. El grupo B es seleccionado con menos frecuencia y tiene una tasa de verdaderos positivos menor, mientras que las tasas de falsos positivos son parecidas. Distintas métricas cuentan distintas partes de la historia.">
+<FairnessGroups />
+</Figure>
+
+## La matemática
+
+Para una decisión binaria, cuenta para cada grupo los resultados de la matriz de confusión: verdaderos positivos VP, falsos positivos FP, falsos negativos FN y verdaderos negativos VN. Tres tasas por grupo cubren la mayoría de las discusiones.
+
+<MathBlock tex="\text{selection rate} = \frac{TP + FP}{TP + FP + FN + TN}" />
+
+<MathBlock tex="\text{TPR} = \frac{TP}{TP + FN} \qquad \text{FPR} = \frac{FP}{FP + TN}" />
+
+La tasa de verdaderos positivos (TPR) es la proporción de las personas que realmente merecen el resultado positivo y lo reciben. La tasa de falsos positivos (FPR) es la proporción de quienes no lo merecen y lo reciben de todos modos.
+
+Los criterios habituales comparan estas tasas entre los grupos <M tex="a" /> y <M tex="b" />:
+
+- **Paridad demográfica**: tasas de selección iguales. La brecha es <M tex="\text{sel}_a - \text{sel}_b" />, o el cociente <M tex="\text{sel}_b / \text{sel}_a" />. Un cociente por debajo de 0.8 es un nivel de advertencia muy usado (la "regla de los cuatro quintos" de las prácticas laborales), pero es una regla práctica de cribado, no una prueba legal ni estadística.
+- **Igualdad de oportunidades**: TPR iguales.
+- **Probabilidades igualadas**: TPR y FPR iguales.
+- **Paridad predictiva**: precisión igual, <M tex="TP/(TP+FP)" />.
+
+Cuando los grupos realmente difieren en qué tan a menudo ocurre el resultado (sus **tasas base**), en general es imposible cumplir todos estos criterios a la vez, salvo con un clasificador perfecto. Elegir un criterio es una decisión sobre valores y contexto, no un detalle técnico.
+
+## Ejemplo resuelto
+
+Un modelo filtra 1,000 solicitantes. Las cifras son ilustrativas.
+
+| Grupo | Solicitantes | Realmente positivos | VP | FN | FP | VN |
+|---|---|---|---|---|---|---|
+| A | 600 | 300 | 240 | 60 | 45 | 255 |
+| B | 400 | 120 | 72 | 48 | 40 | 240 |
+
+La exactitud global es (240 + 255 + 72 + 240) / 1,000 = **80.7%**, que parece bien. Ahora por grupo:
+
+| Métrica | Grupo A | Grupo B |
+|---|---|---|
+| Tasa de selección | 285 / 600 = 47.5% | 112 / 400 = 28.0% |
+| TPR | 240 / 300 = 80.0% | 72 / 120 = 60.0% |
+| FPR | 45 / 300 = 15.0% | 40 / 280 = 14.3% |
+| Precisión | 240 / 285 = 84.2% | 72 / 112 = 64.3% |
+| Exactitud | 495 / 600 = 82.5% | 312 / 400 = 78.0% |
+
+Lectura:
+
+- El **cociente de selección** es 0.28 / 0.475 = **0.59**, por debajo del nivel de advertencia de 0.8.
+- Parte de la brecha es la tasa base: el 50% del grupo A y el 30% del grupo B son realmente positivos. La paridad demográfica exigiría igualar la selección de todos modos, y eso es una decisión de política.
+- La **brecha de TPR** es de 20 puntos. Entre las personas que merecen el resultado positivo, el 80% del grupo A lo recibe, frente al 60% del grupo B. Es una brecha de **oportunidad** que la tasa base no explica.
+- El FPR es casi igual, así que el modelo no aprueba erróneamente a un grupo mucho más que al otro.
+
+Una sola cifra de exactitud ocultó todo esto. El primer paso es mirar.
+
+## Cómo lo hace mymlflow
+
+mymlflow no calcula métricas de equidad por ti, pero te da el bloque de construcción: **Métricas por cohorte**. En un candidato a modelo, la pestaña Validación te deja elegir una columna en Segmentar por columna. Las filas de prueba se agrupan por esa columna (las columnas numéricas se parten en cuartiles) y cada grupo muestra su número de filas, n, y sus métricas: exactitud, F1, precisión y recall para clasificación, o R2, MAE y RMSE para regresión. Los grupos se ordenan por tamaño.
+
+Dos precauciones. Primero, la precisión, el recall y el F1 de ahí son promedios ponderados entre las clases, así que describen la calidad global en cada grupo, no la tasa de verdaderos positivos de la clase positiva. Para la tasa de selección o la TPR como en el ejemplo, descarga las predicciones y cuenta por grupo. Segundo, solo puedes segmentar por una columna que esté en los datos. Si quitaste el atributo sensible del entrenamiento, guárdalo en una tabla aparte para poder auditar por grupo.
+
+## Errores comunes
+
+- **Reportar solo la exactitud global.** Los promedios ocultan a los grupos que sufren. Desglosa siempre los resultados por grupo.
+- **Quitar la columna sensible y dar el asunto por cerrado.** Las variables sustitutas permanecen, y pierdes la capacidad de medir la brecha. Consérvala para auditar.
+- **Segmentar en grupos diminutos.** Un grupo de 12 filas da una tasa ruidosa. Muestra el tamaño del grupo y sé cauteloso con las conclusiones.
+- **Elegir una métrica de equidad sin explicar por qué.** Indica qué criterio elegiste, la razón y qué compensa.
+- **Tratar la mitigación como gratuita.** Reponderar datos, ajustar umbrales por grupo o el posprocesamiento pueden reducir una brecha mientras suben otro error o bajan la exactitud. Vuelve a medir después de cada cambio e involucra a quienes son dueños de la decisión.

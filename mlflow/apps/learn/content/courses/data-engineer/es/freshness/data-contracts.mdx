@@ -1,0 +1,52 @@
+---
+sourceHash: "61ca422ba6f8"
+title: "Guarda un contrato de datos y recibe una alerta cuando se rompa"
+description: "Escribe la promesa de un conjunto de datos (columnas, límites de filas y un límite de frescura), deja que la plataforma la compruebe tras cada actualización y según un calendario, y revisa el historial de incumplimientos."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/data-contracts"]
+checkpoint: "Deberías ver un contrato de datos guardado en un conjunto de datos, con sus columnas y su límite de frescura, una comprobación que pasó o que lista incumplimientos, un calendario diario y una insignia de frescura en la lista de conjuntos de datos."
+---
+
+En este paso dejarás por escrito lo que un conjunto de datos promete a quienes lo usan, y dejarás que la plataforma vigile que esa promesa se cumple. Importa porque los fallos que más dañan a analistas y modelos suelen ser silenciosos: una columna cambia de tipo, un origen deja de enviar datos o una tabla se vacía sin aviso.
+
+## La idea
+
+Un **contrato de datos** se guarda con el conjunto de datos. Puede exigir columnas con su tipo y si pueden estar vacías, un rango de valores para una columna, un número de filas entre dos límites y un cambio máximo de filas entre dos comprobaciones. También puede fijar dos límites de frescura: un **SLA de frescura** en horas desde que los datos se actualizaron por última vez (una actualización correcta, una ejecución de modelo o una subida), y una **antigüedad máxima** en horas para la fecha más reciente dentro de los datos. Los errores dejan el contrato **incumplido**; algunos hallazgos son avisos y solo aparecen en la lista.
+
+El contrato se comprueba tras cada actualización del conjunto de datos y tras cada modelo SQL que lo produce, y según un calendario que eliges: cada hora, cada día o cada semana. El calendario importa porque un origen que dejó de enviar datos nunca dispara una actualización.
+
+<Screenshot src="/courses/data-engineer/data-contracts-es.webp" alt="Verificación del contrato de datos y opciones de datos grandes" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el conjunto de datos en **Conjuntos de datos** y ve a su sección **Contrato de datos**.
+2. Pulsa **Sugerir** para obtener un borrador a partir de los datos actuales. No se guarda nada hasta que lo aceptes.
+3. Edita las columnas: tipo, si se permiten valores vacíos y un mínimo o máximo. Fija los límites de filas, el cambio máximo permitido, el SLA de frescura y la antigüedad máxima con su columna de fecha.
+4. Activa las comprobaciones tras cada actualización y pon el calendario en **diario** para una tabla que cambia cada día.
+5. Pulsa **Comprobar** para ejecutarlo una vez ahora. Lee cada incumplimiento: cada uno tiene un código, como una columna que falta o un retraso de frescura, y un mensaje en inglés o en español.
+6. Mira la insignia de frescura en la lista de conjuntos de datos. Muestra fresco, obsoleto, sin SLA o desconocido.
+
+</Steps>
+
+## Alertas e historial
+
+Un incumplimiento se anuncia una vez, cuando empieza o cuando cambia su conjunto de errores, y otra vez cuando el contrato se recupera. Elige alertas por webhook y por correo en los ajustes del contrato. Cada comprobación queda guardada con sus incumplimientos, así que puedes ver cuándo empezó un problema.
+
+## Errores comunes
+
+- Fijar el SLA de frescura sin calendario. Nada comprueba el contrato mientras el origen está en silencio.
+- Leer un aviso como un error. Un aviso no deja el contrato incumplido.
+- Aceptar una sugerencia sin leerla. La sugerencia refleja los datos de hoy, incluidos sus errores.
+
+## Si vienes de…
+
+- **dbt.** Las pruebas sobre modelos cubren columnas y unicidad. Un contrato guardado añade límites de filas, frescura y un historial de comprobaciones sobre el propio conjunto de datos.
+- **Great Expectations.** Las expectativas son comprobaciones que escribes en código. Aquí el contrato es un formulario, y las mismas comprobaciones se ejecutan tras cada actualización sin un pipeline que mantener.
+- **Airflow.** Un sensor que espera un archivo es una comprobación de frescura que tú escribiste. Aquí el límite vive con el conjunto de datos y avisa por sí solo.

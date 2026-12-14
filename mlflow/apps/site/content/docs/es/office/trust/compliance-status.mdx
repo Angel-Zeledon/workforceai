@@ -1,0 +1,64 @@
+---
+sourceHash: "511931ffe5a3"
+title: "Estado de cumplimiento y preparación para auditoría"
+description: "En qué punto estamos frente a SOC 2 Tipo II, ISO 27001 e ISO 42001: ninguna certificación obtenida, lo que ya existe, lo que falta y cómo ver el estado del servicio."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+mymlflow Oficinas no cuenta hoy con ninguna certificación ni informe de auditoría externa. Estamos preparando la evidencia para SOC 2 Tipo II, ISO/IEC 27001 e ISO/IEC 42001 (gestión de sistemas de IA). Esta página dice con exactitud en qué punto estamos; cuando exista un informe o certificado lo publicaremos aquí, con su alcance y fecha, y no antes.
+
+## Estado de cada marco
+
+| Marco | Estado | Qué significa |
+| --- | --- | --- |
+| SOC 2 Tipo II | En preparación | No hay informe. Aún no se ha contratado al auditor ni abierto una ventana de observación. |
+| ISO/IEC 27001:2022 | En preparación | No hay certificado. El sistema de gestión de seguridad todavía no está formalmente aprobado y auditado. |
+| ISO/IEC 42001 | En preparación | No hay certificado. Las políticas de gobierno de IA están en borrador. |
+| Prueba de penetración externa | No realizada | Pendiente de contratar. Sí hay pruebas automáticas propias, que no sustituyen a una externa. |
+
+<Note>
+
+«En preparación» no es una certificación ni una promesa de fecha. La fecha depende del auditor y de decisiones de la dirección que aún no se han tomado.
+
+</Note>
+
+## Lo que ya existe y se puede verificar
+
+El detalle de cada control, con dónde verificarlo y lo que falta, está en la guía de seguridad y en el modelo de seguridad de la documentación. No describimos aquí controles que no existan.
+
+- Aislamiento entre empresas y oficinas con seguridad por filas en la base de datos.
+- Registro de auditoría encadenado con hashes, con verificación de integridad y exportación para un SIEM.
+- Revisión periódica de accesos con campañas y evidencia exportable.
+- Inicio de sesión único (SSO), aprovisionamiento SCIM y segundo factor (MFA) exigible por la empresa.
+- Llave propia del cliente (BYOK), protección de datos personales antes de llegar al modelo y retención cero por proveedor.
+- Retención de documentos por tipo y conservación legal.
+- Paquete de evidencia automático para el auditor: un archivo firmado con un manifiesto de huellas, que solo pueden generar las funciones de cumplimiento y de administración de la plataforma, y que queda en la auditoría.
+
+## Lo que todavía falta
+
+- Evaluación formal de riesgos y políticas aprobadas por la dirección (hoy son borradores).
+- Prueba de penetración externa y programa continuo de gestión de vulnerabilidades.
+- Prueba documentada de recuperación ante desastres y copia de respaldo fuera del servidor principal.
+- Gestión formal de proveedores (acuerdos de tratamiento de datos e informes de seguridad de los subprocesadores).
+- Formación en seguridad del personal y guardia (on-call) con cobertura definida.
+- Envío continuo de eventos a un SIEM del cliente (hoy la exportación es bajo demanda).
+
+## Estado del servicio
+
+El estado en vivo de la aplicación, el API, el motor de agentes y la base de datos, con los incidentes recientes, está en la página de estado: https://office.mymlflow.com/estado . El compromiso de disponibilidad y de soporte está redactado como borrador y todavía no es un acuerdo de nivel de servicio vigente.
+
+## Dónde se guardan los datos
+
+Los datos de la empresa se guardan en el servidor que operamos y, si el cliente lo configura, en su propio almacenamiento de objetos. El proveedor del servidor y su país: \[COMPLETAR: nombre y región del proveedor de alojamiento\]. No hemos verificado el país de procesamiento de cada proveedor de modelos; la lista y su condición está en la página de subprocesadores, y la empresa puede limitar proveedores y regiones permitidas en Ajustes.
+
+## Contacto
+
+Para reportar una vulnerabilidad, consulta la página de divulgación de vulnerabilidades; el contacto vigente es el publicado en /.well-known/security.txt. Para solicitar el paquete de evidencia o la documentación de seguridad en una revisión de compras, escribe a sales@mlflow.es. Contacto de seguridad dedicado: \[COMPLETAR\].
+
+## Páginas relacionadas
+
+- [Seguridad en mymlflow Oficinas](/docs/office/trust/security-overview/)
+- [Subprocesadores](/docs/office/trust/subprocessors/)
+- [Protección de datos](/docs/office/trust/data-protection/)

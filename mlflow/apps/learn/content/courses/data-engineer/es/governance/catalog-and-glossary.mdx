@@ -1,0 +1,46 @@
+---
+sourceHash: "d69a233475fb"
+title: "Haz que los conjuntos de datos se encuentren con dueños, etiquetas, sensibilidad y certificación"
+description: "Asigna a cada conjunto de datos un responsable, un custodio y una descripción, clasifica sus columnas por sensibilidad, define términos del glosario y certifica un conjunto solo cuando esté listo para confiar en él."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/data-catalog"]
+checkpoint: "Deberías ver una ficha del catálogo con responsable, etiquetas y descripción, una columna marcada con una clase de sensibilidad, un término del glosario enlazado al conjunto y un estado certificado con su nota."
+---
+
+En este paso añadirás los datos que la gente necesita antes de confiar en un conjunto de datos: quién es su responsable, qué significa cada columna y cuán sensible es. Importa porque una tabla sin responsable rara vez se arregla, y una columna de correos compartida por error es un incidente real.
+
+## La idea
+
+El **catálogo de datos** no añade una copia de tus datos. Lee los conjuntos de datos, las versiones y las columnas que la plataforma ya tiene, y guarda lo que la gente dice de ellos: una descripción, un responsable y un custodio (ambos deben ser miembros del espacio de trabajo), etiquetas cortas en minúsculas y notas para cada columna. Cada columna tiene una **clase de sensibilidad**, de menos a más protegida: `public`, `internal`, `confidential`, `pii`, `phi`, `financial` y `credential`. Un conjunto de datos muestra la clase más alta de sus columnas. Un **glosario** guarda los términos de negocio, para que una misma palabra signifique lo mismo en todos los conjuntos. Una **puntuación de confianza** combina lo que mantienes tú con la frescura y el contrato de datos.
+
+<Screenshot src="/courses/data-engineer/catalog-and-glossary-es.webp" alt="Catálogo de datos con certificación, responsables y confianza" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un conjunto de datos en **Catálogo de datos** y pulsa **Editar**. Escribe una descripción de una línea, como "Una fila por pedido, se actualiza cada hora".
+2. Elige un **responsable** y un **custodio**, y añade etiquetas como `finanzas` y `diario`.
+3. Abre las columnas. Añade una nota a cada columna que la necesite y fija su sensibilidad, por ejemplo `pii` para un correo.
+4. Pulsa **Sugerir por reglas**. La plataforma propone clases a partir de los nombres de columna y de unos pocos valores de muestra; algunas sugerencias pueden usar el modelo de lenguaje del espacio de trabajo, que ve nombres y tipos, nunca valores. No se aplica nada hasta que aceptas cada propuesta.
+5. Enlaza los términos del glosario que usa el conjunto, como "cliente activo", para que quien lee pueda abrir la definición.
+6. Pulsa **Certificar** cuando el conjunto esté listo. Certificar requiere una descripción y un responsable o custodio; la página indica lo que falta. Usa **Marcar como obsoleto** para indicar a quien lee un conjunto de reemplazo.
+
+</Steps>
+
+## Errores comunes
+
+- Certificar un conjunto sin responsable. La plataforma no lo permite, y la lista muestra lo que falta.
+- Fiarte de una sugerencia de sensibilidad sin leerla. Las reglas leen nombres como `email` o `iban`, así que pueden pasar por alto una columna llamada `contacto`.
+- Añadir una etiqueta por cada idea. Mantén un conjunto corto que todos usen.
+
+## Si vienes de…
+
+- **Dataplex o Purview.** Ambos guardan responsables, etiquetas y clasificaciones de los activos de datos. Aquí el catálogo está dentro del mismo espacio de trabajo que los datos, y no se copia nada fuera.
+- **DataHub o Atlan.** Estos catálogos conectan muchos sistemas. Aquí el catálogo cubre los conjuntos de datos de este espacio de trabajo, con el linaje y el contrato ya asociados.
+- **Excel.** Una hoja de diccionario de datos es la misma idea, mantenida a mano. Aquí las notas están junto al conjunto y cada columna conserva su historial.

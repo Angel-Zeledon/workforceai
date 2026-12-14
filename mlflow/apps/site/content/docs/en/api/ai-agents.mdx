@@ -1,0 +1,115 @@
+---
+title: "AI agents"
+description: "Define agents with versioned instructions, tools and limits, run them in steps, approve the actions that change something, and read every step as a trace. Every deployed model can be a tool."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+An AI agent works toward a goal in steps. At each step a language model looks at the task, the tools it may use and what happened so far, and answers with one decision: call a tool, or give the final answer. mymlflow then checks that decision, asks a person when the step changes something, runs the tool and records the result. The model never runs anything by itself.
+
+Agents use the LLM provider configured in the workspace LLM settings. On the hosted evaluation account every feature is available, with the volume limits listed under [Limits](#limits).
+
+## Concepts
+
+- An **agent** has a name and a list of **versions**. A version holds the agent's definition (instructions, tools, limits, approval rules) and never changes; saving again creates the next version. Every run records the version it used.
+- A **tool** is an action the agent may ask for. Each tool has a JSON schema for its input and a **risk class**.
+- A **run** is one execution of one version with an input (the task). It is made of **steps**: a decision of the model (`llm`) or a tool call (`tool`).
+- An **approval** is a tool call waiting for a person to say yes or no.
+
+## Risk classes
+
+| Class | What it means | Default |
+| --- | --- | --- |
+| `read` | only looks at things (list runs, describe a model, predict) | runs on its own |
+| `write` | changes something small that can be undone or ignored (post a comment) | waits for approval; the definition may set it to run on its own |
+| `destructive` | changes what other people rely on (point a deployment at another model) | always waits for approval, or is refused; it can never run on its own |
+
+## Built-in tools
+
+| Tool | Risk | What it does |
+| --- | --- | --- |
+| `list_deployments` | read | deployed models of the workspace that can be called |
+| `describe_deployment` | read | the tool manifest of one deployed model |
+| `predict` | read | predictions of a deployed model for up to 100 rows |
+| `list_runs` | read | recent training runs, optionally by status |
+| `get_run` | read | one training run |
+| `comment_on_run` | write | post a comment on a training run |
+| `rollback_deployment` | destructive | point a deployment back at another version of the same model |
+| `deployment:<endpoint>` | read | the deployed model `<endpoint>` as a tool of its own |
+
+Tools call the platform's own API as the person who started the run, with a token that lasts five minutes. An agent can therefore never do more than that person could do by hand, and the audit log shows who it acted for. `GET /api/v1/workspaces/{workspace_id}/agent-catalog` lists the tools with their schemas.
+
+## Tool manifest of a deployed model
+
+`GET /api/v1/deployments/{endpoint}/tool-manifest` describes a deployed model as one tool: `name`, `description`, `risk`, `input_schema` (a JSON schema of `{"rows": [...]}` with one property per input column, categories as `enum` when the column has few repeated values), `output_schema` and `invoke` (the method, path and API key scope to call it). No row of the training data is included. A key with only the `predict` scope may read it, so any agent framework can load your models as tools.
+
+The deployment page shows the same definition in the **Use this model as an agent tool** card, with a copy button and a JSON download. Only an active deployment has one.
+
+## The agent definition
+
+```json
+{
+  "instructions": "Review failed training runs and leave a short comment with the likely cause.",
+  "tools": ["list_runs", "get_run", "comment_on_run"],
+  "limits": {"max_steps": 8, "max_tool_calls": 10, "max_write_calls": 3, "timeout_s": 300, "max_tokens": 60000},
+  "approval": {"write": "approve", "destructive": "approve", "overrides": {}},
+  "deny": [],
+  "output_schema": null
+}
+```
+
+- `limits`: most model decisions, tool calls, calls that change something, seconds of running time (time spent waiting for a person is not counted) and tokens of one run.
+- `approval.write`: `approve` (default), `auto` or `deny`. `approval.destructive`: `approve` or `deny`. `overrides` sets one tool; a destructive tool cannot be set to `auto`.
+- `deny`: name patterns that are always refused (for example `rollback_*`).
+- `output_schema`: when set, the final answer must match it; an answer that does not is sent back to the model.
+
+An invalid definition is refused with `422` and the code `agent_spec_invalid`, naming the field.
+
+## Routes
+
+| Method and path | Role |
+| --- | --- |
+| `GET /workspaces/{ws}/agent-catalog` | viewer |
+| `GET /workspaces/{ws}/agents`, `GET .../agents/{agent}`, `GET .../agents/{agent}/versions` | viewer |
+| `POST /workspaces/{ws}/agents` (`name`, `description`, `spec`) | member |
+| `PATCH /workspaces/{ws}/agents/{agent}` (`description`, `status`: `active` or `archived`) | member |
+| `POST /workspaces/{ws}/agents/{agent}/versions` (`spec`, `note`) | member |
+| `POST /workspaces/{ws}/agents/{agent}/runs` (`input`, optional `version`) | member |
+| `GET /workspaces/{ws}/agent-runs`, `GET .../agent-runs/{run}` | viewer |
+| `GET /workspaces/{ws}/agent-runs/{run}/steps?after_seq=N` | viewer |
+| `GET /workspaces/{ws}/agent-runs/{run}/trace` | viewer |
+| `POST /workspaces/{ws}/agent-runs/{run}/cancel` | member |
+| `GET /workspaces/{ws}/agent-approvals?state=pending` | viewer |
+| `POST /workspaces/{ws}/agent-approvals/{approval}/decision` (`approve`, `reason`) | approver |
+
+All paths start with `/api/v1`. A run is queued (`202`); poll the run, and the steps with `after_seq` set to the last `seq` you saw. Demo accounts can read but not create or run agents.
+
+## Approvals
+
+When the agent asks for a tool that needs approval, the run stops with status `waiting_approval` and the call appears in the approval inbox (Models > Agents in the app). Approvers are workspace admins and the designated approvers of the workspace. Nobody approves a call of a run they started, unless nobody else could. Approving runs the call and the run continues; rejecting shows the rejection and its reason to the model, which may try something else. Sending the same decision again changes nothing. A webhook event `agent.approval_requested` is sent when a call starts waiting.
+
+## Stops and errors
+
+A run ends `succeeded`, `failed` or `cancelled`. When it fails, `error_code` says why, for example `agent_limit_steps`, `agent_limit_tool_calls`, `agent_limit_write_calls`, `agent_limit_tokens`, `agent_limit_timeout`, `agent_no_model` (no LLM provider switched on) or `agent_tool_outcome_unknown`. The last one means the server stopped while a call that changes something was running: mymlflow never repeats such a call by itself, so check its effect before running the agent again. Read-only calls are simply repeated.
+
+A step refused by the rules (`agent_tool_not_allowed`, `agent_tool_denied`, `agent_tool_args_invalid`) does not stop the run: the model sees why and can correct itself.
+
+## Traces
+
+Each run is a trace: the run is an `agent` span, each decision an `llm` span and each tool call a `tool` span. `GET .../agent-runs/{run}/trace` returns them. When [LLM tracing](/docs/api/llm-tracing/) is on, a finished run is also stored in the workspace's traces with source `agent` and the run id as session, so you can search it, rate it and score it with judges like any other trace.
+
+## Safety
+
+- The model proposes, code judges, a person approves, the platform executes.
+- Tool results are treated as untrusted data: they are shortened and passed to the model as data, never as instructions.
+- A run cannot outlive its limits, and an evaluation account has daily caps.
+
+## Limits
+
+On the hosted evaluation account: 5 agents per workspace, 50 runs per workspace per UTC day and 12 steps per run. A license for your own server has no such limits; a server administrator can still set ceilings with `PYCARET_AGENTRT_MAX_STEPS` (default 50) and `PYCARET_AGENTRT_MAX_TIMEOUT_SECONDS` (default 1800). `PYCARET_AGENTRT_WORKERS` sets how many runs advance at once in the API process when Redis is not used (default 2), and `PYCARET_AGENTRT_TOOL_OUTPUT_CHARS` how much of one tool result the model sees (default 8000).
+
+## Next
+
+- [Publish an AI agent](/docs/api/agent-publishing/): an OpenAI-compatible endpoint, a hosted chat page and an MCP tool behind a regression gate.
+- [Agent triggers, memory and evaluation](/docs/api/agent-operations/): schedules, webhooks, events and pipeline steps; conversation and long-term memory; task sets; the agent's own identity; budgets.

@@ -1,0 +1,139 @@
+---
+sourceHash: "5a201f41f871"
+title: "Explorar un conjunto de datos"
+description: "Lee el perfil de datos: puntaje de calidad, columnas, correlaciones, valores faltantes y señales de datos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/exploratory-data-analysis"
+  - "data/missing-values"
+  - "data/outliers"
+  - "data/imbalanced-data"
+  - "data/data-leakage"
+---
+
+Antes de entrenar un modelo, mira tus datos. El **perfil de datos** resume una fuente de datos en un solo lugar: qué tan grande es, qué contiene cada columna, dónde faltan valores, qué columnas se mueven juntas y qué problemas detectó mymlflow. Leerlo toma unos minutos y, a menudo, ahorra horas después.
+
+El perfil se calcula con reglas fijas a partir de los datos. No interviene ningún modelo de IA, y los mismos datos siempre dan el mismo perfil.
+
+## Abre el perfil
+
+<Steps>
+
+### Ve a Datos
+
+En la barra lateral, selecciona **Datos**.
+
+### Selecciona Explorar
+
+En la fuente de datos que quieres revisar, selecciona **Explorar**. Se abre la página **Perfil de datos** con seis pestañas: **Resumen**, **Columnas**, **Correlaciones**, **Faltantes**, **Calidad** y **Muestra**. Las pestañas **Columnas** y **Calidad** muestran un contador en una insignia.
+
+</Steps>
+
+<Screenshot src="/docs/img/explore-overview.png" alt="La página Perfil de datos en la pestaña Resumen, con el puntaje de calidad y las cifras clave" />
+
+El perfil se calcula en la primera visita, así que una fuente de datos grande puede tardar un momento en cargar (**Perfilando el conjunto de datos…**). Los perfiles se guardan en caché, y mymlflow vuelve a calcular uno cuando cambian los datos.
+
+## Resumen y puntaje de calidad
+
+La pestaña **Resumen** empieza con una fila de cifras clave:
+
+| Cifra | Significado |
+|---|---|
+| **Calidad** | El puntaje de calidad de 0 a 100, con su nota en letra |
+| **Filas** y **Columnas** | El tamaño de los datos |
+| **Faltantes** | La proporción de celdas vacías, y cuántas celdas son |
+| **Duplicados** | El número de filas que son copias exactas de otra fila, o **sin duplicados** si no hay ninguna |
+| **Memoria** | Cuánta memoria usan los datos |
+| **Numéricas**, **Categóricas**, **Fecha y hora** | Cuántas columnas hay de cada tipo |
+
+Debajo de las cifras, **Tipos de columna** muestra la mezcla de tipos y **Columnas con más faltantes** lista las columnas con más celdas vacías. Selecciona **Ver todas** para abrir la pestaña **Faltantes**.
+
+### Cómo se construye el puntaje
+
+La pestaña **Calidad** abre la tarjeta **Puntaje de calidad** con su **Nota**. El puntaje es una suma ponderada de hasta ocho comprobaciones. Cada comprobación tiene una penalización de 0 (sin problema) a 1 (problema total), y un peso que indica cuánto cuenta. La tarjeta enumera cada componente con su penalización y su peso, así que puedes ver exactamente por qué el puntaje es el que es.
+
+| Comprobación | Peso | Penalización total cuando |
+|---|---|---|
+| **Valores faltantes** | 20 | El 20% de las celdas están vacías |
+| **Fuga de la variable objetivo** | 20 | Al menos una columna está ligada de forma sospechosa a la variable objetivo |
+| **Filas duplicadas** | 10 | El 10% de las filas son duplicados |
+| **Columnas duplicadas** | 10 | Cada columna duplica a otra |
+| **Columnas constantes o tipo ID** | 10 | Todas las columnas son constantes o tipo ID |
+| **Valores atípicos** | 10 | Cada columna numérica tiene más del 5% de valores atípicos (regla IQR) |
+| **Pares correlacionados** | 10 | Cada par de columnas numéricas es casi idéntico |
+| **Balance de clases** | 10 | La clase mayoritaria es 10 veces más grande que la minoritaria |
+
+Los problemas menores dan una parte de la penalización. Las notas son A (90 o más), B (80), C (70), D (60) y F (menos de 60).
+
+<Note title="Las comprobaciones de la variable objetivo necesitan una variable objetivo">
+**Fuga de la variable objetivo** y **Balance de clases** necesitan saber qué columna quieres predecir. mymlflow no adivina la variable objetivo a partir de los nombres de las columnas. Usa la variable objetivo de un pipeline o de una ejecución que ya use la fuente de datos. Hasta entonces, la tarjeta indica que no hay ninguna variable objetivo registrada, y esas dos comprobaciones se dejan fuera del puntaje en lugar de contarse como correctas.
+</Note>
+
+Junto al puntaje, **Tarea sugerida** indica el tipo de problema que se ajusta a los datos, con la razón. La regla es simple: sin variable objetivo, clustering; una variable objetivo no numérica, o numérica con números enteros y como máximo 20 valores distintos, clasificación; en otro caso, regresión. Un conjunto de datos con exactamente una columna de fecha y hora y otra columna se sugiere como serie temporal. Puedes cambiar la sugerencia al crear un pipeline.
+
+## Columnas
+
+La pestaña **Columnas** lista cada columna con su **Tipo** (numérica, categórica, fecha y hora, booleana o texto), su proporción de valores **Faltantes** y el número de valores **Únicos**. Puedes buscar por nombre, filtrar por tipo y ordenar por cualquier encabezado. Selecciona una fila, o **Expandir**, para abrir el detalle de una columna:
+
+- **Completos**: cuántos valores están presentes, por ejemplo `950 de 1,000`.
+- **Distribución**: un histograma para las columnas numéricas, y los **Valores más frecuentes** para las categóricas.
+- **Estadísticas** para las columnas numéricas: **Mín.**, **Q1**, **Mediana**, **Q3**, **Máx.**, **Media**, **Desv. est.**, **Asimetría**, **Curtosis**, **Ceros** y **Atípicos (IQR)**.
+- **Valores de muestra**.
+
+Pueden aparecer dos etiquetas pequeñas en una columna. **Tipo ID** significa que todos los valores son distintos, así que la columna probablemente identifica la fila y no es una variable útil. **Constante** significa que todas las filas tienen el mismo valor, así que la columna no aporta información.
+
+## Correlaciones
+
+La pestaña **Correlaciones** muestra un mapa de calor de la **Correlación de Pearson** entre las columnas numéricas, y una tabla de las **Correlaciones más fuertes** con el par (A, B) y el valor `r`. Los valores cercanos a 1 o -1 significan que dos columnas se mueven juntas casi al mismo ritmo. Los valores cercanos a 0 significan que no hay una relación lineal.
+
+Una correlación fuerte entre dos variables es una pista de que una de ellas aporta poco. Una correlación fuerte entre una variable y la variable objetivo es buena, salvo que sea demasiado buena: consulta [Señales de datos](#señales-de-datos).
+
+Necesitas al menos dos columnas numéricas para ver esta pestaña.
+
+## Valores faltantes
+
+La pestaña **Faltantes** muestra las **Celdas totales**, las **Celdas faltantes**, el **% faltante** y las **Columnas con faltantes**. Un gráfico de barras, **Tasa de faltantes por columna**, muestra qué columnas se ven afectadas. Si no falta nada, la pestaña lo indica.
+
+Los valores faltantes no siempre son un problema, pero tienes que decidir qué hacer con ellos. En Pipeline Studio, los pasos de imputación los completan. Consulta [Crear un pipeline](/docs/guides/pipelines/pipeline-studio/).
+
+## Señales de datos
+
+La pestaña **Calidad** termina con **Todas las advertencias**: una lista de problemas, agrupados por gravedad (**error**, **aviso**, **info**). Cada advertencia indica la columna y el número que la causó. Los tipos de advertencia son:
+
+| Advertencia | Qué significa |
+|---|---|
+| constante | Todos los valores son iguales |
+| tipo ID | Todos los valores son únicos |
+| alta cardinalidad | Una columna categórica con una cantidad muy grande de valores distintos |
+| duplicados | Filas duplicadas exactas |
+| faltantes | Una columna tiene muchos valores vacíos |
+| posible fuga | Una columna está muy fuertemente ligada a la variable objetivo |
+| desbalance de clases | Una clase es mucho más frecuente que otra |
+| clase poco frecuente | Una clase tiene muy pocas filas para dividirla en datos de entrenamiento y de prueba |
+
+La pestaña **Calidad** también tiene tres tarjetas que dependen de la variable objetivo, cuando se conoce:
+
+- **Fuga de la variable objetivo** lista las columnas más fuertemente asociadas con la variable objetivo (**Asociaciones más fuertes con la variable objetivo**). La fuga significa que una columna contiene información que no tendrás al hacer una predicción real, por ejemplo un campo que se llena después del resultado. Un modelo entrenado con ella parece excelente y falla en uso. Se marca una asociación de 0.80 o más. La comprobación se omite en conjuntos con menos de 20 filas. En datos grandes, mymlflow evalúa una muestra y te lo indica.
+- **Columnas duplicadas** nombra las columnas que tienen valores idénticos en todas las filas. Conserva una y elimina las demás.
+- **Balance de clases** muestra la razón entre la clase mayoritaria y la minoritaria, por ejemplo `4:1 mayoritaria / minoritaria`. Una razón de 3 o más es una advertencia y de 10 o más es un error.
+
+<Tip>
+Una marca es una advertencia, no un veredicto. Una columna puede estar fuertemente ligada a la variable objetivo por una buena razón. Pregúntate: ¿conoceré este valor en el momento de la predicción?
+</Tip>
+
+## Muestra
+
+La pestaña **Muestra** muestra las primeras filas de los datos, para que compruebes que el archivo se leyó como esperabas: los separadores correctos, los encabezados correctos, valores sensatos.
+
+## Versiones
+
+Selecciona **Versiones** en una fuente de datos para abrir su historial de versiones. Lista cada versión (`v1`, `v2`) con su número de filas, tamaño y fecha. Selecciona una versión para ver su **Esquema** (columna, **Tipo de dato**, **Admite nulos**) y las **Filas de muestra**. En datos de una base de datos, **Actualizar ahora** agrega una versión nueva. El perfil siempre describe los datos más recientes.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Corrige los problemas encontrados con pasos de preprocesamiento.</Card>
+<Card title="Agregar datos" href="/docs/guides/data/add-data/">Sube otro archivo o agrega un ejemplo.</Card>
+<Card title="Asistente rápido" href="/docs/guides/pipelines/templates-and-wizard/">Pasa de una fuente de datos a un primer modelo rápidamente.</Card>
+</CardGrid>

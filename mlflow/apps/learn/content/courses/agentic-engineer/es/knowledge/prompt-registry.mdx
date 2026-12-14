@@ -1,0 +1,46 @@
+---
+sourceHash: "105669419b2f"
+title: "Versiona tus prompts y publícalos con un alias"
+description: "Guarda prompts con versiones numeradas, usa variables y ajustes de modelo, mueve un alias como producción para publicar o volver atrás, y mira qué aplicaciones usan cada versión."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/prompts"]
+checkpoint: "Deberías ver un prompt con dos versiones, un alias producción que apunta a una de ellas, la lista de variables de la versión y una carga del prompt por alias que devuelve el texto vigente."
+---
+
+En este paso dejarás de escribir prompts fijos en el código y empezarás a publicarlos como se publica el software. Importa porque cambiar un prompt es cambiar el comportamiento, y necesitas saber qué redacción estaba activa cuando se dio una respuesta.
+
+## La idea
+
+Un prompt tiene un nombre único en el espacio de trabajo y una descripción y etiquetas opcionales. Su contenido vive en **versiones**. Una versión es `text` (una plantilla de texto, para llamadas de completado o un único mensaje de sistema) o `chat` (una lista de mensajes con roles `system`, `user`, `assistant` y `tool`). Marca las partes que cambian en cada llamada con dobles llaves, como `{{ nombre_cliente }}`; el registro lista las variables en orden. Una versión también puede llevar ajustes de modelo que pienses usar con ella, como el endpoint y la temperatura. Las versiones nunca cambian. Tu aplicación pide un **alias**, como `producción`, y mover ese alias publica una redacción nueva; moverlo de vuelta la revierte. El registro también muestra qué aplicaciones, evaluaciones y endpoints usan cada versión.
+
+<Screenshot src="/courses/agentic-engineer/prompt-registry-es.webp" alt="Registro de prompts" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y busca la zona de prompts. Crea un prompt con un nombre y una descripción breve.
+2. Escribe la primera versión. Elige el tipo, usa `{{ variable }}` para las partes que cambian y fija los ajustes de modelo.
+3. Guarda. Cada guardado crea la siguiente versión numerada, y la lista de variables se actualiza sola.
+4. Escribe una segunda versión para probar una redacción nueva. Ejecútala junto a la primera en una evaluación antes de publicarla.
+5. Mueve el alias `producción` a la versión que quieras. Las aplicaciones que cargan el prompt por alias reciben la nueva redacción en su siguiente llamada.
+6. Para volver atrás, mueve el alias al número de versión anterior.
+
+</Steps>
+
+## Errores comunes
+
+- Editar una versión y esperar que cambien las respuestas antiguas. Las versiones son fijas, así que una redacción nueva necesita una versión nueva.
+- Olvidar una variable en la plantilla. La llamada falla o envía las llaves como texto.
+- Publicar sin evaluación. Una redacción que suena bien puede puntuar peor en tu conjunto de pruebas.
+
+## Si vienes de…
+
+- **Gestión de prompts de LangSmith o Langfuse.** Ambos guardan versiones y etiquetas de prompts. La misma idea aplica aquí, con el alias vinculado al uso en aplicaciones, evaluaciones y endpoints.
+- **Git para archivos de prompts.** Git da historial, pero no un puntero de publicación que las aplicaciones lean en ejecución. Un alias sí, sin volver a desplegar.
+- **Cadenas fijas en el código.** Al pasar el texto al registro, un cambio de redacción no necesita un despliegue de código.

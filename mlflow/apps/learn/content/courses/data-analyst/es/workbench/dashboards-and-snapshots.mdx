@@ -1,0 +1,52 @@
+---
+sourceHash: "b32f0ae9c2a0"
+title: "Crea un panel de control con métricas aprobadas y comparte una instantánea"
+description: "Añade paneles de número, tabla y gráfico sobre métricas aprobadas, define filtros para toda la página, guarda versiones y comparte un enlace a una instantánea congelada."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/dashboards"]
+checkpoint: "Deberías ver un panel de control con al menos dos paneles vinculados a métricas aprobadas o preguntas guardadas, un filtro de fechas que los cambia a la vez, una lista de Versiones y un enlace de instantánea activo con su caducidad."
+---
+
+En este paso reunirás en una página los números que tu equipo acordó y compartirás una copia. Importa porque un panel de control solo es fiable cuando todos sus paneles usan la misma definición, y una instantánea permite ver la página sin cuenta.
+
+## La idea
+
+Un **panel de control** es un documento de paneles, que se abre en **Informes** y luego en **Paneles de control**. Un panel muestra un número, una tabla, un gráfico de barras, de líneas o de sectores, o un bloque de texto. Un panel de datos se vincula a una **métrica aprobada** (opcionalmente agrupada por una columna o una parte de la fecha), a una **pregunta guardada** de Pregunta a tus datos o a una consulta SQL guardada. Todo se calcula en el servidor con el mismo motor de solo lectura del resto de la plataforma. La página puede declarar un rango de fechas y hasta cinco filtros de categoría, que se aplican a cada panel que tenga la columna. Cada guardado crea una versión. **Compartir** crea una instantánea congelada y de solo lectura con los filtros que hayas fijado.
+
+<Screenshot src="/courses/data-analyst/dashboards-and-snapshots-es.webp" alt="Panel de métricas gobernadas" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Informes** y luego **Paneles de control**, y crea uno con un nombre.
+2. Añade paneles. En un panel **Número**, elige una métrica aprobada. En un panel de **Barras** o **Líneas**, elige la métrica y la columna o parte de la fecha que la agrupa. En una **Tabla**, elige una pregunta guardada.
+3. Añade un rango de fechas y hasta cinco filtros de categoría. Quien vea la página los fija en la parte superior.
+4. Guarda. Abre **Versiones** para ver el historial; restaurar una versión anterior añade una nueva con ese contenido.
+5. Pulsa **Compartir**, elige la duración (7, 30 o 90 días, o sin caducidad) y crea el enlace. Cópialo enseguida: se muestra una sola vez.
+6. Desactiva el enlace cuando cambie el público. La instantánea nunca se actualiza.
+
+</Steps>
+
+## Errores comunes
+
+- Esperar que un filtro llegue a todos los paneles. Un panel sin esa columna muestra **Filtro no aplicado aquí**.
+- Esperar que una consulta SQL guardada siga los filtros de la página. Conserva sus propios parámetros, y el panel lo indica.
+- Compartir una página con una columna de nombres privados. La instantánea solo tiene títulos, textos y valores calculados, pero los números pueden ser sensibles.
+- Perder un conflicto al guardar. Si un compañero guardó antes, recarga y combina tus cambios en lugar de sobrescribir los suyos.
+
+## Límites
+
+Las cuentas de evaluación pueden tener hasta 10 paneles de control por espacio de trabajo, con hasta 24 paneles y 6 filtros en cada uno.
+
+## Si vienes de…
+
+- **Power BI.** Los paneles y los filtros hacen el papel de visuales y segmentadores. Una instantánea pública se parece más a una página estática que a publicar un informe en vivo.
+- **Tableau.** Un panel de control es un conjunto de hojas en una página. Los filtros se aplican a cada hoja que tenga el campo, igual que aquí.
+- **Metabase.** Las preguntas guardadas y los paneles con filtros son lo más parecido. Aquí cada panel debe apuntar a una métrica aprobada o a una pregunta guardada.
+- **Excel.** Un panel de control sustituye una hoja de tablas dinámicas enlazadas. Los números vienen del servidor, así que son los mismos para todos los que abren la página.

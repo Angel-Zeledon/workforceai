@@ -1,0 +1,51 @@
+---
+sourceHash: "80567a72f64c"
+title: "Agregar pasos de preprocesamiento"
+description: "Agrega, configura, ordena y valida pasos de preprocesamiento como la codificación y el escalado."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation"]
+docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
+checkpoint: "Deberías ver dos o más transformaciones como etiquetas en la tabla de Columnas, enumeradas en Pasos en orden, y Revisar sin ejecutar informa Todo bien con el número de columnas que llegan a los modelos."
+---
+
+En este paso añades pasos de preprocesamiento al pipeline que creaste, columna a columna, y los compruebas con **Revisar sin ejecutar**. Importa porque la calidad de las columnas preparadas suele mover más a un modelo que la elección del algoritmo.
+
+## La idea
+
+Los pasos de preprocesamiento preparan las columnas antes de que un modelo las vea. En la parte **Columnas**, cada fila es una columna y sus etiquetas son las transformaciones elegidas para ella. La mayoría de los algoritmos necesitan números, así que las categorías se codifican; muchos se ven afectados por la escala, así que los números se escalan. Los pasos se ejecutan en orden, del primero al último, y un paso solo puede usar columnas que los anteriores hayan dejado. El pipeline de churn preparado ya tiene **One-hot** para las columnas categóricas y **Estandarizar** para las numéricas, así que puedes comparar tu trabajo con él.
+
+<Screenshot src="/courses/foundations/preprocessing-steps-es.webp" alt="Paso Columnas con transformaciones sugeridas" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el pipeline que creaste. En **Columnas**, busca una columna numérica (usa **Buscar una columna...** o el filtro por tipo) y pulsa **Elegir...** en su fila. La lista se abre en la fila con las transformaciones que encajan con ese tipo, agrupadas con palabras sencillas y con las recomendadas primero.
+2. Para trabajar con varias columnas a la vez, marca sus casillas: una barra dice **Elegir para N columnas**. Las columnas que no se pueden transformar, como la variable objetivo, muestran una nota con el motivo y no tienen casilla.
+3. En **Escalar números**, elige **Estandarizar**. Se aplica al instante y aparece una etiqueta en la fila. Si una operación no encaja con alguna de las columnas, la lista lo dice, por ejemplo **Para 3 de 4 columnas**.
+4. Pulsa la etiqueta. Se abre un panel con la transformación (que puedes cambiar), sus ajustes ("?" explica cada uno) y **Antes y después**, que ejecuta el paso sobre una muestra real de tus datos. Léelo y pulsa **Listo**.
+5. Para una columna de categorías como `department` o `salary`, pulsa **Elegir...** y, en **Convertir categorías en números**, elige **One-hot**. Los valores vacíos están en **Rellenar vacíos**.
+6. Lee **Pasos en orden**. Pulsa un paso para abrirlo con **Guardar paso**, **Cancelar** y **Eliminar paso**; el menú "..." lo mueve antes o después, lo duplica, lo apaga o lo elimina (con **Deshacer**).
+7. Busca **Sugerencia:** en la fila de una columna. Las sugerencias son reglas fijas calculadas a partir del perfil de datos, no un modelo entrenado. Pulsa "?" para leer el motivo y luego **Aplicar**, o usa **Aplicar las N sugerencias** sobre la tabla; **Deshacer** las revierte.
+8. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**. Lee "Todo bien" y el número de columnas que llegan a los modelos, o los pasos que necesitan un arreglo, cada uno con un enlace **Abrir el paso N**. Después selecciona **Guardar versión** en la cabecera de la página.
+
+</Steps>
+
+<Tip>
+**Elegir...** solo ofrece las transformaciones compatibles con el tipo de la columna. Las operaciones que combinan varias columnas, como **Combinar columnas (PCA)**, están en **Entre varias columnas**, con un botón **Usar**.
+</Tip>
+
+## Errores comunes
+
+- Transformar la variable objetivo. La app dice "left es lo que predicen los modelos, así que no se puede transformar."
+- Mover un paso detrás de otro que ya reemplazó la columna. El mensaje es "El paso 2 ya reemplazó income. Mueve este paso antes." Usa **Mover antes**.
+- Un paso con un ajuste vacío o no válido: "Falta un ajuste o no es válido." **Revisar sin ejecutar** lo lista con **Abrir el paso N**.
+- Aplicar un paso numérico a una columna de texto: "No funciona con este tipo de columna".
+
+## Como científico de datos
+
+El orden forma parte del modelo: primero rellena los vacíos y después escala, para que los valores rellenados se escalen con el resto. Las sugerencias son un punto de partida, no un veredicto; lee el motivo y usa **Antes y después** para ver qué cambia de verdad. Cada paso se ajusta solo con filas de entrenamiento, así que puedes añadir pasos sin filtrar información de prueba, que es la razón principal para preparar los datos dentro del pipeline.

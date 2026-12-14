@@ -1,0 +1,73 @@
+# PyCaret Control Plane — TLS terminator, two hosts.
+#
+#   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mymlflow.com)
+#   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mymlflow.com)
+#   {$PYCARET_NOTEBOOK_DOMAIN} → notebooks:8080 in-browser notebooks (e.g. notebooks.mymlflow.com)
+#   {$PYCARET_APP_DOMAIN}   → web:8080   mymlflow Labs, the ML app (e.g. labs.mymlflow.com)
+#   {$PYCARET_PORTAL_DOMAIN} → portal:8080 transition portal (e.g. app.mymlflow.com); every
+#                             path that is not a portal page is redirected (308) to the same
+#                             path and query on {$PYCARET_APP_ORIGIN}, so old /go/*, /login,
+#                             /api/* and /w/* links and API clients keep working
+#
+# docker-compose.prod.yml resolves both before Caddy sees them:
+#   - PYCARET_APP_DOMAIN falls back to the legacy PYCARET_DOMAIN, then
+#     `localhost`, so a single-domain deploy (only PYCARET_DOMAIN set)
+#     serves the app there exactly as before.
+#   - PYCARET_SITE_DOMAIN falls back to `http://site.invalid`: an unroutable,
+#     plain-HTTP-only host, so no certificate is requested and nothing real
+#     is shadowed when you have no landing domain. PYCARET_LEARN_DOMAIN does
+#     the same with `http://learn.invalid`.
+#
+# nginx inside the `web` image already routes /api/, the /api/v1/runs/
+# WebSocket and /healthz to the api service, so Caddy forwards the app host
+# to one upstream and does not duplicate that routing. See nginx.ui.conf.
+#
+# Literal-host example incl. 301 redirects from the old mlflow.es hosts:
+# see Caddyfile.mymlflow.example.
+#
+# A public hostname → Let's Encrypt (ports 80 + 443 reachable, DNS pointing
+# here); `localhost` → Caddy's internal CA, how the stack is verified locally.
+{
+	email {$PYCARET_ACME_EMAIL:admin@example.com}
+}
+
+{$PYCARET_SITE_DOMAIN:http://site.invalid} {
+	encode zstd gzip
+	reverse_proxy site:8080
+}
+
+{$PYCARET_LEARN_DOMAIN:http://learn.invalid} {
+	encode zstd gzip
+	reverse_proxy learn:8080
+}
+
+# Portal: only its own pages are served; anything else is an old Labs link.
+{$PYCARET_PORTAL_DOMAIN:http://portal.invalid} {
+	encode zstd gzip
+	@portal {
+		path / /es /es/ /_next/* /brand/* /es/opengraph-image* /opengraph-image* /favicon.ico /favicon.svg /site.webmanifest /robots.txt /sitemap.xml /healthz /__next* /index.txt /404.html /es/__next* /es/index.txt
+	}
+	handle @portal {
+		reverse_proxy portal:8080
+	}
+	handle {
+		redir https://{$PYCARET_APP_ORIGIN:localhost}{uri} 308
+	}
+}
+
+# JupyterLite notebooks: a different ORIGIN from the app on purpose (a shared
+# notebook is untrusted code and must not share the app's origin or cookies).
+# Security headers (CSP frame-ancestors, ...) come from the container's nginx.
+{$PYCARET_NOTEBOOK_DOMAIN:http://notebooks.invalid} {
+	encode zstd gzip
+	reverse_proxy notebooks:8080
+}
+
+{$PYCARET_APP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Runs stream events over a long-lived WebSocket; don't cut them off.
+	reverse_proxy web:8080 {
+		flush_interval -1
+	}
+}

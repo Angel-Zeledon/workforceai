@@ -1,0 +1,566 @@
+---
+title: "LLM tracing"
+description: "Send traces of your LLM application with any OpenTelemetry exporter, then search them, rate the answers, score them with LLM judges by hand or automatically, mask personal data and turn them into test sets."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+When an LLM application gives a wrong answer, the answer alone rarely tells you why. Was the right document retrieved? Did a tool fail? Which prompt version was live, how many tokens did it take and what did it cost? A trace records every step of one request so you can answer those questions afterwards.
+
+mymlflow receives traces over the standard OpenTelemetry protocol, so you keep the instrumentation you already have and only change where it exports. Traces are part of GenAI ops, together with the [prompt registry](/docs/api/prompts/). The feature is on by default; a server administrator can turn it off with `PYCARET_GENAI_ENABLED=false`. On the hosted evaluation account it is available with every option, with the volume limits listed under [Retention and daily cap](#retention-and-daily-cap).
+
+## Concepts
+
+- A **trace** is one request through your application, from the user's question to the final answer. It has a 32-character hex trace id.
+- A **span** is one step inside the trace: a model call, a search in a vector store, a tool call. Spans have a parent, so a trace forms a tree, and a start and end time, so it also forms a timeline.
+
+Each span has a **kind**:
+
+| Kind | Step |
+| --- | --- |
+| `llm` | a call to a language model |
+| `retrieval` | a search for passages or documents (including re-ranking) |
+| `tool` | a function or tool the model asked for |
+| `chain` | a step that groups other steps, such as a pipeline or a guardrail |
+| `agent` | an agent deciding and acting in several steps |
+| `embedding` | a call that turns text into vectors |
+| `other` | anything mymlflow cannot classify |
+
+For each trace mymlflow keeps a summary: name (from the root span), status (`error` when any span failed), duration, number of spans and errors, tokens, cost, a preview of the input and the output, service, session and user.
+
+## Send traces
+
+### Create a key
+
+Create an [API key](/docs/api/api-keys/) with the `track` scope for the application. A `track` key can only send data, which is the right amount of power for code that runs in production. If the same application also [loads prompts](/docs/api/prompts/#load-a-prompt-at-run-time), give the key `read` as well. A key with default access also works, because `write` includes `track`.
+
+The key's owner must be able to write in the workspace that receives the traces. Demo accounts cannot send traces.
+
+### Point your exporter at mymlflow
+
+Any OpenTelemetry exporter that speaks **OTLP over HTTP** works, with JSON or protobuf bodies, plain or gzip-compressed. OTLP over gRPC is not accepted. With the standard environment variables:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT="https://labs.mymlflow.com/api/v1/tracking/otlp"
+export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"   # or http/json
+export OTEL_EXPORTER_OTLP_HEADERS="X-API-Key=pck_...,X-Workspace-Id=<your workspace id>"
+export OTEL_EXPORTER_OTLP_COMPRESSION="gzip"
+export OTEL_SERVICE_NAME="helpdesk-bot"
+```
+
+The exporter adds `/v1/traces` to the base endpoint, so the full address is `/api/v1/tracking/otlp/v1/traces`. If you set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` instead, give it that full address. On a self-hosted server, replace `https://labs.mymlflow.com` with your server's address.
+
+The key can go in `X-API-Key` or in `Authorization: Bearer pck_...`. Set `OTEL_SERVICE_NAME`: it becomes the trace's service, which you can filter on and which appears in the lineage of the prompts the application uses.
+
+### Which workspace receives the traces
+
+- A key bound to one workspace sends to that workspace. You can leave out `X-Workspace-Id`; if you send it, it must be the same workspace, or the request is refused with `genai_workspace_mismatch`.
+- Any other key must send `X-Workspace-Id`, or the request is refused with `genai_workspace_required`.
+
+### What the receiver answers
+
+A batch that was read answers `200`. When every span was stored the body is empty (`{}` in JSON). When some spans were refused by a limit, the answer is still `200` and reports a **partial success**, the way OTLP defines it:
+
+```json
+{"partialSuccess": {"rejectedSpans": "12", "errorMessage": "daily_trace_cap"}}
+```
+
+`errorMessage` lists the reasons: `daily_trace_cap` (the workspace reached its daily trace limit), `trace_span_cap` (the trace already has the maximum number of spans) or `invalid_id` (a trace or span id was missing, malformed or all zeros). Exporters do not retry a partial success, which is what you want: sending the same spans again would be refused again. A span that was already stored is skipped silently, so an exporter that retries after a network error does not create duplicates.
+
+Spans of one trace may arrive in several batches. The trace is created with its first span and its summary is recomputed after every batch.
+
+### Send a span by hand
+
+To check the connection without any instrumentation, post one span in OTLP JSON:
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "X-Workspace-Id: $WS" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceSpans": [{
+      "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "helpdesk-bot"}}]},
+      "scopeSpans": [{
+        "spans": [{
+          "traceId": "5b8efff798038103d269b633813fc60c",
+          "spanId": "eee19b7ec3c1b174",
+          "name": "answer question",
+          "startTimeUnixNano": "1765267200000000000",
+          "endTimeUnixNano": "1765267201250000000",
+          "status": {"code": 1},
+          "attributes": [
+            {"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}},
+            {"key": "gen_ai.request.model", "value": {"stringValue": "gpt-4o-mini"}},
+            {"key": "gen_ai.usage.input_tokens", "value": {"intValue": "412"}},
+            {"key": "gen_ai.usage.output_tokens", "value": {"intValue": "87"}},
+            {"key": "input.value", "value": {"stringValue": "Where is my order 1042?"}},
+            {"key": "output.value", "value": {"stringValue": "It left the warehouse this morning."}},
+            {"key": "mymlflow.prompt", "value": {"stringValue": "support-reply:production"}},
+            {"key": "session.id", "value": {"stringValue": "chat-7731"}}
+          ]
+        }]
+      }]
+    }]
+  }'
+```
+
+Use a new random `traceId` and `spanId` for each test, and a current time.
+
+## Trace LangGraph, the OpenAI Agents SDK and LlamaIndex
+
+The Python SDK has small handlers for these frameworks. They import nothing from them, so install the framework yourself and hand it the handler; every handler turns the framework's events into spans (with tokens, cost, sessions and prompt links) and sends one trace when the outermost step ends. A failed export never breaks your code.
+
+```python
+from mlflow_es.instrument import LangChainCallback, AgentsTraceProcessor, LlamaIndexCallback
+
+tracer = client.tracer(ws_id, service="support-agent")
+
+# LangGraph or any LangChain runnable
+graph.invoke(state, config={"callbacks": [LangChainCallback(tracer, session="chat-42")]})
+
+# OpenAI Agents SDK
+from agents import add_trace_processor
+add_trace_processor(AgentsTraceProcessor(tracer))
+
+# LlamaIndex
+from llama_index.core.callbacks import CallbackManager
+Settings.callback_manager = CallbackManager([LlamaIndexCallback(tracer)])
+```
+
+Frameworks that already export OpenTelemetry need no handler: `otlp_env(base_url, key)` returns the standard `OTEL_EXPORTER_OTLP_*` variables. The receiver is `/v1/traces` (and `/api/v1/tracking/otlp/v1/traces`); GenAI semantic conventions (`gen_ai.*`), OpenInference, OpenLLMetry and MLflow span attributes are read.
+
+## Attributes mymlflow understands
+
+mymlflow reads the OpenTelemetry GenAI names (`gen_ai.*`), the OpenInference names used by many LLM instrumentations, and a few names of its own (`mymlflow.*`). When a span has several of them, the first one in each row wins.
+
+| What | Attributes read, in order |
+| --- | --- |
+| Kind | `mymlflow.span.kind` (one of the kinds above), `openinference.span.kind`, `gen_ai.operation.name` |
+| Model | `gen_ai.response.model`, `gen_ai.request.model`, `llm.model_name`, `mymlflow.model` |
+| Input tokens | `gen_ai.usage.input_tokens`, `gen_ai.usage.prompt_tokens`, `llm.token_count.prompt`, `mymlflow.tokens_in` |
+| Output tokens | `gen_ai.usage.output_tokens`, `gen_ai.usage.completion_tokens`, `llm.token_count.completion`, `mymlflow.tokens_out` |
+| Input | `mymlflow.input`, `input.value`, `gen_ai.input.messages`, `gen_ai.prompt`, `llm.prompts`, then prompt events (`gen_ai.content.prompt`, `gen_ai.*.message`) |
+| Output | `mymlflow.output`, `output.value`, `gen_ai.output.messages`, `gen_ai.completion`, `llm.output_messages`, then answer events (`gen_ai.content.completion`, `gen_ai.choice`) |
+| Cost in USD | `mymlflow.cost_usd`, `gen_ai.usage.cost`, `llm.cost.total` |
+| Prompt version | `mymlflow.prompt`, or `mymlflow.prompt.name` with `mymlflow.prompt.version` |
+| Session | `session.id`, `mymlflow.session` |
+| User | `user.id`, `enduser.id`, `mymlflow.user` |
+| Tags | `mymlflow.tag.<name>` |
+| Service | the resource attribute `service.name` |
+
+Every other attribute is kept as is and shown with the span, within the limits below. Structured values (lists, objects) are stored as JSON.
+
+### Kind of a span
+
+`openinference.span.kind` maps `LLM` to `llm`, `RETRIEVER` and `RERANKER` to `retrieval`, `TOOL` to `tool`, `CHAIN`, `GUARDRAIL` and `EVALUATOR` to `chain`, `AGENT` to `agent` and `EMBEDDING` to `embedding`. `gen_ai.operation.name` maps `chat`, `text_completion`, `generate_content` and `completion` to `llm`, `embeddings` to `embedding`, `execute_tool` to `tool`, and `invoke_agent` and `create_agent` to `agent`. Without any of these, a span with token counts or `gen_ai.system` is an `llm` span, a span with `db.vector.query.top_k` or `retrieval.documents` is a `retrieval` span, and anything else is `other`. Set `mymlflow.span.kind` when you want to choose yourself.
+
+### Tokens and cost
+
+A trace's tokens and cost are the sum over its `llm` and `embedding` spans (over all spans when it has none of those kinds), so a parent span that repeats its children's totals is not counted twice.
+
+When a span carries a cost attribute, that value is used. Otherwise mymlflow computes the cost from the model name and the token counts, with the price table of [LLM endpoints](/docs/api/llm-endpoints/): the prices your workspace set there first, then the built-in indicative prices. A model without a known price costs 0. Prices are read when the span is stored; changing a price later does not change stored traces.
+
+### Link a span to a prompt version
+
+Set `mymlflow.prompt` to `name@version` (for example `support-reply@4`) or `name:alias` (for example `support-reply:production`). An alias is resolved when the span is stored, so later alias moves do not rewrite old traces. A plain name without a version or alias is not linked. A reference to a prompt or version that does not exist is ignored; the span is still stored.
+
+Linked spans show the prompt and version, you can [filter](#explore-traces) traces by prompt and version, and the prompt's lineage records your service as an app that uses that version. See [Prompt registry](/docs/api/prompts/).
+
+### Sessions, users and tags
+
+- `session.id` groups the traces of one conversation. Filter on it to read a chat from start to end.
+- `user.id` stores a label for the end user. Use an internal id rather than a name or an e-mail address.
+- `mymlflow.tag.<name>` adds a tag to the trace, for example `mymlflow.tag.channel = "whatsapp"`. A trace keeps up to 20 tags.
+
+### What is dropped or cut
+
+- Attributes whose name looks like a credential (it contains `authorization`, `password`, `secret`, `cookie`, `apikey` or `api_key`, also written `api-key` or `api.key`, in any case) are dropped, on spans and on their events.
+- A span's input and output are cut to 16,000 characters each.
+- A span keeps up to 64 other attributes and 8,000 bytes of them, with each text value cut to 2,000 characters, and up to 20 events.
+- A request may hold up to 5 MB (after decompression) and 2,000 spans, and a trace up to 1,000 spans.
+- Each user may send 600 requests per minute.
+
+The operator of a self-hosted server can change these values (see [Limits](#limits)). To replace personal data such as e-mail addresses or card numbers in the stored text, add [masking rules](#masking-rules).
+
+## Traces from mymlflow itself
+
+### AI features
+
+The AI features of mymlflow are traced in the same workspace without any setup, with the source `platform` and the service `mymlflow`. Each call shows its model, tokens, latency and outcome.
+
+- Consultations of the **AI advisor** keep the same prompt and advice that the consultation history already keeps.
+- Features that read your data, such as **Ask your documents**, keep no question, passage or answer text. A trace of **Ask your documents** has a `chain` span with a `retrieval` step (document names, pages and scores) and the model call as children, plus whether an answer was given.
+
+These traces count toward the daily trace limit. A server administrator can turn them off with `PYCARET_GENAI_TRACE_PLATFORM=false`.
+
+### Calls through LLM endpoints
+
+When your application calls an [LLM endpoint](/docs/api/llm-endpoints/) inside a traced request, send the standard W3C `traceparent` header with the call. Most OpenTelemetry HTTP instrumentations add it for you. The gateway then adds an `llm` span (or `embedding` span) to your trace, as a child of the span in the header, with:
+
+- the endpoint name and the model that answered,
+- input and output tokens, the cost of the call and its latency,
+- whether the fallback was used, and the request id.
+
+The gateway span never contains the messages or the answer: your own spans hold those, if you choose to send them. A call without `traceparent`, or with an invalid one, is not traced. When the gateway span arrives before your own spans, the trace shows the source `gateway` until your spans arrive.
+
+## Explore traces
+
+The trace list is newest first and every filter can be combined with the others:
+
+| Parameter | Keeps traces |
+| --- | --- |
+| `q` | whose name, input or output preview, session or user contains the text, or whose trace id is exactly the text |
+| `status` | `ok` or `error` |
+| `source` | `otlp` (sent by your exporter), `platform` (mymlflow's own AI features) or `gateway` |
+| `service` | from this service |
+| `kind` | that contain at least one span of this kind |
+| `prompt_id`, `prompt_version` | that used this prompt, or this version of it |
+| `feedback` | `up` or `down` (at least one thumb of that kind), `any` or `none` (people's feedback), `judged` (has a judge score) |
+| `session` | of this session |
+| `from`, `to` | started in this range; a date alone for `to` includes that whole day (UTC) |
+| `min_ms` | that took at least this many milliseconds |
+
+Use `offset` and `limit` (up to 100, default 50) to page through the results; the answer includes `total`.
+
+Opening a trace returns all its spans ordered by start time. Each span has its `parent_span_id` (to draw the tree), `offset_ms` from the start of the trace and `duration_ms` (to draw the timeline), its kind, status and error message, model, tokens, cost, input, output, attributes, events and linked prompt version. The trace also comes with its feedback.
+
+`GET .../genai/traces-stats?days=7` returns, per UTC day (1 to 90 days), the number of traces and errors, latency p50 and p95, tokens, cost and thumbs.
+
+## Feedback
+
+People who can write in the workspace can rate a trace, or one span of it:
+
+| Field | Meaning |
+| --- | --- |
+| `thumb` | `1` (good) or `-1` (bad). A new thumb from the same person replaces their previous one on that trace |
+| `label` | a short category, up to 60 characters, for example `wrong-order-status` |
+| `comment` | free text, up to 2,000 characters |
+| `expected` | the answer it should have given, up to 20,000 characters. It becomes the expected answer when you build a test set or run a judge |
+| `span_id` | optional: the span the feedback is about |
+
+Give at least one of `thumb`, `label`, `comment` or `expected`.
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/genai/traces/$TRACE_ID/feedback" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"thumb": -1, "label": "outdated-policy", "expected": "Returns are accepted for 30 days, not 14."}'
+```
+
+`$TRACE_ID` is the `id` of the trace in the list, not the hex OpenTelemetry trace id. You can delete your own feedback; workspace admins can delete any feedback or verdict.
+
+## LLM judges on traces
+
+Reading hundreds of traces by hand does not scale. A judge run asks one of your [LLM endpoints](/docs/api/llm-endpoints/) to grade the answer of each selected trace against your rubric, with a score from 0 to 1 and a short reason. It uses the same judge as [LLM evaluation](/docs/api/llm-evaluation/).
+
+- **Selection:** up to 50 traces per run (`trace_ids`). Pick them with the filters, for example the traces with a thumb down from last week.
+- **What the judge sees:** the trace's input and output, and the corrected answer from people's feedback when there is one. Keys, tokens, URL credentials, e-mail addresses and long digit runs are masked first. A trace without an output gets no verdict.
+- **Endpoint and budget:** the calls go through the endpoint you name, so its monthly budget, rate limit and usage records apply. The run also stops at its own `budget_usd` (default 1, at most 20) and keeps the verdicts it already has.
+- **Rubric:** up to 2,000 characters, for example "The answer must quote the current return policy and must not promise refunds". Give the judge a `name` (shown next to each verdict) and, if you want, a `pass_score` (default 0.7).
+- **One run at a time** per workspace, and up to 10 starts per minute per user.
+
+Verdicts are advisory. Each one is stored as feedback with the source `judge`, next to people's feedback, and nothing else changes. The trace's judge score is the average of the latest score of each judge name.
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/judge-jobs" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"trace_ids": ["'"$TRACE_ID"'"], "endpoint": "judge", "name": "policy", "rubric": "The answer must match the current return policy.", "budget_usd": 0.5}'
+```
+
+The run starts as `queued`, then `running`, and ends as `succeeded`, `partial` (some traces got no verdict, or the budget ran out after some verdicts), `failed` or `cancelled`. When it stops early, `error_code` says why, for example `genai_judge_budget_reached` or `llm_budget_exceeded`. Judges need LLM endpoints to be enabled on the server.
+
+## Online evaluation
+
+A judge run scores the traces you pick. Online evaluation scores new traffic on its own: you describe a judge once, as a rule, and mymlflow grades a share of the traces that arrive. A drop in quality then shows up in a chart or an alert, without anyone reading traces.
+
+### Rules
+
+A workspace can have up to 20 rules (3 on an evaluation account). Only workspace admins create, change or delete them, because a rule spends budget and sends trace text to a model. Each rule has:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | unique in the workspace; shown next to each verdict |
+| `kind` | `llm` (default): an LLM endpoint grades each answer; `heuristic`: a rule-based check, see [Rule-based checks](#rule-based-checks). It cannot be changed after the rule is created |
+| `endpoint` | the [LLM endpoint](/docs/api/llm-endpoints/) that judges (`llm` rules) |
+| `rubric` | what a good answer looks like, as for a judge run (`llm` rules) |
+| `sample_rate` | the share of traces to score: more than 0 and at most 1 (default 0.1, one trace in ten) |
+| `pass_score` | the score from which a verdict counts as a pass (default 0.7) |
+| `service`, `source` | optional: only traces of this app, or only traces from this source (`otlp`, `sdk`, `platform` or `gateway`) |
+| `daily_budget_usd` | the most the rule may spend per UTC day (default 1, at most the judge budget maximum, 20 by default); `llm` rules only |
+| `alert_below`, `alert_min_samples` | optional alert, see [Alerts](#alerts) |
+| `enabled` | turn the rule off without deleting it |
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
+```
+
+### Rule-based checks
+
+A rule with `kind` `heuristic` makes no model call and costs nothing. Set `heuristic` to one of these checks, and `heuristic_param` when it needs a value. The verdict is 1 when the check passes and 0 when it does not, with a short reason.
+
+| `heuristic` | Passes when | `heuristic_param` |
+| --- | --- | --- |
+| `answer_present` | the trace has a non-empty answer | none |
+| `no_error` | no step of the trace failed | none |
+| `latency_under_ms` | the trace took at most this long | milliseconds |
+| `cost_under_usd` | the trace cost at most this much | USD |
+| `contains` | the answer contains the text (ignoring case) | text, up to 300 characters |
+| `not_contains` | the answer does not contain the text | text |
+| `matches` | the answer matches the regular expression | expression, same limits as [masking rules](#masking-rules) |
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "fast-enough", "kind": "heuristic", "heuristic": "latency_under_ms", "heuristic_param": "3000", "sample_rate": 1}'
+```
+
+### How traces are scored
+
+- Only traces that arrive after the rule is created are scored; switching a paused rule back on does not score what arrived while it was off.
+- The sampling decision is fixed for each pair of rule and trace, and a rule scores each trace at most once.
+- A trace is scored about one minute after its last span arrived, so spans that come in later batches are part of what the judge reads.
+- A background job runs every 2 minutes and scores at most 20 traces per rule each time.
+- Each verdict is stored as judge feedback on the trace, with the rule's name as the judge name and the rule's id in `online_rule_id`, and it updates the trace's judge score. Like every verdict, it is advisory and changes nothing else.
+
+### Spending
+
+- Every call goes through the LLM endpoint, so its monthly budget, rate limit and usage records apply as well.
+- When the rule has spent its daily budget, scoring pauses until the next UTC day and `last_error` is `genai_online_budget_reached`. Traces that arrive in the meantime are not scored later.
+- An evaluation account also has a daily limit on model-judged verdicts for the whole workspace (200 per UTC day). When it is reached, rules pause with `genai_online_cap_reached` until 00:00 UTC. Rule-based checks do not count.
+- When scoring fails, for example because the endpoint refuses the call, the rule shows the reason in `last_error`.
+
+Like judge runs, online evaluation needs LLM endpoints to be enabled on the server. A server administrator can turn it off with `PYCARET_GENAI_ONLINE_ENABLED=false`.
+
+### Scores over time
+
+`GET /genai/online-rules/{id}/series?days=7&bucket=day` (or `bucket=hour`) returns, for each bucket, the number of verdicts, the mean score and the pass rate. Use it to see whether a new prompt version or a model change moved the quality of live answers.
+
+### Alerts
+
+Give a rule an `alert_below` value between 0 and 1 to be told when quality drops. An alert opens when the mean score of the latest `alert_min_samples` verdicts (default 10) from the last 24 hours is below `alert_below`.
+
+- A rule has at most one open alert at a time.
+- The alert resolves by itself when the mean recovers. A member who can write can also resolve it with `POST /genai/online-alerts/{id}/resolve`.
+- When an alert opens, [webhooks](/docs/api/webhooks/) subscribed to the `genai.alert` event are notified.
+- `GET /workspaces/{id}/genai/online-alerts?status=open` lists the open alerts (`resolved` and `all` also work).
+
+## Export
+
+`GET .../genai/traces-export?format=jsonl` (or `format=csv`) downloads the traces that match the same filters as the list, newest first, up to 5,000 rows. Each row has the trace id, name, start time, status, duration, tokens, cost, service, session, the full input and output, the corrected answer from feedback (`expected`), thumbs, labels, comments and judge score. In CSV, lists are joined with ` | `. Each user may export 20 times per minute.
+
+## Build a test set from traces
+
+Real traffic makes the best test cases. `POST .../genai/traces-to-eval-set` adds selected traces (up to 500) to an [LLM evaluation](/docs/api/llm-evaluation/) test set:
+
+- give `set_id` to append to an existing set, or `name` to create a new one (not both);
+- `expected` chooses the expected answer: `feedback` (the corrected answer people gave, the default), `output` (what the trace answered, useful to catch regressions) or `none`.
+
+Each trace's input becomes a row. Traces without an input, or with an input longer than a test set allows, are skipped and counted in `skipped`. The test set limits of LLM evaluation apply, and LLM evaluation must be enabled on the server.
+
+## Retention and daily cap
+
+| | Hosted evaluation account | Self-hosted default |
+| --- | --- | --- |
+| Days a trace is kept | 14 | 30 (`PYCARET_GENAI_TRACE_RETENTION_DAYS`, 1 to 3650) |
+| New traces per workspace per day | 1,000 | no limit |
+
+Each trace is deleted with its spans and feedback when its retention ends; the expiry date is set when the trace is first stored (`expires_at`). The daily limit counts traces first stored since 00:00 UTC, including traces of mymlflow's own AI features. Past the limit, new traces are refused as a partial success, but spans of a trace that was already accepted still land. `GET .../genai/config` shows the retention, the limit and how many traces the workspace stored today. A workspace admin can keep traces for less time, see [Workspace settings](#workspace-settings).
+
+## Workspace settings
+
+Workspace admins change these settings; every member can read them.
+
+### Retention per workspace
+
+Set how many days this workspace keeps its traces:
+
+```bash
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/settings" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"retention_days": 7}'
+```
+
+Any value from 1 day up to the server limit is accepted; on the hosted evaluation account the limit is 14 days. `null` goes back to the server default. When you lower the retention, traces older than the new value are deleted at the next maintenance run, within 15 minutes.
+
+### Limit an app's traces to a project
+
+By default every member of the workspace sees every trace. When the traces of one app should only reach some people, for example an assistant for the HR team, map the app's service name to a project:
+
+```bash
+curl -s -X PUT "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/app-projects" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"service": "hr-assistant", "project_id": "<project id>"}'
+```
+
+- Traces of a mapped app are visible only to workspace admins and the members of that project (people added to it): in the list, the detail, the export, the statistics, judge runs, test sets built from traces, feedback and the MCP tools.
+- Workspace admins see all traces.
+- The mapping also applies to traces already stored.
+- Apps without a mapping stay visible to all members. Send `"project_id": null` to remove a mapping.
+
+The app is the resource attribute `service.name` of the traces. `GET /workspaces/{id}/genai/services` lists the app names seen in the workspace.
+
+## Masking rules
+
+Masking rules replace personal data with a placeholder before a span is stored, so the original text never reaches the database. A workspace can have up to 50 rules.
+
+### Detectors
+
+| Detector | Finds | Default replacement |
+| --- | --- | --- |
+| `email` | e-mail addresses | `[EMAIL]` |
+| `phone` | phone numbers in international formats, 8 to 15 digits | `[PHONE]` |
+| `card` | payment card numbers of 13 to 19 digits that pass the Luhn check | `[CARD]` |
+| `iban` | IBAN account numbers with a valid checksum | `[IBAN]` |
+| `id_number` | US social security numbers, and Spanish DNI and NIE numbers with a valid check letter | `[ID]` |
+| `ip_address` | IPv4 addresses | `[IP]` |
+| `regex` | your own regular expression, up to 300 characters | `[MASKED]` |
+
+Each rule has a name and a detector, and can set its own replacement text. A rule applies to every app or to one app (`service`), and can be disabled without deleting it.
+
+### What is masked
+
+- Masking runs when spans are stored, for every source: traces your exporter sends, the traces of mymlflow's own AI features and the spans the gateway adds.
+- It covers span inputs and outputs, text attribute values, event attributes and error messages.
+- Traces stored before a rule existed are not changed.
+
+### Test a rule
+
+Try your rules on a sample text before real traffic meets them. The test stores nothing:
+
+```bash
+curl -s -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/genai/masking-rules/test" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Call me on +34 612 345 678 or write to ana@example.com", "service": "helpdesk-bot"}'
+```
+
+The answer has the `masked` text, the `matches` of each rule (`name`, `detector` and `count`) and the `total` number of replacements. Add `rules` to the body to test rules you have not saved yet. Every member can list and test rules; only workspace admins create, change and delete them.
+
+## Privacy
+
+A trace holds what your application puts in it. If you send the user's question, retrieved documents or the model's answer, mymlflow stores them as sent, apart from the dropped credential-like attributes, your masking rules and the length limits above. **Every member of the workspace can read every trace**, viewers included, unless the app is mapped to a project. Before you send traces:
+
+- add [masking rules](#masking-rules) for the personal data that may appear, such as e-mail addresses, phone numbers or card numbers, and leave out at the source what you do not need to debug;
+- use `user.id` with an internal id rather than a name or an e-mail address;
+- map an app to a project when only some members may see its traces (see [Limit an app's traces to a project](#limit-an-apps-traces-to-a-project)), or keep it in a separate workspace.
+
+On the hosted evaluation account traces are stored on our server: use sample or test data. On a licensed self-hosted install they stay on your own servers.
+
+## Limits
+
+| Item | Default | Server setting |
+| --- | --- | --- |
+| Request size, after decompression | 5 MB | `PYCARET_GENAI_MAX_REQUEST_BYTES` |
+| Spans per request | 2,000 | `PYCARET_GENAI_MAX_SPANS_PER_REQUEST` |
+| Spans per trace | 1,000 | `PYCARET_GENAI_MAX_SPANS_PER_TRACE` |
+| Characters kept of a span's input and of its output | 16,000 | `PYCARET_GENAI_MAX_PAYLOAD_CHARS` |
+| Attributes per span | 64 | `PYCARET_GENAI_MAX_ATTRIBUTES` |
+| Bytes of attributes per span | 8,000 | `PYCARET_GENAI_MAX_ATTRIBUTE_BYTES` |
+| Events per span | 20 | `PYCARET_GENAI_MAX_EVENTS` |
+| Requests to the receiver per user per minute | 600 | `PYCARET_GENAI_INGEST_PER_MINUTE` |
+| Traces per judge run | 50 | `PYCARET_GENAI_JUDGE_MAX_TRACES` |
+| Judge budget per run, default and maximum (USD) | 1 and 20 | `PYCARET_GENAI_JUDGE_DEFAULT_BUDGET_USD`, `PYCARET_GENAI_JUDGE_MAX_BUDGET_USD` |
+| Rows per export | 5,000 | `PYCARET_GENAI_EXPORT_MAX_ROWS` |
+| Online evaluation | on | `PYCARET_GENAI_ONLINE_ENABLED` |
+| Online evaluation rules per workspace | 20 (3 on an evaluation account) | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Seconds between online evaluation runs | 120 | `PYCARET_GENAI_ONLINE_INTERVAL_SECONDS` |
+| Model-judged online verdicts per workspace per UTC day | none (200 on an evaluation account) | evaluation limit `max_online_evals_per_day` |
+| Wait after a trace's last span before online scoring (seconds) | 60 | `PYCARET_GENAI_ONLINE_SETTLE_SECONDS` |
+| Traces scored per online rule per run | 20 | `PYCARET_GENAI_ONLINE_MAX_PER_TICK` |
+| Masking rules per workspace | 50 | `PYCARET_GENAI_MAX_MASK_RULES` |
+
+## Who can do what
+
+- Every member of the workspace, viewers included, can list, search, open, export and read the statistics of the traces they may see, read judge runs, online rules, alerts and workspace settings, and list and test masking rules.
+- Members who can write in the workspace send traces, give feedback, start and cancel judge runs, resolve alerts, build test sets and delete traces.
+- Workspace admins also change the retention, map apps to projects, manage masking rules and online rules, and see every trace.
+- Demo accounts can read but cannot change anything.
+
+## API reference
+
+All routes are under `/api/v1`, with the tag `genai` in the OpenAPI document.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /tracking/otlp/v1/traces` | receive OTLP/HTTP traces (JSON or protobuf, gzip); key scope `track` |
+| `GET /workspaces/{id}/genai/config` | retention, daily limit, traces today, size limits, receiver path |
+| `GET /workspaces/{id}/genai/traces` | list and search traces: filters, `offset`, `limit` |
+| `GET /workspaces/{id}/genai/traces-stats` | totals per day: `days` |
+| `GET /workspaces/{id}/genai/traces-export` | download as `format=jsonl` or `csv`, same filters as the list |
+| `POST /workspaces/{id}/genai/traces-to-eval-set` | add traces to a test set: `trace_ids`, `set_id` or `name`, `expected` |
+| `GET /genai/traces/{id}` | one trace with its spans and feedback |
+| `DELETE /genai/traces/{id}` | delete a trace |
+| `POST /genai/traces/{id}/feedback` | give feedback: `thumb`, `label`, `comment`, `expected`, `span_id` |
+| `DELETE /genai/feedback/{id}` | delete feedback (your own, or any as a workspace admin) |
+| `GET/POST /workspaces/{id}/genai/judge-jobs` | list judge runs, start one: `trace_ids`, `endpoint`, `rubric`, `name`, `pass_score`, `budget_usd` |
+| `GET /genai/judge-jobs/{id}` | one judge run with its progress and spend |
+| `POST /genai/judge-jobs/{id}/cancel` | stop a judge run |
+| `GET/POST /workspaces/{id}/genai/online-rules` | list online evaluation rules, create one (POST: admin) |
+| `PATCH/DELETE /genai/online-rules/{id}` | change or delete an online rule (admin) |
+| `GET /genai/online-rules/{id}/series` | scores over time: `days`, `bucket` (`hour` or `day`) |
+| `GET /workspaces/{id}/genai/online-alerts` | alerts: `status` (`open`, `resolved` or `all`) |
+| `POST /genai/online-alerts/{id}/resolve` | resolve an alert (members who can write) |
+| `GET/PUT /workspaces/{id}/genai/settings` | read or change the workspace retention: `retention_days` (PUT: admin) |
+| `GET /workspaces/{id}/genai/services` | app names seen in the workspace |
+| `PUT /workspaces/{id}/genai/app-projects` | map an app to a project: `service`, `project_id` (admin) |
+| `GET/POST /workspaces/{id}/genai/masking-rules` | list masking rules, create one (POST: admin) |
+| `PATCH/DELETE /genai/masking-rules/{id}` | change or delete a masking rule (admin) |
+| `POST /workspaces/{id}/genai/masking-rules/test` | try masking rules on a text: `text`, `service`, `rules`; stores nothing |
+
+## Errors
+
+Errors use the body described in [Errors and rate limits](/docs/api/errors-and-rate-limits/), with a stable `code`.
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| `403` | `genai_admin_required` | only workspace admins change retention, project mapping, masking rules and online rules |
+| `404` | `genai_disabled` | prompts and traces are turned off on this server |
+| `403` | `genai_demo_blocked` | demo accounts cannot send traces or give feedback |
+| `400` | `genai_otlp_invalid` | the body is not a valid OTLP trace export, or uses an encoding other than gzip or deflate; `reason` says why |
+| `413` | `genai_otlp_too_large` | the request is larger than the size limit; send smaller batches |
+| `413` | `genai_otlp_too_many_spans` | the request has more spans than allowed; send smaller batches |
+| `415` | `genai_otlp_unsupported_media` | the content type is not `application/json` or `application/x-protobuf` |
+| `400` | `genai_workspace_required` | send `X-Workspace-Id`, or use a key bound to a workspace |
+| `403` | `genai_workspace_mismatch` | `X-Workspace-Id` is not the workspace of the key |
+| `404` | `genai_trace_not_found` | the trace does not exist, has expired or was deleted |
+| `422` | `genai_filter_invalid` | a filter value is not valid (`field` says which) |
+| `422` | `genai_feedback_invalid` | feedback needs a thumb (`1` or `-1`), a label, a comment or an expected answer |
+| `404` | `genai_span_not_found` | the trace has no span with that id |
+| `404` | `genai_feedback_not_found` | the feedback does not exist |
+| `403` | `genai_feedback_not_yours` | only the author or a workspace admin can delete this feedback |
+| `422` | `genai_eval_set_target` | give either `set_id` or `name` |
+| `409` | `genai_judge_unavailable` | judges need LLM endpoints, which are not enabled on this server |
+| `422` | `genai_judge_too_many_traces` | a judge run scores at most 50 traces |
+| `422` | `genai_judge_budget_invalid` | the budget is above the maximum |
+| `409` | `genai_judge_active` | a judge run is already in progress in this workspace |
+| `404` | `genai_judge_job_not_found` | the judge run does not exist |
+| `422` | `genai_online_rule_invalid` | a field of the online rule is not valid, for example a sample rate outside the allowed range or a budget above the maximum |
+| `409` | `genai_too_many_online_rules` | the workspace already has the maximum number of online rules |
+| `409` | `genai_online_rule_name_taken` | the workspace already has an online rule with that name |
+| `404` | `genai_online_rule_not_found` | the online rule does not exist |
+| `404` | `genai_online_alert_not_found` | the alert does not exist |
+| `422` | `genai_retention_invalid` | the retention is not between 1 day and the server limit |
+| `404` | `genai_project_not_found` | the project does not exist in this workspace |
+| `422` | `genai_mask_rule_invalid` | the masking rule is not valid, for example an unknown detector or a missing, invalid or too long pattern |
+| `409` | `genai_too_many_mask_rules` | the workspace already has the maximum number of masking rules |
+| `404` | `genai_mask_rule_not_found` | the masking rule does not exist |
+| `429` | | too many requests; wait for the `Retry-After` delay |
+
+Conversations in traces can be judged as a whole, tool calls measured and users simulated: see [Agents and conversations](/docs/api/agent-evaluation/). Calls through the gateway can be checked by [guardrails](/docs/api/guardrails/), which flag the trace of a request they caught.
+
+## Related
+
+<CardGrid>
+<Card title="Prompt registry" href="/docs/api/prompts/">Version your prompts and see which version produced each trace.</Card>
+<Card title="LLM endpoints" href="/docs/api/llm-endpoints/">One address for your models, with budgets, fallback and prices used for trace costs.</Card>
+<Card title="Evaluate and monitor LLM endpoints" href="/docs/api/llm-evaluation/">Run the test sets you build from traces.</Card>
+</CardGrid>

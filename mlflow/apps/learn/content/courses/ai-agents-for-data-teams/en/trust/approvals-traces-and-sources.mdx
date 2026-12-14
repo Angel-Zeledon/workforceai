@@ -1,0 +1,65 @@
+---
+title: "Approvals, traces and the source of every figure"
+description: "How risky actions wait for a person, how to read what an agent did step by step, and how to check where a number came from."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should see a pending approval you decided, a conversation history with its steps (agent, tool, approval, cost), a figure you opened back to its file, cell or page, and an audit export with a chain check result."
+---
+
+In this step you will learn how to trust what an agent hands you, and how to prove it later. It matters because a number in a report is only as good as the path that produced it, and an auditor will ask for that path.
+
+## The idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/approvals-traces-and-sources-en.webp" alt="Conversation history with one execution opened: request, assigned agent, model call, tool use and deliverable." />
+
+**Risk classes.** Every tool an agent can use has a class: **Only reads**, **Prepares drafts**, **Changes data** (needs approval) or **Deletes or moves money** (needs approval). In the product these correspond to read, draft, write and destructive. Reading and drafting run without interrupting anyone. Changing something, or anything that leaves the company, waits for a person. The agent's autonomy setting never lowers that rule.
+
+**Approvals.** Pending actions arrive in **Pending**, with **Who** asked, **What** it wants to do, the **Task AI cost** and the **Project**. A person with the right role decides with **Approve** or **Reject**. A decision is held for a few seconds so you can **Undo** it; once it is sent it is final. A high-risk action is never approved by a swipe or a key without an extra confirmation. Some approvals need two different people, and the person who asked cannot approve their own request.
+
+**Traces.** Every conversation is recorded step by step: the request, who it was assigned to, each model call, each tool use, each approval and the deliverable. The history shows the totals (model calls, tool uses, approvals and cost) and hides personal data. For a plain reading, **What it did** turns the steps into sentences such as who read which file and version, which connection it searched and who approved a send.
+
+**Sources.** A figure in an answer can carry a source. The system checks the citation against what the task really read, and says when it does not match: the source was not read, the figure is not on the cited page or cell, or the document is expired. A figure with no verifiable source is listed apart so you check it by hand.
+
+**The audit trail.** Behind all of this is a log in which each entry commits to the previous one, so any change to history is detected. An administrator can verify the chain and export it, and the company can send the same trail, in order, to its own security system.
+
+## Step by step
+
+<Steps>
+
+1. Open **Pending**. Read **Who**, **What**, **Task AI cost** and **Project** on each item. Use **Show details** if you need more, and filter with **I can decide** or **Requested by me**.
+2. Select **Approve** or **Reject**. During the undo window select **Undo** if you changed your mind. If it is a high-risk action, confirm in the dialog **Approve a high-risk action?**.
+3. Use **Don't ask again for this kind of action** only for internal changes that can be undone. Sending, publishing, paying, deleting and running code always ask, whatever you tick.
+4. Open **Conversation history** (the traces page). Choose which conversations to see: **Mine**, **My department's** or **Whole company**, depending on your role. Select one conversation and read its steps: **Request**, **Assigned to**, **Model call**, **Tool use**, **Approval**, **Handoff to another agent** and **Deliverable**, each with the agent, the tool, the time and the cost.
+5. Select **Download as spreadsheet** or **Download in full** to keep the trace, or **See what it did** from a conversation to read it in plain sentences. **Technical detail** shows the tool, the model, the text processed, the cost and the risk.
+6. In an agent's answer, select an underlined figure, or open **Where each figure comes from**. Select **See in the file** to see the passage: the page, the slide, or the sheet and cell. Read **Cited figures without a verifiable source** and check those by hand.
+7. As an administrator or auditor, open the **Administration console**, then **Audit**. Under **Export the audit trail**, filter by **Actor** or **Action**, select **Show entries**, then **Verify chain**. Export as **CSV**, **JSON with verification** or **ZIP (CSV + verification)**. The screen tells you whether the chain is intact or broken at a given entry.
+8. To send the trail to your security team, open **Settings** and select **Audit trail to your SIEM**. Add a destination (OpenTelemetry, secure syslog or a signed webhook) and choose how personal data is handled: **Personal data hidden**, **Essentials only** or **Full detail**. The screen shows **Up to date** or how far behind it is. If the chain was altered, delivery stops until someone reviews it.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account. Do not approve real sends from your company while you practise: use practice data and a test account.
+</Note>
+
+## For your role
+
+- **Data engineers.** You will mostly deal with the audit export and the SIEM destination. Check **Up to date** after any change in the network, and keep the personal-data mode as strict as your policy asks.
+- **Data scientists.** Use traces to see which model call and which tool produced a result, and the cost of each step. Feed the failures you find into your evaluation sets.
+- **Data analysts.** Never paste a figure into a report until you have opened its source. If the screen says the figure is not in the cited place, treat it as unverified, however plausible it looks.
+
+## Common mistakes
+
+- Approving in bulk without reading the **What**. The approver is the control.
+- Assuming a trace shows everything to everyone. Each person sees their own conversations; leaders also see their department; the server decides the rest.
+- Reading a figure with no verifiable source as "wrong". It may be right, but the system could not confirm it, so you must check it by hand.
+- Ticking **Don't ask again** for something that is not an internal, reversible change. It will still ask, and it should.
+- Exporting the audit trail without looking at the chain result. An export with a broken chain needs investigation first.
+
+## If you come from…
+
+- **Data lineage.** Lineage tells you which table fed which. A trace tells you which agent, tool, file version and approval produced an answer, and the source check ties a single figure to a page or a cell.
+- **dbt and warehouse audit logs.** Those record what ran and who ran it. This log also records who approved, and its entries are chained so that rewriting history is detectable.
+- **Copilot and ChatGPT history.** A chat history helps you find a conversation. Here the history is meant as evidence: per step, with cost, and with personal data hidden.
+- **Change approvals in a ticket system.** The idea is the same: a second person decides. The difference is that the request comes from an agent in the middle of its work and is classified by the risk of the tool.

@@ -1,0 +1,138 @@
+---
+title: "Explore a dataset"
+description: "Read the data profile: quality score, columns, correlations, missing values and data signals."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/exploratory-data-analysis"
+  - "data/missing-values"
+  - "data/outliers"
+  - "data/imbalanced-data"
+  - "data/data-leakage"
+---
+
+Before you train a model, look at your data. The **data profile** summarises a data source in one place: how big it is, what each column contains, where values are missing, which columns move together, and which problems mymlflow noticed. Reading it takes a few minutes and often saves hours later.
+
+The profile is computed by fixed rules from the data. No AI model is involved, and the same data always gives the same profile.
+
+## Open the profile
+
+<Steps>
+
+### Go to Data
+
+In the sidebar, select **Data**.
+
+### Select Explore
+
+On the data source you want to inspect, select **Explore**. The **Data profile** page opens with six tabs: **Overview**, **Columns**, **Correlations**, **Missing**, **Quality** and **Sample**. The tabs **Columns** and **Quality** show a count in a badge.
+
+</Steps>
+
+<Screenshot src="/docs/img/explore-overview.png" alt="The Data profile page on the Overview tab, with the quality score and key numbers" />
+
+The profile is calculated on the first visit, so a large data source can take a moment to load (**Profiling dataset...**). Profiles are cached, and mymlflow recalculates one when the data changes.
+
+## Overview and quality score
+
+The **Overview** tab starts with a row of key numbers:
+
+| Number | Meaning |
+|---|---|
+| **Quality** | The quality score from 0 to 100, with its letter grade |
+| **Rows** and **Columns** | The size of the data |
+| **Missing** | The share of empty cells, and how many cells that is |
+| **Duplicates** | The number of rows that are exact copies of another row, or **clean** if there are none |
+| **Memory** | How much memory the data uses |
+| **Numeric**, **Categorical**, **Datetime** | How many columns of each type |
+
+Below the numbers, **Column types** shows the mix of types and **Top columns by missing** lists the columns with the most empty cells. Select **See all** to open the **Missing** tab.
+
+### How the score is built
+
+The **Quality** tab opens the **Quality score** card with its **Grade**. The score is a weighted sum of up to eight checks. Each check has a penalty from 0 (no problem) to 1 (full problem), and a weight that says how much it counts. The card lists every component with its penalty and weight, so you can see exactly why the score is what it is.
+
+| Check | Weight | Full penalty when |
+|---|---|---|
+| **Missing values** | 20 | 20% of the cells are empty |
+| **Target leakage** | 20 | At least one column is suspiciously linked to the target |
+| **Duplicate rows** | 10 | 10% of the rows are duplicates |
+| **Duplicate columns** | 10 | Every column duplicates another one |
+| **Constant / ID-like columns** | 10 | Every column is constant or ID-like |
+| **Outliers** | 10 | Every numeric column has more than 5% outliers (IQR rule) |
+| **Correlated pairs** | 10 | Every pair of numeric columns is nearly identical |
+| **Class balance** | 10 | The majority class is 10 times larger than the minority class |
+
+Smaller problems give a part of the penalty. The grades are A (90 or more), B (80), C (70), D (60) and F (below 60).
+
+<Note title="Target checks need a target">
+**Target leakage** and **Class balance** need to know which column you want to predict. mymlflow does not guess the target from column names. It uses the target of a pipeline or run that already uses the data source. Until then, the card says that no target is recorded, and both checks are left out of the score rather than counted as clean.
+</Note>
+
+Next to the score, **Suggested task** states the kind of problem the data fits, with the reason. The rule is simple: no target means clustering; a non-numeric target, or a numeric target with whole numbers and at most 20 distinct values, means classification; otherwise regression. A dataset with exactly one datetime column and one other column is suggested as a time series. You can override the suggestion when you create a pipeline.
+
+## Columns
+
+The **Columns** tab lists every column with its **Type** (numeric, categorical, datetime, boolean or text), its share of **Missing** values and the number of **Unique** values. You can search by name, filter by type, and sort by any heading. Select a row, or **Expand**, to open the detail of a column:
+
+- **Filled**: how many values are present, for example `950 of 1,000`.
+- **Distribution**: a histogram for numeric columns, and **Top values** for categorical ones.
+- **Statistics** for numeric columns: **Min**, **Q1**, **Median**, **Q3**, **Max**, **Mean**, **Std**, **Skew**, **Kurtosis**, **Zeros** and **Outliers (IQR)**.
+- **Sample values**.
+
+Two small tags can appear on a column. **ID-like** means every value is different, so the column probably identifies the row and is not a useful feature. **Constant** means every row has the same value, so the column carries no information.
+
+## Correlations
+
+The **Correlations** tab shows a heatmap of the **Pearson correlation** between numeric columns, and a table of the **Strongest correlations** with the pair (A, B) and the value `r`. Values near 1 or -1 mean two columns move together almost in lockstep. Values near 0 mean no straight-line link.
+
+A strong correlation between two features is a hint that one of them adds little. A strong correlation between a feature and the target is good, unless it is too good: see [Data signals](#data-signals).
+
+You need at least two numeric columns to see this tab.
+
+## Missing values
+
+The **Missing** tab shows the **Total cells**, the **Missing cells**, the **Missing %** and the **Columns with missing**. A bar chart, **Missing rate by column**, shows which columns are affected. If nothing is missing, the tab says so.
+
+Missing values are not always a problem, but you must decide what to do with them. In Pipeline Studio, the imputation steps fill them in. See [Build a pipeline](/docs/guides/pipelines/pipeline-studio/).
+
+## Data signals
+
+The **Quality** tab ends with **All warnings**: a list of issues, grouped by severity (**error**, **warn**, **info**). Each warning names the column and the number that caused it. The kinds of warning are:
+
+| Warning | What it means |
+|---|---|
+| constant | Every value is the same |
+| ID-like | Every value is unique |
+| high cardinality | A categorical column with a very large number of distinct values |
+| duplicates | Exact duplicate rows |
+| missing | A column has many empty values |
+| possible leakage | A column is very strongly linked to the target |
+| class imbalance | One class is much more frequent than another |
+| rare class | A class has too few rows to be split into training and test data |
+
+The **Quality** tab also holds three target-dependent cards, when a target is known:
+
+- **Target leakage** lists the columns most strongly associated with the target (**Strongest associations with the target**). Leakage means that a column contains information that you will not have when you make a real prediction, for example a field that is filled in after the outcome. A model trained with it looks excellent and fails in use. An association of 0.80 or more is flagged. The check is skipped for datasets with fewer than 20 rows. On large data, mymlflow scores a sample and tells you so.
+- **Duplicate columns** names columns that hold identical values in every row. Keep one and drop the rest.
+- **Class balance** shows the ratio between the majority and the minority class, for example `4:1 majority / minority`. A ratio of 3 or more is a warning and 10 or more is an error.
+
+<Tip>
+A flag is a warning, not a verdict. A column can be strongly linked to the target for a good reason. Ask yourself: will I know this value at the time of the prediction?
+</Tip>
+
+## Sample
+
+The **Sample** tab shows the first rows of the data, so you can check that the file was read as you expected: the right separators, the right headers, sensible values.
+
+## Versions
+
+Select **Versions** on a data source to open its version history. It lists each version (`v1`, `v2`) with its number of rows, size and date. Select a version to see its **Schema** (column, **Dtype**, **Nullable**) and **Sample rows**. For data from a database, **Refresh now** adds a new version. The profile always describes the latest data.
+
+## Next steps
+
+<CardGrid>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Fix the problems you found with preprocessing steps.</Card>
+<Card title="Add data" href="/docs/guides/data/add-data/">Upload another file or add a sample.</Card>
+<Card title="Quick wizard" href="/docs/guides/pipelines/templates-and-wizard/">Go from a data source to a first model quickly.</Card>
+</CardGrid>

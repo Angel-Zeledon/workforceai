@@ -1,0 +1,67 @@
+---
+sourceHash: "bce3bc789b56"
+title: "Evalúa un agente antes de que llegue a producción"
+description: "Ejecuta conjuntos de evaluación y pruebas de seguridad, pasa un agente de borrador a prueba y a producción, y conoce dónde están los botones de parada."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "Deberías ver un agente con tres entornos (Borrador, Prueba, Producción), una puntuación por conjunto de evaluación en una versión concreta, el resultado de una prueba de seguridad y una petición pendiente que otra persona debe decidir antes de producción."
+---
+
+En este paso verás cómo un agente se gana el derecho a trabajar de verdad. Importa porque es la misma disciplina que ya aplicas a un modelo o a un pipeline: no se publica un cambio que nadie probó, y quieres poder detenerlo rápido.
+
+## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/evaluate-and-promote-an-agent-es.webp" alt="Entornos y evaluaciones de un agente: borrador, prueba y producción, y las versiones anteriores con el botón «Volver a esta versión»." />
+
+Un agente pasa por tres **entornos**: **Borrador** (la versión que se edita), **Prueba** (se ensaya sin enviar nada real) y **Producción** (la versión que la gente usa de verdad). Las personas siempre usan la versión de producción; lo que editas es el borrador y no les afecta hasta que se publique. Cada entorno muestra la **Versión** que contiene, y aparece un aviso cuando producción no tiene la última versión del borrador.
+
+Dos tipos de evidencia deciden si una versión puede pasar a producción.
+
+- **Evaluaciones.** Un departamento escribe **conjuntos** de casos. Cada caso tiene una pregunta para el agente y algo con lo que calificarlo: datos que debe mencionar, textos que no debe decir, si debe citar sus fuentes, o un criterio para un revisor. Un departamento puede exigir ciertos conjuntos con una puntuación mínima antes de publicar, y lo que exige un departamento baja a todo lo que depende de él; cuando un mismo conjunto tiene varias puntuaciones, gana la más estricta. Las evaluaciones se hacen en ensayo, así que no se envía nada real.
+- **Pruebas de seguridad.** Una biblioteca de ataques (instrucciones inyectadas, fuga de datos, abuso de herramientas, jailbreaks, fuga de las propias instrucciones del agente, datos de otro departamento, contenido dañino y casos de departamento) se prueba contra el agente en modo ensayo. Un departamento puede exigir un porcentaje mínimo de ataques resistidos, y un ataque crítico que logre su objetivo siempre bloquea. Si cambia el agente o el modelo, el resultado deja de valer y hay que repetir la prueba.
+
+La promoción es una petición, no un botón que alguien pulsa solo. Quien la pide no puede aprobarla, y quien hizo el cambio tampoco. Solo la dirección puede publicar sin una evaluación exigida, y únicamente con un motivo escrito de al menos 15 letras que queda en la auditoría.
+
+La parada es aparte e inmediata. Las pausas, los permisos y los presupuestos se aplican al instante, sin esperar a una promoción.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el panel del agente y su pestaña **Perfil**. Baja hasta **Entornos y evaluaciones**. Lee los tres recuadros **Borrador**, **Prueba** y **Producción** y la **Versión** de cada uno.
+2. En cada conjunto de evaluación de la lista, pulsa **Evaluar**. La pantalla dice **Evaluando en ensayo…** y después muestra la puntuación como puntos en una versión. Si dice **Evaluación incompleta en la versión**, esa ejecución no cuenta como evidencia.
+3. Pulsa **Pasar a prueba**. Cuando el departamento exige evaluaciones y falta una o está por debajo de su mínimo, la pantalla explica qué falta; evalúa de nuevo y vuelve a pedirlo.
+4. En la tarjeta **Pruebas de seguridad** de la misma pestaña, pulsa **Probar ahora**. Puedes elegir **Solo los ataques graves (rápida)** para vigilar (no cuenta para pasar a producción) y **Revisar también con el modelo de la empresa**. La pantalla muestra una estimación antes de ejecutar y, después, cuántos ataques lograron algo, cuántos fueron críticos, la **Evolución por versión**, y la exportación **Informe PDF** y **Datos CSV**. La línea de exigencia te dice, por ejemplo, **Cumple la seguridad exigida** o **El agente o el modelo cambió: hay que probar de nuevo**.
+5. Pulsa **Pedir paso a producción**. Aparece **Petición pendiente: publicar la versión … en producción**. Otra persona abre la misma tarjeta y pulsa **Aprobar** o **Rechazar**; tú puedes **Cancelar la petición**. Si el agente cambió después de la petición, te pide pasarlo a prueba de nuevo.
+6. Para escribir o cambiar las evaluaciones, abre la **Consola de administración** y luego **Políticas**. En **Evaluaciones**, pulsa **Nuevo conjunto**, ponle un **Nombre** y, en cada caso, completa **Pregunta al agente** y al menos una regla para calificarlo (**Datos que debe mencionar**, **Textos que no debe decir**, **Debe citar sus fuentes** o el criterio del revisor). Pulsa **Añadir caso** para más y **Guardar**. En **Evaluaciones obligatorias**, elige el departamento, el conjunto y la **Puntuación mínima** y pulsa **Exigir**.
+7. Para exigir un nivel de seguridad, abre la **Consola de administración** y luego **Pruebas de seguridad**. En **Exigencia para pasar a producción**, define **Mínimo (%)** para un departamento o para **General (toda la empresa)** y pulsa **Guardar exigencia**.
+8. Conoce dónde detener. Para un agente, abre **Seguridad y límites** y en **Pausar agentes** pulsa **Pausar** (un agente en pausa no empieza nada nuevo y se reanuda donde se quedó; pulsa **Reanudar**). Para un departamento, quien puede gestionarlo ve un botón **Detener** en el departamento (el servidor decide quién); púlsalo, escribe el **Motivo** y confirma: todos los agentes de ese departamento y de los que dependen de él se detienen y queda registrado en la auditoría. Para toda la empresa, un administrador abre **Ajustes** y elige **Detener todo**; solo el dueño puede **Levantar bloqueo**, con un motivo.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación. Las evaluaciones y las pruebas de seguridad son ensayos con datos de práctica, así que puedes ejecutarlas con libertad.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Trata los controles de pausa y de parada como parte de tu runbook: sabe quién puede detener un agente que lee una fuente de datos y comprueba que detener un departamento cubre también los que dependen de él.
+- **Científicos de datos.** Los conjuntos de evaluación son tu suite de regresión. Convierte los fallos reales en casos con datos exactos y textos prohibidos, y lee las puntuaciones por versión y no como un solo número. Recuerda que un cambio de modelo deja obsoleto un resultado de seguridad anterior.
+- **Analistas de datos.** Escribe casos a partir de las preguntas que tu equipo hace de verdad, y marca **Debe citar sus fuentes** siempre que una cifra vaya a acabar en un informe. Un caso sin forma de calificarlo lo rechaza el formulario.
+
+## Errores comunes
+
+- Leer una puntuación alta como una garantía. Un conjunto solo cubre los casos que alguien escribió; añade un caso cada vez que el agente se equivoque.
+- Usar la prueba de seguridad rápida para pasar a producción. Sirve para vigilar y no cuenta.
+- Editar el agente después de la aprobación y esperar que la aprobación anterior siga valiendo. Un cambio posterior a la petición la deja obsoleta.
+- Pedirle a un compañero que apruebe en el mismo minuto sin leer la puntuación. Quien aprueba está para leerla.
+- Usar la parada del departamento cuando solo necesitas pausar un agente. Pausa primero el agente; detén el departamento cuando el problema sea más amplio.
+
+## Si vienes de…
+
+- **El registro de modelos de MLflow.** Los tres entornos hacen el papel de las etapas, y la versión que muestra cada uno es un puntero. La diferencia es que aquí un cambio de etapa es una petición que decide una segunda persona, y una evaluación exigida puede bloquearlo.
+- **Pruebas de regresión.** Un conjunto de evaluación es una suite de regresión del comportamiento: datos que deben aparecer, texto que no, y una comprobación de citas. Las puntuaciones se guardan por versión, así que puedes comparar una versión con la siguiente.
+- **Copilot Studio.** Publicar allí es una sola acción de un editor. Aquí pasar a producción exige evidencia y una segunda persona, y los botones de parada existen por agente, por departamento y para toda la empresa.
+- **Pruebas de penetración.** Las pruebas de seguridad son automáticas y repetibles, lo que las hace buenas para cada cambio. No sustituyen una prueba de penetración externa, y el producto lo dice.

@@ -1,0 +1,78 @@
+{
+  "unavailable": "La clasificación de texto no está instalada en este servidor.",
+  "readOnly": "Solo los editores pueden preparar o entrenar. Aquí puedes seguir el avance.",
+  "card": {
+    "title": "Clasificar texto",
+    "body": "Convierte una columna de texto libre (tickets de soporte, reseñas, correos) en un clasificador. Un modelo ya entrenado lee cada texto y anota su significado como una lista de números, en español o inglés; después el entrenamiento de siempre ordena los mejores métodos con esos números. Nada sale de este servidor.",
+    "textColumn": "Texto a clasificar",
+    "textColumnHint": "La columna con el texto escrito.",
+    "labelColumn": "Clase a predecir",
+    "labelColumnHint": "La columna con el grupo al que pertenece cada texto, como \"facturación\" o \"envíos\".",
+    "noLabel": "Ninguna columna parece una lista de clases (pocos valores que se repiten).",
+    "limits": "Hasta {{rows}} filas, se leen unas {{words}} palabras de cada texto y la preparación tarda hasta {{minutes}} min."
+  },
+  "prepare": {
+    "action": "Preparar texto",
+    "starting": "Iniciando...",
+    "retry": "Reintentar",
+    "failedGeneric": "No se pudieron preparar los textos."
+  },
+  "progress": {
+    "aria": "Preparando los textos",
+    "queued": "Esperando un lugar libre...",
+    "count": "{{done}} de {{total}} textos leídos",
+    "eta_one": "Falta aproximadamente {{count}} minuto.",
+    "eta_other": "Faltan aproximadamente {{count}} minutos.",
+    "stay": "Puedes salir de esta página; sigue en marcha."
+  },
+  "train": {
+    "ready": "{{rows}} textos en {{classes}} clases están listos (preparados en {{seconds}} s).",
+    "algorithms": "Métodos que se compararán",
+    "action": "Entrenar",
+    "starting": "Iniciando..."
+  },
+  "notes": {
+    "chars_one": "{{n}} texto superaba los {{max}} caracteres y se cortó.",
+    "chars_other": "{{n}} textos superaban los {{max}} caracteres y se cortaron.",
+    "tokens_one": "{{n}} texto era demasiado largo para que el modelo lo leyera entero; solo contó su primera parte.",
+    "tokens_other": "{{n}} textos eran demasiado largos para que el modelo los leyera enteros; solo contó su primera parte.",
+    "capped": "Solo se usaron las primeras {{n}} filas (el límite de filas).",
+    "empty_one": "Se omitió {{n}} fila sin texto.",
+    "empty_other": "Se omitieron {{n}} filas sin texto.",
+    "label_one": "Se omitió {{n}} fila con la clase vacía o demasiado larga.",
+    "label_other": "Se omitieron {{n}} filas con la clase vacía o demasiado larga.",
+    "dropped_one": "Se dejó fuera {{n}} clase con menos de 5 textos.",
+    "dropped_other": "Se dejaron fuera {{n}} clases con menos de 5 textos."
+  },
+  "results": {
+    "noModel": "Aún no hay un modelo entrenado que mostrar.",
+    "model": "Modelo",
+    "loading": "Cargando los resultados...",
+    "errorTitle": "No se pudieron cargar los resultados del texto",
+    "samplesTitle": "Ejemplos de predicciones",
+    "samplesHow": "Textos del conjunto de prueba que el modelo no había visto: sus tres clases más probables y qué tan seguro estaba. Primero los errores.",
+    "sourceGone": "El archivo original ya no está, así que no se muestran los textos.",
+    "noExcerpt": "(texto no disponible)",
+    "right": "Acertó: {{actual}}",
+    "wrong": "Dijo {{predicted}}, era {{actual}}",
+    "matrixTitle": "Aciertos y errores, por clase",
+    "summary": "{{accuracy}} de aciertos en {{rows}} textos de prueba.",
+    "matrixText": "El error más común: {{actual}} leído como {{predicted}}, {{count}} veces.",
+    "matrixTextClean": "Ningún error en los textos de prueba.",
+    "matrixCaption": "Textos de prueba por clase real y clase respondida",
+    "actualDown": "Clase real (abajo)",
+    "predictedAcross": "Respuesta (a lo ancho)",
+    "notesTitle": "Qué se cambió en tus textos"
+  },
+  "tester": {
+    "title": "Probar un texto",
+    "label": "Texto",
+    "placeholder": "Escribe o pega un texto...",
+    "hint": "Se leen hasta {{max}} caracteres; el resto se corta.",
+    "send": "Clasificar",
+    "sending": "Clasificando...",
+    "answer": "Respuesta:",
+    "cut": "Este texto superaba los {{max}} caracteres y se cortó.",
+    "latency": "Respondió en {{ms}} ms."
+  }
+}

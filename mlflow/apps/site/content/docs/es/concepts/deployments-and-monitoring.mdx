@@ -1,0 +1,83 @@
+---
+sourceHash: "f6ad0f0b164c"
+title: "Despliegues y monitorización"
+description: "Endpoints, modos de acceso, versiones, monitorización, deriva y reentrenamiento en un solo modelo mental."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+  - "mlops/monitoring"
+  - "mlops/drift"
+---
+
+Un modelo entrenado solo sirve cuando otro software puede hacerle preguntas. Un **despliegue** pone un modelo a disposición como **endpoint**, y la **monitorización** te dice si el modelo sigue funcionando una vez en producción. Esta página te da el panorama completo: cómo publicar un modelo, quién puede llamarlo, cómo cambian las versiones y cómo encajan la deriva y el reentrenamiento. Para las pantallas paso a paso, consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+## Despliegues y endpoints
+
+Un **despliegue** es una copia activa y con nombre de una versión de modelo. Tiene un **slug de endpoint**, un nombre corto que forma parte de su dirección:
+
+`POST /api/v1/deployments/<slug>/predict`
+
+Envías filas, una lista de objetos que asocian nombres de columna con valores, y recibes una predicción por fila, con probabilidades por clase cuando el modelo las proporciona. Envías las columnas sin procesar de tus datos. Los pasos de preprocesamiento del pipeline se ejecutan dentro del endpoint, así que no preparas los valores tú mismo, y la columna objetivo no es necesaria.
+
+El slug usa letras minúsculas, dígitos y guiones, de 3 a 64 caracteres, y debe ser único en el servidor. Los despliegues son recursos del espacio de trabajo: aparecen en la página **Despliegues** del espacio de trabajo, con su modo de acceso, número de predicciones, errores, latencia p50 y p95, y última predicción.
+
+Un despliegue siempre está ligado a una versión concreta del modelo, así que nunca cambia por sorpresa: apunta a una versión hasta que la cambies deliberadamente. Un despliegue está **Activo**, **En pausa** o **Archivado**.
+
+Para crear uno, selecciona **Desplegar el mejor modelo** en una ejecución, o **Desplegar** en una versión del registro. Consulta [Modelos y el registro](/docs/concepts/models-and-registry/).
+
+## Modos de acceso
+
+Quién puede llamar a un endpoint lo define su **Modo de autenticación**, que se fija al crearlo:
+
+| Modo | Quién puede llamarlo |
+|---|---|
+| **Miembros del espacio de trabajo** | Miembros con sesión iniciada del espacio de trabajo del despliegue, con un token de sesión o una clave de API. Es el valor predeterminado. |
+| **Clave de API** | Las mismas personas, y cuando la llamada se autentica con una clave de API, esa clave debe pertenecer a este espacio de trabajo o ser una clave personal que no esté ligada a ninguno. |
+| **Público** | Cualquier usuario con sesión iniciada, incluidas personas fuera del espacio de trabajo. Un administrador del espacio de trabajo debe elegirlo a propósito. Las llamadas desde fuera del espacio de trabajo tienen límite de tasa por dirección del cliente y no se registran, así que nadie puede leer tu tráfico ni distorsionar tu referencia de deriva. |
+
+Público no significa anónimo: cada llamante sigue necesitando una cuenta. Una clave con el alcance **predict** basta para llamar a un endpoint y nada más, lo que la convierte en la credencial adecuada para una aplicación. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+<Note>
+En el diálogo **Desplegar** abierto desde el registro, las opciones **Clave de API** y **Público** están etiquetadas como "(V2)". Funcionan, pero la etiqueta todavía no se ha actualizado.
+</Note>
+
+## Versiones y reversión
+
+Cuando registras una nueva versión de un modelo y la despliegas, creas una nueva versión del pipeline del despliegue. La pestaña **Versiones** de un despliegue las lista, indicando cuál está **activa**. Para volver atrás, selecciona **Revertir a vN**: el endpoint cambia a la versión anterior, sin reentrenar. El cambio surte efecto en la siguiente predicción, y la referencia de deriva se reinicia desde ese momento, porque ahora sirve otro modelo.
+
+La reversión es posible entre versiones de un mismo modelo. Si un modelo solo tiene una versión, la pestaña lo indica.
+
+## En mymlflow o en cualquier otro lugar
+
+Tú eliges dónde se ejecuta un modelo. En el diálogo **Desplegar en cualquier lugar** de una ejecución:
+
+- **Desplegar en mymlflow** sirve el modelo desde tu servidor de mymlflow, con el endpoint, el versionado y la monitorización descritos aquí. Si el modelo todavía es solo un candidato, mymlflow primero te pide **Promover y continuar**, lo que lo registra.
+- **Descargar kit** entrega un kit de despliegue listo para usar para Docker, AWS (ECS o SageMaker), Azure Container Apps, Google Cloud Run o Kubernetes. Un servicio del kit no tiene autenticación propia: colócalo detrás de tu puerta de enlace o en una red privada.
+- **Descargar** exporta el modelo como archivo: un pipeline de Python, un pickle, ONNX cuando el modelo lo admite, o un paquete completo con el pipeline, un script, los requisitos, el esquema y un readme.
+
+Los archivos de modelo ejecutan código al cargarse, así que abre solo archivos en los que confíes. Consulta [Despliega en cualquier lugar](/docs/deploy/overview/).
+
+Si un modelo se ejecuta fuera de mymlflow, igualmente puedes vigilarlo. **Registrar despliegue** en la pestaña **Monitorizar** del modelo te entrega una clave de ingesta, y una llamada HTTP simple desde tu código de servicio envía las predicciones de vuelta para que mymlflow muestre su volumen y su deriva. Consulta [Modelos externos](/docs/monitoring/external-models/).
+
+## Monitorización, deriva y reentrenamiento
+
+La página de un despliegue tiene cuatro pestañas: **Resumen**, **Probar**, **Monitorizar** y **Versiones**.
+
+- **Resumen** muestra contadores en vivo: predicciones, errores, latencia p50 y p95 (medida sobre las últimas 100 predicciones) y la hora de la última predicción.
+- **Probar** tiene **Probar una predicción**: edita las **Filas (arreglo JSON)** y selecciona **Enviar solicitud**. La predicción por lotes también está aquí.
+- **Monitorizar** contiene la deriva, las alertas y el reentrenamiento.
+
+**Deriva** significa que los datos que llegan al endpoint ya no se parecen a los datos con los que se construyó el modelo. mymlflow registra las filas que recibe el endpoint y compara las recientes con una referencia. La referencia son las primeras filas después de que el modelo actual entró en producción, o los datos de entrenamiento cuando hay muy pocas. La comparación usa el Índice de Estabilidad Poblacional por cada variable, y de forma predeterminada una variable se marca con 0.2 o más. Se necesitan al menos 500 filas en cada lado antes de puntuar una variable. Las variables con muy pocas filas se informan como datos insuficientes en lugar de adivinarse. Los informes de deriva generan **alertas** que puedes enviar a tus canales; consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+La deriva es una advertencia de que las entradas cambiaron, no una prueba de que las predicciones sean incorrectas. Las lecciones [Monitorización](https://learning.mymlflow.com/mlops/monitoring/) y [Deriva](https://learning.mymlflow.com/mlops/drift/) explican cómo interpretarla.
+
+El **reentrenamiento** cierra el ciclo. Una programación puede volver a ejecutar el pipeline del modelo desplegado sobre la última versión de su conjunto de datos. Entonces mymlflow promueve el modelo nuevo **solo si** supera al que está en producción en la métrica principal por un margen que configuras. Las versiones existentes nunca cambian: una promoción crea una versión nueva y reapunta el despliegue, así que la versión anterior sigue a una reversión de distancia. Cada resultado, incluido un reentrenamiento omitido o fallido, queda registrado con su motivo. Consulta [Reentrenamiento](/docs/monitoring/retraining/).
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Crea un endpoint y envía predicciones.</Card>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Configura controles de deriva y notificaciones.</Card>
+<Card title="Desplegar en cualquier lugar" href="/docs/deploy/overview/">Docker, nube, Kubernetes o un archivo.</Card>
+</CardGrid>

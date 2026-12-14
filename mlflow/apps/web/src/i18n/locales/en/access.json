@@ -1,0 +1,77 @@
+{
+  "button": "Access",
+  "title": "Who has access",
+  "intro": "Choose who can see and change this item. Your workspace role is always the ceiling: sharing never gives someone more than their role allows.",
+  "loading": "Loading access...",
+  "visibility": {
+    "title": "Visibility",
+    "workspace": "Whole workspace",
+    "restricted": "Restricted",
+    "workspaceHint": "Every member of the workspace can open it, and edit it if their role allows.",
+    "restrictedHint": "Only the owner, the people and groups below, and workspace admins can see it. Everyone else gets a not found."
+  },
+  "publicLinks": "{{links}} public link(s) and {{embeds}} embed token(s) are still live. Restricting this item does not revoke them.",
+  "owner": "Owner",
+  "noOwner": "No owner recorded",
+  "myLevel": "Your access: {{level}}",
+  "limited": "You can open this item. Only editors and owners can see who else has access.",
+  "grants": {
+    "title": "People and groups",
+    "none": "No one has been given access by name."
+  },
+  "principal": {
+    "user": "Person",
+    "group": "Group",
+    "idp_group": "Identity-provider group"
+  },
+  "members_one": "{{count}} member",
+  "members_other": "{{count}} members",
+  "remove": "Remove",
+  "makeOwner": "Make owner",
+  "roles": {
+    "viewer": "Viewer",
+    "editor": "Editor",
+    "owner": "Owner"
+  },
+  "add": {
+    "type": "Add",
+    "who": "Who",
+    "choose": "Choose...",
+    "role": "Access",
+    "submit": "Give access"
+  },
+  "people": {
+    "title": "Who has access now",
+    "person": "Person",
+    "level": "Access",
+    "reason": "Because",
+    "actions": "Actions",
+    "truncated": "Only the first members are shown."
+  },
+  "via": {
+    "admin": "workspace admin",
+    "owner": "owner",
+    "workspace": "workspace role",
+    "user": "given by name",
+    "group": "group {{name}}",
+    "idpGroup": "identity-provider group {{name}}"
+  },
+  "groups": {
+    "title": "Access groups",
+    "intro": "Groups of workspace members you can share dashboards, queries, pivots, semantic models, agents, workflows, notebooks and datasets with.",
+    "name": "Group name",
+    "create": "Create group",
+    "none": "No groups yet.",
+    "delete": "Delete",
+    "addMember": "Add a member",
+    "add": "Add",
+    "idpTitle": "Identity-provider groups",
+    "idpHint": "Kept by your identity provider (SCIM). You can share with them but not edit their members here."
+  },
+  "settings": {
+    "defaultVisibility": "New items start as",
+    "workspace": "Visible to the whole workspace",
+    "restricted": "Restricted to their creator",
+    "adminOnly": "Only workspace admins change this."
+  }
+}

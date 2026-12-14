@@ -1,0 +1,284 @@
+---
+title: "Connect a database"
+description: "Connect PostgreSQL, MySQL and other sources, store credentials as secrets and query tables read-only."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Instead of uploading files, you can connect mymlflow to a database and use a table or a query as a data source. The data stays in your database. mymlflow reads it to profile it and to snapshot it when you train.
+
+Two things make this possible:
+
+- A **connection** holds where the database is (host, port, database, user) and a link to a credential.
+- A **secret** holds the password or key, encrypted. The connection refers to it, so the password is never copied into the connection or into a data source.
+
+## Supported sources
+
+| Source | Maturity |
+|---|---|
+| PostgreSQL | Stable |
+| MySQL | Stable |
+| Amazon Redshift | Experimental |
+| SQL Server | Experimental |
+| Oracle | Experimental |
+| Snowflake | Experimental |
+| BigQuery | Experimental |
+| HTTP JSON API | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
+| Klaviyo | Experimental |
+| Holded | Beta |
+| Google Sheets | Experimental ([guide](/docs/guides/data/connect-google-sheets/)) |
+
+**Beta** (Holded) means it follows the vendor's documented API but some answers are still assumed: compare its numbers with your own. **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
+
+An HTTP JSON API connection reads records from a URL (you give the **URL** and a **Records path**, for example `data.items`). It reads tables, not SQL queries.
+
+## Stores and CRM: Shopify, WooCommerce, HubSpot, Klaviyo, Holded
+
+Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key or app**: no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
+
+| Connector | What you can read | The key you paste |
+|---|---|---|
+| Shopify | Orders, order lines, refunds, customers, products | The **client ID and client secret** of an app made in the Shopify **Dev Dashboard**, joined by a colon. See [Shopify: your store or a client's store](#shopify-your-store-or-a-clients-store). Type the shop as `my-store` or `my-store.myshopify.com`. |
+| WooCommerce | Orders, order lines, refunds, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
+| HubSpot | Contacts, companies, deals | A **private app token** with read access to those objects. |
+| Klaviyo | Profiles, orders, email opens and clicks, unsubscribes | A **private API key**. See [Klaviyo and Holded](#klaviyo-and-holded). |
+| Holded | Contacts, orders, order lines, refunds | An **API key** from Holded. Read only. |
+
+- **Start date** (Shopify and WooCommerce, optional): a date like `2026-01-01`, to read less. For orders it means orders placed since that day; for customers and products, changed since that day.
+- Customers and products are flattened: nested details become columns, and lists become a count (for example `addresses_count`). Orders are shaped as sales, see below.
+- The preview shows the first 100 rows. **Refresh** and the scheduled refresh read everything again, so you can retrain every week on new orders.
+- The connectors are **Experimental**: they follow each provider's public documentation and are not yet verified against a live shop.
+
+### Klaviyo and Holded
+
+**Klaviyo** (email marketing). Paste a **private API key** (starts with `pk_`; read access to profiles, events and metrics, and write access to profiles to send scores back). Tables:
+
+- `profiles`: one row per person with `email`, `customer_key`, dates, country, `email_consent` and `email_suppressed` (unsubscribed, bounced, spam), plus `mymlflow_score` and `mymlflow_decision` when they were written before.
+- `orders`: the **Placed Order** events in the same shape as store orders (`order_id`, `created_at`, `customer_key`, `net_sales`, `counts_as_sale`). Klaviyo only keeps the value the shop sent, so `net_sales` is that value (it may include tax or shipping); for exact net sales read the store itself.
+- `email_opens`, `email_clicks`, `unsubscribes`: the **Opened Email**, **Clicked Email** and **Unsubscribed** events, one row each. `events` reads any other metric: put its name in the connection's **Metric to read as events** field (`metric`).
+
+If the account has no such metric (for example no store sends orders to Klaviyo), you get a clear message instead of an empty table. Reads use the account's API quota and wait when Klaviyo answers "too many requests".
+
+**Send scores to Klaviyo.** The deployment's **Send to CRM** tab (or `POST /deployments/{id}/crm-push`) works as for any CRM: opt-out list first, yes/no rule, stable control group, preview and confirmation, background run with a log, and clearing of people who opt out later. For Klaviyo the target is `profiles`, the id is the Klaviyo profile id or, with `id_property: "email"`, the email, and the two fields are saved as profile properties `mymlflow_score` and `mymlflow_decision` (Klaviyo creates them on first write). Clearing removes the properties.
+
+**Unsubscribes.** A person unsubscribed or suppressed in Klaviyo is **not written** and is counted as `suppressed_at_destination` (shown as "Unsubscribed in the destination"). Their Klaviyo unsubscribe is not copied into the workspace opt-out list, because an email unsubscribe is not the same as asking not to be scored; add people to the opt-out list yourself when they ask for it. Reading the `profiles` table gives you the suppressed list if you want to do so.
+
+**Holded** (invoicing and ERP, Spain), read only. Paste the **API key** from Holded (Settings, More, Developers). Tables:
+
+- `contacts`: id, name, email, tax id, type.
+- `orders`: invoices and simplified invoices. `net_sales` is the amount **without VAT**; drafts and cancelled documents have `counts_as_sale = false`; a credit note that points at an invoice is taken off it (`returns`). `customer_key` is the contact's email, else the contact id. If your cancelled invoices are not recognised, list the Holded status numbers in the connection's **Cancelled status values** field (`cancelled_status`, comma separated).
+- `order_lines`: one row per product line with units, unit price, discount, VAT rate and net amount.
+- `refunds`: credit notes (positive amount, without VAT).
+
+**Klaviyo** is **Experimental**. **Holded** is **Beta**: tested against Holded's documented API; tell us if numbers don't match your invoices. Neither has been tried against a live account yet.
+
+### Orders as sales
+
+The order tables are built to match the sales report of your shop, not the raw API answer:
+
+| Table | One row per | Main columns |
+|---|---|---|
+| `orders` | Order | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Product line | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (Shopify also `refunded_quantity` and `returns`) |
+| `refunds` | Refund | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Net sales** = gross sales (price x quantity, without tax) minus discounts minus returns. Taxes and shipping are separate columns, so a lifetime value is not inflated by VAT or delivery.
+- **Test orders** (Shopify) are left out. **Cancelled orders** stay as rows with `cancelled = true` and `counts_as_sale = false`; unpaid, failed and draft WooCommerce orders also have `counts_as_sale = false`. To add up sales, keep the rows where `counts_as_sale` is true.
+- **Who bought**: group by `customer_key`, the e-mail in lower case, or the customer id when there is no e-mail. Guest checkouts keep their own e-mail; they are never merged into one customer (WooCommerce gives every guest the id `0`, which is dropped). Because the e-mail comes first, a buyer's guest orders and account orders with the same e-mail count as one customer, as Shopify does.
+- Amounts are in the shop currency (`currency`). Shopify counts a return on the day of the refund; here `returns` sits on the order's row and each refund keeps its own date in `refunds`.
+- WooCommerce only reports refunds as totals: its `returns` is the refunded money, tax and shipping included.
+
+### Shopify: your store or a client's store
+
+Since 1 January 2026 apps can no longer be created inside the Shopify admin; they are made in the **Dev Dashboard**. In the connection, **Whose store** chooses how mymlflow signs in:
+
+- **My own store**: in the Dev Dashboard of the store's organisation create an app, give it the read permissions `read_orders`, `read_all_orders`, `read_customers` and `read_products`, release it and install it on the store. Paste `client ID:client secret`. mymlflow asks Shopify for a key that lasts 24 hours and asks again before it runs out, so scheduled refreshes keep working. This only works when the app and the store belong to the same organisation.
+- **A client's store** (agencies): use your agency's app with **custom distribution**, add this install's redirect URL to the app: `<public address>/api/v1/connectors/shopify/callback`, which is `https://labs.mymlflow.com/api/v1/connectors/shopify/callback` on the hosted service and uses your own host on a self-hosted install (the connection form and the connection show the exact URL to copy), paste its `client ID:client secret`, save, and press **Authorize in Shopify**. The store owner approves the app once; mymlflow keeps a key that lasts 1 hour and renews it with a refresh key (90 days, renewed on every use), so nobody has to sign in again while the connection is used.
+- **An existing token**: an Admin API access token (`shpat_...`) of an app created in the admin before 2026 still works; paste it as it is.
+
+**Only 60 days of orders?** Without the **Read all orders** permission (`read_all_orders`) Shopify returns only the orders of the last 60 days, without any error. **Test** and every refresh, scheduled ones too, check the permissions; the connection and each data source read through it warn: *Connected, but you will only see orders from the last 60 days*. Add the permission to the app (an app of your own organisation does not need Shopify's approval; a partner app requests it under **Settings, Access requests**), install the new version and test again.
+
+### Limits and safety
+
+- Reading respects each provider's request limits: mlflow spaces its calls and waits when the service asks it to. If the service keeps refusing, you get a clear message and nothing is saved.
+- A read stops with an error, never a silent cut, when it is larger than the server allows (rows, pages or time). Narrow it with a start date.
+- Keys are saved encrypted as secrets. Only public addresses are used, and a redirect is never followed, so a key cannot be sent to another address.
+- Only editors and above can test, preview or refresh these connections, because they read customer data and use your provider quota.
+
+### Write a model's list back (score, yes/no, control group)
+
+To write what a model says about each person, use the deployment, not the raw pairs below. In the app, open the deployment and use the **Send to CRM** tab: pick the destination, the people to score and the id column, set a control group if you want one (retention models suggest 10%), look at the counts and the first rows, confirm, and follow the push in the history. The same thing through the API: `POST /api/v1/deployments/{deployment}/crm-push` scores a data source and writes two fields per person, under the same rules as [batch files and scheduled lists](/docs/guides/deployments/scheduled-predictions/):
+
+1. **Opt-out list first.** People on the workspace opt-out list are never written and are counted as `opted_out`. For HubSpot with `id_property: "email"` the id column is checked as an email.
+2. **The saved decision rule.** `mymlflow_decision` gets `yes` or `no` at the cut-off, and `mymlflow_score` the score. With no rule turned on, only the score is written (and the response warns you).
+3. **The control group.** With `control_pct` (0 to 50) the same stable group as in your lists is held out. Those people are written with `mymlflow_decision = control` and no score, so nobody works them by mistake. HubSpot, Shopify (tag `mymlflow_decision:control`) and WooCommerce can all hold the marker. The group is not applied on its own: pick it, and the response suggests one for retention models.
+4. **A logged run.** Each real push is saved with counts (`written`, `skipped`, `opted_out`, `control`, `failed`) and goes into the monitoring, so [real results by id](/docs/monitoring/real-results/) cover it. People whose write failed are not counted as acted on.
+
+It is a preview first: `dry_run` is on by default and returns the counts and ten sample rows without writing anything. To write, send `dry_run: false` and `confirm_write` with the preview's `to_write` number. If the list changed in between, you get the new numbers and confirm again. Field names must start with `mymlflow_` and the properties must exist in HubSpot.
+
+A real push answers at once and runs as a background job, in batches of 100 people with the service's own limits: it waits when the service says so and retries a batch after a rate limit or a server error. Progress is saved after each batch. You can cancel a waiting or running push with **Cancel push** in the history (or `POST /api/v1/deployments/{deployment}/crm-pushes/{run}/cancel`): it stops after the current batch, and what was already written stays. A push that shows no progress for 30 minutes (for example because the server restarted) is marked as failed by the clean-up that runs every few minutes. A rejected key stops it; the history shows what was written and how many people in the interrupted batch are unsure. The safety maximum is 50,000 people per push (the server setting `PYCARET_CRM_PUSH_MAX_PEOPLE`) and evaluation accounts are also held to their prediction-rows limit.
+
+```json
+{
+  "connection_id": "…",
+  "data_source_id": "…",
+  "target": "contacts",
+  "id_column": "email",
+  "id_property": "email",
+  "control_pct": 10,
+  "dry_run": true
+}
+```
+
+`GET /api/v1/deployments/{deployment}/crm-pushes` lists the runs.
+
+**People who opt out after being written.** On every push, anyone on the opt-out list who this workspace wrote before gets `mymlflow_score` and `mymlflow_decision` emptied at the destination (HubSpot: property cleared; Shopify: the tags removed; WooCommerce: the meta emptied). They are counted as `cleared` in the run. It checks the people in the list you are sending now and the ids of earlier pushes, up to 5,000 per push, and repeats on every push, so it is safe to run again. It only empties the two fields it wrote under the names you used; anything else in your CRM is left alone. Google Sheets and Excel pull predictions with formulas, so the server writes nothing there.
+
+### Write single values back (advanced)
+
+You can write one value per customer back, for example a churn score. These raw writes only drop people on the opt-out list (`opted_out` in the answer); they know nothing of the model. With the API, send `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "mymlflow_churn_score",
+  "records": [{ "id": "jane@example.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` is `contacts` for HubSpot (sets that property, which you create in HubSpot first; `id_property: "email"` lets `id` be an email) and `customers` for Shopify (adds the tag `field:value`, replacing an older tag with the same `field:`) and WooCommerce (sets a customer meta field).
+- `dry_run` is on by default: it checks the values and counts what would be sent. Set it to `false` to write. The key needs write access.
+- At most 200 records per call and 10 real runs per person per hour. Single failures are listed in `errors`.
+
+## Create a connection
+
+You can create a connection in two places: from the **Add data** dialog while you add data, or in the workspace settings.
+
+### From the Add data dialog
+
+<Steps>
+
+### Open the database tab
+
+On the **Data** page, select **Add data** and choose the **Connect a database** tab.
+
+### Choose a connector
+
+Under **Connector**, pick the source type. If the workspace already has connections of that type, pick one under **Connection**, or choose **Create a new connection**.
+
+### Fill in the connection details
+
+Give the connection a **Connection name**, for example `prod-warehouse`. Then fill in the fields for the connector. For PostgreSQL and MySQL these are **Host**, **Port**, **Database** and **User** (PostgreSQL also has **Schema (default: public)**), plus the **Password**. For BigQuery you give the **Project ID**, the **Dataset** and a **Service-account key (JSON)**. Leave the key empty to use the server's own Google credentials.
+
+The password is saved as an encrypted workspace secret and is never shown again.
+
+### Test the connection
+
+Select **Test connection**. You see **Connection works** or **Connection failed** with a reason. See [Test results](#test-results).
+
+</Steps>
+
+### From the workspace settings
+
+In the sidebar select **Settings**, then open the **Connections & secrets** section. The list shows each connection with its status (`ok` or `error`) and the time of the last test. Select **New connection**, enter a **Name** and a **Kind**, and fill in the details. Use **Test** to check a connection and **Delete** to remove it.
+
+If you delete a connection, the data sources that use it stay in the list, but they cannot read data until you create a new connection for them.
+
+## Secrets
+
+Secrets are credentials that connections and other features use: database passwords, API keys, service-account keys. They live in the same **Connections & secrets** section of the workspace settings, under **Secrets**.
+
+- Select **New secret**. Enter a **Name**, choose the **Kind** (**Opaque (generic)**, **Database password**, **API key**, **Git PAT** or **S3 secret key**) and enter the **Value**.
+- mymlflow stores the value encrypted. After you save it, the value is never shown again; the list shows only the last four characters.
+- A secret can be used only inside its own workspace. Only a workspace admin or the person who created the secret can attach it to a connection.
+- In a connection form, **Use a saved secret** lets you pick an existing secret instead of typing a password.
+
+<Warning title="Deleting a secret cannot be undone">
+Connections that use a deleted secret stop working. Create a new secret and attach it to the connection.
+</Warning>
+
+## Query a table
+
+After a connection passes its test, use it to create a data source.
+
+<Steps>
+
+### Choose what to import
+
+In the **Add data** dialog, under the connection, choose the import mode: **Table** or **SQL query**. For **Table**, mymlflow lists the tables of the database (**Listing tables...**) and you pick one under **Pick a table**. If the list is empty you see **No tables found**.
+
+You can also select **Browse tables** on a connection in the settings and then **Register as DataSource**.
+
+### Or write a query
+
+Choose **SQL query** and write a single `SELECT` statement, for example `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Use a query to filter rows, join tables or choose columns before the data reaches mymlflow.
+
+### Preview
+
+Select **Preview rows** to see the first rows. The preview shows how many rows were returned and how many are shown.
+
+### Name and add
+
+Enter a **Data source name** and select **Add data source**. The new data source appears on the **Data** page like any other.
+
+</Steps>
+
+To get newer data later, open **Versions** on the data source and select **Refresh now**. This runs the table read or the query again and saves a new version, so runs keep a record of exactly which data they used.
+
+## Keep data fresh
+
+A data source that comes from a link or a connection can be refreshed on a schedule: open it and use **Keep this data up to date** to pick every hour, day or week. Two things tell you when it stops being current:
+
+- **Freshness limit (hours, optional).** The longest a copy may go without a good refresh, from 1 to 8760 hours. Leave it empty for no limit. The card shows *Last refreshed ..., N h ago, limit M h* and an amber **Stale** badge once the copy is older than the limit. Dashboards that read the source show the same badge on their panels.
+- **A failed refresh.** The card shows *Last refresh failed* with the error code, and the previous copy stays in use.
+
+The owner is told once per problem, in the inbox and by e-mail, and a webhook event fires if you have one set up: `data_source.stale` when the limit is passed and `data_source.refresh_failed` when a scheduled refresh fails. It starts again only after the next good refresh. Only workspace administrators can change the limit.
+
+## Limits
+
+- **Read-only queries only.** A query must be one `SELECT` statement. mymlflow rejects statements that change data or the database (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` and similar), more than one statement, SQL comments, and a few other constructs. The query runs inside a read-only, time-limited transaction that is always rolled back. Queries are limited to 20,000 characters.
+- **Row limit.** A query-based data source can return up to 1,000,000 rows when it is snapshotted by default. A larger result fails with a message that names the limit. The operator of a self-hosted server can change it.
+- **Time limit.** A query is stopped after 120 seconds by default.
+- **Output columns.** Give every output column a unique name. For example, when you join two tables that both have an `id` column, rename one with `AS`.
+- **Roles.** To test a connection, list tables, preview or run a query, you need a workspace role that can write. Viewers and service accounts are read-only and cannot.
+
+<Tip title="Use a read-only login">
+For SQL Server, Snowflake, BigQuery and Oracle, the database cannot be forced into a read-only session. Create a database user or role that can only read, and use its credentials. The connection form reminds you of this. It is good practice for every database.
+</Tip>
+
+## Network access
+
+mymlflow connects to your database from the server, not from your browser. The server must be able to reach the host and port.
+
+- **Public hosts** are allowed.
+- **Private addresses** (a database on the same machine or on an internal network) are blocked by default. On a self-hosted installation, an administrator can allow them. See [Configuration](/docs/self-hosting/configuration/).
+- **Link-local and cloud metadata addresses** are always blocked.
+
+The host name is checked every time mymlflow connects, to protect your network from being reached through a data source.
+
+### Test results
+
+If a test fails, the message points to the cause:
+
+| Message | What to check |
+|---|---|
+| Authentication failed | The user name, and the password or key |
+| Could not reach the database server | The host and port, and that mymlflow is allowed to connect to that address |
+| The connection timed out | The host, the port, and any firewall between mymlflow and the database |
+| The database was not found | The database name |
+| Signed in, but this user is not allowed to use the database | The user's permissions |
+
+## Next steps
+
+<CardGrid>
+<Card title="Explore a dataset" href="/docs/guides/data/explore/">Profile the new data source before you train.</Card>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Use the data to train a model.</Card>
+<Card title="Workspace settings" href="/docs/guides/settings/workspace-settings/">Members, plan and connections in one place.</Card>
+</CardGrid>

@@ -1,0 +1,38 @@
+mymlflow {{ .Chart.AppVersion }} (chart {{ .Chart.Version }}) was installed as release "{{ .Release.Name }}".
+
+App URL: {{ include "pycaret.appUrl" . }}
+
+{{- if .Values.migrations.enabled }}
+
+Database migrations run as the Job "{{ include "pycaret.migrate.name" . }}" ({{ .Values.migrations.hooks }}).
+{{- if and .Values.postgres.enabled (contains "pre-install" .Values.migrations.hooks) }}
+WARNING: the in-cluster PostgreSQL does not exist before the first install, so a
+pre-install migration cannot reach it. Set migrations.hooks to
+"post-install,pre-upgrade" (see values-dev.yaml) and install without --wait.
+{{- end }}
+{{- else }}
+
+Migrations are disabled (migrations.enabled=false). Run `pycaret-server migrate`
+yourself before the API starts.
+{{- end }}
+
+Check the pods:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "pycaret.api.name" . }} -- pycaret-server doctor
+
+The first visit shows the "create the first administrator" screen.
+{{- if not .Values.scheduler.enabled }}
+
+Note: scheduler.enabled=false. The scheduler then runs inside the API process;
+keep a single API replica.
+{{- end }}
+{{- if and (not .Values.postgres.enabled) (not .Values.externalPostgres.url) (not .Values.externalPostgres.existingSecret) }}
+
+WARNING: postgres.enabled=false but neither externalPostgres.url nor
+externalPostgres.existingSecret is set.
+{{- end }}
+{{- if and (not .Values.minio.enabled) (not .Values.externalS3.bucket) }}
+
+WARNING: no object storage configured. Set externalS3.bucket (and credentials
+or a ServiceAccount with a cloud role), or enable minio.
+{{- end }}

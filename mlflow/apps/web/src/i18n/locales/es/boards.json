@@ -1,0 +1,163 @@
+{
+  "states": {
+    "loading": "Cargando..."
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "apply": "Aplicar"
+  },
+  "tabs": {
+    "dashboards": "Gráficas de ejecuciones",
+    "alerts": "Alertas",
+    "aria": "Gráficas de ejecuciones y alertas"
+  },
+  "list": {
+    "title": "Gráficas de ejecuciones",
+    "subtitle": "Tableros de gráficos sobre las ejecuciones y métricas de un proyecto. Cada panel lee datos en vivo.",
+    "new": "Nueva gráfica de ejecuciones",
+    "newTitle": "Nueva gráfica de ejecuciones",
+    "nameField": "Nombre",
+    "projectField": "Proyecto",
+    "pickProject": "Elige un proyecto",
+    "create": "Crear",
+    "emptyTitle": "Aún no hay paneles",
+    "emptyBody": "Un panel guarda los gráficos que más miras: curvas de pérdida, un diagrama de dos parámetros, las mejores ejecuciones por una métrica.",
+    "name": "Nombre",
+    "project": "Proyecto",
+    "panels": "Paneles",
+    "updated": "Actualizado",
+    "delete": "Eliminar",
+    "deleteNamed": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar este panel?",
+    "deleteBody": "Se quitan {{name}} y sus paneles. Las ejecuciones y métricas no se tocan."
+  },
+  "view": {
+    "all": "Todos los paneles",
+    "panelType": "Tipo de panel",
+    "addPanel": "Añadir panel",
+    "save": "Guardar diseño",
+    "saving": "Guardando...",
+    "empty": "Este tablero no tiene paneles.",
+    "emptyEdit": "Aún no hay paneles. Elige un tipo y pulsa Añadir panel.",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "edit": "Editar panel",
+    "remove": "Quitar panel",
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "body": "Tus cambios en los paneles de este tablero aún no se guardaron. Si sales ahora, se pierden.",
+      "confirm": "Salir sin guardar"
+    }
+  },
+  "panelType": {
+    "line": "Líneas de métricas",
+    "scatter": "Dispersión",
+    "bar": "Barras de una métrica",
+    "table": "Tabla de ejecuciones",
+    "parallel": "Coordenadas paralelas",
+    "media": "Archivos de ejecuciones",
+    "markdown": "Texto"
+  },
+  "panel": {
+    "loading": "Cargando...",
+    "unavailable": "Este panel no pudo leer sus ejecuciones.",
+    "empty": "No hay nada que mostrar para estas ejecuciones.",
+    "hidden": "{{count}} ejecución(es) ocultas: no tienes permiso para leerlas.",
+    "run": "Ejecución",
+    "noFile": "La ejecución no tiene el archivo {{path}}.",
+    "title": "Título",
+    "width": "Ancho (columnas)",
+    "runs": "Ejecuciones",
+    "fixedRuns": "Ids de ejecución",
+    "fixedRunsHint": "Déjalo vacío para elegir las ejecuciones por experimento y filtro.",
+    "experiment": "Experimento",
+    "pickExperiment": "Elige un experimento",
+    "filter": "Filtro",
+    "orderBy": "Ordenar por",
+    "limit": "Número de ejecuciones (hasta 20)",
+    "metrics": "Métricas (hasta 6, separadas por comas)",
+    "xAxis": "Eje X",
+    "xStep": "Paso",
+    "xTime": "Tiempo",
+    "smoothing": "Suavizado",
+    "logY": "Escala logarítmica (y)",
+    "xColumn": "Columna X",
+    "yColumn": "Columna Y",
+    "metric": "Métrica",
+    "columns": "Columnas",
+    "columnHint": "Usa params.NOMBRE, metrics.NOMBRE o tags.NOMBRE (la clave después del punto).",
+    "filePath": "Ruta del archivo en la ejecución",
+    "filePathHint": "Una imagen, audio, página HTML o tabla registrada que cada ejecución guardó en esta ruta.",
+    "text": "Texto",
+    "skipped": "{{count}} punto(s) NaN o infinitos no se dibujan."
+  },
+  "table": {
+    "search": "Buscar",
+    "filterColumn": "Columna del filtro",
+    "noFilter": "Sin filtro",
+    "operator": "Operador",
+    "value": "Valor",
+    "loading": "Cargando tabla...",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "count": "{{matched}} de {{total}} filas",
+    "ops": {
+      "contains": "contiene",
+      "eq": "es igual a",
+      "ne": "es distinto de",
+      "gt": "mayor que",
+      "ge": "al menos",
+      "lt": "menor que",
+      "le": "como máximo"
+    }
+  },
+  "serve": {
+    "title": "Servir este modelo",
+    "body": "Esta carpeta contiene un modelo en el formato abierto de MLflow. Empaquétalo para registrarlo y servirlo en uno de tus agentes de cómputo.",
+    "name": "Nombre del modelo",
+    "action": "Empaquetar para servir",
+    "working": "Empaquetando...",
+    "done": "{{name}} está listo como paquete {{flavor}}.",
+    "open": "Abrirlo"
+  },
+  "alerts": {
+    "intro": "Una alerta vigila una métrica de tus ejecuciones y te avisa cuando cruza un umbral mientras la ejecución registra.",
+    "new": "Nueva alerta",
+    "newTitle": "Nueva alerta",
+    "emptyTitle": "Aún no hay alertas",
+    "emptyBody": "Por ejemplo: avísame cuando val_loss se quede por encima de 2 durante 5 puntos seguidos.",
+    "name": "Nombre",
+    "condition": "Condición",
+    "channels": "Canales",
+    "noChannels": "Sin canal (solo eventos)",
+    "lastFired": "Última vez",
+    "never": "Nunca",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "delete": "Eliminar",
+    "deleteNamed": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar esta alerta?",
+    "deleteBody": "{{name}} deja de vigilar. Los eventos pasados se quedan en las ejecuciones.",
+    "eventsTitle": "Incumplimientos recientes",
+    "noEvents": "Ninguna alerta se ha disparado.",
+    "status": {
+      "open": "Abierta",
+      "resolved": "Resuelta"
+    },
+    "step": "paso {{step}}",
+    "metric": "Clave de la métrica",
+    "operator": "Es",
+    "threshold": "Umbral",
+    "consecutive": "Puntos seguidos",
+    "ops": {
+      "gt": "mayor que",
+      "gte": "al menos",
+      "lt": "menor que",
+      "lte": "como máximo"
+    },
+    "email": "Correo (separado por comas)",
+    "hook": "Enlace",
+    "url": "Dirección",
+    "create": "Crear"
+  }
+}

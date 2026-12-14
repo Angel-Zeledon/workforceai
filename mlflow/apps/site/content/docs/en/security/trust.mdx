@@ -1,0 +1,79 @@
+---
+title: "Trust and data protection"
+description: "Where the service runs, who processes data, the security measures that exist, a DPA template and how exported models run without internet."
+status: complete
+updated: "2026-12-06"
+---
+
+This page gathers what a security or data protection reviewer usually asks for. It describes the hosted service. If you run mymlflow on your own servers, you decide the location, the providers and the contract yourself.
+
+<Warning title="Documentation support, not legal advice">
+Nothing on this page is legal advice or a certification. The DPA below is a template. Review it with your own counsel before you rely on it.
+</Warning>
+
+## Where your data is stored
+
+<Warning title="To be completed by the service owner">
+[OWNER TO COMPLETE] Hosting provider: ____. Country and region of the data center: ____. Region of backups: ____. Do not publish this page until these three lines are filled in and checked.
+</Warning>
+
+The application keeps your datasets, models, prediction records and account data in one database and one file store on the same hosting environment. You can export your data and delete your account. See [Your account](/docs/guides/account/).
+
+## Who processes data on our behalf (subprocessors)
+
+<Warning title="To be completed by the service owner">
+[OWNER TO COMPLETE] List every provider that can touch customer data in production. The table below is a placeholder, not a statement of fact.
+</Warning>
+
+| Purpose | Provider | Country | Data involved |
+|---|---|---|---|
+| Hosting of the service | [OWNER TO COMPLETE] | [OWNER TO COMPLETE] | All customer data |
+| Transactional email (verification, resets, alerts) | [OWNER TO COMPLETE] | [OWNER TO COMPLETE] | Email addresses, message text |
+| Payments (license purchases only) | [OWNER TO COMPLETE] | [OWNER TO COMPLETE] | Billing contact; no model or dataset data |
+
+Two features send data to a third party only if you set them up: the AI advisor (to the AI provider whose key you enter) and your own database connections and webhooks (to the addresses you name). Those providers are your subprocessors, not ours.
+
+## Security measures
+
+Only measures that exist in the product are listed. The [Security overview](/docs/security/overview/) explains each of them.
+
+- **Passwords** are stored as salted bcrypt hashes, never in clear.
+- **Sessions and API keys.** Short-lived access tokens; refresh tokens and API keys are stored only as fingerprints. Keys have scopes, can expire and can be revoked.
+- **Roles.** Workspace and project roles limit who can read, change, deploy and export. Workspaces are isolated from each other.
+- **Secrets at rest.** Credentials you store (database passwords, tokens, provider keys) are encrypted before they are saved.
+- **Outgoing connections** go through one check that blocks private and metadata addresses by default.
+- **Read-only SQL.** Queries you define for datasets run as a single read-only statement with a row limit and a time limit.
+- **Rate limits** on sign-in, API calls and expensive operations.
+- **Audit log** of every change, with secrets removed. Workspace admins can read it.
+- **Record keeping controls.** For every deployment you choose whether inputs and answers are stored, which columns are masked, how long records are kept, and you can export them. See [Deployments and monitoring](/docs/concepts/deployments-and-monitoring/).
+
+## Data processing agreement (DPA)
+
+If you are a controller under the GDPR and use the hosted service, you need a contract with us as processor (Article 28). Download the template and send it to your counsel.
+
+- [DPA template, English](/docs/downloads/dpa-template-en.md)
+- [Plantilla de DPA, español](/docs/downloads/dpa-template-es.md)
+
+<Warning title="Template: review with counsel">
+The templates are a starting point written by the product team. They are not reviewed by a lawyer and they contain fields to complete. Do not sign them as they are.
+</Warning>
+
+## Models that run without internet
+
+A model you download from mymlflow is a file that holds the whole fitted pipeline. The runnable `predict.py` in the bundle only reads local files and does not contact any server. The serving app in the deployment kit also makes no outgoing call while it predicts. The only exception is the optional monitoring feed: it posts prediction records to your mymlflow server, and only when you set the monitoring address and key. Leave them unset and nothing leaves your network.
+
+You need internet once, to install the pinned libraries listed in `requirements.txt` (or to copy them from your own package mirror). After that, predictions run offline. See [Download the model](/docs/deploy/download-model/).
+
+## EU AI Act and model documentation
+
+Every deployment has a **Compliance** tab with a model card (PDF and JSON), a guided AI risk self-assessment aligned with the categories of the EU AI Act, and the record keeping controls above. These help you prepare your own documentation. They do not replace a legal assessment. Official texts: [AI Act on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) and [GDPR on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
+
+The AI Act rarely affects a shop that scores customers for churn or marketing; data protection law (GDPR) does. Tell the pack whether you are the **provider** (you trained the model) or the **deployer** (you use a system someone else built): only the duties of your role are shown, each with the date it applies from. Current dates, per [Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) (Official Journal, 24 July 2026): prohibited practices and AI literacy since 2 February 2025; transparency (Article 50) since 2 August 2026 (marking of synthetic content: 2 December 2026 for systems already on the market); stand-alone high-risk systems of Annex III from 2 December 2027; high-risk systems that are products from 2 August 2028. Check the official text before planning spending.
+
+**Marketing opt-out list.** GDPR Article 21 gives people an absolute right to object to direct marketing, including related profiling. Add the emails or customer ids of people who objected to the **opt-out list** of the workspace (only salted hashes are stored). Scheduled lists, batch predictions, prediction-record exports and the spreadsheet functions then leave them out, and the Compliance tab shows how many rows were left out. Rows are matched on columns named like email or customer id.
+
+This pack is documentation support. It is not a certification and does not make you compliant. It does not cover the data protection laws of Latin America (LFPDPPP in Mexico, LGPD in Brazil, Law 1581 in Colombia, Law 21.719 in Chile) or any other non-EU law.
+
+## Questions
+
+For privacy or contract questions write to sales@mlflow.es. To report a vulnerability, see [Security overview](/docs/security/overview/#reporting-a-vulnerability).

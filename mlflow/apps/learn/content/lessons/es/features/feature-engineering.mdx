@@ -1,0 +1,122 @@
+---
+sourceHash: "2010ae771174"
+title: "Crear variables"
+description: "Partes de una fecha, codificaciones cíclicas, razones, interacciones y variables de texto."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Extraer partes de una fecha y codificar los ciclos"
+  - "Construir variables de razón e interacción"
+  - "Convertir texto en números (TF-IDF, embeddings)"
+prerequisites:
+  - "features/encoding"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega variables de fecha"
+  steps:
+    - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga una columna de fecha u hora."
+    - "En la parte Columnas busca la columna de fecha, pulsa Elegir... y, en Fechas, elige Separar la fecha en partes. Pulsa su etiqueta para elegir en Ajustes las partes que quieras (year, month, day, dayofweek, hour, quarter)."
+    - "Agrega Variables cíclicas después para una columna como el mes, y pon su periodo en 12 (usa 24 para una hora, 7 para un día de la semana)."
+    - "Entrena desde Revisar y ejecutar (Entrenar N modelos) y compara la ejecución con una que no tenga variables de fecha."
+quiz:
+  - q: "¿Por qué la hora del día suele codificarse como un par seno y coseno en lugar de los números simples del 0 al 23?"
+    options:
+      - "Porque los números simples usan más memoria"
+      - "Porque los modelos no pueden leer enteros"
+      - "Porque la hora 23 y la hora 0 son vecinas en un reloj, y el par seno y coseno las mantiene cerca, mientras que los números simples las separan 23 unidades"
+      - "Porque el seno y el coseno eliminan los valores atípicos"
+    answer: 2
+    explain: "Un ciclo da la vuelta. El par (seno, coseno) ubica cada hora en un círculo, así que la distancia entre la hora 23 y la hora 0 es tan pequeña como entre cualquier par de horas vecinas."
+  - q: "Una tabla de préstamos tiene las columnas deuda e ingreso. ¿Qué columna nueva le da más directamente a un modelo la idea de qué tan pesada es la deuda de cada cliente?"
+    options:
+      - "deuda más ingreso"
+      - "el número de fila"
+      - "deuda dividida entre ingreso"
+      - "deuda menos la deuda media"
+    answer: 2
+    explain: "Una razón expresa una cantidad en relación con otra. Muchos modelos, sobre todo los lineales, no pueden construir por sí mismos una división a partir de las dos columnas originales."
+  - q: "¿Por qué TF-IDF le da a una palabra un peso menor cuando aparece en casi todos los documentos?"
+    options:
+      - "Porque las palabras comunes siempre se escriben mal"
+      - "Porque una palabra que aparece en todas partes no ayuda a distinguir un documento de otro"
+      - "Porque el modelo solo puede manejar 200 palabras"
+      - "Porque TF-IDF elimina las palabras más largas"
+    answer: 1
+    explain: "La parte de frecuencia inversa de documento reduce el peso de las palabras que aparecen en muchos documentos. Las palabras raras que son frecuentes en un solo documento reciben los pesos más altos."
+---
+
+## Intuición
+
+Un modelo solo ve las columnas que le das. Una marca de tiempo cruda, como `2026-03-14 23:00`, es una sola columna, pero esconde varios datos que importan para la respuesta: es sábado, es tarde en la noche, es el primer trimestre del año. Una persona lee esos datos de un vistazo. Un modelo que recibe la marca de tiempo como un solo número no puede.
+
+**La ingeniería de variables** consiste en crear columnas nuevas que hagan visibles los datos útiles. No agregas información que no estaba en los datos: cambias su forma para que un modelo simple pueda usarla. Cuatro familias cubren la mayoría de los casos:
+
+- **Partes de la fecha.** Separa una fecha en año, mes, día, día de la semana, hora y trimestre.
+- **Ciclos.** Las horas, los días de la semana y los meses se repiten. Necesitan una codificación que sepa que el final del ciclo está junto a su inicio.
+- **Razones e interacciones.** Divide o multiplica columnas cuando lo que importa es la relación entre dos valores más que cada valor por separado: deuda entre ingreso, precio por metro cuadrado, edad por número de visitas.
+- **Texto.** Las palabras se convierten en números, ya sea contándolas o usando un modelo que coloca textos parecidos cerca unos de otros.
+
+Las buenas variables suelen ayudar más que un algoritmo más complejo. Pero cada columna nueva es también una oportunidad de agregar ruido o de filtrar la respuesta (ve la lección sobre [fuga de datos](/data/data-leakage/)), así que crea variables por una razón que puedas explicar.
+
+## Visualízalo
+
+<Figure caption="Las mismas dos horas como números simples y como puntos en un círculo. Como números, el 23 y el 0 están a 23 de distancia; como par seno y coseno son vecinos.">
+<CyclicalClock title="La hora del día como un punto en un círculo" rawLabel="Números originales: 23 y 0 están lejos" encodedLabel="Como seno y coseno: son vecinos" rawDistance="distancia 23" encodedDistance="distancia 0.26" />
+</Figure>
+
+A la izquierda, las 24 horas están en un reloj. La hora 23 y la hora 0 quedan una al lado de la otra. Un modelo que recibe los enteros del 0 al 23 ve una rampa larga con un precipicio entre el 23 y el 0, y tiene que aprender que ese precipicio no es real. El par seno y coseno le entrega el círculo directamente.
+
+## La matemática
+
+**Codificación cíclica.** Para un valor <M tex="h" /> dentro de un ciclo de longitud <M tex="P" /> (24 para las horas, 12 para los meses, 7 para los días de la semana), crea dos columnas:
+
+<MathBlock tex="\sin\!\left(\frac{2\pi h}{P}\right), \qquad \cos\!\left(\frac{2\pi h}{P}\right)" />
+
+Necesitas las dos. El seno por sí solo da el mismo valor para dos horas distintas (por ejemplo, la hora 3 y la hora 9 en un reloj de 24 horas), y el coseno las distingue.
+
+**Razón e interacción.** Una razón es <M tex="x_1 / x_2" /> y una interacción es <M tex="x_1 \cdot x_2" />. Un modelo lineal calcula <M tex="w_1 x_1 + w_2 x_2" />, una suma ponderada, así que no puede representar ninguna de las dos a menos que agregues la columna. Los modelos de árboles pueden aproximarlas con muchas divisiones, pero una variable explícita es más barata y más estable.
+
+**TF-IDF** (frecuencia de término, frecuencia inversa de documento) le da a una palabra <M tex="t" /> en un documento <M tex="d" /> el peso
+
+<MathBlock tex="\text{tfidf}(t, d) = \text{tf}(t, d) \times \log\frac{N}{\text{df}(t)}" />
+
+donde <M tex="\text{tf}(t,d)" /> es cuántas veces aparece la palabra en el documento, <M tex="N" /> es el número de documentos y <M tex="\text{df}(t)" /> es cuántos documentos contienen la palabra. Las implementaciones agregan detalles de suavizado, así que los valores exactos varían un poco entre bibliotecas, pero la idea es la misma: frecuente en este documento y rara en los demás significa informativa.
+
+**Los embeddings** son la otra vía. Un modelo de lenguaje convierte una oración completa en un vector de números (por ejemplo, 384) en el que los significados parecidos quedan cerca. Los embeddings capturan significados que el conteo de palabras no ve, como dos palabras distintas con el mismo sentido, a cambio de más columnas y más cómputo.
+
+## Ejemplo resuelto
+
+Toma un pedido de entrega hecho el `2026-03-14 23:00`.
+
+**Partes de la fecha.** La marca de tiempo da año 2026, mes 3, día 14, hora 23, trimestre 1 y día de la semana 5 (la numeración del día de la semana empieza en 0 para el lunes, así que 5 es sábado).
+
+**Ciclo.** Codifica la hora con periodo 24. Los valores de abajo se calculan con <M tex="\sin(2\pi h/24)" /> y <M tex="\cos(2\pi h/24)" />.
+
+| Hora | sin | cos |
+|---|---|---|
+| 23 | -0.259 | 0.966 |
+| 0 | 0.000 | 1.000 |
+| 6 | 1.000 | 0.000 |
+| 12 | 0.000 | -1.000 |
+
+Ahora mide la distancia en línea recta entre los puntos. Horas 23 y 0: <M tex="\sqrt{(-0.259-0)^2 + (0.966-1)^2} = 0.26" />. Horas 0 y 12 (el lado opuesto del reloj): 2.00. Horas 0 y 6: 1.41. Como números crudos, las horas 23 y 0 están a 23 de distancia, y las horas 0 y 12 solo a 12, que es el orden equivocado. Después de codificar, el par más cercano es el que realmente está más cerca.
+
+**Razón.** Supón que un cliente tiene una deuda de 12,000 y un ingreso de 40,000. La columna nueva `deuda / ingreso` vale 0.30. Un segundo cliente con deuda de 30,000 e ingreso de 150,000 tiene una razón de 0.20. El segundo cliente debe dos veces y media más, pero carga una carga más ligera. La razón muestra esto de inmediato, y las dos columnas crudas no.
+
+**Compruebe el efecto.** Para saber si una variable ayuda, entrena con y sin ella usando las mismas particiones de validación cruzada y compara los puntajes. Si el puntaje no cambia, quita la variable.
+
+## Cómo lo hace mymlflow
+
+En Pipeline Studio, la lista **Elegir...** agrupa estas transformaciones según lo que hacen. En **Fechas**, **Separar la fecha en partes** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana (una columna de fecha que ningún paso trata recibe esas cuatro partes automáticamente). **Tratar como ciclo** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **Importancia de palabras (TF-IDF)** y **Contar palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Temas (SVD)** comprime esas columnas en menos columnas (50 por defecto), y **Significado (embeddings)** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](https://mymlflow.com/es/docs/modeling/preprocessing/) en la documentación.
+
+## Errores comunes
+
+- **Pasar un ciclo como número simple.** El modelo ve un precipicio entre el final y el inicio del ciclo. Codifica horas, días de la semana y meses con un par seno y coseno, o con one-hot cuando el ciclo es corto.
+- **Usar el periodo equivocado.** Un periodo de 12 para una columna de horas divide el día por la mitad y mezcla la mañana con la noche. Usa 24 para las horas, 7 para los días de la semana y 12 para los meses.
+- **Construir variables a partir de la variable objetivo.** Un promedio de la variable objetivo por cliente, calculado sobre todas las filas, filtra la respuesta a los datos de entrenamiento. Calcula cualquier variable basada en el objetivo solo dentro de cada partición de entrenamiento.
+- **Agregar cientos de columnas de texto a un conjunto de datos pequeño.** Miles de columnas de palabras para unos cuantos cientos de filas invitan al sobreajuste. Limita el número de palabras o comprímelas con SVD.
+- **Conservar todas las variables nuevas.** Una variable que no mejora el puntaje de validación cruzada agrega ruido y costo. Prueba cada una y quita las que no ayudan.

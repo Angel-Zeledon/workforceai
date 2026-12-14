@@ -1,0 +1,46 @@
+---
+title: "Move an endpoint to a dedicated serving runtime"
+description: "Choose between answering inside the API and a separate runtime with its own scaling, GPU and batching."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/serving-runtimes", "self-hosting/serving-runtimes"]
+checkpoint: "You should see an endpoint whose Serving tab says Dedicated runtime, a runtime with the state ready and the number of models it loaded."
+---
+
+In this step you will move one endpoint from the application process to a serving runtime. It matters because the way a model is served decides its latency, cost and blast radius, and a heavy model should not slow down the rest of the platform.
+
+## The idea
+
+By default an endpoint answers **in-process**: the model is loaded once inside the API. That is the right choice for most models and needs no setup. A **serving runtime** is a separate process or container that scores. It scales on its own (replicas, autoscaling, scale to zero), can run on a GPU, can **batch** requests dynamically, and can host many models at once, loading the least recently used out when it runs out of room. The endpoint address, the request, the answer and the error codes do not change; access, counting and logging stay in mymlflow. With **Answer in-process if the runtime is down**, a restart or a cold start does not turn into an outage.
+
+<Screenshot src="/courses/dsmle/serving-runtimes-en.webp" alt="Serving options and service level objectives" />
+
+## Step by step
+
+<Steps>
+
+1. Admins open **Settings > Serving runtimes** and select **New runtime**. Give it a short name that matches a runtime your installation runs.
+2. Open the endpoint and its **Serving** tab. Change **Where it runs** to **Dedicated runtime**, pick the runtime and save.
+3. Read the status: **ready**, **starting** or **unreachable**, and the number of models loaded. Send a prediction from **Test**.
+4. Decide about **Answer in-process if the runtime is down**: on keeps answering during a restart, off gives an error you can alert on.
+5. Open **Manifests** to get Kubernetes or Compose files with autoscaling (CPU, requests per second or latency), scale to zero and GPU, for your operator to apply.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Moving every model. A small model is cheaper in-process.
+- Turning the fallback off before you have an alert on the error it would produce.
+- Sizing the maximum number of models without looking at memory.
+
+## As a data scientist
+
+Choose per endpoint, from the model: size, traffic, GPU. The runtime and its manifests are how an ML engineer hands a model to platform operations without changing a single caller. Evaluation accounts have caps on runtimes and replicas; a licensed install sets its own.

@@ -1,0 +1,134 @@
+---
+sourceHash: "2d00719e00fc"
+title: "Habilidades: conocimiento reutilizable para tus agentes"
+description: "Explora las habilidades incluidas, crea o importa las tuyas, apruébalas y asígnalas a un agente para que trabaje con tu método."
+kind: app
+app:
+  product: office
+  path: "/skills"
+minutes: 14
+theory: []
+docs: []
+checkpoint: "Deberías poder explorar las habilidades incluidas, crear una propia y asignarla a un agente."
+---
+
+Una habilidad es una guía escrita que un agente consulta mientras trabaja, por ejemplo cómo conciliar un extracto bancario o cómo redactar un informe semanal. Aquí aprendes a encontrarlas, escribir o importar las tuyas, aprobarlas y dárselas a un agente.
+
+## Entiende qué hace una habilidad
+
+Cada habilidad tiene un nombre, una descripción de cuándo usarla e instrucciones paso a paso. Puede incluir archivos de apoyo, ejemplos de entrada y salida y criterios de calidad.
+
+En cada tarea, el agente solo ve el nombre y la descripción de sus habilidades. El texto completo lo recibe únicamente si lo pide.
+
+<Note>
+Una habilidad solo aporta conocimiento: nunca da herramientas, conexiones ni permisos. Eso lo siguen decidiendo el rol del agente y tu organización, y las acciones sensibles siguen pidiendo tu aprobación.
+</Note>
+
+## Explora las habilidades incluidas
+
+La biblioteca empieza con más de cien habilidades incluidas, ya activas y escritas en el idioma de tu organización (español o inglés). Llevan la etiqueta «Incluida» y cubren ventas, finanzas, legal, recursos humanos, soporte, producto, datos, ingeniería y más. Por ejemplo:
+
+- Conciliación bancaria y cierre de mes.
+- Calificación de leads y preparación de llamadas de venta.
+- Revisión de NDA y de contratos de servicio.
+- Descripción de puesto y preguntas de entrevista.
+- Respuesta de soporte y gestión de quejas.
+- Requisitos de producto, explicación de consultas SQL y checklist de revisión de código.
+
+<Tip>
+Los roles de tus agentes ya traen algunas asignadas; en su ficha aparecen como «Del rol».
+</Tip>
+
+## Encuentra una habilidad
+
+<Steps>
+
+1. Abre «Habilidades» en el menú lateral.
+2. Escribe un tema en «Buscar habilidades…», por ejemplo «informe» o «ventas». La lista se filtra al instante.
+3. Filtra por estado con «Todas», «Activas», «En revisión», «Borradores» o «Desactivadas»; cada filtro muestra cuántas hay.
+4. Haz clic en una tarjeta para abrirla y ver su estado, su origen («Incluida», «Creada», «Importada» o «De una tarea»), su versión y cuántos agentes la tienen.
+
+</Steps>
+
+<Tip>
+Las habilidades en revisión se abren directamente en la pestaña «Revisión».
+</Tip>
+
+## Lee una habilidad antes de usarla
+
+Cada habilidad tiene cuatro pestañas:
+
+| Pestaña | Qué muestra |
+|---|---|
+| Contenido | La descripción, las instrucciones y los archivos de apoyo |
+| Revisión | Todo lo que recibiría un agente, con los «Avisos del análisis» |
+| Versiones | Cada versión guardada, con la opción «Restaurar» |
+| Agentes | Quién la tiene y si le llega «Asignada» o «Del rol» |
+
+<Note>
+El análisis avisa, por ejemplo, de una «Posible inyección de instrucciones» o de que la habilidad «Contiene un script». Los scripts se guardan como texto y nunca se ejecutan por sí solos: hacerlo requiere `code.run` con aprobación humana.
+</Note>
+
+<Tip>
+Puedes llevarte cualquier habilidad con «Descargar .zip» o «Descargar el archivo de la habilidad».
+</Tip>
+
+## Crea una habilidad propia
+
+Puedes escribirla desde cero o partir de un trabajo ya hecho: en la pestaña «Trabajo» del panel de un agente, una tarea terminada ofrece «Guardar como habilidad», que prellena el borrador.
+
+<Steps>
+
+1. Pulsa «Nueva habilidad».
+2. Escribe el «Nombre» en minúsculas, números y guiones, por ejemplo `conciliacion-bancaria`. No se puede cambiar después.
+3. Completa la «Descripción: cuándo usarla». Es lo único que el agente ve en cada tarea, así que di qué hace y cuándo conviene.
+4. Escribe las «Instrucciones» en Markdown y, si quieres, añade «Archivos de apoyo», «Ejemplos» y «Criterios de calidad».
+5. Pulsa «Crear borrador» y, desde su ficha, «Enviar a revisión».
+
+</Steps>
+
+<Note>
+Los archivos de apoyo deben ser texto (md, txt, csv, json, yaml, py, js o sh), de hasta 512 KB cada uno y 2 MB en total.
+</Note>
+
+<Tip>
+Cada guardado crea una versión nueva; las anteriores se conservan y puedes restaurarlas desde «Versiones».
+</Tip>
+
+## Importa una habilidad que ya tienes
+
+<Steps>
+
+1. Pulsa «Importar» y elige un archivo .zip o .md con una habilidad en formato SKILL.md.
+2. Si ya existe una con ese nombre, escribe otro y pulsa «Importar con este nombre».
+3. Lee la habilidad completa en la pestaña «Revisión», donde se abre al terminar: queda «En revisión» hasta que alguien la apruebe.
+
+</Steps>
+
+<Note>
+Un .zip debe tener SKILL.md en su raíz y pesar como máximo 4 MB.
+</Note>
+
+## Actívala y asígnala a un agente
+
+Solo llega a un agente lo que una persona aprobó: un borrador o una habilidad en revisión no se entrega a nadie. Esto es lo que puede hacer cada rol:
+
+<Steps>
+
+1. Como administrador, abre la pestaña «Revisión», lee el contenido y los avisos y pulsa «Aprobar y activar». «Rechazar» la devuelve a borrador con tu nota.
+2. Abre la habilidad activa y entra en la pestaña «Agentes».
+3. Elige un agente en «Elegir agente…» y pulsa «Asignar».
+4. Para retirarla, pulsa «Quitar» junto al agente.
+
+</Steps>
+
+| Acción | Quién puede |
+|---|---|
+| Leer y descargar habilidades | Todos los roles |
+| Crear, importar y enviar a revisión | Miembro, Administrador y Dueño |
+| Aprobar, desactivar o eliminar | Administrador y Dueño |
+| Asignar a un agente o quitársela | Administrador y Dueño |
+
+<Tip>
+Si editas una habilidad activa, los agentes siguen usando la versión aprobada hasta que se apruebe la nueva.
+</Tip>

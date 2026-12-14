@@ -1,0 +1,45 @@
+---
+title: "Add guardrails, an answer cache and cheap-first routing to an endpoint"
+description: "Mask personal data, block jailbreak attempts, require JSON answers, cache repeated answers safely and read what the gateway saved."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/guardrails", "api/gateway-cache-routing"]
+checkpoint: "You should see a guardrail that masks an email on input, a cached answer marked as a hit on the second identical call, and the savings shown in the Costs view of the LLMs tab."
+---
+
+In this step you will add checks around an endpoint and lower its bill without changing how callers use it. It matters because the cheapest answer is one you do not have to pay for twice, and a personal detail should never reach a provider it did not need to.
+
+## The idea
+
+Guardrails are rules set **per endpoint**. Each rule checks the input before the model, the answer after it, or both. **Personal data** looks for emails, phone numbers, cards (checked with the Luhn test), IBANs, national IDs and secrets, and can flag, mask (replace with a label such as `[EMAIL]`) or block. **Toxicity** and **jailbreak** checks are word and pattern heuristics in English and Spanish; **JSON schema** requires the answer to match a schema. A block on the input stops the call before the provider, so it costs nothing. These checks are a first line of defence, not a guarantee.
+
+The **answer cache** is opt-in per endpoint. In **exact** mode it reuses an answer for the same last question; in **semantic** mode it also reuses a very close one, above a similarity threshold. A hit needs the same endpoint, instructions, earlier turns and options. Streams, calls with tools, calls with high temperature and any request containing personal data are never cached. **Routing** can try a cheaper model first and escalate to the endpoint's own model when needed. Both run inside the gateway, so budgets and usage rows still apply.
+
+## Step by step
+
+<Steps>
+
+1. Open the endpoint in **Models**, then **LLMs**, and open its guardrail settings. Turn on **pii** for input and output, set the action to **mask**, and choose the kinds such as email and card.
+2. Turn on **jailbreak** with the action **flag** first, and read the events it records before you block anything.
+3. Add a **JSON schema** rule for an endpoint that must return structured data, with action **block**.
+4. Turn on the answer cache with a time to live of an hour, scope **endpoint** for shared answers or **user** for private ones, and a maximum temperature of about 0.3.
+5. Send the same question twice. The response header shows `hit` on the second call; the cost is saved.
+6. Open the **Costs** view of the LLMs tab for spend, savings and fallbacks.
+
+</Steps>
+
+## Common mistakes
+
+- Treating heuristics as proof. Read the flagged traces; do not rely on a toxicity word list alone.
+- Caching a shared endpoint whose answers depend on the user. Use scope **user**.
+- Blocking an output after the provider already charged for it. Use the input block when you can.
+
+## If you come from…
+
+- **Bedrock Guardrails or Azure content filters.** Similar categories of checks. Here you choose the action per rule and per endpoint, and the findings appear on the trace.
+- **Redis caches.** A plain key-value cache matches only identical text. The semantic mode here also matches close questions, which is why personal data is excluded from keys.
+- **Provider prompt caching.** That reduces input cost inside one provider. This cache avoids the call entirely, but only for repeated questions.

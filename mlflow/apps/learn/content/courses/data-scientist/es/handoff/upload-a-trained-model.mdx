@@ -1,0 +1,44 @@
+---
+sourceHash: "125992ea061b"
+title: "Sube un modelo entrenado fuera y compruébalo en un entorno aislado"
+description: "Trae un archivo ONNX, de scikit-learn, XGBoost, LightGBM o CatBoost al espacio de trabajo, compruébalo con filas de muestra y después regístralo y despliégalo como cualquier otro modelo."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/import-models", "training/model-packages"]
+checkpoint: "Deberías ver una versión del modelo en staging que viene de un archivo subido, un informe de comprobación con el formato, las columnas de entrada y las predicciones sobre tu muestra, y un endpoint creado a partir de él."
+---
+
+En este paso traerás al espacio de trabajo un modelo que entrenaste fuera de la aplicación. Importa porque un modelo que funciona en tu portátil no debería necesitar reentrenarse antes de atender a personas, y la comprobación te dice si el archivo se carga como esperas.
+
+## La idea
+
+Un archivo subido se carga en un entorno aislado, nunca en el servidor principal. La comprobación lee el tipo de modelo, sus columnas de entrada y sus clases, ejecuta `predict` (y `predict_proba` cuando el modelo lo tiene) sobre tu muestra, y compara las versiones de librería con las que se guardó el archivo y las que hay instaladas. Una comprobación correcta crea una versión nueva del modelo en **staging**, que luego puedes desplegar. Los archivos pickle y joblib ejecutan código al abrirse, así que solo los administradores del espacio de trabajo pueden importarlos. ONNX y los formatos de XGBoost, LightGBM y CatBoost están abiertos a los miembros que pueden escribir, siempre que el servidor tenga la librería.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y pulsa **Importar modelo**.
+2. Elige el archivo. Añade algunas filas de muestra en CSV con cabecera, o en JSON. Son el ejemplo del panel de pruebas y la primera referencia para la deriva. Sin muestra, se usan filas de ceros.
+3. Si el archivo no guarda los nombres de sus columnas de entrada, escríbelos separados por comas. En un modelo de boosting que solo guarda posiciones de clase (0, 1, 2), escribe las etiquetas de clase en su orden.
+4. Pulsa **Comprobar modelo**. Lee el informe: formato, framework, tarea (clasificación o regresión), columnas, clases, predicciones y avisos.
+5. Corrige la tarea, las columnas o las clases si son incorrectas, y pulsa **Volver a comprobar con estos datos**.
+6. Pon un nombre al modelo y pulsa **Registrar modelo**. Después escribe un nombre de endpoint y pulsa **Desplegar**, o hazlo más tarde desde la página del modelo.
+
+</Steps>
+
+## Errores comunes
+
+- Subir un pickle sin las versiones de librería que necesita. La comprobación informa de la diferencia; instala las mismas versiones y vuelve a exportar.
+- Usar una muestra con columnas distintas a las del entrenamiento. Las predicciones del informe entonces no dicen nada sobre las entradas reales.
+- Esperar que carguen archivos de PyTorch o Keras. Todavía no se admiten.
+
+## Si vienes de…
+
+- **SageMaker.** Sus paquetes de modelo toman un artefacto de tu bucket y un contenedor de inferencia. Aquí el archivo se comprueba en un entorno aislado y se despliega sin escribir un contenedor.
+- **Vertex AI.** Subir un modelo allí crea un recurso de modelo a partir de un artefacto. Aquí la subida incluye también su muestra y un informe de comprobación.
+- **MLflow.** Una carpeta en el formato abierto de modelos de MLflow se importa como ejecución, con **Importar ejecuciones**.

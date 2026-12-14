@@ -1,0 +1,70 @@
+{
+  "exploreOwner": {
+    "title": "Owner and last update",
+    "body": "Each saved exploration remembers who created it and when it last changed. Only its owner or a workspace admin can rename, update or delete it."
+  },
+  "exploreUpdate": {
+    "title": "Update saved",
+    "body": "Replaces the saved exploration with the fields on screen now. Its name stays. Use it when you improved the exploration; use Save as copy to keep both."
+  },
+  "exploreCopy": {
+    "title": "Save as copy",
+    "body": "Saves what is on screen as a new exploration with the name you type, and leaves the opened one as it was."
+  },
+  "exploreView": {
+    "title": "Table or chart",
+    "body": "The same result as a grid or as a chart. Switching does not run anything again. Saved explorations remember the chart type you picked."
+  },
+  "exploreChartType": {
+    "title": "Chart type",
+    "body": "Bars compare categories, lines follow a trend, stacked bars show how parts add up, area fills under a line. The choice is saved with the exploration."
+  },
+  "askThroughModel": {
+    "title": "Semantic model",
+    "body": "A semantic model joins tables and defines measures once, so a question uses the same numbers everywhere. Open it to ask in words or build the query."
+  },
+  "previewChart": {
+    "title": "Preview chart",
+    "body": "Drawn from the result: one date to group by gives a line, one category gives bars. With no grouping or several, only the table is shown."
+  },
+  "askWords": {
+    "title": "Ask in words",
+    "body": "Type a question; an AI model proposes a request over this model's measures and columns, and our server runs it. It never sees your rows and nothing is saved."
+  },
+  "askRequest": {
+    "title": "Proposed request",
+    "body": "The measures, grouping, filters and sort the AI model chose, in plain words and as JSON. It is a proposal: check it before you rely on the numbers."
+  },
+  "askOpenBuilder": {
+    "title": "Open in the builder",
+    "body": "Copies the proposed request into the preview builder so you can change it and run it yourself. Nothing is saved or run for you."
+  },
+  "colRole": {
+    "title": "Column role",
+    "body": "Dimension: something to group by. Measure: a number to add up. Date: a date to group by period. Key: an id that links tables. A measure must be numeric, a date must be a date column."
+  },
+  "colLabel": {
+    "title": "Column label",
+    "body": "The friendly name shown in results instead of the raw column name. Leave it empty to keep the column name."
+  },
+  "colHidden": {
+    "title": "Hidden column",
+    "body": "A hidden column stays in the model, so measures can still use it, but it is not offered to people building or asking questions."
+  },
+  "measureCurrency": {
+    "title": "Currency",
+    "body": "Three-letter code such as EUR or USD, shown after money values. Only for measures whose unit is money."
+  },
+  "measureDecimals": {
+    "title": "Decimals",
+    "body": "How many decimals results show for this measure, from 0 to 6. Empty lets the app choose: none for whole numbers, two otherwise."
+  },
+  "measureDescription": {
+    "title": "Measure description",
+    "body": "A short sentence on what the measure counts. Questions in words read it, so mention periods such as year to date or growth."
+  },
+  "measureFilters": {
+    "title": "Measure filters",
+    "body": "Rows that do not match are left out of this measure only, for example paid orders only. Same filters as Explore: column, comparison and value."
+  }
+}

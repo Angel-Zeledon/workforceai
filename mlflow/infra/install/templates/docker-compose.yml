@@ -1,0 +1,182 @@
+# mlflow - self-hosted stack. Installed by install.sh; do not edit by hand,
+# put overrides in config.env (re-running the installer or an upgrade replaces
+# this file; config.env is never replaced).
+#
+#   caddy     automatic HTTPS, the only service publishing ports
+#   web       the UI (nginx; also proxies /api and the runs WebSocket)
+#   api       backend
+#   worker    runs jobs from the Redis queue
+#   migrate   one-shot database migration; api and worker wait for it
+#   postgres  database            redis  job queue
+#
+# Fitted models and uploads live on the `artifacts` volume (uid 10001).
+
+name: mlflow
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Optional advanced settings (see config.env.template). Missing file is fine.
+x-config-file: &config-file
+  - path: ./config.env
+    required: false
+
+x-backend-env: &backend-env
+  PYCARET_DATABASE_URL: postgresql+psycopg://mlflow:${MLFLOW_PG_PASSWORD:?run install.sh}@postgres:5432/mlflow
+  PYCARET_RUNS_BACKEND: redis
+  PYCARET_REDIS_URL: redis://redis:6379/0
+  PYCARET_STORAGE_BACKEND: local
+  PYCARET_ARTIFACT_DIR: /data/artifacts
+  PYCARET_PUBLIC_BASE_URL: https://${MLFLOW_DOMAIN:?run install.sh}
+  PYCARET_SMTP_HOST: ${MLFLOW_SMTP_HOST:-}
+  PYCARET_SMTP_PORT: ${MLFLOW_SMTP_PORT:-587}
+  PYCARET_SMTP_USERNAME: ${MLFLOW_SMTP_USERNAME:-}
+  PYCARET_SMTP_PASSWORD: ${MLFLOW_SMTP_PASSWORD:-}
+  PYCARET_SMTP_FROM: ${MLFLOW_SMTP_FROM:-}
+  PYCARET_ALLOW_PUBLIC_SIGNUP: "false"
+  PYCARET_JWT_SECRET: ${MLFLOW_JWT_SECRET:?run install.sh}
+  PYCARET_SECRETS_KEY: ${MLFLOW_SECRETS_KEY:?run install.sh}
+  PYCARET_ENVIRONMENT: prod
+  # Client IP for rate limiting = 2nd entry from the right of X-Forwarded-For
+  # (caddy, then the web container's nginx). Safe only because api is not
+  # published.
+  PYCARET_TRUST_FORWARDED_FOR: "true"
+  PYCARET_FORWARDED_FOR_HOPS: "2"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mlflow
+      POSTGRES_PASSWORD: ${MLFLOW_PG_PASSWORD:?run install.sh}
+      POSTGRES_DB: mlflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  migrate:
+    image: ${MLFLOW_REGISTRY:?run install.sh}/api:${MLFLOW_VERSION:?run install.sh}
+    command: ["pycaret-server", "migrate"]
+    env_file: *config-file
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *backend-env
+    restart: "no"
+    logging: *default-logging
+
+  api:
+    image: ${MLFLOW_REGISTRY}/api:${MLFLOW_VERSION}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    env_file: *config-file
+    environment:
+      <<: *backend-env
+      PYCARET_CORS_ORIGINS: '["https://${MLFLOW_DOMAIN}"]'
+    volumes:
+      - artifacts:/data/artifacts
+    healthcheck:
+      # /readyz runs SELECT 1 (503 when the database is down); /healthz does not.
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
+  worker:
+    image: ${MLFLOW_REGISTRY}/api:${MLFLOW_VERSION}
+    command: ["pycaret-server", "worker", "--queues", "default"]
+    env_file: *config-file
+    depends_on:
+      api:
+        condition: service_healthy
+    environment: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
+    healthcheck:
+      # Redis answers PING and the database answers SELECT 1; nothing more.
+      test: ["CMD", "python", "-c", "import os, redis; from sqlalchemy import create_engine, text; redis.Redis.from_url(os.environ['PYCARET_REDIS_URL'], socket_timeout=3).ping(); create_engine(os.environ['PYCARET_DATABASE_URL']).connect().execute(text('SELECT 1'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    image: ${MLFLOW_REGISTRY}/web:${MLFLOW_VERSION}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # No pipeline: a pipe's exit status is its last command's, which hides a
+      # failed fetch. busybox wget exits non-zero on non-2xx.
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "${MLFLOW_HTTP_PORT:-80}:80"
+      - "${MLFLOW_HTTPS_PORT:-443}:443"
+    environment:
+      MLFLOW_DOMAIN: ${MLFLOW_DOMAIN}
+      MLFLOW_ACME_EMAIL: ${MLFLOW_ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Issued certificates; without it every `up` re-issues and burns the
+      # Let's Encrypt rate limit.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      # --resolve: the site block is keyed on the hostname, so an IP Host
+      # header would never match. -k for the internal-CA (localhost) case.
+      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${MLFLOW_DOMAIN}:443:127.0.0.1\" \"https://${MLFLOW_DOMAIN}/healthz\" >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  artifacts:
+  caddy-data:
+  caddy-config:

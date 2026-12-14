@@ -1,0 +1,46 @@
+---
+sourceHash: "d92115cfbdb7"
+title: "Describe tus tablas una vez con un modelo semántico"
+description: "Nombra tus tablas, sus relaciones y las medidas que reportas, y pide cualquier medida por cualquier columna sin escribir uniones."
+kind: app
+minutes: 10
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/data/semantic-models"]
+checkpoint: "Deberías ver un modelo semántico con dos tablas enlazadas, una relación activa, una medida que usa una métrica aprobada y una consulta que agrupa una medida por una columna de la otra tabla."
+---
+
+En este paso enseñarás a la plataforma cómo encajan tus tablas y qué números reportas. Importa porque a partir de ahí, todos pueden pedir "ingresos por país del cliente, por mes" y obtienen siempre las mismas uniones y la misma definición.
+
+## La idea
+
+Un **modelo semántico** es una descripción corta y declarativa, no un lenguaje de consultas. Una **tabla** es un origen de datos con una clave corta. Las columnas se detectan a partir de los datos: los números se pueden medir, las fechas se pueden agrupar por periodo y el resto son dimensiones. Una **relación** indica que una columna de una tabla apunta a una columna de otra. Una **medida** es un número con nombre definido una sola vez: una agregación, una métrica aprobada de la lista de métricas o una fórmula construida con otras medidas. Nada de lo que escribes se ejecuta como código.
+
+<Screenshot src="/courses/data-analyst/semantic-models-es.webp" alt="Lista de modelos semánticos" />
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes** y elige **Modelos semánticos**. Crea un modelo con un nombre.
+2. Añade las tablas que lee, cada una con una clave corta como `pedidos` y `clientes`.
+3. Añade una relación desde la columna del lado "muchos" hasta la clave del lado "uno", por ejemplo el cliente de cada pedido. Elige **Muchos a uno**. Solo una relación entre dos tablas puede estar activa; las demás quedan inactivas.
+4. Añade medidas. Una **Agregación** suma, cuenta o promedia una columna, con filtros opcionales. Una **Métrica gobernada** apunta a una métrica ya aprobada en **Métricas**, y la respuesta indica su versión. Una **Fórmula** combina medidas con `+ - * /`.
+5. Pide una medida por una columna, por ejemplo ingresos por país del cliente. Las uniones se construyen por ti. Usa las funciones de tiempo en una fórmula para comparar este periodo con el anterior.
+
+</Steps>
+
+## Errores comunes
+
+- Una clave del lado "uno" que se repite. La consulta se rechaza e indica cuántas filas se repiten.
+- Agrupar una medida del lado "uno" por una columna del lado "muchos". Repetiría los números, así que se rechaza con un mensaje claro.
+- Dividir entre cero en una fórmula. El resultado queda vacío, no es un error. Usa **safe_div** donde esperes ceros.
+
+## Si vienes de…
+
+- **Power BI.** Las relaciones, las medidas y la dirección uno a muchos son las mismas ideas que el modelo de datos de Power BI. Aquí las medidas se declaran en un formulario, no se escriben en DAX.
+- **Tableau.** Las relaciones entre tablas lógicas hacen el papel de las uniones de un origen de datos. Las medidas se definen una vez y se reutilizan, como los campos calculados.
+- **Metabase.** Metabase construye las uniones en cada pregunta. Un modelo semántico las define una vez, así que cada pregunta une de la misma forma.
+- **Excel.** Las medidas con nombre sustituyen las celdas que repiten un cálculo. El modelo además comprueba que una unión no duplique un total.

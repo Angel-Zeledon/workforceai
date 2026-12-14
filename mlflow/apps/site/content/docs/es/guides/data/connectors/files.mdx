@@ -1,0 +1,86 @@
+---
+sourceHash: "bd42da0f1f7d"
+title: "Archivos"
+description: "Sube o enlaza archivos CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC y XML, inspecciónalos antes y corrige el delimitador, la codificación, la hoja o la fila de encabezado."
+status: complete
+updated: "2026-12-13"
+---
+
+Los archivos son la fuente más sencilla: sube uno, pega un enlace o elígelo en un bucket. mymlflow lee el archivo como una tabla y lo guarda como fuente de datos.
+
+## Formatos compatibles
+
+| Formato | Notas |
+|---|---|
+| CSV, TSV | El delimitador, la codificación y el separador decimal se detectan. |
+| Excel `.xlsx`, `.xlsm` | Elige la hoja y la fila de encabezado. |
+| Excel `.xls` (antiguo) | Necesita el paquete opcional xlrd en el servidor (extra `excel-legacy`). Si no, guarda el archivo como `.xlsx`. |
+| OpenDocument `.ods` | Elige la hoja y la fila de encabezado. |
+| JSON | Una lista de objetos, o un objeto que la contiene; usa **Ruta del registro** (por ejemplo `data.items`) cuando las filas están anidadas. |
+| JSON Lines (`.jsonl`, `.ndjson`) | Un objeto por línea. |
+| Parquet, ORC | Se leen tal cual. |
+| Avro | Necesita el paquete opcional fastavro (extra `avro`). |
+| XML (tablas simples) | Los registros repetidos se convierten en filas; indica **Ruta del registro** si el archivo tiene varios tipos de elemento. Un archivo con `DOCTYPE` o `ENTITY` se rechaza. |
+
+El formato se detecta por los primeros bytes del archivo y después por su nombre, así que un archivo con la extensión equivocada normalmente se abre igual. Cualquier otra cosa se rechaza con el mensaje *Este tipo de archivo no es compatible*.
+
+### Archivos comprimidos
+
+Un archivo `.gz`, o un `.zip` que contiene un solo archivo de datos, se abre por ti (por ejemplo `ventas.csv.gz`). Si un `.zip` contiene varios archivos, elige uno con **Miembro**. Solo se abre una capa: un comprimido dentro de otro comprimido se rechaza. Los comprimidos se comparan con un límite de tamaño descomprimido antes de expandirse.
+
+## Inspecciona antes de subir
+
+Cuando eliges un archivo en **Añadir datos**, mymlflow primero lo inspecciona sin guardarlo. El diálogo muestra el formato detectado, las hojas de un libro, los ajustes que detectó y una muestra de filas. Si la muestra se ve mal, cambia un ajuste y la muestra se actualiza. Sube el archivo solo cuando se vea bien.
+
+<Steps>
+
+### Elige el archivo
+
+En **Añadir datos**, suelta el archivo o selecciónalo. Todavía no se guarda nada.
+
+### Revisa la muestra
+
+Mira las columnas y las primeras filas. Los números con coma decimal, las letras con tilde y un título encima del encabezado son las causas habituales de una mala muestra.
+
+### Corrige los ajustes
+
+Cambia el **Delimitador**, la **Codificación**, el **Separador decimal**, la **Hoja**, la **Fila de encabezado** o la **Ruta del registro** hasta que la muestra sea correcta.
+
+### Sube
+
+Selecciona **Añadir fuente de datos**. Los ajustes que elegiste se guardan con la fuente de datos, así que una actualización lee el archivo de la misma manera.
+
+</Steps>
+
+## Ajustes de CSV y TSV
+
+| Ajuste | Opciones | Valor por defecto |
+|---|---|---|
+| Delimitador | coma, punto y coma, tabulador, barra vertical | Se detecta a partir del texto. Un TSV siempre usa tabulador. |
+| Codificación | utf-8, cp1252, latin-1, utf-16 | utf-16 si el archivo empieza con una marca de orden de bytes; si no, utf-8; si no, cp1252. |
+| Separador decimal | `.` o `,` | Con un delimitador distinto de la coma, se usa la coma cuando una columna parece `12,5`. |
+| Fila de encabezado | Un número, contado desde 1 | 1 |
+| Miembro | El nombre del archivo dentro de un `.zip` | El único archivo de datos del comprimido. |
+
+## Ajustes de Excel y ODS
+
+- **Hoja**: el nombre de la hoja. Sin él se lee la primera hoja.
+- **Fila de encabezado**: la fila que contiene los nombres de columna, contada desde 1. Las filas anteriores se descartan. Una celda de encabezado vacía se convierte en `column_N`, y un nombre repetido recibe un sufijo numérico.
+
+Las filas y columnas vacías se eliminan en todos los formatos.
+
+## Enlaces y buckets
+
+- **Enlace (HTTPS)**: pega un enlace público o compartido a un archivo en cualquiera de los formatos anteriores. Los ajustes de hoja y de fila de encabezado se aplican igual que en una subida.
+- **Bucket (S3, GCS, Azure)**: abre tus conexiones de almacenamiento en la nube, donde eliges un archivo o una carpeta. Consulta [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/), [Google](/docs/guides/data/connectors/google/) y [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Límites y errores
+
+- Un archivo con más filas de las que acepta el servidor se rechaza (`upload_too_many_rows`): divídelo o fíltralo antes.
+- Un archivo sin datos se rechaza por estar vacío.
+- Una fila de encabezado más allá del final del archivo, un delimitador que no es de un carácter o una codificación que no puede leer el archivo dan cada uno un mensaje que nombra el ajuste que hay que cambiar.
+- En la evaluación alojada, las importaciones también tienen el límite de filas de la cuenta. Consulta [Usar conexiones](/docs/guides/data/connectors/using-connections/#límites-de-la-evaluación).
+
+<Note title="SFTP">
+SFTP no se ofrece porque los clientes de Python disponibles tienen licencia LGPL, EPL o GPL. Copia el archivo a un bucket o a un enlace HTTPS, o súbelo.
+</Note>

@@ -1,0 +1,173 @@
+---
+title: "MCP server for AI assistants"
+description: "Let Claude and other MCP clients list data, train, deploy and predict with the hosted mymlflow MCP server."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+The Model Context Protocol (MCP) is an open standard that lets an AI assistant use tools. The mymlflow MCP server gives an assistant such as Claude a set of tools for your mymlflow workspace. You can then ask in plain language: "List my datasets, profile churn.csv with target `churned`, compare models with stratified 5-fold cross-validation and show me the leaderboard."
+
+## What it does
+
+The server finds and uploads datasets, trains and compares models, registers and deploys the best one, requests predictions and reads drift reports.
+
+Every tool call is an ordinary REST call made with **your API key**, so everything the platform enforces still applies: workspace roles, key scopes and usage limits. The server stores no credentials of its own.
+
+### Tools
+
+| Tool | What it does | Scope needed |
+|---|---|---|
+| `list_projects` | Lists workspaces and their projects | `read` |
+| `list_datasets` | Lists the datasets of a workspace: rows, columns, whether they can be used for training | `read` |
+| `describe_dataset` | Profiles a dataset: types, missing values, quality, leakage, suggested task | `read` |
+| `check_dataset` | Checks a dataset before training: leaks, IDs, imbalance, bad dates, with proposed fixes | `read` |
+| `upload_dataset` | Creates a dataset from a URL or from CSV text | `write` |
+| `start_training_run` | Creates an experiment and starts a compare run: task, target, algorithms, fold strategy | `write` |
+| `get_run_status` | Shows the status of a run and the progress of each trial | `read` |
+| `get_leaderboard` | Shows the ranked trials with their cross-validation metrics, and the best trial | `read` |
+| `register_model` | Registers a trial (the best one by default) as a model version | `write` (the preview needs `read`) |
+| `deploy_model` | Creates an online endpoint for a registered pipeline | `write` (the preview needs `read`; the `public` access mode also needs the workspace administrator role) |
+| `predict` | Scores up to 1000 rows against an endpoint | `predict` or `write` |
+| `quick_train` | Trains and compares models on a CSV, URL or dataset in one call and waits for the result ([guide](/docs/mcp/quickstart/)) | `write` |
+| `deploy_best` | Deploys the best model of a run and returns the endpoint URL, an example request and snippets | `write` |
+| `explain_run` | Explains a run in plain language from stored results | `read` |
+| `list_labeling_projects` | Lists the data labeling projects of a workspace: kind, task, status, items and how many are labeled | `read` |
+| `get_labeling_progress` | Shows a labeling project's progress, how well annotators agree (percent, kappa) and per-person counts | `read` |
+| `get_drift_report` | Shows the latest drift report and the score history of a deployment | `read` |
+| `get_model_validation` | Shows whether the model of a deployment was independently validated: who, the outcome, open findings and any emergency override | `read` |
+| `get_reason_codes` | Reads the [adverse-action reason code table](/docs/model-validation/reason-codes/) of a deployment: codes, texts, method, warnings and the last check | `read` |
+| `get_model_monitor` | Shows the model-monitoring settings, baseline, alert rules and last run of a deployment | `read` |
+| `list_monitor_windows` | Lists the monitoring windows of a deployment with their metrics | `read` |
+| `list_monitor_alerts` | Lists the alerts opened by the monitoring rules of a deployment | `read` |
+| `list_prediction_explanations` | Lists sampled explanations of production rows | `read` |
+| `get_rai_overview` | Shows what can be assessed for a trained model (explanations, error analysis, data balance) | `read` |
+| `get_rai_scorecard` | Returns the Responsible AI scorecard of a model as data | `read` |
+| `list_prediction_schedules` | Lists the [scheduled predictions](/docs/guides/deployments/scheduled-predictions/) of a deployment with their last result | `read` |
+| `create_prediction_schedule` | Schedules predictions of a dataset on a timetable (the preview needs no confirmation) | `write` |
+| `run_prediction_schedule` | Runs a scheduled prediction now | `write` |
+| `list_action_rules` | Lists the actions (message rules) of a deployment | `read` |
+| `test_action_rule` | Sends a test event through an action rule (asks for confirmation) | `write` |
+| `list_metric_definitions` | Lists the [metric definitions](/docs/guides/data/metric-definitions/) of a workspace (approved ones by default) | `read` |
+| `get_metric_definition` | Shows one metric definition with its formula, filters, status and version history | `read` |
+| `list_evidence_packs` | Lists the [evidence packs](/docs/model-validation/evidence-pack/) of a deployment (status, period, SHA-256, signing key id) | `read` |
+| `analyze_customers` | Customer analytics from an orders table: key numbers, RFM segments, ABC, cohorts and overdue customers (no model is trained; [guide](/docs/guides/data/customers/)) | `read` |
+| `check_model_on_new_data` | Scores new data whose real outcome you know with a trained model or a deployment and says if it is still as good as when it was trained (original and new numbers, verdict, business view, drift); never retrains ([guide](/docs/monitoring/check-on-new-data/)) | `write` |
+| `get_new_data_check` | Status and result of a check on new data | `read` |
+| `list_model_aliases` | Aliases such as champion of a registered model and the version each points at ([guide](/docs/guides/models/aliases-and-transfers/)) | `read` |
+| `list_model_transfers` | Model versions copied, exported or imported in a workspace, with signature and validation state | `read` |
+| `get_column_lineage` | Which source columns reach a model version and through which steps ([guide](/docs/guides/models/lineage-and-catalogs/)) | `read` |
+| `get_column_impact` | Recipes, model versions and deployments that read a column of a data source | `read` |
+| `get_cross_workspace_lineage` | Copies, exports and imports of a workspace as lineage edges | `read` |
+| `get_openlineage_events` | OpenLineage run events of the training runs behind model versions, with column lineage | `read` |
+| `list_registry_ci_links` | Links that report registry events as GitHub commit statuses ([guide](/docs/guides/models/registry-events-and-ci/)) | `read` |
+| `list_catalog_connections` | Unity Catalog and Microsoft Purview connections and their last sync (no credentials) | `read` |
+| `list_audit_sinks` | Audit streams (syslog, HTTP, S3 Object Lock) with state and rows shipped (no destinations or credentials; workspace admins only) ([guide](/docs/guides/models/audit-streams/)) | `read` |
+| `list_model_comments` | The discussion thread of a registered model | `read` |
+| `list_deployment_comments` | The discussion thread of a deployment | `read` |
+| `list_feature_views` | Lists the [feature store](/docs/guides/data/feature-store/) catalogue: features, entity keys, freshness and drifted features | `read` |
+| `get_feature_view` | Describes one feature view: features with types, statistics and drift, freshness, and the training sets, models and deployments that use it | `read` |
+| `get_online_features` | Reads the newest published feature values for up to 100 entities | `read` |
+| `get_feature_store_backends` | Online stores of the server (database, Redis) and cache settings | `read` |
+| `list_feature_streams` | Streaming feature ingestions of a view: state, rows, rejections | `read` |
+| `list_feature_transforms` | On-demand transform sets of a workspace with their formulas | `read` |
+| `list_quarantined_rows` | Rows a validation suite set aside, with the rules they broke | `read` |
+| `get_training_set_sql` | The warehouse SQL a training set would run, or why it cannot | `read` |
+| `list_prompts` | Lists the registered prompts of a workspace with their latest version and aliases ([guide](/docs/api/prompts/)) | `read` |
+| `get_prompt` | One prompt version by name and alias or number: template or messages, variables, model settings | `read` |
+| `list_traces` | Recent LLM traces of a workspace: status, duration, tokens, cost, feedback ([guide](/docs/api/llm-tracing/)) | `read` |
+| `get_online_evaluation` | Quality of live LLM traffic: online evaluation rules with 24-hour scores, spend and open alerts ([guide](/docs/api/llm-tracing/)) | `read` |
+| `get_trace` | One LLM trace step by step, with feedback and judge verdicts (long inputs and outputs are cut) | `read` |
+| `list_training_jobs` | Lists the [training jobs](/docs/training/custom-jobs/) of a workspace, optionally of one project or one status: name, status, nodes, GPU hours and package | `read` |
+| `get_training_job` | Shows one training job: status, nodes, error, the last log lines, and its package and registry version | `read` |
+| `list_model_packages` | Lists the [model packages](/docs/training/model-packages/) of a workspace: flavor, origin, serving status and registry version | `read` |
+| `list_training_environments` | Lists the [environments](/docs/training/environments/) of a workspace and their versions: kind, Python version, GPU and whether they are archived | `read` |
+| `get_serving_status` | Shows where an endpoint runs (in-process or a [serving runtime](/docs/guides/deployments/serving-runtimes/)), the runtime health, the SLO state and the active rollout | `read` |
+| `list_deploy_targets`, `list_target_deployments`, `get_target_deployment`, `list_gpu_pools` | Read the [deploy targets](/docs/guides/deployments/deploy-targets/) you connected, the models deployed to them (state, revisions, traffic) and the GPU pools. Credentials are never returned | `read` |
+| `list_stream_consumers` | Lists the [stream consumers](/docs/guides/deployments/async-and-streaming/) of an endpoint with their counters | `read` |
+| `get_async_prediction` | Shows the status and, when finished, the result of an async prediction | `read` |
+| `list_rag_pipelines` | Lists the [RAG pipelines](/docs/api/rag-pipelines/) of a workspace: status, index backend, documents and whether they are served on the gateway | `read` |
+| `get_rag_pipeline` | Shows one RAG pipeline: its policies, index state, documents and the metrics of its latest evaluations | `read` |
+| `query_rag_pipeline` | Retrieval only: the best passages of a pipeline for a query, with score and index used; no model is called | `read` |
+| `list_rag_runs` | Lists retrieval evaluations, session judge runs and simulations with status, spend and metrics | `read` |
+| `get_rag_run` | Shows one run with its metrics and per-item results (judge scores are advisory) | `read` |
+| `get_guardrails` | Lists the endpoints with [guardrails](/docs/api/guardrails/), or shows the rules of one endpoint | `read` |
+| `list_guardrail_events` | Lists the calls where a guardrail fired: rule, action, direction and score (never the text) | `read` |
+| `list_sessions` | Lists the conversations found in traces with their latest judge scores ([guide](/docs/api/agent-evaluation/)) | `read` |
+| `get_session` | Shows one conversation: its turns (cut), judge scores with reasons and the tools called | `read` |
+| `get_tool_metrics` | Per tool called by agents: calls, error rate and p50 / p95 latency | `read` |
+| `list_semantic_models` | Lists the [semantic models](/docs/guides/data/semantic-models/) of a workspace: tables, measures and version | `read` |
+| `describe_semantic_model` | Shows what a model can be asked: tables and visible columns, measures with units and descriptions, hierarchies | `read` |
+| `query_semantic_model` | Runs measures by dimensions with filters, order and limit; joins, governed metrics and row security are applied | `read` |
+| `ask_semantic_model` | Answers a question in words: the AI model proposes a request, the server runs it; the request is shown and advisory | `llm` or `write` |
+
+There are no tools that delete anything.
+
+## Connect your assistant
+
+First create an API key: open the user menu in the app, select **API keys**, and create a key. See [API keys and scopes](/docs/api/api-keys/). Choose the narrowest scope that does the job:
+
+- a key with only `read` can explore and monitor;
+- `read` with `predict` can also score data;
+- only a key with `write` (or default access) can upload, train, register or deploy.
+
+### Connect from Claude Code
+
+mymlflow hosts the MCP server for you. There is nothing to install: you only point your client at the endpoint and send your API key.
+
+- **Address:** `https://labs.mymlflow.com/mcp` (on a self-hosted installation: `https://<your-domain>/mcp`)
+- **Transport:** Streamable HTTP
+- **Authentication:** the header `Authorization: Bearer <API key>`
+
+```bash
+claude mcp add --transport http mlflow https://labs.mymlflow.com/mcp   --header "Authorization: Bearer pck_..."
+```
+
+Or commit a project file `.mcp.json` that reads the key from each developer's environment, so that no key is stored in the repository:
+
+```json
+{
+  "mcpServers": {
+    "mlflow": {
+      "type": "http",
+      "url": "https://labs.mymlflow.com/mcp",
+      "headers": { "Authorization": "Bearer ${MLFLOW_API_KEY}" }
+    }
+  }
+}
+```
+
+### Other clients
+
+Any MCP client that supports Streamable HTTP and custom headers works the same way: give it the URL and the `Authorization` header. In Claude Desktop, add a custom connector with the URL where your plan offers it; for clients configured with a JSON file, use `url` and `headers` as in the example above.
+
+The server answers `401` when a request has no bearer key. Send your API key (it starts with `pck_`) and never share it in a chat or a repository.
+
+## Confirmations and scopes
+
+Three tools can change things or cost money: `start_training_run`, `register_model` and `deploy_model`. They do nothing unless they are called with `confirm: true`. Without it they return a **preview** of what would happen; the deploy preview also checks that the pipeline exists and that the endpoint name is free. That gives you a chance to approve before the assistant acts.
+
+<Warning title="Confirm is a convenience, not a security control">
+`confirm` is an ordinary tool argument. It asks the assistant to show you the consequence first, but an assistant or a client can send `confirm: true` on the first call. What a caller can really do is decided by the platform on every call: the key's scopes (a `read`-only key cannot train, register or deploy), the workspace role (only administrators can create `public` endpoints) and the plan limits.
+</Warning>
+
+Good practice:
+
+- Give the assistant the **least privileged key** that does the job, for example `read` for exploring, and create a separate key if you want it to train.
+- Keep your client's approval prompts for tool calls switched on, especially for the three tools above.
+- Revoke the key when you stop using it. See [API keys and scopes](/docs/api/api-keys/).
+
+Each tool also declares the scope it needs, and the API enforces it. A missing scope comes back to the assistant as an error that quotes the API's `403` message.
+
+### Security notes
+
+- Uploading a file from your own computer is not available through MCP: give the assistant a URL, or upload the file in the web app.
+- When you upload from a URL, the **server** downloads the file, without your credentials. It follows at most three redirects, accepts only public internet addresses, ignores proxy settings, refuses files over 200 MB and stops slow downloads.
+- A deployment with access mode `public` can be called by anyone. The preview warns about this, and only workspace administrators can create one.
+
+## Related
+
+<CardGrid>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Create a narrow key for an assistant.</Card>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">What the deploy tool does in the app.</Card>
+</CardGrid>

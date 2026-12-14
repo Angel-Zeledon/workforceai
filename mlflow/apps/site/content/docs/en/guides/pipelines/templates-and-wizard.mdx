@@ -1,0 +1,125 @@
+---
+title: "Use cases, templates and the quick wizard"
+description: "Start faster from a use case, a pipeline template, a sample or the Quick train wizard."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/baselines"
+  - "craft/problem-framing"
+---
+
+An empty pipeline is not the only way to begin. mymlflow has four shortcuts, from the most guided to the most flexible:
+
+| Shortcut | What you get | Best for |
+|---|---|---|
+| **Use cases** | A new project, a sample dataset and a ready pipeline | Learning the product on a realistic example |
+| **Try a sample dataset** | A project and a pipeline built on a sample of your choice | A fast first run |
+| **Pipeline templates** | Your own saved steps and algorithms, applied to any dataset | Repeating a recipe that works |
+| **Quick train wizard** | One screen: name, task, dataset, target, then run | A baseline with default settings |
+
+<Note>
+These shortcuts create projects, pipelines and runs, so you need a workspace role that can write. Viewers are read-only.
+</Note>
+
+## Start from a use case
+
+A use case is a curated, ready-made example. Each one bundles a sample dataset, a target column, a few preprocessing steps and a short list of algorithms.
+
+<Steps>
+
+### Open Use cases
+
+On the workspace home (the **Projects** page), select **Start from a use case**. The gallery shows one card per template.
+
+### Read the card
+
+Each card names the task and lists the **Sample dataset**, the **Target**, the **Algorithms** and the **Preprocessing** steps. The card also shows a version number (`v1`).
+
+### Select Use this template
+
+Select **Use this template**. mymlflow creates a project, registers the sample dataset in your workspace, and builds the pipeline. Then it opens the pipeline in Pipeline Studio.
+
+</Steps>
+
+The use cases available today are:
+
+| Use case | Task | Sample dataset |
+|---|---|---|
+| **Churn prediction** | Classification | Employee data, predicting who leaves (a stand-in for customer churn) |
+| **Price regression** | Regression | Diamond data, predicting the price |
+| **Credit default risk** | Classification | Credit data, predicting default |
+| **Customer segmentation** | Clustering | Jewellery customers, grouped by similarity |
+| **Classify product photos** | Image classification | Generated fabric patterns, three classes (synthetic images, not real photos). See [Classify images](/docs/guides/data/classify-images/) |
+
+Using a template twice creates a second project with a numbered name, for example `Churn prediction (2)`. The sample dataset is reused if it is already in your workspace. If a template's sample is missing on your server, you see an error that the sample dataset is not available.
+
+The pipeline is a normal pipeline: change anything you like, then train. See [Build a pipeline](/docs/guides/pipelines/pipeline-studio/).
+
+## Pipeline templates
+
+A **pipeline template** is a recipe you made yourself: the steps and the algorithm selection, without a dataset. Templates belong to the workspace, so your whole team can use them.
+
+### Save a template
+
+In the **Pipelines** list, select **Save as template** on a pipeline, give it a **Template name** and select **Save template**. The steps and the model selection are copied. The dataset is not.
+
+### Use a template
+
+The **Templates** section of the Pipelines page lists your saved templates, each with its task and number of steps. Select **Use template**. Choose a **Dataset** and, if needed, a **Target column**, then select **Create pipeline**.
+
+If you pick a dataset, mymlflow checks that the columns named in the template's steps exist in that dataset. A step that refers to a missing column is reported so you can fix it in the editor. A template that is created without a dataset shows **No dataset yet** as its dataset.
+
+To remove a template, select its delete button. Pipelines that were already created from it are not affected.
+
+## Try a sample dataset
+
+If you want a first run in a minute, use a sample. There are two routes:
+
+- On the workspace home, the **Get started** checklist has **Try a sample dataset**. It creates a sample project and opens its pipeline.
+- Select **Browse samples** to pick a specific dataset. See [Add data](/docs/guides/data/add-data/#add-a-sample-dataset).
+
+A sample must be a classification or a regression dataset, because those have a target column. Other samples can be added as data, but not turned into a project in one click.
+
+The **Get started** checklist tracks your progress with four items: **Upload a dataset**, **Build a pipeline**, **Train algorithms** and **Review results**. Each item ticks itself when you do it. Select **Dismiss** to hide the checklist.
+
+## Quick train wizard
+
+The Quick train wizard is a single screen for a fast baseline. In a project, select **Pipelines**, then **New**, then **Quick train wizard**.
+
+<Steps>
+
+### Name and task
+
+Enter an **Experiment name** and choose a **Task**: **Classification**, **Regression**, **Clustering**, **Anomaly detection** or **Time series**. Each task shows a one-line description.
+
+### Pick the data
+
+Under **Data source**, choose a CSV from the workspace. Choose the **Target column**, or select **Choose from data** to browse the columns. The wizard shows a **Suggested for this dataset** line with the task that fits the data, but you decide.
+
+### Check the configuration
+
+The **Configuration** section holds the defaults for the train and test split, preprocessing and cross-validation. The defaults are reasonable. Open it only if you want to change something. You can also pick a saved experiment template under **Start from template** to fill these settings.
+
+### Create and run
+
+The summary says what will happen, for example that it will create an experiment named baseline, predicting churn, and then compare models on your dataset. Select **Create & run experiment**. mymlflow trains a set of algorithms with the default settings and opens the run.
+
+</Steps>
+
+If you have configured an AI provider, **Ask AI** proposes a setup. It is advisory only: you copy the values you like and nothing runs without your approval. See [The AI advisor](/docs/guides/ai-advisor/).
+
+<Tip title="When to use which">
+Start with the wizard or a sample to get a baseline. A baseline tells you how good a trivial approach is, so you can tell whether more work pays off. Then move to Pipeline Studio to control the steps and the algorithms.
+</Tip>
+
+### Experiment templates
+
+The wizard's **Start from template** list uses **Experiment templates**: saved bundles of a task and setup values. They are managed in the workspace settings, in the **Templates** section. Admins can create and delete them, and other members can read them. They are different from pipeline templates, which hold steps and algorithms.
+
+## Next steps
+
+<CardGrid>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Edit the steps and choose the algorithms yourself.</Card>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Understand the leaderboard of your first run.</Card>
+<Card title="Add data" href="/docs/guides/data/add-data/">Bring your own file instead of a sample.</Card>
+</CardGrid>

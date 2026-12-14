@@ -1,0 +1,31 @@
+---
+title: "Almacenamiento cloud, Databricks, Hugging Face y trackers"
+description: "Resumen de las integraciones cloud y de trackers, con los errores frecuentes y un enlace a una página por conector."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+Todo empieza como una **conexión** en Ajustes, con la clave guardada en un **secreto**. Cada conexión tiene un botón **Probar**; si falla, muestra un mensaje con código en tu idioma (por ejemplo "No se encontró el bucket" o "El SQL warehouse está detenido").
+
+Una cuenta de evaluación tiene todas las funciones, con límites: hasta 10 conexiones cloud y 200 MB por importación. Una licencia quita los límites.
+
+## Páginas por conector
+
+- [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/)
+- [Conectar Databricks](/docs/guides/data/connect-databricks/)
+- [Importar desde y subir a Hugging Face](/docs/guides/data/connect-huggingface/)
+- [Mover ejecuciones desde y hacia Weights & Biases y Comet](/docs/guides/data/connect-wandb-comet/)
+- [Notas de Snowflake y BigQuery](/docs/guides/data/connect-snowflake-bigquery/)
+
+## Errores frecuentes
+
+| Mensaje | Qué revisar |
+|---|---|
+| No se encontró el bucket o contenedor | El nombre, y que las credenciales puedan verlo |
+| No se indicaron credenciales | Vincula un secreto a la conexión |
+| Este servidor no permite usar sus propias credenciales cloud | Añade un secreto, o consulta al operador |
+| El SQL warehouse está detenido o no disponible | Inícialo en Databricks |
+| La licencia de este repositorio necesita tu confirmación | Lee la licencia y confirma |
+| Este repositorio es restringido | Acepta sus términos en huggingface.co con la cuenta de tu token |

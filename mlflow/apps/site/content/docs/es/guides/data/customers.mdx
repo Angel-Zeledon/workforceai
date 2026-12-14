@@ -1,0 +1,89 @@
+---
+title: "Mis clientes"
+description: "De una tabla de pedidos a tus mejores clientes, quién se está alejando y pipelines de abandono y valor ya listos, sin escribir código."
+status: complete
+updated: "2026-12-07"
+---
+
+**Mis clientes** convierte una tabla con una fila por pedido en respuestas útiles para el dueño de una tienda: quiénes son tus mejores clientes, quiénes se han callado, cuántos vuelven tras su primer pedido y una forma ya preparada de predecir quién se irá y cuánto valdrá cada cliente.
+
+La primera parte es aritmética sencilla sobre tus pedidos. No se entrena ningún modelo, el mismo archivo da siempre los mismos números y ves resultados en segundos. La segunda parte crea las tablas y los pipelines para las predicciones.
+
+## Qué necesitan tus pedidos
+
+Una fila por pedido (o por línea de pedido), con tres columnas:
+
+| Columna | Qué contiene |
+|---|---|
+| Cliente | Un id o correo igual en todos los pedidos de esa persona |
+| Fecha del pedido | El día del pedido |
+| Importe del pedido | Lo que valió el pedido, mejor **sin impuestos ni envío** (una columna de subtotal o de ventas netas). Textos como `1,234.56` o `1.234,56 EUR` se leen bien |
+
+Las columnas opcionales enriquecen los resultados: un **número de pedido** (varias líneas del mismo pedido se unen en una), un **producto** (añade la lista ABC de productos) y un **canal** (lo usan los modelos de predicción). Las columnas se detectan por nombre en inglés y español; puedes cambiar cualquiera.
+
+Los pedidos pueden ser un archivo CSV, un enlace, una tabla de base de datos o una [conexión de Shopify o WooCommerce](/docs/guides/data/connections/) (su tabla `orders` u `order_lines`: `net_sales`, `counts_as_sale` y `customer_key` se usan tal cual). Las hojas de cálculo y los Parquet subidos no se leen como pedidos. ¿No tienes pedidos a mano? Usa **Probar con una tienda de ejemplo**.
+
+### Qué cuenta como venta
+
+Las cifras son **ingresos netos**, para que cuadren con tu informe de ventas y no con el dinero que pasó por caja:
+
+- **Los pedidos cancelados, anulados, fallidos, pendientes, en borrador y de prueba** no son ventas. Indica una columna de estado (o una fecha de cancelación, o una marca sí/no de prueba) en **Más columnas** y se dejan fuera y se cuentan en las notas.
+- **Las devoluciones se restan de su pedido.** Con número de pedido, una línea negativa se resta del pedido al que pertenece; un pedido devuelto por completo deja de contar. También se resta una columna de reembolso. Una fila negativa que no se puede asociar a un pedido se deja fuera y se cuenta.
+- **Impuestos y envío** se descuentan de un total bruto cuando indicas esas columnas. Si solo hay un total con impuestos, la tarjeta de ingresos lo dice.
+- **Precios con IVA incluido** (la mayoría de tiendas europeas): con un archivo subido, marca **Los precios incluyen impuestos** en **Más columnas**. Si eliges una columna de impuestos, se resta; si no, indica el tipo de IVA y los importes se dividen entre 1 + el tipo (con un 21 %, 121 pasa a 100). Está desactivado por defecto y las conexiones con tiendas no lo necesitan: ya dan ventas netas.
+- **Una moneda por análisis.** Los pedidos en varias monedas se rechazan con un mensaje claro.
+- Con una columna de **coste**, el valor de un cliente es el **margen**, no los ingresos.
+
+### Invitados e identidad
+
+Una compra como invitado no es un id de cliente: WooCommerce da a todos los invitados el id `0` y sumarlos crearía un único "cliente" gigante. Los ids como `0`, vacío o `guest` pasan a usar el **correo** (sin espacios y en minúsculas, así que `Ana@Tienda.com ` y `ana@tienda.com` son la misma persona). Un pedido de invitado sin ninguno de los dos queda fuera de todas las cifras por cliente y se cuenta en las notas ("12 pedidos de invitados no se asignan a ningún cliente"). Las filas con fecha o importe ilegibles también se dejan fuera y se cuentan.
+
+<Steps>
+
+1. Abre **Datos** y elige **Mis clientes** (o ve a `/workspaces/<id>/customers`).
+2. Elige los datos de pedidos y pulsa **Analizar mis clientes**. Revisa las columnas y cámbialas si hace falta.
+3. Lee las pestañas: **Resumen**, **Segmentos**, **Mejores clientes**, **Cohortes** y **Atrasados**.
+4. Para predecir, pulsa **Crear modelos de predicción**. No hay nada que configurar.
+
+</Steps>
+
+## Qué obtienes
+
+- **Resumen**: clientes, pedidos, ingresos, pedido medio, cuántos volvieron a comprar y cuánto aporta el 10% mejor, más notas como un historial corto o pocos compradores recurrentes.
+- **Segmentos (RFM)**: cada cliente recibe una nota de 1 a 5 por lo reciente, lo frecuente y lo mucho que compró, y se coloca en un grupo como mejores clientes, fieles, en riesgo, no podemos perderlos o perdidos. Cuando la mayoría compró una sola vez, la frecuencia usa tramos fijos (1, 2, 3, 4-5, 6+ pedidos) para que dos pedidos no basten para ser "mejores clientes". La nota de gasto decide quién es mejor cliente y quién es un gran comprador que "no podemos perder". Junto a cada grupo ves lo que ese grupo hizo de verdad en el periodo siguiente, medido con tus propios pedidos pasados: la parte que volvió a comprar y el gasto medio. Descarga todos los clientes con su grupo en CSV.
+- **Mejores clientes (ABC)**: clientes (y productos) ordenados por ingresos. A aporta el primer 80%, B el siguiente 15% y C el último 5%.
+- **Cohortes**: clientes agrupados por el mes de su primer pedido, con la parte que volvió a pedir al cabo de 1, 2, 3 meses y así.
+- **Atrasados**: clientes recurrentes que llevan más del doble de lo habitual entre pedidos, primero los que más gastan. Una lista de a quién vigilar, sin ningún modelo.
+
+### Sobre quién actuar
+
+Los clientes con más probabilidad de irse no son los que más responden a un descuento: muchos ya lo decidieron y otros habrían vuelto igual (reciben el descuento para nada). Usa las listas para decidir a quién vigilar y con quién hablar, y antes de enviar una oferta reserva un **grupo de control**: elige "Reservar el 10%" junto a la descarga y el CSV lleva una columna `group` (`contact` o `control`). La lista de atrasados empieza con un 10% reservado (puedes elegir ninguno). Siempre son los mismos clientes, y el modelo de abandono creado con estos pedidos aparta a los mismos en sus archivos por lotes y listas programadas. Las personas de la lista de oposición del espacio de trabajo no aparecen en el archivo. Tras la campaña, usa los resultados en **A quién le sirve** (uplift) para saber a quién movió de verdad la oferta.
+
+## Predice abandono y valor
+
+**Crear modelos de predicción** crea, de una vez:
+
+- un conjunto de **entrenamiento de abandono**: una fila por cliente activo y fecha de corte, con datos calculados hasta esa fecha y una columna `churned`;
+- un conjunto de **entrenamiento de gasto** con `spend_next` (ingresos netos del periodo siguiente, 365 días por defecto, menos si tu historial es corto) o `margin_next` si indicas una columna de coste;
+- un conjunto **clientes hoy** con los mismos datos al último día de tu historial, listo para puntuar;
+- un proyecto con dos pipelines, **Riesgo de abandono** y el de gasto, con pasos y modelos razonables ya elegidos.
+
+**El abandono es una definición que eliges, no un hecho.** En una tienda nadie se da de baja: simplemente deja de comprar. Por defecto, un cliente recurrente cuenta como perdido tras **el doble de su propio tiempo habitual entre pedidos** (de 30 a 365 días), y quien compró una sola vez tras la **ventana de la tienda**: los días en que 8 de cada 10 de tus clientes que vuelven hacen otro pedido (90 días si hay muy pocas recompras para medirla). Puedes escribir tu propia ventana en **Avanzado** (café ~45 días, moda ~120, muebles ~365) o usar la misma ventana para todos.
+
+Solo se predice sobre clientes que **siguen activos**: quien lleva más de tres de sus ventanas sin comprar ya se fue y no es un caso a predecir (sigue en los segmentos Perdidos e Hibernando). Las tablas de entrenamiento apilan **hasta cuatro fechas de corte separadas un trimestre** (`snapshot_date`), para que una temporada no defina el modelo, y la validación cruzada deja a cada cliente en un solo bloque. Los datos solo usan pedidos hasta cada fecha de corte y el resultado solo los días posteriores, así que un modelo nunca aprende del futuro.
+
+El pipeline de gasto se ordena por R2, no por error absoluto medio: la mayoría de los clientes no gasta nada el año siguiente y el MAE premiaría predecir casi cero para todos. Lee su resultado por tramos (el 10% de arriba, el 20% siguiente...), no como un importe por persona.
+
+### Las tablas siguen a tus pedidos
+
+Las tres tablas son una receta sobre tus pedidos, no copias fijas. Cuando los pedidos se actualizan (una conexión de tienda, un enlace o una tabla de base de datos que se actualiza de forma programada), las tablas se rehacen con los pedidos nuevos, así que una predicción programada sobre "clientes hoy" puntúa a los clientes de esta semana y un reentreno aprende de las fechas de corte más recientes. También puedes pulsar **Actualizar** en cualquiera de las tablas. Con un archivo subido, sube los pedidos nuevos o conecta la tienda para conseguirlo.
+
+Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre "clientes hoy" (con [predicciones por lotes](/docs/guides/deployments/batch-predictions/) o programadas) para obtener una lista puntuada.
+
+<Warning title="Historial corto">
+Crear las tablas de predicción necesita al menos 60 días de pedidos y 50 clientes antes de la fecha de corte. Las predicciones mejoran con seis meses o más. La estimación de valor solo aprende de los clientes que vuelven a comprar: con menos de unos 180 días de pedidos o 200 clientes recurrentes se crea igualmente, pero la pestaña Segmentos y el resultado de la creación avisan de que es aproximada, así que úsala para ordenar segmentos y no como un importe. Las pestañas de análisis funcionan con cualquier cantidad de datos y las notas avisan cuando un resultado es débil. Los valores son estimaciones de un modelo sobre el gasto del periodo, no una promesa en dinero.
+</Warning>
+
+## Desde la API y MCP
+
+El mismo análisis está en la API: `POST /api/v1/data-sources/{id}/customers/analyze` (ámbito `read`), `.../export` (CSV de clientes o de atrasados; `control_percent` añade el grupo de control) y `.../build` (ámbito `write`); `POST /api/v1/workspaces/{id}/customers/example` crea el ejemplo. El [servidor MCP](/docs/mcp/server/) tiene la herramienta de solo lectura `analyze_customers`.

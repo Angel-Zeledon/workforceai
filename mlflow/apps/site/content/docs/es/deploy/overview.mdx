@@ -1,0 +1,88 @@
+---
+sourceHash: "ff144e11f517"
+title: "Elige dónde desplegar"
+description: "Ejecuta un modelo en mymlflow, en tu propia nube con un kit de despliegue, o descárgalo como archivo."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+---
+
+Un modelo entrenado solo es útil cuando algo puede llamarlo. mymlflow te ofrece tres formas de poner un modelo a trabajar. Puedes ejecutarlo en mymlflow, ejecutarlo en tu propia nube o clúster con un kit de despliegue, o descargarlo como archivo y usarlo en tu propio código. Las tres parten del mismo punto: un candidato de modelo que terminó de entrenarse.
+
+## Tres formas de poner un modelo en producción
+
+**Desplegar en mymlflow.** mymlflow sirve el modelo por ti. Obtienes un endpoint de predicción, historial de versiones con reversión, un panel de pruebas, predicciones por lotes y monitorización, sin instalar nada. Es la ruta más rápida y la que eligen la mayoría de los equipos al empezar. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+**Desplegar en cualquier lugar con un kit de despliegue.** mymlflow genera un archivo zip para la plataforma que elijas. Contiene un pequeño servicio de predicción, una definición de contenedor y los archivos que necesita esa plataforma. Tú construyes la imagen y la ejecutas en tu propia cuenta, así que el modelo y sus datos de entrada nunca pasan por mymlflow. Elige esta opción cuando los datos deban quedarse dentro de tu red o cuando ya operes contenedores.
+
+**Descargar el modelo.** Obtienes el modelo ajustado como archivo (joblib, pickle u ONNX) o como paquete con un script, requisitos fijados y un README. Elige esta opción cuando el modelo se ejecute dentro de otra aplicación, un notebook o un trabajo por lotes que tú controlas. Consulta [Descargar el modelo](/docs/deploy/download-model/).
+
+### Dónde encontrarlas
+
+Las tres opciones están en un mismo panel llamado **Desplegar y exportar**. Hay dos formas de abrirlo:
+
+- En la página de una ejecución, selecciona **Desplegar el mejor modelo**. El panel se abre con el mejor modelo de la ejecución.
+- En la página de un candidato de modelo, abre la pestaña **Desplegar y exportar**.
+
+Si una ejecución tiene varios candidatos, usa el menú **Modelo** en la parte superior del panel para cambiar de uno a otro. El panel tiene tres pestañas:
+
+| Pestaña | Qué hace |
+|---|---|
+| **Descargar** | Descarga el modelo como joblib, pickle, ONNX o paquete completo (zip). |
+| **Desplegar en cualquier lugar** | Despliega en mymlflow, o descarga un kit de despliegue para Docker, AWS, Azure, Google Cloud o Kubernetes. |
+| **Monitorearlo** | Registra un modelo que ejecutas en otro lugar para que mymlflow muestre sus predicciones y su deriva. |
+
+<Screenshot src="/docs/img/deploy-overview-panel.png" alt="El panel Desplegar y exportar con la pestaña Desplegar en cualquier lugar abierta" />
+
+<Note title="Qué modelos se pueden exportar">
+Solo puede exportarse o desplegarse un candidato que se entrenó correctamente y tiene un modelo guardado. Los modelos de referencia (baseline) son solo puntos de comparación, así que el panel muestra un mensaje en lugar de las opciones. Cualquier persona que pueda ver la ejecución puede descargar desde ella. Registrar un modelo para monitorización requiere permiso de escritura en el espacio de trabajo.
+</Note>
+
+## Comparación
+
+| | Desplegar en mymlflow | Kit de despliegue | Descargar |
+|---|---|---|---|
+| Quién ejecuta el modelo | mymlflow | Tú | Tú |
+| Qué haces | Elegir un nombre y un modo de acceso | Construir y ejecutar una imagen de contenedor | Cargar el archivo en tu código |
+| Las predicciones pasan por mymlflow | Sí | No | No |
+| Versiones, reversión y panel de pruebas | Sí | Los gestionas tú | Los gestionas tú |
+| Monitorización en mymlflow | Automática | Registrar el despliegue y enviar predicciones | No incluida |
+| Autenticación en el endpoint | Clave de API, sesión del espacio de trabajo o público, a tu elección | Ninguna integrada: pon una pasarela delante | No aplica |
+| Mejor para | Poner un modelo en línea rápidamente | Datos que deben quedarse en tu nube | Incrustar un modelo en una aplicación |
+
+## El kit de despliegue
+
+Un kit se genera para un modelo y una plataforma. Selecciona **Descargar kit** en la tarjeta de la plataforma que quieras. Las plataformas son:
+
+| Tarjeta | Se ejecuta en | Guía |
+|---|---|---|
+| **Docker** | Cualquier equipo que ejecute Docker | [Desplegar con Docker](/docs/deploy/docker/) |
+| **AWS ECS** | Amazon Elastic Container Service sobre Fargate | [Desplegar en AWS](/docs/deploy/aws/) |
+| **AWS SageMaker** | Un endpoint de Amazon SageMaker | [Desplegar en AWS](/docs/deploy/aws/) |
+| **Azure Container Apps** | Azure Container Apps | [Desplegar en Azure](/docs/deploy/azure/) |
+| **Google Cloud Run** | Google Cloud Run | [Desplegar en Google Cloud](/docs/deploy/gcp/) |
+| **Kubernetes** | Cualquier clúster de Kubernetes | [Desplegar en Kubernetes](/docs/deploy/kubernetes/) |
+
+Selecciona **Cómo desplegar** en una tarjeta para ver tres pasos breves. El zip también contiene un `README.md` con los comandos exactos para tu modelo, así que puedes seguirlo sin volver a esta página.
+
+Todos los kits contienen los mismos archivos base: el modelo ajustado, un servicio de predicción en FastAPI (`app.py`), un `Dockerfile`, un `requirements.txt` con versiones fijadas, las columnas de entrada esperadas y una solicitud de ejemplo. De una plataforma a otra solo cambian los archivos bajo `deploy/`. El kit también incluye el paquete portable, así que el modelo puede ejecutarse sin el servicio.
+
+<Warning title="El servicio de predicción no tiene autenticación">
+El servicio de un kit no comprueba quién hace la llamada y no usa TLS. Nunca lo expongas directamente a internet. Ponlo detrás de un balanceador de carga, una pasarela de API o una red privada que autentique a quien llama. Los manifiestos del kit usan por defecto una exposición privada siempre que la plataforma lo permite. Carga solo modelos y kits en los que confíes: el archivo del modelo es un pickle de Python, y cargarlo ejecuta código.
+</Warning>
+
+## Monitorear modelos desplegados en otro lugar
+
+Un modelo que ejecutas en tu propia nube puede seguir informando a mymlflow. Abre la pestaña **Monitorearlo**, elige un **Nombre** y una **Plataforma**, y selecciona **Registrar despliegue**. mymlflow muestra una **Clave de ingesta**, una **URL de monitoreo**, **Variables de entorno** listas para usar y un **Fragmento de Python**. La clave se muestra una sola vez, así que cópiala antes de salir del panel.
+
+Cuando el servicio de tu kit tiene configuradas la URL de monitoreo y la clave, envía cada predicción a mymlflow en segundo plano. Si mymlflow no es accesible, las predicciones siguen funcionando y los registros se descartan. Después, el volumen de predicciones del modelo y su deriva aparecen en mymlflow junto a tus otros despliegues. Para el procedimiento completo, lee [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar con Docker" href="/docs/deploy/docker/">Construye el kit en una imagen y ejecútala en cualquier lugar.</Card>
+<Card title="Descargar el modelo" href="/docs/deploy/download-model/">Usa el modelo como archivo en tu propio código.</Card>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Sirve el modelo desde el propio mymlflow.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Envía predicciones desde tu plataforma a mymlflow.</Card>
+</CardGrid>

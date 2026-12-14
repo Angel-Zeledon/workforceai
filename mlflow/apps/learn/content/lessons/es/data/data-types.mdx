@@ -1,0 +1,133 @@
+---
+sourceHash: "e42a85d9b79d"
+title: "Tipos de datos: números, categorías, texto y fechas"
+description: "Cada tipo de columna requiere un tratamiento distinto; identificar el tipo correcto es la primera decisión de modelado."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Distinguir columnas numéricas, categóricas, ordinales, de texto y de fecha"
+  - "Detectar números que en realidad son categorías"
+  - "Elegir un primer paso de preprocesamiento para cada tipo"
+prerequisites: []
+docs:
+  - "concepts/data"
+  - "guides/data/explore"
+tryIt:
+  section: data
+  label: "Abre el perfil de un conjunto de datos"
+  steps:
+    - "Abre Datos, busca un conjunto de datos y elige Explorar."
+    - "Abre la pestaña Columnas y lee el chip de Tipo de cada columna."
+    - "Busca una columna cuyo tipo detectado no sea el que esperarías, como un código postal guardado como número, y decide cómo debe tratarse."
+quiz:
+  - q: "Una columna llamada zip_code tiene valores como 28001 y 08002. ¿Cómo debe tratarla un modelo?"
+    options:
+      - "Como número, porque está formada por dígitos"
+      - "Como categoría, porque la aritmética con códigos postales no tiene sentido"
+      - "Como texto, para contarla por palabras"
+      - "Siempre debe eliminarse"
+    answer: 1
+    explain: "Los códigos postales son etiquetas de lugares. 28001 no es «más» que 08002 en ningún sentido útil, y la diferencia entre dos códigos no significa nada. Tratalos como categorías (o deriva una región a partir de ellos)."
+  - q: "Una columna «tamaño» tiene los valores pequeño, mediano y grande. ¿Qué tipo de columna es y qué codificación es sensata?"
+    options:
+      - "Nominal; la única opción es la codificación one-hot"
+      - "Ordinal; asigna rangos como 1, 2 y 3 para conservar el orden"
+      - "Numérica; úsala tal cual"
+      - "Fecha; extrae el mes"
+    answer: 1
+    explain: "Los valores tienen un orden natural, así que la columna es ordinal. Asignarles rangos conserva ese orden, que un modelo puede usar. La codificación one-hot descartaría el orden."
+  - q: "¿Por qué el mes a menudo se codifica como un par de valores seno y coseno en lugar de los números del 1 al 12?"
+    options:
+      - "Para que la columna sea más grande"
+      - "Porque los modelos no pueden leer enteros"
+      - "Para que diciembre (12) y enero (1) queden cerca, como lo están en la realidad"
+      - "Para eliminar el año"
+    answer: 2
+    explain: "Los meses se repiten en un ciclo. Como números simples, diciembre y enero parecen estar a 11 unidades de distancia. En un círculo son vecinos, y el par de valores seno y coseno los coloca ahí."
+---
+
+## Intuición
+
+Una celda de una hoja de cálculo guarda un valor, pero los mismos dígitos pueden significar cosas muy distintas. El número 28001 podría ser un precio, un número de visitantes o un código postal. En los dos primeros casos es una cantidad y tiene sentido promediar. Como código postal es solo un nombre para un lugar. Un modelo que trata el código postal como cantidad buscará un patrón en «códigos postales más grandes», lo cual no tiene sentido.
+
+Por eso la primera decisión de modelado no es el algoritmo. Es decidir **qué clase de cosa es cada columna**, porque el tipo determina qué operaciones tienen sentido y cómo debe prepararse la columna.
+
+Cinco tipos cubren la mayoría de las columnas:
+
+- **Numérica.** Una cantidad en la que las distancias y los promedios significan algo: edad, precio, temperatura, número de visitas.
+- **Categórica (nominal).** Una etiqueta de un conjunto sin orden: país, color, tipo de producto.
+- **Ordinal.** Una etiqueta con un orden natural pero sin pasos iguales: pequeño, mediano, grande; o una calificación de satisfacción de «mala» a «excelente».
+- **Texto.** Lenguaje libre: reseñas, comentarios, descripciones.
+- **Fecha y hora.** Un momento en el tiempo, que tiene estructura interna: año, mes, día de la semana, hora.
+
+Hay dos tipos más que conviene mencionar. Los **booleanos** (sí o no) se comportan como una categoría de dos valores. Los **identificadores** (número de cliente, número de pedido) son etiquetas únicas que nombran una fila pero no dicen nada sobre ella.
+
+## Visualízalo
+
+<Figure caption="Los cinco tipos de columna, un ejemplo de cada uno y el primer paso de preparación habitual. Son puntos de partida, no reglas fijas.">
+<DataTypeCards cards={[{ type: "Numérica", example: "34.5, 120, 0.02", first: "Revisa el rango; escala si hace falta" }, { type: "Categórica", example: "rojo, azul, verde", first: "Codificación one-hot" }, { type: "Ordinal", example: "bajo < medio < alto", first: "Asigna rangos 1, 2, 3" }, { type: "Texto", example: "comentarios libres", first: "Conviértelo en conteos o descártalo" }, { type: "Fecha", example: "2026-03-14", first: "Extrae partes: mes, día de la semana" }]} firstStepLabel="Primer paso" />
+</Figure>
+
+Las trampas vienen de columnas que **parecen** un tipo y **son** otro:
+
+| Parece | Es en realidad | Por qué importa |
+|---|---|---|
+| Código postal, código de área telefónico | Categoría | La aritmética con etiquetas no tiene sentido |
+| Número de cliente, número de pedido | Identificador | Único por fila; un modelo solo puede memorizarlo |
+| Una calificación de 1 a 5 | Ordinal (a menudo tratada como numérica) | El paso de 1 a 2 puede no equivaler al paso de 4 a 5 |
+| Un año como 2026 | Numérica o fecha, según el uso | Revisa si la tendencia en el tiempo es el punto |
+| Banderas 0 y 1 | Booleana (una categoría) | La media es una proporción, no un valor típico |
+
+## La matemática
+
+La preparación convierte cada tipo en números que un modelo puede usar. Tres fórmulas pequeñas cubren los casos comunes.
+
+**La codificación one-hot** de una categoría con <M tex="k" /> valores distintos crea <M tex="k" /> columnas de 0 y 1. Una fila con el valor <M tex="j" /> recibe un 1 en la columna <M tex="j" /> y 0 en las demás. No hay orden entre las columnas, lo cual es exactamente lo correcto para datos nominales.
+
+**La codificación ordinal** asigna valores ordenados a rangos, por ejemplo pequeño, mediano, grande a 1, 2, 3. Supone que los pasos son aproximadamente iguales, así que verifica que esto sea razonable.
+
+**La codificación cíclica** sirve para valores que dan la vuelta, como el mes <M tex="m" /> en un año de 12 meses. Reemplaza <M tex="m" /> por dos columnas:
+
+<MathBlock tex="\sin\!\left(\frac{2\pi m}{12}\right), \qquad \cos\!\left(\frac{2\pi m}{12}\right)" />
+
+Cada mes se convierte en un punto de un círculo, y los meses vecinos son puntos vecinos, incluidos diciembre y enero. El mismo truco funciona para el día de la semana (periodo 7) y la hora (periodo 24).
+
+## Ejemplo resuelto
+
+Toma una tabla de clientes ilustrativa con ocho columnas y decide el tipo y el primer paso para cada una.
+
+| Columna | Valores de ejemplo | Tipo | Primer paso |
+|---|---|---|---|
+| customer_id | C-10492 | Identificador | Excluir del modelo |
+| age | 34, 61 | Numérica | Revisar el rango; escalar si el algoritmo lo necesita |
+| zip_code | 28001, 08002 | Categórica | Codificación one-hot, o agrupar en regiones |
+| plan | básico, estándar, premium | Ordinal | Asignar 1, 2, 3 |
+| country | ES, FR, PT, IT | Categórica | Codificación one-hot (4 columnas) |
+| signup_date | 2026-03-14 | Fecha | Extraer mes y día de la semana; calcular días desde el alta |
+| comment | «atención lenta» | Texto | Descartar al inicio, o contar palabras |
+| churned | sí, no | Booleana | Este es el objetivo a predecir |
+
+**Verifica la codificación cíclica.** Para el mes 12 (diciembre) el par es <M tex="(\sin 2\pi, \cos 2\pi) = (0, 1)" />. Para el mes 1 (enero) es <M tex="(\sin 30^\circ, \cos 30^\circ) = (0.5, 0.866)" />. La distancia en línea recta entre estos dos puntos es <M tex="\sqrt{0.5^2 + (1 - 0.866)^2} = 0.518" />, la misma que entre cualquier par de meses vecinos. Diciembre y junio, en lados opuestos del círculo, están a distancia 2. Como números simples, diciembre y enero diferirían en 11 y se tratarían como lejanos.
+
+**Cuenta las columnas.** Después de estos pasos, el modelo ve: age (1), plan (1), zip_code (una columna por código distinto), country (4), el mes como seno y coseno (2), el día de la semana (según se necesite), y los días desde el alta (1). Una columna de alta cardinalidad como zip_code es la que hay que vigilar, porque puede añadir miles de columnas. Agrupar los valores poco frecuentes o usar una región más amplia suele ser mejor.
+
+## Cómo lo hace mymlflow
+
+El perfil de datos lee cada columna y le asigna uno de cinco chips de **Tipo**: **numérico**, **categórico**, **fecha y hora**, **booleano** o **texto**. Para verlo, abre **Datos**, elige un conjunto de datos y selecciona **Explorar**, luego abre la pestaña **Columnas**. Puedes buscar columnas, filtrar por tipo y expandir una columna para ver estadísticas, valores más frecuentes o valores de muestra.
+
+Cosas que conviene saber:
+
+- El perfil adivina el tipo a partir de los valores. No sabe que una columna de dígitos es un código postal, así que revisa los chips tú mismo. No hay un tipo ordinal aparte; una categoría ordenada aparece como categórica, y tú decides cómo codificarla.
+- Las columnas con un valor único en cada fila se marcan como **similares a un ID**, y las columnas con un solo valor para todas las filas se marcan como **constantes**. Ninguna de las dos ayuda a un modelo.
+- En **Pipelines**, la lista **Elegir...** de una columna agrupa las transformaciones en **Rellenar vacíos**, **Escalar números** y **Convertir categorías en números**, que coinciden con los primeros pasos de la tabla anterior.
+
+## Errores comunes
+
+- **Tratar códigos como números.** Los códigos postales, los códigos de producto y etiquetas similares parecen numéricos. Un modelo buscará un orden que no existe. Conviértelos en categorías.
+- **Dejar un identificador dentro.** Un id único permite a un modelo flexible memorizar filas. Se ve excelente en el entrenamiento y falla con clientes nuevos. Excluye los identificadores.
+- **Codificar con one-hot una columna con miles de valores.** Crea una tabla enorme y dispersa, y ralentiza todo. Agrupa los valores poco frecuentes o usa una etiqueta de nivel superior.
+- **Codificar valores ordenados como si no tuvieran orden.** Aplicar one-hot a «pequeño, mediano, grande» descarta el orden. Usa rangos cuando el orden aporta información.
+- **Usar una fecha cruda.** Una marca de tiempo como un único número grande casi no sirve. Extrae las partes que importan (mes, día de la semana, días desde un evento).
+- **Confiar ciegamente en el tipo detectado.** La detección automática es una primera suposición. Mirar unos pocos valores por columna detecta los tipos equivocados.

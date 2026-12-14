@@ -1,0 +1,105 @@
+---
+sourceHash: "54cfd3b80206"
+title: "Pronóstico de series temporales"
+description: "Pronostica valores futuros: columna de fecha, horizonte, folds ordenados en el tiempo, modelos y la vista de pronóstico."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "time-series/components"
+  - "time-series/stationarity"
+  - "time-series/forecasting-models"
+  - "time-series/backtesting"
+---
+
+El pronóstico de series temporales predice valores futuros de un número que se registra a lo largo del tiempo: ventas diarias, demanda mensual, consumo de energía por hora. A diferencia de la regresión, el orden de las filas importa, así que mymlflow nunca las mezcla y siempre prueba un modelo con periodos posteriores a los que usó para aprender.
+
+## Cuándo usarlo
+
+Usa pronóstico cuando tienes una columna que quieres pronosticar y filas en orden temporal, y quieres los próximos periodos. Si las filas son independientes y el tiempo es solo una de muchas variables, [Regresión](/docs/tasks/regression/) puede encajar mejor.
+
+## Configurarlo
+
+<Steps>
+
+### Crea el pipeline
+
+Abre **Pipelines**, selecciona **Nuevo** y después **Nuevo pipeline**. Define **Tarea** como **Pronóstico de series temporales**, elige el **Conjunto de datos** y selecciona la **Columna objetivo**: la serie que quieres pronosticar. Una sola columna de fecha se convierte en el índice temporal; las demás columnas se usan como variables exógenas, es decir, información adicional conocida para cada periodo. La lista de conjuntos de datos muestra solo las fuentes de datos añadidas como archivos CSV.
+
+### Define la configuración del pronóstico
+
+Abre la parte **Modelos** del editor del pipeline. La tarjeta **Configuración del pronóstico** tiene:
+
+- **Columna de fecha**: la columna de fechas que ordena la serie. **Automática** elige la única columna que parece de fechas. Sin columna de fecha, se supone que las filas ya están en orden temporal; si hay varios candidatos, debes elegir uno. Las fechas faltantes o repetidas detienen el entrenamiento con una explicación. Ningún paso puede usar la columna de fecha.
+- **Horizonte de pronóstico**: cuántos periodos futuros cubre cada pronóstico, de 1 a 500. El valor predeterminado es 12.
+- **Folds de CV**: de 2 a 10. El valor predeterminado es 3.
+- **Estrategia de folds**: **Expansiva** (la predeterminada) o **Deslizante**.
+
+### Elige algoritmos y entrena
+
+Marca uno o más algoritmos y selecciona **Entrenar N modelos**. No aparece la tarjeta **Validación cruzada** que usan clasificación y regresión: los folds de series temporales viven en la configuración del pronóstico, y los folds por grupos no aplican.
+
+</Steps>
+
+## Horizonte y folds de pronóstico
+
+Los últimos _h_ periodos de la serie (el horizonte) se reservan para evaluar los modelos. Después, la validación cruzada avanza hacia atrás en el tiempo: cada fold entrena con el pasado y pronostica los siguientes _h_ periodos. Con **Expansiva**, cada fold entrena con todo el historial hasta su punto de corte, así que los folds posteriores ven más datos. Con **Deslizante**, cada fold entrena con una ventana de la misma longitud que se desplaza hacia adelante, lo cual conviene a las series cuyo comportamiento cambia con el tiempo.
+
+La serie debe ser lo bastante larga: necesita al menos (folds + 1) × horizonte + 1 filas. Con los valores predeterminados, 3 folds y un horizonte de 12, son 49 filas. Si el conjunto de datos es más corto, mymlflow te indica cuántas filas necesita la configuración y deshabilita el entrenamiento hasta que reduzcas el horizonte o el número de folds. Consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
+
+## Datos de ventas: muchas series, días que faltan y festivos
+
+Estos ajustes están en la misma tarjeta **Configuración del pronóstico**.
+
+### Muchas series en un archivo
+
+Una exportación del TPV o del ERP suele tener muchas series a la vez: ventas por producto (SKU) o por tienda, una fila por artículo y día. Elige esa columna como **Columna de series**. Cada uno de sus valores es su propia serie sobre el mismo calendario, y cada algoritmo elegido se entrena con cada serie con los mismos ajustes. La tabla de clasificación ordena los algoritmos por el promedio de sus puntuaciones sobre las series; la página de la prueba muestra cada serie con sus puntos, su porcentaje de periodos en cero y sus propias puntuaciones. La pestaña **Pronóstico** y el informe muestran el total de todas las series.
+
+Una ejecución entrena hasta un máximo de series y conserva las más grandes (por ventas totales); la ejecución indica cuántas quedaron fuera. Las cuentas de evaluación de la aplicación alojada entrenan hasta 20 series por ejecución, como muestra la página **Uso y límites**. Una instalación con licencia entrena hasta 500 de forma predeterminada; el administrador lo cambia con `PYCARET_FORECAST_MAX_SERIES`. Las series más cortas de lo que piden el horizonte y los pliegues se excluyen y se nombran. El ajuste de hiperparámetros no está disponible en ejecuciones con columna de series.
+
+### Qué significa un día que falta
+
+Un día sin ventas no tiene fila en una exportación del TPV, así que una fecha que falta no es un dato perdido: no se vendió nada. **Días que faltan** fija la regla:
+
+- **Cero**: las fechas que faltan y los valores vacíos cuentan como 0. Úsala para flujos: ventas, unidades, pedidos, facturación.
+- **Estimado**: las fechas que faltan y los valores vacíos se estiman a partir de sus vecinos (interpolación). Úsala para niveles: stock, precios, saldos, temperaturas.
+- Un pipeline nuevo empieza con la regla que sugiere el nombre de la columna que se pronostica: nombres como `ventas`, `unidades`, `sales` o `units` empiezan con **Cero**; nombres como `stock` o `precio`, y cualquier otro, empiezan sin regla, lo que equivale a **Estimado**.
+- Un pipeline guardado antes de que existiera este ajuste sigue estimando los días que faltan, así que sus resultados no cambian solos. Cuando su serie se llama como ventas y le faltan días, la comprobación previa al entrenamiento avisa de que esos días probablemente significan que no se vendió nada y ofrece contarlos como cero con un clic.
+
+Con cero, un producto de poca rotación puede tener la mayoría de sus días en 0. Cuando el 30 % o más de los periodos vale 0, la comprobación previa al entrenamiento avisa de **demanda intermitente** y ofrece añadir **Croston**, el algoritmo pensado para ese patrón. Las métricas de error en porcentaje (MAPE) no tienen sentido en esas series; usa MASE.
+
+### Festivos y eventos comerciales
+
+**Festivos** añade tres columnas a partir de las fechas: festivos nacionales del país elegido, días puente (un día laborable entre un festivo y el fin de semana) y, con **Eventos comerciales** marcado, Black Friday, Cyber Monday, Hot Sale y Buen Fin. Países: Argentina, Chile, Colombia, Costa Rica, España, Estados Unidos, México y Perú. Los calendarios incluyen Semana Santa y los festivos que la ley traslada a lunes (Colombia, Argentina, Chile y México). Las series semanales y mensuales reciben el número de esos días en cada periodo. Las fechas de los eventos comerciales son el patrón típico de cada campaña (por ejemplo, el Buen Fin termina el lunes del Día de la Revolución); los organizadores fijan las fechas reales cada año y pueden ser otras. No se incluyen festivos regionales ni festivos decretados para un solo año (como días puente extra que anuncia un gobierno); añádelos como una columna propia de 0/1 si te importan.
+
+Las columnas de festivos necesitan una columna de fecha. Solo las usan los algoritmos que leen columnas extra: ARIMA, Auto ARIMA y los pronosticadores basados en regresión ("... w/ Cond. Deseasonalize & Detrending"). Naive, ETS, Theta, Croston y los demás modelos estadísticos ignoran cualquier columna extra, así que un festivo o una promoción no cambian su pronóstico; la comprobación previa al entrenamiento los nombra cuando los datos tienen columnas extra.
+
+## Algoritmos
+
+El catálogo incluye líneas base simples (Naive, Grand Means, Seasonal Naive, Polynomial Trend), modelos estadísticos clásicos (ARIMA, Auto ARIMA, Exponential Smoothing, ETS, Theta, STLF, Croston, y BATS, TBATS y Prophet cuando están instalados) y modelos de regresión adaptados para pronosticar, con nombres como "Random Forest w/ Cond. Deseasonalize & Detrending". Los modelos estacionales solo aparecen cuando la serie tiene un periodo estacional mayor que 1. Consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/#time-series).
+
+El ajuste (búsqueda aleatoria, en cuadrícula y bayesiana) no está disponible para series temporales.
+
+## Métricas
+
+El ranking muestra MASE, RMSSE, MAE, RMSE, MAPE, SMAPE, R2 y COVERAGE. La métrica predeterminada para ordenar es MASE, donde un valor menor que 1 significa que el modelo supera a un pronóstico estacional ingenuo sobre el historial de entrenamiento. Todas son de menor es mejor, excepto R2 y COVERAGE. Consulta la [Referencia de métricas](/docs/modeling/metrics/#time-series).
+
+## La pestaña Pronóstico
+
+Las ejecuciones de esta tarea tienen una pestaña adicional **Pronóstico**, junto a **Ranking**, **Comparar**, **Registro** y **Comentarios**. Cuando la ejecución termina con éxito, ofrece cuatro vistas:
+
+- **Pronóstico**: predicciones puntuales sobre el horizonte reservado frente a los valores reales, con una banda de confianza opcional.
+- **Descomposición**: las partes de tendencia, estacionalidad y residuos de la serie.
+- **Residuos**: diagnóstico de los errores del pronóstico.
+- **ACF / PACF**: autocorrelación y autocorrelación parcial, que muestran qué tanto se relaciona cada periodo con los anteriores.
+
+## Transformaciones del objetivo
+
+Un paso en Pipeline Studio que selecciona solo la columna objetivo transforma la propia serie, y mymlflow revierte la transformación en los pronósticos. En el objetivo solo se permiten pasos invertibles que actúan solo sobre los valores: **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** y **Log Transform**. Un paso sobre el objetivo no puede incluir además otras columnas; sepáralo en dos pasos. Los pasos sobre las demás columnas preparan las variables exógenas. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/#reglas-de-series-temporales).
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Validación cruzada y folds por grupos" href="/docs/modeling/cross-validation/">Folds ordenados en el tiempo y cómo dimensionarlos.</Card>
+<Card title="Referencia de métricas" href="/docs/modeling/metrics/">MASE, RMSSE, SMAPE y el resto.</Card>
+<Card title="Catálogo de algoritmos" href="/docs/modeling/algorithms/">Cada pronosticador y su identificador.</Card>
+</CardGrid>

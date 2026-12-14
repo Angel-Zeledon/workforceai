@@ -1,0 +1,81 @@
+---
+sourceHash: "f27488c1945a"
+title: "Referencia de métricas"
+description: "Cada métrica del ranking por tarea, qué mide y en qué dirección es mejor."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "evaluation/classification-metrics"
+  - "evaluation/regression-metrics"
+  - "evaluation/roc-auc"
+  - "unsupervised/evaluating-clusters"
+---
+
+La tabla **Todos los modelos** de una ejecución tiene una columna por métrica. Cada valor es el promedio de los folds de validación cruzada. La columna de dirección de abajo indica si un valor más alto o más bajo es mejor; mymlflow la usa para elegir el **Mejor modelo** y el orden predeterminado.
+
+## Clasificación
+
+| Métrica | Mide | Mejor |
+|---|---|---|
+| **Accuracy** | La proporción de filas predichas correctamente. | Más alto |
+| **AUC** | Qué tan bien el modelo ordena los positivos por encima de los negativos, de 0.5 (azar) a 1. | Más alto |
+| **Recall** | De las filas realmente positivas, la proporción que el modelo encontró. | Más alto |
+| **Prec.** (precisión) | De las filas predichas como positivas, la proporción que realmente lo son. | Más alto |
+| **F1** | La media armónica de precisión y recall. | Más alto |
+| **Kappa** | Concordancia con la realidad, corregida por la concordancia esperada por azar. | Más alto |
+| **MCC** | Coeficiente de correlación de Matthews: una correlación equilibrada que sigue siendo informativa con clases desbalanceadas. | Más alto |
+
+En un objetivo binario, Recall, Prec. y F1 miden la clase positiva. En un objetivo multiclase se promedian entre las clases, ponderadas por el tamaño de cada clase, y AUC se calcula una clase contra el resto, ponderada. Con datos desbalanceados, prefiere F1, MCC o AUC frente a Accuracy.
+
+## Regresión
+
+| Métrica | Mide | Mejor |
+|---|---|---|
+| **MAE** | Error absoluto medio, en las unidades del objetivo. | Más bajo |
+| **MSE** | Error cuadrático medio. Penaliza los errores grandes. | Más bajo |
+| **RMSE** | La raíz cuadrada del MSE, de vuelta en unidades del objetivo. | Más bajo |
+| **R2** | La proporción de la varianza del objetivo que explica el modelo. | Más alto |
+| **RMSLE** | RMSE sobre valores logarítmicos (de valores absolutos). Importa más el error relativo que el absoluto. | Más bajo |
+| **MAPE** | Error absoluto medio como fracción del valor real. Se omiten las filas cuyo valor real es 0. | Más bajo |
+
+## Clustering
+
+El motor define estas métricas para modelos de clustering:
+
+| Métrica | Mide | Mejor |
+|---|---|---|
+| **Silhouette** | Qué tan cerca están las filas de su propio cluster comparado con el cluster vecino más cercano, de -1 a 1. | Más alto |
+| **Calinski-Harabasz** | La razón entre la dispersión entre clusters y la dispersión dentro de los clusters. | Más alto |
+| **Davies-Bouldin** | La similitud promedio de cada cluster con el más parecido a él. | Más bajo |
+| **Homogeneity**, **Rand Index**, **Completeness** | Concordancia con etiquetas conocidas. Necesitan etiquetas de referencia. | Más alto |
+
+<Note>
+En la versión actual, las ejecuciones de clustering y de anomalías no llenan columnas de métricas en el ranking. Para juzgar los clusters, usa las gráficas de silueta y de codo en la página del modelo. La detección de anomalías no tiene métricas; consulta [Detección de anomalías](/docs/tasks/anomaly-detection/).
+</Note>
+
+## Series temporales
+
+| Métrica | Mide | Mejor |
+|---|---|---|
+| **MASE** | Error escalado por el error de un pronóstico ingenuo. Los valores menores que 1 superan al pronóstico ingenuo. | Más bajo |
+| **RMSSE** | Raíz del error cuadrático medio escalada de la misma forma. | Más bajo |
+| **MAE** | Error absoluto medio en las unidades de la serie. | Más bajo |
+| **RMSE** | Raíz del error cuadrático medio en las unidades de la serie. | Más bajo |
+| **MAPE** | Error absoluto como fracción del valor real. | Más bajo |
+| **SMAPE** | Como MAPE, pero simétrica entre sobrepronósticos y subpronósticos. | Más bajo |
+| **R2** | La proporción de varianza explicada. | Más alto |
+| **COVERAGE** | La proporción de valores reales que caen dentro del intervalo de predicción. Está vacía cuando el modelo no da intervalo. | Más alto |
+
+## Qué métrica ordena el ranking
+
+El título encima de la tabla **Todos los modelos** indica la métrica por la que se ordena. Selecciona cualquier encabezado de columna para ordenar por otra métrica. Cuando no se eligió métrica para la ejecución, los predeterminados del motor son **Accuracy** para clasificación, **R2** para regresión y **MASE** para series temporales. Se tiene en cuenta la dirección: para MAE el valor más bajo ocupa el primer lugar. Los modelos con error y los modelos sin la métrica aparecen al final.
+
+La fila **Línea base**, un modelo de referencia ficticio, aparece en el ranking pero nunca se ordena ni se elige como mejor modelo.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Clasificación" href="/docs/tasks/classification/">Gráficas y umbrales para clasificadores.</Card>
+<Card title="Regresión" href="/docs/tasks/regression/">Gráficas de residuos y objetivos asimétricos.</Card>
+<Card title="Validación cruzada y folds por grupos" href="/docs/modeling/cross-validation/">Cómo se producen los promedios de puntuación.</Card>
+</CardGrid>

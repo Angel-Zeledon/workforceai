@@ -1,0 +1,126 @@
+---
+sourceHash: "95a596a9ed3b"
+title: "Análisis exploratorio de datos"
+description: "Mira antes de modelar: distribuciones, relaciones, problemas de calidad y sorpresas."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Leer distribuciones y estadísticas resumidas"
+  - "Usar correlaciones sin confiar demasiado en ellas"
+  - "Escribir las preguntas que plantea el análisis exploratorio"
+prerequisites:
+  - "data/data-types"
+docs:
+  - "guides/data/explore"
+  - "guides/notebooks-and-analyses"
+tryIt:
+  section: data
+  label: "Lee el perfil de datos"
+  steps:
+    - "Abre Datos, elige un conjunto de datos y selecciona Explorar."
+    - "En Resumen, lee las tarjetas Filas, Columnas, Faltantes y Duplicados, y las Columnas con más faltantes."
+    - "Abre Correlaciones y lee las Correlaciones más fuertes; luego abre Columnas y expande las dos columnas del par principal para ver sus distribuciones."
+    - "Anota tres preguntas que planteó el perfil."
+quiz:
+  - q: "Una columna de salarios tiene una media de 53 y una mediana de 42.5. ¿Qué sugiere la diferencia?"
+    options:
+      - "Los datos no tienen valores atípicos"
+      - "La columna es categórica"
+      - "La media siempre es mayor que la mediana"
+      - "Unos pocos valores muy altos jalan la media hacia arriba, así que la distribución está sesgada a la derecha"
+    answer: 3
+    explain: "Cuando la media está bastante por encima de la mediana, una cola de valores grandes la arrastra hacia arriba. En ese caso, la mediana describe mejor una fila típica."
+  - q: "Dos columnas tienen una correlación de 0.8. ¿Qué conclusión está justificada?"
+    options:
+      - "Una causa a la otra"
+      - "Llevan exactamente la misma información"
+      - "Tienden a moverse juntas de forma aproximadamente lineal, y vale la pena mirar un diagrama de dispersión para entender por qué"
+      - "La relación se cumple en todas las filas"
+    answer: 2
+    explain: "La correlación mide la asociación lineal, no la causa. Puede deberse a un tercer factor, a un solo valor atípico o a un patrón curvo, así que revisa un gráfico."
+  - q: "Cuatro conjuntos de datos tienen la misma media, varianza, correlación y recta ajustada, pero se ven completamente distintos al graficarlos. ¿Qué muestra esto?"
+    options:
+      - "Las estadísticas resumidas siempre bastan"
+      - "La correlación siempre está equivocada"
+      - "Graficar los datos es esencial, porque los resúmenes pueden ocultar la forma, los valores atípicos y las curvas"
+      - "Solo los conjuntos de datos grandes necesitan gráficos"
+    answer: 2
+    explain: "Este es el punto del cuarteto de Anscombe. Números resumidos idénticos pueden describir una recta limpia, una curva, una recta con un valor atípico o un único punto de palanca. Solo el gráfico las distingue."
+---
+
+## Intuición
+
+Antes de cocinar, miras en el refrigerador. Antes de modelar, miras los datos. El **análisis exploratorio de datos** (EDA, por sus siglas en inglés) es esa primera mirada: leer cada columna, revisar cómo se distribuyen los valores, ver qué columnas se mueven juntas y encontrar las sorpresas antes de que un modelo aprenda de ellas sin darse cuenta.
+
+El EDA no sirve para probar nada. Sirve para conocer los datos lo bastante bien como para hacer buenas preguntas y evitar malas sorpresas: una columna vacía, un número en la unidad equivocada, una categoría escrita de tres formas, un patrón demasiado bueno para ser cierto. La mayoría de los problemas que dañan a un modelo después pueden verse en esta etapa en unos minutos.
+
+Una buena rutina tiene cuatro partes:
+
+1. **Forma y calidad.** ¿Cuántas filas y columnas hay? ¿Cuánto falta? ¿Hay filas duplicadas?
+2. **Una columna a la vez.** ¿Cuál es el rango, el valor típico y la dispersión? ¿Hay valores extremos?
+3. **Pares de columnas.** ¿Qué columnas se mueven juntas? ¿Cómo se relaciona cada una con el objetivo?
+4. **Preguntas.** Anota lo que parezca extraño. Cada una es una tarea: revisar la fuente, corregir o preguntar a alguien que sepa.
+
+## Visualízalo
+
+Los resúmenes numéricos son útiles, pero pueden ocultar la forma de los datos. Los cuatro pequeños conjuntos de datos de abajo son el famoso **cuarteto de Anscombe**. Tienen la misma media, la misma varianza, la misma correlación e incluso la misma recta ajustada, y sin embargo no se parecen en nada al graficarlos.
+
+<Figure caption="El cuarteto de Anscombe: cuatro conjuntos de datos con estadísticas resumidas idénticas (y la misma recta ajustada) pero estructuras distintas. Grafica siempre.">
+<AnscombeQuartet caption="Misma media, varianza, correlación (0.82) y recta en los cuatro" names={["I: una recta con ruido", "II: una curva", "III: un valor atípico", "IV: un punto de palanca"]} />
+</Figure>
+
+En el primero, una recta describe bien los datos. En el segundo la relación es una curva, así que una recta es el modelo equivocado. En el tercero, un solo valor atípico desplaza la recta. En el cuarto, un punto lejano a la derecha decide todo, porque todos los demás comparten el mismo x.
+
+## La matemática
+
+Cuatro estadísticas hacen la mayor parte del trabajo en una primera lectura.
+
+La **media** y la **mediana** describen el centro. La media es <M tex="\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i" />, y la mediana es el valor central cuando los datos están ordenados. Difieren cuando la distribución está sesgada o tiene valores atípicos.
+
+La **desviación estándar** describe la dispersión:
+
+<MathBlock tex="s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(x_i - \bar{x})^2}" />
+
+La **correlación de Pearson** de dos columnas <M tex="x" /> y <M tex="y" /> mide qué tan de cerca siguen una recta, de -1 a 1:
+
+<MathBlock tex="r = \frac{\sum_{i}(x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum_{i}(x_i - \bar{x})^2}\,\sqrt{\sum_{i}(y_i - \bar{y})^2}}" />
+
+Un valor cercano a 1 significa que cuando una sube, la otra tiende a subir; cercano a -1, que baja; cercano a 0, que no hay relación lineal. Observa lo que **no** dice: no dice que una cause la otra, y puede ser cercano a 0 para una relación fuerte pero curva.
+
+## Ejemplo resuelto
+
+**Media contra mediana.** Diez salarios ilustrativos (en miles): 20, 25, 30, 35, 40, 45, 55, 70, 90 y 120. La suma es 530, así que la media es 53. La mediana es el promedio del 5.º y el 6.º valor, (40 + 45) / 2 = 42.5. La media queda 10.5 por encima de la mediana porque los tres valores más altos la jalan hacia arriba. ¿Cuál es el salario «típico»? La mediana describe mejor una fila típica. Cuando veas en un perfil una media muy por encima de la mediana, espera una cola larga a la derecha.
+
+**El cuarteto.** Calculamos estas estadísticas para los cuatro conjuntos publicados (11 puntos cada uno). Los cuatro tienen media de x igual a 9, media de y igual a 7.50, varianza de x igual a 11, varianza de y cercana a 4.12, una correlación de 0.816 y una recta ajustada de y = 3.00 + 0.50 x. Un informe que listara solo estos números describiría cuatro situaciones distintas de la misma manera. Graficar muestra la curva del segundo conjunto, el valor atípico del tercero y el punto de palanca del cuarto.
+
+**Una lista de preguntas** que podrías anotar después de una primera revisión de una tabla de clientes (ilustrativo):
+
+- ¿Por qué la columna `income` tiene 18% de faltantes? ¿Es aleatorio, o algunos clientes son menos propensos a responder?
+- La edad media es 41 pero el máximo es 212. ¿Es un error de captura o una unidad distinta?
+- `total_spend` y `n_orders` tienen una correlación de 0.93. ¿Necesitamos las dos?
+- El objetivo es sí en el 8% de las filas. ¿Cómo manejaremos el desbalance?
+- Una columna que es igual en todas las filas: ¿por qué está en el archivo?
+
+## Cómo lo hace mymlflow
+
+Abre **Datos**, elige un conjunto de datos y selecciona **Explorar** para ver el perfil de datos. Tiene seis pestañas:
+
+- **Resumen**: tarjetas de **Filas**, **Columnas**, **Faltantes**, **Duplicados**, **Memoria** y los conteos de columnas numéricas, categóricas y de fecha, más las **Columnas con más faltantes**.
+- **Columnas**: una fila por columna con su **Tipo**, y sus conteos de **Faltantes** y **Únicos**. Al expandir una columna se muestran su **Distribución** (un histograma) y sus **Estadísticas**: Mín, Q1, Mediana, Q3, Máx, Media, Desv. estándar, Asimetría, Curtosis, Ceros y Valores atípicos (IQR). Las columnas categóricas muestran los **Valores más frecuentes**.
+- **Correlaciones**: un mapa de calor de la **correlación de Pearson** entre columnas numéricas y una lista de las **Correlaciones más fuertes**. Necesita al menos dos columnas numéricas.
+- **Faltantes**: las celdas faltantes y la tasa de faltantes por columna.
+- **Calidad**: problemas encontrados en el conjunto de datos, como pares correlacionados, columnas duplicadas y columnas constantes o similares a un ID, con una calificación general.
+- **Muestra**: las primeras filas de los datos.
+
+Para trabajo más allá del perfil (tus propios gráficos y pruebas), las funciones de cuadernos y análisis te permiten explorar los datos en código; consulta la página de documentación enlazada abajo.
+
+## Errores comunes
+
+- **Confiar en los números resumidos sin un gráfico.** El cuarteto de arriba muestra por qué. Mira las distribuciones y los diagramas de dispersión, no solo la tabla de estadísticas.
+- **Leer la correlación como causa.** Las ventas de helados y las quemaduras de sol se correlacionan por el clima. La correlación indica dónde mirar, no qué concluir.
+- **Leer una correlación de 0 como «no relacionadas».** Pearson solo ve patrones lineales. Una relación en forma de U puede tener una correlación cercana a 0.
+- **Ignorar el objetivo en el EDA.** Mira cómo se distribuye el objetivo y cómo difiere entre grupos de las columnas principales. Ahí aparece primero la señal predictiva, y también la fuga.
+- **Limpiar antes de entender.** No elimines valores atípicos ni llenes huecos antes de saber por qué están ahí. Un valor extremo a veces es un error de captura y a veces es la fila más interesante.
+- **Explorar con todos los datos y luego probar con ellos.** Los patrones que descubres en el conjunto completo pueden filtrarse en tus decisiones. Reserva un conjunto de prueba y no lo toques, como explican las lecciones sobre particiones.

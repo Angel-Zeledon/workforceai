@@ -1,0 +1,74 @@
+---
+sourceHash: "b1405c44ade3"
+title: "Validación cruzada y folds por grupos"
+description: "Folds, estrategias de folds, cómo mantener juntos los grupos con una columna de grupo y folds ordenados en el tiempo."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "evaluation/cross-validation"
+  - "data/data-leakage"
+  - "time-series/backtesting"
+---
+
+La validación cruzada da una puntuación más honesta que una única división. Las filas de entrenamiento se dividen en partes llamadas folds. El modelo se entrena con todos los folds menos uno y se puntúa con el que queda fuera, una vez por fold, y las puntuaciones se promedian. Los valores del ranking son estos promedios.
+
+## Reserva y folds
+
+mymlflow usa dos tipos de evaluación en conjunto:
+
+- **Validación cruzada** sobre las filas de entrenamiento. Produce las métricas del ranking.
+- **Un conjunto de reserva**: filas apartadas que nunca se usan para entrenar ni para puntuar los folds. De forma predeterminada, el motor reserva el 30 por ciento de las filas (el 70 por ciento se usa para entrenar). Las gráficas de evaluación, como la matriz de confusión o las gráficas de residuos, usan estas filas.
+
+En clasificación y regresión, la tarjeta **Validación cruzada** dla parte **Modelos** define **Folds de CV** y **Estrategia de folds**. Las tareas no supervisadas no tienen validación cruzada. Los folds de series temporales se definen en la **Configuración del pronóstico**.
+
+## Estrategias de folds
+
+| Estrategia | Tareas | Qué hace |
+|---|---|---|
+| **Estratificada** (k-fold estratificado) | Clasificación (predeterminada) | Folds aleatorios que mantienen la proporción de cada clase igual en todos los folds. |
+| **K-fold** | Clasificación, regresión (predeterminada en regresión) | Folds aleatorios. |
+| **Group k-fold** | Clasificación, regresión | Mantiene cada grupo de filas en un solo fold. Necesita una columna de grupo. |
+| **Estratificada por grupos** | Clasificación | Mantiene los grupos juntos y equilibra las clases entre folds. Necesita una columna de grupo. |
+
+Los folds aleatorios se mezclan con la semilla de la ejecución, así que la misma ejecución produce los mismos folds.
+
+## Columna de grupo
+
+Usa una **Columna de grupo** cuando varias filas pertenecen a la misma cosa: un paciente con muchas visitas, una tienda con muchos días, un usuario con muchas sesiones. Si las filas relacionadas se reparten entre folds, el modelo ve casi la misma fila en el entrenamiento y en el fold que se usa para puntuarlo, y la puntuación resulta demasiado optimista. Es una forma de fuga de datos.
+
+Con una columna de grupo, cada grupo permanece completo: en un solo fold y en un solo lado de la división entre entrenamiento y reserva. La proporción reservada cuenta entonces grupos, no filas. La columna de grupo:
+
+- no se usa como variable;
+- no puede ser el objetivo;
+- no puede usarla ningún paso del pipeline (el pipeline se rechaza con una explicación si un paso la usa);
+- debe tener al menos tantos grupos como folds en las filas de entrenamiento.
+
+Elegir una columna de grupo cambia una estrategia simple a su versión por grupos (**Estratificada** pasa a **Estratificada por grupos** en clasificación; si no, **K-fold** pasa a **Group k-fold**), y quitarla revierte el cambio. La tarjeta muestra la advertencia "Esta estrategia de folds necesita una columna de grupo" si eliges una estrategia por grupos sin columna, y lo mismo al revés; el entrenamiento se bloquea hasta que sea coherente.
+
+Los folds por grupos no aplican a series temporales ni a tareas no supervisadas.
+
+## Folds de series temporales
+
+Los folds deben seguir el orden temporal, así que las estrategias aleatorias y por grupos no están disponibles. Cada fold entrena con el pasado y pronostica el siguiente bloque de periodos, igual al horizonte.
+
+- **Expansiva**: cada fold entrena con todo el historial hasta su punto de corte.
+- **Deslizante**: cada fold entrena con una ventana de la misma longitud que se desplaza hacia adelante.
+
+El horizonte puede ser de 1 a 500 y los folds de 2 a 10 (predeterminado 3). La serie necesita al menos (folds + 1) × horizonte + 1 filas. Por ejemplo, un horizonte de 6 con 4 folds necesita 5 × 6 + 1 = 31 filas. Consulta [Pronóstico de series temporales](/docs/tasks/time-series/).
+
+## Elegir el número de folds
+
+**Folds de CV** puede ser de 2 a 20 para clasificación y regresión; el valor predeterminado es 10.
+
+- Más folds dan una puntuación más estable, porque cada modelo entrena con más datos, pero tardan proporcionalmente más.
+- Menos folds son más rápidos. Cinco es una opción común para conjuntos grandes o algoritmos lentos.
+- Cada clase de un objetivo de clasificación necesita filas en cada fold, así que una clase rara limita cuántos folds puedes usar.
+- Con una columna de grupo necesitas al menos tantos grupos como folds.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Clasificación" href="/docs/tasks/classification/">Folds estratificados y clases desbalanceadas.</Card>
+<Card title="Pronóstico de series temporales" href="/docs/tasks/time-series/">Horizonte, folds y estrategia.</Card>
+<Card title="Hiperparámetros y ajuste" href="/docs/modeling/hyperparameters/">El ajuste tiene sus propios folds (de 2 a 10, predeterminado 5).</Card>
+</CardGrid>

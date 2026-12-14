@@ -1,0 +1,59 @@
+---
+title: "Foundation models and fine-tuning"
+description: "A catalog of open models with licenses, fine-tuning on your own GPU or at an AI provider, and a side-by-side comparison with the original model."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Start from an open model, adapt it to your data and check that it got better. Everything is on the **Models** page, **Fine-tuning** tab.
+
+## Model catalog
+
+The catalog lists curated open models: text classifiers, entity recognition, embeddings, language models and vision models. Each one shows its size, the GPU memory it needs, and its license. The license has three levels: **Open** (commercial use allowed), **Terms apply** (read the license first) and **Non-commercial** (research only). Some models are also **gated**: their owner asks you to accept terms before downloading.
+
+**Add to registry** records the model in your registry with its license. A model that is not fully open needs you to confirm that you read the license (`acknowledge_license`); without it the API answers `409 finetune_license_ack_required`. You can also look up any model of the hub by its id with `GET /workspaces/{id}/foundation-models/lookup?hub_id=org/name`. To serve a model, use `POST /workspaces/{id}/foundation-models/{slug}/deploy`, which registers a gateway endpoint or returns the command for a GPU agent.
+
+## Fine-tuning jobs
+
+| Method | What it trains | Runs on |
+|---|---|---|
+| Text classification | A small transformer on a text and a label column | Your GPU agent |
+| Entity recognition | A small transformer on a words and a tags column | Your GPU agent |
+| Language model (LoRA) | A small adapter on top of the model | Your GPU agent |
+| Language model (QLoRA) | The same with the base model in 4 bits, for less GPU memory | Your GPU agent |
+| Provider-hosted | The provider trains and keeps the model | The provider |
+
+For the first four, pick an online GPU agent. The job is refused before it starts if the agent has less GPU memory than the method needs. The weights stay on the agent; the registry keeps a reference to them. For provider-hosted jobs your rows are uploaded to the provider and you pay it; use **Update status** to follow the job.
+
+Part of your rows is held out and never used for training. Loss and evaluation loss are shown while the job runs.
+
+## Compare with the base model
+
+When a job ends, **Compare with base** scores the original and the fine-tuned model on exactly the same held-out rows and shows the change in each metric, plus a few examples. Classification uses accuracy and macro F1, entity recognition uses entity F1, and language models use evaluation loss and perplexity. Hosted jobs are compared through the [LLM evaluation](/docs/api/llm-evaluation/) sets.
+
+## Limits
+
+The evaluation account can start 3 fine-tuning jobs per month. Failed and deleted jobs count. Only one job per workspace runs at a time, and a workspace can hold at most 50 000 training rows.
+
+## API
+
+| Route | Purpose |
+|---|---|
+| `GET /workspaces/{id}/foundation-models` | Catalog, with `kind`, `q`, `commercial_only`, `finetunable` filters |
+| `POST /workspaces/{id}/foundation-models/import` | Add a model to the registry |
+| `GET /workspaces/{id}/finetune/config` | Limits, methods, online agents and providers |
+| `POST /workspaces/{id}/finetune/jobs` | Start a job |
+| `GET /finetune/jobs/{id}` | Status, loss history, metrics |
+| `POST /finetune/jobs/{id}/cancel`, `/refresh`, `/register` | Cancel, update hosted status, register the result |
+| `GET /finetune/jobs/{id}/compare` | Base against fine-tuned |
+
+The Python client exposes them as `client.foundation_models` and `client.finetuning` (`create`, `wait`, `compare`). The assistant tools `list_foundation_models` and `list_finetune_jobs` read the same data.
+
+## In the app
+
+In the fine-tuning panel a succeeded job has more buttons:
+
+- **Serve through the gateway** (`POST /finetune/jobs/{id}/deploy`) creates an LLM endpoint. A hosted job needs only the endpoint name. A model you trained yourself needs the address of the OpenAI-compatible server you run, plus an optional key.
+- **Evaluate with an LLM check** (`POST /finetune/jobs/{id}/evaluate`, hosted jobs) scores the job's evaluation rows through a base endpoint and a tuned endpoint. Results appear under LLM endpoints.
+- **Check a model on the hub** (`GET /workspaces/{id}/foundation-models/lookup?hub_id=owner/name`) shows the license, whether access must be requested and whether the model is in the catalog, before you import it.

@@ -1,0 +1,81 @@
+---
+sourceHash: "11da3788f929"
+title: "Conecta tus fuentes de datos y sabe qué puede hacer cada herramienta"
+description: "Lee el catálogo de conexiones, añade una base de datos de solo lectura, usa documentos con tus propios permisos y entiende la clase de riesgo de cada herramienta."
+kind: app
+app:
+  product: office
+  path: "/connections"
+minutes: 10
+theory: []
+docs: []
+checkpoint: "Deberías ver una conexión en Conexiones marcada como solo lectura, saber qué agentes pueden usarla y poder decir, de cualquier herramienta del catálogo, si solo lee, prepara borradores, escribe con aprobación o borra con aprobación."
+---
+
+En este paso conectarás los lugares donde viven tus datos para que los agentes puedan usarlos, sin dar a nadie más acceso del que ya tiene. Importa porque un agente con una cuenta de servicio amplia es una fuga de datos esperando a ocurrir, y un agente que solo puede hacer lo que tú puedes hacer es algo que un auditor puede aceptar.
+
+## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/connect-your-data-sources-es.webp" alt="Diálogo «Conectar una cuenta» con los almacenes de datos de solo lectura (Snowflake, BigQuery, Databricks SQL), bases de datos, Gmail, Slack y MCP." />
+
+Hay dos pantallas, con dos trabajos.
+
+- El **Catálogo** (`/catalogo`, titulado **Catálogo de habilidades y conexiones**) lista perfiles de sistemas conocidos: ERP, CRM, RR. HH., mesa de servicio, almacenes de documentos, la base de datos propia de la empresa y el servidor MCP propio de la empresa. Un perfil dice qué hace, qué datos toca y, para cada herramienta, una **clase de riesgo**. Añadir uno solo registra el punto de acceso de tu empresa; es una sugerencia hasta que una persona lo conecta.
+- **Conexiones** (en el menú principal) es donde se guarda, se prueba y se asigna a los agentes una cuenta o una clave. Su subtítulo lo dice bien: conectar no es conceder, cada permiso se asigna por separado.
+
+La clase de riesgo es el corazón del asunto:
+
+| Clase | En el catálogo se lee | Qué significa |
+|---|---|---|
+| Lectura | **Solo lee** | Consulta; no cambia nada. |
+| Borrador | **Prepara borradores** | Prepara algo que una persona puede revisar. |
+| Escritura | **Escribe con aprobación** | Cambia algo, solo después de que una persona aprueba. |
+| Destructiva | **Borra o mueve dinero con aprobación** | Las acciones más sensibles, siempre aprobadas. |
+
+Dos reglas lo mantienen seguro. Una habilidad (un conjunto escrito de instrucciones para un agente) nunca es un poder: un texto que diga a un agente que se salte una aprobación se rechaza. Y un departamento puede apagar o prohibir una herramienta, habilidad o conexión para sí y para todo lo que cuelga de él; lo prohibido no se puede volver a encender más abajo en el árbol, y gana la regla más estricta.
+
+Para documentos, los perfiles de SharePoint / OneDrive y de Google Drive leen **con los permisos de cada persona**: el agente solo ve lo que esa persona puede ver. Para tu base de datos, la conexión es de solo lectura y la plataforma lo garantiza, no el usuario de la base: una sola consulta `SELECT` por vez, dentro de una transacción de solo lectura que siempre se deshace, con tope de 15 segundos y de 500 filas. Un `INSERT`, `UPDATE`, `DELETE` o un cambio de estructura se rechaza.
+
+<Note>
+La conexión de base de datos hoy habla PostgreSQL (Supabase, Neon, RDS o tu propio servidor); MySQL aparece como próximamente. Todavía no hay un perfil listo para almacenes en la nube como Snowflake, BigQuery o Databricks, así que no planees sobre uno. El servidor MCP propio de la empresa y el perfil genérico **Otra plataforma (API)** cubren los sistemas que exponen una interfaz. Los perfiles del catálogo son configuración: conectar un sistema real se hace con tu propio punto de acceso y tus credenciales, y las pantallas ofrecen datos de ejemplo para probar antes.
+</Note>
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Catálogo** en la barra lateral. Usa **Buscar sistema o proveedor**, **Filtrar por departamento** y **Filtrar por tipo** para encontrar un perfil. Ábrelo y lee su línea **Datos que toca:** y las herramientas agrupadas como **Solo lee**, **Prepara borradores**, **Escribe con aprobación** y **Borra o mueve dinero con aprobación**.
+2. Selecciona **Añadir a mi empresa** en un perfil que encaje. Indica el **Nombre de la conexión**, la **Dirección de tu servidor** (https) y, si el sistema la pide, la **Clave de acceso (opcional)**. La clave se guarda cifrada y nunca se muestra. Al terminar, la pantalla dice que la conexión espera la aprobación de un administrador.
+3. Abre **Conexiones** y selecciona **Conectar**. Elige **Base de datos (solo lectura)** para añadir una base. Escoge **Por campos** (host, puerto, base, usuario y la contraseña aparte) o **Cadena de conexión**. Deja el cifrado (SSL) en **Obligatorio (recomendado)** salvo que estés dentro de tu propia red.
+4. Rellena **¿Qué hay en esta base?** con una frase: los agentes la leen para saber cuándo consultarla. En **Esquemas que pueden ver (opcional)** lista los esquemas que permites, por ejemplo `analytics`. Para un límite estricto, usa un usuario de la base con privilegios solo sobre esas tablas.
+5. Selecciona **Guardar y probar conexión**. Mientras aprendes, puedes usar **Probar con datos de ejemplo (sin contraseña)**. Tras guardar, selecciona **Ver tablas** para ver las tablas y columnas que el usuario puede leer: es exactamente lo que ven los agentes.
+6. Para documentos, conecta SharePoint / OneDrive o Google Drive de la misma forma, con tu propia cuenta. Comprueba que la conexión es de solo lectura (etiqueta **Solo lectura**) y que los agentes solo ven las carpetas que elegiste.
+7. Abre la pestaña **Quién puede usar qué**, vista **Permisos por agente**, y da la conexión a los agentes que la necesitan y a ningún otro. Una conexión nueva empieza en solo lectura y sin asignar a nadie (**Esta conexión no está asignada a ningún agente todavía**).
+8. Si diriges un departamento, abre la página de la oficina de tu departamento, pestaña **Agentes**, y bajo **Capacidades de los agentes** usa **Prohibir** o **Apagar por defecto** para lo que tu departamento nunca debe usar. Se aplica también a tus subdepartamentos.
+9. Haz a un agente una pregunta que necesite los datos y lee la traza: debe mostrar la conexión usada y, en una base de datos, una consulta de solo lectura. Si hiciera falta escribir, tiene que pedir a una persona que lo apruebe.
+
+</Steps>
+
+<Note>
+Sigue el ejercicio con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. Algunas acciones de la cuenta de demostración temporal están bloqueadas, y aprobar una conexión requiere a un administrador.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Tú decides la forma del acceso: una réplica de lectura, una lista de esquemas permitidos y un usuario de base dedicado. La plataforma añade las barreras (una consulta de lectura, deshecha al final, topes de filas y de tiempo), pero los privilegios del propio usuario siguen siendo tu primer control. Una escritura en una tabla pasa por aprobación, no por la conexión de lectura.
+- **Científicos de datos.** Los agentes pueden leer datos de entrenamiento o de referencia con el acceso de la persona que preguntó, así que una pregunta sin cuaderno como «cuántas cuentas cambiaron de segmento el trimestre pasado» corre sobre datos que ya puedes leer. Revisa las tablas visibles antes de fiarte de una columna.
+- **Analistas de datos.** Puedes pedir cifras sin solicitar un acceso nuevo a la base: el agente lee lo que tú puedes leer y muestra la fuente. Si no ve una tabla, es el modelo de permisos funcionando; pregunta al responsable en vez de buscar otro camino.
+
+## Errores comunes
+
+- Conectar con un usuario de base muy poderoso y fiarse solo de la protección de solo lectura. Da a la conexión un usuario que solo pueda leer los esquemas que pretendes.
+- Suponer que «conectada» significa «disponible para todos». La asignación a los agentes es un paso aparte.
+- Marcar como de solo lectura una herramienta de un servidor MCP de la empresa que puede cambiar datos. Marca solo las que solo leen; todas las demás deben aprobarse por una persona en cada uso.
+- Pegar la cadena de conexión en el campo de descripción. Contiene la contraseña; usa el campo que corresponde, que la guarda cifrada.
+- Esperar un resultado enorme. El tope de la consulta es de 500 filas; agrega en la propia consulta.
+
+## Si vienes de…
+
+- **Fivetran o Airbyte.** Esas herramientas copian datos de las fuentes a un almacén de forma programada. Esta pantalla no mueve datos; deja que los agentes consulten una fuente en el sitio, solo en lectura, y decide quién puede usar ese acceso.
+- **dbt.** Una fuente en dbt declara una tabla y su frescura para tus modelos. Una conexión aquí declara qué tablas puede leer un agente y con qué riesgo, y no construye modelos ni ejecuta transformaciones.
+- **Microsoft Copilot.** El asistente allí llega a los documentos con los permisos de Microsoft 365 del usuario que ha iniciado sesión. El mismo principio rige aquí para SharePoint, OneDrive y Drive, con la clase de riesgo por herramienta y la aprobación de todo lo que escribe.

@@ -1,0 +1,75 @@
+---
+sourceHash: "7f2f234002fd"
+title: "Fuentes de Google Cloud"
+description: "Conecta BigQuery, Cloud SQL, Spanner, Firestore, Bigtable, Google Sheets y Cloud Storage con una cuenta de servicio, y resuelve los errores habituales de la prueba."
+status: complete
+updated: "2026-12-13"
+---
+
+Todas las fuentes de Google Cloud son de solo lectura.
+
+## Iniciar sesión
+
+La mayoría de las fuentes de Google inician sesión con una **cuenta de servicio**. Crea una clave para ella en la consola de Google Cloud y guarda el **archivo JSON completo de la clave** como secreto de la conexión. El `token_uri` de la clave debe ser el de Google (`https://oauth2.googleapis.com/token`); una clave que apunte a otro sitio se rechaza.
+
+Sin secreto, se usa la identidad de Google del propio servidor (Application Default Credentials) **solo si el operador lo permitió** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`). Si dejas vacío el **ID del proyecto**, se usa el proyecto de la clave.
+
+Da a la cuenta de servicio el rol más pequeño que lea los datos, por ejemplo BigQuery Data Viewer más Job User, Spanner Database Reader, Cloud Datastore Viewer, Bigtable Reader o Storage Object Viewer.
+
+## BigQuery
+
+Proyecto, dataset y la clave de la cuenta de servicio. Explora datasets y tablas, descríbelas y ejecuta un `SELECT` de solo lectura. BigQuery no se puede forzar a una sesión de solo lectura, así que usa una cuenta de servicio de solo lectura. Consulta también [Notas de Snowflake y BigQuery](/docs/guides/data/connect-snowflake-bigquery/).
+
+## Cloud SQL para PostgreSQL, MySQL y SQL Server
+
+Dos **modos**:
+
+- **ip** (por defecto): conecta a la instancia por dirección IP o nombre de host, como con cualquier base de datos. Para una IP privada, el operador debe permitir las direcciones privadas. Rellena host, puerto, base de datos, usuario y el secreto de contraseña.
+- **connector**: conecta por el **nombre de conexión de la instancia** (`proyecto:región:instancia`) a través del conector de Cloud SQL, con **Tipo de IP** `public`, `private` o `psc`. PostgreSQL y MySQL también aceptan **autenticación IAM de base de datos**.
+
+<Warning title="El modo conector no está verificado">
+El modo conector necesita el extra `cloudsql` y es **parcial**: no se ha verificado contra el servicio real. El modo IP usa el mismo código que los conectores de PostgreSQL, MySQL y SQL Server y es la opción más segura.
+</Warning>
+
+## Cloud Spanner
+
+ID de instancia, ID de base de datos y, opcionalmente, el proyecto. Las lecturas usan GoogleSQL en instantáneas de solo lectura, así que un `SELECT` no puede modificar datos.
+
+## Firestore
+
+Proyecto y, opcionalmente, una base de datos con nombre (la de por defecto es `(default)`). Una **colección** se convierte en una tabla; el **esquema se infiere de una muestra de documentos**. El **Filtro** opcional es una lista JSON de condiciones:
+
+```json
+[{"field": "status", "op": "==", "value": "open"}]
+```
+
+## Cloud Bigtable
+
+Proyecto e instancia. Una **tabla** se convierte en una tabla, y cada familia de columnas y calificador en una columna (`familia:calificador`) con la **última celda**. Acota la lectura con **prefijo de fila**, **clave de inicio** y **clave de fin**, y elige las **familias de columnas**. Solo lectura y **sin clave incremental**.
+
+## Google Sheets
+
+Pega el enlace de la hoja de cálculo. Usa el botón **Compartir** de Google Sheets para compartirla con el **correo de la cuenta de servicio** (el `client_email` del archivo de la clave); con lector basta. Cada pestaña es una tabla. Opciones: **Rango de celdas** (por ejemplo `A1:F500`), **Fila de encabezado** y **Formato de valores** (`formatted` como se muestra, o `unformatted` valores en bruto). Necesita el extra `sheets`.
+
+## Cloud Storage (GCS)
+
+Archivos y carpetas de un bucket. Consulta [Conectar S3, GCS y Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Errores de la prueba de conexión
+
+| Código | Causa típica aquí | Qué hacer |
+|---|---|---|
+| `iam_auth_failed` | La clave es inválida, fue revocada o es de otro proyecto | Crea una clave nueva y actualiza el secreto. |
+| `api_not_enabled` | La API del servicio está desactivada en el proyecto (por ejemplo Sheets, BigQuery o Firestore) | Activa la API en la consola de Google Cloud y prueba de nuevo. |
+| `sheet_not_shared` | La hoja de cálculo no está compartida con la cuenta de servicio | Compártela (lector) con el `client_email` de la clave. |
+| `permission_denied` | A la cuenta de servicio le falta un rol sobre el recurso | Añade el rol. |
+| `quota_exceeded` | Se alcanzó una cuota o un límite de peticiones | Espera un momento y reintenta. |
+| `collection_not_found` | La tabla, colección u hoja no existe, o la cuenta no la ve | Revisa el nombre y el proyecto. |
+| `host_unreachable` | Un error de red al llegar a Google | Revisa el acceso saliente del servidor. |
+| `ambient_credentials_disabled` | No hay secreto y la identidad del servidor no está permitida | Vincula una clave o pregunta al operador. |
+
+Consulta [Usar conexiones](/docs/guides/data/connectors/using-connections/#probar-la-conexión-y-códigos-de-error) para ver todos los códigos.
+
+<Note title="Qué está verificado">
+Los conectores de Google se construyen según las interfaces documentadas por el proveedor y se prueban con clientes simulados. No se han ejecutado contra un proyecto real de Google Cloud, y el modo conector de Cloud SQL está explícitamente sin verificar.
+</Note>

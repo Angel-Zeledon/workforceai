@@ -1,0 +1,29 @@
+---
+title: "Matemática simbólica"
+description: "Simplifica, deriva, integra, resuelve y compone fórmulas de forma exacta."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Las herramientas simbólicas trabajan con expresiones exactas y muestran cada resultado como matemática compuesta (LaTeX y MathML). Escribe las fórmulas como las escribes a mano: `x^2`, `sin(x)/x`, `2(x+1)`, `[[1,2],[3,4]]`.
+
+## Tools
+
+- **Álgebra**: simplificar, expandir, factorizar, evaluar con valores sustituidos con los dígitos que quieras.
+- **Cálculo**: derivadas de cualquier orden y en varias variables, integrales indefinidas y definidas (con límites infinitos), límites por cualquier lado, series de Taylor y Laurent.
+- **Ecuaciones**: resolver ecuaciones y sistemas para las variables elegidas, reales o complejas, y ecuaciones diferenciales ordinarias con condiciones iniciales.
+- **Matrices**: determinante, inversa, rango, valores y vectores propios, espacio nulo y resolución de A x = b.
+- **Composición y gráficos**: convertir una fórmula a LaTeX y MathML, y graficar una función en un rango con las singularidades enmascaradas.
+
+## Conviene saber
+
+Las fórmulas las lee un analizador seguro: solo existen funciones y constantes conocidas (`sin`, `exp`, `log`, `sqrt`, `gamma`, `erf`, `pi`, `e`, `oo` ...) y nada de lo que escribes se ejecuta como código. Las potencias y factoriales enormes se rechazan con un mensaje claro.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("cas.simplify", ...)`.

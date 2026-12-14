@@ -1,0 +1,88 @@
+# Workspace-root pyproject.
+#
+# The repo is a uv workspace containing three Python members (the engine, the
+# FastAPI backend, and — eventually — a Python SDK) plus non-Python members
+# (the React UI, future Electron app, infra modules). This file:
+#
+#   1. Declares the uv workspace.
+#   2. Hosts the *shared* ruff + pytest defaults every Python package inherits.
+#   3. Does NOT define a project itself — the engine lives at packages/engine/.
+#
+# The name "pycaret" is published from packages/engine/pyproject.toml.
+# There is no single monolithic package at the repo root anymore.
+
+[tool.uv.workspace]
+members = [
+  "packages/engine",
+  "services/api",
+  "packages/sdk-python/monitor",
+  "packages/sdk-python",
+  "packages/mcp-server",
+]
+
+[tool.uv.sources]
+pycaret = { workspace = true }
+pycaret-server = { workspace = true }
+pycaret-monitor = { workspace = true }
+mlflow-es = { workspace = true }
+mlflow-es-mcp = { workspace = true }
+# CPU-only torch for this repo's own environment and CI. PyPI's default `torch`
+# wheel is CPU-only on Windows/macOS but CUDA-bundled on Linux (~2.5 GB of
+# `nvidia-*` transitive packages). Pinning the index here keeps `uv sync
+# --extra deep` the same size on every platform. Package *metadata* cannot
+# express an index, so `pip` users get the instructions in
+# packages/engine/pyproject.toml's `deep-torch` comment instead.
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv]
+# Keep the lock from moving pins the base install already had. The `text`
+# extra's newest huggingface-hub (>=2.4) requires click>=8.4.2, and uv resolves
+# one version across every extra, so without this cap the whole environment
+# would move click 8.3.3 -> 8.5.x for an opt-in extra. Lock-only: published
+# package metadata is unaffected. Drop the cap when click is bumped on purpose.
+constraint-dependencies = ["click<8.4"]
+
+# --- shared tooling defaults -------------------------------------------------
+#
+# Each workspace member can override these in its own pyproject; defaults apply
+# when ruff is run from the repo root (`ruff check .`).
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+# Legacy engine code paths scheduled for Phase 5 drain. Linting what's destined
+# for deletion creates noise. Lint is enforced on the new 4.0 surface only.
+exclude = [
+  "packages/engine/pycaret/internal",
+  "packages/engine/pycaret/containers",
+  "packages/engine/pycaret/classification/oop.py",
+  "packages/engine/pycaret/regression/oop.py",
+  "packages/engine/pycaret/clustering/oop.py",
+  "packages/engine/pycaret/anomaly/oop.py",
+  "packages/engine/pycaret/time_series/forecasting/oop.py",
+  "packages/engine/pycaret/datasets.py",
+  "packages/engine/pycaret/utils",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+  "E501",
+  "E731",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"**/migrations/**" = ["E", "F", "I", "UP", "B"]
+
+[dependency-groups]
+dev = [
+  "pycaret[dev,test]",
+  "pycaret-server[dev,test]",
+]

@@ -1,0 +1,102 @@
+---
+title: "Data protection"
+description: "Personal-data masking before the model, DLP rules, zero retention per provider, region, own key, RLS and GDPR per person."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+This page describes which data goes to the model provider, which does not and what each role controls. The detail for a buyer's security review is in the repository document "Personal data and retention at the model provider". No certifications are claimed.
+
+## Personal data masked before the model
+
+Before any text reaches the model (instructions, files, tool results, chat history), the runtime swaps each identifier for a stable marker of that request, for example `[CURP-1]`. It detects CURP, RFC, DNI and NIE, IBAN, CLABE, social security number, passport and ICD-10 diagnosis codes with strict validation (check digits, real dates and a context word where needed), and also salaries, e-mails and phone numbers. What looks similar but does not validate is left alone.
+
+Each request has its own marker-value map, in memory only. When the answer returns, markers are replaced with the values of that same request; a marker written by a person or planted in a file is neutralized. Cards and credentials are redacted and never restored.
+
+| Mode | What it does |
+| --- | --- |
+| `mask` (default) | Masks and the answer recovers the values. |
+| `strict` | Masks and the answer keeps the markers. |
+| `allow` | The department declared its task needs the identifiers as they are (for example payroll); nothing is masked. |
+
+<Note>
+
+The mode is stored per department. Only IT or compliance change it (`PUT /offices/{id}/pii-mode`); the leader can ask for a change (`POST /offices/{id}/pii-mode/request`) and the request is recorded in the audit. `PII_DEFAULT_MODE` sets the mode of requests that arrive without one.
+
+</Note>
+
+## Department DLP rules
+
+A department can add data-loss-prevention rules (detectors and what to do when found) that travel to the runtime on every call. Rules also exist per connection and per agent. If a rule blocks a request, the person sees it in plain language ("this department's data rules do not allow it").
+
+| Method and path | Description |
+| --- | --- |
+| `GET /dlp/detectors` | Available detectors. |
+| `GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}` | Company rules. |
+| `GET /offices/{id}/dlp` | The rules that apply to a department. |
+
+<Screenshot src="/docs/img/office/office-dlp-en.webp" alt="Department rules with the data protection (DLP) panel for outgoing and incoming connector data." />
+
+## Zero retention per provider
+
+With the rule on, only a provider that guarantees zero retention answers. With the official OpenAI endpoint it is met per request (`store: false`); with Azure OpenAI the company also confirms its contract; with Anthropic, Gemini, DeepSeek, Kimi or its own endpoint the company attests that its contract includes it, and that attestation is recorded in the audit. Without attestation the provider is blocked with a clear reason: it is never sent "another way". A department's requirement goes down the tree and the strictest wins.
+
+| Method and path | Description |
+| --- | --- |
+| `GET`/`PUT /settings/data-guard` | Zero retention, base region, allowed regions and attestations of the company. |
+| `GET`/`PUT /offices/{id}/zero-retention` | A department's zero-retention requirement. |
+
+<Note>
+
+`LLM_ZERO_RETENTION` (on by default) controls `store: false` toward OpenAI; setting it to `0` is only for debugging.
+
+</Note>
+
+<Screenshot src="/docs/img/office/office-models-en.webp" alt="Data protection: which model providers may receive the company's data, zero retention and where data is processed." />
+
+## Data region
+
+Each company defines its base region, the allowed regions and the region of each provider. A provider with no known region or outside the allowed ones is discarded, also as a fallback.
+
+## Own key (BYOK) and cloud KMS
+
+The company can encrypt its files and the store's keys with its own key: one data key per company, wrapped by the company's key service. There are adapters for AWS KMS, Google Cloud KMS, Azure Key Vault and HashiCorp Vault Transit, and the same ones serve the platform key that encrypts connection credentials (`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS` when rotating). A revoked key (the data can no longer be opened and the platform fails closed) is told apart from a KMS outage (it retries). A revocation on the KMS side is honored when a 30-second cache expires.
+
+| Method and path | Description |
+| --- | --- |
+| `GET /settings/byok` | State of the own key. |
+| `POST /settings/byok/enable`, `/revoke`, `/restore` | Enable, revoke and restore the key. |
+
+<Warning>
+
+The own key does not yet cover artifact blobs or the Postgres tables; it covers drive files and the store's keys. The local adapter (`BYOK_LOCAL_KMS=on`) keeps keys in process memory and is only for demos and tests.
+
+</Warning>
+
+## Isolation: row-level security and immutable data
+
+Every table with an organization's data carries its organization id and is under forced PostgreSQL row-level security with an application role that cannot bypass it; a guard test makes sure no new table is left out. Inside the company each office keeps its own agents, files and memory. The tables of agent configuration versions are immutable. In a group of companies (holding), the group can impose a minimum (zero retention, regions) that each company can only tighten, and only sees consolidated counters: there is no route that reads a company's files, memory or conversations.
+
+## GDPR per person
+
+Any person can download what the company holds about them; compliance can export and erase one person's data. Erasure (`confirm` and `reason` required) leaves a record without names, is stopped if a legal hold covers that data, and the audit chain stays valid: what is destroyed is the personal content, not the structure of the chain. A cleanup task completes the erasure.
+
+| Method and path | Description |
+| --- | --- |
+| `GET /me/data-export` | Any member: ZIP of everything the company holds about the caller. |
+| `GET /compliance/people/{id}/erasure` | Compliance: preview (counts and whether a legal hold stops it). |
+| `GET /compliance/people/{id}/export` | Compliance: ZIP of everything about that person. |
+| `POST /compliance/people/{id}/erasure` | Compliance: erases the person, audited. |
+| `GET /compliance/erasures` | Record of past erasures (counts, never names). |
+| `GET /org/export`, `/org/deletion` | Export of the whole organization and scheduled deletion with a 7-day grace period (owner only). |
+
+## Cache and cost without losing control
+
+The runtime gateway uses model tiers per call kind and marks prompt-cache breakpoints for providers that support it (`PROMPT_CACHE`, on by default). A semantic cache is optional, scoped, and each organization turns it on (`SEMANTIC_CACHE=0` forbids it for everyone in a deployment).
+
+## Related pages
+
+- [Traceability and audit](/docs/office/traceability-and-audit/)
+- [Security model](/docs/office/security-model/)
+- [Configuration reference](/docs/office/configuration/)

@@ -1,0 +1,81 @@
+---
+sourceHash: "99da10da0554"
+title: "Códigos de motivo de decisiones adversas"
+description: "Dile a cada persona por qué una decisión fue en su contra: una tabla de códigos de motivo, los motivos principales de cada rechazo, una comprobación de estabilidad y un aviso imprimible."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Cuando un modelo decide en contra de alguien (un crédito denegado, un pago retenido), tus revisores, auditores y la persona afectada hacen la misma pregunta: **¿por qué?** Los códigos de motivo la responden con palabras claras, para cada decisión adversa, en todas las salidas de un despliegue. Esta página te ayuda a producir la evidencia que te pide tu regulador o auditor; no es asesoramiento legal ni certifica el cumplimiento de ninguna norma concreta.
+
+## Qué configuras
+
+Abre el despliegue, pestaña **Resumen**, tarjeta **Códigos de motivo**. Necesita que la [regla de acción (sí/no)](/docs/monitoring/real-results/) del despliegue esté activada: los motivos se dan para una de sus dos respuestas.
+
+| Ajuste | Significado |
+|---|---|
+| **La respuesta adversa es** | Qué respuesta de la regla sí/no perjudica a la persona. Normalmente `yes` cuando la clase positiva del modelo es algo malo (impago, fraude). |
+| **Motivos por decisión** | Cuántos motivos recibe cada decisión adversa (de 1 a 6, por defecto 4). |
+| **Método** | Cómo se reparte el empujón hacia la decisión entre las entradas (ver abajo). |
+| **Comparar con** | La base: casos aprobados (por defecto) o todos los casos de la validación del modelo. |
+| **Idioma de las salidas** | El idioma del campo `text` en las salidas (siempre se incluyen los dos idiomas). |
+
+### La tabla
+
+Una fila por motivo: un **código** (`R03`), las **entradas del modelo** que cubre, el **motivo en inglés** y **en español**, y si está **permitido**. Por ejemplo `R03`, entrada `debt_ratio`, "Debt is high relative to income" / "La deuda es alta en relación con los ingresos".
+
+- Una entrada pertenece como mucho a un código. Varias entradas pueden compartir un código (`income` e `monthly_income`).
+- **No permitido** (edad, sexo, estado civil, código postal o lo que los sustituya): la entrada nunca se devuelve como motivo y su empujón no se pasa a otro código. La tarjeta avisa cuando el modelo usa una entrada así, y cuando una entrada permitida parece una protegida.
+- **Sugerir una tabla** prepara un borrador a partir de los nombres de las entradas (una lista fija de palabras clave en inglés y español; no interviene ningún modelo de IA). Las entradas que parecen protegidas salen como no permitidas; los nombres que no conoce reciben un texto genérico marcado como sugerencia. Léelos y reescríbelos: no se guarda nada hasta que pulses **Guardar**.
+- Cada cambio relevante sube la **versión de la tabla**, que forma parte de cada salida, de modo que un resultado siempre se puede ligar a la tabla que lo produjo.
+
+## Cómo se hallan los motivos
+
+Para cada decisión adversa se vuelve a consultar el modelo cambiando algunas entradas de la persona por las de casos de comparación. Todo se expresa como la probabilidad de la respuesta adversa.
+
+- **Valores de Shapley** (por defecto): el empujón del modelo hacia la respuesta adversa, repartido de forma justa entre las entradas, frente a los casos de la base. El resultado es el mismo para la misma persona sea cual sea el resto del lote.
+- **Una entrada cada vez**: cambia una sola entrada por valores de la base y mira cuánto baja la probabilidad.
+- **Puntos por debajo del mejor**: cuánto más baja sería la probabilidad si la entrada tuviera su mejor valor en la base. Es la lectura de las tarjetas de puntuación ("puntos perdidos" por característica).
+
+La base es la **validación** del modelo (nunca las filas de entrenamiento), hasta 200 casos. Con **casos aprobados** la pregunta es "¿por qué esta persona y no alguien que fue aprobado?". Si hay menos de 30 casos aprobados, se usan todos y la salida lo dice.
+
+Después, por fila: el empujón de cada entrada se suma por código; solo cuentan los códigos que empujaron **hacia** la respuesta adversa en más de 0,1 puntos porcentuales; se ordenan del más fuerte al más débil (empates por código) y se devuelven los N primeros. Tener menos de N motivos es normal. Quien no tenga ningún código permitido que empuje hacia la decisión no recibe ninguno, y la vista previa y la comprobación de estabilidad te dicen con qué frecuencia ocurre.
+
+## Dónde aparecen los motivos
+
+- **Predicciones por API**: cada fila de predicción cuyo `decision` es el adverso lleva `reasons` (`rank`, `code`, `text`, `text_en`, `text_es`, `impact`, `features`) y la respuesta lleva `reason_codes` (versión de la tabla, método, base, número de filas adversas). Si no se pueden calcular, `reason_codes.error` trae un `code` y las predicciones se devuelven igualmente. Quien llama de forma anónima a un despliegue público nunca recibe motivos.
+- **Archivos por lotes y listas programadas**: columnas `reason_1_code`, `reason_1_text`, ... hasta N, y `reason_codes` (códigos unidos con `|`). Si se alcanza un límite, la ejecución falla con un código claro en vez de producir una lista de rechazos sin motivos.
+- **Envío a CRM**: mymlflow aún no tiene conector de CRM. Las columnas anteriores (también disponibles como `reasoncodes.service.flatten`) son los campos que enviaría ese conector.
+- **Aviso imprimible**: ver abajo.
+
+## Vista previa, comprobación y aviso
+
+**Vista previa con filas de ejemplo** explica hasta 25 filas (filas de validación, primero los rechazos, o filas que envíes) con la tabla en pantalla, guardada o no. Para cada rechazo muestra los motivos y las entradas que más empujaron pero quedaron fuera (no permitidas, o sin código).
+
+**Comprobar estabilidad** ejecuta la tabla guardada sobre la validación y guarda el resultado con ella:
+
+- con qué frecuencia aparece cada código entre los rechazos, y un aviso cuando uno cubre más del **70%** (un motivo que recibe todo el mundo no dice nada);
+- rechazos sin ningún motivo (aviso por encima del 5%);
+- personas casi idénticas (entradas numéricas movidas como mucho un 1% de su dispersión) que siguen rechazadas: el porcentaje que recibe el mismo primer motivo (aviso por debajo del 80%);
+- entradas no permitidas que son el principal empujón en más del 20% de los rechazos.
+
+**Aviso**: desde una fila de la vista previa, **Aviso** abre un formulario (idioma, rechazado o en espera, organización, persona, referencia, contacto y el texto que exija tu regulador) e imprime un aviso de una página con los motivos en inglés o español. Lo que escribes solo rellena la página: no se guarda ni se escribe en el registro de auditoría. Para guardarlo como PDF, elige "Guardar como PDF" en el diálogo de impresión.
+
+## Límites
+
+El cálculo de motivos tiene tope: una petición que necesitara más de 3.000.000 de evaluaciones del modelo o más de 45 segundos se detiene con `reasoncodes_too_costly` o `reasoncodes_timeout`. Envía menos filas o elige **Una entrada cada vez**. Las vistas previas admiten como máximo 25 filas. Los códigos de motivo son para modelos de sí/no.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET /deployments/{id}/reason-codes` | La tabla y los ajustes, o un borrador sugerido (`saved: false`), las entradas del modelo, avisos y la última comprobación. |
+| `PUT /deployments/{id}/reason-codes` | Guarda la tabla y los ajustes (`enabled`, `adverse_decision`, `top_n`, `method`, `baseline`, `language`, `entries`). |
+| `DELETE /deployments/{id}/reason-codes` | Olvida la tabla. |
+| `POST /deployments/{id}/reason-codes/suggest` | Un borrador de tabla a partir de los nombres de las entradas. |
+| `POST /deployments/{id}/reason-codes/preview` | Explica `rows` o una `sample`, opcionalmente con `entries` sin guardar. |
+| `POST /deployments/{id}/reason-codes/check` | Ejecuta y guarda la comprobación de estabilidad. |
+| `POST /deployments/{id}/reason-codes/notice` | El aviso como página HTML, a partir de `codes` o de una `row`. |
+
+El [servidor MCP](/docs/mcp/server/) tiene una herramienta de solo lectura `get_reason_codes` para la misma tabla.

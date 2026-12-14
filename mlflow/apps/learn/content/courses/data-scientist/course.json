@@ -1,0 +1,167 @@
+{
+  "id": "data-scientist",
+  "product": "labs",
+  "level": "intermediate",
+  "hours": 3,
+  "title": {
+    "en": "mymlflow for data scientists: your daily work",
+    "es": "mymlflow para científicos de datos: tu trabajo diario"
+  },
+  "summary": {
+    "en": "Do a data scientist's job in mymlflow, task first: explore in notebooks, log runs from your own code or an existing MLflow client, compare them, check data for leaks, search with AutoML and optimization, train deep learning on GPU agents, explain and check fairness, label data, reproduce runs, register models and evaluate LLM apps. Every lesson ends with a comparison for people who come from Jupyter, scikit-learn, MLflow, Weights & Biases, SageMaker or Vertex AI. An evaluation account has every feature, with clear volume limits.",
+    "es": "Haz el trabajo de un científico de datos en mymlflow, empezando por la tarea: explorar en notebooks, registrar ejecuciones desde tu código o un cliente de MLflow existente, compararlas, comprobar fugas en los datos, buscar con AutoML y optimización, entrenar aprendizaje profundo en agentes con GPU, explicar y comprobar la equidad, etiquetar datos, reproducir ejecuciones, registrar modelos y evaluar aplicaciones con LLM. Cada lección termina con una comparación para quien viene de Jupyter, scikit-learn, MLflow, Weights & Biases, SageMaker o Vertex AI. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Choose where a notebook runs and connect VS Code to a server",
+      "Log runs from your own code or an existing MLflow client and compare them in reports",
+      "Check data for leaks and build point-in-time training sets",
+      "Search with AutoML, tune with a study and train on GPUs",
+      "Explain models, check fairness and label data",
+      "Reproduce runs, watch costs, register models and evaluate LLM apps"
+    ],
+    "es": [
+      "Elegir dónde se ejecuta un notebook y conectar VS Code a un servidor",
+      "Registrar ejecuciones desde tu código o un cliente de MLflow existente y compararlas en informes",
+      "Comprobar fugas en los datos y crear conjuntos de entrenamiento al momento exacto",
+      "Buscar con AutoML, ajustar con un estudio y entrenar en GPU",
+      "Explicar modelos, comprobar la equidad y etiquetar datos",
+      "Reproducir ejecuciones, vigilar costes, registrar modelos y evaluar aplicaciones con LLM"
+    ]
+  },
+  "modules": [
+    {
+      "id": "notebooks",
+      "title": {
+        "en": "Notebooks",
+        "es": "Notebooks"
+      },
+      "description": {
+        "en": "Choose where a notebook runs: in the browser, on a server, or in VS Code over SSH.",
+        "es": "Elige dónde se ejecuta un notebook: en el navegador, en un servidor o en VS Code por SSH."
+      },
+      "steps": [
+        "notebooks-and-servers"
+      ]
+    },
+    {
+      "id": "tracking",
+      "title": {
+        "en": "Experiments and tracking",
+        "es": "Experimentos y seguimiento"
+      },
+      "description": {
+        "en": "Log runs from your code or an existing MLflow client, compare them and bring history in.",
+        "es": "Registra ejecuciones desde tu código o un cliente de MLflow existente, compáralas y trae historial."
+      },
+      "steps": [
+        "track-with-your-mlflow-client",
+        "compare-and-report",
+        "compare-two-runs"
+      ]
+    },
+    {
+      "id": "training-data",
+      "title": {
+        "en": "Training data",
+        "es": "Datos de entrenamiento"
+      },
+      "description": {
+        "en": "Check for leaks and build training sets that only see the past.",
+        "es": "Comprueba fugas y crea conjuntos de entrenamiento que solo ven el pasado."
+      },
+      "steps": [
+        "leak-free-training-data"
+      ]
+    },
+    {
+      "id": "search",
+      "title": {
+        "en": "AutoML and tuning",
+        "es": "AutoML y ajuste"
+      },
+      "description": {
+        "en": "Let AutoML and Autopilot search, then tune settings with a study.",
+        "es": "Deja que AutoML y Autopilot busquen y luego ajusta parámetros con un estudio."
+      },
+      "steps": [
+        "automl-and-autopilot",
+        "hyperparameter-studies"
+      ]
+    },
+    {
+      "id": "deep-learning",
+      "title": {
+        "en": "Deep learning and GPUs",
+        "es": "Aprendizaje profundo y GPU"
+      },
+      "description": {
+        "en": "Run your own training code on GPU agents, alone or distributed.",
+        "es": "Ejecuta tu propio código de entrenamiento en agentes con GPU, solo o distribuido."
+      },
+      "steps": [
+        "training-jobs-and-gpus"
+      ]
+    },
+    {
+      "id": "responsible",
+      "title": {
+        "en": "Explain, fairness and labeling",
+        "es": "Explicación, equidad y etiquetado"
+      },
+      "description": {
+        "en": "Explain models, check fairness at the decision and label data with a team.",
+        "es": "Explica modelos, comprueba la equidad en la decisión y etiqueta datos con un equipo."
+      },
+      "steps": [
+        "explain-and-check-fairness",
+        "label-data"
+      ]
+    },
+    {
+      "id": "reproducibility",
+      "title": {
+        "en": "Reproducibility and costs",
+        "es": "Reproducibilidad y costes"
+      },
+      "description": {
+        "en": "Reproduce a run exactly and watch what compute costs.",
+        "es": "Reproduce una ejecución con exactitud y vigila lo que cuesta el cómputo."
+      },
+      "steps": [
+        "reproduce-and-cost",
+        "estimate-before-you-train"
+      ]
+    },
+    {
+      "id": "agents",
+      "title": {
+        "en": "Agents",
+        "es": "Agentes"
+      },
+      "description": {
+        "en": "Let an agent use your deployed models as tools, with read-only access and a trace of every step.",
+        "es": "Deja que un agente use tus modelos desplegados como herramientas, con acceso de solo lectura y una traza de cada paso."
+      },
+      "steps": [
+        "models-as-agent-tools"
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": {
+        "en": "Hand-off and GenAI",
+        "es": "Entrega e IA generativa"
+      },
+      "description": {
+        "en": "Register a model for the ML engineer and evaluate LLM apps.",
+        "es": "Registra un modelo para el ingeniero de ML y evalúa aplicaciones con LLM."
+      },
+      "steps": [
+        "upload-a-trained-model",
+        "register-and-hand-off",
+        "genai-evaluation-basics"
+      ]
+    }
+  ]
+}

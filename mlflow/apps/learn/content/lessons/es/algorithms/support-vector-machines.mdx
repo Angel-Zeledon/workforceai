@@ -1,0 +1,119 @@
+---
+sourceHash: "419e1f8e74f2"
+title: "Máquinas de vectores de soporte"
+description: "Encuentra la frontera con el margen más ancho posible entre las clases, y dóblala con un kernel cuando una recta no basta."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar la idea del margen máximo y qué es un vector de soporte"
+  - "Describir cómo cambian la frontera la penalización C y el parámetro de kernel gamma"
+  - "Decir cuándo una SVM es una buena opción y por qué necesita entradas escaladas"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Compara una SVM lineal y una radial"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "En la parte Columnas elige Estandarizar para las columnas numéricas, luego abre la parte Modelos y agrega SVM - Linear Kernel y SVM - Radial Kernel."
+    - "Haz clic en Entrenar 2 algoritmos y abre la ejecución."
+    - "Compara los puntajes con validación cruzada. Luego cambia SVM - Radial Kernel a Manual, modifica C, entrena de nuevo y observa cómo se mueve el puntaje."
+quiz:
+  - q: "¿Qué es un vector de soporte?"
+    options:
+      - "Cualquier fila de entrenamiento"
+      - "El promedio de cada clase"
+      - "Una fila de entrenamiento que está sobre el margen o dentro de él y define la frontera"
+      - "Una columna con alta importancia"
+    answer: 2
+    explain: "Solo las filas más cercanas a la frontera (sobre el margen, o violándolo) determinan dónde está la frontera. Mover una fila lejos de la frontera no cambia nada."
+  - q: "Subes mucho C en una SVM con kernel RBF. ¿Cuál es el efecto más probable?"
+    options:
+      - "Un margen más estrecho que intenta clasificar correctamente cada fila de entrenamiento, así que puede sobreajustarse"
+      - "Un margen más ancho que tolera más errores de entrenamiento"
+      - "El modelo se vuelve lineal"
+      - "El modelo ignora el objetivo"
+    answer: 0
+    explain: "C es el costo de violar el margen. Un costo alto hace que el modelo luche por clasificar cada fila de entrenamiento, lo que produce una frontera más compleja que puede ajustar el ruido."
+  - q: "¿Por qué las entradas deben escalarse antes de una SVM?"
+    options:
+      - "Porque las SVM no pueden leer números negativos"
+      - "Porque el kernel y el margen dependen de distancias, así que una columna con números grandes dominaría"
+      - "Porque escalar hace más grandes los datos de entrenamiento"
+      - "No deben escalarse"
+    answer: 1
+    explain: "El margen y el kernel RBF se construyen con distancias entre filas. Una columna medida en miles ahogaría a una columna medida en fracciones, a menos que ambas se escalen."
+---
+
+## Intuición
+
+Imagina dos grupos de personas de pie en un campo, y debes trazar una línea en el pasto para separarlos. Muchas líneas funcionan. ¿Cuál es la mejor? Una línea que pasa muy cerca de una persona es frágil: si esa persona da un paso, queda del lado equivocado. Una buena línea se mantiene **lo más lejos posible de ambos grupos**. Una máquina de vectores de soporte (SVM) encuentra exactamente esa línea, la que tiene la franja vacía más ancha, el **margen**, entre las clases.
+
+Solo unas pocas filas deciden dónde queda la franja: las que están justo en sus bordes. Son los **vectores de soporte**. Todas las demás filas podrían quitarse, y la línea no se movería.
+
+Los datos reales rara vez se separan con una recta, y algunas filas tienen etiquetas erróneas o ruido. Dos ideas lo resuelven. Un **margen blando** permite que unas pocas filas estén dentro de la franja o del lado equivocado, a un costo que fija el parámetro **C**. Y el **truco del kernel** permite a la SVM trazar fronteras curvas midiendo la similitud entre filas de una forma más inteligente, sin construir explícitamente las nuevas variables.
+
+## Visualízalo
+
+<Figure caption="La frontera está en el centro de la franja vacía más ancha. Los puntos encerrados tocan la franja y son los vectores de soporte; los demás puntos no influyen en la frontera.">
+<MarginDiagram />
+</Figure>
+
+De la figura se desprenden dos cosas. El modelo depende solo de unas pocas filas, lo que lo hace estable frente a filas lejanas a la frontera. Y depende de **distancias**, así que la escala de cada columna importa mucho.
+
+## La matemática
+
+Una SVM lineal puntúa una fila con <M tex="f(x) = w \cdot x + b" /> y predice la clase según el signo de <M tex="f(x)" />. Las líneas del margen están donde <M tex="f(x) = +1" /> y <M tex="f(x) = -1" />, así que el ancho de la franja es <M tex="2 / \lVert w \rVert" />. Hacer la franja ancha significa hacer <M tex="\lVert w \rVert" /> pequeño. Con un margen blando, el problema de entrenamiento es
+
+<MathBlock tex="\min_{w,b}\ \tfrac{1}{2}\lVert w\rVert^{2} + C \sum_{i} \max\!\big(0,\ 1 - y_i f(x_i)\big)" />
+
+con etiquetas <M tex="y_i" /> iguales a +1 o -1. El segundo término es la **pérdida bisagra**: vale cero para las filas del lado correcto de su línea de margen, y crece linealmente para las filas dentro de la franja o del lado equivocado. Un <M tex="C" /> grande hace caras las violaciones del margen; un <M tex="C" /> pequeño favorece un margen ancho.
+
+El **kernel RBF** reemplaza el producto punto simple por una similitud que disminuye a medida que dos filas se alejan:
+
+<MathBlock tex="K(x, x') = \exp\!\big(-\gamma\,\lVert x - x'\rVert^{2}\big)" />
+
+El parámetro <M tex="\gamma" /> fija qué tan rápido se desvanece la similitud. Un <M tex="\gamma" /> grande hace que cada fila influya solo en sus vecinas cercanas, lo que da una frontera ondulada que puede sobreajustarse. Un <M tex="\gamma" /> pequeño da fronteras suaves, casi lineales.
+
+## Ejemplo resuelto
+
+Toma una entrada con negativos en x = 1 y x = 2, y positivos en x = 4 y x = 5. La franja más ancha queda entre las filas opuestas más cercanas, x = 2 y x = 4, así que la frontera está en x = 3.
+
+- El puntaje es f(x) = x - 3, así que w = 1 y b = -3.
+- En los vectores de soporte, f(2) = -1 y f(4) = +1: exactamente sobre las líneas de margen.
+- El ancho del margen es 2 / |w| = 2, la distancia de 2 a 4.
+- Las filas en x = 1 y x = 5 tienen puntajes -2 y +2. No son vectores de soporte; quitarlas no movería la frontera.
+
+Lo verificamos con `SVC` de scikit-learn usando un kernel lineal y un C muy grande: devuelve w = 1, b = -3 y vectores de soporte en 2 y 4.
+
+Para el kernel RBF con <M tex="\gamma = 0.5" />, dos filas a distancia 1 tienen similitud exp(-0.5) = 0.61, y dos filas a distancia 2 tienen exp(-2) = 0.14. Con <M tex="\gamma = 5" />, las mismas distancias dan 0.007 y casi cero, así que cada fila solo "ve" a sus vecinas inmediatas.
+
+Una comparación calculada en un conjunto de datos de muestra con 768 filas, con escalado estándar y validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42, exactitud, configuración por defecto de scikit-learn):
+
+| Modelo | Exactitud |
+|---|---|
+| SVM lineal | 0.771 |
+| SVM RBF, C = 0.1 | 0.753 |
+| SVM RBF, C = 1 | 0.762 |
+| SVM RBF, C = 10 | 0.728 |
+| SVM RBF, C = 100 | 0.698 |
+
+Subir C por encima de 1 hizo que la frontera persiguiera el ruido, y el puntaje bajó. En este problema casi lineal, la SVM lineal simple es tan buena como cualquiera.
+
+## Cómo lo hace mymlflow
+
+En clasificación existen **SVM - Linear Kernel** (`svm`) y **SVM - Radial Kernel** (`rbfsvm`). La lineal se entrena con descenso de gradiente estocástico y pérdida bisagra, así que escala a muchas filas, y sus parámetros de ajuste son `alpha` (la intensidad de la penalización, donde un valor mayor significa más regularización), `penalty`, `l1_ratio` y `learning_rate`, no `C`. La radial es una SVM con kernel completa, con `C` en 1 por defecto (se busca de 0 a 50) y `gamma` en `auto`, y devuelve probabilidades. En regresión existe **Support Vector Regression** (`svm`) con `C`, `epsilon` y `shrinking`. Agrega un paso de escalado antes de cualquier SVM. Una SVM con kernel necesita un tiempo que crece rápido con la cantidad de filas, así que le conviene a tablas pequeñas y medianas.
+
+## Errores comunes
+
+- **Olvidar escalar.** Una columna en miles domina la distancia. Escala primero, y ajusta el escalador dentro de cada partición.
+- **Usar un C alto para subir el puntaje de entrenamiento.** Estrecha el margen y sobreajusta. Elige C con validación cruzada, en escala logarítmica como 0.1, 1, 10.
+- **Usar una SVM con kernel en una tabla muy grande.** El tiempo de entrenamiento crece rápido con la cantidad de filas. Prueba primero la SVM lineal o la regresión logística.
+- **Esperar probabilidades calibradas a partir del margen.** La distancia a la frontera no es una probabilidad. Usa la salida de probabilidad y revisa la calibración si necesitas riesgos.
+- **Recurrir al kernel RBF por defecto.** Si un modelo lineal puntúa casi igual, quédate con el más simple.

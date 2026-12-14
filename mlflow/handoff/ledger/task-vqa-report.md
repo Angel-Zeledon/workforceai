@@ -1,0 +1,7 @@
+# Task VQA - production visual QA fixes (branch feat/studio-v2-vqa)
+
+Fixed: QA #1 drift 404s (reports now fetched per deployment id; translated load error), #2 theme persistence (initTheme in uiPrefs + inline pre-paint script in index.html), #3 cookie notice (bottom-right card on md+, slim bar plus in-flow spacer below md, z-40 under the mobile drawer), #5 Studio catalogue localisation (stepCards.<id>.name/description and families.<name> added to the hyperparams generator and catalogues; useCatalogLocalizer used by catalog panel, step block, config panel, recommendations, assistant, algorithm list), #6 task tabs wrap instead of clipping, #8/#9 tab strip scrollbar hidden, #3 (QA) emoji already fixed in source (needs redeploy).
+Glyph-as-icon sweep: replaced sort arrows, warning, close x, stars, back arrows, check/cross marks with lucide icons; removed leading/trailing check and back-arrow glyphs from catalogue strings. Trailing "->" on link text in catalogues left as is.
+Not done (Low): #7 tooltip length, #10 runs table width, #11 sidebar truncation, #12 icon-only theme picker, #13 home height, #14 WS token in URL, #15 backend.
+Generator: `--keep-models` flag added (regenerates step cards/families without task extras). Run: PYTHONPATH=packages/engine python apps/web/scripts/gen_hyperparams_i18n.py --keep-models
+Tests added: state/uiPrefs.test.ts (initTheme), pages/DriftDashboard.test.tsx, i18n/catalogLocalizer.test.tsx. Typecheck, eslint and affected vitest files pass.

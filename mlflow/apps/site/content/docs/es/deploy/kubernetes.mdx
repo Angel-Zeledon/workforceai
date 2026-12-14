@@ -1,0 +1,103 @@
+---
+sourceHash: "610baa054661"
+title: "Desplegar en Kubernetes"
+description: "Ejecuta el kit en cualquier clúster de Kubernetes con los manifiestos generados."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+El kit de Kubernetes contiene manifiestos que ejecutan tu modelo en cualquier clúster: uno administrado en una nube, o uno propio. Esta página trata sobre desplegar un solo modelo. Para ejecutar la plataforma mymlflow en Kubernetes, consulta [Alojamiento propio en Kubernetes](/docs/self-hosting/kubernetes/).
+
+## Descargar el kit de Kubernetes
+
+Abre la pestaña **Desplegar en cualquier lugar** del panel **Desplegar y exportar** y selecciona **Descargar kit** en la tarjeta **Kubernetes**. Descomprímelo. Además de los archivos que tienen todos los kits (consulta [Desplegar con Docker](/docs/deploy/docker/)), incluye cuatro manifiestos en `deploy/kubernetes/`:
+
+| Archivo | Qué crea |
+|---|---|
+| `deployment.yaml` | Un Deployment con 2 réplicas del contenedor del modelo. |
+| `service.yaml` | Un Service de tipo `ClusterIP` en el puerto 80 que reenvía al puerto 8080 del contenedor. |
+| `hpa.yaml` | Un HorizontalPodAutoscaler que mantiene entre 2 y 10 réplicas con un 70% de uso medio de CPU. |
+| `ingress.example.yaml` | Un ejemplo opcional de Ingress. |
+
+Necesitas `kubectl` apuntando a tu clúster, Docker y un registro de contenedores desde el que el clúster pueda descargar imágenes. `envsubst` (parte del paquete `gettext`) escribe el nombre de la imagen en el Deployment.
+
+## Aplicar los manifiestos
+
+<Steps>
+
+### Construye y sube la imagen
+
+Elige la ruta del registro. `my-model` y `v-1` representan el nombre y la etiqueta de imagen generados en el README de tu kit.
+
+```bash
+export IMAGE=<REGISTRY>/my-model:v-1
+
+docker build -t $IMAGE .
+docker push $IMAGE
+```
+
+Si el registro es privado, crea un secreto de descarga de imágenes en el clúster y haz referencia a él en `deployment.yaml`, bajo `imagePullSecrets`.
+
+### Aplica el Deployment y el Service
+
+```bash
+envsubst < deploy/kubernetes/deployment.yaml | kubectl apply -f -
+kubectl apply -f deploy/kubernetes/service.yaml -f deploy/kubernetes/hpa.yaml
+kubectl rollout status deployment/my-model
+```
+
+`deployment.yaml` hace referencia a `${IMAGE}`, y `envsubst` lo reemplaza por el valor que exportaste.
+
+### Pruébalo
+
+```bash
+kubectl port-forward svc/my-model 8080:80
+curl http://localhost:8080/health
+```
+
+</Steps>
+
+El Deployment viene reforzado por defecto. Los pods se ejecutan con un usuario sin privilegios de root, con un sistema de archivos raíz de solo lectura, sin escalada de privilegios, sin ninguna capacidad de Linux y con el perfil seccomp por defecto. Se proporciona un `/tmp` escribible como volumen vacío. Cada pod solicita 250m de CPU y 512 MiB de memoria, con límites de 1 CPU y 2 GiB, y tiene sondas de disponibilidad y de vitalidad en `/health`.
+
+<Warning title="El Service es interno al clúster a propósito">
+El servicio de predicción no tiene autenticación. El tipo de Service es `ClusterIP`, así que solo las cargas de trabajo dentro del clúster pueden alcanzarlo. Usa `ingress.example.yaml` solo detrás de un controlador de ingreso que autentique a quien llama, y define antes su `<HOSTNAME>` y su `<INGRESS_CLASS>`.
+</Warning>
+
+## Escalar y actualizar
+
+El escalado es automático entre 2 y 10 réplicas. El autoescalador necesita el complemento metrics-server en el clúster. Edita `hpa.yaml` para cambiar el rango o el objetivo de CPU, o edita `replicas` en `deployment.yaml` si eliminas el autoescalador.
+
+Para publicar una nueva versión del modelo, descarga un kit nuevo, construye y sube la nueva imagen con una etiqueta nueva, y luego actualiza el Deployment:
+
+```bash
+kubectl set image deployment/my-model model=<REGISTRY>/my-model:<NEW_TAG>
+kubectl rollout status deployment/my-model
+```
+
+El contenedor se llama `model` en el Deployment, que es el nombre que necesita `kubectl set image`. Kubernetes reemplaza los pods de forma gradual, así que el modelo sigue respondiendo durante la actualización. Si la nueva versión se comporta mal, vuelve atrás con:
+
+```bash
+kubectl rollout undo deployment/my-model
+```
+
+Usa una etiqueta nueva para cada imagen. Reutilizar una etiqueta puede dejar nodos ejecutando una copia antigua en caché.
+
+## Llamar al endpoint
+
+Desde dentro del clúster, llama al Service por su nombre. El cuerpo de la solicitud es el `sample.json` del kit.
+
+```bash
+curl -X POST http://my-model/predict \
+  -H "Content-Type: application/json" \
+  -d @sample.json
+```
+
+Desde tu equipo, usa el comando `port-forward` de arriba y llama a `http://localhost:8080/predict`. La respuesta tiene una lista `predictions`, y los modelos de clasificación añaden `probabilities` y `classes`. Las solicitudes están limitadas a 5 MB y 1,000 registros. Las rutas y los códigos de error están en [Desplegar con Docker](/docs/deploy/docker/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Alojamiento propio en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta la plataforma mymlflow completa en un clúster.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Consulta predicciones y deriva de este despliegue en mymlflow.</Card>
+</CardGrid>

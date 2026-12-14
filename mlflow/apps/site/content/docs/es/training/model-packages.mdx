@@ -1,0 +1,159 @@
+---
+sourceHash: "65341d8feac0"
+title: "Paquetes de modelo"
+description: "El formato de carpeta que convierte un modelo entrenado en cualquier sitio en un modelo registrado: tipos de modelo, firma, importar un archivo, servirlo en tu propia GPU, puntuación por lotes y ONNX."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un **paquete de modelo** es una carpeta con un modelo entrenado y un pequeño archivo de descripción, `mymlflow-package.json`. Un [trabajo de entrenamiento](/docs/training/custom-jobs/) produce uno al escribir esa carpeta en `MLFLOW_OUTPUT_DIR`; también puedes importar uno que entrenaste en otro sitio. En ambos casos el paquete puede registrarse como versión de modelo, servirse en tus propias máquinas (con GPU si la tienes) y usarse para puntuar por lotes.
+
+Los paquetes se listan en **Paquetes de modelo** del espacio de trabajo.
+
+## El formato del paquete
+
+La carpeta tiene este aspecto:
+
+```text
+outputs/
+  mymlflow-package.json
+  model.pt
+  model_def.py
+```
+
+Y el archivo de descripción:
+
+```json title="mymlflow-package.json"
+{
+  "format": "mymlflow-package/1",
+  "flavor": "pytorch",
+  "files": ["model.pt", "model_def.py"],
+  "state_dict": "model.pt",
+  "module": "model_def:ImageNet",
+  "init_kwargs": {"num_classes": 10},
+  "signature": {
+    "inputs": [{"name": "pixels", "type": "tensor", "shape": [-1, 3, 224, 224]}],
+    "outputs": [{"name": "scores", "type": "float", "shape": [-1, 10]}]
+  },
+  "input_example": null,
+  "requirements": ["torch==2.5.1"],
+  "gpu": true
+}
+```
+
+| Clave | Significado |
+|---|---|
+| `format` | Siempre `mymlflow-package/1`. |
+| `flavor` | El tipo de modelo (ver abajo). |
+| `files` | Todos los archivos del paquete, como rutas relativas a la carpeta. Sin rutas absolutas y sin `..`. |
+| opciones del tipo | Qué archivo es el modelo y cómo reconstruirlo (ver abajo). |
+| `signature` | Opcional. Las entradas y salidas, para que quien llama y la app sepan qué enviar. |
+| `input_example` | Opcional. Un ejemplo de entrada, que se muestra al probar el modelo. |
+| `requirements` | Opcional. Los paquetes de Python que necesita el modelo para cargarse, uno por elemento. |
+| `gpu` | `true` para preferir una GPU al servir el modelo, si hay una disponible. |
+
+### Tipos de modelo (flavor)
+
+| Tipo | Qué contiene el paquete |
+|---|---|
+| `sklearn` | Un modelo de scikit-learn guardado con pickle o joblib. |
+| `xgboost` | Un archivo de modelo de XGBoost (`.json` o `.ubj`). |
+| `lightgbm` | Un archivo de modelo de LightGBM (`.txt`). |
+| `catboost` | Un archivo de modelo de CatBoost (`.cbm`). |
+| `pytorch` | O bien un archivo TorchScript (`torchscript`), o bien los pesos (`state_dict`) más la clase que construye la red (`module`, escrita como `paquete.modulo:Clase`) y los argumentos con los que construirla (`init_kwargs`). |
+| `tensorflow` | Una carpeta SavedModel o un archivo `.keras`. |
+| `transformers` | Una carpeta de modelo de Hugging Face y la `task` de su pipeline (por ejemplo `text-classification`). |
+| `onnx` | Un archivo `.onnx`. |
+| `python_function` | Tu propio código: `python_function` indica una clase como `modulo:Clase` con un método `load(path)` que lee la carpeta y un método `predict(df)` que devuelve una predicción por fila. |
+
+### Firma
+
+Cada entrada y salida tiene un `name`, un `type` y, para arrays, una `shape` opcional (usa `-1` para un tamaño que varía, como el número de filas). Los tipos son `double`, `float`, `long`, `integer`, `boolean`, `string`, `binary`, `datetime` y `tensor`. Para una tabla, indica una entrada por columna.
+
+mymlflow comprueba el archivo de descripción cuando llega un paquete: el formato, el tipo, las rutas de los archivos, los tipos de la firma y el tamaño. Un paquete que no pasa la comprobación se rechaza con un error que dice cuál es el problema.
+
+## Importar un modelo entrenado en otro sitio
+
+Puedes traer un modelo que ya tienes. Envía el archivo tal cual como cuerpo de la petición y descríbelo en la consulta:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/model-packages/import" />
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/workspaces/$WS/model-packages/import?name=churn-xgb&flavor=xgboost&filename=model.json&register=true&gpu=false" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  --data-binary @model.json
+```
+
+| Parámetro | Significado |
+|---|---|
+| `name` | El nombre del modelo. Con `register=true` (por defecto) el paquete se convierte en una nueva versión de este modelo en el registro. |
+| `flavor` | Uno de los tipos de arriba. |
+| `filename` | El nombre del archivo que envías; su extensión le dice a mymlflow qué es. |
+| `signature` | Opcional, la firma en JSON (codificada para URL). |
+| `gpu` | Opcional, `true` para preferir una GPU al servir. |
+
+Archivos aceptados: `.pkl` o `.joblib` (scikit-learn), `.pt` o `.pth` (un archivo TorchScript), `.keras` o `.h5` (TensorFlow), `.json` o `.ubj` (XGBoost), `.txt` (LightGBM), `.cbm` (CatBoost), `.onnx`; o un `.zip` o `.tar.gz` de una carpeta de paquete, una carpeta SavedModel o una carpeta de modelo de Hugging Face. Un archivo comprimido que ya contiene `mymlflow-package.json` conserva su propia descripción. Importar requiere el rol de editor.
+
+## Por qué el servidor nunca abre tus archivos de modelo
+
+Los archivos guardados con pickle, joblib o `torch.save` pueden ejecutar código en el momento de cargarse. Cualquiera que pueda subir un archivo así podría hacer que la máquina que lo carga haga cualquier cosa. Por eso el servidor de mymlflow guarda cada paquete en una zona aparte y cerrada, y nunca lo carga. Solo los agentes de cómputo de tu propio espacio de trabajo cargan paquetes, en máquinas que tú controlas.
+
+La única excepción es ONNX: un archivo ONNX describe un cálculo, no es código. El servidor lo lee en un proceso aislado con límites de tamaño y de tiempo, y solo entonces puede convertirse en un modelo que sirve el propio servidor.
+
+## Servir un paquete en tu propia máquina
+
+Para responder predicciones en línea, inicia el paquete en uno de tus agentes:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/serve" />
+
+Envía `{"agent_id": "<agent id>", "gpu": true}`, u omite `agent_id` para que elija mymlflow. El `serving.status` del paquete pasa de `off` a `starting` y a `ready` (o `failed`, con un `error`). Con `gpu: true` el agente carga el modelo en una GPU si la tiene.
+
+Después envía filas:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/predict" />
+
+```bash
+curl -X POST "https://labs.mymlflow.com/api/v1/model-packages/$PKG/predict" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 3, "plan": "basic", "monthly_spend": 42.5}]}'
+```
+
+La respuesta tiene `predictions`, el `agent_id` que respondió y `latency_ms`. Una petición puede llevar hasta 1000 filas. Una clave que solo tiene el alcance `predict` puede llamar a esta ruta. mymlflow pasa cada petición al agente y devuelve su respuesta; el agente se conecta hacia mymlflow como siempre, así que no abres ningún puerto.
+
+`POST /api/v1/model-packages/{id}/stop` deja de servirlo.
+
+### Dónde se ejecuta el modelo
+
+Si el paquete tiene un entorno (el del trabajo de entrenamiento que lo produjo, o uno que eliges con `environment_id` al importarlo o servirlo), el agente construye ese entorno, o lo reutiliza de la misma caché que usan los trabajos de entrenamiento, y carga el modelo en un proceso aparte dentro de él. Sin entorno, el agente revisa los `requirements` del paquete: si su propio Python ya los tiene, carga el modelo directamente; si no, construye una vez un entorno pip con esos requisitos y lo guarda para la próxima. Un entorno de tipo `image` ejecuta el modelo con Docker, en agentes iniciados con `MLFLOW_AGENT_DOCKER=1`. El entorno necesita `pandas` junto a la biblioteca del modelo.
+
+## Puntuación por lotes
+
+Para puntuar un dataset completo del espacio de trabajo en un agente:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/batch" />
+
+Envía `{"input": {"kind": "dataset", "id": "<dataset id>"}}` (si quieres, con `agent_id`). La respuesta es `202` con un `job_id`. `GET /api/v1/model-packages/{id}/batches` lista los lotes con su estado y número de filas, y `GET /api/v1/package-batches/{job_id}/download` devuelve el resultado en CSV.
+
+## De ONNX a un modelo del servidor
+
+Un paquete de tipo `onnx` también puede convertirse en un modelo normal de mymlflow, servido por el propio servidor como los modelos entrenados en la app:
+
+<Endpoint method="POST" path="/api/v1/model-packages/{id}/server-model" />
+
+Envía `{"name": "churn-onnx"}`, si quieres con `input_columns`, `classes` (las etiquetas de clase en el orden de salida) y `task` (`classification` o `regression`). El resultado es un modelo registrado que puedes [desplegar](/docs/guides/deployments/deploy-and-test/), monitorizar y usar en lotes con las herramientas de siempre. Los demás tipos se sirven siempre en tus agentes.
+
+## Eliminar un paquete
+
+<Endpoint method="DELETE" path="/api/v1/model-packages/{id}" />
+
+Elimina el archivo del paquete y su versión del registro. mymlflow lo rechaza (`409`, `model_package_in_use`) mientras el paquete se está sirviendo, mientras su versión del registro o su modelo del servidor están desplegados, mientras esa versión está en producción y mientras exista un modelo del servidor creado a partir de él. Cada eliminación queda en el registro de auditoría.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Trabajos de entrenamiento" href="/docs/training/custom-jobs/">Produce un paquete desde tu código de entrenamiento.</Card>
+<Card title="Registro de modelos" href="/docs/guides/models/registry/">Versiones, etapas y aprobaciones.</Card>
+<Card title="Seguridad y confianza" href="/docs/security/trust/">Qué hace el servidor con los archivos que envías.</Card>
+</CardGrid>

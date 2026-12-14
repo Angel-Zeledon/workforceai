@@ -1,0 +1,45 @@
+---
+sourceHash: "69e5fb63a939"
+title: "Datos grandes: muestrea para aprender, reajusta para terminar"
+description: "Prepara una tabla que no cabe en memoria, entrena con una muestra representativa, reajusta con todas las filas y puntúa por particiones."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/train-test-split", "data/imbalanced-data"]
+docs: ["guides/data/connections", "guides/data/add-data"]
+checkpoint: "Deberías ver la tarjeta Datos grandes con filas, particiones y la memoria necesaria, una ejecución que indica con cuántas filas entrenó y un lote por particiones con barra de progreso."
+---
+
+En este paso trabajarás con una tabla demasiado grande para cargarla de una vez. Importa porque la respuesta a "mis datos no caben" rara vez es una máquina más grande: es trabajar por partes y muestrear a propósito.
+
+## La idea
+
+Preparar una tabla para **datos grandes** la guarda en **particiones** (archivos Parquet) y lee un trozo cada vez, de modo que estadísticas, muestras y puntuaciones nunca cargan toda la tabla. Los filtros y la elección de columnas se ejecutan en tu base de datos cuando la fuente lo permite, así que solo viajan las filas que necesitas. El entrenamiento usa una **muestra** repetible y justa: estratificada en clasificación (cada clase conserva su proporción, con un mínimo para no perder una clase poco frecuente) y las filas más recientes en una serie temporal. La ejecución lo dice, por ejemplo "Entrenado con 200.000 de 48.000.000 de filas". Un **reajuste con todas las filas** entrena luego el modelo elegido con todo, usando métodos que aprenden por partes, y la **puntuación por lotes en particiones** puntúa en paralelo y puede reanudarse tras un fallo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una fuente de base de datos, almacén o archivo desde **Datos**. Busca la tarjeta **Datos grandes**.
+2. En **Si tiene más filas que el límite**, elige **Parar con un error** (lo más seguro) o **Conservar las primeras filas** y pulsa **Preparar para datos grandes**. Mira las filas y particiones escritas y lee la **memoria necesaria** frente a la disponible.
+3. Usa **Ver la muestra de entrenamiento** para ver el tamaño y la mezcla de clases antes de lanzar una ejecución.
+4. Lanza una ejecución. En su página, lee el aviso que indica con cuántas filas entrenó y ofrece un reajuste con todas las filas.
+5. En un despliegue, abre la pestaña **Probar** y la tarjeta de lote por particiones para puntuar un archivo grande con barra de progreso y **Reanudar**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Conservar las primeras filas cuando la tabla está ordenada por fecha o por clase. Las primeras filas no son una muestra.
+- Juzgar el modelo muestreado con la propia muestra. Comprueba el reajuste con filas que no ha visto.
+- Traer toda la tabla por un notebook. Empuja los filtros y las agregaciones a la base de datos.
+
+## Como científico de datos
+
+Muestrea para aprender rápido y reajusta para terminar. La cuenta de evaluación tiene límites de filas por conjunto de datos grande y por lote en particiones; **Uso y límites** muestra los que te aplican.

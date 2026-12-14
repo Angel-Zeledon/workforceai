@@ -1,0 +1,132 @@
+---
+title: "Equidad en la decisión"
+description: "Tasas de aprobación, regla de los cuatro quintos y paridad de errores por grupo con el corte que realmente usas, con columnas protegidas fuera del modelo y una revisión programada."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "responsible-ml/fairness"
+---
+
+Un modelo de crédito o de fraude no decide nada por sí solo: un **corte** convierte su puntuación en aprobar o rechazar. Tu equipo de riesgo de modelos y tus auditores quieren saber a quién se aprueba *con ese corte*, no solo qué tan preciso es el modelo. Esta página cubre las revisiones que mymlflow añade a la [pestaña Equidad](/docs/guides/runs/read-a-run/) general: los números en la decisión, columnas protegidas en un archivo aparte, una revisión programada en el tiempo y un resumen estable para informes de validación.
+
+Las revisiones te ayudan a producir la evidencia que te piden tu regulador o tu auditor. Son evidencia de cribado, no una determinación legal, y mymlflow no certifica el cumplimiento de ningún regulador concreto.
+
+## Qué se mide
+
+Abre un modelo de sí/no, ve a su pestaña **Equidad** y baja hasta **Equidad en la decisión**.
+
+- **Corte vigente.** La revisión usa, por orden: el corte que escribas, la regla del despliegue que sirve este modelo, el umbral guardado en los ajustes de decisión del modelo, o la respuesta propia del modelo. La pestaña dice cuál se usó.
+- **Respuesta favorable.** Qué respuesta es buena para la persona. En un modelo de aprobación es `sí`. En un modelo que predice impago, aprobar significa que el modelo dijo `no`. Todas las tasas cuentan esta respuesta.
+- **Tasa de aprobación** de cada grupo, con un intervalo de confianza del 95 %.
+- **Razón de impacto adverso** (razón de impacto): la tasa de aprobación del grupo dividida por la del grupo con la tasa más alta. La regla de cribado de los cuatro quintos pide al menos 0,80. Por la API puedes elegir otro grupo de referencia (`reference_group`).
+- **Diferencia de tasas de aprobación** con su intervalo (salida de la API).
+- **Paridad de errores**, sobre las filas con resultado real conocido (las filas de prueba del modelo, o los resultados que enviaste de un despliegue): entre quienes debían ser aprobados, con qué frecuencia se aprueba a cada grupo (y por tanto se rechaza por error), la diferencia de igualdad de oportunidad frente al mejor grupo, y con qué frecuencia se aprueba por error a quienes debían ser rechazados.
+
+### Los grupos pequeños no se marcan por ruido
+
+- Un grupo con menos de **30 filas** (`min_group_rows`, de 10 a 1000) se lista pero nunca se compara. Una celda de tasa de error necesita **10** filas.
+- Una **Alerta** exige que el número pase el límite **y** que el intervalo de confianza excluya el trato igual (una razón de impacto menor que 0,80 cuyo límite superior es menor que 1,00, o una diferencia de más de 10 puntos cuyo límite inferior es mayor que 0).
+- Si el número parece pasar el límite pero el intervalo aún contiene el trato igual, el estado es **Sin conclusión**. Reúne más filas antes de concluir nada.
+
+Los límites (0,80, 10 puntos, 30 filas) son valores habituales de cribado, no límites legales.
+
+## Columnas protegidas que el modelo nunca ve
+
+Puede que solo se te permita tener sexo, edad o región para pruebas, no como entradas del modelo. Súbelas como fuente de datos aparte (un archivo subido) con una columna de id y elige:
+
+- la **fuente de datos** y su **columna de id**,
+- el **mismo id** en los datos puntuados si se llama distinto (`join_column` en la API),
+- las **columnas** a tomar (hasta 5).
+
+El archivo se une a las filas puntuadas por id después de que el modelo respondió. Nunca se añade a los datos con los que el modelo entrena o predice, así que no puede influir en él. Un id repetido en el archivo, una columna que falta o una columna que ya existe en los datos puntuados se rechazan con un mensaje claro. Si menos del 80 % de las filas coincide con un id, el resultado lleva una advertencia e indica cuántas coincidieron.
+
+Las edades se agrupan automáticamente en tramos (menos de 18, 18-24, 25-34, 35-44, 45-54, 55-64, 65+) o en los puntos de corte que indiques. Sexo, nacionalidad, región y cualquier otra categoría usan sus propios valores.
+
+### Grupos definidos por ti
+
+En la pestaña **Equidad**, **Definir tus propios grupos** crea grupos con reglas sobre columnas, por ejemplo edad menor de 26 y región Norte, con un botón **Ver el tamaño de los grupos** que cuenta las filas de prueba de cada grupo antes de ejecutar la revisión. La misma definición va en la API como `custom_groups`, por ejemplo mujeres jóvenes:
+
+```json
+{"name": "mujeres jóvenes", "groups": [
+  {"label": "mujeres jóvenes", "all": [
+    {"column": "sexo", "op": "eq", "value": "F"},
+    {"column": "edad", "op": "lt", "value": 35}]}]}
+```
+
+Operadores: `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `in`. Gana el primer grupo cuyas reglas se cumplen todas; el resto es `(other)`.
+
+## Equidad en el tiempo
+
+La tarjeta **Monitor de equidad** (en la misma pestaña, para el despliegue activo que sirve el modelo) guarda una programación diaria de tipo `fairness_check`. Cada ejecución:
+
+1. toma la última fila puntuada de cada id de los últimos 30 días (`window_days`) de archivos por lotes y listas programadas, con la regla de sí/no del despliegue activada,
+2. une las columnas protegidas por id desde el archivo aparte, y los resultados reales que enviaste ([Resultados reales](/docs/monitoring/real-results/)) cuando los hay,
+3. calcula los mismos números y guarda la revisión,
+4. lanza el [webhook](/docs/api/webhooks/) `fairness.flag` (y el correo, si está configurado) cuando aparece una alerta que la revisión anterior no tenía. La misma alerta no se anuncia otra vez hasta que desaparece.
+
+Una ejecución con menos de `min_rows` decisiones (por defecto 100) se marca como **omitida** con el motivo y no guarda nada. Un administrador puede ejecutar la revisión ahora (`POST /deployments/{id}/fairness-check`). El historial está en `GET /deployments/{id}/fairness-checks`.
+
+## Consejos, nunca cambios automáticos
+
+Cuando hay una alerta, el resultado lista consejos: revisar el corte con tu equipo de riesgos, comprobar si las decisiones pasadas detrás de las etiquetas de entrenamiento eran desiguales, mantener a una persona revisando los casos cercanos al corte, reunir más filas. **No se aplica nada automáticamente**: mymlflow no repondera, no reentrena ni mueve un corte por un resultado de equidad.
+
+## API
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /runs/{run}/trials/{trial}/fairness/decision` | Resultado guardado, corte vigente, columnas candidatas |
+| `POST /runs/{run}/trials/{trial}/fairness/decision` | Calcula sobre las filas de prueba con resultado y guarda (editor) |
+| `POST /runs/{run}/trials/{trial}/fairness/groups-preview` | Cuenta las filas de prueba de cada grupo definido por ti (no se guarda nada) |
+| `GET /runs/{run}/trials/{trial}/fairness/summary` | El resumen estable de abajo |
+| `GET` / `PUT /deployments/{id}/fairness-monitor` | Ajustes de la revisión programada (PUT: admin) |
+| `POST /deployments/{id}/fairness-check` | Revisa las decisiones recientes ahora (admin) |
+| `GET /deployments/{id}/fairness-checks` | Historial |
+
+Cuerpo del POST: `columns`, `custom_groups`, `test_only` (`data_source_id`, `id_column`, `join_column`, `columns`), `favourable` (`yes` o `no`), `threshold`, `use_deployment_rule`, `positive_class`, `reference_group`, `min_group_rows`. La herramienta MCP `get_fairness_summary` lee el resumen.
+
+## El resumen de equidad (para informes de validación y paquetes de evidencia)
+
+`GET .../fairness/summary` devuelve un documento JSON por versión de modelo (una versión de modelo registrada apunta a un `trial_id`). Solo lee lo guardado y nunca recalcula. El esquema es estable: se pueden añadir claves nuevas, las existentes mantienen su tipo y significado.
+
+```json
+{
+  "schema": "mymlflow.fairness.summary",
+  "schema_version": 1,
+  "generated_at": "2026-12-09T10:00:00+00:00",
+  "model": {"trial_id": "...", "run_id": "...", "task": "classification", "target": "impago"},
+  "status": "flag",
+  "assessments": {
+    "group_parity": {"computed_at": "...", "positive_class": "si", "rows_scored": 360,
+      "attributes": [{"column": "sexo", "overall": "review", "is_model_input": false}]},
+    "decision_level": {"computed_at": "...", "status": "flag",
+      "cutoff": {"source": "deployment_rule", "threshold": 0.35},
+      "favourable": "yes", "positive_class": "si", "rows_scored": 360,
+      "test_only": {"data_source_id": "...", "columns": ["sexo"], "matched_rows": 360, "match_rate": 1.0},
+      "attributes": [{"column": "sexo", "kind": "test_only", "status": "flag",
+        "reference_group": "F", "min_air": 0.67, "min_air_group": "M",
+        "max_approval_difference": 0.2, "equal_opportunity_difference": null,
+        "fpr_difference": null, "groups_compared": 2, "flags": []}]},
+    "monitoring": {"deployment_id": "...", "latest_check_at": "...", "status": "flag",
+      "checks_stored": 12, "history": [{"at": "...", "status": "flag", "n_flags": 1}]}
+  },
+  "flags": [{"assessment": "decision_level", "attribute": "sexo", "group": "M",
+    "measure": "adverse_impact_ratio", "value": 0.67, "ci_low": 0.5, "ci_high": 0.89, "status": "flag"}],
+  "advisory": ["review_cutoff", "check_labels", "human_review"],
+  "limitations": ["screening_not_legal_determination", "holdout_or_recent_decisions_only",
+    "protected_attributes_supplied_by_customer"]
+}
+```
+
+- `status`: el peor de las evaluaciones presentes: `flag`, `inconclusive`, `ok`, `insufficient`, o `not_assessed` cuando no se ejecutó nada.
+- Una evaluación que nunca se ejecutó es `null`.
+- `measure` es `adverse_impact_ratio`, `equal_opportunity_difference` o `fpr_difference`.
+- `advisory` contiene solo tipos de consejo (el texto lo pones en tu informe), nunca una acción.
+
+## Límites
+
+Los números de equidad pueden señalar un problema; no pueden demostrar que un modelo es justo. Un grupo pequeño o ruidoso no da conclusiones, una columna proxy puede llevar un atributo protegido al modelo y las decisiones pasadas pueden hacer desiguales las etiquetas. Mantén a una persona responsable de la decisión, como espera la Ley de IA de la UE para la calificación crediticia.
+
+## En la app: resumen e historial
+
+- La pestaña Equidad del modelo termina con **Resumen para informes**: el resultado guardado en el formato de arriba (`GET /runs/{run}/trials/{trial}/fairness/summary`), con el estado por atributo, el historial de seguimiento y los límites. **Descargar JSON** lo guarda como archivo.
+- Bajo la comprobación programada, **Comprobaciones pasadas** lista todas las del despliegue, de la más reciente a la más antigua, con su estado y número de alertas (`GET /deployments/{id}/fairness-checks`). **Cargar más** muestra las anteriores.

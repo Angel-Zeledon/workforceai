@@ -1,0 +1,576 @@
+# PyCaret Control Plane — production Compose stack.
+#
+#   caddy     TLS termination, the only service publishing ports
+#   site      static marketing site (apps/site) behind nginx, on the apex domain
+#   web       React UI behind nginx (also routes /api + /ws to api), on app.<domain>
+#   api       FastAPI backend
+#   worker    picks Jobs off the Redis queue
+#   migrate   one-shot `alembic upgrade head`, gates api + worker
+#   postgres  production database
+#   redis     job queue
+#
+# Artifacts (fitted models, uploads) live on the `artifacts` named volume,
+# mounted at /data/artifacts in api AND worker (PYCARET_STORAGE_BACKEND=local).
+# There is deliberately no bundled object store: minio/minio and minio/mc can
+# no longer be pulled from Docker Hub. For S3 / any S3-compatible endpoint
+# (AWS, R2, Backblaze, a MinIO you run yourself) add the override file:
+#   docker compose -f infra/docker/docker-compose.prod.yml #                  -f infra/docker/docker-compose.s3.yml up --build -d
+#
+# Run from the repo root:
+#   docker compose -f infra/docker/docker-compose.prod.yml up --build
+#
+# Compose reads `.env` from THIS directory, not the repo root. Copy the
+# template next to this file and fill it in:
+#   cp infra/docker/.env.example infra/docker/.env
+#
+# Required there (the rest have defaults):
+#   PYCARET_PG_PASSWORD, PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY
+#
+# Those are host-side substitution names and may differ from the application
+# setting they end up as. The repo-root .env.example documents the application
+# surface and does NOT work here.
+#
+# Two hosts. PYCARET_SITE_DOMAIN (apex, e.g. mymlflow.com) serves the landing;
+# PYCARET_APP_DOMAIN (e.g. labs.mymlflow.com, mymlflow Labs) serves the ML app;
+# the optional PYCARET_PORTAL_DOMAIN (app.mymlflow.com) serves the transition portal. CORS and
+# PYCARET_PUBLIC_BASE_URL point at the app URL. Legacy single-domain setups
+# keep working: with only PYCARET_DOMAIN set, the app is served there.
+#
+# The API refuses to start if PYCARET_JWT_SECRET or PYCARET_SECRETS_KEY is
+# missing or left at its dev default — see pycaret_server/config.py.
+#
+# Running behind a reverse proxy you already have? See
+# docker-compose.shared-host.yml and the "Shared host" section of infra/README.md.
+
+name: pycaret-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Every process that touches the DB, the queue or the object store shares
+# these. Defined once so api and worker cannot drift apart.
+x-backend-env: &backend-env
+  PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:?set PYCARET_PG_PASSWORD}@postgres:5432/${PYCARET_PG_DB:-pycaret}
+  PYCARET_RUNS_BACKEND: redis
+  PYCARET_REDIS_URL: redis://redis:6379/0
+  # Local artifact store on the shared `artifacts` volume. /data/artifacts is
+  # pre-created and chowned to uid 10001 in Dockerfile.api, so the named volume
+  # inherits the right owner on first use. Switch to S3 with docker-compose.s3.yml.
+  PYCARET_STORAGE_BACKEND: local
+  PYCARET_ARTIFACT_DIR: /data/artifacts
+  # Absolute URL of the app, used in emails / links. Also the CORS origin.
+  PYCARET_PUBLIC_BASE_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+  # Host-bound security settings (see infra/README.md, "Domains"). Empty = defaults:
+  # passkeys bind to the host of PYCARET_PUBLIC_BASE_URL; SSO has no domain allowed.
+  PYCARET_WEBAUTHN_RP_ID: ${PYCARET_WEBAUTHN_RP_ID:-}
+  PYCARET_WEBAUTHN_ORIGINS: ${PYCARET_WEBAUTHN_ORIGINS:-}
+  PYCARET_SSO_ALLOWED_DOMAINS: ${PYCARET_SSO_ALLOWED_DOMAINS:-}
+  # Account email (OPERATIONS.md § Email). Empty SMTP_HOST = email off.
+  # Public sign-up turns email verification on, which then needs SMTP.
+  PYCARET_SMTP_HOST: ${PYCARET_SMTP_HOST:-}
+  PYCARET_SMTP_PORT: ${PYCARET_SMTP_PORT:-587}
+  PYCARET_SMTP_SSL: ${PYCARET_SMTP_SSL:-false}
+  PYCARET_SMTP_USE_TLS: ${PYCARET_SMTP_USE_TLS:-true}
+  PYCARET_SMTP_USERNAME: ${PYCARET_SMTP_USERNAME:-}
+  PYCARET_SMTP_PASSWORD: ${PYCARET_SMTP_PASSWORD:-}
+  PYCARET_SMTP_FROM: ${PYCARET_SMTP_FROM:-}
+  PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-false}
+  # Notebooks (OPERATIONS.md): `lite` runs them in the visitor's browser from the
+  # separate `notebooks` service below (own origin, own domain); `local` shows the
+  # "unavailable" placeholder. `docker` is for closed, self-hosted installs only.
+  PYCARET_NOTEBOOK_BACKEND: ${PYCARET_NOTEBOOK_BACKEND:-local}
+  PYCARET_NOTEBOOK_ORIGIN: ${PYCARET_NOTEBOOK_ORIGIN:-}
+  PYCARET_REQUIRE_EMAIL_VERIFICATION: ${PYCARET_REQUIRE_EMAIL_VERIFICATION:-}
+  # Dedicated model-serving runtimes (service `serving`, profile `serving`). Empty token =
+  # every deployment answers inside the API. To turn them on set a token
+  # (`openssl rand -hex 32`) and PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040
+  # (one pool for every runtime name), then `--profile serving up -d`.
+  PYCARET_SERVING_RUNTIME_LAUNCHER: ${PYCARET_SERVING_RUNTIME_LAUNCHER:-external}
+  PYCARET_SERVING_RUNTIME_URL_TEMPLATE: ${PYCARET_SERVING_RUNTIME_URL_TEMPLATE:-}
+  PYCARET_SERVING_RUNTIME_TOKEN: ${PYCARET_SERVING_RUNTIME_TOKEN:-}
+  # Internal Redis / Kafka hosts stream consumers may reach (JSON list); public hosts are always allowed.
+  PYCARET_STREAM_ALLOWED_HOSTS: ${PYCARET_STREAM_ALLOWED_HOSTS:-[]}
+  # Payments and plan limits (OPERATIONS.md § Payments, § Opening public
+  # sign-up). Plan limits are enforced only while a provider is configured.
+  PYCARET_ONVO_MODE: ${MLFLOW_ONVO_MODE:-${PYCARET_ONVO_MODE:-test}}
+  PYCARET_ONVO_SECRET_KEY: ${MLFLOW_ONVO_SECRET_KEY:-${PYCARET_ONVO_SECRET_KEY:-}}
+  PYCARET_ONVO_PUBLISHABLE_KEY: ${MLFLOW_ONVO_PUBLISHABLE_KEY:-${PYCARET_ONVO_PUBLISHABLE_KEY:-}}
+  PYCARET_ONVO_WEBHOOK_SECRET: ${MLFLOW_ONVO_WEBHOOK_SECRET:-${PYCARET_ONVO_WEBHOOK_SECRET:-}}
+  PYCARET_ONVO_PRICE_ID_PRO: ${MLFLOW_ONVO_PRICE_ID_PRO:-${PYCARET_ONVO_PRICE_ID_PRO:-}}
+  PYCARET_ONVO_PRICE_ID_TEAM: ${MLFLOW_ONVO_PRICE_ID_TEAM:-${PYCARET_ONVO_PRICE_ID_TEAM:-}}
+  PYCARET_PLAN_PRICE_LABEL_PRO: ${MLFLOW_PLAN_PRICE_LABEL_PRO:-${PYCARET_PLAN_PRICE_LABEL_PRO:-Price set by operator}}
+  PYCARET_PLAN_PRICE_LABEL_TEAM: ${MLFLOW_PLAN_PRICE_LABEL_TEAM:-${PYCARET_PLAN_PRICE_LABEL_TEAM:-Price set by operator}}
+  # Passed through only when set (JSON; an empty value would not parse).
+  PYCARET_PLAN_LIMITS:
+  PYCARET_SIGNUP_BLOCKED_EMAIL_DOMAINS: ${PYCARET_SIGNUP_BLOCKED_EMAIL_DOMAINS:-}
+  # Temporary demo accounts (OPERATIONS.md § Demo accounts). Relies on the
+  # forwarded-for trust below to tell visitors apart.
+  PYCARET_DEMO_ENABLED: ${PYCARET_DEMO_ENABLED:-false}
+  PYCARET_DEMO_TTL_HOURS: ${PYCARET_DEMO_TTL_HOURS:-24}
+  PYCARET_DEMO_MAX_PER_HOUR: ${PYCARET_DEMO_MAX_PER_HOUR:-20}
+  # Sign in with Google (OPERATIONS.md § Google sign-in); off while empty.
+  PYCARET_GOOGLE_CLIENT_ID: ${MLFLOW_GOOGLE_CLIENT_ID:-${PYCARET_GOOGLE_CLIENT_ID:-}}
+  PYCARET_GOOGLE_CLIENT_SECRET: ${MLFLOW_GOOGLE_CLIENT_SECRET:-${PYCARET_GOOGLE_CLIENT_SECRET:-}}
+  PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:?set PYCARET_JWT_SECRET}
+  PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:?set PYCARET_SECRETS_KEY}
+  PYCARET_ENVIRONMENT: prod
+  # Rate limiting of /auth/login + /auth/signup is per client IP, shared via
+  # the Redis above. The request reaches the api through two proxies (caddy,
+  # then the web container's nginx), each appending to X-Forwarded-For, so the
+  # real client is the 2nd entry from the right. Only safe because the api is
+  # not published; never enable this on an api reachable directly.
+  PYCARET_TRUST_FORWARDED_FOR: "true"
+  PYCARET_FORWARDED_FOR_HOPS: "2"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${PYCARET_PG_USER:-pycaret}
+      POSTGRES_PASSWORD: ${PYCARET_PG_PASSWORD:?set PYCARET_PG_PASSWORD}
+      POSTGRES_DB: ${PYCARET_PG_DB:-pycaret}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PYCARET_PG_USER:-pycaret}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  # One-shot schema migration. api and worker wait for this to exit 0 —
+  # without it Postgres starts empty and every request 500s.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    command: ["pycaret-server", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *backend-env
+    restart: "no"
+    logging: *default-logging
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      PYCARET_CORS_ORIGINS: '["https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}"]'
+      # Hosted MCP endpoint at https://<app domain>/mcp (OPERATIONS.md, MCP).
+      # The app domain is always an accepted Host; list extra ones here.
+      PYCARET_MCP_ENABLED: ${PYCARET_MCP_ENABLED:-false}
+      PYCARET_MCP_ALLOWED_HOSTS: ${PYCARET_MCP_ALLOWED_HOSTS:-}
+      PYCARET_MCP_ALLOWED_ORIGINS: ${PYCARET_MCP_ALLOWED_ORIGINS:-}
+      # ONNX sandbox (service below, profile `onnx-sandbox`). Empty URL = no sandbox.
+      # User-supplied ONNX (models logged from code, ONNX from compute agents) is parsed and
+      # run ONLY there. To turn it on in production set URL + token AND the two flags:
+      #   PYCARET_ONNX_SANDBOX_URL=http://onnx-sandbox:8030
+      #   PYCARET_ONNX_SANDBOX_TOKEN=<same value as the sandbox's, `openssl rand -hex 32`>
+      #   PYCARET_TRACKING_ONNX_ENABLED=true     (blank = off in production)
+      #   PYCARET_AGENT_ONNX_VERIFY=sandbox      (blank = off in production)
+      # Without the sandbox URL production never parses user ONNX in this container.
+      PYCARET_ONNX_SANDBOX_URL: ${PYCARET_ONNX_SANDBOX_URL:-}
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
+      PYCARET_TRACKING_ONNX_ENABLED: ${PYCARET_TRACKING_ONNX_ENABLED:-}
+      PYCARET_AGENT_ONNX_VERIFY: ${PYCARET_AGENT_ONNX_VERIFY:-}
+      # Real server-side notebooks (JupyterLab / code-server per user, run by YOUR compute agents,
+      # never on this host). Off by default. To turn on, set (see docs/notebooks/README.md):
+      #   PYCARET_NOTEBOOK_SERVERS_ENABLED=true
+      #   PYCARET_NOTEBOOK_SERVER_RUNTIME=agent
+      #   PYCARET_NOTEBOOK_SERVER_IMAGE=mymlflow/notebook-server:latest
+      #   PYCARET_NOTEBOOK_SERVER_ORIGIN=https://nb.<domain>   (proxy-only origin, see the Caddyfile example)
+      # and start agents with MLFLOW_AGENT_NOTEBOOKS=1 MLFLOW_AGENT_NOTEBOOK_IMAGE=<same image>.
+    networks:
+      - default
+      - onnx-sandbox
+    volumes:
+      - artifacts:/data/artifacts
+    # Image ingest (child processes, staging in /tmp) runs in this container;
+    # cap it so a burst cannot OOM the shared host.
+    mem_limit: ${PYCARET_API_MEMORY:-4g}
+    cpus: ${PYCARET_API_CPUS:-2.0}
+    healthcheck:
+      # /readyz, not /healthz. /healthz returns {"ok": true} unconditionally
+      # — no database, no queue — so this probe passed for an API that could
+      # not reach Postgres, and since web gates on `api: service_healthy` and
+      # caddy gates on web, the entire ingress came up green over a backend
+      # that 500'd every request. /readyz runs SELECT 1 and returns 503 when
+      # it fails; urlopen raises on 503, so python exits non-zero.
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    command: ["pycaret-server", "worker", "--queues", "default"]
+    # One training at a time; keeps a stranger's model from starving the host.
+    mem_limit: ${PYCARET_WORKER_MEMORY:-6g}
+    cpus: ${PYCARET_WORKER_CPUS:-2}
+    pids_limit: 512
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      # Batch predictions of a model made from a user's ONNX file run in the sandbox too.
+      PYCARET_ONNX_SANDBOX_URL: ${PYCARET_ONNX_SANDBOX_URL:-}
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
+      PYCARET_TRACKING_ONNX_ENABLED: ${PYCARET_TRACKING_ONNX_ENABLED:-}
+      PYCARET_AGENT_ONNX_VERIFY: ${PYCARET_AGENT_ONNX_VERIFY:-}
+    networks:
+      - default
+      - onnx-sandbox
+    volumes:
+      - artifacts:/data/artifacts
+    # Asserts exactly two things, and nothing else: Redis answers PING, and the
+    # database answers SELECT 1. Those are the only two dependencies a worker
+    # cannot run without — it pops job ids from one and claims the Job rows in
+    # the other. Both read the same env vars the worker process itself reads,
+    # so the probe cannot drift away from the service's real configuration.
+    # It says nothing about artifact storage; a healthy worker is not evidence
+    # that the volume or the S3 endpoint is usable. (The api /readyz probe does
+    # not fit a worker: it has no HTTP server.)
+    #
+    # Two things it is deliberately NOT:
+    #
+    # - Not `pgrep -f 'pycaret-server worker'` (the original). pgrep ships in
+    #   procps, which python:3.13-slim does not install, so it exited 127
+    #   forever and the worker sat permanently unhealthy while running fine.
+    # - Not `pycaret-server doctor`, which asserts the same two things and is
+    #   the obvious "simplification" of the line below. Do not make it. `doctor`
+    #   reaches queue_redis through the `pycaret_server.runs` package, whose
+    #   __init__ imports the orchestrator and with it the whole engine —
+    #   measured at ~17s per invocation in this image, versus ~2.7s here. On a
+    #   healthcheck that is a permanent per-worker cost for no extra assertion.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, redis; from sqlalchemy import create_engine, text; redis.Redis.from_url(os.environ['PYCARET_REDIS_URL'], socket_timeout=3).ping(); create_engine(os.environ['PYCARET_DATABASE_URL']).connect().execute(text('SELECT 1'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Draws the charts of public share links (queue "share"): its own small worker, so a burst
+  # of links never delays trainings, and a runaway render cannot starve them of memory.
+  worker-share:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    command: ["pycaret-server", "worker", "--queues", "share"]
+    mem_limit: ${PYCARET_SHARE_WORKER_MEMORY:-2g}
+    cpus: ${PYCARET_SHARE_WORKER_CPUS:-1}
+    pids_limit: 256
+    depends_on:
+      api:
+        condition: service_healthy
+    environment: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
+    restart: unless-stopped
+    logging: *default-logging
+
+  # The ONLY place a user-supplied ONNX file is parsed, checked or run. Opt-in:
+  #   docker compose --profile onnx-sandbox up -d
+  # No database, no /data, no application secrets (only the shared token), no
+  # internet (it sits alone on an `internal: true` network shared with the api),
+  # read-only root, no capabilities. Each request runs in a child process with
+  # rlimits that is killed on timeout. The model volume is the only thing it keeps.
+  # Residual risk, accepted: the api is on the same internal network (it must be, to send
+  # requests), so a sandbox that were compromised by a native-code bug could open connections
+  # to api:8020. It has no secret but the token and no internet; the api's pre-auth routes are
+  # the exposure. The child runs as the same uid as the service (no CAP_SETUID to do better).
+  # Dedicated model-serving runtimes: a pool serving whichever models the API sends
+  # (PYCARET_SERVING_RUNTIME_URL_TEMPLATE=http://serving:8040). Compose has no
+  # autoscaler: set PYCARET_SERVING_REPLICAS and `up -d` again to scale.
+  serving:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["serving"]
+    command: ["pycaret-server", "serving-runtime", "--pool", "--name", "serving", "--port", "8040"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      PYCARET_SERVING_RUNTIME_TOKEN: ${PYCARET_SERVING_RUNTIME_TOKEN:?set PYCARET_SERVING_RUNTIME_TOKEN}
+      PYCARET_SERVING_METRICS_OPEN: "true"
+    deploy:
+      replicas: ${PYCARET_SERVING_REPLICAS:-1}
+    volumes:
+      - artifacts:/data/artifacts
+    mem_limit: ${PYCARET_SERVING_MEMORY:-2g}
+    cpus: ${PYCARET_SERVING_CPUS:-1}
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8040/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Stream consumers (Redis Streams / Kafka -> predictions). Several copies may run:
+  # each consumer is held by one runner at a time (database lease).
+  streams:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["streams"]
+    command: ["pycaret-server", "stream-consumers"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
+    mem_limit: ${PYCARET_STREAMS_MEMORY:-2g}
+    cpus: ${PYCARET_STREAMS_CPUS:-1}
+    pids_limit: 256
+    restart: unless-stopped
+    logging: *default-logging
+
+  onnx-sandbox:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["onnx-sandbox"]
+    # Not docker-entrypoint.sh: that one writes secrets under /data.
+    entrypoint: ["pycaret-server", "onnx-sandbox", "--port", "8030"]
+    user: "10001:10001"
+    environment:
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:?set PYCARET_ONNX_SANDBOX_TOKEN}
+      PYCARET_ONNX_SANDBOX_MODEL_DIR: /models
+      # Sizing: mem_limit >= CONCURRENCY x MEMORY_MB + tmpfs + ~150 MB for the service.
+      PYCARET_ONNX_SANDBOX_CONCURRENCY: "1"
+      PYCARET_ONNX_SANDBOX_MEMORY_MB: "1536"
+    networks:
+      - onnx-sandbox
+    volumes:
+      - onnx-models:/models
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-2g}
+    memswap_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-2g}   # = mem_limit: no swap
+    cpus: ${PYCARET_ONNX_SANDBOX_CPUS:-1}
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8030/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.ui
+    image: pycaret-web:${PYCARET_VERSION:-local}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # No pipeline here, and do not reintroduce one. A shell pipeline exits
+      # with its LAST command's status, and `| head -c 50` always exits 0 —
+      # so the previous `wget ... | head -c 50` reported healthy whether wget
+      # got the page, got a 404, or found nothing listening at all. caddy
+      # gates on `web: service_healthy`, so the ingress came up green over a
+      # UI that never served. busybox wget exits non-zero on a non-2xx and on
+      # a refused connection, which is the whole assertion.
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Static landing (apps/site export) on the apex domain. NEXT_PUBLIC_* are
+  # inlined at build time, so they are build args; rebuild after changing them.
+  site:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.site
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
+    image: pycaret-site:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Static learning site (apps/learn export), e.g. learning.mymlflow.com. Same
+  # nginx image recipe as `site`; NEXT_PUBLIC_* are build args.
+  learn:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.learn
+      args:
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
+    image: pycaret-learn:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Transition portal (apps/portal export), e.g. app.mymlflow.com: lets people
+  # choose mymlflow Office or mymlflow Labs. Static, same recipe as `learn`.
+  portal:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.portal
+      args:
+        NEXT_PUBLIC_PORTAL_URL: https://${PYCARET_PORTAL_DOMAIN:-app.mymlflow.com}
+        NEXT_PUBLIC_OFFICE_URL: ${PYCARET_OFFICE_URL:-https://office.mymlflow.com}
+        NEXT_PUBLIC_LABS_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-labs.mymlflow.com}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+    image: pycaret-portal:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # JupyterLite + Pyodide on its OWN origin (e.g. notebooks.mymlflow.com). Never
+  # serve it from the app's origin: a shared notebook is untrusted code. Set
+  # PYCARET_NOTEBOOK_DOMAIN (Caddy host) and PYCARET_NOTEBOOK_ORIGIN
+  # (https://<that domain>, for the api) together with PYCARET_NOTEBOOK_BACKEND=lite.
+  notebooks:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.notebooks
+    image: pycaret-notebooks:${PYCARET_VERSION:-local}
+    environment:
+      # The one origin allowed to frame the notebooks and to message them.
+      APP_ORIGIN: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Resolved here so the Caddyfile needs no nested defaults. Unset
+      # PYCARET_SITE_DOMAIN leaves the site on an unroutable plain-HTTP host
+      # (no certificate is requested for it).
+      PYCARET_APP_DOMAIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+      PYCARET_SITE_DOMAIN: ${PYCARET_SITE_DOMAIN:-http://site.invalid}
+      PYCARET_LEARN_DOMAIN: ${PYCARET_LEARN_DOMAIN:-http://learn.invalid}
+      PYCARET_PORTAL_DOMAIN: ${PYCARET_PORTAL_DOMAIN:-http://portal.invalid}
+      PYCARET_APP_ORIGIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+      PYCARET_NOTEBOOK_DOMAIN: ${PYCARET_NOTEBOOK_DOMAIN:-http://notebooks.invalid}
+      PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Issued certificates. Without this volume Caddy re-issues on every
+      # `up` and burns the Let's Encrypt rate limit.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      site:
+        condition: service_healthy
+      learn:
+        condition: service_healthy
+      portal:
+        condition: service_healthy
+      # service_started, not service_healthy: the ingress also serves the app,
+      # so a broken or disabled notebooks container must not keep it from starting.
+      notebooks:
+        condition: service_started
+    healthcheck:
+      # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's
+      # site block is keyed on PYCARET_APP_DOMAIN, so a request whose Host header
+      # is an IP matches no site and can never pass. --resolve connects to
+      # loopback while still presenting the real hostname in SNI and in Host.
+      # -k because the app domain is localhost is served by Caddy's internal CA;
+      # -f so a non-2xx fails instead of passing silently.
+      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}:443:127.0.0.1\" \"https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}/healthz\" >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+networks:
+  # No route to the internet: Docker gives an `internal` network no gateway.
+  # Only the api, the worker (batch predictions) and the sandbox are on it.
+  onnx-sandbox:
+    internal: true
+
+volumes:
+  onnx-models:
+  postgres-data:
+  redis-data:
+  artifacts:
+  caddy-data:
+  caddy-config:

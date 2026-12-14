@@ -1,0 +1,51 @@
+---
+title: "Workspaces and projects"
+description: "See what lives at workspace level, what lives in a project, and where the starter use cases are."
+kind: app
+minutes: 6
+app:
+  section: use-cases
+  demo: true
+theory: ["craft/problem-framing"]
+docs: ["concepts/workspaces-and-projects", "guides/pipelines/templates-and-wizard"]
+checkpoint: "You should see the Demo workspace with its project, the same dataset listed at both levels, and a gallery of use-case cards."
+---
+
+In this step you find the two levels mymlflow uses to organise work, and the gallery of starter use cases. It matters because knowing where an item lives (shared by the team, or private to one problem) tells you where to look, who can change it, and how to keep experiments for different problems from mixing.
+
+## The idea
+
+A **workspace** is the home of a team: its members, datasets, registered models and deployments. A **project** is one machine learning problem inside a workspace: its pipelines and runs.
+
+This mirrors how teams really work. One cleaned dataset can feed several problems, for example churn and upsell, without being copied, and access is managed once for the whole team. Pipelines and runs live in the project because they answer one specific question.
+
+The use-case gallery shows a good habit: start from a known pattern, then change it. A card that names a task, a target and a short list of algorithms is a small problem statement, which the next lesson asks you to write yourself.
+
+<Screenshot src="/courses/foundations/workspaces-and-projects-en.webp" alt="Projects of the workspace" />
+
+## Step by step
+
+<Steps>
+
+1. Select the context switcher under the logo. The small text is the workspace (**Demo workspace**) and the bold text is the project. Select **All projects** to go up to the workspace.
+2. On the **Projects** page, find the project created from the churn template. This is the workspace level. The sidebar still shows the same items as inside a project: **Data**, **Models** and **Deployments** open their workspace-wide page, while **Overview**, **Pipelines** and **Runs** open your last project, or the project picker if there is none.
+3. Select **Data**. Note the dataset in the list, then open the project again and select **Data** there. The list is the same, because datasets belong to the workspace and every project can use them.
+4. Back on **Projects**, select **Start from a use case**. Read the cards: each shows the task, the sample dataset, the target column, the preprocessing and the algorithms. Do not select **Use this template** now; that would create a second copy of the project.
+5. Open **Settings** at the bottom of the sidebar and read the section names: general settings, members, usage and plan, connections and secrets, and more. In the demo, inviting members, connections and billing are not available; in a full account you manage them here.
+6. In a full account, **New project** on the **Projects** page creates another project, and the **Workspaces** page lets you create more workspaces. Creating workspaces is not available in the demo.
+
+</Steps>
+
+<Note>
+Roles matter at both levels. A viewer can read but not change data or pipelines. See Roles and permissions in the docs for what each role can do.
+</Note>
+
+## Common mistakes
+
+- Creating a second project from the template to "try something". Use a new pipeline version in the same project instead: it keeps the history together.
+- Looking for a dataset inside a project. It lives in the workspace: open **Data**.
+- Expecting to see someone else's work and finding nothing. You may be in a different workspace; open the context switcher and check the name. If you can read but not change something, your role is probably viewer.
+
+## As a data scientist
+
+Give each project one question and one target, and keep one dataset per source of truth. When a result looks surprising, the first check is context: which workspace, which project, which dataset version. That habit prevents most "it worked yesterday" confusion, and it is what makes work reproducible by someone else.

@@ -1,0 +1,125 @@
+---
+sourceHash: "3e29061adbd5"
+title: "Modelos de pronóstico"
+description: "De naive y naive estacional a ETS, ARIMA, Theta y pronosticadores basados en regresión, y cómo elegir uno."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 15
+objectives:
+  - "Explicar en palabras simples naive, ETS, ARIMA y Theta"
+  - "Saber cuándo ayudan los pronosticadores de regresión (cds_dt)"
+  - "Elegir un modelo que se ajuste al horizonte de pronóstico"
+prerequisites:
+  - "time-series/stationarity"
+docs:
+  - "tasks/time-series"
+  - "modeling/algorithms"
+tryIt:
+  section: pipelines
+  label: "Entrena un pipeline de pronóstico"
+  steps:
+    - "Abre Pipelines y elige Nuevo pipeline."
+    - "Pon la tarea en Pronóstico de series temporales."
+    - "En Configuración del pronóstico, elige la Columna de fecha, un Horizonte de pronóstico y los Folds de CV."
+    - "Agrega los modelos naive y snaive junto a ETS y ARIMA, entrena y compáralos en el Ranking."
+quiz:
+  - q: "¿Por qué conviene entrenar siempre un pronosticador naive o naive estacional junto a un modelo complejo?"
+    options:
+      - "Porque los modelos complejos no pueden pronosticar"
+      - "Porque es la línea base que el modelo complejo tiene que superar para justificar su costo"
+      - "Porque los modelos naive nunca fallan"
+      - "Porque acelera la validación cruzada"
+    answer: 1
+    explain: "Si un modelo que solo repite el último valor o la última temporada obtiene un puntaje parecido al de uno complejo, la complejidad no aporta nada. Los pronósticos naive son la línea base para juzgar el valor de un modelo."
+  - q: "Los datos mensuales tienen un ciclo anual fuerte y casi ninguna tendencia. ¿Qué modelo simple debería ser difícil de superar?"
+    options:
+      - "Naive (repetir el último valor)"
+      - "Naive estacional con período 12"
+      - "Promedios globales"
+      - "Una tendencia polinómica de grado 5"
+    answer: 1
+    explain: "Naive estacional repite el valor del mismo mes del año anterior, que es exactamente el patrón de esta serie. Naive ignora el ciclo, y una tendencia de grado alto persigue la estructura equivocada."
+  - q: "Un modelo AR(1) tiene y(t) = 2 + 0.8 y(t-1). ¿Qué pasa con sus pronósticos muchos pasos adelante?"
+    options:
+      - "Se estabilizan en la media de largo plazo 2 / (1 - 0.8) = 10"
+      - "Crecen sin límite"
+      - "Caen a cero"
+      - "Se quedan iguales al último valor"
+    answer: 0
+    explain: "Cada paso mueve el pronóstico un 80% de la distancia anterior, y la secuencia converge al punto fijo donde y = 2 + 0.8 y, que es 10. Los pronósticos de largo horizonte de estos modelos se acercan a la media."
+---
+
+## Intuición
+
+Un pronóstico responde una pregunta: dado todo lo que pasó hasta ahora, ¿qué viene después? Las respuestas honestas más simples sorprenden por lo buenas que son, y los modelos más avanzados se entienden mejor como refinamientos de ellas.
+
+- **Naive.** Mañana es igual a hoy. Captura el nivel y nada más.
+- **Naive estacional.** Este mes es igual al mismo mes del año pasado. Captura el nivel y el patrón estacional.
+- **Deriva (drift).** La serie sigue cambiando según su cambio promedio. Captura una tendencia.
+
+El siguiente paso es el **suavizado**. En lugar de confiar solo en el último valor, el **suavizado exponencial** mantiene un nivel promedio que da más peso a los valores recientes y menos a los antiguos. **ETS** (error, tendencia, estacionalidad) es la familia construida sobre esta idea: un nivel suavizado, opcionalmente una tendencia suavizada y opcionalmente un patrón estacional suavizado.
+
+**ARIMA** toma otro camino. Predice el siguiente valor a partir de una mezcla de valores recientes (la parte autorregresiva, AR), el número de diferencias necesarias para la estabilidad (la parte integrada, I) y los errores de pronóstico recientes (la parte de medias móviles, MA). Es el modelo natural cuando los gráficos de autocorrelación muestran estructura.
+
+**Theta** es un modelo liviano que combina una recta de tendencia con un nivel suavizado. Es barato, robusto y a menudo difícil de superar en series mensuales cortas.
+
+Por último, los **pronosticadores de regresión** convierten el pronóstico en un problema supervisado común: quitan la tendencia y la estacionalidad, y luego predicen cada valor a partir de los anteriores con un regresor como un modelo lineal o un conjunto de árboles. Pueden usar columnas extra (como el precio o marcas de feriados) como entradas, algo que los modelos estadísticos de arriba casi no pueden hacer.
+
+## Visualízalo
+
+Tres pronósticos simples de la misma historia. El pronóstico naive es plano, el de deriva sigue la pendiente promedio, y el naive estacional repite el último año completo.
+
+<Figure caption="Pronósticos naive, naive estacional y de deriva sobre el mismo horizonte (datos ilustrativos).">
+<ForecastBaselines historyLabel="Historia" naiveLabel="Naive" seasonalLabel="Naive estacional" driftLabel="Deriva" horizonLabel="Horizonte" timeLabel="Tiempo" />
+</Figure>
+
+## La matemática
+
+Con historia hasta el tiempo <M tex="T" />, horizonte <M tex="h" /> y período estacional <M tex="m" /> (12 para datos mensuales):
+
+<MathBlock tex="\text{naive: } \hat{y}_{T+h} = y_T \qquad \text{naive estacional: } \hat{y}_{T+h} = y_{T+h-m\lceil h/m \rceil}" />
+
+La fórmula estacional toma el valor de la misma posición en la última temporada completa; el techo <M tex="\lceil h/m \rceil" /> cuenta cuántas temporadas hacia atrás está esa posición.
+
+El **suavizado exponencial simple** mantiene un nivel <M tex="\ell_t" /> con un peso de suavizado <M tex="\alpha" /> entre 0 y 1:
+
+<MathBlock tex="\ell_t = \alpha\, y_t + (1-\alpha)\,\ell_{t-1}, \qquad \hat{y}_{T+h} = \ell_T" />
+
+Un <M tex="\alpha" /> grande sigue de cerca los datos; uno pequeño suaviza fuertemente. La familia ETS completa agrega una tendencia y un componente estacional de la misma manera.
+
+Un modelo **AR(1)**, la pieza más pequeña de ARIMA, dice
+
+<MathBlock tex="y_t = c + \varphi\, y_{t-1} + \varepsilon_t" />
+
+con una constante <M tex="c" />, un coeficiente <M tex="\varphi" /> y un error aleatorio <M tex="\varepsilon_t" />. En general, ARIMA(p, d, q) usa p valores rezagados, d diferencias y q errores rezagados. Si <M tex="|\varphi| < 1" />, los pronósticos se mueven hacia la media de largo plazo <M tex="c/(1-\varphi)" />.
+
+## Ejemplo resuelto
+
+**Suavizado exponencial.** Sea <M tex="\alpha = 0.5" />, el nivel inicial 20, y observa 20, 24, 26.
+
+1. Después de 20: <M tex="\ell_1 = 0.5 \cdot 20 + 0.5 \cdot 20 = 20" />.
+2. Después de 24: <M tex="\ell_2 = 0.5 \cdot 24 + 0.5 \cdot 20 = 22" />.
+3. Después de 26: <M tex="\ell_3 = 0.5 \cdot 26 + 0.5 \cdot 22 = 24" />.
+
+El pronóstico para cada paso futuro es 24, mientras que el naive da 26. El pronóstico suavizado es más calmado: no reacciona por completo al último punto, lo que resulta útil cuando ese punto es ruidoso y perjudicial cuando marca un salto real.
+
+**Naive estacional.** Los trimestres del año pasado fueron 80, 100, 120 y 90. El pronóstico naive estacional para los próximos cuatro trimestres es otra vez 80, 100, 120 y 90.
+
+**AR(1).** Con <M tex="c = 2" />, <M tex="\varphi = 0.8" /> y último valor 20, el pronóstico un paso adelante es 2 + 0.8 x 20 = 18. Dos pasos adelante es 2 + 0.8 x 18 = 16.4, y así sucesivamente. Los valores caen hacia 2 / (1 - 0.8) = 10. Para horizontes cortos el modelo usa el valor reciente; para horizontes largos vuelve a la media.
+
+## Cómo lo hace mymlflow
+
+- **Configuración.** Elige la tarea **Pronóstico de series temporales** en Pipeline Studio y completa la tarjeta **Configuración del pronóstico**: **Columna de fecha**, **Horizonte de pronóstico**, **Folds de CV** y **Estrategia de particiones**. El último horizonte de periodos se reserva para evaluar los modelos.
+- **Modelos estadísticos.** La lista de modelos incluye **naive**, **grand_means**, **snaive**, **polytrend**, **arima**, **auto_arima**, **exp_smooth**, **ets**, **theta**, **stlf**, **croston**, **bats**, **tbats** y **prophet**. Algunos necesitan bibliotecas opcionales y solo se ofrecen si están instaladas.
+- **Pronosticadores de regresión.** Los modelos con el sufijo **cds_dt** (por ejemplo, **lr_cds_dt**) son regresores envueltos con desestacionalización y destendencia condicional: quitan la tendencia y la estacionalidad, predicen con un regresor y las vuelven a poner. Funcionan como los demás pronosticadores en el ranking.
+- **Métrica por defecto.** Los modelos se ordenan por **MASE**; un valor menor es mejor. La siguiente lección explica esta métrica.
+- **Demanda intermitente.** **croston** está pensado para series con muchos ceros, como las ventas de un producto de rotación lenta.
+
+## Errores comunes
+
+- **Omitir la línea base.** Un modelo complejo sin comparación naive puede parecer bueno y, sin embargo, no aportar nada. Incluye siempre naive y, para datos estacionales, naive estacional.
+- **Elegir con un solo fold.** Una sola ventana puede favorecer a un modelo por suerte. Usa varios folds y compara el promedio, como en la siguiente lección.
+- **Olvidar el horizonte.** Un modelo que persigue los valores recientes puede ganar a un paso y fallar a doce pasos, mientras que un modelo suavizado o que regresa a la media suele hacer lo contrario. Evalúa los modelos en el horizonte que realmente vas a usar.
+- **Usar un pronosticador de regresión sin historia suficiente.** Estos modelos necesitan suficientes filas para aprender las relaciones con rezagos. Con una serie corta, los modelos estadísticos más simples son más seguros.
+- **Creer en un intervalo con apariencia precisa.** Un pronóstico muy adelantado es incierto. Trata el pronóstico puntual como un escenario, no como una promesa.

@@ -1,0 +1,82 @@
+---
+title: "What is mymlflow"
+description: "What mymlflow does, who it is for, and how its pieces fit together."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/what-is-machine-learning"
+  - "craft/ml-workflow"
+---
+
+mymlflow is a visual platform for building, deploying and monitoring machine learning models. You connect a dataset, decide how every column is prepared, choose the algorithms to train, compare the results, and publish the best model as an endpoint that other software can call. You can do all of it on screen, and everything you do on screen is also available through the REST API and the MCP server for AI assistants.
+
+It is made for people who want a model that works and a record of how it was made: analysts, data scientists, engineers who need predictions in an application, and teams that need to review and govern models. You do not need to write Python to use it, and the code export is optional.
+
+## The workflow in one picture
+
+Every project follows the same six steps. The project **Overview** tracks them for you, and each step has its own screen.
+
+<CardGrid>
+<Card title="1. Data" href="/docs/concepts/data/">Upload a file or connect a database. mymlflow profiles the data and flags problems.</Card>
+<Card title="2. Pipeline" href="/docs/concepts/pipelines/">Choose preprocessing steps column by column, then the algorithms to train.</Card>
+<Card title="3. Train" href="/docs/concepts/runs-and-model-candidates/">Train several algorithms at once with cross-validation.</Card>
+<Card title="4. Compare" href="/docs/guides/runs/read-a-run/">Rank the results on a leaderboard and open the plots of any model.</Card>
+<Card title="5. Deploy" href="/docs/concepts/deployments-and-monitoring/">Register the best model and serve it as a REST endpoint.</Card>
+<Card title="6. Monitor" href="/docs/monitoring/drift-and-alerts/">Watch latency and errors, detect drift and retrain when the data changes.</Card>
+</CardGrid>
+
+The steps are not a one-way street. After monitoring shows that the data has changed, you go back to **Data** or **Pipeline**, train again and deploy a better version. The lesson [The machine learning workflow](https://learning.mymlflow.com/craft/ml-workflow/) explains why the work loops this way.
+
+## What you can build
+
+mymlflow supports five kinds of task. Each one has its own algorithms, metrics and plots:
+
+- **Classification**: predict a category, such as whether a customer will leave.
+- **Regression**: predict a number, such as the price of a house.
+- **Clustering**: group similar rows when you have no target column.
+- **Anomaly detection**: find rows that look unlike the rest.
+- **Time series**: forecast how a value will change over time.
+
+See the pages under **Tasks** for what each one needs and how to read its results. The algorithms you can choose are the ones that the installed engine provides for the task, discovered automatically, so the list can grow when the platform is upgraded.
+
+Pipelines are built from a set of building blocks:
+
+- **Per-column steps** such as scaling, encoding, imputing missing values and PCA, chosen column by column.
+- **Every algorithm of the engine**, with every hyperparameter editable. You can leave an algorithm on **Automatic** to use sensible defaults, or switch it to **Manual**.
+- **Versioned pipelines**: every change is kept as a version you can return to.
+- **Export**: take a model with you as a scikit-learn pipeline, a Python script, a Jupyter notebook or ONNX.
+
+## Ways to use mymlflow
+
+| You want to... | Use |
+|---|---|
+| Explore, build and review models on screen | The web app at [labs.mymlflow.com](https://labs.mymlflow.com). See the [Tour of the app](/docs/getting-started/tour/). |
+| Call a deployed model from your application | The deployment's REST endpoint. See [Deployments and monitoring](/docs/concepts/deployments-and-monitoring/). |
+| Script anything the app can do | The [REST API](/docs/api/overview/) with an [API key](/docs/api/api-keys/). |
+| Let an AI assistant read your projects and models | The [MCP server](/docs/mcp/server/). |
+
+There are three ways to use mymlflow: the web app, the REST API and the MCP server. All three use the same account, the same workspaces and the same permissions. A key is limited to what its owner can do.
+
+## Where it runs
+
+mymlflow is private by design. Data, models and predictions stay on the server where mymlflow runs; there is no shared pool where your data is mixed with anyone else's.
+
+- **The hosted app** at [labs.mymlflow.com](https://labs.mymlflow.com) is the quickest way to start.
+- **Your own server.** You can run the whole platform on a server you control with Docker Compose, or on Kubernetes. See [Install with Docker Compose](/docs/self-hosting/install/). Your data then stays on your servers and in your storage.
+
+A model you deploy can run on mymlflow itself, in your own cloud, or on any machine as a file. See [Deploy anywhere](/docs/deploy/overview/).
+
+## What mymlflow is not
+
+- **Not a data warehouse.** mymlflow reads your data from files and databases and keeps versions of the datasets you add. It does not replace the place where your company stores its data.
+- **Not a promise of accuracy.** mymlflow makes it easy to train and compare models, and shows you honest cross-validation scores. Whether a model is good enough depends on your data and your problem. The [Learn](https://learning.mymlflow.com) site explains how to judge that.
+- **Not a replacement for judgment.** The platform removes repetitive work, but choosing the target, checking for leakage and deciding whether a prediction is fair to use remain your decisions.
+- **Not a place for code you write freely.** Pipelines are assembled from the steps and algorithms in the catalog. For free-form work, use [Notebooks and analyses](/docs/guides/notebooks-and-analyses/).
+
+## Next steps
+
+<CardGrid>
+<Card title="Quickstart: your first model" href="/docs/getting-started/quickstart/">Train, compare and deploy a model in about ten minutes.</Card>
+<Card title="Sign in and your account" href="/docs/getting-started/sign-in/">Sign in, reset a password and verify your email.</Card>
+<Card title="Workspaces and projects" href="/docs/concepts/workspaces-and-projects/">How work is organised.</Card>
+</CardGrid>

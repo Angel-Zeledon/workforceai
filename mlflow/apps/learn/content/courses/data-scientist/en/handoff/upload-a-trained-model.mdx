@@ -1,0 +1,43 @@
+---
+title: "Upload a model you trained elsewhere and check it in a sandbox"
+description: "Bring an ONNX, scikit-learn, XGBoost, LightGBM or CatBoost file into the workspace, check it on sample rows, then register and deploy it like any other model."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["guides/models/import-models", "training/model-packages"]
+checkpoint: "You should see a model version in staging that came from an uploaded file, a check report with the format, the input columns and the predictions on your sample, and an endpoint created from it."
+---
+
+In this step you will bring a model you trained outside the app into the workspace. It matters because a model that works on your laptop should not need retraining before it can serve people, and the check tells you whether the file loads the way you expect.
+
+## The idea
+
+An uploaded file is loaded in an isolated sandbox, never on the main server. The check reads the kind of model, its input columns and its classes, runs `predict` (and `predict_proba` when the model has it) on your sample, and compares the library versions the file was saved with against the ones installed. A successful check becomes a new version of the model in **staging**, which you can then deploy. Pickle and joblib files run code when opened, so only workspace admins can import them. ONNX, the XGBoost, LightGBM and CatBoost formats are open to members who can write, provided the server has the library.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and select **Import model**.
+2. Choose the file. Add a few sample rows as CSV with a header, or as JSON. They are the example in the test panel and the first reference for drift. Without a sample, rows of zeros are used.
+3. If the file does not record its input column names, type them separated by commas. For a booster that stores only class positions (0, 1, 2), type the class labels in their order.
+4. Select **Check model**. Read the report: the format, the framework, the task (classification or regression), the columns, the classes, the predictions and any warnings.
+5. Fix the task, the columns or the classes if they are wrong, and select **Check again with these details**.
+6. Give the model a name and select **Register model**. Then type an endpoint name and select **Deploy**, or do it later from the model's page.
+
+</Steps>
+
+## Common mistakes
+
+- Uploading a pickle without the library versions it needs. The check reports the mismatch; install the same versions and export again.
+- Using a sample with different columns from training. The predictions in the report then tell you nothing about the real inputs.
+- Expecting PyTorch or Keras files to load. They are not supported yet.
+
+## If you come from…
+
+- **SageMaker.** Its model packages take an artifact in your bucket and an inference container. Here the file is checked in a sandbox and deployed without writing a container.
+- **Vertex AI.** Uploading a model there creates a model resource from an artifact. Here the upload also carries its sample and a check report.
+- **MLflow.** A folder in the open MLflow model format is imported as a run instead, through **Import runs**.

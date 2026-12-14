@@ -1,0 +1,183 @@
+---
+sourceHash: "cdd5988cc9b8"
+title: "Ajustes: configura tu oficina en un solo lugar"
+description: "Personaliza la oficina, contrata empleados, elige el modelo de IA, conecta herramientas, protege tu cuenta e invita a tu equipo desde Ajustes."
+kind: app
+app:
+  product: office
+  path: "/settings"
+minutes: 18
+theory: []
+docs: []
+checkpoint: "Deberías poder encontrar cualquier ajuste desde las tarjetas de Ajustes y saber cuáles solo pueden cambiar los administradores."
+---
+
+Ajustes reúne en una pantalla la configuración de tu oficina, su seguridad y tu cuenta. Aquí aprendes qué hace cada tarjeta y cómo usar las que más vas a necesitar.
+
+<Screenshot src="/courses/office-management/settings-es.webp" alt="Ajustes: empresa, apariencia, miembros, líderes, seguridad y cuenta." />
+
+## Muévete por Ajustes
+
+Abre «Ajustes» en la parte de abajo del menú lateral. Verás tarjetas agrupadas en Espacio de trabajo, Seguridad y Cuenta; algunas aparecen atenuadas si tu rol no puede usarlas.
+
+<Steps>
+
+1. Pulsa una tarjeta para abrir su página. Arriba verás una ruta como «Ajustes > Ajustes de la oficina».
+2. Para volver, usa la flecha de la ruta o el botón Atrás del navegador.
+
+</Steps>
+
+| Tarjeta | Grupo | Para qué sirve |
+|---|---|---|
+| Ajustes de la oficina | Espacio de trabajo | Idioma, etiquetas, movimiento y aspecto de cada empleado |
+| Contratar desde plantilla | Espacio de trabajo | Añadir un empleado de IA a partir de una plantilla de puesto |
+| Plantillas | Espacio de trabajo | Flujos de trabajo listos para poner a trabajar |
+| Conexiones | Espacio de trabajo | Correo, calendario y otras herramientas que tu equipo puede usar |
+| Configura tu oficina / Ajustes del equipo | Espacio de trabajo | El contexto de tu empresa, el tono, el resumen diario y el modelo de IA |
+| Seguridad | Seguridad | Permisos, topes de gasto, revisión de planes y frenos de la oficina |
+| Inicio de sesión único e identidad | Seguridad | SSO, dominios verificados, MFA obligatorio y SCIM |
+| Detener todo | Seguridad | Frenar de inmediato la actividad externa de todos los agentes |
+| Seguridad de la cuenta | Cuenta | Verificación en dos pasos y cierre de todas tus sesiones |
+| Datos y privacidad | Cuenta | Exportar tus datos o eliminar la organización |
+| Miembros e invitaciones | Cuenta | Invitar a personas y gestionar sus roles |
+| Cerrar sesión | Cuenta | Salir en este dispositivo |
+
+<Tip>
+El botón «?» de la barra superior abre un tour guiado de esta pantalla.
+</Tip>
+
+## Personaliza la oficina
+
+<Steps>
+
+1. Abre «Ajustes de la oficina».
+2. En «Idioma», elige Español, English o Português para la interfaz.
+3. En «Etiquetas», activa o apaga «Mostrar nombres» y «Burbujas de actividad», y ajusta el «Tamaño de etiquetas».
+4. Activa «Reducir animaciones» si prefieres menos movimiento.
+5. En «Empleados», cambia el nombre, el apodo, el cargo, el color, el tono de piel, el peinado o el accesorio de cada uno.
+
+</Steps>
+
+## Contrata a un empleado
+
+«Contratar desde plantilla» suma un empleado de IA a partir de una plantilla de puesto. El nuevo agente empieza con autonomía mínima y nunca puede aprobar por su cuenta. Solo los administradores pueden usarla.
+
+<Steps>
+
+1. Abre «Contratar desde plantilla».
+2. Elige una profesión de la lista.
+3. Escribe un nombre para el nuevo agente, o déjalo vacío porque es opcional.
+4. Pulsa «Contratar».
+
+</Steps>
+
+<Tip>
+Si la oficina está llena o ya existe un agente con ese nombre, la app te avisa y no contrata.
+</Tip>
+
+## Pon a trabajar un flujo listo
+
+«Plantillas» abre la «Galería de plantillas de trabajo»: flujos con dependencias y pasos en paralelo que tu equipo ejecuta mientras tú apruebas lo importante.
+
+<Steps>
+
+1. Abre «Plantillas».
+2. Filtra por categoría, por ejemplo «Ventas» o «Finanzas», o deja «Todas».
+3. Revisa los pasos de la plantilla que te interese y pulsa «Usar plantilla».
+4. Completa los datos obligatorios y pulsa «Iniciar flujo».
+5. Sigue el avance en la oficina.
+
+</Steps>
+
+## Describe tu empresa y elige el modelo de IA
+
+Si tu espacio lo admite, verás la tarjeta «Configura tu oficina» hasta completarla, y después «Ajustes del equipo».
+
+<Steps>
+
+1. Abre «Configura tu oficina» y recorre sus pasos: «Tipo de negocio», «Idioma y tono» y «Resumen diario». Pulsa «Terminar».
+2. Más adelante, en «Ajustes del equipo», cambia el «Tono regional» de la oficina o de cada agente y programa el «Resumen diario».
+3. En «Modelo de IA», usa el modelo incluido o pulsa «Usar mi propia clave» para conectar tu cuenta de OpenAI, Claude, Kimi, DeepSeek u otro servicio compatible.
+4. Pega tu «Clave de API», pulsa «Probar conexión» y luego «Guardar».
+
+</Steps>
+
+<Note>
+Si el servidor no tiene ningún modelo configurado, la IA corre en modo simulación, con respuestas guionadas. Tu clave se guarda cifrada y nunca se vuelve a mostrar.
+</Note>
+
+<Warning>
+Con tu propia clave, el proveedor te cobra directamente por lo que usen tus agentes.
+</Warning>
+
+## Conecta herramientas y revisa la seguridad
+
+«Conexiones» es donde enlazas correo, calendario y otras herramientas para que los agentes trabajen con tus datos. Conectar no es conceder: los permisos se asignan por empleado.
+
+«Seguridad» reúne permisos, topes de gasto, revisión de planes, horario de operación y los frenos de la oficina. «Detener todo» frena de inmediato la actividad externa de todos los agentes: solo un administrador puede activarlo y, si ya está activo, la tarjeta muestra el nivel y te lleva a Seguridad.
+
+<Tip>
+El paso a paso de permisos, topes y frenos está en la guía de aprobaciones y seguridad.
+</Tip>
+
+## Protege tu cuenta
+
+<Steps>
+
+1. Abre «Seguridad de la cuenta» y pulsa «Activar» en «Verificación en dos pasos».
+2. Escanea el código QR con tu app de autenticación, escribe el código que muestra y pulsa «Confirmar y activar».
+3. Guarda los códigos de recuperación en un lugar seguro y pulsa «Ya los guardé».
+4. Si perdiste un dispositivo, pulsa «Cerrar todas las sesiones».
+
+</Steps>
+
+<Note>
+Los administradores pueden configurar el inicio de sesión único con Okta, Entra ID o Google, verificar dominios, exigir MFA y aprovisionar usuarios con SCIM desde «Inicio de sesión único e identidad».
+</Note>
+
+<Warning>
+Los códigos de recuperación no vuelven a mostrarse: sin ellos y sin tu teléfono no podrás entrar.
+</Warning>
+
+## Exporta tus datos o elimina la organización
+
+<Steps>
+
+1. Abre «Datos y privacidad».
+2. Pulsa «Exportar los datos de mi organización» para descargar un ZIP con todos tus datos y los archivos de la unidad. Nunca incluye secretos, y puedes generar una exportación por hora.
+3. Para cerrar la cuenta, pulsa «Eliminar mi organización», escribe el nombre de la organización y tu contraseña, y confirma.
+4. Si cambias de idea, pulsa «Cancelar la eliminación» antes de que termine el plazo.
+
+</Steps>
+
+<Note>
+Exportar está disponible para el Dueño y los administradores; eliminar, solo para el Dueño.
+</Note>
+
+<Warning>
+La organización se elimina definitivamente 7 días después de confirmar, con agentes, conversaciones, proyectos, archivos, conexiones y miembros, y no se guarda ninguna copia. Exporta antes lo que quieras conservar.
+</Warning>
+
+## Invita a personas y gestiona roles
+
+En el grupo Cuenta ves con qué nombre, correo y rol iniciaste sesión. Los agentes nunca pueden aprobar, sea cual sea el rol. Estos son los roles de las personas:
+
+<Steps>
+
+1. Abre «Miembros e invitaciones».
+2. En «Invitar a alguien», escribe el correo, elige el rol y pulsa «Crear invitación».
+3. Copia el enlace y compártelo con la persona: solo se muestra una vez y caduca en 7 días.
+4. Cambia el rol de un miembro, quítalo o revoca una invitación pendiente desde la misma pantalla.
+
+</Steps>
+
+| Rol | Qué puede hacer |
+|---|---|
+| Solo lectura | Ver la oficina, los chats, los archivos, las habilidades y la Tienda, sin cambiar nada |
+| Miembro | Lo anterior, más pedir trabajo, escribir en los chats, subir archivos, crear habilidades y gastar monedas |
+| Administrador | Lo anterior, más decidir aprobaciones, contratar agentes, gestionar conexiones y permisos, aprobar habilidades, invitar personas y detener todo |
+| Dueño | Todo lo anterior, más levantar los bloqueos de emergencia, eliminar la organización y asignar cualquier rol |
+
+<Note>
+Un administrador solo puede invitar y gestionar Miembros y Solo lectura; el Dueño puede asignar cualquier rol.
+</Note>

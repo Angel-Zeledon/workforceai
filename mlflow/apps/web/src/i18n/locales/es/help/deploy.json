@@ -1,0 +1,1269 @@
+{
+  "deployment": {
+    "title": "Endpoint (modelo desplegado)",
+    "body": "Un modelo puesto a trabajar. Tiene su propia dirección web que otros programas pueden llamar para pedir predicciones. Pausarlo o borrarlo deja de responder en esa dirección; tu modelo sigue a salvo."
+  },
+  "endpoint": {
+    "title": "Endpoint",
+    "body": "El nombre que forma la dirección web de este despliegue. Los programas envían sus filas a esa dirección y reciben las predicciones."
+  },
+  "accessMode": {
+    "title": "Acceso",
+    "body": "Quién puede pedir predicciones a este despliegue: solo miembros de tu espacio, cualquiera con una clave de API o cualquier usuario con sesión. Elige el más restringido que te sirva."
+  },
+  "status": {
+    "title": "Estado",
+    "body": "Activo responde predicciones. Pausado conserva todo pero rechaza peticiones hasta que lo reanudes. Archivado está retirado y solo se guarda como registro."
+  },
+  "errorsCount": {
+    "title": "Errores",
+    "body": "Cuántas peticiones han fallado desde que empezó este despliegue: columnas o valores incorrectos, o un problema del servidor. Si crece, alguien está enviando datos erróneos."
+  },
+  "latencyP50": {
+    "title": "Latencia p50",
+    "body": "La espera típica: la mitad de las peticiones se respondió más rápido que esto y la otra mitad más lento. Menos es mejor."
+  },
+  "latencyP95": {
+    "title": "Latencia p95",
+    "body": "La espera en el extremo lento: 95 de cada 100 peticiones se respondieron al menos así de rápido. Muestra lo que vive quien tiene peor suerte.",
+    "example": "Si p50 es 40 ms y p95 es 900 ms, casi todas las llamadas son rápidas pero algunas tardan."
+  },
+  "useEndpoint": {
+    "title": "Usar este endpoint",
+    "body": "La dirección, el formato de petición y código listo para llamar a este modelo desde otro programa. La clave de API que se crea aquí solo tiene permiso para predecir, nada más."
+  },
+  "versions": {
+    "title": "Versiones",
+    "body": "Cada vez que promueves un modelo mejor con el mismo nombre se crea una versión nueva. Volver atrás hace que este despliegue use de nuevo una versión anterior, sin borrar la más nueva."
+  },
+  "sha256": {
+    "title": "SHA-256",
+    "body": "Una huella del archivo del modelo. Dos versiones con la misma huella son exactamente el mismo archivo; cualquier cambio da una distinta."
+  },
+  "ingestionKey": {
+    "title": "Clave de ingesta",
+    "body": "Un secreto que permite a tu propio servidor enviar sus predicciones a mymlflow para vigilar el drift. Mantenla privada; si se filtra, rótala y la anterior deja de funcionar."
+  },
+  "externalDeployment": {
+    "title": "Despliegue externo",
+    "body": "Un modelo que sirves en otro sitio (tu nube, tus servidores). Registrarlo aquí permite a mymlflow vigilarlo con las predicciones que envíes."
+  },
+  "platform": {
+    "title": "Plataforma",
+    "body": "Dónde se ejecuta este modelo fuera de mymlflow. Solo cambia la etiqueta y el código de ejemplo; no se despliega nada por ti."
+  },
+  "driftScore": {
+    "title": "Puntuación de drift",
+    "body": "Un número de 0 a 1 que indica cuánto se parecen los datos que ve ahora el modelo a los de su entrenamiento. Cerca de 0 es similar; más alto, conviene revisarlo."
+  },
+  "sampleSize": {
+    "title": "Tamaño de muestra",
+    "body": "Cuántas filas se compararon para este informe. Con muestras muy pequeñas la puntuación es poco fiable."
+  },
+  "featureDrift": {
+    "title": "Drift por columna (JSON)",
+    "body": "El drift medido en cada columna por separado, en JSON como {\"edad\": 0.31}. Muestra qué columnas cambiaron, no solo que algo cambió."
+  },
+  "driftSeverity": {
+    "title": "Gravedad del drift",
+    "body": "Alta significa que varias columnas cambiaron mucho y las predicciones pueden dejar de ser fiables. Media merece vigilancia. Baja o ninguna: los datos aún se parecen a los de entrenamiento."
+  },
+  "scheduledChecks": {
+    "title": "Comprobaciones programadas",
+    "body": "mymlflow compara por sí solo las predicciones recientes con las anteriores, con la frecuencia que elijas, y abre una alerta si una columna cambió demasiado."
+  },
+  "checkFrequency": {
+    "title": "Frecuencia de comprobación",
+    "body": "Cada cuánto se ejecuta la comprobación. Más seguido detecta antes los problemas, pero mira menos predicciones nuevas cada vez."
+  },
+  "psiThreshold": {
+    "title": "Umbral de PSI",
+    "body": "La puntuación PSI a partir de la cual una columna se considera con drift y genera una alerta. 0,2 es el límite habitual; bájalo para que avise antes, súbelo para recibir menos alertas."
+  },
+  "minValues": {
+    "title": "Mínimo de valores por columna",
+    "body": "Una columna con menos valores que esto se omite, porque una puntuación con unas pocas filas no es fiable. Las columnas omitidas aparecen en el informe."
+  },
+  "referenceWindow": {
+    "title": "Tamaño de referencia",
+    "body": "Cuántas de las primeras predicciones registradas se usan como la imagen \"normal\" con la que comparar."
+  },
+  "currentWindow": {
+    "title": "Ventana actual",
+    "body": "Cuántas de las predicciones más recientes se comparan con la referencia. Una ventana mayor es más estable pero reacciona más despacio."
+  },
+  "resolveAfter": {
+    "title": "Comprobaciones limpias para resolver",
+    "body": "Una alerta abierta se cierra sola tras este número de comprobaciones seguidas sin ninguna columna sobre su umbral."
+  },
+  "featureOverrides": {
+    "title": "Umbrales por columna",
+    "body": "Usa un umbral de PSI distinto para una columna, por ejemplo uno más holgado para una que cambia de forma natural cada temporada."
+  },
+  "retrainFrequency": {
+    "title": "Frecuencia de reentrenamiento",
+    "body": "Cada cuánto entrena mymlflow un candidato nuevo con los mismos datos y ajustes. El modelo desplegado solo cambia si el candidato es claramente mejor."
+  },
+  "retrainMetric": {
+    "title": "Métrica principal",
+    "body": "La puntuación con la que se decide si el modelo nuevo supera al que está en uso. Elige la que más importe a tu negocio."
+  },
+  "requiredImprovement": {
+    "title": "Mejora requerida",
+    "body": "Cuánto mejor debe puntuar el modelo nuevo que el actual, los dos medidos con las mismas filas reservadas, para sustituirlo. Por defecto es un 1% de la puntuación actual, así una ganancia diminuta, quizá casual, nunca cambia el modelo. Pon 0 para sustituirlo con cualquier mejora."
+  },
+  "marginType": {
+    "title": "Tipo de margen",
+    "body": "Absoluto va en las unidades de la propia métrica (0,02 de exactitud). Relativo es un porcentaje de la puntuación actual (un 2 % mejor que ahora)."
+  },
+  "retrainTimeout": {
+    "title": "Rendirse tras",
+    "body": "Si un reentrenamiento tarda más de estas horas se detiene y se registra como fallido. El modelo actual sigue sirviendo."
+  },
+  "decisionLog": {
+    "title": "Registro de decisiones",
+    "body": "Cada intento de reentrenamiento y lo que se decidió: promovido si ganó el nuevo, mantenido si el actual bastaba, fallido u omitido con el motivo."
+  },
+  "requestId": {
+    "title": "ID de petición",
+    "body": "Un código único para cada petición de predicción. Indícalo cuando pidas que revisen una llamada concreta."
+  },
+  "jsonRows": {
+    "title": "Entrada en JSON",
+    "body": "Las filas a predecir, escritas como una lista. Cada fila es un objeto cuyas claves son los nombres de las columnas con las que se entrenó el modelo."
+  },
+  "schedule": {
+    "title": "Programación",
+    "body": "Una tarea que mymlflow ejecuta sola según un calendario repetido, como reentrenar o comprobar el drift. Las horas son en UTC."
+  },
+  "scheduleKind": {
+    "title": "Tipo",
+    "body": "Qué hace la programación cada vez que se ejecuta: reentrenar, comprobar drift, hacer una predicción por lotes o refrescar un conjunto de datos."
+  },
+  "webhook": {
+    "title": "Webhook",
+    "body": "Una dirección web a la que mymlflow llama cuando ocurre algo (termina un entrenamiento, se abre una alerta), para que otras herramientas reaccionen sin que nadie vigile."
+  },
+  "webhookSecret": {
+    "title": "Secreto de firma",
+    "body": "Una contraseña opcional con la que mymlflow firma cada mensaje, para que tu receptor compruebe que viene de aquí. Un webhook sin firma se puede falsificar."
+  },
+  "webhookEvents": {
+    "title": "Eventos",
+    "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  },
+  "predSchedule": {
+    "title": "Predicción programada",
+    "body": "Una predicción que se ejecuta sola según un calendario. Lee tus datos de nuevo cada vez, calcula las predicciones con este despliegue, se queda con las filas que te importan y entrega la lista."
+  },
+  "predTimezone": {
+    "title": "Zona horaria",
+    "body": "El reloj que sigue la programación. \"Lunes a las 8:00\" significa las 8:00 en el reloj de esa zona, también cuando cambia la hora en verano.",
+    "example": "Ejemplo: Europe/Madrid, America/Costa_Rica."
+  },
+  "predCron": {
+    "title": "Expresión cron",
+    "body": "Una forma compacta de escribir un calendario con cinco campos: minuto, hora, día del mes, mes y día de la semana. Úsala solo cuando diario, semanal o mensual no basten.",
+    "example": "0 8 * * 1 = cada lunes a las 8:00."
+  },
+  "predFilter": {
+    "title": "Filtro y primeras filas",
+    "body": "Conserva solo las filas que cumplen, por ejemplo los clientes con una probabilidad de irse de al menos 0,7, de mayor a menor. En un modelo de sí o no, la probabilidad de una clase está en la columna probability_ seguida del nombre de la clase.",
+    "example": "probability_churn al menos 0.7, las primeras 100."
+  },
+  "predLink": {
+    "title": "Enlace privado",
+    "body": "Una dirección web secreta, imposible de adivinar, que siempre devuelve la lista más reciente como archivo CSV. No pide iniciar sesión, así que trátala como una contraseña. Puedes reemplazarla (la anterior deja de funcionar) o desactivarla cuando quieras.",
+    "example": "En Google Sheets: =IMPORTDATA(\"enlace\")."
+  },
+  "decisionRule": {
+    "title": "Regla de acción (sí/no)",
+    "body": "El corte guardado para este modelo en su pestaña Impacto decide a quién actuar en todas las salidas: API, lotes, listas programadas, Sheets, Excel y formulario público. Si el modelo cambia, se recalcula con la misma regla y te avisamos. Desactivada por defecto."
+  },
+  "challenger": {
+    "title": "Retador",
+    "body": "Un segundo modelo que corre junto al que responde hoy (el campeón), para ver cómo le iría con peticiones reales antes de cambiar."
+  },
+  "shadowMode": {
+    "title": "Sombra",
+    "body": "El retador puntúa una copia de cada petición en segundo plano. Sus respuestas se guardan para comparar y nunca llegan a quien llama, así que no puede causar daño ni frenar nada."
+  },
+  "splitMode": {
+    "title": "Reparto (prueba A/B)",
+    "body": "Una parte de las peticiones la responde el retador en lugar del campeón. Úsalo cuando los resultados en sombra se vean bien, para probar el modelo nuevo con usuarios reales.",
+    "example": "20% significa que más o menos 1 de cada 5 peticiones recibe la respuesta del retador."
+  },
+  "routingKey": {
+    "title": "Clave de ruta",
+    "body": "Un identificador que envías con la petición (por ejemplo el id del cliente). La misma clave siempre encuentra el mismo modelo, así un cliente no salta entre respuestas distintas."
+  },
+  "agreement": {
+    "title": "Coincidencia",
+    "body": "Cuántas veces el retador da la misma respuesta que el campeón con las mismas filas. Si coinciden mucho, cambiaría poco; si coinciden poco, uno es mejor y los resultados reales dicen cuál."
+  },
+  "actuals": {
+    "title": "Resultados reales",
+    "body": "Lo que de verdad pasó con una predicción (¿el cliente se fue?). Los envías más tarde. Con ellos, mymlflow puede decir qué modelo acertó de verdad."
+  },
+  "formerChampion": {
+    "title": "Modelo anterior",
+    "body": "El modelo que respondía antes de promover a un retador. Se conserva para que promoverlo otra vez deshaga el cambio."
+  },
+  "sheets": {
+    "title": "Fórmulas en hojas de cálculo",
+    "body": "Una fórmula que escribes en una celda y que pide a este modelo una predicción para cada fila de tu hoja. La hoja solo necesita la dirección del modelo y una clave de API que pueda predecir.",
+    "example": "=PREDECIR(\"mi-modelo\", A1:D100) rellena la columna junto a tus datos."
+  },
+  "publicForm": {
+    "title": "Formulario público",
+    "body": "Una página web sencilla para este modelo. Cualquiera con el enlace responde sus preguntas y ve la predicción en palabras claras y qué la empujó, sin cuenta. Puedes renombrar u ocultar preguntas, y desactivar o cambiar el enlace cuando quieras.",
+    "example": "Útil para que clientes o compañeros prueben el modelo desde el móvil."
+  },
+  "modelCard": {
+    "title": "Ficha del modelo",
+    "body": "Un documento breve que dice para qué sirve un modelo, cómo se construyó y se comprobó, y dónde puede fallar. Auditores, clientes y tu propio equipo pueden leerlo sin saber de código."
+  },
+  "riskCategory": {
+    "title": "Categoría de riesgo",
+    "body": "El Reglamento de IA de la UE ordena los sistemas por el daño que podrían causar: prohibido, alto, limitado y mínimo. La categoría decide qué obligaciones se aplican. Aquí es tu propia estimación, no una resolución oficial."
+  },
+  "highRiskAi": {
+    "title": "Sistema de alto riesgo",
+    "body": "Un sistema usado en áreas como contratación, educación, crédito o servicios públicos esenciales. Debe cumplir obligaciones estrictas sobre datos, documentación, registros, supervisión humana y precisión."
+  },
+  "recordKeeping": {
+    "title": "Registro de predicciones",
+    "body": "Guardar una huella de lo que se le preguntó a un sistema y de lo que respondió, para poder revisar una decisión más tarde. Más registros ayudan en las auditorías, pero también son más datos personales que proteger."
+  },
+  "retention": {
+    "title": "Conservación",
+    "body": "Cuánto tiempo se guardan los registros antes de borrarse. Consérvalos solo el tiempo que necesites para auditorías: así guardas menos datos personales."
+  },
+  "piiMasking": {
+    "title": "Enmascarar datos personales",
+    "body": "Sustituir los valores de una columna, como el correo o el nombre, por *** antes de guardarlos. El modelo sigue recibiendo el valor real; solo el registro lo pierde.",
+    "example": "Una fila con el correo ana@example.com se guarda con el correo ***."
+  },
+  "actionRule": {
+    "title": "Acción",
+    "body": "Una regla que envía un mensaje cuando pasa algo en este despliegue, por ejemplo cuando una predicción programada encuentra clientes con probabilidad de irse. Nunca cambia tus datos: solo avisa a alguien o a algo."
+  },
+  "actionTrigger": {
+    "title": "Disparador",
+    "body": "El suceso que inicia la regla: una predicción programada terminada, una alerta de deriva, un reentrenamiento terminado o un fallo."
+  },
+  "actionCondition": {
+    "title": "Condición",
+    "body": "Una prueba sobre la lista de resultados. La regla solo se activa cuando al menos el número de filas que elijas la cumplen.",
+    "example": "probability_churn es al menos 0,7, en al menos 20 filas."
+  },
+  "actionDestination": {
+    "title": "Destino",
+    "body": "Adónde va el mensaje: Slack, Telegram, correo, Zapier, Make, n8n o tu propio webhook firmado. Las direcciones y los tokens se guardan cifrados y no se vuelven a mostrar."
+  },
+  "actionSignature": {
+    "title": "Secreto de firma",
+    "body": "Una contraseña compartida con la que se firma cada mensaje (HMAC-SHA256 del cuerpo, en la cabecera X-Mlflow-Signature). Tu servidor la recalcula para asegurarse de que el mensaje es auténtico y no se ha modificado."
+  },
+  "actionTemplate": {
+    "title": "Mensaje",
+    "body": "El texto que se envía al chat y al correo. Usa los campos entre dobles llaves y se rellenan solos. Los valores se acortan y se hacen seguros; los datos de las filas nunca van en un mensaje de chat.",
+    "example": "Ejemplo: el nombre de la regla, luego el resumen y luego el enlace."
+  },
+  "actionCooldown": {
+    "title": "Minutos entre mensajes",
+    "body": "Tras enviar un mensaje la regla se calla este tiempo, para que un suceso repetido no inunde el canal. 0 significa sin pausa."
+  },
+  "actionPsi": {
+    "title": "PSI",
+    "body": "Índice de estabilidad de la población: cuánto se movió una columna respecto a sus datos de entrenamiento. Por debajo de 0,1 es estable, de 0,1 a 0,25 es un cambio moderado y por encima de 0,25 es grande."
+  },
+  "approval": {
+    "title": "Aprobación",
+    "body": "Una segunda persona revisa un modelo antes de que se ponga en marcha. Mientras no lo apruebe, el endpoint rechaza las predicciones."
+  },
+  "approver": {
+    "title": "Aprobador",
+    "body": "Un administrador del espacio, o una persona que un administrador eligió, que puede aprobar o rechazar una solicitud. Nadie aprueba su propia solicitud salvo que sea el único aprobador."
+  },
+  "validator": {
+    "title": "Validador",
+    "body": "Persona autorizada para cuestionar modelos y aprobarlos o rechazarlos para su puesta en marcha. Nunca valida un modelo que construyó o para el que pidió la validación."
+  },
+  "finding": {
+    "title": "Hallazgo",
+    "body": "Un problema o pregunta que el validador anota sobre un modelo, con gravedad, fecha límite y responsable opcionales. Quien construyó el modelo lo responde y el validador lo cierra."
+  },
+  "effectiveChallenge": {
+    "title": "Validación independiente",
+    "body": "Una revisión hecha por alguien que no construyó el modelo, con hallazgos escritos y una decisión. En banca se llama challenge efectivo (SR 11-7). Te ayuda a mostrar a tu auditor quién revisó qué."
+  },
+  "emergencyOverride": {
+    "title": "Anulación de emergencia",
+    "body": "Una persona propietaria del espacio puede poner un modelo en marcha sin validación dando un motivo escrito. Queda en el registro de auditoría y se muestra en el endpoint hasta que una validación apruebe el modelo."
+  },
+  "holdout": {
+    "title": "Prueba con tus propios datos",
+    "body": "Un archivo de casos pasados cuyo resultado real ya conoces. El modelo lo calcula sin ver el resultado y comparamos sus respuestas con la realidad.",
+    "example": "Los pedidos del mes pasado con una columna que dice quién canceló de verdad."
+  },
+  "uptime": {
+    "title": "Disponibilidad",
+    "body": "El porcentaje de nuestras comprobaciones que salieron bien. 99,9% en 90 días son unas 2 horas sin servicio en ese tiempo."
+  },
+  "savedBatch": {
+    "title": "Trabajo por lotes guardado",
+    "body": "Un nombre para una forma de calcular archivos que repites. Cada vez que lo ejecutas con un archivo nuevo obtienes un archivo de resultados y una línea en el historial."
+  },
+  "aiRole": {
+    "title": "Proveedor o responsable del despliegue",
+    "body": "El proveedor crea un sistema de IA y lo pone en uso con su nombre. El responsable del despliegue usa un sistema bajo su autoridad. Si entrenas un modelo aquí y lo usas, eres ambos."
+  },
+  "optOutList": {
+    "title": "Lista de oposición",
+    "body": "Lista de personas que dijeron no al marketing basado en perfilado. El derecho es absoluto: después no puedes usar sus datos para ese fin. Solo guardamos un código cifrado de cada correo o id."
+  },
+  "recsysPrecision": {
+    "title": "Precisión@k",
+    "body": "De los k productos sugeridos a un cliente, la parte que de verdad compró después. Más alto es mejor. Se mide con compras que el recomendador no vio.",
+    "example": "Una precisión@10 de 0,2 significa que 2 de cada 10 sugerencias se compraron."
+  },
+  "recsysRecall": {
+    "title": "Exhaustividad@k",
+    "body": "De todo lo que un cliente compró en la parte oculta, la parte que apareció entre las k sugerencias. Más alto es mejor."
+  },
+  "recsysCoverage": {
+    "title": "Cobertura del catálogo",
+    "body": "La parte de tus productos que el recomendador llega a sugerir. Una cobertura baja significa que ofrece siempre los mismos pocos artículos."
+  },
+  "recsysColdStart": {
+    "title": "Clientes nuevos",
+    "body": "Un cliente que el recomendador no ha visto no tiene historial del que aprender, así que se le ofrecen los más vendidos hasta que compre algo y vuelvas a crearlo."
+  },
+  "recsysBestSellers": {
+    "title": "Referencia: los más vendidos",
+    "body": "La sugerencia más simple posible: ofrecer a todos los productos que compró el mayor número de clientes. Un recomendador solo vale la pena si la supera."
+  },
+  "recsysBuyAgain": {
+    "title": "Volver a comprar",
+    "body": "En lo que se gasta (comida, cosmética, mascotas) la mejor sugerencia suele ser lo que ya compraron. Automático lo activa cuando tu tabla muestra a los mismos clientes comprando el mismo producto más de una vez. Puedes forzarlo o apagarlo.",
+    "example": "A quien compra café cada mes se le vuelve a sugerir café."
+  },
+  "recsysCatalogue": {
+    "title": "Lista de productos",
+    "body": "Dile al recomendador qué vendes hoy: qué productos están agotados o descatalogados (nunca se sugieren) y cuáles son nuevos. Un producto nuevo aún no tiene compras, así que ocupa algunos huecos, ordenado por las categorías del cliente y luego por margen."
+  },
+  "recsysAutoRefresh": {
+    "title": "Actualización automática",
+    "body": "Cuando la fuente de datos de este recomendador se actualiza con datos nuevos, el recomendador vuelve a aprender solo, y así cuentan las compras y los productos nuevos. Si la actualización falla, sigue sirviendo la versión anterior."
+  },
+  "controlGroup": {
+    "title": "Grupo de control",
+    "body": "Una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con control = 1: no actúes sobre ellas. Comparar lo que les pasa con las que sí contactaste muestra si actuar funciona. El mismo cliente queda dentro o fuera del grupo en cada ejecución."
+  },
+  "realResults": {
+    "title": "Resultados reales",
+    "body": "Lo que de verdad pasó con cada id que puntuaste (volvió a comprar, se fue, pagó), enviado más tarde con el mismo id. Muestra cuántas veces acertó el modelo en tus propias listas, no en datos de prueba."
+  },
+  "excludeActed": {
+    "title": "Dejar fuera a los clientes sobre los que actuaste",
+    "body": "Si contactaste o retuviste a un cliente porque una lista lo indicaba, lo que pasó después es fruto de tu acción, no de cómo es. Entrenar con esas filas empeora el modelo en cada reentrenamiento, así que se dejan fuera. El grupo de control se mantiene."
+  },
+  "scaleBatch": {
+    "title": "Puntuación por particiones",
+    "body": "Para archivos demasiado grandes para una sola pasada. Los datos se dividen en particiones puntuadas en paralelo; si algunas fallan, Reanudar reintenta solo esas y conserva las terminadas."
+  },
+  "backtestVerdict": {
+    "title": "¿Sigue igual de bueno?",
+    "body": "Compara las cifras del modelo con datos nuevos con las que tenía al aprobarse. Solo se considera peor si la caída supera el 5% y el ruido del azar de un archivo de ese tamaño, así un archivo pequeño nunca da una falsa alarma."
+  },
+  "crmPush": {
+    "title": "Enviar al CRM",
+    "body": "Escribe la puntuación y la decisión sí/no de cada persona en tu CRM o tienda. Quien está en la lista de oposición nunca se escribe, y a quien se oponga después de haberse escrito se le vacían los campos. El grupo de control se escribe como control, sin puntuación."
+  },
+  "crmIdColumn": {
+    "title": "Columna de id",
+    "body": "La columna que dice quién es cada fila en el destino: el id o el email del contacto en HubSpot, el id o el email del perfil en Klaviyo, el número de cliente en Shopify o WooCommerce. Debe estar en la fuente de datos que puntúas."
+  },
+  "crmCleared": {
+    "title": "Vaciadas",
+    "body": "A quien se oponga después de haberlo escrito se le vacían la puntuación y la decisión en el destino en el siguiente envío, para que nadie siga trabajándolo. Se repite en cada envío, así que es seguro volver a ejecutarlo."
+  },
+  "reasonCode": {
+    "title": "Código de motivo",
+    "body": "Un código corto y una frase clara que dicen a una persona por qué una decisión fue en su contra, como R03 \"La deuda es alta en relación con los ingresos\". Asocias entradas del modelo a códigos una vez; cada decisión adversa recibe sus motivos principales."
+  },
+  "reasonAdverse": {
+    "title": "Respuesta adversa",
+    "body": "Qué respuesta de la regla sí/no perjudica a la persona: normalmente \"sí\" cuando el modelo predice algo malo (impago, fraude). Solo se dan motivos para esa respuesta."
+  },
+  "reasonMethod": {
+    "title": "Cómo se hallan los motivos",
+    "body": "Los valores de Shapley reparten el empujón del modelo entre las entradas, frente a los casos de referencia. Una entrada cada vez cambia una sola entrada. Puntos por debajo del mejor mide cuánto se aleja cada entrada de su mejor valor, como una tarjeta de puntuación."
+  },
+  "reasonBaseline": {
+    "title": "Casos de comparación",
+    "body": "Los motivos responden a \"¿por qué esta persona y no una típica?\". Los casos aprobados (de la validación del modelo) son la comparación habitual para rechazos; todos los casos es la alternativa. Nunca filas de entrenamiento."
+  },
+  "reasonNotAllowed": {
+    "title": "No permitido como motivo",
+    "body": "Desmárcalo en entradas que nunca deben citarse: edad, sexo, estado civil, código postal o lo que las sustituya. Se omiten, nunca se cambian por otro código, y se avisa si el modelo las usa."
+  },
+  "reasonTable": {
+    "title": "Tabla de códigos de motivo",
+    "body": "Una fila por motivo. Cada entrada del modelo pertenece como mucho a un código; varias pueden compartir uno (ingresos e ingresos mensuales). Guardar un cambio sube la versión de la tabla, así cada resultado se puede ligar a ella."
+  },
+  "reasonStability": {
+    "title": "Comprobación de estabilidad",
+    "body": "Ejecuta la tabla sobre la validación: cuántas veces aparece cada motivo, si uno cubre casi todos los rechazos (no dice nada) y si personas casi idénticas reciben los mismos motivos."
+  },
+  "evidenceManifest": {
+    "title": "Manifiesto",
+    "body": "Una lista de cada archivo del paquete con su huella SHA-256. Si un archivo cambia aunque sea un carácter, su huella ya no coincide con la lista."
+  },
+  "evidenceSignature": {
+    "title": "Firma",
+    "body": "El servidor firma el manifiesto con una clave privada. Cualquiera puede comprobar la firma con la clave pública, pero solo el servidor puede hacer una válida. Prueba que el paquete no cambió desde que se generó."
+  },
+  "auditChain": {
+    "title": "Cadena de auditoría",
+    "body": "Cada entrada de auditoría guarda la huella de la anterior. Editar o quitar una entrada rompe los enlaces posteriores, así que la manipulación se vuelve visible. Las entradas anteriores a esta función no están enlazadas."
+  },
+  "servingRuntime": {
+    "title": "Runtime de servicio",
+    "body": "Un proceso aparte que responde las predicciones de uno o más despliegues, con sus propias réplicas, recursos y escalado. Sin él, la app responde las predicciones."
+  },
+  "servingMode": {
+    "title": "Modo de servicio",
+    "body": "Dentro de la app: la propia app responde las predicciones. Runtime dedicado: las predicciones van a un proceso de servicio aparte que escala por su cuenta."
+  },
+  "servingFallback": {
+    "title": "Respaldo dentro de la app",
+    "body": "Si no se puede llegar al runtime dedicado, la app responde la solicitud para que quien llama siga recibiendo una predicción, aunque más lenta."
+  },
+  "replica": {
+    "title": "Réplica",
+    "body": "Una copia en ejecución del runtime de servicio. Más réplicas responden más solicitudes a la vez; el runtime reparte el tráfico entre ellas."
+  },
+  "autoscaling": {
+    "title": "Autoescalado",
+    "body": "Añadir o quitar réplicas solo según cambia la carga, a partir del uso de CPU, las solicitudes por segundo o la latencia frente al objetivo que fijes."
+  },
+  "scaleToZero": {
+    "title": "Escalar a cero",
+    "body": "Cuando no llegan solicitudes durante un rato, se detienen todas las réplicas y no usan recursos. La siguiente solicitud vuelve a arrancar una."
+  },
+  "coldStart": {
+    "title": "Arranque en frío",
+    "body": "La espera de la primera solicitud después de escalar a cero: una réplica tiene que arrancar y cargar el modelo antes de responder."
+  },
+  "dynamicBatching": {
+    "title": "Agrupación dinámica",
+    "body": "Las solicitudes que llegan con pocos milisegundos de diferencia se puntúan juntas en una llamada al modelo. Más rápido con mucho tráfico; cada una puede esperar hasta la ventana."
+  },
+  "slo": {
+    "title": "SLO",
+    "body": "Objetivo de nivel de servicio: la latencia y la tasa de errores que este endpoint debe respetar, medidas en una ventana reciente. Salir del objetivo queda registrado como evento."
+  },
+  "latencyP99": {
+    "title": "Latencia p99",
+    "body": "El tiempo en que se respondió el 99% de las solicitudes. Solo 1 de cada 100 tardó más. Muestra los casos más lentos que nota quien llama."
+  },
+  "canary": {
+    "title": "Canary",
+    "body": "El retador recibe primero una parte pequeña del tráfico y luego partes mayores paso a paso. Si falla, el despliegue se revierte antes de que lo note la mayoría."
+  },
+  "blueGreen": {
+    "title": "Azul/verde",
+    "body": "El retador recibe todo el tráfico de una vez mientras el modelo actual sigue listo. Si salta la protección durante la comprobación, el tráfico vuelve de inmediato."
+  },
+  "rollout": {
+    "title": "Despliegue gradual",
+    "body": "Sustituir el modelo actual por un retador por pasos, vigilando errores y latencia en cada uno, en lugar de cambiar a todos de golpe."
+  },
+  "rolloutGuard": {
+    "title": "Protección de reversión",
+    "body": "Límites que se comprueban en cada paso. Si la tasa de errores o la latencia p95 del retador los supera, el tráfico vuelve solo al modelo actual."
+  },
+  "asyncInference": {
+    "title": "Inferencia asíncrona",
+    "body": "Envía filas y recibe un id al momento. La predicción se calcula en segundo plano; pide el resultado después o recíbelo en una dirección de callback."
+  },
+  "asyncCallback": {
+    "title": "Callback",
+    "body": "Una dirección tuya que recibe el resultado cuando termina una predicción asíncrona. La solicitud va firmada para que compruebes que viene de aquí."
+  },
+  "streamConsumer": {
+    "title": "Consumidor de stream",
+    "body": "Un proceso que lee mensajes de una cola de forma continua, puntúa las filas con este endpoint y escribe las predicciones en otra cola."
+  },
+  "consumerGroup": {
+    "title": "Grupo de consumidores",
+    "body": "Un nombre compartido por quienes leen la misma cola para que cada mensaje se procese una sola vez. Déjalo vacío para usar uno propio de este consumidor."
+  },
+  "loadTest": {
+    "title": "Prueba de carga",
+    "body": "Envía una ráfaga de solicitudes de ejemplo, varias a la vez, por la ruta de servicio real e informa de lo rápido que se respondieron y cuántas fallaron."
+  },
+  "explainPredictions": {
+    "title": "Explicar predicciones",
+    "body": "Añade, para las primeras filas de la llamada, cuánto empujó cada entrada la respuesta hacia arriba o hacia abajo respecto a la media. Cuesta tiempo extra y cuenta para un límite diario de filas explicadas."
+  },
+  "modelMonitor": {
+    "title": "Monitorización del modelo",
+    "body": "Revisa ventana a ventana las respuestas y entradas de este despliegue frente a una referencia, y los resultados cuando envías las respuestas reales. Las reglas convierten un cambio demasiado grande en una alerta."
+  },
+  "monitorWindow": {
+    "title": "Ventana",
+    "body": "El tramo de tiempo que cubre cada conjunto de cifras: una hora, un día o una semana. Las ventanas pequeñas reaccionan antes pero tienen menos filas, así que son más ruidosas."
+  },
+  "monitorBaseline": {
+    "title": "Referencia",
+    "body": "Con qué se compara el tráfico de hoy: los datos con los que se entrenó el modelo, o un periodo de tráfico real que elijas en el que el modelo iba bien."
+  },
+  "labelDelay": {
+    "title": "Retraso de respuestas",
+    "body": "Cuánto tiempo después de que termine una ventana suelen llegar las respuestas reales. Hasta entonces sus resultados son provisionales, para que una respuesta tardía no parezca una caída de calidad."
+  },
+  "monitorSegments": {
+    "title": "Grupos",
+    "body": "Los resultados y las proporciones se muestran también por cada valor de hasta tres entradas, para que un problema que solo afecta a un grupo (una región, un plan) no quede oculto por la media."
+  },
+  "explainSampling": {
+    "title": "Muestra explicada",
+    "body": "Una pequeña parte de las predicciones reales se explica y se guarda. Así la monitorización nota cuándo cambian las entradas en las que se apoya el modelo, aunque los datos parezcan iguales."
+  },
+  "monitorRule": {
+    "title": "Regla de alerta",
+    "body": "Vigila una métrica. Abre una alerta cuando la métrica se queda pasada del umbral durante el número de ventanas elegido, y la cierra cuando vuelve atrás durante el número elegido."
+  },
+  "monitorRecovery": {
+    "title": "Valor de recuperación",
+    "body": "La alerta solo se cierra cuando la métrica vuelve más allá de este valor, que debe estar del lado seguro del umbral. Evita que una alerta se abra y se cierre una y otra vez."
+  },
+  "customMetric": {
+    "title": "Métrica propia",
+    "body": "Un número que defines con una fórmula corta sobre las filas de una ventana, por ejemplo la proporción de una respuesta o la media de una entrada. Puedes graficarlo y alertar sobre él."
+  },
+  "groundTruth": {
+    "title": "Respuestas reales",
+    "body": "Lo que ocurrió de verdad con una predicción pasada, enviado con su id de predicción. Permiten medir el acierto y el error en lugar de solo vigilar los cambios."
+  },
+  "crmReasons": {
+    "title": "Motivos en el CRM",
+    "body": "Cuando el despliegue tiene los códigos de motivo activados, cada 'no' recibe también sus motivos principales (código: texto) en este campo. Al resto se le vacía, así ningún motivo antiguo se queda en una persona."
+  },
+  "monitorEmbed": {
+    "title": "Deriva de texto y embeddings",
+    "body": "Marca una entrada como texto para seguir su longitud, vocabulario y proporción de palabras nuevas, o como embedding (lista de números) para ver cuánto se mueven el centroide y la distribución. La base es el periodo de referencia o el primer tráfico."
+  },
+  "pubFormTitle": {
+    "title": "Título del formulario",
+    "body": "El encabezado que ve la gente arriba del formulario público. Di para qué sirve, por ejemplo \"Consulta tu oferta\", así los visitantes saben que es la página correcta."
+  },
+  "pubFormDescription": {
+    "title": "Descripción del formulario",
+    "body": "Un texto corto bajo el título con qué completar y qué significa la respuesta. Que sea claro y sin prometer más de lo que el modelo puede dar."
+  },
+  "pubDecisionLimit": {
+    "title": "Umbral de decisión",
+    "body": "La puntuación a la que la respuesta cambia de un resultado al otro. Súbelo para decir sí menos veces y con más seguridad; bájalo para decir sí más veces."
+  },
+  "pubDecisionText": {
+    "title": "Texto de la respuesta",
+    "body": "La frase que ve el visitante para este resultado. Escribe qué pasa después, con palabras que entienda un cliente, no la puntuación del modelo."
+  },
+  "rcInputs": {
+    "title": "Columnas de entrada",
+    "body": "Las columnas de datos a las que apunta esta razón. Cuando una de ellas impulsa una decisión, se muestra el texto de esa razón."
+  },
+  "rcText": {
+    "title": "Texto de la razón",
+    "body": "La frase que ve la persona en este idioma cuando aplica la razón. Escríbela en palabras simples y sin nombres internos de columnas."
+  },
+  "valSeverity": {
+    "title": "Gravedad",
+    "body": "Qué tan serio es el hallazgo. Alta significa corregir antes de confiar en el modelo; baja es una nota. Define con qué urgencia hay que actuar."
+  },
+  "valDue": {
+    "title": "Fecha límite",
+    "body": "El día en que debe atenderse el hallazgo. Los hallazgos abiertos que la pasan destacan para que no se olviden."
+  },
+  "valDecision": {
+    "title": "Decisión de validación",
+    "body": "El veredicto del validador sobre el modelo: aprobar, aprobar con condiciones o rechazar. Se registra con tu nombre y no se edita después."
+  },
+  "valRationale": {
+    "title": "Justificación",
+    "body": "Por qué decidiste así, con tus palabras. Los revisores y auditores futuros la leen para entender la decisión."
+  },
+  "monRuleName": {
+    "title": "Nombre de la regla",
+    "body": "Una etiqueta que reconozcas en la lista de alertas, como \"Deriva del modelo de bajas\". También aparece en el mensaje que se envía."
+  },
+  "monDeployment": {
+    "title": "Despliegue",
+    "body": "El despliegue que vigila esta regla. Déjalo vacío para aplicar la regla a todos los despliegues del espacio."
+  },
+  "monMetric": {
+    "title": "Métrica",
+    "body": "El número que vigila la regla, como tasa de error, latencia o deriva. Elige el que te avise de que el modelo empieza a fallar."
+  },
+  "monComparator": {
+    "title": "Comparación",
+    "body": "Si la alerta salta cuando la métrica sube o baja del umbral. Usa \"mayor\" para errores y \"menor\" para puntuaciones de calidad."
+  },
+  "monThreshold": {
+    "title": "Umbral",
+    "body": "El valor que dispara la alerta. Empieza cerca de lo que consideras un problema: muy ajustado avisa por ruido, muy holgado avisa tarde."
+  },
+  "monOpenAfter": {
+    "title": "Abrir tras",
+    "body": "Cuántas comprobaciones seguidas deben pasar el umbral antes de abrir la alerta. Un número mayor evita falsas alarmas por una lectura rara."
+  },
+  "monCloseAfter": {
+    "title": "Cerrar tras",
+    "body": "Cuántas comprobaciones seguidas deben volver a lo normal antes de cerrar la alerta. Evita que la alerta se abra y cierre sin parar."
+  },
+  "monRetrain": {
+    "title": "Reentrenar con la alerta",
+    "body": "Si está activo, una alerta abierta también inicia una propuesta de reentrenamiento. El modelo nuevo se compara antes de reemplazar nada."
+  },
+  "monEnabled": {
+    "title": "Regla activa",
+    "body": "Desactívala para pausar la regla sin borrarla. No se generan alertas mientras esté apagada."
+  },
+  "srvStartFrom": {
+    "title": "Empezar desde",
+    "body": "Dónde empieza a leer un consumidor nuevo: desde el mensaje más antiguo o solo los nuevos. Elige el más antiguo para procesar el historial, el nuevo para ignorarlo."
+  },
+  "srvMaxBatch": {
+    "title": "Tamaño máximo de lote",
+    "body": "Cuántos mensajes se puntúan juntos en una llamada. Lotes mayores son más rápidos por mensaje pero usan más memoria y retrasan el primer resultado."
+  },
+  "srvMaxRate": {
+    "title": "Máximo de mensajes por segundo",
+    "body": "Un tope a la velocidad de lectura de mensajes. Protege al modelo y a los sistemas siguientes de una avalancha repentina. Vacío es sin tope."
+  },
+  "actDestKind": {
+    "title": "Tipo de destino",
+    "body": "A dónde van los mensajes: una dirección web (webhook), Slack, correo o Telegram. El tipo define qué datos debes completar abajo."
+  },
+  "actDestName": {
+    "title": "Nombre del destino",
+    "body": "Un nombre para reconocer este destino cuando lo elijas en una regla de acción, como \"Slack de ventas\"."
+  },
+  "actDestUrl": {
+    "title": "Dirección",
+    "body": "La dirección web que recibe el mensaje. Debe ser accesible desde este servidor y conviene que use https."
+  },
+  "actBotToken": {
+    "title": "Token del bot",
+    "body": "La clave que permite a mymlflow enviar como tu bot de Telegram. Crea el bot con BotFather y pega su token; se guarda cifrado."
+  },
+  "actChatId": {
+    "title": "ID del chat",
+    "body": "El número que identifica el chat o grupo de Telegram al que escribir. El bot ya debe ser miembro."
+  },
+  "recName": {
+    "title": "Nombre del recomendador",
+    "body": "Un nombre para reconocer este recomendador, por ejemplo \"Venta cruzada 2026\". Es solo una etiqueta."
+  },
+  "recSource": {
+    "title": "Datos de compras",
+    "body": "La tabla con una fila por compra o interacción. El recomendador aprende de ella qué clientes compran qué productos."
+  },
+  "recUserCol": {
+    "title": "Columna de cliente",
+    "body": "La columna que identifica quién compró. Las recomendaciones se generan por cada valor de esta columna."
+  },
+  "recItemCol": {
+    "title": "Columna de producto",
+    "body": "La columna que identifica qué se compró. Son los artículos que se pueden recomendar."
+  },
+  "recValueCol": {
+    "title": "Columna de cantidad",
+    "body": "Opcional. Cuánto se compró o qué tan fuerte fue la interacción. Déjala vacía para contar cada fila una vez."
+  },
+  "recTimeCol": {
+    "title": "Columna de fecha",
+    "body": "Opcional. Cuándo ocurrió. Con ella pesan más las compras recientes y se pueden reservar los últimos días para medir la calidad."
+  },
+  "recMethod": {
+    "title": "Método",
+    "body": "Cómo se calculan las recomendaciones: según lo que compraron clientes parecidos, artículos comprados juntos o solo los más vendidos. Empieza con el predeterminado."
+  },
+  "schName": {
+    "title": "Nombre de la programación",
+    "body": "Un nombre para reconocer esta predicción programada en la lista, como \"Puntuación semanal de bajas\"."
+  },
+  "schSource": {
+    "title": "Datos a puntuar",
+    "body": "La fuente de datos cuyas filas se puntúan cada vez. Se vuelve a leer en cada ejecución, así que las filas nuevas se incluyen solas."
+  },
+  "schFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se ejecuta: cada hora, a diario, semanal o mensual. Elige el ritmo con el que la respuesta es útil, no el más rápido."
+  },
+  "schWeekday": {
+    "title": "Día de la semana",
+    "body": "En qué día de la semana ocurre la ejecución semanal."
+  },
+  "schDayOfMonth": {
+    "title": "Día del mes",
+    "body": "En qué día del mes ocurre la ejecución. Los días 29 a 31 se omiten en meses más cortos, así que conviene usar del 1 al 28."
+  },
+  "schHour": {
+    "title": "Hora",
+    "body": "La hora del día en que empieza la ejecución, en la zona horaria elegida para la programación."
+  },
+  "vrNotify": {
+    "title": "Avisar si cambia",
+    "body": "Envía un aviso cuando un semáforo empeora, por ejemplo de verde a amarillo, para no tener que abrir el informe."
+  },
+  "vrSource": {
+    "title": "Origen de datos de monitoreo",
+    "body": "De dónde salen los datos nuevos en cada revisión: las predicciones registradas por un despliegue o una fuente de datos que elijas."
+  },
+  "vrLookback": {
+    "title": "Ventana de revisión",
+    "body": "Cuántos días recientes de datos usa cada revisión. Más corta reacciona antes pero es más ruidosa; más larga es más estable pero tarda en notar cambios."
+  },
+  "vrDataSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla con las filas nuevas que se comparan con los datos con que se entrenó el modelo."
+  },
+  "vrTarget": {
+    "title": "Columna del resultado real",
+    "body": "La columna con lo que realmente ocurrió. Con ella se puede revisar la calidad a lo largo del tiempo, no solo la deriva de las entradas."
+  },
+  "llmMaxTokens": {
+    "title": "Máximo de tokens de salida",
+    "body": "La respuesta más larga que el modelo puede escribir. Un tope hace predecibles el costo y la latencia; muy bajo corta las respuestas a medias."
+  },
+  "llmRate": {
+    "title": "Solicitudes por minuto",
+    "body": "Un límite de llamadas por minuto a este endpoint. Protege tu cuota y tu factura con el proveedor de un trabajo descontrolado."
+  },
+  "llmEnabled": {
+    "title": "Endpoint activo",
+    "body": "Desactívalo para dejar de usar este endpoint sin borrarlo. Lo que dependa de él fallará o usará su alternativa."
+  },
+  "llmProviderName": {
+    "title": "Nombre del proveedor",
+    "body": "Una etiqueta para este proveedor en las listas, por ejemplo \"Gateway de la empresa\". No se envía al proveedor."
+  },
+  "genaiPromptName": {
+    "title": "Nombre del prompt",
+    "body": "El nombre con el que otras personas y el código encuentran este prompt. Que sea corto y estable; cambiarlo después rompe referencias."
+  },
+  "genaiPromptDescription": {
+    "title": "Descripción del prompt",
+    "body": "Para qué sirve el prompt y cuándo usarlo. Ayuda a tus compañeros a elegir el correcto."
+  },
+  "genaiTemplate": {
+    "title": "Plantilla",
+    "body": "El texto que se envía al modelo. Pon las variables entre dobles llaves, como {cliente}, y se rellenan al llamar."
+  },
+  "genaiRole": {
+    "title": "Rol del mensaje",
+    "body": "Quién habla: system fija reglas y tono, user es la pregunta y assistant es un ejemplo de respuesta."
+  },
+  "genaiCommit": {
+    "title": "Mensaje de la versión",
+    "body": "Una nota corta sobre qué cambió en esta versión. Aparece en el historial para distinguir versiones."
+  },
+  "genaiJudgeName": {
+    "title": "Nombre del juez",
+    "body": "Un nombre para esta evaluación, mostrado junto a sus puntuaciones para poder comparar varios jueces."
+  },
+  "trcSearch": {
+    "title": "Buscar",
+    "body": "Busca el texto en las entradas y salidas de las trazas. Úsalo para encontrar una conversación o un mensaje de error concreto."
+  },
+  "trcStatus": {
+    "title": "Filtro de estado",
+    "body": "Muestra solo las trazas que terminaron bien o con error."
+  },
+  "trcSource": {
+    "title": "Filtro de origen",
+    "body": "Muestra solo las trazas de un lugar, como tu código, un gateway o una importación."
+  },
+  "trcKind": {
+    "title": "Filtro de tipo",
+    "body": "Muestra solo un tipo de paso, como llamadas al modelo o a herramientas."
+  },
+  "trcFeedback": {
+    "title": "Filtro de valoración",
+    "body": "Muestra trazas con pulgar arriba, pulgar abajo o sin valorar, para revisar las que no gustaron."
+  },
+  "trcRange": {
+    "title": "Rango de fechas",
+    "body": "Limita la lista a las trazas iniciadas dentro de estas fechas."
+  },
+  "trcMinMs": {
+    "title": "Duración mínima",
+    "body": "Muestra solo las trazas que tardaron al menos estos milisegundos. Sirve para encontrar las lentas."
+  },
+  "genaiOnlineName": {
+    "title": "Nombre de la evaluación",
+    "body": "Un nombre para esta evaluación en línea, mostrado en su gráfica de puntuación y en las alertas."
+  },
+  "genaiHeuristicParam": {
+    "title": "Valor de la comprobación",
+    "body": "El valor que usa la comprobación por reglas, como el texto a buscar o la longitud máxima."
+  },
+  "genaiService": {
+    "title": "Nombre del servicio",
+    "body": "El nombre con que tu app se identifica al enviar trazas. Solo se incluyen las trazas con este nombre."
+  },
+  "genaiSource": {
+    "title": "Origen de trazas",
+    "body": "Limita a las trazas que llegan de un origen, como tu código o una importación. Déjalo vacío para incluir todas."
+  },
+  "genaiMinSamples": {
+    "title": "Mínimo de muestras",
+    "body": "Cuántas trazas puntuadas hacen falta antes de que la alerta pueda saltar. Evita alarmas por los primeros resultados."
+  },
+  "genaiOnlineEnabled": {
+    "title": "Evaluación activa",
+    "body": "Desactívala para dejar de puntuar trazas nuevas. Las puntuaciones existentes se conservan."
+  },
+  "genaiAllApps": {
+    "title": "Aplicar a todas las apps",
+    "body": "Si está activo, el ajuste cubre todas las apps que envían trazas. Desactívalo para definirlo por servicio."
+  },
+  "genaiMaskName": {
+    "title": "Nombre de la regla",
+    "body": "Una etiqueta para esta regla de enmascarado, para reconocerla en la lista."
+  },
+  "genaiMaskPattern": {
+    "title": "Patrón",
+    "body": "Una expresión regular que coincide con el texto a ocultar, como un correo o un número de tarjeta. Pruébala con una muestra antes de confiar en ella."
+  },
+  "genaiMaskReplacement": {
+    "title": "Reemplazo",
+    "body": "Lo que se guarda en lugar del texto encontrado, como [EMAIL]. El original nunca se conserva."
+  },
+  "genaiMaskEnabled": {
+    "title": "Regla activa",
+    "body": "Desactívala para dejar de aplicar esta regla a trazas nuevas. Las ya guardadas no cambian."
+  },
+  "llmRunLabel": {
+    "title": "Etiqueta de la ejecución",
+    "body": "Un nombre para esta ejecución para encontrarla luego y compararla con otras."
+  },
+  "llmSystemPrompt": {
+    "title": "Prompt de sistema",
+    "body": "Instrucciones fijas que recibe el modelo antes de cada caso, como su rol y tono. Usa el mismo para comparar modelos con justicia."
+  },
+  "llmCheckContains": {
+    "title": "Texto que debe incluir",
+    "body": "La respuesta pasa solo si incluye este texto. Útil para datos que deben aparecer."
+  },
+  "llmCheckPattern": {
+    "title": "Patrón a cumplir",
+    "body": "Una expresión regular que la respuesta debe cumplir, como el formato de una fecha o un id."
+  },
+  "llmCheckSchema": {
+    "title": "Esquema JSON",
+    "body": "Una descripción del JSON que debe tener la respuesta. Falla si no es JSON válido o no encaja."
+  },
+  "llmCheckTol": {
+    "title": "Tolerancia",
+    "body": "Cuánto puede alejarse una respuesta numérica del valor esperado y aun así pasar: la absoluta es una cantidad fija y la relativa un porcentaje."
+  },
+  "llmTextCol": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto que se envía al modelo, una fila por elemento a clasificar o resumir."
+  },
+  "llmRows": {
+    "title": "Filas a probar",
+    "body": "Cuántas filas se envían a cada modelo. Una muestra pequeña es barata y rápida; más filas dan una comparación más estable."
+  },
+  "chPercent": {
+    "title": "Porcentaje de tráfico",
+    "body": "El porcentaje de solicitudes que recibe el challenger. Un porcentaje pequeño limita el riesgo mientras reúnes evidencia."
+  },
+  "chLabel": {
+    "title": "Etiqueta del challenger",
+    "body": "Un nombre corto para este challenger, mostrado en la comparación para distinguir candidatos."
+  },
+  "bpFormats": {
+    "title": "Formatos de salida",
+    "body": "Los tipos de archivo a generar con las filas puntuadas. Elige los que puedan abrir quienes o lo que los reciba."
+  },
+  "exportModel": {
+    "title": "Modelo a exportar",
+    "body": "El modelo cuyos archivos se empaquetan. Exporta el que pienses desplegar."
+  },
+  "schEmail": {
+    "title": "Enviar por correo",
+    "body": "Envía los resultados por correo a las personas que elijas cada vez que corre la programación. Solo aparecen quienes aceptaron recibirlos."
+  },
+  "monAutoRetrain": {
+    "title": "Reentrenamiento automático",
+    "body": "Permite reentrenar el modelo según una programación. Un modelo nuevo solo reemplaza al actual si lo supera por el margen que definas."
+  },
+  "rmDeploySlug": {
+    "title": "Nombre del endpoint",
+    "body": "El nombre corto que forma la dirección de predicción, con minúsculas, números y guiones. Otro despliegue de este espacio no puede reusarlo."
+  },
+  "apprComment": {
+    "title": "Comentario de la decisión",
+    "body": "Una nota que explica tu aprobación o rechazo. Se guarda con la decisión para encontrar el motivo después."
+  },
+  "dryRun": {
+    "title": "Prueba en seco",
+    "body": "Envía un contenido por la ruta real de predicción sin registrar nada: ni fila de registro, ni conteo, ni métrica, ni copia a challenger. Úsala para revisar una entrada nueva antes del tráfico real."
+  },
+  "payloadContract": {
+    "title": "Contrato del envío",
+    "body": "Las columnas que lee este modelo y sus tipos. Las columnas de más se descartan, las que faltan son un error y la columna objetivo nunca se envía."
+  },
+  "dryRunBody": {
+    "title": "Contenido",
+    "body": "Filas como lista de objetos, o columns más values al estilo de una hoja de cálculo. También se acepta un solo objeto de fila."
+  },
+  "artifactIntegrity": {
+    "title": "Integridad de artefactos",
+    "body": "Los archivos de modelo guardados llevan una firma que se comprueba antes de cargarlos. Si falla, el archivo cambió después de guardarse y no se carga."
+  },
+  "ignoredColumns": {
+    "title": "Columnas ignoradas",
+    "body": "Columnas de entrada con las que el modelo no se entrenó. Se descartan en vez de rechazarse y se listan para detectar fácil un error de nombre."
+  },
+  "traceAudit": {
+    "title": "Traza y auditoría",
+    "body": "El ID de traza une la llamada con tu propia trazabilidad (W3C traceparent, o si no el ID de solicitud). La versión del modelo y una huella de la entrada permiten demostrar qué modelo respondió a qué entrada."
+  },
+  "byoFile": {
+    "title": "Archivo del modelo",
+    "body": "El archivo en el que guardaste el modelo fuera de esta app: .onnx, un .pkl / .joblib de scikit-learn, un .json / .ubj de XGBoost, un .txt de LightGBM o un .cbm de CatBoost. Se revisa antes de hacer nada más."
+  },
+  "byoFormat": {
+    "title": "Formato",
+    "body": "Cómo guarda el archivo el modelo. ONNX y los archivos de boosters solo contienen números y árboles. Pickle y joblib contienen objetos de Python y pueden ejecutar código al abrirse, por eso se tratan con más cuidado."
+  },
+  "byoFramework": {
+    "title": "Biblioteca",
+    "body": "La biblioteca que creó el modelo (por ejemplo scikit-learn o XGBoost), leída del archivo. Debe estar instalada en este servidor para servirlo, salvo que se haya convertido a ONNX."
+  },
+  "byoTask": {
+    "title": "Tarea",
+    "body": "Clasificación predice una categoría (sí / no, un tipo de producto); regresión predice un número. Se lee del modelo; cámbiala solo si la revisión se equivocó."
+  },
+  "byoSchema": {
+    "title": "Columnas de entrada",
+    "body": "Los nombres de columna que espera el modelo, en orden. Muchos archivos los guardan. Si el tuyo no, escríbelos separados por comas o añade datos de ejemplo con encabezado."
+  },
+  "byoClasses": {
+    "title": "Clases",
+    "body": "Las etiquetas que el modelo puede predecir, en el orden de sus probabilidades. Los boosters suelen guardar solo posiciones (0, 1, 2); escribe las etiquetas reales para que las predicciones se lean bien."
+  },
+  "byoSample": {
+    "title": "Datos de ejemplo",
+    "body": "Unas filas de ejemplo (CSV con encabezado, o JSON) que la revisión pasa por el modelo para comprobar que funciona. También son el ejemplo del panel de prueba y la primera referencia de deriva.",
+    "example": "Opcional. Sin ellos se usan filas de ceros."
+  },
+  "byoSandbox": {
+    "title": "Entorno aislado",
+    "body": "Tu archivo se abre en un proceso aparte y cerrado: sin contraseñas, sin red, con poca memoria y un límite de tiempo. Si intenta algo que un modelo nunca necesita, se detiene y se rechaza."
+  },
+  "byoVersionMismatch": {
+    "title": "Versión distinta",
+    "body": "El archivo se guardó con otra versión de la biblioteca que la instalada aquí. Las predicciones pueden variar un poco o fallar. Revisa las predicciones de ejemplo o vuelve a guardar el modelo con la versión instalada."
+  },
+  "byoOnnx": {
+    "title": "Conversión a ONNX",
+    "body": "Cuando se puede, el modelo también se convierte a ONNX, un formato portable más rápido y seguro. Si el convertido da las mismas respuestas con el ejemplo, es el que sirve; tu archivo original se guarda."
+  },
+  "byoPermission": {
+    "title": "Quién puede importar pickles",
+    "body": "Los archivos pickle y joblib pueden ejecutar cualquier código al abrirse, así que solo los administradores del espacio (y los roles que permita tu operador) pueden importarlos. ONNX y boosters los puede importar cualquier miembro con permiso de escritura."
+  },
+  "byoWarnings": {
+    "title": "Avisos",
+    "body": "Cosas que conviene saber antes de desplegar, por ejemplo una versión distinta o que no diste datos de ejemplo. No detienen la importación."
+  },
+  "byoServedAs": {
+    "title": "Se sirve como",
+    "body": "Qué archivo responde las predicciones una vez desplegado: el modelo ONNX convertido o tu archivo original en su entorno aislado."
+  },
+  "predSink": {
+    "title": "Publicar predicciones como tabla",
+    "body": "Guarda en una tabla cada predicción por lotes, programada y online muestreada de este despliegue, para consultarla en el editor SQL, los paneles, los informes y Pregunta a tus datos. Solo se añaden filas; las viejas salen al acabar la retención."
+  },
+  "predSinkSources": {
+    "title": "Qué predicciones",
+    "body": "Los archivos por lotes y las ejecuciones programadas guardan todas las filas que puntúan. Online guarda las filas muestreadas del registro de predicciones en vivo, incorporadas cada pocos minutos. Elige solo lo que se va a analizar."
+  },
+  "predSinkIdColumn": {
+    "title": "Columna de id",
+    "body": "La columna de entrada que dice a quién o qué se puntuó (id de cliente, de pedido). Rellena business_id para cruzar los resultados con tus tablas y con resultados posteriores."
+  },
+  "predSinkExtra": {
+    "title": "Columnas extra",
+    "body": "Columnas de entrada copiadas junto a cada predicción con el prefijo attr_ (hasta 10), por ejemplo región o segmento. La seguridad por filas y los filtros de los paneles pueden usarlas."
+  },
+  "predSinkRetention": {
+    "title": "Retención (días)",
+    "body": "Cuánto tiempo se conservan las filas. Las más antiguas se eliminan. Déjalo vacío para usar el valor del espacio; el límite de evaluación puede acotarlo."
+  },
+  "predSinkTable": {
+    "title": "Tabla publicada",
+    "body": "El nombre de la fuente de datos gestionada (predictions_<endpoint>). Se reescribe en cada sincronización, así que no subas archivos encima. Una segunda fuente, model_health_<endpoint>, guarda los números diarios de salud."
+  },
+  "predSinkRows": {
+    "title": "Filas guardadas",
+    "body": "Cuántas predicciones hay guardadas y cuántas se guardaron hoy frente al límite diario. Las filas que superan el límite diario no se guardan."
+  },
+  "predDestinations": {
+    "title": "Escribir en una base de datos",
+    "body": "Escribe también cada lote nuevo de filas en una tabla de tu propia base de datos. Nunca se borra ni se altera nada: si falta la tabla se crea; si a una tabla le falta una columna, se rechaza."
+  },
+  "predWriteAllowed": {
+    "title": "Escritura permitida",
+    "body": "Un administrador del espacio debe permitir una vez la escritura por cada conexión. Puede limitarse a un esquema. Sin ello no se acepta ningún destino de esa conexión."
+  },
+  "predAllowedSchema": {
+    "title": "Esquema permitido",
+    "body": "Si se indica, los destinos de esta conexión deben estar dentro de ese esquema, para que las predicciones no acaben en otro lugar de la base de datos."
+  },
+  "predDestMode": {
+    "title": "Insertar o fusionar",
+    "body": "Añadir solo agrega filas. Fusionar actualiza las filas cuyas columnas clave ya existen y agrega el resto, así que repetir no duplica."
+  },
+  "predDestKeys": {
+    "title": "Columnas clave",
+    "body": "Las columnas que identifican una fila al fusionar. prediction_id (por defecto) es único por fila puntuada. Usa business_id para conservar solo la última predicción por cliente."
+  },
+  "predDestCreate": {
+    "title": "Crear la tabla si falta",
+    "body": "Si está activo, una tabla inexistente se crea con las columnas correctas. Las tablas existentes nunca se modifican; si falta una columna, la escritura se rechaza."
+  },
+  "predHealth": {
+    "title": "Salud del modelo",
+    "body": "Una fila por día: peticiones, filas puntuadas, errores, latencia, deriva, coste de servicio y resultados que llegaron después. Los mismos números se publican como la fuente de datos model_health."
+  },
+  "predKpiMeasure": {
+    "title": "Número de un despliegue",
+    "body": "Un número en vivo de un despliegue: volumen, peticiones, errores, latencia, deriva, coste o resultados, en los últimos días que elijas. El estado de deriva es texto, así que no puede lanzar una alerta."
+  },
+  "predKpiDays": {
+    "title": "Días",
+    "body": "Cuántos días hacia atrás se calcula el número, de 1 a 365."
+  },
+  "predKpiDeployment": {
+    "title": "Despliegue",
+    "body": "El despliegue al que pertenece el número. Necesitas acceso a su espacio para verlo."
+  },
+  "deployTargets": {
+    "title": "Destino de despliegue",
+    "body": "Un clúster de Kubernetes o una cuenta cloud (SageMaker, Azure ML, Vertex AI, Cloud Run) donde ejecutas tus modelos. Lo conectas una vez, lo pruebas y despliegas modelos allí; las credenciales se guardan cifradas y no se vuelven a mostrar."
+  },
+  "targetTraffic": {
+    "title": "Reparto de tráfico",
+    "body": "Cómo se reparten las peticiones entre las revisiones activas de un modelo. Envía primero una parte pequeña a la nueva revisión (canary), obsérvala y luego súbela o revierte. Algunos destinos solo pueden cambiar todo el tráfico de golpe."
+  },
+  "gpuPool": {
+    "title": "Pool de GPU",
+    "body": "Una cantidad con nombre de GPU de tu clúster. Los runtimes de modelos de lenguaje y los despliegues reservan GPU de un pool, así ves cuántas están usadas y libres y nada se sobrecontrata."
+  },
+  "targetName": {
+    "title": "Nombre de la conexión",
+    "body": "Una etiqueta para esta conexión, como prod-eks o sagemaker-eu. Solo sirve para que tú y tu equipo distingáis los destinos; nunca se envía a la nube."
+  },
+  "targetKind": {
+    "title": "Tipo de destino",
+    "body": "Dónde se ejecutarán tus modelos: un clúster Kubernetes (simple o KServe), AWS SageMaker, Azure ML, Google Vertex AI o Google Cloud Run. Cada tipo pide datos de conexión distintos y admite opciones de escalado distintas."
+  },
+  "targetMode": {
+    "title": "Modo de Kubernetes",
+    "body": "Deployment simple ejecuta el modelo en pods normales y cambia todo el tráfico de golpe (blue/green). KServe usa un InferenceService, que además permite canary, escalar a cero y escalado por peticiones. KServe debe estar instalado en el clúster."
+  },
+  "targetField": {
+    "title": "Dato de conexión",
+    "body": "Un ajuste no secreto de tu cuenta, como una región, un proyecto o un namespace. La plataforma lo usa para llegar al destino. Puedes cambiarlo más tarde."
+  },
+  "targetCredential": {
+    "title": "Credencial",
+    "body": "Un secreto que permite a la plataforma actuar sobre tu destino, como un token, una clave o una cuenta de servicio. Se guarda cifrado, no se vuelve a mostrar y nunca se escribe en los registros. Dale los permisos mínimos para desplegar."
+  },
+  "targetAmbient": {
+    "title": "Identidad del servidor",
+    "body": "Usa la identidad en la nube de la máquina que ejecuta este servidor en vez de claves guardadas. Está desactivado salvo que el operador lo active, porque todos los espacios del servidor compartirían esa identidad."
+  },
+  "targetDeployName": {
+    "title": "Nombre del despliegue",
+    "body": "El nombre del modelo en el destino: de 3 a 28 letras minúsculas, dígitos o guiones. Forma parte del endpoint y de los nombres de recursos allí, y no se puede cambiar después de desplegar."
+  },
+  "targetEngine": {
+    "title": "Motor de servicio",
+    "body": "El kit de despliegue ejecuta el contenedor construido con tu kit. vLLM sirve un modelo de lenguaje con la API de OpenAI y necesita GPU. Imagen propia ejecuta cualquier contenedor tuyo, sin un modelo de la plataforma."
+  },
+  "targetImage": {
+    "title": "Imagen de contenedor",
+    "body": "La imagen que el destino descarga, como registry.example.com/churn:1.0. Constrúyela con el kit de despliegue y súbela a un registro que el destino pueda leer; la plataforma no construye imágenes."
+  },
+  "targetModelSource": {
+    "title": "Modelo a desplegar",
+    "body": "Elige una versión de modelo registrada o un ensayo. Antes se comprueban las reglas de validación y aprobación, y cada revisión recuerda exactamente de qué modelo viene."
+  },
+  "vllm": {
+    "title": "Modelo de vLLM",
+    "body": "El repositorio de Hugging Face (como org/modelo) o una ruta dentro del contenedor, más el tipo numérico con que se carga. Los modelos privados necesitan un token en el destino. El endpoint no tiene inicio de sesión: mantenlo privado."
+  },
+  "vllmQuant": {
+    "title": "Cuantización de pesos",
+    "body": "Guarda los pesos del modelo en menos bits (por ejemplo AWQ o GPTQ) para que quepa en GPU más pequeñas, con una pequeña pérdida de calidad. El modelo ya debe estar publicado en ese formato."
+  },
+  "targetResources": {
+    "title": "Recursos",
+    "body": "CPU, memoria y GPU de cada réplica, o el tipo de máquina en las nubes que lo usan. Más recursos cuestan más; las GPU cuentan contra tu grupo de GPU."
+  },
+  "revisionNote": {
+    "title": "Nota de la revisión",
+    "body": "Un motivo breve de esta revisión, visible en el historial. Útil más tarde para elegir a qué versión volver."
+  },
+  "targetForget": {
+    "title": "Dejarlo en el destino",
+    "body": "Quita el modelo de esta plataforma pero deja intacto lo que ya se ejecuta en el destino, para que lo gestiones tú. Sin esto, también se eliminan los recursos del destino."
+  },
+  "targetApply": {
+    "title": "Aplicar a un destino",
+    "body": "Envía el Deployment, el Service y el escalador de este entorno a un destino Kubernetes conectado. La imagen debe poder descargarla el clúster. Solo administradores, y los entornos de modelos de lenguaje pasan antes la comprobación de validación."
+  },
+  "gpuPoolName": {
+    "title": "Nombre del grupo",
+    "body": "De 1 a 40 letras minúsculas, dígitos o guiones, como a100. Los entornos y despliegues eligen el grupo por este nombre."
+  },
+  "gpuAccelerator": {
+    "title": "Acelerador",
+    "body": "El modelo de GPU del grupo, por ejemplo nvidia-a100. Se usa para mostrarlo y como pista para elegir nodos."
+  },
+  "gpuCapacity": {
+    "title": "Capacidad de GPU",
+    "body": "Cuántas GPU tiene este grupo en total. Cada entorno o despliegue reserva algunas, y la plataforma rechaza un despliegue que reservaría más de las libres."
+  },
+  "gpuSelector": {
+    "title": "Selector de nodos",
+    "body": "Etiquetas de nodo de Kubernetes, una clave: valor por línea, que colocan los pods en los nodos con GPU de este grupo, como cloud.google.com/gke-accelerator: nvidia-l4."
+  },
+  "edgeQuantization": {
+    "title": "Cuantización",
+    "body": "Guarda los números del modelo como enteros de 8 bits para que el archivo sea más pequeño y rápido en dispositivos modestos. La plataforma repite filas de la ejecución y rechaza la exportación si las respuestas difieren demasiado. Los modelos de árboles no cambian."
+  },
+  "edgeOrt": {
+    "title": "Formato ORT",
+    "body": "Añade un archivo compacto de ONNX Runtime para móviles y dispositivos embebidos. Carga más rápido y necesita un entorno más pequeño, pero solo funciona con ONNX Runtime."
+  },
+  "edgeParity": {
+    "title": "Aceptar la diferencia",
+    "body": "El modelo cuantizado discrepa del original en algunas filas. Márcalo solo si has comprobado que la diferencia es aceptable para tu uso; el informe del paquete la deja registrada."
+  },
+  "modelRef": {
+    "title": "Referencia de modelo",
+    "body": "Registra un modelo que se ejecuta en otro sitio describiéndolo (nombre, versión, columnas) en vez de enlazar un ensayo de la plataforma. Recibes una clave para enviar sus predicciones y la monitorización funciona igual."
+  },
+  "fleetHealth": {
+    "title": "Salud",
+    "body": "Una palabra para saber cómo va un endpoint. Crítico: SLO incumplido o presupuesto de errores agotado. Degradado: alerta abierta, presupuesto gastándose rápido o runtime que no responde. Inactivo: sin llamadas. En pausa: apagado."
+  },
+  "errorBudget": {
+    "title": "Presupuesto de errores",
+    "body": "La parte de solicitudes que un endpoint puede fallar en 30 días, según su SLO de errores. La barra muestra lo que queda. Gastar a 14x o más durante una y seis horas lo agotaría en unos dos días."
+  },
+  "fleetDrift": {
+    "title": "Deriva",
+    "body": "Cuánto se alejó la última ventana cerrada del monitoreo respecto a la referencia: estable bajo 0,1, moderada bajo 0,25, alta por encima. Abre la fila para ver la deriva de texto y embeddings."
+  },
+  "fleetCost": {
+    "title": "Costo, 30 días",
+    "body": "Lo que costó servir este endpoint en los últimos 30 días, con los precios unitarios del espacio de trabajo. Un guion significa que no hay precio definido."
+  },
+  "fleetBatch": {
+    "title": "Acciones por lotes",
+    "body": "Vuelve atrás, escala, pausa o reanuda varios endpoints a la vez. Volver atrás, pausar y cualquier lote de más de un endpoint esperan a otra persona aprobadora; cada paso queda auditado."
+  },
+  "fleetScale": {
+    "title": "Réplicas",
+    "body": "Las copias mínimas y máximas del runtime que pueden correr. Los endpoints que comparten runtime se escalan una vez. Un runtime que puede dormir mantiene un mínimo de 0."
+  },
+  "fleetScaleNow": {
+    "title": "Réplicas ahora",
+    "body": "Fija las copias que corren ahora mismo, dentro del máximo. Déjalo vacío para cambiar solo los límites. Solo los runtimes en un pool de cómputo cambian al instante."
+  },
+  "fleetReason": {
+    "title": "Motivo",
+    "body": "Por qué lo haces. Se guarda con el lote y se muestra a quien aprueba y en el registro de auditoría."
+  },
+  "runbook": {
+    "title": "Runbook",
+    "body": "Una lista corta para quien está de guardia. Aparece en el mensaje de la alerta y junto al endpoint, así los primeros pasos quedan a un clic."
+  },
+  "runbookMatch": {
+    "title": "Se aplica a",
+    "body": "Qué alertas muestran este runbook: slo_breach para un incumplimiento de SLO de latencia o errores, monitor:<métrica> para una métrica del monitoreo, monitor:* para cualquier alerta de monitoreo, o * para todas."
+  },
+  "runbookSteps": {
+    "title": "Pasos",
+    "body": "Qué revisar y hacer, en orden, un paso por línea. Los primeros diez viajan dentro del mensaje de la alerta."
+  },
+  "runbookLink": {
+    "title": "Enlace",
+    "body": "Dirección web opcional del runbook largo, la página de la wiki o el panel. Solo se aceptan enlaces http y https."
+  },
+  "runbookOwner": {
+    "title": "Responsable",
+    "body": "La persona o el equipo que mantiene este runbook al día."
+  },
+  "breachWorkflow": {
+    "title": "Al incumplirse, ejecutar un pipeline",
+    "body": "Inicia un pipeline cuando se incumple un SLO o se abre una alerta de monitoreo, por ejemplo para reentrenar o cambiar el tráfico. El pipeline puede pedir aprobación antes de algo riesgoso."
+  },
+  "breachPipeline": {
+    "title": "Pipeline",
+    "body": "El pipeline de orquestación que se ejecutará. Recibe el id del endpoint y los datos de la alerta como parámetros de la ejecución."
+  },
+  "breachCooldown": {
+    "title": "Espera entre ejecuciones",
+    "body": "El tiempo mínimo entre dos ejecuciones iniciadas por este enlace, para que una tormenta de alertas inicie una ejecución y no cincuenta."
+  },
+  "podLogs": {
+    "title": "Pods y logs",
+    "body": "Las últimas líneas del log de los pods que la plataforma inició para este runtime. Solo administradores pueden leerlas y los tokens y contraseñas se ocultan."
+  },
+  "fleetAutoscaler": {
+    "title": "Autoescalador de la plataforma",
+    "body": "Deja que la plataforma cambie las réplicas de un runtime en un pool de cómputo según el ritmo de solicitudes o la latencia, y lo duerma cuando no se usa. El operador del servidor debe activarlo; los manifiestos HPA / KEDA generados siguen siendo la alternativa."
+  },
+  "fleetIdle": {
+    "title": "Dormir tras",
+    "body": "Cuánto tiempo puede un runtime con escala a cero estar sin solicitudes antes de bajar a 0 réplicas. La siguiente solicitud lo despierta; la primera respuesta espera el arranque en frío."
+  },
+  "fleetCooldown": {
+    "title": "Espera antes de reducir",
+    "body": "La pausa entre reducciones, para que un rato tranquilo no encoja un runtime ocupado. Escalar hacia arriba nunca se retrasa."
+  },
+  "embeddingDrift": {
+    "title": "Deriva de texto y embeddings",
+    "body": "Cómo difieren de la referencia las entradas de texto y embeddings del tráfico reciente: uso de palabras, longitud del texto y palabras nunca vistas para el texto; distancia entre centroides y MMD para embeddings. Las líneas punteadas marcan los niveles de vigilar y alarma."
+  },
+  "quotaFleetActions": {
+    "title": "Acciones de flota hoy",
+    "body": "Cuántas acciones por lotes (volver atrás, escalar, pausar, reanudar) se iniciaron hoy sobre el máximo diario de las cuentas de evaluación. La cuenta se reinicia a medianoche UTC."
+  },
+  "quotaRunbooks": {
+    "title": "Runbooks",
+    "body": "Cuántos runbooks de guardia puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaBreachWorkflows": {
+    "title": "Flujos por incumplimiento",
+    "body": "Cuántos disparadores de pipeline que reaccionan a una alerta de monitoreo o a un incumplimiento de SLO puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaAutoscalePolicies": {
+    "title": "Runtimes con autoescalado",
+    "body": "Cuántos runtimes de servicio puede manejar a la vez el autoescalador de la plataforma en la evaluación."
+  }
+}

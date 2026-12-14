@@ -1,0 +1,183 @@
+---
+title: "Build a pipeline in Pipeline Studio"
+description: "Create a pipeline, choose what happens to each column, pick algorithms and train."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "features/scaling"
+  - "features/encoding"
+  - "features/imputation"
+  - "evaluation/cross-validation"
+---
+
+A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it, column by column: you choose what happens to each column, pick the models, check the pipeline and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
+
+Pipelines are saved in versions. Each time you save, mymlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
+
+<Note>
+You need the Editor role in the project to create or change a pipeline. Viewers can open pipelines and read them.
+</Note>
+
+## Create a pipeline
+
+<Steps>
+
+### Open Pipelines
+
+Open a project and select **Pipelines** in the sidebar. The page lists the project's pipelines, with their number of steps, their task and their latest version (`v1`, `v2`).
+
+### Select New
+
+Select **New**, then **New pipeline**. The other choice, **Quick train wizard**, is covered in [Use cases, templates and the quick wizard](/docs/guides/pipelines/templates-and-wizard/).
+
+### Fill in the dialog
+
+- **Name**: for example `customer churn recipe`.
+- **Task**: **Classification**, **Regression**, **Clustering**, **Anomaly detection** or **Time series forecasting**.
+- **Dataset**: pick a data source of the workspace.
+- **Target column**: the column the model must predict. Classification and regression need it. For time series forecasting it is the series to forecast; a single date column becomes the time index. Clustering and anomaly detection do not need a target.
+
+Select **Create pipeline**. The editor opens.
+
+</Steps>
+
+<Note title="Any uploaded file works">
+The **Dataset** list shows the workspace's data sources. If you see **No data sources in this workspace yet — upload one first**, [upload a file](/docs/guides/data/add-data/). CSV, Excel, Parquet and JSON uploads are converted to a table, so they all behave the same here.
+</Note>
+
+## The editor
+
+Every project page shows the **flow bar** under the top bar: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. Each step is a link, and the current one is highlighted (here, **Pipeline**).
+
+The editor itself has three parts, always one click apart. They are listed at the left (as tabs on a narrow screen), each with a one-line state such as **4 steps**, **2 chosen** or **Last run finished**, and each is a place in the address, so the browser's Back button moves between them:
+
+- **Columns**: what to do with each column of the dataset.
+- **Models**: which algorithms to try.
+- **Review & run**: a summary, a check and training.
+
+The header shows the pipeline name, the version you are editing (the version selector opens an older one), and either **Unsaved changes** or **All changes saved**. **Save version** creates the next version.
+
+## Choose what happens to each column
+
+The **Columns** part opens with a strip about the dataset (name, rows, columns, what it **Predicts** or **Forecasts**) and a table titled **What to do with each column**. There is one row per column, with its type (**Number**, **Category**, **Date**, **Yes / No**, **Text**), badges such as **Target**, **Date index**, **Looks like an ID** or **Always the same**, sample values, how many distinct values and how many are empty, and the transformations chosen for it as chips. Use **Find a column...** and the type filter to narrow a long table. Columns that cannot be transformed, such as the target, say why.
+
+<Steps>
+
+<Screenshot src="/docs/img/pipeline-columns-en.webp" alt="The Columns part of Pipeline Studio: the dataset strip, the filter chips, and one row per column with its transformations as chips" />
+
+
+### Press Choose...
+
+In a column's row, press **Choose...** The list opens in the row with only the transformations that fit that type, in plain groups: **Fill missing values**, **Turn categories into numbers**, **Scale numbers**, **Change the shape of the values**, **Extreme values**, **Dates**, **Text**, **Name and type**, **Remove column**. The recommended ones come first, each with one line saying what it does; less common ones are folded under **Show N less common options**. **No changes** leaves the column as it is.
+
+### Pick a transformation
+
+Picking applies it at once. It appears as a chip in the row, and a notice with **Undo** confirms it. Fill, scale, encode and remove are exclusive for a column: picking another one swaps the previous one (the group heading says so). Press **Choose another...** to add more to the same column.
+
+### Press a chip to change it
+
+A chip opens in place: change the transformation, change its settings (press "?" next to a setting to read what it does), see **Before and after** for that column on a real sample, move it **Do it earlier** or **Do it later**, or **Remove** it. Press **Done** when finished. If other columns use the same step, a note tells you that your change affects only this column; **Edit the step for all of them** edits it for all.
+
+### Several columns at once
+
+Tick the boxes of several rows. A bar offers **Choose for N columns** (it says **For 3 of 4 columns** when an operation fits only some), **Remove their transformations** and **Clear selection**.
+
+</Steps>
+
+Some transformations use several columns together, so they are not in the table. **Across several columns** lists them: **Combine columns (PCA)**, **Remove columns that hardly change**, **Remove repeated information**, **Keep the most useful columns** and **Scale each row**. Press **Use** to add one and open it; they need at least two columns of numbers.
+
+### Suggestions
+
+A row can show **Suggested:** with a transformation, an **Apply** button and a "?" that explains why. Suggestions are rules computed from the data profile. They are not a trained model and nothing is sent to an AI service. **Apply all N suggestions** takes all of them, with **Undo**. The older **Recommendations** panel below the table lists the same kind of rule with **Accept**, **Edit columns** and **Dismiss** (dismissals are saved for you, per pipeline and dataset; **Show dismissed** brings them back).
+
+### Steps in order
+
+**Steps in order** lists every step in the order it runs (at the left on a wide screen, a folded card on a narrow one). It is the same list, seen from the pipeline instead of from the column. Press any step to see it or redo it in one panel:
+
+- **What this step does**: the transformation, which you can change for another one (the columns that fit are kept).
+- **Columns** and **Settings**.
+- **Before and after**: what the step does to a real sample.
+- **Save step**, **Cancel** and **Delete step**.
+
+A step that would fail says why before you save it, for example that it needs a column an earlier step already replaced. The "..." menu of a step has **Move earlier**, **Move later**, **Duplicate**, **Turn off** (it stays in the list but does not run) and **Delete**. You can also reorder with Alt + up or down arrow. Order matters: fill missing values before you scale.
+
+If you leave a step without finishing its settings, it stays in the list marked **Not finished** and is not saved until you complete it.
+
+For the ideas behind common steps, read the lessons on [imputation](https://learning.mymlflow.com/features/imputation/), [scaling](https://learning.mymlflow.com/features/scaling/) and [encoding](https://learning.mymlflow.com/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
+
+### Time series pipelines
+
+In a time series pipeline, a step on the series to forecast changes the series itself, and mymlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
+
+## Suggest new columns
+
+Under the column board, **Suggest new columns** looks for extra columns built from the ones you already have and tests whether each one makes predictions better. Select **Look for new columns** and the search runs in the background; **Stop** cancels it. Only one search runs at a time in a workspace, and it needs a column to predict and a classification or regression problem.
+
+The search tries, within the limits you can open under **Advanced** (rows used, number of columns tried, seconds):
+
+- Date parts (year, month, weekday, hour) and their repeating sin/cos versions, and days since the latest date.
+- One number divided by, subtracted from or multiplied by another, for the most relevant pairs only.
+- Log and square-root versions of columns with a long tail, and bins of a number.
+- The average of a number inside each category, and how common each category is.
+- The average result of each category (target encoding), always worked out on other rows so it cannot leak the answer.
+- Text length and whether a value was missing.
+
+Each candidate is measured with a quick three-way split on a sample of your rows, against the same model without it. The list shows the score before and after, the gain, a plain sentence on why this kind of column can help, and a verdict: helps, neutral, hurts, or not measured when the time budget ran out. Everything a column learns comes only from the learning part of each split. The search never reads more rows than the sample cap, even from a large file. Tick the ones you want and select **Add to the pipeline**: they join your pipeline as ordinary steps that you can edit, undo and save, and they are applied to new data when the model predicts. A few columns, such as text length and days since the latest date, cannot be written into a downloaded ONNX model; the list marks them. Viewers can read results but not start a search.
+
+## The pipeline assistant
+
+The **Pipeline assistant** appears only when an administrator has set up an AI provider for the workspace (see [The AI advisor](/docs/guides/ai-advisor/)). Select **Suggest a pipeline** and the assistant proposes steps and algorithms. You see the proposal as a list of what would be **Added**, **Removed** and **Unchanged**, and nothing changes until you select **Accept**. The proposal is checked against the real catalog first, and invented steps are discarded. **Reject** throws it away. After you accept, save to keep the result as a new version.
+
+The assistant sends a summary of the data profile to your workspace's AI provider: column names, types, missing values and general statistics. It does not send rows or individual values. Select the information icon next to the title to read exactly what is sent.
+
+## Choose models
+
+Open the **Models** part, headed **Which models to try**: "Choose one or several. They are compared when you run the pipeline."
+
+- On the left, the list of algorithms for the pipeline's task, grouped by family, with a search box. Select the ones you want to compare.
+- On the right, the **Cross-validation** card and one card per selected algorithm. Each algorithm card has a mode: **Automatic** (default parameters) or **Manual** (you set the parameters under **Advanced parameters**). **Reset to defaults** goes back.
+- Each card can also have **Tuning**: **None**, **Random search**, **Grid search** or **Bayesian**. Tuning searches the algorithm's hyperparameters after training. See [Improve a model](/docs/guides/runs/improve-a-model/).
+
+Pick several algorithms. The point of a run is to compare them on equal terms. Every change here is kept at once in the editor; it reaches the server when you save a version or train.
+
+### Cross-validation settings
+
+For classification and regression, the **Cross-validation** card sets how models are scored:
+
+- **CV folds**: how many parts the training data is split into. The range is 2 to 20 and the default is 10. More folds give a steadier score and take longer.
+- **Fold strategy**: **Stratified k-fold** (keeps each class's share the same in every fold, classification only), **K-fold**, **Group k-fold** or **Stratified group k-fold**.
+- **Group column**: pick one when several rows belong to the same patient, store or customer, so that all the rows of a group stay together. The group strategies need it. The group column is not used as a feature.
+
+Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mymlflow.com/evaluation/cross-validation/).
+
+## Review and run
+
+The **Review & run** part says "This is what will run" and shows the dataset, the steps as chips and the models, each with **Change** to go back to that part.
+
+- **Check without running** checks the pipeline against the real dataset (it saves your edits first if needed). You see **All good: N columns reach the models**, or **N steps need a fix** with an **Open step N** link for each one. Checking does not train anything; check as often as you like.
+- **Train N models** saves your unsaved changes as a new version and starts a run. If it cannot start it says why in words and offers **Go to Models** when no model is chosen.
+- **See the latest results** opens the newest run, and **Earlier runs** lists the previous ones.
+
+<Screenshot src="/docs/img/pipeline-review-en.webp" alt="The Review & run part, with the dataset, the steps as chips, the models and the Train button" />
+
+
+## Train
+
+Select **Train N models**. A **Training** screen shows **Algorithm i of N** and an estimate of the time left. You can wait, or select **Run in background** and keep working: a training chip stays on the page. When training ends, the run opens with its leaderboard. See [Read a run](/docs/guides/runs/read-a-run/).
+
+If training fails, the screen says **Training failed** with two actions: **View run log** and **Back to algorithms**.
+
+## Versions
+
+- **Save version** creates the next version. The new version opens right away, in the same part and with the same step open.
+- The version selector in the header lists all the versions of the pipeline. A run always keeps the version it used, so editing later never changes a past run.
+- In the pipeline list you can **Duplicate** a pipeline (an independent copy with its own history, optionally on another dataset), **Save as template** (steps and algorithms without a dataset) and delete it. Deleting a pipeline does not delete its runs.
+- **Comments** opens one discussion thread per pipeline, shared by all versions.
+
+## Next steps
+
+<CardGrid>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Follow training and compare the candidates.</Card>
+<Card title="Templates and the quick wizard" href="/docs/guides/pipelines/templates-and-wizard/">Start from a template instead of an empty pipeline.</Card>
+<Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune, blend and stack the best candidates.</Card>
+</CardGrid>

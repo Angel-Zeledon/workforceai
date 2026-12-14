@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# mymlflow first-boot bootstrap. Installs Docker (optional), then runs the
+# mymlflow installer. Log: /var/log/mymlflow-bootstrap.log
+set -euo pipefail
+
+MODE='${install_mode}'
+INSTALL_DIR='${install_dir}'
+WORK=$(mktemp -d /var/tmp/mymlflow-install.XXXXXX)
+trap 'rm -rf "$WORK"' EXIT
+
+log() { printf '[mymlflow-bootstrap] %s\n' "$*"; }
+
+fetch() { # fetch URL DEST
+  case "$1" in
+    /*) cp "$1" "$2";;
+    *) curl -fsSL --retry 5 --retry-delay 5 -o "$2" "$1";;
+  esac
+}
+
+verify() { # verify FILE SHA256
+  [ -n "$2" ] || { log "WARNING: no checksum given for $1"; return 0; }
+  echo "$2  $1" | sha256sum -c -
+}
+
+%{ if install_docker ~}
+if ! command -v docker >/dev/null 2>&1; then
+  log "installing Docker Engine and the Compose plugin"
+  curl -fsSL --retry 5 --retry-delay 5 -o "$WORK/get-docker.sh" '${docker_install_script_url}'
+  sh "$WORK/get-docker.sh"
+fi
+systemctl enable --now docker
+%{ endif ~}
+
+command -v docker >/dev/null 2>&1 || { log "docker is not installed and install_docker is false"; exit 1; }
+
+%{ if install_mode == "bundle" ~}
+log "downloading the air-gapped bundle"
+fetch '${bundle_url}' "$WORK/bundle.tar.gz"
+verify "$WORK/bundle.tar.gz" '${bundle_sha256}'
+mkdir -p "$WORK/src"
+tar -xzf "$WORK/bundle.tar.gz" -C "$WORK/src"
+SRC=$(find "$WORK/src" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+cd "$SRC"
+ARGS=(--from-bundle "$SRC")
+%{ else ~}
+log "downloading the installer"
+fetch '${installer_url}' "$WORK/installer.tar.gz"
+verify "$WORK/installer.tar.gz" '${installer_sha256}'
+mkdir -p "$WORK/src"
+tar -xzf "$WORK/installer.tar.gz" -C "$WORK/src"
+SRC=$(dirname "$(find "$WORK/src" -name install.sh | head -n 1)")
+cd "$SRC"
+ARGS=()
+%{ if registry != "" ~}
+ARGS+=(--registry '${registry}')
+%{ endif ~}
+%{ if mlflow_version != "" ~}
+ARGS+=(--version '${mlflow_version}')
+%{ endif ~}
+%{ endif ~}
+
+log "running the mymlflow installer"
+bash ./install.sh \
+  --non-interactive \
+  --dir "$INSTALL_DIR" \
+  --domain '${domain}' \
+  --admin-email '${admin_email}' \
+  --email '${acme_email}' \
+  --admin-name '${admin_name}' \
+  --workspace '${workspace_name}' \
+  "$${ARGS[@]}"
+
+%{ if length(extra_env) > 0 ~}
+log "applying extra settings"
+cat >> "$INSTALL_DIR/config.env" <<'MLFLOW_EXTRA_ENV'
+%{ for k, v in extra_env ~}
+${k}=${v}
+%{ endfor ~}
+MLFLOW_EXTRA_ENV
+chmod 600 "$INSTALL_DIR/config.env"
+"$INSTALL_DIR/mlflowctl" config apply
+%{ endif ~}
+
+%{ if enable_daily_backup ~}
+echo "30 3 * * * root $INSTALL_DIR/mlflowctl backup" > /etc/cron.d/mlflow-backup
+chmod 644 /etc/cron.d/mlflow-backup
+%{ endif ~}
+
+log "done. The first administrator password is printed in the installer output above."

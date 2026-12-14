@@ -1,0 +1,48 @@
+---
+title: "Profile a dataset and run the data doctor"
+description: "Read the profile and quality score, then use the data doctor to find leaks, IDs and gaps before anyone trains."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/data-leakage"]
+docs: ["guides/data/explore", "guides/data/data-doctor"]
+checkpoint: "You should see a Data profile with a quality score and six tabs, and a Data doctor list of findings, each with a severity and a proposed fix you have not applied yet."
+---
+
+In this step you will profile a data source and read what the data doctor says about it. It matters because the cheapest place to catch a leaking column or an empty feed is before it reaches a model or a dashboard.
+
+## The idea
+
+The **data profile** summarises a source with fixed rules, so the same data always gives the same profile. It starts with a **quality score** from 0 to 100 built from up to eight weighted checks (missing values, target leakage, duplicates, constant or ID-like columns, outliers, correlated pairs, class balance), and lists each check so you can see why the score is what it is. The **data doctor** goes a step further and names what is likely to make a model look good and fail in real use, each with a proposed fix that waits for you to click it.
+
+<Screenshot src="/courses/data-engineer/profile-and-doctor-en.webp" alt="Dataset profile with quality score, data doctor and data contract check" />
+
+## Step by step
+
+<Steps>
+
+1. Open **Data** and select **Explore** on a data source. The **Data profile** page opens with **Overview**, **Columns**, **Correlations**, **Missing**, **Quality** and **Sample**.
+2. On **Overview**, read **Quality**, **Rows**, **Missing** and **Duplicates**. Open **Quality** to see each component of the score with its penalty and weight.
+3. Open **Missing** and **Columns** to find columns that are empty, constant or one distinct value per row (an ID).
+4. Read the **data doctor** list above the tabs: leaks, columns known only after the outcome, ID columns, empty cells, rare classes, duplicates, text that is really a date or a number. Select the **?** on a finding to read why it matters.
+5. Choose **Ignore** on a finding only with a written reason; it hides it for you and never changes training. Findings without a one-click fix, such as duplicate rows, are for you to fix at the source.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Treating the score as a verdict. Read the components: one serious leak can matter more than ten small warnings.
+- Ignoring a finding to make the list shorter. The reason you write is saved with it.
+- Profiling once. Profiles are cached per data version, so profile again after each refresh.
+
+## If you come from…
+
+- **Great Expectations.** GX can profile a batch to suggest expectations. The profile and the doctor here are fixed rules with no AI, aimed at what hurts a model (leaks, IDs, rare classes); turning a finding into a rule is the next lesson.
+- **Spark / Databricks.** A summary or describe call gives counts and moments per column. The profile adds missing-value maps, correlations, a sample and the scored quality checks on the same page, without code.
+- **dbt.** dbt documents and tests models you wrote. This page needs no model: it reads any source and tells you what to test.

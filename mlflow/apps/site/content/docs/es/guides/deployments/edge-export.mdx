@@ -1,0 +1,44 @@
+---
+sourceHash: "705e738b6c09"
+title: "Exportación a edge"
+description: "Exporta un modelo entrenado como un paquete ONNX cuantizado y pequeño para dispositivos y servidores sin la pila de entrenamiento de Python."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+La exportación a edge convierte un trial entrenado en un paquete que puedes ejecutar con ONNX Runtime en un dispositivo, una pasarela o un servidor pequeño. TFLite, CoreML y TensorRT no están admitidos.
+
+## Cuantización
+
+La cuantización guarda los pesos como enteros de 8 bits para que el archivo sea más pequeño. mymlflow usa la cuantización dinámica de ONNX Runtime: `dynamic_int8` o `dynamic_uint8` (o `none`). Los modelos de árboles y los operadores de ML clásico no tienen nada que cuantizar, así que la respuesta dice `effect: none` y el tamaño no cambia.
+
+Antes de descargar, **Vista previa** muestra el tamaño antes y después, la proporción y una **comprobación de paridad** que ejecuta ambos modelos con tus datos:
+
+| Tarea | Se acepta cuando |
+|---|---|
+| Clasificador | Al menos el 98 % de las etiquetas coinciden |
+| Regresión | El error normalizado es como máximo 0,05 |
+
+Si la comprobación falla, la exportación se detiene con `edge_quantization_mismatch`. Puedes exportar igualmente con `accept_mismatch`, sabiendo que el modelo responderá de forma distinta.
+
+## Descargar el paquete
+
+<Endpoint method="GET" path="/api/v1/runs/{run}/trials/{trial}/edge-export?quantization=dynamic_int8&ort_format=true" />
+
+El zip llega con las cabeceras `X-Edge-Size-Before` y `X-Edge-Size-After`. Haz antes la vista previa con `GET .../edge-export/preview?quantization=...`.
+
+| Archivo | Qué es |
+|---|---|
+| `model.onnx` | El modelo (cuantizado). |
+| `model.ort` | Formato ORT, más rápido de cargar; solo con `ort_format=true`. |
+| `edge_manifest.json` | Entradas, salidas y ajustes. |
+| `edge_report.json` | Tamaños y comprobación de paridad. |
+| `run_edge.py` | Ejemplo que carga el modelo y puntúa `sample.json`. |
+| `requirements.txt` | Lo que necesita `run_edge.py`. |
+| `sample.json` | Una entrada de ejemplo. |
+| `README.md` | Cómo usar el paquete. |
+
+<CardGrid>
+<Card title="Desplegar en cualquier sitio" href="/docs/deploy/overview/">Contenedores para servidores y nubes.</Card>
+</CardGrid>

@@ -1,0 +1,57 @@
+{
+  "id": "office-management",
+  "product": "office",
+  "level": "intermediate",
+  "hours": 1,
+  "title": {
+    "en": "Management and administration in mymlflow Office",
+    "es": "Dirección y administración en mymlflow Oficinas"
+  },
+  "summary": {
+    "en": "The management view of the company: all departments at a glance, the settings that shape the whole office, and how pending items, approvals and security options keep people in control. For management, finance, compliance and platform administration.",
+    "es": "La vista de dirección de la empresa: todos los departamentos de un vistazo, los ajustes que dan forma a toda la oficina y cómo los pendientes, las aprobaciones y las opciones de seguridad mantienen a las personas al mando. Para dirección, finanzas, cumplimiento y administración de la plataforma."
+  },
+  "outcomes": {
+    "en": [
+      "Read the company view across every department",
+      "Find and change the settings that apply to the whole office",
+      "Choose which actions ask for approval and read what the security options protect"
+    ],
+    "es": [
+      "Leer la vista de empresa de todos los departamentos",
+      "Encontrar y cambiar los ajustes que valen para toda la oficina",
+      "Elegir qué acciones piden aprobación y leer qué protegen las opciones de seguridad"
+    ]
+  },
+  "modules": [
+    {
+      "id": "company",
+      "title": {
+        "en": "The whole company",
+        "es": "Toda la empresa"
+      },
+      "description": {
+        "en": "The management view and the settings of the office.",
+        "es": "La vista de dirección y los ajustes de la oficina."
+      },
+      "steps": [
+        "company-view",
+        "settings"
+      ]
+    },
+    {
+      "id": "control",
+      "title": {
+        "en": "Control and security",
+        "es": "Control y seguridad"
+      },
+      "description": {
+        "en": "Pending items, approvals and security.",
+        "es": "Pendientes, aprobaciones y seguridad."
+      },
+      "steps": [
+        "approvals-and-security"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+- [Studio v2 effort](studio-v2-effort.md) — branches, plan, ledger, dev stack for the PyCaret Studio build
+- [Owner preferences](owner-preferences.md) — Spanish replies, parallel agents, visual taste, product calls
+- [Prod mlflow.es](prod-mlflow-es.md) — VPS layout, access, ingress, deploy steps, gotchas
+- [License FSL risk](license-fsl-risk.md) — FSL upstream; owner GO on clean-room rewrite into mlflow-es (2026-11-22)
+- [WorkforceAI hands off](workforceai-hands-off.md) — not this session's business at all: no review, code or research; redirect
+- [VPS nightly image prune](vps-nightly-image-prune.md) — cron deletes unused images >24h; pin test/rollback images with stopped keep- containers
+- [Business model: license](business-model-license.md) — no plans; license sale; evaluation accounts with all features + clear limits; no invoicing for now
+- [Positioning: 5 personas](product-positioning-ds-mle.md) — DE, DS, DA, MLE, agentic engineer: close every gap, tightly unified + easy (2026-12-13)
+- [Tests in Docker](tests-in-docker.md) — all runtimes/DBs/tests in containers; rig in handoff/testrig
+- [Owner delegates decisions](owner-delegates-decisions.md) — decide open product questions with best judgment, log + inform
+- [Help tips everywhere](helptips-everywhere.md) — "(?)" hover tip beside almost every UI concept, en+es ≤320 chars; put in every web brief
+- [Brand merge with WorkforceAI](brand-merge-workforce.md) — 2026-12-13: one product, brand mymlflow; this ML lab moves under a "labs" domain (exact host TBD)
+- [Learn lessons per profession](learn-lessons-per-profession.md) — as features land, add DE/DS/DA lessons: how to do your job here + "if you come from X" comparisons
+- [Agents by task, save tokens](agents-by-task-save-tokens.md) — haiku mechanical, sonnet features, opus only integration/security; resume over respawn

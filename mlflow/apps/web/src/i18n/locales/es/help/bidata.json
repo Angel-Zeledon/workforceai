@@ -1,0 +1,43 @@
+{
+  "sheetsAuth": {
+    "title": "Cómo lee mlflow la hoja",
+    "body": "Enlace: la hoja está compartida con cualquiera que tenga el enlace; no hace falta clave. Clave de API: la misma hoja, leída con la API de Sheets. Cuenta de servicio: una hoja privada que compartes con el e-mail de la cuenta como Lector. Las tres solo leen; mlflow nunca escribe en tu hoja."
+  },
+  "sheetsSpreadsheet": {
+    "title": "Hoja de cálculo",
+    "body": "La dirección de la hoja de Google (https://docs.google.com/spreadsheets/d/...) o solo su id, el código largo de esa dirección. Solo se aceptan direcciones de Google."
+  },
+  "sheetsTab": {
+    "title": "Pestaña de la hoja",
+    "body": "La pestaña que se lee, tal como aparece abajo en la hoja. Vacía lee la primera pestaña. Con clave o cuenta de servicio, cada pestaña se ofrece como tabla al añadir datos; con enlace compartido, solo la pestaña indicada aquí."
+  },
+  "sheetsRange": {
+    "title": "Rango",
+    "body": "Parte opcional de la pestaña en estilo A1, por ejemplo A1:F200. La primera fila del rango debe tener los nombres de las columnas. Déjalo vacío para leer toda la pestaña, hasta el límite de filas.",
+    "example": "A1:F200"
+  },
+  "sheetsSecret": {
+    "title": "Clave de Google",
+    "body": "Una clave de API o la clave JSON de una cuenta de servicio, según el modo. Se guarda cifrada y no se vuelve a mostrar. El modo enlace no necesita ninguna clave."
+  },
+  "freshnessLimit": {
+    "title": "Límite de frescura",
+    "body": "Lo máximo que una copia de estos datos puede pasar sin una actualización correcta, en horas. Pasado ese tiempo, los datos se marcan como Obsoletos y se te avisa una vez. Déjalo vacío para no tener límite. De 1 a 8760 horas (un año)."
+  },
+  "freshnessStatus": {
+    "title": "Estado de frescura",
+    "body": "Cuándo se hizo la última copia correcta y hace cuánto, junto al límite que fijaste. Obsoleto significa que la copia es más antigua que el límite. Fallida significa que la última actualización programada no funcionó; sigue usándose la copia anterior."
+  },
+  "staleAlerts": {
+    "title": "A quién se avisa",
+    "body": "Una actualización que falla, o una fuente que supera su límite de frescura, avisa al propietario una vez por problema en la bandeja de entrada y por e-mail, y dispara el evento de webhook data_source.refresh_failed o data_source.stale si lo configuraste."
+  },
+  "usageDashboardTemplates": {
+    "title": "Plantillas de panel de control usadas",
+    "body": "Cuántas plantillas de panel de control guarda este espacio de trabajo sobre el máximo de las cuentas de evaluación. Las plantillas incluidas no cuentan. Borra una que ya no uses para hacer sitio."
+  },
+  "usageDashboardExports": {
+    "title": "Exportaciones de paneles hoy",
+    "body": "Exportaciones a PNG y PDF de paneles de control hechas hoy (UTC) sobre el máximo diario de las cuentas de evaluación. La cuenta vuelve a empezar a medianoche UTC."
+  }
+}

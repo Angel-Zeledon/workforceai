@@ -1,0 +1,116 @@
+---
+sourceHash: "8db3c00f5536"
+title: "Tendencia, estacionalidad y ruido"
+description: "Descompón una serie en las partes que un modelo de pronóstico debe capturar, y lee los gráficos de autocorrelación para verlas."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Identificar la tendencia, la estacionalidad y el residuo en una serie de tiempo"
+  - "Elegir una descomposición aditiva o multiplicativa"
+  - "Leer los gráficos ACF y PACF"
+prerequisites:
+  - "data/exploratory-data-analysis"
+docs:
+  - "tasks/time-series"
+tryIt:
+  section: runs
+  label: "Abre el gráfico de descomposición"
+  steps:
+    - "Abre Ejecuciones y elige una ejecución que pronostique una serie de tiempo."
+    - "Abre la pestaña Pronóstico."
+    - "Cambia a Descomposición y revisa los paneles de tendencia, estacionalidad y residuo."
+    - "Cambia a ACF / PACF y busca una barra alta en el rezago estacional."
+quiz:
+  - q: "Las ventas de helados mensuales suben un poco cada año, y los picos de verano crecen a medida que sube el nivel. ¿Qué descomposición se ajusta mejor?"
+    options:
+      - "Aditiva, porque hay tendencia"
+      - "Ninguna, porque la serie tiene ruido"
+      - "Aditiva, porque los datos son mensuales"
+      - "Multiplicativa, porque la oscilación estacional crece con el nivel"
+    answer: 3
+    explain: "Cuando el tamaño de la oscilación estacional crece con el nivel, las partes se multiplican. La descomposición aditiva supone una oscilación de tamaño constante."
+  - q: "El ACF de una serie mensual tiene un pico claro en el rezago 12 y en el rezago 24. ¿Qué sugiere esto?"
+    options:
+      - "La serie no tiene tendencia"
+      - "La serie tiene fechas faltantes"
+      - "La serie tiene estacionalidad anual"
+      - "Los residuos son normales"
+    answer: 2
+    explain: "Una serie se parece a sí misma una temporada antes. Un pico en el rezago estacional (12 para datos mensuales con un patrón anual) y en sus múltiplos es la señal típica de estacionalidad."
+  - q: "Después de quitar la tendencia y la estacionalidad, el residuo todavía muestra una onda lenta. ¿Qué significa?"
+    options:
+      - "Queda estructura que un modelo todavía podría aprender"
+      - "El residuo es ruido puro, que es lo que se busca"
+      - "La serie es demasiado corta para descomponerla"
+      - "La descomposición falló"
+    answer: 0
+    explain: "Una buena descomposición deja un residuo que parece ruido aleatorio alrededor de cero. Un patrón visible significa que queda algo sistemático, como un ciclo o el efecto de un evento, sin explicar."
+---
+
+## Intuición
+
+Piensa en el número de visitantes de una playa. Con los años el pueblo crece, así que hay más visitantes: esa es la **tendencia**. Cada verano hay más gente que cada invierno: eso es la **estacionalidad**, un patrón que se repite con un período fijo. Y en un día cualquiera, el clima, un feriado o la suerte suman o restan algunos visitantes: eso es el **residuo**, o ruido.
+
+Un pronosticador tiene que modelar las dos primeras partes y aceptar la tercera. Si no sabes qué parte estás mirando, podrías ajustar una recta a través de un patrón estacional, o pronosticar una subida que fue un evento único. La descomposición hace visibles las partes, un panel por cada una, para que decidas qué debe capturar el modelo.
+
+Hay una cuarta idea junto a estas: la **autocorrelación**. Un valor de una serie de tiempo suele estar relacionado con los valores inmediatamente anteriores, y con el valor de una temporada antes. Los gráficos de autocorrelación miden esa relación y son la forma más rápida de ver si un patrón se repite y cada cuánto.
+
+## Visualízalo
+
+El panel superior es lo que observas. Debajo, la misma serie se separa en una tendencia lenta, un patrón estacional que se repite y un residuo pequeño. Si sumas los tres paneles inferiores, obtienes de nuevo el superior.
+
+<Figure caption="Descomposición de una serie mensual (datos ilustrativos): observada = tendencia + temporada + residuo.">
+<SeriesDecomposition observedLabel="Observada" trendLabel="Tendencia" seasonalLabel="Temporada" residualLabel="Residuo" timeLabel="Tiempo (meses)" />
+</Figure>
+
+## La matemática
+
+Sea <M tex="y_t" /> el valor en el tiempo <M tex="t" />, <M tex="T_t" /> la tendencia, <M tex="S_t" /> la parte estacional y <M tex="R_t" /> el residuo. El modelo **aditivo** es
+
+<MathBlock tex="y_t = T_t + S_t + R_t" />
+
+y el modelo **multiplicativo** es
+
+<MathBlock tex="y_t = T_t \times S_t \times R_t" />
+
+En el modelo aditivo, la parte estacional es un número que se suma al nivel (por ejemplo, más 15 unidades en diciembre). En el multiplicativo, es un factor (por ejemplo, por 1.2 en diciembre), así que la oscilación crece cuando crece el nivel. Tomar el logaritmo convierte una serie multiplicativa en una aditiva, porque <M tex="\log(T \times S \times R) = \log T + \log S + \log R" />.
+
+La descomposición clásica estima la tendencia con un promedio móvil de una temporada completa, y luego promedia los valores sin tendencia para cada posición dentro de la temporada, para obtener la parte estacional. El residuo es lo que queda.
+
+La **autocorrelación** en el rezago <M tex="k" /> es la correlación de la serie consigo misma desplazada <M tex="k" /> pasos. La **autocorrelación parcial** (PACF) en el rezago <M tex="k" /> es la correlación que queda después de quitar el efecto de los rezagos intermedios. Te dice si el rezago <M tex="k" /> aporta información propia, o si solo repite lo que ya dicen los rezagos 1 a <M tex="k-1" />.
+
+<MathBlock tex="r_k = \frac{\sum_{t=1}^{n-k}(y_t-\bar{y})(y_{t+k}-\bar{y})}{\sum_{t=1}^{n}(y_t-\bar{y})^2}" />
+
+donde <M tex="\bar{y}" /> es el promedio de la serie y <M tex="n" /> el número de puntos. En los gráficos ACF o PACF, las barras que quedan fuera de la banda de confianza sombreada es poco probable que sean cero por azar.
+
+## Ejemplo resuelto
+
+**Aditiva.** Una tienda vende 142 unidades en diciembre. La tendencia estimada para ese mes es de 130 unidades, diciembre suele estar 15 unidades por encima de la tendencia, así que el residuo es 142 - 130 - 15 = -3. Comprobación: 130 + 15 - 3 = 142.
+
+**Multiplicativa.** Una segunda tienda tiene una tendencia de 200 unidades en diciembre y un factor estacional de 1.2 para ese mes. El valor esperado es 200 x 1.2 = 240. Si vende 235.2, el factor residual es 235.2 / 240 = 0.98, es decir, vendió 2% menos de lo que predice el patrón. Un año después la tendencia es 300: el mismo factor ahora significa 360 unidades, y la oscilación es de 60 unidades en lugar de 40. Esa oscilación que crece es la razón por la que aquí corresponde la forma multiplicativa.
+
+**Autocorrelación a mano.** Toma seis puntos: 2, 4, 5, 7, 8, 10.
+
+1. El promedio es 36 / 6 = 6, así que las desviaciones son -4, -2, -1, 1, 2, 4.
+2. El denominador es la suma de las desviaciones al cuadrado: 16 + 4 + 1 + 1 + 4 + 16 = 42.
+3. Para el rezago 1, multiplica cada desviación por la siguiente: 8, 2, -1, 2, 8. Suman 19, así que <M tex="r_1 = 19/42 \approx 0.45" />.
+4. Para el rezago 2, los productos son 4, -2, -2, 4, que suman 4, así que <M tex="r_2 = 4/42 \approx 0.10" />.
+
+La autocorrelación positiva en el rezago 1 viene de la tendencia creciente: los vecinos están del mismo lado del promedio. Por eso una serie con tendencia muestra un ACF que decae lentamente, un punto que usa la siguiente lección.
+
+## Cómo lo hace mymlflow
+
+- **Dónde mirar.** Para una ejecución que pronostica una serie de tiempo, la página de la ejecución tiene una pestaña **Pronóstico** con las vistas **Pronóstico**, **Descomposición**, **Residuos** y **ACF / PACF**. La página del modelo candidato también lista **Descomposición**, **Autocorrelación** y **Autocorrelación parcial** en el grupo **Curvas** de su pestaña **Gráficos**.
+- **Cómo se hace la descomposición.** El gráfico usa descomposición clásica y es aditiva por defecto. El período estacional sale de la frecuencia de las fechas (por ejemplo, 12 para datos mensuales) cuando no se indica.
+- **Qué serie se usa.** La descomposición, el ACF y el PACF se dibujan con la serie de entrenamiento, no con los pronósticos del modelo.
+- **Ajustes.** Eliges la **Columna de fecha**, el **Horizonte de pronóstico** y los **Folds de CV** en la tarjeta **Configuración del pronóstico**. La página de la lección sobre pronóstico de series de tiempo explica estos ajustes.
+
+## Errores comunes
+
+- **Leer una tendencia como estacionalidad.** Una serie creciente tiene un ACF alto en muchos rezagos, lo que es fácil de confundir con un patrón. Quita primero la tendencia (ve a la siguiente lección) y vuelve a mirar.
+- **Usar descomposición aditiva con una oscilación que crece.** Entonces el residuo crece con el nivel y conserva un patrón. Usa la forma multiplicativa, o toma primero el logaritmo de la serie.
+- **Adivinar el período estacional.** Un período equivocado reparte la parte estacional dentro del residuo. Ajústalo a los datos: 12 para datos mensuales con ciclo anual, 7 para datos diarios con ciclo semanal, 4 para datos trimestrales.
+- **Ignorar el panel de residuos.** Es el control de calidad. Un patrón en el residuo significa que la descomposición, o después el modelo, dejó algo sin capturar.
+- **Descomponer una serie demasiado corta.** Necesitas al menos dos temporadas completas para separar la estacionalidad de la tendencia. Con menos, las partes no son confiables.

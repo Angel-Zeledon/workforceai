@@ -1,0 +1,66 @@
+{
+  "id": "office-department-leaders",
+  "product": "office",
+  "level": "intermediate",
+  "hours": 2,
+  "title": {
+    "en": "Department leaders in mymlflow Office",
+    "es": "Líderes de departamento en mymlflow Oficinas"
+  },
+  "summary": {
+    "en": "Run your department's office: read its budget, people and pending items, organise the department's files, start the department and try it in practice mode, load your own templates, glossary and calendar, build or import agents, give them skills and tools from the catalog, and read the trace of what they did.",
+    "es": "Gestiona la oficina de tu departamento: lee su presupuesto, su gente y sus pendientes, organiza los archivos del departamento, ponlo en marcha y pruébalo en modo práctica, carga tus plantillas, glosario y calendario, crea o importa agentes, dales habilidades y herramientas del catálogo y lee la traza de lo que hicieron."
+  },
+  "outcomes": {
+    "en": [
+      "Read your department's budget, people, agents and pending items",
+      "Start a department and try it in practice mode before real work",
+      "Load templates, a glossary and a calendar so deliveries match your team",
+      "Build or import an agent, give it skills and connect tools",
+      "Read the trace of any answer"
+    ],
+    "es": [
+      "Leer el presupuesto, la gente, los agentes y los pendientes de tu departamento",
+      "Poner en marcha un departamento y probarlo en modo práctica antes del trabajo real",
+      "Cargar plantillas, glosario y calendario para que las entregas encajen con tu equipo",
+      "Crear o importar un agente, darle habilidades y conectar herramientas",
+      "Leer la traza de cualquier respuesta"
+    ]
+  },
+  "modules": [
+    {
+      "id": "department",
+      "title": {
+        "en": "Your department",
+        "es": "Tu departamento"
+      },
+      "description": {
+        "en": "The leader's view, the department's files, practice mode and your own templates.",
+        "es": "La vista de líder, los archivos del departamento, el modo práctica y tus propias plantillas."
+      },
+      "steps": [
+        "my-department",
+        "departments",
+        "practice-mode",
+        "my-template"
+      ]
+    },
+    {
+      "id": "agents",
+      "title": {
+        "en": "Your agents",
+        "es": "Tus agentes"
+      },
+      "description": {
+        "en": "Build or import agents, give them skills and tools, and read what they did.",
+        "es": "Crea o importa agentes, dales habilidades y herramientas y lee lo que hicieron."
+      },
+      "steps": [
+        "create-an-agent",
+        "skills",
+        "capabilities",
+        "agent-traces"
+      ]
+    }
+  ]
+}
