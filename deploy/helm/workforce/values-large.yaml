@@ -1,0 +1,13 @@
+# Perfil grande: miles de personas. Use PostgreSQL y S3 gestionados por su equipo (bundled=false).
+backend:
+  replicas: 6
+  resources: {requests: {cpu: "1", memory: 1Gi}, limits: {cpu: "4", memory: 2Gi}}
+  hpa: {enabled: true, minReplicas: 6, maxReplicas: 24, targetCPU: 65}
+frontend:
+  hpa: {enabled: true, minReplicas: 3, maxReplicas: 8, targetCPU: 75}
+runtime:
+  resources: {requests: {cpu: "1", memory: 2Gi}, limits: {cpu: "4", memory: 4Gi}}
+  hpa: {enabled: true, minReplicas: 6, maxReplicas: 30, targetCPU: 65}
+postgresql: {bundled: false}
+objects: {bundled: false}
+redis: {bundled: false}

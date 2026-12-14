@@ -216,3 +216,15 @@ def test_vision_is_off_for_local_models_unless_declared(monkeypatch):
     assert not vision_capable(c)
     monkeypatch.setenv("OLLAMA_VISION", "true")
     assert vision_capable(c)
+
+
+def test_provider_daily_cap_skips_the_provider_at_its_limit(monkeypatch):
+    from app import providers as P
+    monkeypatch.setenv("PROVIDER_DAILY_USD_CAP_OPENAI", "1.0")
+    P._spend.clear()
+    cfgs = [P.ProviderConfig("openai", "gpt-4.1", "k"), P.ProviderConfig("vllm", "openai/m", "x", "http://10.0.0.5:8000/v1")]
+    pol = P.ProviderPolicy()
+    assert [c.id for c in P.candidates(cfgs, pol)] == ["openai", "vllm"]
+    P.record_provider_spend("openai", 1.2)
+    assert [c.id for c in P.candidates(cfgs, pol)] == ["vllm"]
+    P._spend.clear()

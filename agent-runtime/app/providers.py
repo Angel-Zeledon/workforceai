@@ -416,6 +416,37 @@ def effective_allowed(policy: ProviderPolicy) -> tuple[str, ...] | None:
     return tuple(p for p in req if p in env)
 
 
+# ---- Per-provider daily spend cap (on-premise: the company limits what each external provider can cost) ----
+# PROVIDER_DAILY_USD_CAP_<ID>=50 ; counted per runtime replica and per UTC day; a provider at its cap is skipped by the
+# failover (the next one answers), and when none is left the request fails as «no allowed provider». 0/empty = no cap.
+_spend: dict[tuple[str, str], float] = {}
+
+
+def _today() -> str:
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+
+
+def provider_daily_cap(provider: str) -> float:
+    try:
+        return max(0.0, float(os.environ.get(f"PROVIDER_DAILY_USD_CAP_{provider.upper()}", "") or 0))
+    except ValueError:
+        return 0.0
+
+
+def record_provider_spend(provider: str, usd: float) -> None:
+    if usd and usd > 0 and provider_daily_cap(provider) > 0:
+        day = _today()
+        for k in [k for k in _spend if k[1] != day]:
+            del _spend[k]
+        _spend[(provider, day)] = _spend.get((provider, day), 0.0) + float(usd)
+
+
+def provider_at_cap(provider: str) -> bool:
+    cap = provider_daily_cap(provider)
+    return cap > 0 and _spend.get((provider, _today()), 0.0) >= cap
+
+
 def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[ProviderConfig]:
     """Ordered failover list after the data policy. Raises ProviderError if empty."""
     configs = list(configs)
@@ -465,7 +496,11 @@ def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[Pr
         if not order:
             raise ProviderError(ERR_ZERO_RETENTION, key_source=KEY_OWN if policy.byo_only else "",
                                 allowed=list(allowed) if allowed is not None else None, configured=[c.id for c in configs])
-    return [by_id[p] for p in order]
+    open_ = [p for p in order if not provider_at_cap(p)]
+    if not open_:
+        raise ProviderError(ERR_NO_ALLOWED_PROVIDER, key_source=KEY_OWN if policy.byo_only else "",
+                            allowed=list(allowed) if allowed is not None else None, configured=[c.id for c in configs])
+    return [by_id[p] for p in open_]
 
 
 # ---- Local endpoints (on-premise) -----------------------------------------------------------------------------

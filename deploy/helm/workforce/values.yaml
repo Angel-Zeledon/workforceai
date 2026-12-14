@@ -1,0 +1,182 @@
+# AI Workforce OS — edición on-premise. Valores por defecto: una instalación "pequeña" con PostgreSQL, Redis y almacenamiento
+# S3 incluidos. Referencia completa en docs/onprem/instalacion.md. Perfiles de tamaño: values-small/medium/large.yaml.
+# Instalación sin Internet: values-airgap.yaml (+ docs/onprem/sin-conexion.md).
+
+global:
+  # Registro donde están las imágenes (el espejo interno de la empresa, o el que cargó el paquete sin conexión).
+  imageRegistry: ""            # p. ej. registry.suempresa.local/workforce
+  imageTag: ""                 # vacío = appVersion del chart
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []         # [{name: regcred}]
+  # Dirección pública (la que escribe la gente en el navegador). Obligatoria.
+  host: ""                     # ia.suempresa.com
+
+images:
+  backend:   {repository: aiworkforce-backend}
+  frontend:  {repository: aiworkforce-frontend}
+  runtime:   {repository: aiworkforce-agent-runtime}
+  sandboxRunner: {repository: aiworkforce-sandbox-runner}
+  postgres:  {repository: postgres, tag: "16.6-alpine", absolute: true}      # absolute: no se antepone imageRegistry si imageRegistry está vacío
+  redis:     {repository: redis, tag: "7.4.2-alpine", absolute: true}
+  objects:   {repository: rustfs/rustfs, tag: "1.0.1", absolute: true}      # almacenamiento S3 incluido; puede cambiarlo por MinIO, Ceph…
+
+# ---- Modo de despliegue ----
+deployment:
+  mode: onprem                 # onprem exige licencia; hosted es solo nuestra demo
+  offline: false               # true = sin conexión: el producto rechaza conexiones fuera de la red privada
+  onPremRegion: ""             # región del centro de datos (mx, eu, br…): satisface reglas de residencia de los modelos locales
+  license:
+    existingSecret: ""         # Secret con la clave `license` (archivo .wflic). Opcional: también se sube en Administración › Licencia.
+    secretKey: license
+
+# ---- Secretos ----
+# Si no indica existingSecret, el chart crea uno con valores aleatorios (estables entre upgrades con `lookup`).
+# En producción use existingSecret (Vault, External Secrets, Sealed Secrets…). Claves esperadas:
+#   jwt-secret, runtime-token, connections-kek, postgres-password, redis-password, s3-access-key, s3-secret-key, sandbox-token
+secrets:
+  existingSecret: ""
+  # CONNECTIONS_KEK: respáldela FUERA del clúster; sin ella las claves guardadas no se pueden leer (docs/onprem/respaldo.md).
+
+# ---- Aplicación ----
+backend:
+  replicas: 2
+  resources: {requests: {cpu: 250m, memory: 384Mi}, limits: {cpu: "1", memory: 768Mi}}
+  # Variables adicionales (valores no secretos). Los secretos van en secrets.existingSecret o extraEnvFrom.
+  env: {}
+  extraEnvFrom: []
+  budgetUsd: "0"               # tope de gasto de IA por mes en moneda de contrato; 0 = sin tope global (cada departamento fija los suyos)
+  allowedOrigins: ""           # vacío = https://<global.host>
+  trustedProxies: ""           # CIDR del ingress controller para leer la IP real (p. ej. 10.0.0.0/8)
+  logFormat: json
+  hpa: {enabled: true, minReplicas: 2, maxReplicas: 6, targetCPU: 70}
+  pdb: {enabled: true, minAvailable: 1}
+  tmpSizeLimit: 2Gi            # disco temporal para subidas en streaming (/tmp)
+
+frontend:
+  replicas: 2
+  resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {cpu: 500m, memory: 512Mi}}
+  hpa: {enabled: true, minReplicas: 2, maxReplicas: 4, targetCPU: 75}
+  pdb: {enabled: true, minAvailable: 1}
+
+runtime:
+  replicas: 2
+  resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "1", memory: 1Gi}}
+  hpa: {enabled: true, minReplicas: 2, maxReplicas: 8, targetCPU: 70}
+  pdb: {enabled: true, minAvailable: 1}
+  env: {}
+
+# ---- Modelos de IA (la empresa elige: locales y/o un proveedor externo con SUS claves) ----
+models:
+  defaultProvider: ""          # PLATFORM_LLM_PROVIDER: vllm | ollama | lmstudio | tgi | azure_openai | openai | anthropic | gemini | deepseek | custom
+  platformModel: ""            # PLATFORM_LLM_MODEL
+  providerOrder: ""            # MODEL_PROVIDER_ORDER, p. ej. "vllm,azure_openai"
+  allowedProviders: ""         # ALLOWED_PROVIDERS: techo de la plataforma (p. ej. "vllm,ollama" = nada sale de la red)
+  preferLocal: false           # los modelos propios responden primero
+  # Servidores propios (OpenAI-compatibles). baseUrl obligatorio; la clave es opcional.
+  local:
+    vllm:     {baseUrl: "", model: "", apiKeySecret: ""}
+    ollama:   {baseUrl: "", model: "", apiKeySecret: ""}
+    lmstudio: {baseUrl: "", model: "", apiKeySecret: ""}
+    tgi:      {baseUrl: "", model: "", apiKeySecret: ""}
+  # Azure OpenAI (endpoint privado / Private Link). private=true declara que el nombre resuelve a una dirección privada.
+  azureOpenai: {baseUrl: "", model: "", apiKeySecret: "", private: false}
+  # Proveedores externos con las claves de la empresa: cada clave va en un Secret (clave: "api-key" por defecto).
+  cloud:
+    openai:    {secret: "", baseUrl: "", model: ""}
+    anthropic: {secret: "", model: ""}
+    gemini:    {secret: "", model: ""}
+    deepseek:  {secret: "", model: ""}
+  # Niveles de modelo (small/large) por proveedor: MODEL_TIER_<NIVEL>_<PROVEEDOR>
+  tiers: {}                    # p. ej. {small: {ollama: "llama3.2:3b"}, large: {vllm: "llama-3.3-70b"}}
+  # Proxy HTTP(S) corporativo para llegar a proveedores externos (el tráfico a la red privada no pasa por él).
+  proxy: {https: "", http: "", noProxy: ".svc,.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"}
+  # Topes por proveedor (USD/día, por réplica del runtime; el tope global y por departamento los fija la plataforma).
+  dailyUsdCap: {}              # p. ej. {openai: 50, azure_openai: 200}
+  # Dominios/hosts internos que deben tratarse como "dentro de la red" aunque parezcan públicos.
+  localEndpointDomains: ""
+  embeddings:
+    provider: ""               # vllm | ollama | lmstudio | tgi (locales) | openai | gemini
+    baseUrl: ""
+    model: ""
+    dimensions: ""
+
+# ---- Datos ----
+postgresql:
+  bundled: true                # false = use su propio PostgreSQL 16 (externalDatabase)
+  persistence: {size: 50Gi, storageClass: ""}
+  resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {cpu: "2", memory: 4Gi}}
+  # Archivado de WAL al almacenamiento de objetos (recuperación a un punto en el tiempo, docs/onprem/respaldo.md)
+  walArchive: {enabled: false, bucket: wfai-wal, retentionDays: 14}
+externalDatabase:
+  existingSecret: ""           # Secret con `database-url` (postgres://usuario:clave@host:5432/db?sslmode=require)
+  migrateExistingSecret: ""    # opcional: `migrate-database-url` con un usuario dueño del esquema
+
+redis:
+  bundled: true
+  persistence: {size: 5Gi, storageClass: ""}
+  resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 384Mi}}
+  maxmemory: 256mb
+externalRedis:
+  existingSecret: ""           # Secret con `redis-url`
+
+objects:
+  bundled: true                # false = su propio S3 (MinIO, Ceph RGW, Dell ECS, NetApp StorageGRID, S3 de nube privada)
+  persistence: {size: 200Gi, storageClass: ""}
+  resources: {requests: {cpu: 200m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+  bucket: wfai-drive
+  region: us-east-1
+  pathStyle: true
+  external:
+    endpoint: ""               # https://s3.suempresa.local
+    existingSecret: ""         # Secret con `s3-access-key` y `s3-secret-key`
+
+# ---- Sandbox de código (OFF por defecto) ----
+# El runner ejecuta código de agentes en contenedores desechables y necesita un daemon Docker. En Kubernetes se despliega con un
+# sidecar Docker-in-Docker (privilegiado) en su propio pod: actívelo solo si su política lo permite (docs/onprem/seguridad.md).
+sandbox:
+  enabled: false
+  maxRuntimeSeconds: 60
+  maxRunsPerDay: 20
+
+# ---- Red ----
+ingress:
+  enabled: true
+  className: ""                # nginx, traefik, haproxy…
+  annotations: {}              # p. ej. nginx.ingress.kubernetes.io/proxy-read-timeout: "3600" (WebSocket)
+  tls:
+    enabled: true
+    secretName: ""             # Secret TLS existente (CA corporativa). Vacío + certManager.issuer = cert-manager lo emite.
+    certManager: {issuer: "", kind: ClusterIssuer}
+
+networkPolicy:
+  enabled: true
+  # Namespace y etiquetas del ingress controller que puede llegar al frontend y al backend.
+  ingressNamespaceLabels: {kubernetes.io/metadata.name: ingress-nginx}
+  # Destinos a los que el runtime puede salir (modelos). Vacío = solo DNS y el clúster. Ejemplos de CIDR de su red de GPUs.
+  modelEgressCIDRs: []         # ["10.20.0.0/16"]
+  # true = además puede salir a Internet (proveedores externos). Con deployment.offline=true se ignora.
+  allowInternetEgress: false
+  # Salida del backend a sistemas propios (SMTP, IdP, SIEM, ERP): CIDRs permitidos.
+  backendEgressCIDRs: []
+
+# ---- Seguridad de los pods (Pod Security "restricted") ----
+podSecurity:
+  runAsUser: 10001
+  fsGroup: 10001
+serviceAccount: {create: true, annotations: {}}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: true
+
+# ---- Observabilidad ----
+metrics:
+  # El backend publica métricas Prometheus en /api/public/v1/metrics (exige un token de API con permiso usage:read).
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    tokenSecret: ""            # Secret con la clave `token`
+    labels: {}                 # p. ej. {release: kube-prometheus-stack}
+  grafanaDashboard: {enabled: false, labelKey: grafana_dashboard}
+  prometheusRule: {enabled: false, labels: {}}

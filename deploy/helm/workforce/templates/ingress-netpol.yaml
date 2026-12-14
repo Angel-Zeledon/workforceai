@@ -1,0 +1,110 @@
+{{- $name := include "wf.fullname" . -}}
+{{- if .Values.ingress.enabled }}
+{{- $host := include "wf.host" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{ include "wf.labels" . | nindent 4 }}
+  annotations:
+    {{- if and .Values.ingress.tls.enabled .Values.ingress.tls.certManager.issuer }}
+    cert-manager.io/{{ if eq .Values.ingress.tls.certManager.kind "Issuer" }}issuer{{ else }}cluster-issuer{{ end }}: {{ .Values.ingress.tls.certManager.issuer }}
+    {{- end }}
+    {{- with .Values.ingress.annotations }}{{ toYaml . | nindent 4 }}{{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ $host | quote }}]
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" $name) }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - {path: /api, pathType: Prefix, backend: {service: {name: {{ $name }}-backend, port: {number: 8080}}}}
+          - {path: /ws, pathType: Prefix, backend: {service: {name: {{ $name }}-backend, port: {number: 8080}}}}
+          - {path: /, pathType: Prefix, backend: {service: {name: {{ $name }}-frontend, port: {number: 3000}}}}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Todo se niega por defecto; se abre solo lo necesario.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-default-deny
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{namespaceSelector: {}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-edge
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions: [{key: app.kubernetes.io/component, operator: In, values: [frontend, backend]}]
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {{ toYaml .Values.networkPolicy.ingressNamespaceLabels | nindent 14 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-internal
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}}
+  policyTypes: [Ingress, Egress]
+  # Dentro de la release: backend -> runtime, postgres, redis, objects, sandbox; frontend -> backend (SSR).
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}}}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}}}]
+{{- if or .Values.networkPolicy.backendEgressCIDRs }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-backend-egress
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: backend}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- range .Values.networkPolicy.backendEgressCIDRs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+{{- end }}
+---
+# Salida del runtime: SOLO a los CIDR de sus modelos; a Internet únicamente si se permite y no es modo sin conexión.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-runtime-egress
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: runtime}}
+  policyTypes: [Egress]
+  egress:
+    {{- range .Values.networkPolicy.modelEgressCIDRs }}
+    - to: [{ipBlock: {cidr: {{ . | quote }}}}]
+    {{- end }}
+    {{- if and .Values.networkPolicy.allowInternetEgress (not .Values.deployment.offline) }}
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]}}]
+    {{- end }}
+    {{- if not (or .Values.networkPolicy.modelEgressCIDRs (and .Values.networkPolicy.allowInternetEgress (not .Values.deployment.offline))) }}
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}}}]
+    {{- end }}
+{{- end }}

@@ -1,0 +1,122 @@
+{{- $secret := include "wf.secretName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wf.fullname" . }}-frontend
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.frontend.hpa.enabled }}
+  replicas: {{ .Values.frontend.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "frontend" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "frontend" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "wf.fullname" . }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      {{- include "wf.podSecurity" . | nindent 6 }}
+      {{- include "wf.scheduling" (dict "root" . "component" "frontend") | nindent 6 }}
+      containers:
+        - name: frontend
+          image: {{ include "wf.image" (dict "root" . "key" "frontend") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 3000}]
+          env:
+            - {name: NEXT_TELEMETRY_DISABLED, value: "1"}
+            - {name: HOSTNAME, value: "0.0.0.0"}
+          readinessProbe: {httpGet: {path: /, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /, port: http}, initialDelaySeconds: 20, periodSeconds: 20}
+          resources: {{ toYaml .Values.frontend.resources | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}, {name: nextcache, mountPath: /app/.next/cache}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: nextcache, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wf.fullname" . }}-frontend
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "frontend" "Release" .Release) | nindent 4 }}
+  ports: [{name: http, port: 3000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wf.fullname" . }}-runtime
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.runtime.hpa.enabled }}
+  replicas: {{ .Values.runtime.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "runtime" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "runtime" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "wf.fullname" . }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      {{- include "wf.podSecurity" . | nindent 6 }}
+      {{- include "wf.scheduling" (dict "root" . "component" "runtime") | nindent 6 }}
+      containers:
+        - name: runtime
+          image: {{ include "wf.image" (dict "root" . "key" "runtime") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            {{- include "wf.commonEnv" . | nindent 12 }}
+            {{- include "wf.proxyEnv" . | nindent 12 }}
+            {{- include "wf.modelEnv" . | nindent 12 }}
+            - name: RUNTIME_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: runtime-token}}
+            {{- range $k, $v := .Values.runtime.env }}
+            - {name: {{ $k }}, value: {{ $v | quote }}}
+            {{- end }}
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, initialDelaySeconds: 20, periodSeconds: 20}
+          resources: {{ toYaml .Values.runtime.resources | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wf.fullname" . }}-runtime
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "runtime" "Release" .Release) | nindent 4 }}
+  ports: [{name: http, port: 8000, targetPort: http}]
+{{- range $c := list "backend" "frontend" "runtime" }}
+{{- $v := index $.Values $c }}
+{{- if $v.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "wf.fullname" $ }}-{{ $c }}
+  labels: {{ include "wf.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ include "wf.fullname" $ }}-{{ $c }}}
+  minReplicas: {{ $v.hpa.minReplicas }}
+  maxReplicas: {{ $v.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ $v.hpa.targetCPU }}}}
+{{- end }}
+{{- if $v.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "wf.fullname" $ }}-{{ $c }}
+  labels: {{ include "wf.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $v.pdb.minAvailable }}
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" $c "Release" $.Release) | nindent 6 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,157 @@
+{{- $secret := include "wf.secretName" . -}}
+{{- $name := include "wf.fullname" . -}}
+{{- if .Values.postgresql.bundled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-postgres
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-postgres
+  replicas: 1
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "postgres" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "postgres" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: {{ include "wf.image" (dict "root" . "key" "postgres") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          ports: [{name: pg, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_USER, value: workforce}
+            - {name: POSTGRES_DB, value: workforce}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+          readinessProbe: {exec: {command: [pg_isready, -U, workforce, -d, workforce]}, periodSeconds: 10}
+          livenessProbe: {exec: {command: [pg_isready, -U, workforce, -d, workforce]}, initialDelaySeconds: 30, periodSeconds: 20}
+          resources: {{ toYaml .Values.postgresql.resources | nindent 12 }}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}, {name: run, mountPath: /var/run/postgresql}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: run, emptyDir: {}}, {name: tmp, emptyDir: {}}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.postgresql.persistence.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-postgres
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "postgres" "Release" .Release) | nindent 4 }}
+  ports: [{name: pg, port: 5432, targetPort: pg}]
+{{- end }}
+{{- if .Values.redis.bundled }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-redis
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-redis
+  replicas: 1
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "redis" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "redis" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: redis
+          image: {{ include "wf.image" (dict "root" . "key" "redis") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          command: [sh, -c, 'exec redis-server --requirepass "$REDIS_PASSWORD" --maxmemory {{ .Values.redis.maxmemory }} --maxmemory-policy allkeys-lru --appendonly yes --dir /data']
+          ports: [{name: redis, containerPort: 6379}]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: redis-password}}
+          readinessProbe: {tcpSocket: {port: redis}, periodSeconds: 10}
+          resources: {{ toYaml .Values.redis.resources | nindent 12 }}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.redis.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.redis.persistence.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-redis
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "redis" "Release" .Release) | nindent 4 }}
+  ports: [{name: redis, port: 6379, targetPort: redis}]
+{{- end }}
+{{- if .Values.objects.bundled }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-objects
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-objects
+  replicas: 1
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "objects" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "objects" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      securityContext: {runAsNonRoot: true, runAsUser: {{ .Values.podSecurity.runAsUser }}, fsGroup: {{ .Values.podSecurity.fsGroup }}, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: objects
+          image: {{ include "wf.image" (dict "root" . "key" "objects") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          ports: [{name: s3, containerPort: 9000}]
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: s3-access-key}}
+            - name: RUSTFS_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: s3-secret-key}}
+          readinessProbe: {tcpSocket: {port: s3}, periodSeconds: 10}
+          resources: {{ toYaml .Values.objects.resources | nindent 12 }}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.objects.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.objects.persistence.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-objects
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "objects" "Release" .Release) | nindent 4 }}
+  ports: [{name: s3, port: 9000, targetPort: s3}]
+{{- end }}
