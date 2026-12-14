@@ -80,7 +80,11 @@ type AuthorityIssue struct {
 	Severity IssueSeverity `json:"severity"`
 	Code     string        `json:"code"`
 	Row      int           `json:"row,omitempty"` // row of the sheet, when it is about one
-	Text     string        `json:"text"`
+	// Args are the values the sentence of the code needs (row numbers, amounts, what the sheet wrote): the screens
+	// write the sentence in the language of the person from Code and Args. Text is the Spanish sentence for logs and
+	// tests; it is never sent to a screen.
+	Args map[string]string `json:"args,omitempty"`
+	Text string            `json:"-"`
 }
 
 // AuthorityLookup resolves what the sheet names. A nil function resolves nothing.
@@ -258,8 +262,8 @@ func parseAuthAmount(s string) (v float64, unlimited bool, ok bool) {
 func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup) (AuthorityMatrix, []AuthorityIssue) {
 	var m AuthorityMatrix
 	var issues []AuthorityIssue
-	bad := func(sev IssueSeverity, code string, row int, f string, a ...any) {
-		issues = append(issues, AuthorityIssue{Severity: sev, Code: code, Row: row, Text: fmt.Sprintf(f, a...)})
+	bad := func(sev IssueSeverity, code string, row int, args map[string]string, f string, a ...any) {
+		issues = append(issues, AuthorityIssue{Severity: sev, Code: code, Row: row, Args: args, Text: fmt.Sprintf(f, a...)})
 	}
 	hdr, cols := -1, map[string]int{}
 	for i := 0; i < len(rows) && i < 10; i++ {
@@ -280,7 +284,7 @@ func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup
 		}
 	}
 	if hdr < 0 {
-		bad(IssueError, "no_header", 0, "No encontré las columnas de la matriz: se necesitan al menos el monto («desde» y «hasta») y el aprobador. Usa los nombres que ya tiene tu hoja, por ejemplo «Tipo», «Departamento», «Desde», «Hasta», «Moneda» y «Aprobador».")
+		bad(IssueError, "no_header", 0, nil, "No encontré las columnas de la matriz: se necesitan al menos el monto («desde» y «hasta») y el aprobador. Usa los nombres que ya tiene tu hoja, por ejemplo «Tipo», «Departamento», «Desde», «Hasta», «Moneda» y «Aprobador».")
 		return m, issues
 	}
 	get := func(row []string, k string) string {
@@ -303,14 +307,14 @@ func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup
 			continue
 		}
 		if len(m.Rows) >= MaxAuthorityRows {
-			bad(IssueError, "too_many", n, "La matriz tiene demasiadas filas (máximo %d).", MaxAuthorityRows)
+			bad(IssueError, "too_many", n, map[string]string{"max": fmt.Sprint(MaxAuthorityRows)}, "La matriz tiene demasiadas filas (máximo %d).", MaxAuthorityRows)
 			break
 		}
 		r := AuthorityRow{Source: n, Level: 1}
 		r.CommitText = get(row, "commitment")
 		r.Commitment = CommitmentKind(r.CommitText)
 		if r.Commitment == "" {
-			bad(IssueError, "unknown_commitment", n, "Fila %d: no reconozco el tipo de compromiso «%s». Usa compra, pago, contrato, gasto, contratación o «todos».", n, r.CommitText)
+			bad(IssueError, "unknown_commitment", n, map[string]string{"value": r.CommitText}, "Fila %d: no reconozco el tipo de compromiso «%s». Usa compra, pago, contrato, gasto, contratación o «todos».", n, r.CommitText)
 		}
 		r.DeptText = get(row, "dept")
 		switch t := NormalizeKey(r.DeptText); t {
@@ -318,18 +322,18 @@ func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup
 			r.Dept = ""
 		default:
 			if lk.Dept == nil {
-				bad(IssueError, "unknown_dept", n, "Fila %d: no puedo comprobar el departamento «%s».", n, r.DeptText)
+				bad(IssueError, "unknown_dept", n, map[string]string{"value": r.DeptText}, "Fila %d: no puedo comprobar el departamento «%s».", n, r.DeptText)
 			} else if id, ok := lk.Dept(r.DeptText); ok {
 				r.Dept = id
 			} else {
-				bad(IssueError, "unknown_dept", n, "Fila %d: el departamento «%s» no existe en el organigrama. Escríbelo como aparece (por ejemplo «Finanzas > Cuentas por pagar») o créalo antes.", n, r.DeptText)
+				bad(IssueError, "unknown_dept", n, map[string]string{"value": r.DeptText}, "Fila %d: el departamento «%s» no existe en el organigrama. Escríbelo como aparece (por ejemplo «Finanzas > Cuentas por pagar») o créalo antes.", n, r.DeptText)
 			}
 		}
 		if c := get(row, "currency"); c != "" {
 			if cur := NormalizeCurrency(c); validCurrency(cur) && len(strings.TrimSpace(c)) == 3 {
 				r.Currency = cur
 			} else {
-				bad(IssueError, "bad_currency", n, "Fila %d: la moneda «%s» no es un código de tres letras como MXN o USD.", n, c)
+				bad(IssueError, "bad_currency", n, map[string]string{"value": c}, "Fila %d: la moneda «%s» no es un código de tres letras como MXN o USD.", n, c)
 			}
 		} else {
 			r.Currency = org
@@ -341,9 +345,9 @@ func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup
 		mx, mxUnl, okMax := parseAuthAmount(get(row, "max"))
 		switch {
 		case !okMin || mnUnl:
-			bad(IssueError, "bad_amount", n, "Fila %d: no entiendo el monto «desde» («%s»).", n, get(row, "min"))
+			bad(IssueError, "bad_amount", n, map[string]string{"which": "min", "value": get(row, "min")}, "Fila %d: no entiendo el monto «desde» («%s»).", n, get(row, "min"))
 		case !okMax && get(row, "max") != "":
-			bad(IssueError, "bad_amount", n, "Fila %d: no entiendo el monto «hasta» («%s»).", n, get(row, "max"))
+			bad(IssueError, "bad_amount", n, map[string]string{"which": "max", "value": get(row, "max")}, "Fila %d: no entiendo el monto «hasta» («%s»).", n, get(row, "max"))
 		case get(row, "max") == "":
 			r.Unlimited = true // an empty «hasta» is «en adelante»
 		case mxUnl:
@@ -353,28 +357,28 @@ func ParseAuthorityTable(rows [][]string, orgCurrency string, lk AuthorityLookup
 		}
 		r.Min = mn
 		if mn < 0 || (!r.Unlimited && r.Max < 0) {
-			bad(IssueError, "negative", n, "Fila %d: los montos no pueden ser negativos.", n)
+			bad(IssueError, "negative", n, nil, "Fila %d: los montos no pueden ser negativos.", n)
 		}
 		if !r.Unlimited && r.Max < r.Min {
-			bad(IssueError, "min_gt_max", n, "Fila %d: el monto «hasta» (%s) es menor que el «desde» (%s).", n, fmtAmt(r.Max), fmtAmt(r.Min))
+			bad(IssueError, "min_gt_max", n, map[string]string{"min": fmtAmt(r.Min), "max": fmtAmt(r.Max)}, "Fila %d: el monto «hasta» (%s) es menor que el «desde» (%s).", n, fmtAmt(r.Max), fmtAmt(r.Min))
 		}
 		if lv := get(row, "level"); lv != "" {
 			if f, ok := ParseAmount(lv); ok && f >= 1 && f <= 9 && f == math.Trunc(f) {
 				r.Level = int(f)
 			} else {
-				bad(IssueError, "bad_level", n, "Fila %d: el nivel «%s» debe ser un número del 1 al 9.", n, lv)
+				bad(IssueError, "bad_level", n, map[string]string{"value": lv}, "Fila %d: el nivel «%s» debe ser un número del 1 al 9.", n, lv)
 			}
 		}
 		r.Label = get(row, "approver")
 		if a, ok := lk.approver(r.Label); ok {
 			r.Approver = a
 		} else {
-			bad(IssueError, "unknown_approver", n, "Fila %d: no conozco al aprobador «%s». Debe ser un cargo conocido (dirección, líder del departamento, responsable del presupuesto), una persona de la empresa o un puesto del organigrama.", n, r.Label)
+			bad(IssueError, "unknown_approver", n, map[string]string{"value": r.Label}, "Fila %d: no conozco al aprobador «%s». Debe ser un cargo conocido (dirección, líder del departamento, responsable del presupuesto), una persona de la empresa o un puesto del organigrama.", n, r.Label)
 		}
 		m.Rows = append(m.Rows, r)
 	}
 	if len(m.Rows) == 0 && len(issues) == 0 {
-		bad(IssueError, "empty", 0, "La hoja no trae filas debajo del encabezado.")
+		bad(IssueError, "empty", 0, nil, "La hoja no trae filas debajo del encabezado.")
 	}
 	issues = append(issues, validateAuthorityRows(m.Rows)...)
 	sort.SliceStable(issues, func(i, j int) bool {
@@ -466,32 +470,43 @@ func validateAuthorityRows(rows []AuthorityRow) []AuthorityIssue {
 			where = "todos los departamentos"
 		}
 		ctx := fmt.Sprintf("«%s» en %s (%s)", label, where, k.cur)
+		base := map[string]string{"kind": g[0].CommitText, "dept": g[0].DeptText, "currency": k.cur}
+		with := func(kv ...string) map[string]string {
+			m := map[string]string{}
+			for k, v := range base {
+				m[k] = v
+			}
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[kv[i]] = kv[i+1]
+			}
+			return m
+		}
 		if g[0].Min > cent && k.level == 1 {
-			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "gap_from_zero", Row: g[0].Source,
+			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "gap_from_zero", Row: g[0].Source, Args: with("to", fmtAmt(g[0].Min)),
 				Text: fmt.Sprintf("%s: de 0 a %s no hay aprobador en la matriz; esos montos los aprueba el líder del departamento por defecto.", ctx, fmtAmt(g[0].Min))})
 		}
 		for i := 1; i < len(g); i++ {
 			prev, cur := g[i-1], g[i]
 			switch {
 			case prev.Unlimited:
-				out = append(out, AuthorityIssue{Severity: IssueError, Code: "overlap", Row: cur.Source,
+				out = append(out, AuthorityIssue{Severity: IssueError, Code: "overlap", Row: cur.Source, Args: with("other", fmt.Sprint(prev.Source), "unlimited", "1", "min", fmtAmt(cur.Min)),
 					Text: fmt.Sprintf("%s: la fila %d no tiene límite superior y la fila %d empieza en %s: se traslapan.", ctx, prev.Source, cur.Source, fmtAmt(cur.Min))})
 			case cur.Min < prev.Max-1e-9:
-				out = append(out, AuthorityIssue{Severity: IssueError, Code: "overlap", Row: cur.Source,
+				out = append(out, AuthorityIssue{Severity: IssueError, Code: "overlap", Row: cur.Source, Args: with("other", fmt.Sprint(prev.Source), "max", fmtAmt(prev.Max), "min", fmtAmt(cur.Min)),
 					Text: fmt.Sprintf("%s: las filas %d (hasta %s) y %d (desde %s) se traslapan: un mismo monto tendría dos aprobadores distintos.", ctx, prev.Source, fmtAmt(prev.Max), cur.Source, fmtAmt(cur.Min))})
 			case math.Abs(cur.Min-prev.Max) <= 1e-9:
 				if cur.Approver != prev.Approver {
-					out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "shared_edge", Row: cur.Source,
+					out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "shared_edge", Row: cur.Source, Args: with("other", fmt.Sprint(prev.Source), "edge", fmtAmt(cur.Min)),
 						Text: fmt.Sprintf("%s: %s es el límite de la fila %d y el inicio de la fila %d. Un monto justo en ese límite lo aprueba el aprobador de la banda superior.", ctx, fmtAmt(cur.Min), prev.Source, cur.Source)})
 				}
 			case cur.Min-prev.Max > cent+1e-9:
-				out = append(out, AuthorityIssue{Severity: IssueError, Code: "gap", Row: cur.Source,
+				out = append(out, AuthorityIssue{Severity: IssueError, Code: "gap", Row: cur.Source, Args: with("other", fmt.Sprint(prev.Source), "from", fmtAmt(prev.Max), "to", fmtAmt(cur.Min)),
 					Text: fmt.Sprintf("%s: entre %s (fin de la fila %d) y %s (inicio de la fila %d) no hay aprobador: faltan esos montos.", ctx, fmtAmt(prev.Max), prev.Source, fmtAmt(cur.Min), cur.Source)})
 			}
 		}
 		last := g[len(g)-1]
 		if !last.Unlimited && k.level == 1 {
-			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "no_top", Row: last.Source,
+			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "no_top", Row: last.Source, Args: with("max", fmtAmt(last.Max)),
 				Text: fmt.Sprintf("%s: por encima de %s no hay fila; esos montos suben a la dirección.", ctx, fmtAmt(last.Max))})
 		}
 	}
@@ -500,7 +515,7 @@ func validateAuthorityRows(rows []AuthorityRow) []AuthorityIssue {
 	for _, r := range rows {
 		key := fmt.Sprint(r.Commitment, "|", r.Dept, "|", r.Currency, "|", r.Level, "|", r.Min, "|", r.Max, "|", r.Unlimited, "|", r.Approver)
 		if first, ok := seen[key]; ok {
-			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "duplicate", Row: r.Source, Text: fmt.Sprintf("La fila %d repite la fila %d.", r.Source, first)})
+			out = append(out, AuthorityIssue{Severity: IssueWarning, Code: "duplicate", Row: r.Source, Args: map[string]string{"other": fmt.Sprint(first)}, Text: fmt.Sprintf("La fila %d repite la fila %d.", r.Source, first)})
 		} else {
 			seen[key] = r.Source
 		}
@@ -521,15 +536,33 @@ type AuthorityQuery struct {
 type ChainStep struct {
 	Level    int      `json:"level"`
 	Approver Approver `json:"approver"`
-	Label    string   `json:"label"`
-	Row      int      `json:"row,omitempty"` // row of the sheet that says it (0 = a default)
-	Why      string   `json:"why"`
+	// Label is how the approver is shown in sentences written by the server (logs, the reason of an approval); the
+	// screens do not use it: they write the role from Approver.Kind and show Sheet when the sheet named somebody.
+	Label string `json:"-"`
+	Sheet string `json:"sheet,omitempty"` // the approver as the sheet wrote it (a name, an e-mail, a title)
+	Row   int    `json:"row,omitempty"`   // row of the sheet that says it (0 = a default)
+	// The band that decided this level (the screens write «de X a Y, aprueba Z»).
+	Min       float64 `json:"min"`
+	Max       float64 `json:"max"`
+	Unlimited bool    `json:"unlimited,omitempty"`
+	Currency  string  `json:"currency,omitempty"`
+	Dept      string  `json:"dept,omitempty"`
+	Why       string  `json:"-"`
 }
 
 // AuthorityChain is the answer to «¿Quién aprobaría esto?».
 type AuthorityChain struct {
 	Steps       []ChainStep `json:"steps"`
-	Explanation []string    `json:"explanation"` // plain sentences, in order
+	Explanation []string    `json:"-"` // plain sentences in Spanish, for logs and the reason of an approval; the screens use the fields below
+	// Reason says why the direction decides when no row does (Fallback): no_matrix, bad_amount, no_rows, no_band or
+	// no_rate (with ReasonArgs). Empty when the matrix named the approvers.
+	Reason     string            `json:"reason,omitempty"`
+	ReasonArgs map[string]string `json:"reason_args,omitempty"`
+	// What was compared: this commitment (Amount), the related ones of the window (Prior), in Currency.
+	Amount   float64 `json:"amount"`
+	Prior    float64 `json:"prior,omitempty"`
+	Currency string  `json:"currency"`
+	Window   int     `json:"window_days,omitempty"`
 	// Fallback is true when no row of the matrix covers the commitment: the direction decides.
 	Fallback bool `json:"fallback"`
 	// Compared is the amount the bands were compared with (this commitment plus the related ones), in the currency of
@@ -544,18 +577,22 @@ func (m *AuthorityMatrix) Resolve(q AuthorityQuery, orgCurrency string) Authorit
 	if strings.TrimSpace(q.Currency) != "" {
 		cur = NormalizeCurrency(q.Currency)
 	}
-	var out AuthorityChain
-	top := func(why string) AuthorityChain {
+	out := AuthorityChain{Amount: q.Amount, Prior: math.Max(q.Prior, 0), Currency: cur}
+	top := func(code string, args map[string]string, why string) AuthorityChain {
 		out.Fallback = true
+		out.Reason, out.ReasonArgs = code, args
 		out.Steps = []ChainStep{{Level: 1, Approver: Approver{Kind: ApproverDirection}, Label: "la dirección", Why: why}}
 		out.Explanation = append(out.Explanation, why)
 		return out
 	}
 	if m.IsZero() {
-		return top("La empresa no cargó una matriz de autoridad: decide la dirección.")
+		return top("no_matrix", nil, "La empresa no cargó una matriz de autoridad: decide la dirección.")
 	}
 	if q.Amount < 0 || math.IsNaN(q.Amount) || math.IsInf(q.Amount, 0) {
-		return top("El monto no se pudo leer: por prudencia decide la dirección.")
+		return top("bad_amount", nil, "El monto no se pudo leer: por prudencia decide la dirección.")
+	}
+	if m != nil {
+		out.Window = m.Window()
 	}
 	commit := q.Commitment
 	total := q.Amount + math.Max(q.Prior, 0)
@@ -580,7 +617,7 @@ func (m *AuthorityMatrix) Resolve(q AuthorityQuery, orgCurrency string) Authorit
 		cand = append(cand, r)
 	}
 	if len(cand) == 0 {
-		return top("Ninguna fila de la matriz cubre este tipo de compromiso en este departamento: decide la dirección.")
+		return top("no_rows", nil, "Ninguna fila de la matriz cubre este tipo de compromiso en este departamento: decide la dirección.")
 	}
 
 	// rows in the currency of the commitment decide when there are any; the rows of another currency are only the
@@ -614,7 +651,7 @@ func (m *AuthorityMatrix) Resolve(q AuthorityQuery, orgCurrency string) Authorit
 		if r.Currency != cur {
 			conv, ok := m.convert(total, cur, r.Currency, org)
 			if !ok {
-				return top(fmt.Sprintf("El compromiso es en %s y la matriz está en %s sin un tipo de cambio cargado para compararlos: no se adivina, decide la dirección.", cur, r.Currency))
+				return top("no_rate", map[string]string{"currency": cur, "matrix": r.Currency}, fmt.Sprintf("El compromiso es en %s y la matriz está en %s sin un tipo de cambio cargado para compararlos: no se adivina, decide la dirección.", cur, r.Currency))
 			}
 			amt = conv
 			words = conv
@@ -627,13 +664,14 @@ func (m *AuthorityMatrix) Resolve(q AuthorityQuery, orgCurrency string) Authorit
 		if !r.Unlimited && math.Abs(amt-r.Max) <= 1e-9 && hasBandStartingAt(cand, r, r.Max) {
 			continue
 		}
-		st := ChainStep{Level: r.Level, Approver: r.Approver, Label: approverName(r.Approver, r.Label), Row: r.Source, Why: bandWhy(r, r.Currency)}
+		st := ChainStep{Level: r.Level, Approver: r.Approver, Label: approverName(r.Approver, r.Label), Sheet: strings.TrimSpace(r.Label), Row: r.Source, Min: r.Min, Max: r.Max,
+			Unlimited: r.Unlimited, Currency: r.Currency, Dept: r.DeptText, Why: bandWhy(r, r.Currency)}
 		if old, ok := byLevel[r.Level]; !ok || r.Approver.Rank() > old.rank {
 			byLevel[r.Level] = pick{st, r.Approver.Rank()}
 		}
 	}
 	if len(byLevel) == 0 {
-		return top(fmt.Sprintf("El monto %s no cae en ninguna banda de la matriz para este tipo y departamento: decide la dirección.", money(total, cur)))
+		return top("no_band", map[string]string{"total": fmtGrouped(total), "currency": cur}, fmt.Sprintf("El monto %s no cae en ninguna banda de la matriz para este tipo y departamento: decide la dirección.", money(total, cur)))
 	}
 	levels := make([]int, 0, len(byLevel))
 	for l := range byLevel {

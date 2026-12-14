@@ -6,7 +6,7 @@ import (
 )
 
 // ReceiptReading is what could be read from the text of a receipt photo (the OCR gives the text; this reads the figures).
-// It never guesses silently: Doubts lists what the person must confirm.
+// It never guesses silently: Doubts lists what the person must confirm, as codes the screens write: no_text, no_date, no_total_word, no_amount, no_category.
 type ReceiptReading struct {
 	Line   ExpenseLine `json:"line"`
 	Doubts []string    `json:"doubts,omitempty"`
@@ -35,7 +35,7 @@ func ReadReceiptText(text, person, defaultCurrency string, row int) ReceiptReadi
 	rr := ReceiptReading{Line: ExpenseLine{Row: row, Person: person, Receipt: true, Currency: defaultCurrency}}
 	f := fold1(text)
 	if strings.TrimSpace(f) == "" {
-		rr.Doubts = append(rr.Doubts, "No se pudo leer texto en la foto: súbela más clara o captura el gasto a mano.")
+		rr.Doubts = append(rr.Doubts, "no_text")
 		return rr
 	}
 	if m := reDateA.FindStringSubmatch(text); m != nil {
@@ -43,7 +43,7 @@ func ReadReceiptText(text, person, defaultCurrency string, row int) ReceiptReadi
 	} else if m := reDateB.FindStringSubmatch(text); m != nil {
 		rr.Line.Date = normDate(m[1] + "/" + m[2] + "/" + m[3])
 	} else {
-		rr.Doubts = append(rr.Doubts, "No se encontró la fecha del gasto.")
+		rr.Doubts = append(rr.Doubts, "no_date")
 	}
 	// the amount: the one next to «total»; otherwise the largest figure with cents (and say so)
 	if m := reTotal.FindAllStringSubmatch(text, -1); len(m) > 0 {
@@ -60,9 +60,9 @@ func ReadReceiptText(text, person, defaultCurrency string, row int) ReceiptReadi
 		}
 		rr.Line.Amount = best
 		if best > 0 {
-			rr.Doubts = append(rr.Doubts, "No encontré la palabra «total»: tomé el importe más grande; confírmalo.")
+			rr.Doubts = append(rr.Doubts, "no_total_word")
 		} else {
-			rr.Doubts = append(rr.Doubts, "No se encontró el importe.")
+			rr.Doubts = append(rr.Doubts, "no_amount")
 		}
 	}
 	for cur, words := range map[string][]string{"USD": {"usd", "us$", "dolares"}, "EUR": {"eur", "€", "euros"}, "MXN": {"mxn", "pesos"}} {
@@ -85,7 +85,7 @@ func ReadReceiptText(text, person, defaultCurrency string, row int) ReceiptReadi
 		}
 	}
 	if rr.Line.Category == "otros" {
-		rr.Doubts = append(rr.Doubts, "No pude saber la categoría del gasto: se tomó como «otros».")
+		rr.Doubts = append(rr.Doubts, "no_category")
 	}
 	if reUUID.MatchString(text) || strings.Contains(f, "folio fiscal") || strings.Contains(f, "cfdi") {
 		rr.Line.Fiscal = true

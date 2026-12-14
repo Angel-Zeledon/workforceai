@@ -199,11 +199,14 @@ type MatchInput struct {
 
 // Reason is one thing the match found.
 type Reason struct {
-	Code     string      `json:"code"`
-	Line     string      `json:"line,omitempty"`
-	Text     string      `json:"text"` // for the person, in Spanish
-	Status   MatchStatus `json:"status"`
-	Variance float64     `json:"variance,omitempty"` // in the currency of the order; 0 for a reason that has no amount
+	Code string `json:"code"`
+	Line string `json:"line,omitempty"`
+	// Args are the values the sentence of Code needs (positional: "1", "2"...): the screens write it in the language of
+	// the person. Text is the Spanish sentence for logs and the reason of an approval; it is never sent to a screen.
+	Args     map[string]string `json:"args,omitempty"`
+	Text     string            `json:"-"`
+	Status   MatchStatus       `json:"status"`
+	Variance float64           `json:"variance,omitempty"` // in the currency of the order; 0 for a reason that has no amount
 }
 
 // LineMatch is the result of one invoice line.
@@ -217,8 +220,8 @@ type LineMatch struct {
 type MatchResult struct {
 	Status   MatchStatus `json:"status"`
 	Lines    []LineMatch `json:"lines"`
-	Reasons  []Reason    `json:"reasons"` // every reason, with the ones that block first
-	Summary  string      `json:"summary"`
+	Reasons  []Reason    `json:"reasons"`  // every reason, with the ones that block first
+	Summary  string      `json:"-"`        // Spanish, for logs; the screens write it from Status and the first blocking reason
 	Currency string      `json:"currency"` // of the order; the variances are in it
 	// ExceptionAmount is what the person who decides a blocked invoice is deciding: the sum of the numeric variances
 	// when that is all there is, the whole invoice when something else blocked it (a repeat, a missing line...).
@@ -320,12 +323,12 @@ func Match(in MatchInput) MatchResult {
 		sameRef := strings.TrimSpace(s.Ref) != "" && strings.EqualFold(strings.TrimSpace(s.Ref), strings.TrimSpace(in.Invoice.Ref))
 		sameSup := fold1(s.Supplier) == fold1(in.Invoice.Supplier) || in.Invoice.Supplier == "" || s.Supplier == ""
 		if sameRef && sameSup {
-			add(nil, Reason{Code: "duplicate_invoice", Status: MatchBlocked, Text: fmt.Sprintf("La factura %s ya se registró antes.", in.Invoice.Ref)})
+			add(nil, Reason{Code: "duplicate_invoice", Status: MatchBlocked, Text: fmt.Sprintf("La factura %s ya se registró antes.", in.Invoice.Ref), Args: posArgs("La factura %s ya se registró antes.", in.Invoice.Ref)})
 			break
 		}
 		if !sameRef && fold1(s.Supplier) == fold1(in.Invoice.Supplier) && s.Total != 0 && r2(s.Total) == r2(in.Invoice.Total) &&
 			strings.EqualFold(s.Currency, in.Invoice.Currency) && s.Date != "" && s.Date == in.Invoice.Date {
-			add(nil, Reason{Code: "possible_duplicate", Status: MatchBlocked, Text: "Ya hay una factura de este proveedor con el mismo total y la misma fecha (referencia " + s.Ref + "): parece repetida."})
+			add(nil, Reason{Code: "possible_duplicate", Status: MatchBlocked, Text: "Ya hay una factura de este proveedor con el mismo total y la misma fecha (referencia " + s.Ref + "): parece repetida.", Args: map[string]string{"1": s.Ref}})
 			break
 		}
 	}
@@ -340,7 +343,7 @@ func Match(in MatchInput) MatchResult {
 	poCur, invCur := strings.ToUpper(strings.TrimSpace(in.PO.Currency)), strings.ToUpper(strings.TrimSpace(in.Invoice.Currency))
 	if poCur != "" && invCur != "" && poCur != invCur {
 		if in.Rate <= 0 {
-			add(nil, Reason{Code: "currency_no_rate", Status: MatchBlocked, Text: fmt.Sprintf("La factura está en %s y el pedido en %s, y no hay un tipo de cambio de la empresa para compararlas.", invCur, poCur)})
+			add(nil, Reason{Code: "currency_no_rate", Status: MatchBlocked, Text: fmt.Sprintf("La factura está en %s y el pedido en %s, y no hay un tipo de cambio de la empresa para compararlas.", invCur, poCur), Args: posArgs("La factura está en %s y el pedido en %s, y no hay un tipo de cambio de la empresa para compararlas.", invCur, poCur)})
 			return finish()
 		}
 		rate = in.Rate
@@ -351,7 +354,7 @@ func Match(in MatchInput) MatchResult {
 		// the rate the invoice states (CFDI TipoCambio) must be close to the company's: a favourable rate written by the
 		// supplier does not decide what is paid
 		if in.Invoice.Rate > 0 && math.Abs(in.Invoice.Rate-in.Rate)/in.Rate*100 > fx {
-			add(nil, Reason{Code: "fx_drift", Status: MatchBlocked, Text: fmt.Sprintf("El tipo de cambio de la factura (%.4f) se aparta del de la empresa (%.4f) más de %.2g %%.", in.Invoice.Rate, in.Rate, fx)})
+			add(nil, Reason{Code: "fx_drift", Status: MatchBlocked, Text: fmt.Sprintf("El tipo de cambio de la factura (%.4f) se aparta del de la empresa (%.4f) más de %.2g %%.", in.Invoice.Rate, in.Rate, fx), Args: posArgs("El tipo de cambio de la factura (%.4f) se aparta del de la empresa (%.4f) más de %.2g %%.", in.Invoice.Rate, in.Rate, fx)})
 		}
 	} else if poCur == "" || invCur == "" {
 		// a missing currency on one side cannot be assumed equal when amounts are large; treat as the same but say so
@@ -363,7 +366,7 @@ func Match(in MatchInput) MatchResult {
 	// internal consistency of the invoice
 	if in.Invoice.Total != 0 {
 		if d := math.Abs(sumDoc(in.Invoice) - in.Invoice.Total); d > 0.05*float64(len(in.Invoice.Lines))+0.01 {
-			add(nil, Reason{Code: "invoice_total_mismatch", Status: MatchBlocked, Text: fmt.Sprintf("La suma de las líneas de la factura (%.2f) no es el total que dice (%.2f).", sumDoc(in.Invoice), in.Invoice.Total)})
+			add(nil, Reason{Code: "invoice_total_mismatch", Status: MatchBlocked, Text: fmt.Sprintf("La suma de las líneas de la factura (%.2f) no es el total que dice (%.2f).", sumDoc(in.Invoice), in.Invoice.Total), Args: posArgs("La suma de las líneas de la factura (%.2f) no es el total que dice (%.2f).", sumDoc(in.Invoice), in.Invoice.Total)})
 		}
 	}
 
@@ -404,14 +407,14 @@ func Match(in MatchInput) MatchResult {
 		lm := LineMatch{Key: k, Status: MatchOK}
 		pl, ok := poBy[k]
 		if !ok {
-			add(&lm, Reason{Code: "line_not_in_po", Line: name, Status: MatchBlocked, Text: fmt.Sprintf("«%s» está en la factura pero no en el pedido.", name)})
+			add(&lm, Reason{Code: "line_not_in_po", Line: name, Status: MatchBlocked, Text: fmt.Sprintf("«%s» está en la factura pero no en el pedido.", name), Args: posArgs("«%s» está en la factura pero no en el pedido.", name)})
 			res.Lines = append(res.Lines, lm)
 			continue
 		}
 		rl := tol.rule(firstNonEmpty(pl.Category, il.Category))
 		invPrice := il.UnitPrice * rate
 		if il.Qty < 0 || il.UnitPrice < 0 {
-			add(&lm, Reason{Code: "negative", Line: name, Status: MatchBlocked, Text: fmt.Sprintf("«%s» tiene cantidad o precio negativo: un abono se registra aparte, no como factura.", name)})
+			add(&lm, Reason{Code: "negative", Line: name, Status: MatchBlocked, Text: fmt.Sprintf("«%s» tiene cantidad o precio negativo: un abono se registra aparte, no como factura.", name), Args: posArgs("«%s» tiene cantidad o precio negativo: un abono se registra aparte, no como factura.", name)})
 		}
 
 		prior := in.Prior.Lines[k]
@@ -423,21 +426,21 @@ func Match(in MatchInput) MatchResult {
 			if over > 1e-9 {
 				if rl.Qty.allows(over*pl.UnitPrice, got*pl.UnitPrice) && (rl.Qty.Percent > 0 || rl.Qty.Absolute > 0) {
 					add(&lm, Reason{Code: "qty_over_received_tolerated", Line: name, Status: MatchTolerated, Variance: r2(over * pl.UnitPrice),
-						Text: fmt.Sprintf("«%s»: se factura %s y se recibió %s; la diferencia entra en la tolerancia.", name, num(billedTotal), num(got))})
+						Text: fmt.Sprintf("«%s»: se factura %s y se recibió %s; la diferencia entra en la tolerancia.", name, num(billedTotal), num(got)), Args: posArgs("«%s»: se factura %s y se recibió %s; la diferencia entra en la tolerancia.", name, num(billedTotal), num(got))})
 				} else {
 					add(&lm, Reason{Code: "qty_over_received", Line: name, Status: MatchBlocked, Variance: r2(over * pl.UnitPrice),
-						Text: fmt.Sprintf("«%s»: se factura %s en total (con lo ya facturado) y solo se recibió %s.", name, num(billedTotal), num(got))})
+						Text: fmt.Sprintf("«%s»: se factura %s en total (con lo ya facturado) y solo se recibió %s.", name, num(billedTotal), num(got)), Args: posArgs("«%s»: se factura %s en total (con lo ya facturado) y solo se recibió %s.", name, num(billedTotal), num(got))})
 				}
 			}
 			if got-pl.Qty > 1e-9 {
-				add(&lm, Reason{Code: "received_over_order", Line: name, Status: MatchTolerated, Text: fmt.Sprintf("«%s»: se recibió %s y el pedido era de %s.", name, num(got), num(pl.Qty))})
+				add(&lm, Reason{Code: "received_over_order", Line: name, Status: MatchTolerated, Text: fmt.Sprintf("«%s»: se recibió %s y el pedido era de %s.", name, num(got), num(pl.Qty)), Args: posArgs("«%s»: se recibió %s y el pedido era de %s.", name, num(got), num(pl.Qty))})
 			}
 			if billedTotal-pl.Qty > 1e-9 && over <= 1e-9 { // received more than ordered and billed it all
 				ex := (billedTotal - pl.Qty) * pl.UnitPrice
 				if rl.Qty.allows(ex, pl.Qty*pl.UnitPrice) && (rl.Qty.Percent > 0 || rl.Qty.Absolute > 0) {
-					add(&lm, Reason{Code: "qty_over_order_tolerated", Line: name, Status: MatchTolerated, Variance: r2(ex), Text: fmt.Sprintf("«%s»: se factura más de lo pedido, dentro de la tolerancia.", name)})
+					add(&lm, Reason{Code: "qty_over_order_tolerated", Line: name, Status: MatchTolerated, Variance: r2(ex), Text: fmt.Sprintf("«%s»: se factura más de lo pedido, dentro de la tolerancia.", name), Args: posArgs("«%s»: se factura más de lo pedido, dentro de la tolerancia.", name)})
 				} else {
-					add(&lm, Reason{Code: "qty_over_order", Line: name, Status: MatchBlocked, Variance: r2(ex), Text: fmt.Sprintf("«%s»: se factura %s y el pedido era de %s.", name, num(billedTotal), num(pl.Qty))})
+					add(&lm, Reason{Code: "qty_over_order", Line: name, Status: MatchBlocked, Variance: r2(ex), Text: fmt.Sprintf("«%s»: se factura %s y el pedido era de %s.", name, num(billedTotal), num(pl.Qty)), Args: posArgs("«%s»: se factura %s y el pedido era de %s.", name, num(billedTotal), num(pl.Qty))})
 				}
 			}
 		}
@@ -453,13 +456,13 @@ func Match(in MatchInput) MatchResult {
 		if varNow > 0.005 || cumVar > 0.005 {
 			if rl.Price.allows(cumVar, cumBase) {
 				add(&lm, Reason{Code: "price_tolerated", Line: name, Status: MatchTolerated, Variance: varNow,
-					Text: fmt.Sprintf("«%s»: el precio de la factura (%.4g) es mayor al del pedido (%.4g); la diferencia, sumada a lo ya facturado, entra en la tolerancia.", name, invPrice, pl.UnitPrice)})
+					Text: fmt.Sprintf("«%s»: el precio de la factura (%.4g) es mayor al del pedido (%.4g); la diferencia, sumada a lo ya facturado, entra en la tolerancia.", name, invPrice, pl.UnitPrice), Args: posArgs("«%s»: el precio de la factura (%.4g) es mayor al del pedido (%.4g); la diferencia, sumada a lo ya facturado, entra en la tolerancia.", name, invPrice, pl.UnitPrice)})
 			} else {
 				add(&lm, Reason{Code: "price_over", Line: name, Status: MatchBlocked, Variance: math.Max(varNow, cumVar),
-					Text: fmt.Sprintf("«%s»: el precio de la factura (%.4g) supera al del pedido (%.4g) más allá de la tolerancia (sumando lo ya facturado de este pedido).", name, invPrice, pl.UnitPrice)})
+					Text: fmt.Sprintf("«%s»: el precio de la factura (%.4g) supera al del pedido (%.4g) más allá de la tolerancia (sumando lo ya facturado de este pedido).", name, invPrice, pl.UnitPrice), Args: posArgs("«%s»: el precio de la factura (%.4g) supera al del pedido (%.4g) más allá de la tolerancia (sumando lo ya facturado de este pedido).", name, invPrice, pl.UnitPrice)})
 			}
 		} else if varNow < -0.005 {
-			add(&lm, Reason{Code: "price_under", Line: name, Status: MatchTolerated, Variance: 0, Text: fmt.Sprintf("«%s»: el precio de la factura es menor al del pedido.", name)})
+			add(&lm, Reason{Code: "price_under", Line: name, Status: MatchTolerated, Variance: 0, Text: fmt.Sprintf("«%s»: el precio de la factura es menor al del pedido.", name), Args: posArgs("«%s»: el precio de la factura es menor al del pedido.", name)})
 		}
 
 		// tax: against the order's rate (or its tax per unit)
@@ -473,15 +476,15 @@ func Match(in MatchInput) MatchResult {
 		}
 		if pl.TaxRate != 0 && il.TaxRate != 0 && math.Abs(pl.TaxRate-il.TaxRate) > 1e-6 {
 			add(&lm, Reason{Code: "tax_rate", Line: name, Status: MatchBlocked, Variance: r2(math.Abs(invTax - wantTax)),
-				Text: fmt.Sprintf("«%s»: la tasa de impuesto de la factura (%.2f %%) no es la del pedido (%.2f %%).", name, il.TaxRate*100, pl.TaxRate*100)})
+				Text: fmt.Sprintf("«%s»: la tasa de impuesto de la factura (%.2f %%) no es la del pedido (%.2f %%).", name, il.TaxRate*100, pl.TaxRate*100), Args: posArgs("«%s»: la tasa de impuesto de la factura (%.2f %%) no es la del pedido (%.2f %%).", name, il.TaxRate*100, pl.TaxRate*100)})
 		} else if d := invTax - wantTax; math.Abs(d) >= 0.005 && (pl.TaxRate != 0 || pl.TaxAmount != 0) {
 			if rl.Tax.allows(d, wantTax) {
-				add(&lm, Reason{Code: "tax_tolerated", Line: name, Status: MatchTolerated, Variance: r2(math.Abs(d)), Text: fmt.Sprintf("«%s»: el impuesto difiere %.2f del esperado, dentro de la tolerancia.", name, math.Abs(d))})
+				add(&lm, Reason{Code: "tax_tolerated", Line: name, Status: MatchTolerated, Variance: r2(math.Abs(d)), Text: fmt.Sprintf("«%s»: el impuesto difiere %.2f del esperado, dentro de la tolerancia.", name, math.Abs(d)), Args: posArgs("«%s»: el impuesto difiere %.2f del esperado, dentro de la tolerancia.", name, math.Abs(d))})
 			} else {
-				add(&lm, Reason{Code: "tax_diff", Line: name, Status: MatchBlocked, Variance: r2(math.Abs(d)), Text: fmt.Sprintf("«%s»: el impuesto de la factura (%.2f) no es el esperado (%.2f).", name, invTax, wantTax)})
+				add(&lm, Reason{Code: "tax_diff", Line: name, Status: MatchBlocked, Variance: r2(math.Abs(d)), Text: fmt.Sprintf("«%s»: el impuesto de la factura (%.2f) no es el esperado (%.2f).", name, invTax, wantTax), Args: posArgs("«%s»: el impuesto de la factura (%.2f) no es el esperado (%.2f).", name, invTax, wantTax)})
 			}
 		} else if pl.TaxRate == 0 && pl.TaxAmount == 0 && invTax > 0.005 {
-			add(&lm, Reason{Code: "tax_not_in_po", Line: name, Status: MatchBlocked, Variance: r2(invTax), Text: fmt.Sprintf("«%s»: la factura cobra impuesto y el pedido no lo traía.", name)})
+			add(&lm, Reason{Code: "tax_not_in_po", Line: name, Status: MatchBlocked, Variance: r2(invTax), Text: fmt.Sprintf("«%s»: la factura cobra impuesto y el pedido no lo traía.", name), Args: posArgs("«%s»: la factura cobra impuesto y el pedido no lo traía.", name)})
 		}
 
 		invTotalPO += il.net()*rate + invTax
@@ -502,9 +505,9 @@ func Match(in MatchInput) MatchResult {
 		if over := cum - poTotal - explained; over > 0.05*float64(len(in.Invoice.Lines))+0.005 {
 			t := tol.Default.Price
 			if t.allows(over, poTotal) {
-				add(nil, Reason{Code: "order_total_tolerated", Status: MatchTolerated, Variance: r2(over), Text: fmt.Sprintf("Lo facturado del pedido (%.2f) supera su total (%.2f), dentro de la tolerancia.", cum, poTotal)})
+				add(nil, Reason{Code: "order_total_tolerated", Status: MatchTolerated, Variance: r2(over), Text: fmt.Sprintf("Lo facturado del pedido (%.2f) supera su total (%.2f), dentro de la tolerancia.", cum, poTotal), Args: posArgs("Lo facturado del pedido (%.2f) supera su total (%.2f), dentro de la tolerancia.", cum, poTotal)})
 			} else {
-				add(nil, Reason{Code: "order_total_over", Status: MatchBlocked, Variance: r2(over), Text: fmt.Sprintf("Lo facturado del pedido (%.2f, con esta factura) supera su total (%.2f).", cum, poTotal)})
+				add(nil, Reason{Code: "order_total_over", Status: MatchBlocked, Variance: r2(over), Text: fmt.Sprintf("Lo facturado del pedido (%.2f, con esta factura) supera su total (%.2f).", cum, poTotal), Args: posArgs("Lo facturado del pedido (%.2f, con esta factura) supera su total (%.2f).", cum, poTotal)})
 			}
 		}
 	}
@@ -554,4 +557,33 @@ func matchSummary(r MatchResult) string {
 		}
 	}
 	return "La factura se bloqueó."
+}
+
+// posArgs formats the arguments of a sentence the way the sentence shows them, keyed "1", "2"...: the screens
+// write the same sentence in another language from the code and these values.
+func posArgs(format string, a ...any) map[string]string {
+	out := map[string]string{}
+	n := 0
+	for i := 0; i < len(format); i++ {
+		if format[i] != '%' {
+			continue
+		}
+		j := i + 1
+		for j < len(format) && strings.ContainsRune("+-# 0123456789.", rune(format[j])) {
+			j++
+		}
+		if j >= len(format) {
+			break
+		}
+		if format[j] == '%' {
+			i = j
+			continue
+		}
+		if n < len(a) {
+			n++
+			out[fmt.Sprint(n)] = fmt.Sprintf(format[i:j+1], a[n-1])
+		}
+		i = j
+	}
+	return out
 }

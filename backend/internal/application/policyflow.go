@@ -116,12 +116,14 @@ type PolicyVerdict struct {
 	NoSelfApproval    bool
 	// ApproverKind/ApproverRef are who the matching rule names as approver ("" = the default of the agent's
 	// department); DeadlineHours is the business time each level has before the approval goes up.
-	ApproverKind  string
-	ApproverRef   string
+	ApproverKind string
+	ApproverRef  string
+	// Chain: one approver per level, in order (the authority matrix); empty for a plain approval.
+	Chain         []domain.ApprovalLevel
 	DeadlineHours int
 	Autonomy      string
-	ArgsHash          string
-	Amount            *float64
+	ArgsHash      string
+	Amount        *float64
 }
 
 // Allowed, NeedsApproval and Denied are convenience predicates.

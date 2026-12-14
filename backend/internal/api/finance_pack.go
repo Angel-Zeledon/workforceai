@@ -164,7 +164,7 @@ func (s *server) expenseReview(w http.ResponseWriter, r *http.Request) {
 				name = fh.Filename
 			}
 			for _, d := range rr.Doubts {
-				doubts = append(doubts, finrules.ExpenseFinding{Row: row, Person: person, Kind: "photo_doubt", Severity: "review", Message: fh.Filename + ": " + d})
+				doubts = append(doubts, finrules.ExpenseFinding{Row: row, Person: person, Kind: "photo_doubt", Severity: "review", Message: fh.Filename + ": " + d, Args: map[string]string{"file": fh.Filename, "doubt": d}})
 			}
 			lines = append(lines, rr.Line)
 			row++
@@ -199,30 +199,30 @@ func (s *server) readReceiptPhoto(ctx context.Context, fh *multipart.FileHeader,
 	}
 	bad := func(msg string) finrules.ReceiptReading {
 		rr := finrules.ReadReceiptText("", person, cur, row)
-		rr.Doubts = []string{msg}
+		rr.Doubts = []string{msg} // a code: not_image, ocr_off, budget, no_provider, read_failed
 		return rr
 	}
 	img, err := imagenorm.Normalize(data, imagenorm.Options{})
 	if err != nil {
-		return bad("El archivo no es una imagen que se pueda leer (usa JPG o PNG)."), nil
+		return bad("not_image"), nil
 	}
 	var rd application.OCRRuntime = s.ReceiptOCR
 	if rd == nil && s.Orch != nil {
 		rd = s.Orch
 	}
 	if rd == nil {
-		return bad("La lectura de fotos no está disponible en este momento: captura el gasto a mano."), nil
+		return bad("ocr_off"), nil
 	}
 	resp, err := rd.OCR(ctx, application.OCRRequest{Images: []application.ImagePart{{Name: fh.Filename, Mime: img.Mime, Data: img.Data, Page: 1, Width: img.Width, Height: img.Height}}})
 	if err != nil {
 		var ex *application.Exceeded
 		switch {
 		case errors.As(err, &ex):
-			return bad("Se llegó al tope de gasto de la empresa: no se pudo leer la foto."), nil
+			return bad("budget"), nil
 		case errors.Is(err, application.ErrOCRUnavailable):
-			return bad("Ningún proveedor permitido por la empresa puede leer imágenes: captura el gasto a mano."), nil
+			return bad("no_provider"), nil
 		}
-		return bad("No se pudo leer la foto. Inténtalo de nuevo."), nil
+		return bad("read_failed"), nil
 	}
 	var text strings.Builder
 	for _, p := range resp.Pages {

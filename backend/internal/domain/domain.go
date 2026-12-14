@@ -434,12 +434,37 @@ type Approval struct {
 	// each level has before the approval goes up one level; Levels is how many levels it can go through (the
 	// chain of approvers when it was asked, the direction last); EscalationLevel is the level it has reached
 	// (0 = the first approvers). Only after the last level's deadline does it expire.
-	ApproverKind    string `json:"approver_kind,omitempty"`
-	ApproverRef     string `json:"approver_ref,omitempty"`
-	DeadlineHours   int    `json:"deadline_hours,omitempty"`
-	Levels          int    `json:"levels,omitempty"`
-	EscalationLevel int    `json:"escalation_level,omitempty"`
+	ApproverKind string `json:"approver_kind,omitempty"`
+	ApproverRef  string `json:"approver_ref,omitempty"`
+	// Chain is the ordered list of approvers when each level must be decided by somebody who matches THAT level (the
+	// authority matrix): the n-th decision is made by an approver of Chain[n], never by one who only qualifies for
+	// another level. Empty = a plain approval (ApproverKind/ApproverRef for every decision).
+	Chain           []ApprovalLevel `json:"chain,omitempty"`
+	DeadlineHours   int             `json:"deadline_hours,omitempty"`
+	Levels          int             `json:"levels,omitempty"`
+	EscalationLevel int             `json:"escalation_level,omitempty"`
 }
+
+// ApprovalLevel is one level of the chain of an approval: who decides it (a role of the policy: dept_lead,
+// budget_owner, direction..., or a person or a position by id). Label is how the sheet wrote it (data, not a sentence).
+type ApprovalLevel struct {
+	Kind  string `json:"kind"`
+	Ref   string `json:"ref,omitempty"`
+	Label string `json:"label,omitempty"`
+}
+
+// AtLevel is the approval as seen from level i (0-based) of its chain: the approver of that level takes the place of
+// ApproverKind/ApproverRef. Without a chain, or out of range, the approval is returned as it is.
+func (a Approval) AtLevel(i int) Approval {
+	if i >= 0 && i < len(a.Chain) {
+		a.ApproverKind, a.ApproverRef = a.Chain[i].Kind, a.Chain[i].Ref
+	}
+	return a
+}
+
+// Current is the approval as seen from the level that decides next: decisions come in order, so the next one is the
+// level after the decisions already received.
+func (a Approval) Current() Approval { return a.AtLevel(len(a.Decisions)) }
 
 // ApprovalDecision is one human approval counted towards the quorum.
 type ApprovalDecision struct {
@@ -463,6 +488,8 @@ type ApprovalDecision struct {
 	// Conflicted marks a decision of a person whose earlier work is incompatible with this approval (matrix of
 	// incompatible functions, mode «second approver»): it never completes the approval alone.
 	Conflicted bool `json:"conflicted,omitempty"`
+	// Level is the level of the chain this decision satisfied (1-based; 0 = the approval has no chain).
+	Level int `json:"level,omitempty"`
 }
 
 // OnBehalf is an absent person someone decides for (substitute approver).

@@ -78,7 +78,8 @@ func TestPGDelegationOfAuthorityMigration(t *testing.T) {
 
 	// the store keeps what the approval needs to escalate
 	ap := domain.Approval{ID: "ap-new", TaskID: "t", AgentID: "a", Action: "pay", Title: "Pagar", Risk: "low", Status: domain.ApprovalPending,
-		CreatedAt: time.Now().UTC(), RequiredApprovals: 1, ApproverKind: "budget_owner", ApproverRef: "", DeadlineHours: 24, Levels: 3, Decisions: []domain.ApprovalDecision{{By: "u-x", Via: "external_system", ExternalRef: "PO-1", Authority: "budget_owner@0"}}}
+		CreatedAt: time.Now().UTC(), RequiredApprovals: 1, ApproverKind: "budget_owner", ApproverRef: "", DeadlineHours: 24, Levels: 3, Chain: []domain.ApprovalLevel{{Kind: "dept_lead"}, {Kind: "position", Ref: "pos-1", Label: "Jefe de compras"}},
+		Decisions: []domain.ApprovalDecision{{By: "u-x", Via: "external_system", ExternalRef: "PO-1", Authority: "budget_owner@0", Level: 1}}}
 	if err := st.CreateApproval(ctx, "org-a", ap); err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +94,9 @@ func TestPGDelegationOfAuthorityMigration(t *testing.T) {
 	if back.ApproverKind != "budget_owner" || back.DeadlineHours != 24 || back.Levels != 3 || back.EscalationLevel != 2 ||
 		len(back.Decisions) != 1 || back.Decisions[0].Via != "external_system" || back.Decisions[0].Authority != "budget_owner@0" {
 		t.Fatalf("approval = %+v", back)
+	}
+	if len(back.Chain) != 2 || back.Chain[1].Ref != "pos-1" || back.Chain[1].Label != "Jefe de compras" || back.Decisions[0].Level != 1 {
+		t.Fatalf("the chain of levels is stored with the approval: %+v", back.Chain)
 	}
 	ap.EscalationLevel = 1 // never goes back
 	if err := st.UpdateApproval(ctx, "org-a", ap); err != nil {

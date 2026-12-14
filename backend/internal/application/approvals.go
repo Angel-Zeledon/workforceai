@@ -668,6 +668,9 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
 	}
 	dec.Conflicted = conflicted
+	if len(ap.Chain) > 0 {
+		dec.Level = len(ap.Decisions) + 1 // decisions come in order: this one satisfies the next level of the chain
+	}
 	if selfNoOther {
 		dec.SelfApprovedNoOther = true
 		a.rec.Audit(ctx, domain.AuditLog{Actor: actor, Action: "approval.self_approved_no_other", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),

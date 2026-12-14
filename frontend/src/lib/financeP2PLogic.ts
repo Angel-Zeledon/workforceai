@@ -3,7 +3,7 @@
  *  and finance_pack.go. The server decides and checks again; this only says what is missing before sending and how to read
  *  what it answered. */
 
-export interface AuthorityIssue { severity: "error" | "warning"; code: string; row?: number; text: string }
+export interface AuthorityIssue { severity: "error" | "warning"; code: string; row?: number; args?: Record<string, string> }
 export interface AuthorityRow {
   source?: number; commitment: string; commit_text?: string; dept_text?: string; min: number; max: number; unlimited: boolean; currency: string; level: number; label: string;
 }
@@ -11,27 +11,54 @@ export interface AuthorityView {
   rows: AuthorityRow[]; issues: AuthorityIssue[]; can_import: boolean; errors: number; warnings: number;
   rates?: Record<string, number>; window_days: number; imported_by?: string; imported_at?: string;
 }
-export interface ChainStep { level: number; label: string; row?: number; why: string }
-export interface AuthorityChain { steps: ChainStep[]; explanation: string[]; fallback: boolean; compared: number }
+export interface ChainStep {
+  level: number; approver: { kind: string; ref?: string }; sheet?: string; row?: number; min: number; max: number; unlimited?: boolean; currency?: string; dept?: string;
+}
+export interface AuthorityChain {
+  steps: ChainStep[]; fallback: boolean; compared: number; reason?: string; reason_args?: Record<string, string>;
+  amount: number; prior?: number; currency: string; window_days?: number;
+}
 
 export type MatchStatus = "matched" | "within_tolerance" | "blocked";
-export interface MatchReason { code: string; line?: string; text: string; status: MatchStatus; variance?: number }
+export interface MatchReason { code: string; line?: string; args?: Record<string, string>; status: MatchStatus; variance?: number }
 export interface MatchOutcome {
-  result: { status: MatchStatus; reasons: MatchReason[]; summary: string; currency: string; exception_amount: number; invoice_total: number; needs_approver: boolean };
+  result: { status: MatchStatus; reasons: MatchReason[]; currency: string; exception_amount: number; invoice_total: number; needs_approver: boolean };
   approver?: AuthorityChain; registered: boolean;
 }
 export interface ToleranceRule { percent?: number; absolute?: number; either?: boolean }
 export interface Tolerances { default: { price: ToleranceRule; qty: ToleranceRule; tax: ToleranceRule }; by_category?: Record<string, unknown>; fx_percent?: number }
 
-export interface ExpenseFinding { row: number; person: string; kind: string; severity: "block" | "review"; amount: number; limit?: number; message: string; advisor?: boolean }
+export interface ExpenseFinding { row: number; person: string; kind: string; severity: "block" | "review"; amount: number; limit?: number; args?: Record<string, string>; advisor?: boolean }
 export interface ExpenseReview {
   policy: { country: string; currency: string }; blocking: number; review: number;
   result: { lines: number; total: number; findings: ExpenseFinding[] };
 }
 
-const ISSUE_CODES = new Set(["gap_from_zero", "overlap", "shared_edge", "gap", "no_top", "duplicate"]);
-/** i18n key that explains a problem of the sheet in the language of the person; "" when only the server's own sentence exists. */
-export const issueKey = (code: string): string => (ISSUE_CODES.has(code) ? `fp.issue.${code}` : "");
+const ISSUE_CODES = new Set([
+  "no_header", "too_many", "unknown_commitment", "unknown_dept", "bad_currency", "bad_amount", "negative", "min_gt_max", "bad_level", "unknown_approver", "empty",
+  "gap_from_zero", "overlap", "shared_edge", "gap", "no_top", "duplicate",
+]);
+/** i18n key of the sentence that explains a problem of the sheet in the language of the person ("" for a code this version does not know). */
+export const issueKey = (code: string, args?: Record<string, string>): string => {
+  if (!ISSUE_CODES.has(code)) return "";
+  return code === "overlap" && args?.unlimited ? "fp.issue.overlap_unlimited" : `fp.issue.${code}`;
+};
+/** Values of a sentence for t(): the scope of the sheet as {ctx} («kind» in dept (currency)) and the server's own values as they came. */
+export const issueParams = (args: Record<string, string> | undefined, ctx: (kind: string, dept: string, currency: string) => string): Record<string, string> => {
+  const a = args ?? {};
+  return { ...a, ctx: ctx(a.kind ?? "", a.dept ?? "", a.currency ?? "") };
+};
+/** Positional values of a sentence ("1", "2"...) as the {a1}, {a2} placeholders of the translations. */
+export const posParams = (args?: Record<string, string>): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(args ?? {})) out[/^\d+$/.test(k) ? `a${k}` : k] = v;
+  return out;
+};
+/** Key of the sentence of a step of the chain: the band that decided it. */
+export const stepBandKey = (st: ChainStep): string => (st.unlimited ? "fp.who.band.up" : "fp.who.band");
+export const roleKey = (kind: string): string => (["direction", "budget_owner", "dept_lead", "parent_lead", "person", "position"].includes(kind) ? `fp.role.${kind}` : "fp.role.other");
+const REASONS_OF_FALLBACK = new Set(["no_matrix", "bad_amount", "no_rows", "no_band", "no_rate"]);
+export const chainReasonKey = (c: AuthorityChain): string => (c.fallback && c.reason && REASONS_OF_FALLBACK.has(c.reason) ? `fp.who.reason.${c.reason}` : "");
 
 const REASON_CODES = new Set([
   "no_invoice_lines", "no_po", "duplicate_invoice", "possible_duplicate", "supplier_mismatch", "currency_no_rate", "fx_drift", "currency_unknown",
@@ -104,3 +131,10 @@ export function sortFindings(list: ExpenseFinding[]): ExpenseFinding[] {
 }
 
 export const money = (n: number, cur?: string): string => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ` ${cur}` : ""}`;
+
+/** Sentence of a reason of the match, the one that sums the outcome up, and the sentence of an expense finding. */
+export const reasonDetailKey = (code: string): string => (REASON_CODES.has(code) ? `fp.reason.${code}.d` : "");
+export const matchSummaryKey = (status: MatchStatus): string => `fp.match.sum.${status}`;
+export const expenseDetailKey = (kind: string): string => (kind !== "photo_doubt" && EXPENSE_KINDS.has(kind) ? `fp.exp.${kind}.d` : "");
+const DOUBTS = new Set(["no_text", "no_date", "no_total_word", "no_amount", "no_category", "not_image", "ocr_off", "budget", "no_provider", "read_failed"]);
+export const doubtKey = (code: string): string => (DOUBTS.has(code) ? `fp.exp.doubt.${code}` : "");

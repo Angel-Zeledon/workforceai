@@ -3,7 +3,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { financeP2PApi } from "@/lib/financeP2PApi";
 import {
-  exceptionNoteProblem, expenseKey, issueKey, money, parseAmount, periodOk, reasonKey, sortFindings, sortIssues, sortReasons, statusKey, statusTone, toleranceBody, whoProblem,
+  chainReasonKey, doubtKey, exceptionNoteProblem, expenseDetailKey, expenseKey, issueKey, issueParams, matchSummaryKey, money, parseAmount, periodOk, posParams, reasonDetailKey, reasonKey,
+  roleKey, sortFindings, sortIssues, sortReasons, statusKey, statusTone, stepBandKey, toleranceBody, whoProblem,
   type AuthorityChain, type AuthorityView, type ExpenseReview, type MatchOutcome, type Tone,
 } from "@/lib/financeP2PLogic";
 import { Btn } from "../ui";
@@ -11,6 +12,42 @@ import { Field, inputCls, Notice, Panel, thCls, tdCls, useErrText, useLoad } fro
 
 type Msg = { kind: "ok" | "err" | "warn"; text: string } | null;
 const toneCls: Record<Tone, string> = { ok: "text-ok", warn: "text-warn", err: "text-err" };
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** The chain of approvers written from the codes the server sent: who, and the band of the matrix that decided it. */
+function ChainView({ chain, t }: { chain: AuthorityChain; t: T }) {
+  const reason = chainReasonKey(chain);
+  return (
+    <div className="space-y-2">
+      <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink">
+        {chain.steps.map((st, i) => (
+          <li key={i}>
+            <b>{st.sheet || t(roleKey(st.approver.kind))}</b>
+            {chain.steps.length > 1 ? <span className="ml-1 text-mute">({t("fp.who.level", { n: st.level })})</span> : null}
+          </li>
+        ))}
+      </ol>
+      <ul className="space-y-0.5 text-[12.5px] text-ink2">
+        {reason ? <li>{t(reason, { ...(chain.reason_args ?? {}) })}</li> : (
+          <>
+            <li>{t("fp.who.amount.line", { amount: money(chain.amount), currency: chain.currency })}</li>
+            {(chain.prior ?? 0) > 0 && (
+              <li>{t("fp.who.prior", { total: money(chain.amount + (chain.prior ?? 0)), currency: chain.currency, amount: money(chain.amount), prior: money(chain.prior ?? 0), days: chain.window_days ?? 0 })}</li>
+            )}
+            {chain.steps.map((st, i) => (
+              <li key={i}>{t(stepBandKey(st), {
+                min: money(st.min), max: money(st.max), currency: st.currency ?? chain.currency, scope: st.dept ? t("fp.who.scope", { dept: st.dept }) : "",
+                who: st.sheet || t(roleKey(st.approver.kind)), row: st.row ?? 0,
+              })}</li>
+            ))}
+            {chain.steps.length > 1 && <li>{t("fp.who.count", { n: chain.steps.length })}</li>}
+          </>
+        )}
+      </ul>
+    </div>
+  );
+}
 
 function useGuard() {
   const errText = useErrText();
@@ -87,7 +124,8 @@ function Issues({ view }: { view: AuthorityView }) {
           const key = issueKey(i.code);
           return (
             <li key={k} data-testid={`fp-issue-${i.code}`} className={`rounded-md border px-3 py-1.5 text-[12.5px] ${i.severity === "error" ? "border-err/30 bg-err/5 text-err" : "border-warn/30 bg-warn/5 text-warn"}`}>
-              {i.row ? <b className="mr-1">{t("fp.auth.row", { n: i.row })}</b> : null}{key ? t(key) : null}{key ? " " : ""}<span className="text-ink2">{i.text}</span>
+              {i.row ? <b className="mr-1">{t("fp.auth.row", { n: i.row })}</b> : null}{key ? t(key, issueParams(i.args, (kind, dept, currency) => t("fp.ctx", { kind: kind || t("fp.ctx.allKinds"), dept: dept || t("fp.ctx.allDepts"), currency })))
+                : t("fp.issue.unknown")}
             </li>
           );
         })}
@@ -154,10 +192,7 @@ function Who({ department }: { department: string }) {
       {chain && (
         <div className="space-y-2" data-testid="fp-who-answer">
           {chain.fallback && <Notice kind="warn">{t("fp.who.fallback")}</Notice>}
-          <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink">
-            {chain.steps.map((s, i) => <li key={i}><b>{s.label}</b></li>)}
-          </ol>
-          <ul className="space-y-0.5 text-[12.5px] text-ink2">{chain.explanation.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <ChainView chain={chain} t={t} />
         </div>
       )}
     </Panel>
@@ -215,14 +250,18 @@ function Match({ department }: { department: string }) {
       {res && (
         <div className="space-y-3" data-testid="fp-tw-result">
           <p className={`text-[14px] font-semibold ${toneCls[statusTone(res.status)]}`} data-testid="fp-tw-status">{t(statusKey(res.status))}{out?.registered ? ` · ${t("fp.tw.registered")}` : ""}</p>
-          <p className="text-[12.5px] text-ink2">{res.summary}</p>
+          <p className="text-[12.5px] text-ink2">
+            {res.status === "blocked" && res.reasons.some((r) => r.status === "blocked" && reasonDetailKey(r.code))
+              ? t("fp.match.sum.blocked.why", { why: (() => { const r = sortReasons(res.reasons).find((x) => x.status === "blocked" && reasonDetailKey(x.code)); return r ? t(reasonDetailKey(r.code), posParams(r.args)) : ""; })() })
+              : t(matchSummaryKey(res.status))}
+          </p>
           {res.reasons.length > 0 && (
             <ul className="space-y-1">
               {sortReasons(res.reasons).map((r, i) => {
                 const k = reasonKey(r.code);
                 return (
                   <li key={i} data-testid={`fp-reason-${r.code}`} className={`rounded-md border px-3 py-1.5 text-[12.5px] ${r.status === "blocked" ? "border-err/30 bg-err/5" : "border-warn/30 bg-warn/5"}`}>
-                    {k ? <b className="mr-1">{t(k)}</b> : null}<span className="text-ink2">{r.text}</span>
+                    {k ? <b className="mr-1">{t(k)}</b> : null}<span className="text-ink2">{reasonDetailKey(r.code) ? t(reasonDetailKey(r.code), posParams(r.args)) : null}</span>
                   </li>
                 );
               })}
@@ -234,7 +273,7 @@ function Match({ department }: { department: string }) {
               {out?.approver && (
                 <div className="text-[12.5px] text-ink2" data-testid="fp-exc-chain">
                   <p className="font-medium">{t("fp.exc.who")}</p>
-                  <ul className="list-disc pl-5">{out.approver.steps.map((s, i) => <li key={i}>{s.label}</li>)}</ul>
+                  <ChainView chain={out.approver} t={t} />
                 </div>
               )}
               <Field label={t("fp.exc.note")} hint={t("fp.exc.note.hint")}><textarea data-testid="fp-exc-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} /></Field>
@@ -329,7 +368,9 @@ export function ExpensesPanel() {
               return (
                 <li key={i} data-testid={`fp-exp-${x.kind}`} className={`rounded-md border px-3 py-1.5 text-[12.5px] ${x.severity === "block" ? "border-err/30 bg-err/5" : "border-warn/30 bg-warn/5"}`}>
                   <b className="mr-1">{t("fp.auth.row", { n: x.row })}{x.person ? ` · ${x.person}` : ""}</b>{k ? <b className="mr-1">{t(k)}.</b> : null}
-                  <span className="text-ink2">{x.message}</span>{x.advisor ? <i className="ml-1 text-mute">({t("fp.exp.advisor")})</i> : null}
+                  <span className="text-ink2">
+                    {x.kind === "photo_doubt" ? `${x.args?.file ?? ""}: ${doubtKey(x.args?.doubt ?? "") ? t(doubtKey(x.args?.doubt ?? "")) : ""}` : expenseDetailKey(x.kind) ? t(expenseDetailKey(x.kind), posParams(x.args)) : null}
+                  </span>{x.advisor ? <i className="ml-1 text-mute">({t("fp.exp.advisor")})</i> : null}
                 </li>
               );
             })}

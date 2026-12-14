@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   issueKey, reasonKey, expenseKey, statusTone, statusKey, parseAmount, whoProblem, parsePercent, toleranceBody, sortIssues, sortReasons,
-  exceptionNoteProblem, periodOk, sortFindings, money,
+  exceptionNoteProblem, periodOk, sortFindings, money, issueParams, posParams, roleKey, chainReasonKey, reasonDetailKey, expenseDetailKey, doubtKey, stepBandKey,
 } from "./financeP2PLogic.ts";
 import { isFinanceDept, visibleTabs, resolveDeptTab, DEPT_TABS, FINANCE_TABS } from "./departmentHomeLogic.ts";
 
@@ -90,4 +90,24 @@ test("only finance and procurement departments get the purchase-to-pay tabs", ()
   assert.equal(resolveDeptTab("autoridad"), "authority");
   assert.equal(resolveDeptTab("gastos"), "expenses");
   assert.equal(resolveDeptTab("purchases"), "purchases");
+});
+
+test("explanations are codes with values: the screens write the sentence, never the server", () => {
+  assert.equal(issueKey("overlap", { unlimited: "1" }), "fp.issue.overlap_unlimited");
+  assert.equal(issueKey("unknown_dept"), "fp.issue.unknown_dept");
+  const p = issueParams({ kind: "compra", dept: "", currency: "MXN", to: "100" }, (k, d, c) => `${k}|${d}|${c}`);
+  assert.equal(p.ctx, "compra||MXN");
+  assert.equal(p.to, "100");
+  assert.deepEqual(posParams({ "1": "x", "2": "y", file: "f" }), { a1: "x", a2: "y", file: "f" });
+  assert.equal(roleKey("budget_owner"), "fp.role.budget_owner");
+  assert.equal(roleKey("whatever"), "fp.role.other");
+  assert.equal(stepBandKey({ level: 1, approver: { kind: "direction" }, min: 0, max: 0, unlimited: true }), "fp.who.band.up");
+  assert.equal(chainReasonKey({ fallback: true, reason: "no_band", steps: [], compared: 0, amount: 1, currency: "MXN" }), "fp.who.reason.no_band");
+  assert.equal(chainReasonKey({ fallback: false, steps: [], compared: 0, amount: 1, currency: "MXN" }), "");
+  assert.equal(reasonDetailKey("price_over"), "fp.reason.price_over.d");
+  assert.equal(reasonDetailKey("zzz"), "");
+  assert.equal(expenseDetailKey("over_day"), "fp.exp.over_day.d");
+  assert.equal(expenseDetailKey("photo_doubt"), "");
+  assert.equal(doubtKey("no_date"), "fp.exp.doubt.no_date");
+  assert.equal(doubtKey("zzz"), "");
 });

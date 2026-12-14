@@ -50,4 +50,7 @@ func TestApprovalLevelsAboveTwo(t *testing.T) {
 	if v.RequiredApprovals != 3 {
 		t.Fatalf("three levels, three approvals: %+v", v)
 	}
+	if len(v.Chain) != 3 || v.Chain[0].Kind != "dept_lead" || v.Chain[1].Kind != "budget_owner" || v.Chain[2].Kind != "direction" {
+		t.Fatalf("each level names its own approver, in order: %+v", v.Chain)
+	}
 }

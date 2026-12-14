@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/policy"
 )
 
@@ -134,7 +135,18 @@ func (p *PolicyService) applyAuthority(ctx context.Context, org string, v *Polic
 		}
 	}
 	if len(chain.Steps) > 1 {
-		v.RequiredApprovals = max(v.RequiredApprovals, min(len(chain.Steps), 9)) // one distinct approver per level of the chain
+		// every level is decided by an approver who matches THAT level, in order (domain.Approval.Chain); when a more
+		// senior approver was already named by another rule, the first level is that one (the chain never lowers it)
+		levels := make([]domain.ApprovalLevel, 0, len(chain.Steps))
+		for i, st := range chain.Steps {
+			lv := domain.ApprovalLevel{Kind: string(st.Approver.Kind), Ref: st.Approver.Ref, Label: st.Label}
+			if i == 0 && have.Rank() > first.Rank() {
+				lv = domain.ApprovalLevel{Kind: string(have.Kind), Ref: have.Ref, Label: st.Label}
+			}
+			levels = append(levels, lv)
+		}
+		v.Chain = levels
+		v.RequiredApprovals = max(v.RequiredApprovals, min(len(levels), 9))
 		v.NoSelfApproval = true
 	}
 	v.RequiredApprovals = max(v.RequiredApprovals, 1)

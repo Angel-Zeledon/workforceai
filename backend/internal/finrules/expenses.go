@@ -54,8 +54,11 @@ type ExpenseFinding struct {
 	Severity string  `json:"severity"` // block | review
 	Amount   float64 `json:"amount"`
 	Limit    float64 `json:"limit,omitempty"`
-	Message  string  `json:"message"`
-	Advisor  bool    `json:"advisor,omitempty"` // fiscal rule: «revisa con tu asesor»
+	// Args are the values the sentence of Kind needs (positional: "1", "2"...); the screens write it in the language of
+	// the person. Message is the Spanish sentence for logs; it is never sent to a screen.
+	Args    map[string]string `json:"args,omitempty"`
+	Message string            `json:"-"`
+	Advisor bool              `json:"advisor,omitempty"` // fiscal rule: «revisa con tu asesor»
 }
 
 // ExpenseResult is the review of a report.
@@ -143,8 +146,8 @@ func ReviewExpenses(p ExpensePolicy, lines []ExpenseLine, rates map[string]float
 	perDay := map[dayKey]float64{}
 	perDayFirst := map[dayKey]int{}
 	seen := map[string]int{}
-	add := func(l ExpenseLine, kind, sev string, limit float64, msg string, advisor bool) {
-		res.Findings = append(res.Findings, ExpenseFinding{Row: l.Row, Person: l.Person, Kind: kind, Severity: sev, Amount: l.Amount, Limit: limit, Message: msg, Advisor: advisor})
+	add := func(l ExpenseLine, kind, sev string, limit float64, msg string, args map[string]string, advisor bool) {
+		res.Findings = append(res.Findings, ExpenseFinding{Row: l.Row, Person: l.Person, Kind: kind, Severity: sev, Amount: l.Amount, Limit: limit, Message: msg, Args: args, Advisor: advisor})
 	}
 	for _, l := range lines {
 		amount := l.Amount
@@ -152,7 +155,7 @@ func ReviewExpenses(p ExpensePolicy, lines []ExpenseLine, rates map[string]float
 		if cur != "" && !strings.EqualFold(cur, p.Currency) {
 			r, ok := rates[cur]
 			if !ok || r <= 0 {
-				add(l, "currency", "review", 0, fmt.Sprintf("El gasto está en %s y no hay tipo de cambio a %s: un revisor debe convertirlo.", cur, p.Currency), false)
+				add(l, "currency", "review", 0, fmt.Sprintf("El gasto está en %s y no hay tipo de cambio a %s: un revisor debe convertirlo.", cur, p.Currency), posArgs("El gasto está en %s y no hay tipo de cambio a %s: un revisor debe convertirlo.", cur, p.Currency), false)
 				res.Total += 0
 				continue
 			}
@@ -162,21 +165,21 @@ func ReviewExpenses(p ExpensePolicy, lines []ExpenseLine, rates map[string]float
 		cat := canonCategory(l.Category)
 		rule, known := rules[cat]
 		if !known {
-			add(l, "unknown_category", "review", 0, fmt.Sprintf("La categoría «%s» no está en la política de %s.", l.Category, p.Country), false)
+			add(l, "unknown_category", "review", 0, fmt.Sprintf("La categoría «%s» no está en la política de %s.", l.Category, p.Country), posArgs("La categoría «%s» no está en la política de %s.", l.Category, p.Country), false)
 			continue
 		}
 		if amount < 0 {
-			add(l, "negative", "review", 0, "Importe negativo.", false)
+			add(l, "negative", "review", 0, "Importe negativo.", nil, false)
 			continue
 		}
 		if rule.PerItem > 0 && amount > rule.PerItem {
-			add(l, "over_item", "block", rule.PerItem, fmt.Sprintf("%.2f supera el límite de %.2f por comprobante en %s.", amount, rule.PerItem, rule.Category), false)
+			add(l, "over_item", "block", rule.PerItem, fmt.Sprintf("%.2f supera el límite de %.2f por comprobante en %s.", amount, rule.PerItem, rule.Category), posArgs("%.2f supera el límite de %.2f por comprobante en %s.", amount, rule.PerItem, rule.Category), false)
 		}
 		if amount > rule.ReceiptAbove && !l.Receipt && !l.Fiscal {
-			add(l, "no_receipt", "block", rule.ReceiptAbove, "Falta el comprobante.", false)
+			add(l, "no_receipt", "block", rule.ReceiptAbove, "Falta el comprobante.", nil, false)
 		}
 		if rule.FiscalAbove > 0 && amount >= rule.FiscalAbove && !l.Fiscal {
-			add(l, "no_fiscal", "review", rule.FiscalAbove, "Falta la factura (CFDI o factura simplificada según el país): "+AdvisorNote+".", true)
+			add(l, "no_fiscal", "review", rule.FiscalAbove, "Falta la factura (CFDI o factura simplificada según el país): "+AdvisorNote+".", nil, true)
 		}
 		if rule.PerDay > 0 {
 			k := dayKey{fold1(l.Person), l.Date, cat}
@@ -185,13 +188,13 @@ func ReviewExpenses(p ExpensePolicy, lines []ExpenseLine, rates map[string]float
 			}
 			perDay[k] += amount
 			if perDay[k] > rule.PerDay {
-				add(l, "over_day", "block", rule.PerDay, fmt.Sprintf("Con este gasto, %s de %s el %s suma %.2f y el límite por día es %.2f.", rule.Category, l.Person, l.Date, perDay[k], rule.PerDay), false)
+				add(l, "over_day", "block", rule.PerDay, fmt.Sprintf("Con este gasto, %s de %s el %s suma %.2f y el límite por día es %.2f.", rule.Category, l.Person, l.Date, perDay[k], rule.PerDay), posArgs("Con este gasto, %s de %s el %s suma %.2f y el límite por día es %.2f.", rule.Category, l.Person, l.Date, perDay[k], rule.PerDay), false)
 			}
 		}
 		// the same person, day, category and amount twice is a probable duplicate
 		dk := fmt.Sprintf("%s|%s|%s|%.2f", fold1(l.Person), l.Date, cat, amount)
 		if first, ok := seen[dk]; ok {
-			add(l, "duplicate", "review", 0, fmt.Sprintf("Mismo importe, día y categoría que la fila %d.", first), false)
+			add(l, "duplicate", "review", 0, fmt.Sprintf("Mismo importe, día y categoría que la fila %d.", first), posArgs("Mismo importe, día y categoría que la fila %d.", first), false)
 		} else {
 			seen[dk] = l.Row
 		}
