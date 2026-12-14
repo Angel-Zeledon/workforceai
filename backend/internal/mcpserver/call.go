@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -387,29 +386,27 @@ func (s *Server) allow(a Actor, t Tool) bool {
 
 // ---- second confirmation of the destructive tools ----
 
-type confirmClaims struct {
-	Org   string `json:"o"`
-	User  string `json:"u"`
-	App   string `json:"a"`
-	Tool  string `json:"t"`
-	Hash  string `json:"h"`
-	Exp   int64  `json:"e"`
-	Nonce string `json:"n"`
+// bindingOf ties a code to this person, app, tool and these exact arguments.
+func bindingOf(a Actor, t Tool, args map[string]any) string {
+	return a.UserID + "|" + a.AppID + "|" + t.Name + "|" + argsHash(args)
 }
 
-func (s *Server) sign(payload string) string {
-	mac := hmac.New(sha256.New, s.Secret)
-	mac.Write([]byte(payload))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+func tokenHash(tok string) string {
+	h := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(h[:])
 }
 
-func (s *Server) mint(a Actor, t Tool, args map[string]any) string {
-	n := make([]byte, 8)
-	_, _ = rand.Read(n)
-	c := confirmClaims{Org: a.Org, User: a.UserID, App: a.AppID, Tool: t.Name, Hash: argsHash(args), Exp: s.now().Add(confirmTTL).Unix(), Nonce: hex.EncodeToString(n)}
-	b, _ := json.Marshal(c)
-	p := base64.RawURLEncoding.EncodeToString(b)
-	return p + "." + s.sign(p)
+// mint creates a random code and keeps only its hash (Postgres, migration 1631: it survives restarts and works across replicas).
+func (s *Server) mint(ctx context.Context, a Actor, t Tool, args map[string]any) (string, error) {
+	n := make([]byte, 24)
+	if _, err := rand.Read(n); err != nil {
+		return "", err
+	}
+	tok := base64.RawURLEncoding.EncodeToString(n)
+	if err := s.Confirms.Put(ctx, a.Org, tokenHash(tok), bindingOf(a, t, args), s.now().Add(confirmTTL)); err != nil {
+		return "", err
+	}
+	return tok, nil
 }
 
 // confirm implements the second step: the first call returns a code bound to this person, app, tool and these exact
@@ -417,47 +414,26 @@ func (s *Server) mint(a Actor, t Tool, args map[string]any) string {
 func (s *Server) confirm(ctx context.Context, a Actor, t Tool, args map[string]any) (result, bool) {
 	tok, _ := args["confirmation_token"].(string)
 	if tok == "" {
-		code := s.mint(a, t, args)
+		code, err := s.mint(ctx, a, t, args)
+		if err != nil {
+			return text("No pude preparar la confirmación ahora. Inténtalo de nuevo en unos minutos; no se detuvo nada.", true), true
+		}
 		s.audit(ctx, a, "mcp.confirmation_issued", t, args, nil)
 		return text(fmt.Sprintf("ESTA ACCIÓN ES DESTRUCTIVA y no se ejecutó todavía: «%s». Muéstrale a la persona exactamente qué se va a detener y pídele que lo confirme con sus propias palabras. "+
 			"Solo si lo confirma, repite esta misma llamada, con los mismos datos, agregando confirmation_token = %s (vale %d minutos y una sola vez).",
 			t.Title, code, int(confirmTTL.Minutes())), false), true
 	}
-	if !s.consume(a, t, args, tok) {
+	if !s.consume(ctx, a, t, args, tok) {
 		s.audit(ctx, a, "mcp.tool_denied", t, args, map[string]any{"reason": "bad_confirmation"})
 		return text("El código de confirmación no es válido, ya se usó o venció. Vuelve a hacer la llamada sin código para recibir uno nuevo y pide otra vez la confirmación a la persona.", true), true
 	}
 	return result{}, false
 }
 
-func (s *Server) consume(a Actor, t Tool, args map[string]any, tok string) bool {
-	p, sig, ok := strings.Cut(tok, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(s.sign(p))) {
-		return false
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(p)
-	if err != nil {
-		return false
-	}
-	var c confirmClaims
-	if json.Unmarshal(raw, &c) != nil {
-		return false
-	}
-	if c.Org != a.Org || c.User != a.UserID || c.App != a.AppID || c.Tool != t.Name || c.Hash != argsHash(args) || s.now().Unix() > c.Exp {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k, exp := range s.used {
-		if s.now().After(exp) {
-			delete(s.used, k)
-		}
-	}
-	if _, seen := s.used[tok]; seen {
-		return false
-	}
-	s.used[tok] = s.now().Add(confirmTTL + time.Minute)
-	return true
+// consume spends the code: it works once, for this person, app, tool and arguments, and only until it expires.
+func (s *Server) consume(ctx context.Context, a Actor, t Tool, args map[string]any, tok string) bool {
+	ok, err := s.Confirms.Take(ctx, a.Org, tokenHash(tok), bindingOf(a, t, args), s.now())
+	return err == nil && ok
 }
 
 // sortedKeys is a helper for stable outputs.

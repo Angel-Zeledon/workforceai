@@ -166,7 +166,9 @@ func TestToolsListOnlyOffersWhatTheActorCanUse(t *testing.T) {
 	}
 	// a plain member: no permission, no function, not a lead
 	member := actor(ScopeWrite)
-	member.Can = func(p string) bool { return slices.Contains([]string{"agents:read", "requests:read", "requests:create", "approvals:read", "activity:read", "files:read", "files:write", "conversations:read"}, p) }
+	member.Can = func(p string) bool {
+		return slices.Contains([]string{"agents:read", "requests:read", "requests:create", "approvals:read", "activity:read", "files:read", "files:write", "conversations:read"}, p)
+	}
 	member.HasFunction = func(string) bool { return false }
 	list := names(mustRPC(t, s, member, "tools/list"))
 	for _, no := range []string{"decide_approval", "company_tree", "department_summary", "department_budget", "company_budget", "run_redteam", "run_eval", "kill_switch"} {

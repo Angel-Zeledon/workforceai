@@ -53,3 +53,36 @@ func TestMCPToolRulesStorePg(t *testing.T) {
 		t.Fatalf("after delete: %v", a3)
 	}
 }
+
+// Migration 1631: the codes of the second confirmation: single use, bound, expiring, isolated per organization.
+func TestMCPConfirmationsStorePg(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	st := &mcpserver.PGConfirms{DB: env.Store}
+	now := time.Now()
+	if err := st.Put(ctx, "org-a", "h1", "u|app|kill_switch|x", now.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := st.Take(ctx, "org-b", "h1", "u|app|kill_switch|x", now); ok {
+		t.Fatal("org-b spent a code of org-a")
+	}
+	if ok, _ := st.Take(ctx, "org-a", "h1", "u|app|kill_switch|OTHER", now); ok {
+		t.Fatal("a code worked for other arguments")
+	}
+	if ok, _ := st.Take(ctx, "org-a", "h1", "u|app|kill_switch|x", now); !ok {
+		t.Fatal("the right person with the right arguments could not use the code")
+	}
+	_ = st.Put(ctx, "org-a", "h2", "b", now.Add(2*time.Minute))
+	if ok, err := st.Take(ctx, "org-a", "h2", "b", now); err != nil || !ok {
+		t.Fatalf("first use = %v %v", ok, err)
+	}
+	if ok, _ := st.Take(ctx, "org-a", "h2", "b", now); ok {
+		t.Fatal("a code worked twice")
+	}
+	_ = st.Put(ctx, "org-a", "h3", "b", now.Add(2*time.Minute))
+	if ok, _ := st.Take(ctx, "org-a", "h3", "b", now.Add(3*time.Minute)); ok {
+		t.Fatal("an expired code worked")
+	}
+}
