@@ -731,5 +731,13 @@
   "quotaPredSinkRows": {
     "title": "Filas de predicciones hoy",
     "body": "Filas de predicciones guardadas hoy en todo el espacio, frente al límite diario. Las filas que lo superan no se guardan."
+  },
+  "quotaDashboards": {
+    "title": "Paneles",
+    "body": "Paneles que conserva este espacio (los archivados no cuentan)."
+  },
+  "quotaSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Consultas guardadas en el editor SQL."
   }
 }

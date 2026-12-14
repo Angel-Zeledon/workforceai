@@ -731,5 +731,13 @@
   "quotaPredSinkRows": {
     "title": "Prediction rows today",
     "body": "Prediction rows kept today across the workspace, against the daily limit. Rows over the limit are not kept."
+  },
+  "quotaDashboards": {
+    "title": "Dashboards",
+    "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
+  "quotaSavedQueries": {
+    "title": "Saved queries",
+    "body": "Queries saved in the SQL editor."
   }
 }

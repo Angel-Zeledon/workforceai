@@ -386,7 +386,9 @@
       "rlsPolicies": "Row-security policies",
       "embedTokens": "Active embed tokens",
       "predSinks": "Prediction tables",
-      "predSinkRows": "Prediction rows kept today"
+      "predSinkRows": "Prediction rows kept today",
+      "dashboards": "Dashboards",
+      "savedQueries": "Saved queries"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

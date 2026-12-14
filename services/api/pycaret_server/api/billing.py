@@ -95,6 +95,8 @@ class UsageItem(BaseModel):
         "serving_runtimes",
         "stream_consumers",
         "online_evals",
+        "dashboards",
+        "saved_queries",
         "reproductions",
         "cost_budgets",
         "integration_connections",
@@ -805,6 +807,7 @@ def get_billing(
                 current=_pred_sink_rows_today(db, ws.id),
                 max=cap("max_pred_sink_rows_per_day"),
                 unit="count",
+                period="day",
             ),
         ]
     options: list[PlanOption] = []

@@ -2340,6 +2340,8 @@ export interface UsageItem {
     | 'integration_connections'
     | 'compute_pools'
     | 'pool_nodes'
+    | 'dashboards'
+    | 'saved_queries'
     | 'rls_policies'
     | 'embed_tokens'
     | 'pred_sinks'

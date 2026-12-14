@@ -386,7 +386,9 @@
       "rlsPolicies": "Políticas de seguridad por fila",
       "embedTokens": "Tokens de incrustación activos",
       "predSinks": "Tablas de predicciones",
-      "predSinkRows": "Filas de predicciones guardadas hoy"
+      "predSinkRows": "Filas de predicciones guardadas hoy",
+      "dashboards": "Paneles",
+      "savedQueries": "Consultas guardadas"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
