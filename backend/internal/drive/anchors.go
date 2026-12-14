@@ -15,6 +15,7 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
+	"aiworkforce/backend/internal/fileplace"
 )
 
 // Exact places inside a file (competitive review 2026-12, item 6): a citation does not say «this file» but «this file,
@@ -26,120 +27,25 @@ import (
 // does not hold the passage is caught: the caller compares the located text with the quote. Locate does NOT decide who
 // may read the file: the caller (the HTTP route, the citation check) already did, and a file out of reach never gets here.
 
-// Anchor kinds.
+// Anchor kinds and the place type live in internal/fileplace (pure, shared with the citation check).
 const (
-	AnchorPage  = "page"
-	AnchorSheet = "sheet"
-	AnchorSlide = "slide"
+	AnchorPage  = fileplace.Page
+	AnchorSheet = fileplace.Sheet
+	AnchorSlide = fileplace.Slide
 )
 
 // Anchor is a place inside one version of a file.
-type Anchor struct {
-	Kind  string `json:"kind"`
-	Page  int    `json:"page,omitempty"`  // page: 1-based
-	Sheet string `json:"sheet,omitempty"` // sheet: the name of the worksheet
-	Range string `json:"range,omitempty"` // sheet: "B12" or "B12:D14"
-	Slide int    `json:"slide,omitempty"` // slide: 1-based
-}
+type Anchor = fileplace.Anchor
 
-// Fragment is the compact form that follows "#" in a file reference.
-func (a Anchor) Fragment() string {
-	switch a.Kind {
-	case AnchorPage:
-		return "p=" + strconv.Itoa(a.Page)
-	case AnchorSheet:
-		return "sheet=" + a.Sheet + "!" + a.Range
-	case AnchorSlide:
-		return "slide=" + strconv.Itoa(a.Slide)
-	}
-	return ""
-}
+type area = fileplace.Area
 
-// Valid says the anchor is well formed (the bounds of a real file are checked by Locate).
-func (a Anchor) Valid() bool {
-	switch a.Kind {
-	case AnchorPage:
-		return a.Page >= 1 && a.Page <= 100000
-	case AnchorSheet:
-		if a.Sheet == "" || len(a.Sheet) > 80 || strings.ContainsFunc(a.Sheet, unicode.IsControl) {
-			return false
-		}
-		_, ok := parseArea(a.Range)
-		return ok
-	case AnchorSlide:
-		return a.Slide >= 1 && a.Slide <= 10000
-	}
-	return false
-}
-
-type area struct{ c1, r1, c2, r2 int }
-
-func parseArea(s string) (area, bool) {
-	a, b, two := strings.Cut(strings.ToUpper(strings.TrimSpace(s)), ":")
-	c1, r1, ok := artifacts.ParseRef(a)
-	if !ok {
-		return area{}, false
-	}
-	c2, r2 := c1, r1
-	if two {
-		if c2, r2, ok = artifacts.ParseRef(b); !ok {
-			return area{}, false
-		}
-	}
-	if c2 < c1 {
-		c1, c2 = c2, c1
-	}
-	if r2 < r1 {
-		r1, r2 = r2, r1
-	}
-	return area{c1, r1, c2, r2}, true
-}
+func parseArea(s string) (fileplace.Area, bool) { return fileplace.ParseArea(s) }
 
 // ParseFragment reads "p=7", "page=7", "sheet=Ventas!B12:D14" or "slide=4".
-func ParseFragment(frag string) (Anchor, bool) {
-	k, v, ok := strings.Cut(strings.TrimSpace(frag), "=")
-	if !ok {
-		return Anchor{}, false
-	}
-	v = strings.TrimSpace(v)
-	var a Anchor
-	switch strings.ToLower(strings.TrimSpace(k)) {
-	case "p", "page", "pag", "pagina":
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			return Anchor{}, false
-		}
-		a = Anchor{Kind: AnchorPage, Page: n}
-	case "sheet", "hoja":
-		i := strings.LastIndex(v, "!")
-		if i <= 0 {
-			return Anchor{}, false
-		}
-		a = Anchor{Kind: AnchorSheet, Sheet: strings.Trim(strings.TrimSpace(v[:i]), "'"), Range: strings.ToUpper(strings.TrimSpace(v[i+1:]))}
-	case "slide", "diapositiva":
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			return Anchor{}, false
-		}
-		a = Anchor{Kind: AnchorSlide, Slide: n}
-	default:
-		return Anchor{}, false
-	}
-	return a, a.Valid()
-}
+func ParseFragment(frag string) (Anchor, bool) { return fileplace.ParseFragment(frag) }
 
-// SplitRef splits "<target>#<fragment>"; ok is false when there is no (valid) anchor and the target is the whole ref.
-func SplitRef(ref string) (target string, a Anchor, ok bool) {
-	i := strings.LastIndex(ref, "#")
-	if i < 0 {
-		return ref, Anchor{}, false
-	}
-	a, ok = ParseFragment(ref[i+1:])
-	if !ok {
-		return ref, Anchor{}, false
-	}
-	return ref[:i], a, true
-}
+// SplitRef splits "<target>#<fragment>"; ok is false when there is no (valid) anchor.
+func SplitRef(ref string) (target string, a Anchor, ok bool) { return fileplace.SplitRef(ref) }
 
 // ---- the located passage ----
 
@@ -198,6 +104,15 @@ const maxLocatedText = 6000
 
 // Locate reads the place an anchor points to in a version of a file (0 = current) and marks where the quote is.
 func (s *Service) Locate(ctx context.Context, f File, version int, a Anchor, quote string) (Located, error) {
+	return s.locate(ctx, f, version, a, quote, maxLocatedText)
+}
+
+// LocateFull is Locate with the whole text of the place (the citation check compares a figure against all of it).
+func (s *Service) LocateFull(ctx context.Context, f File, version int, a Anchor, quote string) (Located, error) {
+	return s.locate(ctx, f, version, a, quote, 200_000)
+}
+
+func (s *Service) locate(ctx context.Context, f File, version int, a Anchor, quote string, textCap int) (Located, error) {
 	if !a.Valid() {
 		return Located{Kind: a.Kind, Reason: "unreadable"}, nil
 	}
@@ -220,13 +135,13 @@ func (s *Service) Locate(ctx context.Context, f File, version int, a Anchor, quo
 	var out Located
 	switch {
 	case a.Kind == AnchorPage && isPDFName(f.Name):
-		out = s.locatePage(ctx, f, v.Version, data, a)
+		out = s.locatePage(ctx, f, v.Version, data, a, textCap)
 	case a.Kind == AnchorPage && IsImageName(f.Name) && a.Page == 1:
-		out = s.locateOCRPage(ctx, f, v.Version, 1, 1)
+		out = s.locateOCRPage(ctx, f, v.Version, 1, 1, textCap)
 	case a.Kind == AnchorSheet && strings.EqualFold(extOf(f.Name), ".xlsx"):
-		out = locateSheet(data, a, quote)
+		out = locateSheet(data, a, quote, textCap)
 	case a.Kind == AnchorSlide && strings.EqualFold(extOf(f.Name), ".pptx"):
-		out = locateSlide(data, a)
+		out = locateSlide(data, a, textCap)
 	default:
 		return Located{Kind: a.Kind, Version: v.Version, Reason: "not_paged"}, nil
 	}
@@ -264,7 +179,7 @@ func pageBody(text string, n int) (string, int, bool) {
 	return body, maxN, found
 }
 
-func (s *Service) locatePage(ctx context.Context, f File, version int, data []byte, a Anchor) Located {
+func (s *Service) locatePage(ctx context.Context, f File, version int, data []byte, a Anchor, textCap int) Located {
 	x := extractPDF(data, readExtractCap, nil)
 	if !x.Extracted {
 		return Located{Reason: "unreadable"}
@@ -274,7 +189,7 @@ func (s *Service) locatePage(ctx context.Context, f File, version int, data []by
 	if !found {
 		return Located{Reason: "no_such_page", Pages: x.Pages}
 	}
-	out := Located{Found: true, Page: a.Page, Pages: x.Pages, Text: cutText(body)}
+	out := Located{Found: true, Page: a.Page, Pages: x.Pages, Text: cutText(body, textCap)}
 	if strings.HasPrefix(body, "(no text layer") {
 		out.Text = ""
 	}
@@ -291,7 +206,7 @@ func (s *Service) locatePage(ctx context.Context, f File, version int, data []by
 	return out
 }
 
-func (s *Service) locateOCRPage(ctx context.Context, f File, version, page, pages int) Located {
+func (s *Service) locateOCRPage(ctx context.Context, f File, version, page, pages, textCap int) Located {
 	if s.ocr == nil {
 		return Located{Reason: "unreadable"}
 	}
@@ -299,7 +214,7 @@ func (s *Service) locateOCRPage(ctx context.Context, f File, version, page, page
 	if err != nil || !ok {
 		return Located{Reason: "unreadable"}
 	}
-	out := Located{Found: true, Page: page, Pages: pages, Text: cutText(p.Text()), FromOCR: true}
+	out := Located{Found: true, Page: page, Pages: pages, Text: cutText(p.Text(), textCap), FromOCR: true}
 	for _, l := range p.Lines {
 		if l.Box.Valid() {
 			out.Regions = append(out.Regions, l.Box)
@@ -337,14 +252,14 @@ func joinRows(rows [][]string) string {
 	return b.String()
 }
 
-func cutText(s string) string {
-	if utf8.RuneCountInString(s) <= maxLocatedText {
+func cutText(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
-	return string([]rune(s)[:maxLocatedText])
+	return string([]rune(s)[:n])
 }
 
-func locateSheet(data []byte, a Anchor, quote string) Located {
+func locateSheet(data []byte, a Anchor, quote string, textCap int) Located {
 	wb, err := artifacts.ReadWorkbook(data)
 	if err != nil {
 		return Located{Reason: "unreadable"}
@@ -354,7 +269,7 @@ func locateSheet(data []byte, a Anchor, quote string) Located {
 		return Located{Reason: "no_such_sheet"}
 	}
 	ar, _ := parseArea(a.Range)
-	if ar.r1 > ws.MaxRow || ar.c1 > ws.MaxCol {
+	if ar.R1 > ws.MaxRow || ar.C1 > ws.MaxCol {
 		return Located{Reason: "no_such_cell", Sheet: ws.Name}
 	}
 	in, _ := ws.Range(a.Range)
@@ -367,14 +282,14 @@ func locateSheet(data []byte, a Anchor, quote string) Located {
 			hit[c.Ref] = true
 		}
 	}
-	out.Text = cutText(strings.Join(texts, "\t"))
+	out.Text = cutText(strings.Join(texts, "\t"), textCap)
 	out.Contains = strings.TrimSpace(quote) == "" || len(hit) > 0
 	// the window: the header row, then the rows of the range with one row of context on each side
 	rows := map[int]bool{}
-	if ar.r1 > 1 {
+	if ar.R1 > 1 {
 		rows[1] = true
 	}
-	for r := max(ar.r1-1, 1); r <= min(ar.r2+1, ar.r1+30); r++ {
+	for r := max(ar.R1-1, 1); r <= min(ar.R2+1, ar.R1+30); r++ {
 		rows[r] = true
 	}
 	order := make([]int, 0, len(rows))
@@ -384,15 +299,15 @@ func locateSheet(data []byte, a Anchor, quote string) Located {
 	sort.Ints(order)
 	byRow := map[int][]artifacts.Cell{}
 	for _, c := range ws.Cells {
-		if rows[c.Row] && c.Col <= max(ar.c2+4, 12) {
+		if rows[c.Row] && c.Col <= max(ar.C2+4, 12) {
 			byRow[c.Row] = append(byRow[c.Row], c)
 		}
 	}
 	for _, r := range order {
-		lr := LocatedRow{Row: r, Header: r == 1 && ar.r1 > 1}
+		lr := LocatedRow{Row: r, Header: r == 1 && ar.R1 > 1}
 		for _, c := range byRow[r] {
 			lc := LocatedCell{Ref: c.Ref, Text: c.Text}
-			lc.In = c.Row >= ar.r1 && c.Row <= ar.r2 && c.Col >= ar.c1 && c.Col <= ar.c2
+			lc.In = c.Row >= ar.R1 && c.Row <= ar.R2 && c.Col >= ar.C1 && c.Col <= ar.C2
 			lc.Hit = hit[c.Ref]
 			lr.Cells = append(lr.Cells, lc)
 		}
@@ -411,7 +326,7 @@ func cellHolds(cell, quote string) bool { return len(findQuote(cell, quote)) > 0
 
 var slideName = regexp.MustCompile(`^ppt/slides/slide([0-9]+)\.xml$`)
 
-func locateSlide(data []byte, a Anchor) Located {
+func locateSlide(data []byte, a Anchor, textCap int) Located {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil || len(zr.File) > maxDocxEntries {
 		return Located{Reason: "unreadable"}
@@ -471,11 +386,11 @@ func locateSlide(data []byte, a Anchor) Located {
 				b.Write(t)
 			}
 		}
-		if b.Len() > maxLocatedText*4 {
+		if b.Len() > textCap*4 {
 			break
 		}
 	}
-	return Located{Found: true, Slide: a.Slide, Slides: len(slides), Text: cutText(strings.TrimSpace(b.String()))}
+	return Located{Found: true, Slide: a.Slide, Slides: len(slides), Text: cutText(strings.TrimSpace(b.String()), textCap)}
 }
 
 // ---- finding the quote ----

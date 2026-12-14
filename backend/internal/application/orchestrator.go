@@ -58,6 +58,7 @@ type Orchestrator struct {
 	convCtx  ConvContextStore // /clear and /compact: what the model still sees of a conversation (commands_support.go)
 
 	ctxSrc  ContextSource    // optional: artifact text for project tasks (context_flow.go)
+	citeLoc FileLocator      // optional: the exact place of a file citation (evidence_places.go)
 	citeRes CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
 	// peopleScope (optional) reads the ficha category «decisiones sobre personas» (peopledecision.go).
 	peopleScope PeopleDecisionScope

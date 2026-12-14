@@ -106,6 +106,40 @@ type Deliverable struct {
 	ReportTitle string  `json:"report_title,omitempty"`
 }
 
+// Read is something a task read to do its work (a file with its version, a connector query, a memory, a previous task),
+// taken from what the backend recorded for its deliverable.
+type Read struct {
+	Kind     string `json:"kind"` // file | conn | memory | report | task | request
+	Title    string `json:"title,omitempty"`
+	Path     string `json:"path,omitempty"`
+	Version  int    `json:"version,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Tool     string `json:"tool,omitempty"`
+	Query    string `json:"query,omitempty"`
+	Items    int    `json:"items,omitempty"`
+}
+
+// Calc is a figure the backend recomputed (a verified arithmetic citation).
+type Calc struct {
+	Value   string `json:"value"`
+	Label   string `json:"label,omitempty"`
+	Formula string `json:"formula"`
+}
+
+// TaskFacts is what one task's deliverable says about how it was made: what it read, what it calculated, the method
+// its agent declared and how its figures stand. It is what turns «tool_call» rows into «leyó X, calculó Z».
+type TaskFacts struct {
+	TaskID  string   `json:"task_id"`
+	AgentID string   `json:"agent_id"`
+	Reads   []Read   `json:"reads,omitempty"`
+	Calcs   []Calc   `json:"calcs,omitempty"`
+	Method  []string `json:"method,omitempty"`
+	// Figures: how many figures are sourced, calculated and without a source.
+	Sourced     int `json:"sourced,omitempty"`
+	Calculated  int `json:"calculated,omitempty"`
+	Unsupported int `json:"unsupported,omitempty"`
+}
+
 // Session is the whole trace.
 type Session struct {
 	RequestID   string       `json:"request_id"`
@@ -119,6 +153,8 @@ type Session struct {
 	Steps       []Step       `json:"steps"`
 	Totals      Totals       `json:"totals"`
 	Deliverable *Deliverable `json:"deliverable,omitempty"`
+	// Tasks: what each task's deliverable says about how it was made (the plain-language view uses it).
+	Tasks []TaskFacts `json:"tasks,omitempty"`
 	// Redacted says that personal data and secrets were masked in the free texts of this trace.
 	Redacted bool `json:"redacted"`
 	// Partial: the thought audit of some calls was already purged by the retention of the company.
@@ -239,6 +275,10 @@ func (b *Builder) Build(ctx context.Context, org, requestID string) (Session, er
 	}
 	var latest time.Time
 	for _, t := range tasks {
+		if f, ok := factsOf(t); ok {
+			f.AgentID = t.AgentID
+			s.Tasks = append(s.Tasks, f)
+		}
 		at := t.CreatedAt
 		a := agent(t.AgentID)
 		reason := t.AssignedReason
@@ -355,4 +395,36 @@ func csvCell(s string) string {
 		s = "'" + s
 	}
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+}
+
+// factsOf reads what a task's deliverable says about how it was made. Every text is redacted like the rest of the trace.
+func factsOf(t domain.Task) (TaskFacts, bool) {
+	o := t.Output
+	if o == nil {
+		return TaskFacts{}, false
+	}
+	f := TaskFacts{TaskID: t.ID}
+	for _, src := range o.Sources {
+		if len(f.Reads) >= 30 {
+			break
+		}
+		f.Reads = append(f.Reads, Read{Kind: src.Kind, Title: Redact(src.Title), Path: Redact(src.Path), Version: src.Version, Provider: src.Provider, Tool: src.Tool, Query: Redact(src.Query), Items: src.Items})
+	}
+	for _, c := range o.Citations {
+		if c.Status == domain.CitationVerified && c.Kind == "calc" && len(f.Calcs) < 20 {
+			f.Calcs = append(f.Calcs, Calc{Value: Redact(c.Value), Label: Redact(c.Label), Formula: Redact(strings.TrimPrefix(c.Ref, "calc:"))})
+		}
+	}
+	for _, m := range o.Method {
+		if len(f.Method) < 12 {
+			f.Method = append(f.Method, Redact(m))
+		}
+	}
+	if sg := o.Signals; sg != nil {
+		f.Sourced, f.Calculated, f.Unsupported = sg.Sourced, sg.Calculated, sg.Unsupported
+	}
+	if len(f.Reads) == 0 && len(f.Calcs) == 0 && len(f.Method) == 0 && f.Sourced+f.Calculated+f.Unsupported == 0 {
+		return TaskFacts{}, false
+	}
+	return f, true
 }

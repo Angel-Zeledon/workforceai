@@ -43,6 +43,7 @@ func (s *server) mountDrive(r chi.Router) {
 	r.With(read).Get("/drive/files/{id}/content", s.driveContent)
 	r.With(read).Get("/drive/files/{id}/text", s.driveText)
 	r.With(read).Get("/drive/files/{id}/preview", s.drivePreview)
+	s.mountAnswerSources(r)
 	r.With(write).Put("/drive/files/{id}/content", s.driveNewVersion)
 	r.With(read).Get("/drive/files/{id}/versions", s.driveVersions)
 	r.With(write).Post("/drive/files/{id}/versions/{n}/restore", s.driveRestoreVersion)

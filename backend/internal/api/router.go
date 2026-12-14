@@ -174,6 +174,8 @@ type Deps struct {
 	Artifacts *artifacts.Service
 	// Drive serves /drive/* (drive.go): the organization's files. Optional.
 	Drive *drive.Service
+	// OCR (optional) reads scanned pages into text with their position (answer_sources.go).
+	OCR *drive.OCRService
 	// AgentFolders (optional) evaluates the folder access of agents for /agents/{id}/folder-access and
 	// /drive/folder-access (folder_access.go) with the project directory; nil = Drive without project folders.
 	AgentFolders *drive.AgentFS

@@ -111,6 +111,18 @@ type OCRService struct {
 	running map[string]bool
 }
 
+// Page is the structured reading of one page already stored (nothing is read here, nothing is paid). The caller already
+// checked that the person may read the file.
+func (o *OCRService) Page(ctx context.Context, f File, version, page int) (application.OCRPage, bool, error) {
+	if o.Svc == nil || o.Svc.ocr == nil {
+		return application.OCRPage{}, false, nil
+	}
+	if version <= 0 {
+		version = f.CurrentVersion
+	}
+	return o.Svc.ocr.Page(ctx, o.Svc.org(ctx), f.ID, version, page)
+}
+
 // ErrOCRBusy: the same file version is being read by another run.
 var ErrOCRBusy = errors.New("ocr: already running for this file")
 
@@ -376,13 +388,13 @@ func ocrReason(err error) string {
 
 // Bounds of what the backend keeps from the model.
 const (
-	maxOCRLines      = 400
-	maxOCRLineChars  = 600
-	maxOCRTables     = 20
-	maxOCRTableRows  = 200
-	maxOCRTableCols  = 30
-	maxOCRCellChars  = 200
-	maxOCRPageChars  = 60_000
+	maxOCRLines     = 400
+	maxOCRLineChars = 600
+	maxOCRTables    = 20
+	maxOCRTableRows = 200
+	maxOCRTableCols = 30
+	maxOCRCellChars = 200
+	maxOCRPageChars = 60_000
 )
 
 // sanitizeOCRPage bounds and cleans what the model returned: control characters out, boxes inside the page, sizes capped.
