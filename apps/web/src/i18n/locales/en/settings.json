@@ -441,7 +441,9 @@
       "glossaryTerms": "Glossary terms",
       "catalogLlmToday": "Catalog suggestions today",
       "dashboardTemplates": "Dashboard templates",
-      "dashboardExports": "Dashboard exports today"
+      "dashboardExports": "Dashboard exports today",
+      "ragSources": "RAG document sources",
+      "gatewayCacheEntries": "Gateway cache entries"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -880,7 +882,9 @@
     "closest": "Closest passages found",
     "retrievalKeyword": "Search by words",
     "retrievalHybrid": "Search by words and meaning",
-    "viewerNote": "You can ask questions. Only editors and admins can add or delete documents."
+    "viewerNote": "You can ask questions. Only editors and admins can add or delete documents.",
+    "pipelineNote": "Every file you add here is also copied into the \"knowledge\" RAG pipeline, which adds reranking, metadata filters, document sources and deployment on the gateway.",
+    "pipelineLink": "Open RAG pipelines"
   },
   "costs": {
     "title": "Costs",

@@ -61,7 +61,8 @@
       "build": "Documents",
       "try": "Try it",
       "evaluate": "Evaluate",
-      "deploy": "Deploy"
+      "deploy": "Deploy",
+      "sources": "Sources"
     },
     "status": {
       "empty": "No documents",
@@ -87,7 +88,9 @@
       "paragraph": "By paragraph",
       "sentence": "By sentence",
       "fixed": "Fixed size",
-      "markdown": "By Markdown heading"
+      "markdown": "By Markdown heading",
+      "recursive": "Recursive (paragraphs, lines, sentences)",
+      "semantic": "By topic (vocabulary shifts)"
     },
     "embedding": {
       "title": "Embeddings",
@@ -115,7 +118,8 @@
       "minScore": "Minimum score",
       "hybrid": "Hybrid",
       "dense": "Embeddings only",
-      "keyword": "Keywords only"
+      "keyword": "Keywords only",
+      "rerank": "Reranking"
     },
     "generation": {
       "title": "Answers",
@@ -124,6 +128,15 @@
       "prompt": "Registry prompt",
       "promptHint": "Optional: name, name@3 or name:production.",
       "system": "System message"
+    },
+    "rerank": {
+      "none": "None (fused order)",
+      "lexical": "Phrase and proximity",
+      "mmr": "Diverse passages (MMR)",
+      "endpoint": "Gateway model orders them",
+      "cross_encoder": "Cross-encoder model",
+      "endpoint_label": "Endpoint",
+      "topN": "Candidates to reorder"
     }
   },
   "docs": {
@@ -158,7 +171,16 @@
     "page": "page {{page}}",
     "score": "score {{score}}",
     "advisory": "The answer is advisory text written by a model from these passages. Check the sources.",
-    "usage": "{{tin}} tokens in, {{tout}} out · ${{cost}} · {{ms}} ms"
+    "usage": "{{tin}} tokens in, {{tout}} out · ${{cost}} · {{ms}} ms",
+    "rerank": "Reranking",
+    "filters": "Metadata filters",
+    "filtersHint": "key=value pairs separated by commas; use | for alternatives. Keys: name, kind, source or any metadata key.",
+    "rewrite": "Suggest a better query",
+    "proposal": "Suggested query (advisory):",
+    "sameQuery": "The question already works as a search query.",
+    "useProposal": "Use this query",
+    "reranked": "Reordered by: {{kind}}.",
+    "rerankFallback": "The chosen reranker was not available, so phrase and proximity ordering was used."
   },
   "deploy": {
     "title": "Serve on the LLM gateway",
@@ -393,5 +415,68 @@
     "cost": "Each setup is a gateway call: budgets, caps and guardrails apply, and the run is saved as a trace.",
     "stats": "{{tin}} tokens in, {{tout}} out · ${{cost}} · {{ms}} ms",
     "openTrace": "Open the trace"
+  },
+  "sources": {
+    "title": "Document sources",
+    "intro": "Keep this pipeline in step with documents that live elsewhere. Each sync only reads what changed and only embeds the passages that changed.",
+    "empty": "No sources yet. Add a storage folder, a web site, a sitemap or a REST API.",
+    "add": "Add a source",
+    "create": "Add source",
+    "kind": "Kind",
+    "name": "Name",
+    "connection": "Storage connection",
+    "noConnection": "No connection of this kind in the workspace: add one in Connections first.",
+    "prefix": "Folder (prefix)",
+    "extensions": "File types (comma separated)",
+    "urls": "Starting pages (one per line)",
+    "sitemapUrl": "Sitemap address",
+    "robotsNote": "The site's robots.txt, its crawl delay and \"noindex\" pages are respected. Only the starting hosts are followed.",
+    "maxPages": "Most pages",
+    "depth": "Link depth",
+    "exclude": "Skip addresses containing (one per line)",
+    "restPreset": "Start from an example",
+    "restNote": "Any JSON API works. Examples are starting points: replace the placeholders and pick the secret that holds the token.",
+    "restConfig": "REST settings (JSON)",
+    "badJson": "The REST settings are not valid JSON.",
+    "secret": "Secret with the token",
+    "noSecret": "None (public)",
+    "schedule": "Sync every (minutes)",
+    "scheduleHint": "At least {{min}} minutes; empty = only when you press Sync.",
+    "manual": "Manual",
+    "tags": "Tags",
+    "kinds": {
+      "s3": "Amazon S3 folder",
+      "gcs": "Google Cloud Storage folder",
+      "azure_blob": "Azure Blob folder",
+      "web": "Web site (crawl)",
+      "sitemap": "Sitemap",
+      "rest": "REST API"
+    },
+    "status": {
+      "idle": "Not synced",
+      "queued": "Queued",
+      "running": "Syncing",
+      "ok": "Up to date",
+      "partial": "Partly synced",
+      "failed": "Failed"
+    },
+    "paused": "Paused",
+    "lastSync": "Last sync {{when}}",
+    "never": "Never synced",
+    "every": "every {{min}} min",
+    "sync": "Sync now",
+    "syncing": "Syncing…",
+    "preview": "Preview",
+    "previewTitle": "{{count}} documents found",
+    "previewMore": "(more exist)",
+    "remove": "Remove source {{name}}",
+    "removeTitle": "Remove this source?",
+    "removeBody": "{{name}} stops syncing. Its documents stay unless you choose to remove them too.",
+    "removeDocs": "Also remove the documents it brought",
+    "enabled": "Sync on schedule",
+    "noRuns": "No syncs yet.",
+    "byClock": "scheduled",
+    "byHand": "manual",
+    "counts": "{{added}} new, {{updated}} changed, {{unchanged}} unchanged, {{removed}} removed, {{failed}} failed"
   }
 }

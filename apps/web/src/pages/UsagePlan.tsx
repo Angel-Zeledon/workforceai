@@ -18,6 +18,7 @@ import {
   Boxes,
   Bot,
   Brain,
+  CloudDownload,
   Building2,
   Cloud,
   Cpu,
@@ -124,6 +125,8 @@ const USAGE_LABEL_KEYS = {
   agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
   open_requests: 'usagePlan.usageLabels.openRequests',
   materializations: 'usagePlan.usageLabels.materializations',
+  rag_sources: 'usagePlan.usageLabels.ragSources',
+  gateway_cache_entries: 'usagePlan.usageLabels.gatewayCacheEntries',
   pred_sinks: 'usagePlan.usageLabels.predSinks',
   pred_sink_rows_today: 'usagePlan.usageLabels.predSinkRows',
 } as const satisfies Record<UsageItem['key'], string>;
@@ -187,6 +190,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   agent_memory_items: Brain,
   open_requests: Mail,
   materializations: Layers,
+  rag_sources: CloudDownload,
+  gateway_cache_entries: Database,
   pred_sinks: Database,
   pred_sink_rows_today: Database,
 };
@@ -250,6 +255,8 @@ const QUOTA_HELP = {
   agent_memory_items: 'workspace.quotaAgentMemory',
   open_requests: 'workspace.quotaOpenRequests',
   materializations: 'workspace.quotaMaterializations',
+  rag_sources: 'workspace.quotaRagSources',
+  gateway_cache_entries: 'workspace.quotaGatewayCache',
   pred_sinks: 'workspace.quotaPredSinks',
   pred_sink_rows_today: 'workspace.quotaPredSinkRows',
 } as const satisfies Record<UsageItem['key'], HelpId>;

@@ -61,7 +61,8 @@
       "build": "Documentos",
       "try": "Probar",
       "evaluate": "Evaluar",
-      "deploy": "Desplegar"
+      "deploy": "Desplegar",
+      "sources": "Fuentes"
     },
     "status": {
       "empty": "Sin documentos",
@@ -87,7 +88,9 @@
       "paragraph": "Por párrafo",
       "sentence": "Por frase",
       "fixed": "Tamaño fijo",
-      "markdown": "Por encabezado Markdown"
+      "markdown": "Por encabezado Markdown",
+      "recursive": "Recursivo (párrafos, líneas, frases)",
+      "semantic": "Por tema (cambios de vocabulario)"
     },
     "embedding": {
       "title": "Embeddings",
@@ -115,7 +118,8 @@
       "minScore": "Puntuación mínima",
       "hybrid": "Híbrido",
       "dense": "Solo embeddings",
-      "keyword": "Solo palabras clave"
+      "keyword": "Solo palabras clave",
+      "rerank": "Reordenación"
     },
     "generation": {
       "title": "Respuestas",
@@ -124,6 +128,15 @@
       "prompt": "Prompt del registro",
       "promptHint": "Opcional: nombre, nombre@3 o nombre:production.",
       "system": "Mensaje de sistema"
+    },
+    "rerank": {
+      "none": "Ninguna (orden fusionado)",
+      "lexical": "Frase y cercanía",
+      "mmr": "Pasajes variados (MMR)",
+      "endpoint": "Un modelo del gateway los ordena",
+      "cross_encoder": "Modelo cross-encoder",
+      "endpoint_label": "Endpoint",
+      "topN": "Candidatos a reordenar"
     }
   },
   "docs": {
@@ -158,7 +171,16 @@
     "page": "página {{page}}",
     "score": "puntuación {{score}}",
     "advisory": "La respuesta es un texto orientativo escrito por un modelo a partir de estos pasajes. Revisa las fuentes.",
-    "usage": "{{tin}} tokens de entrada, {{tout}} de salida · {{cost}} $ · {{ms}} ms"
+    "usage": "{{tin}} tokens de entrada, {{tout}} de salida · {{cost}} $ · {{ms}} ms",
+    "rerank": "Reordenación",
+    "filters": "Filtros de metadatos",
+    "filtersHint": "Pares clave=valor separados por comas; usa | para alternativas. Claves: name, kind, source o cualquier metadato.",
+    "rewrite": "Sugerir una mejor consulta",
+    "proposal": "Consulta sugerida (orientativa):",
+    "sameQuery": "La pregunta ya sirve como consulta de búsqueda.",
+    "useProposal": "Usar esta consulta",
+    "reranked": "Reordenado con: {{kind}}.",
+    "rerankFallback": "El reordenador elegido no estaba disponible y se usó el orden por frase y cercanía."
   },
   "deploy": {
     "title": "Servir en el gateway de LLM",
@@ -393,5 +415,68 @@
     "cost": "Cada configuración es una llamada al gateway: se aplican presupuestos, límites y guardarraíles, y la ejecución se guarda como traza.",
     "stats": "{{tin}} tokens de entrada, {{tout}} de salida · {{cost}} $ · {{ms}} ms",
     "openTrace": "Abrir la traza"
+  },
+  "sources": {
+    "title": "Fuentes de documentos",
+    "intro": "Mantén este pipeline al día con documentos que viven en otro sitio. Cada sincronización solo lee lo que cambió y solo calcula embeddings de los pasajes que cambiaron.",
+    "empty": "Aún no hay fuentes. Añade una carpeta de almacenamiento, un sitio web, un sitemap o una API REST.",
+    "add": "Añadir una fuente",
+    "create": "Añadir fuente",
+    "kind": "Tipo",
+    "name": "Nombre",
+    "connection": "Conexión de almacenamiento",
+    "noConnection": "No hay ninguna conexión de este tipo en el espacio de trabajo: añade una antes en Conexiones.",
+    "prefix": "Carpeta (prefijo)",
+    "extensions": "Tipos de archivo (separados por comas)",
+    "urls": "Páginas de partida (una por línea)",
+    "sitemapUrl": "Dirección del sitemap",
+    "robotsNote": "Se respetan el robots.txt del sitio, su retardo entre peticiones y las páginas \"noindex\". Solo se siguen los dominios de partida.",
+    "maxPages": "Máximo de páginas",
+    "depth": "Profundidad de enlaces",
+    "exclude": "Omitir direcciones que contengan (una por línea)",
+    "restPreset": "Partir de un ejemplo",
+    "restNote": "Sirve cualquier API JSON. Los ejemplos son puntos de partida: sustituye los marcadores y elige el secreto que guarda el token.",
+    "restConfig": "Ajustes REST (JSON)",
+    "badJson": "Los ajustes REST no son un JSON válido.",
+    "secret": "Secreto con el token",
+    "noSecret": "Ninguno (público)",
+    "schedule": "Sincronizar cada (minutos)",
+    "scheduleHint": "Mínimo {{min}} minutos; vacío = solo al pulsar Sincronizar.",
+    "manual": "Manual",
+    "tags": "Etiquetas",
+    "kinds": {
+      "s3": "Carpeta de Amazon S3",
+      "gcs": "Carpeta de Google Cloud Storage",
+      "azure_blob": "Carpeta de Azure Blob",
+      "web": "Sitio web (rastreo)",
+      "sitemap": "Sitemap",
+      "rest": "API REST"
+    },
+    "status": {
+      "idle": "Sin sincronizar",
+      "queued": "En cola",
+      "running": "Sincronizando",
+      "ok": "Al día",
+      "partial": "Sincronizada en parte",
+      "failed": "Con error"
+    },
+    "paused": "En pausa",
+    "lastSync": "Última sincronización {{when}}",
+    "never": "Nunca sincronizada",
+    "every": "cada {{min}} min",
+    "sync": "Sincronizar ahora",
+    "syncing": "Sincronizando…",
+    "preview": "Vista previa",
+    "previewTitle": "{{count}} documentos encontrados",
+    "previewMore": "(hay más)",
+    "remove": "Quitar la fuente {{name}}",
+    "removeTitle": "¿Quitar esta fuente?",
+    "removeBody": "{{name}} deja de sincronizarse. Sus documentos se quedan salvo que elijas quitarlos también.",
+    "removeDocs": "Quitar también los documentos que trajo",
+    "enabled": "Sincronizar según el horario",
+    "noRuns": "Aún no hay sincronizaciones.",
+    "byClock": "programada",
+    "byHand": "manual",
+    "counts": "{{added}} nuevos, {{updated}} cambiados, {{unchanged}} sin cambios, {{removed}} quitados, {{failed}} con error"
   }
 }

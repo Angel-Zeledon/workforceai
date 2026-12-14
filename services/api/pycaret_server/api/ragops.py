@@ -92,12 +92,17 @@ class QueryBody(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     top_k: int | None = Field(default=None, ge=1, le=20)
     mode: str | None = Field(default=None, description="hybrid, dense or keyword; default: the pipeline's.")
+    filters: dict[str, Any] | None = Field(
+        default=None, description="Metadata filters: {key: value | [values]}; keys are document fields (name, kind, source) or metadata keys."
+    )
+    rerank: dict[str, Any] | None = Field(default=None, description="Override the pipeline's rerank policy for this query.")
 
 
 class AskBody(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     history: list[dict[str, str]] | None = Field(default=None, max_length=20, description="Earlier user / assistant messages.")
     session_id: str | None = Field(default=None, max_length=120, description="Groups the turns of one conversation in traces.")
+    filters: dict[str, Any] | None = Field(default=None, description="Metadata filters, as in `query`.")
 
 
 class DeployBody(BaseModel):
@@ -129,7 +134,7 @@ def _pipeline(db: Session, pipeline_id: str, user: Any, *, write: bool = False) 
 def _doc_view(d: RagPipelineDocument) -> dict[str, Any]:
     return {
         "id": d.id, "name": d.name, "kind": d.kind, "source": d.source, "chars": d.char_count,
-        "chunk_count": d.chunk_count, "created_at": d.created_at,
+        "chunk_count": d.chunk_count, "created_at": d.created_at, "meta": d.meta or {},
     }  # fmt: skip
 
 
@@ -154,11 +159,21 @@ def summary(workspace_id: str, user: CurrentUser, db: Annotated[Session, Depends
         },
         "chunk_strategies": list(policies.CHUNK_STRATEGIES),
         "retrieval_modes": list(policies.RETRIEVAL_MODES),
+        "rerank_kinds": list(policies.RERANK_KINDS),
+        "document_kinds": list(__import__("pycaret_server.rag.parse", fromlist=["KINDS"]).KINDS),
         "defaults": policies.DEFAULT_CONFIG,
         "judges": {"answer": list(judges.ANSWER_RUBRICS), "session": list(judges.SESSION_RUBRICS)},
         "llm_available": setting_usable(get_router().get_active_setting(db, workspace_id)),
         "can_write": _can_write(user, db, workspace_id),
+        "default_pipeline": _default_pipeline(db, workspace_id),
     }
+
+
+def _default_pipeline(db: Session, workspace_id: str) -> dict[str, str] | None:
+    from pycaret_server.ragops import knowledge_bridge
+
+    p = knowledge_bridge.default_pipeline(db, workspace_id)
+    return {"id": p.id, "name": p.name} if p is not None else None
 
 
 def _can_write(user: Any, db: Session, workspace_id: str) -> bool:
@@ -275,8 +290,13 @@ def query(pipeline_id: str, body: QueryBody, request: Request, user: CurrentUser
     """The best passages for a query with their scores, and which index served them. No model call."""
     p = _pipeline(db, pipeline_id, user)
     _limit(request, user)
-    res = service.retrieve(db, p, body.query, app=request.app, user_id=user.id, top_k=body.top_k, mode=body.mode)
-    return {"passages": res.passages, "backend": res.backend, "mode": res.mode, "took_ms": res.took_ms}
+    res = service.retrieve(
+        db, p, body.query, app=request.app, user_id=user.id, top_k=body.top_k, mode=body.mode, filters=body.filters, rerank=body.rerank
+    )
+    return {
+        "passages": res.passages, "backend": res.backend, "mode": res.mode, "took_ms": res.took_ms,
+        "rerank": res.rerank, "filtered_chunks": res.filtered,
+    }  # fmt: skip
 
 
 @router.post("/ragops/pipelines/{pipeline_id}/ask", summary="Retrieve and answer")
@@ -296,7 +316,7 @@ def ask(pipeline_id: str, body: AskBody, request: Request, user: CurrentUser, db
             if body.session_id:
                 root.set("session.id", body.session_id)
         with tracer.span("retrieve", "retrieval") as sp:
-            res = service.retrieve(db, p, body.question, app=request.app, user_id=uid)
+            res = service.retrieve(db, p, body.question, app=request.app, user_id=uid, filters=body.filters)
             if sp is not None:
                 sp.set_input(body.question)
                 sp.set_output([{"chunk": x["chunk_id"], "document": x["document"], "score": x["score"]} for x in res.passages])
@@ -322,7 +342,7 @@ def ask(pipeline_id: str, body: AskBody, request: Request, user: CurrentUser, db
             for u in used
         ],  # fmt: skip
         "citations": gen["citations"],
-        "retrieval": {"backend": res.backend, "mode": res.mode, "took_ms": res.took_ms},
+        "retrieval": {"backend": res.backend, "mode": res.mode, "took_ms": res.took_ms, "rerank": res.rerank},
         "usage": {"tokens_in": gen["tokens_in"], "tokens_out": gen["tokens_out"], "cost_usd": gen["cost_usd"]},
         "latency_ms": int((time.perf_counter() - t0) * 1000),
         "prompt": ref,

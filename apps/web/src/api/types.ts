@@ -2345,6 +2345,9 @@ export interface PlanLimits {
   max_open_requests?: number | null;
   max_materializations?: number | null;
   max_materialize_rows?: number | null;
+  max_rag_sources?: number | null;
+  max_rag_source_items?: number | null;
+  max_gateway_cache_entries?: number | null;
   max_pred_sinks?: number | null;
   max_pred_sink_rows_per_day?: number | null;
   max_pred_sink_retention_days?: number | null;
@@ -2442,6 +2445,8 @@ export interface UsageItem {
     | 'agent_memory_items'
     | 'open_requests'
     | 'materializations'
+    | 'rag_sources'
+    | 'gateway_cache_entries';
     | 'pred_sinks'
     | 'pred_sink_rows_today';
   label: string;

@@ -1233,3 +1233,31 @@ def schedule_notebook_idle_stop() -> bool:
         coalesce=True,
     )
     return True
+
+
+#: APScheduler id of the RAG document-source sync tick.
+RAG_SOURCES_JOB_ID = "system:rag-sources"
+
+
+def run_rag_sources() -> None:
+    """Sync the document sources that are due (a few per tick) and repair syncs a crash left running."""
+    from pycaret_server.ragops import sources
+
+    sources.reap_stale()
+    sources.run_due()
+
+
+def schedule_rag_sources() -> None:
+    """Run :func:`run_rag_sources` every 5 minutes while RAG pipelines are enabled."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().ragops_enabled:
+        return
+    get_scheduler().add_job(
+        run_rag_sources,
+        IntervalTrigger(minutes=5),
+        id=RAG_SOURCES_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )

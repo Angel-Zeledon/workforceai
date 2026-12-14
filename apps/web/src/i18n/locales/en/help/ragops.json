@@ -47,5 +47,61 @@
   "playground": {
     "title": "Playground",
     "body": "Send one message to up to three setups, each an endpoint with an optional registry prompt, and compare the answers. Every run is a gateway call and is saved as a trace."
+  },
+  "sources": {
+    "title": "Document sources",
+    "body": "Connectors that keep this pipeline in step with files elsewhere: storage folders, web sites, sitemaps and REST APIs. Syncs are incremental: unchanged documents are skipped and only changed passages are embedded again."
+  },
+  "sourceKind": {
+    "title": "Source kind",
+    "body": "Where the documents live. Storage folders use a workspace connection and its credentials. Web, sitemap and REST sources reach public addresses only, and may use a secret as the token."
+  },
+  "sourceConnection": {
+    "title": "Storage connection",
+    "body": "The workspace connection that names the bucket and holds its credentials. The source only adds the folder to read."
+  },
+  "sourcePrefix": {
+    "title": "Folder prefix",
+    "body": "Only objects under this path are read, for example docs/handbook/. Leave it empty for the whole bucket."
+  },
+  "sourceWeb": {
+    "title": "Web crawl",
+    "body": "Starts at the pages you list and follows links on the same sites, up to the page and depth limits. robots.txt rules, its crawl delay and noindex pages are respected."
+  },
+  "sourceCaps": {
+    "title": "Page and depth limits",
+    "body": "A crawl stops after this many pages or link hops, and a sync never runs longer than the server allows. Documents not reached are kept, not deleted."
+  },
+  "sourceExclude": {
+    "title": "Skipped addresses",
+    "body": "Addresses that contain any of these texts are not visited, for example /blog/ or ?print=1."
+  },
+  "sourceRest": {
+    "title": "REST API source",
+    "body": "Any JSON API can feed documents: say where the list is, which fields hold the id, title and text, and how pages follow each other. Examples cover Confluence, Notion, Drive and SharePoint."
+  },
+  "sourceSecret": {
+    "title": "Secret with the token",
+    "body": "A workspace secret sent as a bearer token, a header or basic credentials, set in the REST settings. It is never shown again and never leaves for another host."
+  },
+  "sourceSchedule": {
+    "title": "Sync schedule",
+    "body": "Minutes between automatic syncs. Leave it empty to sync only when you press Sync now. Very short intervals are not allowed."
+  },
+  "sourceTags": {
+    "title": "Tags",
+    "body": "Labels stored in every document's metadata. Use them to filter a query to one source or topic."
+  },
+  "rerank": {
+    "title": "Reranking",
+    "body": "A second pass that reorders the best candidates. Phrase and proximity needs no model, diverse passages avoids near-duplicates, a gateway model or a cross-encoder judges relevance. If one is unavailable the lexical order is used."
+  },
+  "filters": {
+    "title": "Metadata filters",
+    "body": "Restrict a search to documents whose fields match, such as source=handbook or kind=pdf|md. All keys must match; any listed value counts."
+  },
+  "rewrite": {
+    "title": "Query suggestion",
+    "body": "A model proposes a clearer standalone search query from your question. It is only a suggestion: nothing is searched with it until you accept it."
   }
 }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { llmApi } from '@/api/llmEndpoints';
 import { ragopsApi } from '@/api/ragops';
-import type { RagConfig, RagPipeline, RagSummary } from '@/api/ragops';
+import type { RagConfig, RagPipeline, RagSummary, RerankKind, RerankPolicy } from '@/api/ragops';
 import { ErrorLine, Field, inputCls, useT } from './common';
 
 interface Props {
@@ -158,6 +158,37 @@ export function PipelineDialog({ open, onClose, wsId, summary, pipeline, onSaved
             <Field label={tt('policy.retrieval.topK')} htmlFor="rp-topk">
               <input id="rp-topk" type="number" min={1} max={20} className={inputCls} value={cfg.retrieval.top_k} onChange={(e) => set('retrieval', { top_k: toNum(e.target.value, 5) })} />
             </Field>
+            <Field label={tt('policy.retrieval.rerank')} htmlFor="rp-rerank" help="ragops.rerank">
+              <Select
+                id="rp-rerank"
+                value={cfg.retrieval.rerank?.kind ?? 'none'}
+                onChange={(v) => set('retrieval', { rerank: { endpoint: null, model: null, top_n: 20, ...cfg.retrieval.rerank, kind: v as RerankKind } })}
+                options={(summary.rerank_kinds ?? ['none']).map((k) => ({ value: k, label: tt(`policy.rerank.${k}`) }))}
+              />
+            </Field>
+            {cfg.retrieval.rerank?.kind === 'endpoint' ? (
+              <Field label={tt('policy.rerank.endpoint_label')} htmlFor="rp-rerank-ep" help="ragops.rerank">
+                <Select
+                  id="rp-rerank-ep"
+                  value={cfg.retrieval.rerank.endpoint ?? ''}
+                  onChange={(v) => set('retrieval', { rerank: { ...(cfg.retrieval.rerank as RerankPolicy), endpoint: v || null } })}
+                  options={epOptions}
+                />
+              </Field>
+            ) : null}
+            {cfg.retrieval.rerank && cfg.retrieval.rerank.kind !== 'none' ? (
+              <Field label={tt('policy.rerank.topN')} htmlFor="rp-rerank-n" help="ragops.rerank">
+                <input
+                  id="rp-rerank-n"
+                  type="number"
+                  min={2}
+                  max={50}
+                  className={inputCls}
+                  value={cfg.retrieval.rerank.top_n}
+                  onChange={(e) => set('retrieval', { rerank: { ...(cfg.retrieval.rerank as RerankPolicy), top_n: toNum(e.target.value, 20) } })}
+                />
+              </Field>
+            ) : null}
             <Field label={tt('policy.retrieval.minScore')} htmlFor="rp-min">
               <input id="rp-min" type="number" step="0.01" min={0} className={inputCls} value={cfg.retrieval.min_score ?? ''} onChange={(e) => set('retrieval', { min_score: e.target.value === '' ? null : toNum(e.target.value, 0) })} />
             </Field>

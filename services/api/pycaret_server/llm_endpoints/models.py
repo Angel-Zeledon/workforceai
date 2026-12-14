@@ -142,4 +142,8 @@ class LlmUsage(UUIDMixin, Base):
     refusal: Mapped[bool | None] = mapped_column(Boolean)
     #: Only set when the endpoint has a JSON schema in its monitoring settings.
     schema_failed: Mapped[bool | None] = mapped_column(Boolean)
+    #: gateway optimizer: answered from the cache / sent to the cheap model first, and what that saved.
+    cache_hit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    routed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    saved_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -17,7 +17,7 @@ from pycaret_server.rag.chunker import clean
 from pycaret_server.rag.errors import RagError
 
 CHILD = Path(__file__).with_name("parse_child.py")
-KINDS = ("pdf", "docx", "txt", "md")
+KINDS = ("pdf", "docx", "html", "txt", "md")
 #: What the child may answer; anything else becomes ``rag_parse_failed``.
 CHILD_CODES = {
     "rag_file_type_unsupported": 422,
@@ -31,7 +31,7 @@ CHILD_CODES = {
     "rag_parse_failed": 500,
 }
 _MESSAGES = {
-    "rag_file_type_unsupported": "only PDF, DOCX, TXT and MD files can be added",
+    "rag_file_type_unsupported": "only PDF, DOCX, HTML, TXT and MD files can be added",
     "rag_file_corrupt": "the file is damaged or is not what its name says",
     "rag_too_many_pages": "the document has more pages than allowed",
     "rag_too_much_text": "the document has more text than allowed",
@@ -48,6 +48,8 @@ def kind_of(filename: str, raw: bytes) -> str:
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext in ("markdown",):
         ext = "md"
+    if ext in ("htm", "xhtml"):
+        ext = "html"
     if ext in ("docm", "dotm"):
         raise RagError("rag_docx_macros", _MESSAGES["rag_docx_macros"])
     if ext not in KINDS:
