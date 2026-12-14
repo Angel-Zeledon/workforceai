@@ -184,7 +184,7 @@ describe('Explore', () => {
     ]);
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /Weekly/ }));
+    await user.click(await screen.findByRole('button', { name: /^Weekly/ }));
     await waitFor(() => expect(m.run).toHaveBeenCalled());
     expect(m.run.mock.calls[0]![2]).toMatchObject({ rows: [{ column: 'region' }] });
     expect(await screen.findByLabelText('Rows field 1')).toHaveValue('region');

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PivotColumn, PivotSchema } from '@/api/pivot';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { columnOptions } from './columnOptions';
 import {
   emptyDim,
   emptyFilter,
@@ -15,10 +16,6 @@ import {
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
-
-export function columnOptions(columns: PivotColumn[], kinds?: string[]): SelectOption[] {
-  return columns.filter((c) => !kinds || kinds.includes(c.kind)).map((c) => ({ value: c.name, label: c.name }));
-}
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
