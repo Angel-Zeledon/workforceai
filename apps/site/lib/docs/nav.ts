@@ -170,6 +170,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'monitoring/prediction-tracing',
       'monitoring/dry-run-and-contract',
       'monitoring/data-contract-check',
+      'monitoring/scheduled-reports',
     ],
   },
   {

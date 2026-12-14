@@ -110,6 +110,13 @@ class PlanLimits(BaseModel):
     max_prediction_schedules: int | None = Field(default=None, ge=0)
     max_prediction_rows: int | None = Field(default=None, ge=1)
     max_prediction_runs_per_day: int | None = Field(default=None, ge=0)
+    # Scheduled reports and threshold alerts (``analyst_reports``): schedules per
+    # workspace, recipients per schedule, shortest time between two runs of one
+    # schedule, and runs (scheduled + "send now") per workspace per UTC day.
+    max_report_schedules: int | None = Field(default=None, ge=0)
+    max_report_recipients: int | None = Field(default=None, ge=1)
+    min_report_interval_seconds: int | None = Field(default=None, ge=1)
+    max_report_runs_per_day: int | None = Field(default=None, ge=0)
     # Action rules and destinations (``actions``) a workspace may keep.
     max_action_rules: int | None = Field(default=None, ge=0)
     max_action_destinations: int | None = Field(default=None, ge=0)
@@ -315,6 +322,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
+        "max_report_schedules": 10,
+        "max_report_recipients": 10,
+        "min_report_interval_seconds": 15 * 60,
+        "max_report_runs_per_day": 100,
         "max_challengers": 2,
         "max_split_percent": 50,
         "max_record_retention_days": 30,
@@ -430,6 +441,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
+        "max_report_schedules": 3,
+        "max_report_recipients": 5,
+        "min_report_interval_seconds": 60 * 60,
+        "max_report_runs_per_day": 20,
         "max_action_rules": 2,
         "max_action_destinations": 2,
         "max_challengers": 1,
@@ -917,6 +932,22 @@ class Settings(BaseSettings):
     #: manual runs / suggestions per person per minute.
     validation_max_rows: int = Field(500_000, ge=1000)
     validation_runs_per_minute: int = Field(30, ge=0)
+    # --- Scheduled reports and alerts (pycaret_server/analyst_reports) ---
+    # Safety nets that also apply to self-hosted installs: schedules per workspace,
+    # recipients of one schedule (members only), runs and mails per workspace per
+    # UTC day, rows of one CSV, days a history row is kept, purge interval.
+    report_max_schedules_per_workspace: int = Field(100, ge=0)
+    report_max_recipients: int = Field(10, ge=1, le=50)
+    report_max_runs_per_day_per_workspace: int = Field(500, ge=0)
+    report_max_emails_per_day_per_workspace: int = Field(300, ge=0)
+    report_email_rows: int = Field(25, ge=1, le=200)
+    report_history_retention_days: int = Field(180, ge=1)
+    report_purge_interval_minutes: int = Field(60, ge=1)
+    report_min_interval_minutes: int = Field(5, ge=1)
+    #: Seconds one report query may take, and rows of the data it may read.
+    report_time_limit_seconds: float = Field(60.0, gt=0)
+    rate_limit_report_send_user: int = Field(10, ge=0)
+    rate_limit_report_send_window_seconds: int = Field(600, ge=1)
     #: Recipients of one schedule (members only, see ``pred_schedules.recipients``).
     pred_max_recipients: int = Field(10, ge=1, le=50)
     #: Largest CSV attached to a mail; bigger results get a link instead.

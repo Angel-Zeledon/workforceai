@@ -221,6 +221,11 @@ class PlanLimitsRead(BaseModel):
     max_prediction_schedules: int | None = None
     max_prediction_rows: int | None = None
     max_prediction_runs_per_day: int | None = None
+    # Scheduled reports and threshold alerts (analyst_reports).
+    max_report_schedules: int | None = None
+    max_report_recipients: int | None = None
+    min_report_interval_seconds: int | None = None
+    max_report_runs_per_day: int | None = None
     max_action_rules: int | None = None
     max_action_destinations: int | None = None
     max_challengers: int | None = None

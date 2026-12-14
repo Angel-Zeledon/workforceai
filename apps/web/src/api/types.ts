@@ -2191,6 +2191,10 @@ export interface ExternalDeploymentWithKey extends ExternalDeployment {
 export type PlanId = 'self_hosted' | 'evaluation' | 'free' | 'pro' | 'team';
 
 export interface PlanLimits {
+  max_report_schedules?: number | null;
+  max_report_recipients?: number | null;
+  max_report_runs_per_day?: number | null;
+  min_report_interval_seconds?: number | null;
   max_saved_pivots?: number | null;
   max_pivot_rows?: number | null;
   max_pivot_cells?: number | null;
