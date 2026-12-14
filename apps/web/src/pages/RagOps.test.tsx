@@ -128,7 +128,7 @@ describe('RagOps page', () => {
         backend: 'exact', mode: 'hybrid', took_ms: 3,
       } as never);
       setup('/workspaces/ws-1/rag?pipeline=p1');
-      await userEvent.click(await screen.findByRole('button', { name: 'Try it' }));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Try it' }));
       await userEvent.type(screen.getByLabelText('Question'), 'how many days');
       await userEvent.click(screen.getByRole('button', { name: 'Find passages' }));
       expect(await screen.findByText('Twenty days of leave.')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('RagOps page', () => {
         citations: [1], retrieval: { backend: 'exact', mode: 'hybrid', took_ms: 3 }, usage: { tokens_in: 100, tokens_out: 10, cost_usd: 0.001 }, latency_ms: 800, prompt: null, trace_id: null,
       } as never);
       setup('/workspaces/ws-1/rag?pipeline=p1');
-      await userEvent.click(await screen.findByRole('button', { name: 'Try it' }));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Try it' }));
       await userEvent.type(screen.getByLabelText('Question'), 'days?');
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
       expect(await screen.findByText('Twenty days [1].')).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('RagOps page', () => {
     it('deploys and shows the gateway snippet', async () => {
       vi.mocked(ragopsApi.deploy).mockResolvedValue(pipe({ deployed: true, serve_name: 'docs' }) as never);
       setup('/workspaces/ws-1/rag?pipeline=p1');
-      await userEvent.click(await screen.findByRole('button', { name: 'Deploy' }));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Deploy' }));
       await userEvent.click(screen.getAllByRole('button', { name: 'Deploy' }).at(-1)!);
       await waitFor(() => expect(ragopsApi.deploy).toHaveBeenCalledWith('p1', 'handbook'));
     });
@@ -162,7 +162,7 @@ describe('RagOps page', () => {
         result: { k_values: [1, 3], metrics: { n: 4, mrr: 0.75, 'recall@1': 0.5 }, items: [] },
       } as never);
       setup('/workspaces/ws-1/rag?pipeline=p1');
-      await userEvent.click(await screen.findByRole('button', { name: 'Evaluate' }));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Evaluate' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Run evaluation' }));
       expect(await screen.findByText('0.750')).toBeInTheDocument();
       expect(ragopsApi.evaluate).toHaveBeenCalledWith('p1', expect.objectContaining({ eval_set_id: 's1', k_values: [1, 3, 5], judges: [] }));
@@ -285,6 +285,7 @@ describe('RagOps page', () => {
         { label: 'Setup 2', endpoint: 'judge', prompt: null, answer: 'Answer B', tokens_in: 5, tokens_out: 4, cost_usd: 0.0002, latency_ms: 120, error: null },
       ], trace_id: 'tr1' } as never);
       setup('/workspaces/ws-1/rag?tab=playground');
+      await screen.findByRole('option', { name: 'chat' });
       await userEvent.selectOptions(await screen.findByLabelText('Endpoint'), 'chat');
       await userEvent.click(screen.getByRole('button', { name: 'Add a setup' }));
       const endpoints = screen.getAllByLabelText('Endpoint');
