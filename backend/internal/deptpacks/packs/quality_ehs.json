@@ -4,6 +4,47 @@
   "requests": [
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "descripcion",
+          "type": "longtext",
+          "required": true,
+          "max_len": 2000,
+          "i18n": {
+            "es": {
+              "label": "Qué pasó",
+              "help": "Describe el hecho con tus palabras: qué, dónde y cuándo."
+            },
+            "en": {
+              "label": "What happened",
+              "help": "Describe the fact in your own words: what, where and when."
+            },
+            "pt": {
+              "label": "O que aconteceu",
+              "help": "Descreva o fato com suas palavras: o quê, onde e quando."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Ficha de no conformidad",
@@ -21,6 +62,47 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "relato",
+          "type": "longtext",
+          "required": true,
+          "max_len": 2000,
+          "i18n": {
+            "es": {
+              "label": "Relato",
+              "help": "Cuenta qué pasó, dónde, cuándo y si alguien resultó lesionado."
+            },
+            "en": {
+              "label": "Account",
+              "help": "Tell what happened, where, when and whether anyone was hurt."
+            },
+            "pt": {
+              "label": "Relato",
+              "help": "Conte o que aconteceu, onde, quando e se alguém se feriu."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Reporte de incidente o cuasi accidente",
@@ -38,6 +120,47 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "area",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Área o proceso",
+              "help": "Área, proceso o lugar que se revisa, por ejemplo: Cuentas por pagar."
+            },
+            "en": {
+              "label": "Area or process",
+              "help": "Area, process or place being reviewed, for example: Accounts payable."
+            },
+            "pt": {
+              "label": "Área ou processo",
+              "help": "Área, processo ou local revisado, por exemplo: Contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Lista de inspección",
@@ -55,6 +178,48 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "dias",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 365,
+          "i18n": {
+            "es": {
+              "label": "Días de aviso",
+              "help": "Cuántos días hacia adelante se revisa, por ejemplo: 30."
+            },
+            "en": {
+              "label": "Days ahead",
+              "help": "How many days ahead to check, for example: 30."
+            },
+            "pt": {
+              "label": "Dias de aviso",
+              "help": "Quantos dias à frente revisar, por exemplo: 30."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Procedimientos vencidos",
@@ -72,6 +237,27 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Matriz de capacitación por puesto",
@@ -89,6 +275,68 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "anio",
+          "type": "number",
+          "required": true,
+          "min": 2020,
+          "max": 2100,
+          "i18n": {
+            "es": {
+              "label": "Año",
+              "help": "Año del programa, por ejemplo: 2027."
+            },
+            "en": {
+              "label": "Year",
+              "help": "Year of the programme, for example: 2027."
+            },
+            "pt": {
+              "label": "Ano",
+              "help": "Ano do programa, por exemplo: 2027."
+            }
+          }
+        },
+        {
+          "name": "norma",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Norma",
+              "help": "Norma que se audita, por ejemplo: ISO 9001 o ISO 45001."
+            },
+            "en": {
+              "label": "Standard",
+              "help": "Standard being audited, for example: ISO 9001 or ISO 45001."
+            },
+            "pt": {
+              "label": "Norma",
+              "help": "Norma auditada, por exemplo: ISO 9001 ou ISO 45001."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Programa de auditorías internas ISO",
@@ -106,6 +354,47 @@
     },
     {
       "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Mes o rango a revisar, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Month or range to review, for example: November 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Mês ou intervalo a revisar, por exemplo: novembro de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Indicadores de calidad y seguridad",
@@ -118,6 +407,64 @@
         "pt": {
           "title": "Indicadores de qualidade e segurança",
           "text": "Com os registros {{archivo}} do período {{periodo}} calcule não conformidades abertas e vencidas, partes por milhão, e frequência e gravidade de acidentes. Mostre a fórmula e as horas trabalhadas usadas."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "fields": [
+        {
+          "name": "capa",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Acción correctiva",
+              "help": "Número o nombre de la acción correctiva a revisar, por ejemplo: CAPA-031."
+            },
+            "en": {
+              "label": "Corrective action",
+              "help": "Number or name of the corrective action to review, for example: CAPA-031."
+            },
+            "pt": {
+              "label": "Ação corretiva",
+              "help": "Número ou nome da ação corretiva a revisar, por exemplo: CAPA-031."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Verificación de efectividad de una acción",
+          "text": "Revisa la acción correctiva {{capa}} con los registros {{archivo}} y di si el problema volvió a ocurrir en el periodo de seguimiento. Propón si se cierra o se reabre; la verificación la firma alguien distinto de quien ejecutó la acción."
+        },
+        "en": {
+          "title": "Effectiveness check of an action",
+          "text": "Review the corrective action {{capa}} with the records {{archivo}} and say whether the problem happened again in the follow-up period. Propose closing or reopening it; the check is signed by someone other than whoever carried out the action."
+        },
+        "pt": {
+          "title": "Verificação de eficácia de uma ação",
+          "text": "Revise a ação corretiva {{capa}} com os registros {{archivo}} e diga se o problema voltou a ocorrer no período de acompanhamento. Proponha encerrar ou reabrir; a verificação é assinada por alguém diferente de quem executou a ação."
         }
       }
     }

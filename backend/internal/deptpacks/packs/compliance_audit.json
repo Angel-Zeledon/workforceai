@@ -4,6 +4,47 @@
   "requests": [
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "area",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Área o proceso",
+              "help": "Área, proceso o lugar que se revisa, por ejemplo: Cuentas por pagar."
+            },
+            "en": {
+              "label": "Area or process",
+              "help": "Area, process or place being reviewed, for example: Accounts payable."
+            },
+            "pt": {
+              "label": "Área ou processo",
+              "help": "Área, processo ou local revisado, por exemplo: Contas a pagar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Registro de riesgos del área",
@@ -21,6 +62,47 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "control",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Control",
+              "help": "Nombre o clave del control a probar, por ejemplo: C-014 Conciliación bancaria."
+            },
+            "en": {
+              "label": "Control",
+              "help": "Name or code of the control to test, for example: C-014 Bank reconciliation."
+            },
+            "pt": {
+              "label": "Controle",
+              "help": "Nome ou código do controle a testar, por exemplo: C-014 Conciliação bancária."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Prueba de un control con muestra",
@@ -38,6 +120,47 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "auditoria",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Auditoría",
+              "help": "Nombre de la auditoría, por ejemplo: Auditoría de nómina 2026."
+            },
+            "en": {
+              "label": "Audit",
+              "help": "Name of the audit, for example: Payroll audit 2026."
+            },
+            "pt": {
+              "label": "Auditoria",
+              "help": "Nome da auditoria, por exemplo: Auditoria da folha 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Informe de hallazgos",
@@ -55,6 +178,48 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "dias",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 365,
+          "i18n": {
+            "es": {
+              "label": "Días de aviso",
+              "help": "Cuántos días hacia adelante se revisa, por ejemplo: 30."
+            },
+            "en": {
+              "label": "Days ahead",
+              "help": "How many days ahead to check, for example: 30."
+            },
+            "pt": {
+              "label": "Dias de aviso",
+              "help": "Quantos dias à frente revisar, por exemplo: 30."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Seguimiento de acciones correctivas",
@@ -72,6 +237,48 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "anio",
+          "type": "number",
+          "required": true,
+          "min": 2020,
+          "max": 2100,
+          "i18n": {
+            "es": {
+              "label": "Año",
+              "help": "Año del programa, por ejemplo: 2027."
+            },
+            "en": {
+              "label": "Year",
+              "help": "Year of the programme, for example: 2027."
+            },
+            "pt": {
+              "label": "Ano",
+              "help": "Ano do programa, por exemplo: 2027."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan anual de auditoría",
@@ -89,6 +296,47 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "politica",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Política",
+              "help": "Nombre de la política a atestar, por ejemplo: Código de conducta."
+            },
+            "en": {
+              "label": "Policy",
+              "help": "Name of the policy to attest, for example: Code of conduct."
+            },
+            "pt": {
+              "label": "Política",
+              "help": "Nome da política a atestar, por exemplo: Código de conduta."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Campaña de atestación de políticas",
@@ -106,6 +354,67 @@
     },
     {
       "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "area",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Área o proceso",
+              "help": "Área, proceso o lugar que se revisa, por ejemplo: Cuentas por pagar."
+            },
+            "en": {
+              "label": "Area or process",
+              "help": "Area, process or place being reviewed, for example: Accounts payable."
+            },
+            "pt": {
+              "label": "Área ou processo",
+              "help": "Área, processo ou local revisado, por exemplo: Contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "País",
+              "help": "País de la obligación, por ejemplo: México."
+            },
+            "en": {
+              "label": "Country",
+              "help": "Country of the obligation, for example: Mexico."
+            },
+            "pt": {
+              "label": "País",
+              "help": "País da obrigação, por exemplo: México."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Calendario regulatorio",
@@ -118,6 +427,64 @@
         "pt": {
           "title": "Calendário regulatório",
           "text": "Liste as obrigações regulatórias da área {{area}} em {{pais}} com data, dono e fonte que já temos em {{archivo}}. Revise com seu assessor qualquer data sem fonte; não invente obrigações."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "auditoria",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Auditoría",
+              "help": "Nombre de la auditoría, por ejemplo: Auditoría de nómina 2026."
+            },
+            "en": {
+              "label": "Audit",
+              "help": "Name of the audit, for example: Payroll audit 2026."
+            },
+            "pt": {
+              "label": "Auditoria",
+              "help": "Nome da auditoria, por exemplo: Auditoria da folha 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Plan de acción de un hallazgo",
+          "text": "Para el hallazgo de {{auditoria}} descrito en {{archivo}} propón un plan de acción: acciones, responsable sugerido, fecha y cómo se verificará que quedó resuelto. Quien ejecuta la acción no la cierra; la cierra otra persona."
+        },
+        "en": {
+          "title": "Action plan for a finding",
+          "text": "For the finding of {{auditoria}} described in {{archivo}} propose an action plan: actions, suggested owner, date and how it will be checked that it was resolved. Whoever carries out the action does not close it; someone else does."
+        },
+        "pt": {
+          "title": "Plano de ação de um achado",
+          "text": "Para o achado de {{auditoria}} descrito em {{archivo}}, proponha um plano de ação: ações, responsável sugerido, data e como se verificará que foi resolvido. Quem executa a ação não a encerra; outra pessoa o faz."
         }
       }
     }

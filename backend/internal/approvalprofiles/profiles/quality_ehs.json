@@ -1,0 +1,76 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "quality_ehs",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "El autor de un procedimiento no lo aprueba y quien ejecuta una acción correctiva no verifica su efectividad. Nada sale de Calidad y EHS (avisos a autoridades, correos a terceros) sin una persona que lo apruebe.",
+    "en": "The author of a procedure does not approve it and whoever carries out a corrective action does not verify its effectiveness. Nothing leaves Quality and EHS (notices to authorities, emails to third parties) without a person approving it.",
+    "pt": "O autor de um procedimento não o aprova e quem executa uma ação corretiva não verifica sua eficácia. Nada sai de Qualidade e EHS (avisos a autoridades, e-mails a terceiros) sem uma pessoa aprovar."
+  },
+  "steps": [
+    {
+      "id": "draft",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Redacción",
+          "note": "La redacta el autor o el agente: procedimiento, ficha de no conformidad o plan de acción."
+        },
+        "en": {
+          "label": "Drafting",
+          "note": "Drafted by the author or the agent: procedure, non-conformity record or action plan."
+        },
+        "pt": {
+          "label": "Redação",
+          "note": "Redigido pelo autor ou pelo agente: procedimento, ficha de não conformidade ou plano de ação."
+        }
+      }
+    },
+    {
+      "id": "review",
+      "kind": "review",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Revisión técnica",
+          "note": "Otra persona revisa lo redactado: el autor nunca revisa lo suyo."
+        },
+        "en": {
+          "label": "Technical review",
+          "note": "Another person reviews the draft: the author never reviews their own work."
+        },
+        "pt": {
+          "label": "Revisão técnica",
+          "note": "Outra pessoa revisa o redigido: o autor nunca revisa o próprio trabalho."
+        }
+      }
+    },
+    {
+      "id": "approve",
+      "kind": "approve",
+      "approver": "position",
+      "band": "top",
+      "i18n": {
+        "es": {
+          "label": "Aprobación y verificación",
+          "note": "Lo aprueba quien tiene ese puesto en las reglas de la empresa; la efectividad de una acción la verifica alguien distinto de quien la ejecutó. Revisa con tu asesor la norma aplicable."
+        },
+        "en": {
+          "label": "Approval and verification",
+          "note": "Approved by the position named in the company rules; the effectiveness of an action is verified by someone other than whoever carried it out. Check the applicable standard with your adviser."
+        },
+        "pt": {
+          "label": "Aprovação e verificação",
+          "note": "Aprovado por quem ocupa esse cargo nas regras da empresa; a eficácia de uma ação é verificada por alguém diferente de quem a executou. Revise a norma aplicável com seu assessor."
+        }
+      }
+    }
+  ]
+}

@@ -18,15 +18,18 @@ func TestEveryDepartmentPackHasItsApprovalChain(t *testing.T) {
 // The chains mirror how each kind of department approves today.
 func TestChainsMirrorHowEachDepartmentApproves(t *testing.T) {
 	want := map[string][]string{
-		"accounting":  {"prepare", "review", "approve"},                // preparer, reviewer, controller
-		"procurement": {"request", "budget", "procurement", "finance"}, // requester, budget owner, procurement, finance by amount
-		"hr":          {"propose", "hr_lead", "legal", "manager"},      // people decisions: HR lead and legal
-		"legal":       {"owner", "legal", "signatory"},                 // contract owner, legal, signatory with powers
-		"sales":       {"rep", "band1", "band2", "send"},               // discount bands: sales lead, then finance
-		"marketing":   {"draft", "brand", "claims"},                    // brand, then legal for claims
-		"it_support":  {"request", "owner", "cab", "privileged"},       // change: CAB
-		"operations":  {"shift", "plant", "finance"},                   // shift lead, plant manager
-		"direction":   {"prepare", "lead", "board", "secretary"},       // board items: secretary
+		"accounting":       {"prepare", "review", "approve"},                // preparer, reviewer, controller
+		"procurement":      {"request", "budget", "procurement", "finance"}, // requester, budget owner, procurement, finance by amount
+		"hr":               {"propose", "hr_lead", "legal", "manager"},      // people decisions: HR lead and legal
+		"legal":            {"owner", "legal", "signatory"},                 // contract owner, legal, signatory with powers
+		"sales":            {"rep", "band1", "band2", "send"},               // discount bands: sales lead, then finance
+		"marketing":        {"draft", "brand", "claims"},                    // brand, then legal for claims
+		"it_support":       {"request", "owner", "cab", "privileged"},       // change: CAB
+		"operations":       {"shift", "plant", "finance"},                   // shift lead, plant manager
+		"direction":        {"prepare", "lead", "board", "secretary"},       // board items: secretary
+		"treasury":         {"prepare", "approve", "release"},               // preparer, approver by amount, releaser: three people
+		"compliance_audit": {"prepare", "review", "close"},                  // independent auditor; closure by another person
+		"quality_ehs":      {"draft", "review", "approve"},                  // author, reviewer, approver
 	}
 	for k, ids := range want {
 		p, ok := For(k)

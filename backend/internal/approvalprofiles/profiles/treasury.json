@@ -1,0 +1,78 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "treasury",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Tres personas distintas: quien prepara el lote, quien lo aprueba según el monto y quien lo libera en el banco. Nada sale de Tesorería sin las tres.",
+    "en": "Three different people: whoever prepares the batch, whoever approves it by amount and whoever releases it at the bank. Nothing leaves Treasury without all three.",
+    "pt": "Três pessoas diferentes: quem prepara o lote, quem o aprova conforme o valor e quem o libera no banco. Nada sai da Tesouraria sem as três."
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Preparación del lote",
+          "note": "Lo prepara el analista de tesorería o el agente: beneficiarios, cuentas e importes, con las cuentas nuevas o cambiadas marcadas para verificar."
+        },
+        "en": {
+          "label": "Batch preparation",
+          "note": "Prepared by the treasury analyst or the agent: beneficiaries, accounts and amounts, with new or changed accounts flagged for verification."
+        },
+        "pt": {
+          "label": "Preparação do lote",
+          "note": "Preparado pelo analista de tesouraria ou pelo agente: beneficiários, contas e valores, com as contas novas ou alteradas marcadas para verificação."
+        }
+      }
+    },
+    {
+      "id": "approve",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "middle",
+      "commitment": "payment",
+      "i18n": {
+        "es": {
+          "label": "Aprobación por monto",
+          "note": "La aprueba quien tiene poder para ese monto según las reglas de la empresa; nunca quien preparó el lote."
+        },
+        "en": {
+          "label": "Approval by amount",
+          "note": "Approved by whoever holds the authority for that amount under the company rules; never whoever prepared the batch."
+        },
+        "pt": {
+          "label": "Aprovação por valor",
+          "note": "Aprovado por quem tem poder para esse valor segundo as regras da empresa; nunca quem preparou o lote."
+        }
+      }
+    },
+    {
+      "id": "release",
+      "kind": "sign",
+      "approver": "position",
+      "band": "top",
+      "commitment": "payment",
+      "i18n": {
+        "es": {
+          "label": "Liberación en el banco",
+          "note": "La libera un firmante con poder vigente, distinto de quien preparó y de quien aprobó. Revisa con tu asesor los poderes de cada cuenta."
+        },
+        "en": {
+          "label": "Release at the bank",
+          "note": "Released by a signatory with a valid power, different from whoever prepared and whoever approved. Check each account's powers with your adviser."
+        },
+        "pt": {
+          "label": "Liberação no banco",
+          "note": "Liberado por um signatário com poder vigente, diferente de quem preparou e de quem aprovou. Revise com seu assessor os poderes de cada conta."
+        }
+      }
+    }
+  ]
+}
