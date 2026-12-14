@@ -74,12 +74,7 @@ const RESULT = {
   result: {
     kind: 'pivot',
     row_dims: [{ label: 'region', column: 'region', kind: 'category' }],
-    header_levels: [
-      [
-        { label: 'rows', span: 1, measure: true },
-        { label: 'Total', span: 1, total: true },
-      ].slice(0, 1),
-    ],
+    header_levels: [[{ label: 'Total', span: 1, total: true }]],
     leaves: [{ id: 'total|0', measure: 'rows', total: true }],
     rows: [
       { type: 'data', keys: ['north'], specials: [null], cells: [30] },
