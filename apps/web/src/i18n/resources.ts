@@ -33,6 +33,7 @@ import enHelpAccount from '@/i18n/locales/en/help/account.json';
 import enHelpAnalysis from '@/i18n/locales/en/help/analysis.json';
 import enHelpPlatform from '@/i18n/locales/en/help/platform.json';
 import enTransforms from '@/i18n/locales/en/transforms.json';
+import enRestgaps from '@/i18n/locales/en/restgaps.json';
 import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
@@ -89,6 +90,7 @@ import esHelpAccount from '@/i18n/locales/es/help/account.json';
 import esHelpAnalysis from '@/i18n/locales/es/help/analysis.json';
 import esHelpPlatform from '@/i18n/locales/es/help/platform.json';
 import esTransforms from '@/i18n/locales/es/transforms.json';
+import esRestgaps from '@/i18n/locales/es/restgaps.json';
 import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
@@ -165,6 +167,7 @@ export const en = {
   valreport: enValreport,
   training: enTraining,
   transforms: enTransforms,
+  restgaps: enRestgaps,
   help: {
     account: enHelpAccount,
     analysis: enHelpAnalysis,
@@ -228,6 +231,7 @@ export const es: Record<Namespace, ResourceKey> = {
   valreport: esValreport,
   training: esTraining,
   transforms: esTransforms,
+  restgaps: esRestgaps,
   help: {
     account: esHelpAccount,
     analysis: esHelpAnalysis,

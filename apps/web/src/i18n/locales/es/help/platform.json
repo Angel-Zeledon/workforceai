@@ -126,5 +126,25 @@
   "orchVersionSource": {
     "title": "Origen de la versión",
     "body": "De dónde viene esta versión, por ejemplo guardada en el editor o importada. Cargar una antigua la pone en el editor sin borrar las nuevas."
+  },
+  "auditChain": {
+    "title": "Comprobación del registro de auditoría",
+    "body": "El registro es una cadena: cada entrada guarda la huella de la anterior. Si una entrada se edita, borra o inserta, la cadena se rompe en ese punto y esta comprobación muestra dónde."
+  },
+  "validationOverrides": {
+    "title": "Excepción de emergencia",
+    "body": "Una forma de poner un modelo en producción cuando aún falta la validación independiente exigida. Pide un motivo por escrito y queda en el registro de auditoría, para que se vea cuándo y por qué se usó."
+  },
+  "myRowSecurity": {
+    "title": "Seguridad por filas",
+    "body": "Una regla que muestra a cada persona solo las filas que coinciden con sus atributos, por ejemplo su región. Se aplica a tablas, consultas y paneles de las fuentes de datos protegidas."
+  },
+  "agentTool": {
+    "title": "Definición de herramienta para agentes",
+    "body": "Una descripción JSON de este modelo que los frameworks de agentes cargan como herramienta: su nombre, qué necesita de entrada, qué devuelve y cómo llamarlo. Llamarlo sigue requiriendo una clave con el alcance predict."
+  },
+  "revokeKey": {
+    "title": "Clave de ingesta",
+    "body": "El secreto que un sistema externo usa para enviar predicciones y resultados reales de un modelo externo. Al revocarla se detienen los registros nuevos al instante; al rotarla recibes una clave nueva."
   }
 }

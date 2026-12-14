@@ -1,0 +1,63 @@
+{
+  "exportScript": "Descargar como script de Python",
+  "audit": {
+    "title": "Comprobar el registro de auditoría",
+    "lead": "Cada cambio de este espacio queda en un registro encadenado: cada entrada lleva la huella de la anterior. Al comprobarlo se recorre la cadena y se dice si algo fue alterado o borrado.",
+    "verify": "Comprobar ahora",
+    "checking": "Comprobando...",
+    "okTitle": "El registro está intacto",
+    "okBody": "Entradas comprobadas: {{entries}}, desde la número {{from}}. Nada fue cambiado ni borrado desde entonces.",
+    "emptyTitle": "Todavía no hay nada que comprobar",
+    "emptyBody": "Aún no se encadenó ninguna entrada. La actividad nueva se encadena al producirse.",
+    "brokenTitle": "El registro fue alterado",
+    "brokenBody": "La cadena se rompe en la entrada número {{seq}}: {{reason}}.",
+    "reason": {
+      "gap": "falta una entrada",
+      "link_mismatch": "una entrada no apunta a la anterior",
+      "hash_mismatch": "el contenido de una entrada cambió"
+    },
+    "last": "Última entrada comprobada: número {{seq}}",
+    "unchained": "Las entradas antiguas, escritas antes de que existiera la cadena, no están cubiertas: {{n}}.",
+    "forbidden": "Solo propietarios, administradores y validadores pueden comprobar el registro."
+  },
+  "overrides": {
+    "title": "Excepciones de emergencia",
+    "lead": "Veces en que alguien puso un modelo en producción sin la validación independiente que se exige. Cada una queda como evidencia de auditoría.",
+    "none": "No se usó ninguna excepción.",
+    "loading": "Cargando...",
+    "model": "Modelo",
+    "action": "Acción",
+    "reason": "Motivo",
+    "by": "Quién",
+    "at": "Cuándo"
+  },
+  "rls": {
+    "title": "Cómo me afecta la seguridad por filas",
+    "lead": "Algunas fuentes de datos solo te muestran las filas que coinciden con tus atributos. Esto es lo que se aplica a ti aquí.",
+    "notFiltered": "Nada filtra lo que ves en este espacio.",
+    "filtered": "Tu vista está filtrada.",
+    "role": "Tu rol",
+    "attributes": "Tus atributos",
+    "noAttributes": "No tienes atributos definidos.",
+    "sources": "Fuentes de datos que te filtran",
+    "unknownSource": "Una fuente de datos que no puedes listar"
+  },
+  "tool": {
+    "title": "Usar este modelo como herramienta de un agente",
+    "lead": "Una definición de herramienta que cualquier framework de agentes puede cargar: un nombre, qué enviar, qué devuelve y cómo llamarla. No contiene ninguna fila de tus datos.",
+    "name": "Nombre de la herramienta",
+    "call": "Cómo llamarla",
+    "copy": "Copiar la definición",
+    "copied": "Copiado",
+    "download": "Descargar como JSON",
+    "loading": "Cargando la definición...",
+    "inactive": "Solo un despliegue activo puede usarse como herramienta."
+  },
+  "key": {
+    "revoke": "Revocar clave",
+    "revokeAria": "Revocar la clave de ingesta de {{name}}",
+    "title": "¿Revocar la clave de ingesta?",
+    "body": "El sistema que envía registros de {{name}} será rechazado hasta que crees una clave nueva con Rotar clave. Los registros ya guardados se conservan.",
+    "confirm": "Revocar"
+  }
+}

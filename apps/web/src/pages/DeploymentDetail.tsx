@@ -37,6 +37,7 @@ import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
+import { AgentToolCard } from '@/components/restgaps/AgentToolCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
 import { PredictionSinkPanel } from '@/components/deploy/PredictionSinkCard';
 import { PartitionedBatchCard } from '@/components/scale/PartitionedBatchCard';
@@ -280,6 +281,7 @@ export function DeploymentDetail() {
           <ValidationOverrideBanner override={d.validation_override} />
           <RuleReviewBanner deployment={d} canWrite={canWrite} />
           {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
+          {depTab === 'overview' && <AgentToolCard slug={d.endpoint_slug} active={d.status === 'active'} />}
           {depTab === 'overview' && (
             <PublicFormCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
           )}

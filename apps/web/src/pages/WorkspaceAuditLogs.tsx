@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AuditLogPanel } from '@/pages/AuditLogViewer';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { AuditChainCard } from '@/components/restgaps/AuditChainCard';
 
 export function WorkspaceAuditLogs() {
   const { wsId } = useParams<{ wsId: string }>();
@@ -16,6 +17,7 @@ export function WorkspaceAuditLogs() {
   return (
     <div className="space-y-5">
       <SectionHeader help={<HelpTip id="workspace.auditLog" />} title={t('wsAudit.title')} description={t('wsAudit.subtitle')} />
+      <AuditChainCard wsId={wsId ?? ''} />
       <AuditLogPanel workspaceId={wsId ?? ''} />
     </div>
   );

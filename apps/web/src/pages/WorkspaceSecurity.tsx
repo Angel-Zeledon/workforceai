@@ -20,6 +20,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RowSecurityCard } from '@/components/workspace/RowSecurityCard';
+import { MyRowSecurityCard } from '@/components/restgaps/MyRowSecurityCard';
 import { EmbedTokensCard } from '@/components/workspace/EmbedTokensCard';
 import { formatDate } from '@/i18n/format';
 import { parseDomains } from './workspaceSecurityDomains';
@@ -468,6 +469,7 @@ export function WorkspaceSecurity() {
       <SsoCard wsId={wsId} />
       <AuditCard wsId={wsId} />
       <KeysCard wsId={wsId} />
+      <MyRowSecurityCard wsId={wsId} />
       <RowSecurityCard wsId={wsId} />
       <EmbedTokensCard wsId={wsId} />
     </div>
