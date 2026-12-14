@@ -1,0 +1,37 @@
+---
+title: "Herramientas de ciencia"
+description: "Estadística, matemática simbólica, solvers numéricos, unidades, diseño de experimentos, moléculas, espectros y ajuste de curvas en un solo banco de trabajo."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+La página **Ciencia** agrega herramientas para estadísticos, matemáticos, físicos y químicos. No cambia nada del resto de la app: ábrela desde **Analizar**.
+
+Elige un área, elige una herramienta, completa el formulario (cada campo tiene un **(?)** que lo explica, y **Rellenar ejemplo** carga un caso que funciona) y ejecuta. Los resultados llegan como tablas, gráficos, ecuaciones compuestas y cifras clave.
+
+| Área | Guía |
+|---|---|
+| Estadística | [Estadística](/docs/guides/science/statistics/) |
+| Matemática simbólica | [Matemática simbólica](/docs/guides/science/symbolic-math/) |
+| Solvers numéricos | [Solvers numéricos](/docs/guides/science/numerical-solvers/) |
+| Unidades e incertidumbre | [Unidades e incertidumbre](/docs/guides/science/units-uncertainty/) |
+| Diseño de experimentos | [Diseño de experimentos](/docs/guides/science/design-of-experiments/) |
+| Moléculas | [Moléculas](/docs/guides/science/molecules/) |
+| Espectros y señales | [Espectros y señales](/docs/guides/science/spectra-signals/) |
+| Ajuste de curvas | [Ajuste de curvas](/docs/guides/science/curve-fitting/) |
+| Archivos de instrumentos | [Archivos de instrumentos](/docs/guides/science/instrument-files/) |
+
+Mira también [informes, barridos y seguimiento](/docs/guides/science/reports-sweeps/).
+
+## Instalación
+
+Las herramientas corren sobre SciPy, statsmodels y SymPy. El manejo de moléculas y la cola larga de unidades usan RDKit y Pint: `pip install "pycaret-server[science]"`. Sin ellas, las herramientas relacionadas indican qué biblioteca falta.
+
+## Desde un notebook
+
+```python
+res = client.science.run("units.convert", values="1, 2.5", from_unit="atm", to_unit="Pa")
+res.table()                      # a pandas DataFrame
+client.science.describe("stats.ttest")  # parameters, help and an example
+```

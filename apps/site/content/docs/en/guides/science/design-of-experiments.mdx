@@ -1,0 +1,28 @@
+---
+title: "Design of experiments"
+description: "Build experiment plans (factorial, response surface, space filling) and read their effects."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Plan the runs before you do them, then analyse the results.
+
+## Tools
+
+- **Screening and factorial**: full factorial with centre points and replicates, fractional factorial from generators such as D=ABC with the alias structure, and Plackett-Burman style screening designs.
+- **Response surface**: Box-Behnken and central composite (circumscribed, inscribed, face-centred, rotatable).
+- **Space filling**: Latin hypercube and Sobol sequences scaled to your bounds, and D-optimal designs with their D-efficiency.
+- **Analyse**: main effects and interactions on coded factors, an effects table, half-normal data, ANOVA and a quadratic response-surface fit with a predicted optimum.
+
+## Good to know
+
+Run order is randomised with a seed you can repeat. Designs come out in coded units (-1, +1) and in your real units.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("doe.full_factorial", ...)`.

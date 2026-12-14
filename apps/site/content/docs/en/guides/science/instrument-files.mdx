@@ -1,0 +1,29 @@
+---
+title: "Instrument files"
+description: "Read instrument files (JCAMP-DX, mzML, delimited exports, plate readers) into tables."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Upload the file (up to 8 MB) and get a table you can send straight to the other tools.
+
+## Tools
+
+- **JCAMP-DX** spectra (IR, NMR, UV, MS), including the compressed number formats, with metadata and a plot.
+- **mzML** mass spectrometry: total ion chromatogram, a table of scans and the spectrum of the scan you choose.
+- **Delimited exports** with metadata header lines: delimiter, header row, decimal comma, units row and encoding are detected.
+- **Plate readers**: 96 and 384-well grids (text or .xlsx) turned into a long table with a plate heat map.
+- **Two-column XY files** such as XRD 2-theta.
+
+## Good to know
+
+Files are read safely: XML with entity or doctype declarations is refused, archives are size-checked and nothing is executed. Other formats can be converted to one of these or read in a notebook.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("labio.parse_jcamp", ...)`.
