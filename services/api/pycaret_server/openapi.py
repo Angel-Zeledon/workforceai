@@ -177,6 +177,11 @@ TAGS: list[dict[str, str]] = [
         "memory, task-set evaluations, an optional identity of the agent, and cost per agent.",
     },
     {
+        "name": "notebook-collab",
+        "description": "Live co-editing of notebooks: a WebSocket relay with presence, saved snapshots, "
+        "restore, and comments on cells. Off unless the install switches it on.",
+    },
+    {
         "name": "agent-hooks",
         "description": "Inbound webhooks that start an agent, authenticated by the trigger's secret.",
     },

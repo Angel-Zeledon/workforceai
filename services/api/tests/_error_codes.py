@@ -51,6 +51,13 @@ HELPERS = {
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
 EXTRA = {
+    # collab-notebooks: sent on the co-editing socket, never raised as an ApiError.
+    "collab_bad_frame": "The live connection sent something this server does not understand.",
+    "collab_frame_too_large": "That edit is too large for one live message. Save a version and reload.",
+    "collab_ticket_invalid": "The live co-editing ticket is missing or expired. Reconnecting will fetch a new one.",
+    "collab_rooms_full": "Too many notebooks are open for co-editing right now. Try again in a few minutes.",
+    "collab_room_full": "This notebook already has the most people it allows. Ask someone to leave and try again.",
+    "collab_access_revoked": "Your access to this notebook was removed.",
     # Why a compute agent's job failed: stored on the trial (``params._error``) by
     # ``agents.service.fail_job``, never raised as an ApiError.
     "agent_lost": "The compute agent stopped responding, so this model was not trained.",

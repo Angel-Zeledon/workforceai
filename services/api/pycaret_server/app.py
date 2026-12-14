@@ -98,6 +98,7 @@ from pycaret_server.api import (
     model_monitor,
     model_report,
     monitoring,
+    notebook_collab,
     notebook_mgmt,
     notebook_servers,
     notebooks,
@@ -765,6 +766,7 @@ def create_app() -> FastAPI:
         # Real server-side notebooks, notebook versions / runs / git, agent notebook protocol, CLI sign-in.
         notebook_servers.router,
         notebook_mgmt.router,
+        notebook_collab.router,
         agent_notebooks.router,
         device_auth.router,
     ):
