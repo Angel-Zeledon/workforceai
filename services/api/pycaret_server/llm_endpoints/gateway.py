@@ -426,7 +426,8 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any, app: Any = N
             if plan.cache is not None and plan.kind == "chat" and not blocked:
                 stored = {k: v for k, v in res.body.items() if k != "rag"}
                 await _thread(optimizer.store, plan, req, stored, cost, res.input_tokens, res.output_tokens)
-                headers["x-mlflow-cache"] = "miss"
+                if optimizer.eligible(plan.cache, req):
+                    headers["x-mlflow-cache"] = "miss"
             if plan.route is not None:
                 headers["x-mlflow-routed"] = attempt.tier
             return SafeJSONResponse(res.body, headers=headers)

@@ -108,7 +108,7 @@ def test_user_scope_keeps_answers_private(ctx: Ctx, ep) -> None:
 
     from test_llm_endpoints import _session
 
-    with _session()() as db:
+    with _session() as db:
         scopes = {e.scope_key for e in db.query(LlmCacheEntry)}
     assert scopes and "-" not in scopes
 
@@ -136,7 +136,7 @@ def test_expired_entries_are_never_served(ctx: Ctx, ep) -> None:
 
     _put_cache(ctx, ep)
     chat(ctx, ctx.keyh, "short lived")
-    with _session()() as db:
+    with _session() as db:
         for e in db.query(LlmCacheEntry):
             e.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         db.commit()

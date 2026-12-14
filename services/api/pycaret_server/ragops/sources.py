@@ -1070,6 +1070,9 @@ def _sync(db: Session, source_id: str, trigger: str, user_id: str | None) -> dic
         except Exception as exc:  # noqa: BLE001 - the listing itself failed: keep what was read, remove nothing
             fatal = _translate(exc)
             _log.warning("rag source %s listing failed: %s", src.id, fatal.code)
+        if fatal is None and stats["seen"] and not (stats["added"] + stats["updated"] + stats["unchanged"]) and errors:
+            # Everything that was listed was refused (robots, unreachable, unsupported): say why instead of "ok".
+            fatal = SourceError(errors[0]["code"], "no document could be read")
         complete = fatal is None and not ctx.truncated
         if complete:
             for ext, row in known_rows.items():
@@ -1180,7 +1183,7 @@ def _finish(
     src = db.get(RagSource, source_id)
     run = db.get(RagSourceRun, run_id)
     now = datetime.now(UTC)
-    if fatal is not None and not stats["seen"]:
+    if fatal is not None and not (stats["added"] + stats["updated"] + stats["unchanged"]):
         state = "failed"
     elif fatal is not None or stats["failed"] or truncated:
         state = "partial"

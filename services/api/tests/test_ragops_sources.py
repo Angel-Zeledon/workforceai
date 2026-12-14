@@ -56,7 +56,7 @@ def store(monkeypatch):
 def make_connection(ctx: Ctx, kind="s3") -> str:
     from pycaret_server.db import Connection
 
-    with _session()() as db:
+    with _session() as db:
         uid = ctx.c.get(f"{API}/auth/me", headers=ctx.w.h("admin")).json()["id"]
         c = Connection(workspace_id=ctx.w.ws, name=f"bucket-{kind}", kind=kind, config={"bucket": "b"}, created_by=uid)
         db.add(c)
@@ -68,7 +68,7 @@ def make_secret(ctx: Ctx, value="tok-123") -> str:
     from pycaret_server.crypto import encrypt
     from pycaret_server.db import Secret
 
-    with _session()() as db:
+    with _session() as db:
         uid = ctx.c.get(f"{API}/auth/me", headers=ctx.w.h("admin")).json()["id"]
         s = Secret(workspace_id=ctx.w.ws, name="tok", kind="opaque", value_encrypted=encrypt(value), created_by=uid)
         db.add(s)
@@ -141,7 +141,7 @@ def test_object_source_syncs_incrementally(rc, store):
     r = new_source(rc, p["id"], "s3", {"prefix": "docs/", "extensions": ["txt", "md"], "tags": ["handbook"]}, connection_id=conn)
     assert r.status_code == 201, r.text
     sid = r.json()["id"]
-    with _session()() as db:
+    with _session() as db:
         pv = sources.preview(db, db.get(sources.RagSource, sid))
     assert [i["name"] for i in pv["items"]] == ["refunds.txt", "shipping.md"]
     first = sync(rc, sid)
@@ -256,7 +256,7 @@ def test_private_addresses_are_refused_without_a_mock(rc):
     p = make_pipeline(rc, "site")
     sid = new_source(rc, p["id"], "web", {"urls": ["http://127.0.0.1/"], "delay_seconds": 0}).json()["id"]
     out = sync(rc, sid)
-    assert out["added"] == 0 and out["status"] in ("failed", "partial")
+    assert out["added"] == 0 and out["status"] == "failed" and out["error_code"]
 
 
 def test_sitemap_uses_lastmod_to_skip(rc, monkeypatch):
@@ -388,7 +388,7 @@ def test_sync_endpoint_queues_and_scheduler_runs_due_sources(rc, store):
     assert v["status"] == "ok" and v["runs"][0]["added"] == 2
     from datetime import UTC, datetime, timedelta
 
-    with _session()() as db:
+    with _session() as db:
         s = db.get(sources.RagSource, sid)
         s.next_sync_at = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
@@ -401,7 +401,7 @@ def test_stale_running_syncs_are_repaired(rc, store):
 
     p = make_pipeline(rc, "kb")
     sid = new_source(rc, p["id"], "s3", {"prefix": "docs/"}, connection_id=make_connection(rc)).json()["id"]
-    with _session()() as db:
+    with _session() as db:
         s = db.get(sources.RagSource, sid)
         s.status = "running"
         db.add(sources.RagSourceRun(source_id=sid, status="running", started_at=datetime.now(UTC) - timedelta(days=1)))

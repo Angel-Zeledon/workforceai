@@ -157,6 +157,11 @@ def cacheable(cfg: dict[str, Any], req: dict[str, Any]) -> bool:
     return True
 
 
+def eligible(cfg: dict[str, Any] | None, req: dict[str, Any]) -> bool:
+    """True when a call may be answered from / stored in the cache (the header says ``miss`` only then)."""
+    return cfg is not None and cacheable(cfg, req) and not has_pii(req)
+
+
 def has_pii(req: dict[str, Any]) -> bool:
     from pycaret_server.ragops import guardrails
 

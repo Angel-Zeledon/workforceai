@@ -45,10 +45,14 @@ HELPERS = {
     "RefError",
     "InteropError",
     "AgentError",
+    "SourceError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
 EXTRA = {
+    # rag-connectors: stored on a source item / run (``ragops_source_items.error_code``), never raised.
+    "ragops_source_noindex": "The page asks not to be indexed and was skipped.",
+    "ragops_source_crashed": "The sync was interrupted. Run it again.",
     # Why a compute agent's job failed: stored on the trial (``params._error``) by
     # ``agents.service.fail_job``, never raised as an ApiError.
     "agent_lost": "The compute agent stopped responding, so this model was not trained.",
