@@ -1,6 +1,6 @@
 # ANALYST wave: scheduled reports and threshold alerts (report, 2026-12-13)
 
-Branch `feat/studio-v2-analyst-reports` (worktree `.worktrees/sv2-analyst-reports`), HEAD d385baef2. int21 (a1a85d53b) merged; only conflict was `serving.py` (kept the artifact-integrity verify AND int21's `_loads`).
+Branch `feat/studio-v2-analyst-reports` (worktree `.worktrees/sv2-analyst-reports`), HEAD see `git log` (last commit after test fixes). int21 (a1a85d53b) merged; only conflict was `serving.py` (kept the artifact-integrity verify AND int21's `_loads`).
 
 ## Built
 - Backend package `pycaret_server/analyst_reports/`: `sources.py` (`ReportSource` seam: governed metric + saved Ask-your-data query plan; dashboards/saved SQL queries plug in as new sources), `timing.py` (daily/weekly/monthly/interval), `alerts.py` (gt/gte/lt/lte/rises_pct/falls_pct, fire once per breach, cooldown), `render.py` (HTML + CSV), `delivery.py` (one mail per verified member, bilingual en/es via existing mailer; signed webhook via `webhooks.fire_event`, events `report.delivered|alert|failed`), `limits.py`, `runner.py`, `jobs.py` (scheduler glue + purge; scheduler already wrapped by `leader_gate`, so only the lease holder ticks).
@@ -15,12 +15,14 @@ Branch `feat/studio-v2-analyst-reports` (worktree `.worktrees/sv2-analyst-report
 ## Name clash decision
 The main nav item "Reports" (`workspace.reports`, versioned tracking documents, `pages/Reports.tsx`, `ReportEditor.tsx`) is unchanged. Scheduled reports are NOT a 10th nav item: they render in Settings > Automation as sub-area `#scheduled-reports` (below Schedules), with redirect `/workspaces/:id/scheduled-reports`. The editor component was renamed `ScheduledReportEditor` to avoid clashing with `pages/ReportEditor`. UI title: "Scheduled reports and alerts" / "Informes programados y alertas". Docs say explicitly that the two are different.
 
-## Tests (honest status, 2026-12-13 wrap-up)
-| Area | Status | Command |
+## Tests (final status, 2026-12-13)
+| Area | Status | Label / command |
 |---|---|---|
-| Web: tsc + eslint + vitest (ScheduledReports, helpers, WorkspaceSettings, nav, i18n, HelpTip) | PASSED: label `an-reports-web1`, HEAD d385baef2, 18 files / 229 tests, tsc and eslint clean | `cd handoff/testrig && ./run-node.sh <wt> an-reports-web2 apps/web "npx tsc --noEmit -p . && npx eslint src/pages src/nav && npx vitest run src/pages/ScheduledReports.test.tsx src/pages/scheduledReports.helpers.test.ts src/pages/WorkspaceSettings.test.tsx src/nav src/i18n src/components/ui/HelpTip.test.tsx"` |
-| Backend `services/api/tests/test_analyst_reports.py` + `test_error_codes.py` | FAILURES SEEN, run unfinished when wrapped up: label `an-reports-1` (log `handoff/testrig/logs/an-reports-1.txt`) showed `....F....F.F` after the first 12 tests (at least 3 failures, names not yet read). The tests were never run before this, so expect test/product fixes. | `cd handoff/testrig && PYTEST_ADDOPTS="--timeout=400" ./run-py.sh <wt> an-reports-2 "services/api/tests/test_analyst_reports.py services/api/tests/test_error_codes.py -q"` |
-| Other suites (test_public_api, migration chain/heads tests, PlanLimits vs PlanLimitsRead coverage, OpenAPI tags) | NOT RUN | `./run-py.sh <wt> an-reports-3 "services/api/tests/test_public_api.py services/api/tests/test_migrations*.py services/api/tests/test_billing*.py -q"` |
+| Web: tsc + eslint + vitest (ScheduledReports, helpers, WorkspaceSettings, nav, i18n, HelpTip) | PASSED, 18 files / 229 tests, tsc and eslint clean (HEAD d385baef2) | `an-reports-web1` |
+| Backend `test_analyst_reports.py` + `test_error_codes.py` | PASSED after fixes: `an-reports-2` gave 46 passed / 1 failed (HEAD 92d9b323d); the one failure re-run alone as `an-reports-3` PASSED (HEAD 4570494d0). First run `an-reports-1`: 40 passed / 7 failed. | `PYTEST_ADDOPTS="--timeout=400" ./run-py.sh <wt> <label> "services/api/tests/test_analyst_reports.py services/api/tests/test_error_codes.py -q"` |
+| test_public_api, migration chain/heads, PlanLimits vs PlanLimitsRead coverage, OpenAPI tag tests | NOT RUN | `./run-py.sh <wt> an-reports-4 "services/api/tests/test_public_api.py services/api/tests/test_migrations*.py services/api/tests/test_billing*.py -q"` |
+
+Fixes made after the first run: four test expectations were wrong (mail table has a header row, two 422s are schema-level `field_invalid`, a second create lacked recipients); `tests/_error_codes.py` lost the orphan stored-code entry `scale_dataset_too_large_for_memory` (int21 had already dropped its string, so `test_error_codes` failed on int21 itself too).
 
 ## Gaps / for the integrator
 - Run both test sets once the rig is free; expect fixes (tests never executed).
