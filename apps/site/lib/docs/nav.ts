@@ -246,6 +246,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'security/overview',
       'security/two-factor',
       'security/roles-and-permissions',
+      'security/resource-access',
       'security/sso-saml',
       'security/scim',
       'security/trust',

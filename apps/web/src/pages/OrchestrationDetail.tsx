@@ -2,6 +2,7 @@
  * /workspaces/:wsId/orchestration/:pipelineId — visual DAG editor, YAML,
  * runs, triggers, versions and export of one pipeline.
  */
+import { AccessButton } from '@/components/access/AccessPanel';
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -210,6 +211,7 @@ export function OrchestrationDetail() {
               ]
             : undefined
         }
+        actions={<AccessButton wsId={wsId} kind="workflow" resourceId={current.id} />}
         tabs={
           <Tabs
             aria-label={current.name}

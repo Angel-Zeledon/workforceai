@@ -1,0 +1,53 @@
+---
+sourceHash: "9a31db5f9e4c"
+title: "Compartir y quién tiene acceso"
+description: "Elige quién puede ver y cambiar un panel, una consulta guardada, una tabla dinámica, un modelo semántico, un agente, un flujo, un cuaderno o un dataset: propietario, editores y lectores, personas y grupos, elementos restringidos y el panel de quién tiene acceso."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Tu **rol en el espacio de trabajo** decide qué tipo de cosas puede hacer un miembro: una analista edita paneles, un lector solo lee. **Compartir** decide a qué elementos concretos llega. Ambos funcionan juntos y el rol siempre gana: compartir nunca da más de lo que permite el rol.
+
+## Qué se puede compartir
+
+Paneles, consultas guardadas, tablas dinámicas, modelos semánticos, agentes, flujos, cuadernos y datasets. Abre el elemento y selecciona **Acceso**.
+
+## Visibilidad
+
+- **Todo el espacio de trabajo** (el valor por defecto de todos los elementos, incluido todo lo que existía antes de esta función). Cualquier miembro puede abrirlo, y editarlo si su rol lo permite. Las consultas guardadas y las tablas dinámicas conservan su regla de siempre: solo las edita el propietario y los administradores, salvo que concedas más.
+- **Restringido.** Solo lo ven el propietario, las personas y grupos que añadas y los administradores. Para el resto es "no encontrado", en listas, búsqueda, el grafo de linaje y por enlace directo, así que el nombre de un elemento restringido nunca se revela.
+
+## Propietario, editores, lectores
+
+| Acceso | Puede |
+|---|---|
+| Lector | Abrirlo y ejecutarlo. |
+| Editor | Además, cambiarlo. |
+| Propietario | Además, cambiar quién tiene acceso y transferir la propiedad. |
+
+Quien lo crea es el propietario. Los propietarios y administradores del espacio siempre tienen acceso total. Un permiso está limitado por el rol de la persona: un lector del espacio al que se da acceso de editor sigue solo viendo, y no puedes hacer editor a alguien de un tipo de elemento que su rol no puede cambiar (por ejemplo, una analista de un dataset).
+
+## Grupos
+
+Crea **grupos de acceso** en **Ajustes > Roles y permisos** (requiere el permiso de gestión de miembros). Comparte un elemento con un grupo en lugar de con cada persona. También puedes compartir con los grupos que mantiene tu proveedor de identidad (SCIM), pero sus miembros se gestionan en el proveedor.
+
+## Quién tiene acceso
+
+El panel **Acceso** lista a todas las personas que pueden abrir el elemento ahora y por qué: administrador, propietario, rol del espacio, permiso por nombre o grupo. Editores y propietarios ven la lista completa; los lectores ven su propio nivel. El panel también avisa de los enlaces públicos y tokens de incrustación que siguen activos, porque restringir un elemento no los revoca.
+
+## Proyectos privados y espacios de trabajo
+
+Un permiso nunca abre un proyecto privado: un cuaderno en un proyecto que alguien no puede leer sigue oculto para esa persona. Nada cruza espacios de trabajo: solo puedes dar acceso a miembros y grupos del mismo espacio.
+
+## Auditoría
+
+Cada cambio queda en el registro de auditoría: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` y `access_group.member.remove`.
+
+## Límites en cuentas de evaluación
+
+Las cuentas de evaluación conservan un número pequeño de grupos y permisos (consulta **Uso y límites**). Las instalaciones con licencia no tienen tope.
+
+## API
+
+`GET /workspaces/{id}/resources/{kind}/{item}/access` devuelve el panel; `PUT .../access/visibility`, `POST .../access/grants`, `DELETE .../access/grants/{grant}` y `PUT .../access/owner` lo cambian. `kind` es uno de `dashboard`, `query`, `pivot`, `semantic_model`, `agent`, `workflow`, `notebook`, `data_source`. Los grupos están en `/workspaces/{id}/access-groups`.

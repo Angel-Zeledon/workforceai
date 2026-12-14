@@ -10,6 +10,7 @@
  * Automation and Templates are workspace pages in the sidebar now; their old
  * URLs redirect there (`MOVED_SETTINGS_SECTIONS`).
  */
+import { AccessGroupsCard } from '@/components/access/AccessGroupsCard';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -85,7 +86,12 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
     case 'members':
       return <WorkspaceMembers />;
     case 'roles':
-      return <WorkspaceRoles />;
+      return (
+        <div className="space-y-8">
+          <WorkspaceRoles />
+          <AccessGroupsCard />
+        </div>
+      );
     case 'identity':
       return <WorkspaceIdentity />;
     case 'usage':

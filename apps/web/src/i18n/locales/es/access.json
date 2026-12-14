@@ -1,0 +1,71 @@
+{
+  "button": "Acceso",
+  "title": "Quién tiene acceso",
+  "intro": "Elige quién puede ver y cambiar este elemento. Tu rol en el espacio de trabajo es siempre el tope: compartir nunca da más de lo que permite el rol.",
+  "loading": "Cargando acceso...",
+  "visibility": {
+    "title": "Visibilidad",
+    "workspace": "Todo el espacio de trabajo",
+    "restricted": "Restringido",
+    "workspaceHint": "Cualquier miembro del espacio de trabajo puede abrirlo, y editarlo si su rol lo permite.",
+    "restrictedHint": "Solo el propietario, las personas y grupos de abajo y los administradores pueden verlo. Para el resto no existe."
+  },
+  "publicLinks": "Siguen activos {{links}} enlace(s) público(s) y {{embeds}} token(s) de incrustación. Restringir este elemento no los revoca.",
+  "owner": "Propietario",
+  "noOwner": "Sin propietario registrado",
+  "myLevel": "Tu acceso: {{level}}",
+  "limited": "Puedes abrir este elemento. Solo editores y propietarios ven quién más tiene acceso.",
+  "grants": {
+    "title": "Personas y grupos",
+    "none": "Nadie tiene acceso concedido por nombre."
+  },
+  "principal": {
+    "user": "Persona",
+    "group": "Grupo",
+    "idp_group": "Grupo del proveedor de identidad"
+  },
+  "members_one": "{{count}} miembro",
+  "members_other": "{{count}} miembros",
+  "remove": "Quitar",
+  "makeOwner": "Hacer propietario",
+  "roles": {
+    "viewer": "Lector",
+    "editor": "Editor",
+    "owner": "Propietario"
+  },
+  "add": {
+    "type": "Añadir",
+    "who": "Quién",
+    "choose": "Elige...",
+    "role": "Acceso",
+    "submit": "Dar acceso"
+  },
+  "people": {
+    "title": "Quién tiene acceso ahora",
+    "person": "Persona",
+    "level": "Acceso",
+    "reason": "Porque",
+    "actions": "Acciones",
+    "truncated": "Solo se muestran los primeros miembros."
+  },
+  "via": {
+    "admin": "administrador del espacio",
+    "owner": "propietario",
+    "workspace": "rol del espacio de trabajo",
+    "user": "concedido por nombre",
+    "group": "grupo {{name}}",
+    "idpGroup": "grupo del proveedor de identidad {{name}}"
+  },
+  "groups": {
+    "title": "Grupos de acceso",
+    "intro": "Grupos de miembros del espacio de trabajo con los que puedes compartir paneles, consultas, tablas dinámicas, modelos semánticos, agentes, flujos, cuadernos y datasets.",
+    "name": "Nombre del grupo",
+    "create": "Crear grupo",
+    "none": "Aún no hay grupos.",
+    "delete": "Eliminar",
+    "addMember": "Añadir un miembro",
+    "add": "Añadir",
+    "idpTitle": "Grupos del proveedor de identidad",
+    "idpHint": "Los mantiene tu proveedor de identidad (SCIM). Puedes compartir con ellos pero no editar sus miembros aquí."
+  }
+}

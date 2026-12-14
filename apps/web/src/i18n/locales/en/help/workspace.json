@@ -1488,5 +1488,21 @@
   "quotaDashboards": {
     "title": "Dashboards",
     "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
+  "accessVisibility": {
+    "title": "Visibility",
+    "body": "Whole workspace: every member opens it by role, as before. Restricted: only the owner, people and groups you add, and workspace admins. Others get a not found, in lists, search and lineage too."
+  },
+  "accessRoles": {
+    "title": "Viewer, editor, owner",
+    "body": "Viewers open it, editors also change it, owners also manage who has access. A grant never exceeds the person's workspace role: a workspace viewer stays a viewer."
+  },
+  "accessWhoHas": {
+    "title": "Who has access",
+    "body": "Everyone who can open this item now, with the reason: admin, owner, workspace role or a grant by name or through a group. Editors and owners see it all; viewers see only their own level."
+  },
+  "accessGroups": {
+    "title": "Access groups",
+    "body": "A named set of workspace members. Share an item with the group once instead of with each person; changing the group changes who has access. Managed by members managers."
   }
 }

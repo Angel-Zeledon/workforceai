@@ -7,6 +7,7 @@
  * changes the platform waits for an approver. Roles are enforced by the API; the UI hides what a
  * viewer cannot use.
  */
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -285,6 +286,9 @@ function AgentDetail({ wsId, agentId }: { wsId: string; agentId: string }) {
         }
         tabs={<Tabs {...tab.tabsProps} />}
       />
+      <div className="flex items-center gap-2">
+        <AccessButton wsId={wsId} kind="agent" resourceId={a.id} />
+      </div>
       {canWrite ? (
         <div className="flex items-center gap-2">
           <button

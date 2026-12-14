@@ -1488,5 +1488,21 @@
   "quotaDashboards": {
     "title": "Paneles",
     "body": "Paneles que conserva este espacio (los archivados no cuentan)."
+  },
+  "accessVisibility": {
+    "title": "Visibilidad",
+    "body": "Todo el espacio: cualquier miembro lo abre según su rol, como siempre. Restringido: solo el propietario, las personas y grupos que añadas y los administradores. Para el resto no existe, ni en listas, búsqueda o linaje."
+  },
+  "accessRoles": {
+    "title": "Lector, editor, propietario",
+    "body": "Los lectores lo abren, los editores también lo cambian y los propietarios también gestionan quién tiene acceso. Un permiso nunca supera el rol de la persona: quien es lector en el espacio sigue siendo lector."
+  },
+  "accessWhoHas": {
+    "title": "Quién tiene acceso",
+    "body": "Todas las personas que pueden abrir este elemento ahora, con el motivo: administrador, propietario, rol del espacio o permiso por nombre o por grupo. Editores y propietarios lo ven todo; los lectores solo su nivel."
+  },
+  "accessGroups": {
+    "title": "Grupos de acceso",
+    "body": "Un conjunto con nombre de miembros del espacio de trabajo. Comparte un elemento con el grupo una vez en lugar de con cada persona; cambiar el grupo cambia quién tiene acceso. Lo gestionan quienes administran miembros."
   }
 }

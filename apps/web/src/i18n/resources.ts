@@ -11,6 +11,7 @@
  * `catalogues.test.ts`).
  */
 import type { ResourceKey } from 'i18next';
+import enAccess from '@/i18n/locales/en/access.json';
 import enAccount from '@/i18n/locales/en/account.json';
 import enAdmin from '@/i18n/locales/en/admin.json';
 import enAuth from '@/i18n/locales/en/auth.json';
@@ -67,6 +68,7 @@ import enStudio from '@/i18n/locales/en/studio.json';
 import enValreport from '@/i18n/locales/en/valreport.json';
 import enTracking from '@/i18n/locales/en/tracking.json';
 import enWorkspaces from '@/i18n/locales/en/workspaces.json';
+import esAccess from '@/i18n/locales/es/access.json';
 import esAccount from '@/i18n/locales/es/account.json';
 import esAdmin from '@/i18n/locales/es/admin.json';
 import esAuth from '@/i18n/locales/es/auth.json';
@@ -132,6 +134,7 @@ export const en = {
   queries: enQueries,
   nbservers: enNbservers,
   auth: enAuth,
+  access: enAccess,
   account: enAccount,
   workspaces: enWorkspaces,
   data: enData,
@@ -195,6 +198,7 @@ export const es: Record<Namespace, ResourceKey> = {
   queries: esQueries,
   nbservers: esNbservers,
   auth: esAuth,
+  access: esAccess,
   account: esAccount,
   workspaces: esWorkspaces,
   data: esData,
