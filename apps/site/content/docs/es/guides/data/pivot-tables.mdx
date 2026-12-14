@@ -1,0 +1,57 @@
+---
+title: "Tablas dinámicas y exploración"
+description: "Divide un conjunto de datos por filas, columnas y medidas, compara segmentos, sigue cohortes y cuenta embudos eligiendo campos de listas, sin código."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+**Explorar datos** convierte un conjunto de datos en una tabla que se lee bien: ventas por región y mes, la cuota de cada producto, cuántos clientes vuelven, dónde pierde gente un embudo. Eliges campos de listas; no se arrastra nada y no se escribe nada en tus datos.
+
+Abre **Datos** y selecciona **Explorar**.
+
+## Cuatro formas
+
+- **Tabla dinámica.** Elige campos de fila, campos de columna y medidas. Cada campo puede agrupar una fecha por día, semana (empieza en lunes), mes, trimestre o año, dividir un número en rangos y quedarse solo con los N primeros miembros, agrupando el resto como **Otros**. Los totales se calculan desde las filas, no sumando celdas, así que los promedios, las medianas y los recuentos distintos siguen siendo correctos. Una celda puede mostrar el porcentaje de su fila, columna o total.
+- **Comparar segmentos.** Define dos segmentos con filtros (por ejemplo, región es norte y región es sur) y compara cualquier medida por un campo. Ves ambos valores, la diferencia y el cambio porcentual.
+- **Cohortes.** Elige a quién cuentas (un cliente), la fecha del evento y el periodo (semana, mes o trimestre). Cada fila es el grupo cuyo primer evento cayó en ese periodo y cada columna indica cuántos siguen activos 0, 1, 2... periodos después.
+- **Embudo.** Define pasos con condiciones. Cada paso cuenta las entidades que lo alcanzaron, como proporción del primer paso y del anterior, y cuántas se perdieron.
+
+## Medidas
+
+Una medida es un recuento, suma, promedio, mediana, mínimo, máximo o recuento distinto de un campo, una **razón** de dos sumas o una **métrica aprobada** de [Definiciones de métricas](/docs/guides/data/metric-definitions). Un resultado que usa una métrica indica su versión, así todos ven la cifra de la misma definición.
+
+## Guardar y compartir
+
+**Guardar** conserva tus elecciones, no los números. Al abrir una exploración guardada se vuelve a ejecutar con los datos de ahora, así que nunca muestra resultados antiguos. Pueden guardar quienes tienen permiso de escritura; cualquiera con acceso al espacio de trabajo puede abrir y ejecutar. **Descargar CSV** exporta la tabla con los números sin formato.
+
+## Límites
+
+Las cuentas de evaluación tienen todas las funciones con límites de volumen, que se muestran en la página y en el error al alcanzarlos:
+
+| Límite | Valor de evaluación |
+|---|---|
+| Filas leídas de un conjunto de datos | 200.000 (el resultado indica si solo se usaron las primeras filas) |
+| Celdas en un resultado | 20.000 |
+| Exploraciones guardadas por espacio de trabajo | 50 |
+
+Una tabla dinámica también está acotada por los límites de filas, memoria y tiempo del servidor. Un campo con demasiados valores distintos necesita un top N, una agrupación de fechas o rangos; el error indica el campo.
+
+## Desde la API
+
+La misma especificación funciona desde código. Ejecútala con `POST /api/v1/workspaces/{workspace_id}/datasets/{data_source_id}/pivot`:
+
+```json
+{
+  "spec": {
+    "kind": "pivot",
+    "rows": [{ "column": "order_date", "bucket": "month" }],
+    "columns": [{ "column": "product", "top_n": 3, "other": true }],
+    "measures": [{ "fn": "sum", "column": "units" }],
+    "totals": { "rows": true, "columns": true },
+    "percent_of": "row"
+  }
+}
+```
+
+`GET .../pivot/schema` lista los campos, funciones, agrupaciones de fecha, métricas aprobadas y tus límites. Las exploraciones guardadas están bajo `/api/v1/workspaces/{workspace_id}/pivots`. Las otras formas usan `"kind": "segment_compare"`, `"cohort"` o `"funnel"`; una especificación no válida devuelve un error `pivot_*` con código que indica qué campo corregir. Leer está permitido a cualquier miembro; guardar requiere permiso de escritura.
