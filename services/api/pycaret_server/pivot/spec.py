@@ -48,19 +48,19 @@ class SpecError(ValueError):
         self.params = params
 
 
-def _bad(path: str, why: str) -> SpecError:
+def _refuse(path: str, why: str) -> SpecError:
     return SpecError("malformed", f"{path}: {why}", path=path)
 
 
 def _obj(value: Any, path: str, allowed: set[str], required: set[str] | frozenset = frozenset()) -> dict:
     if not isinstance(value, dict):
-        raise _bad(path, "must be an object")
+        raise _refuse(path, "must be an object")
     extra = sorted(str(k) for k in value if k not in allowed)
     if extra:
-        raise _bad(path, f"unknown key {extra[0][:40]!r}")
+        raise _refuse(path, f"unknown key {extra[0][:40]!r}")
     for key in required:
         if key not in value:
-            raise _bad(path, f"missing {key!r}")
+            raise _refuse(path, f"missing {key!r}")
     return value
 
 
@@ -68,17 +68,17 @@ def _list(value: Any, path: str, maximum: int, minimum: int = 0) -> list:
     if value is None:
         value = []
     if not isinstance(value, list):
-        raise _bad(path, "must be a list")
+        raise _refuse(path, "must be a list")
     if len(value) > maximum:
         raise SpecError("too_large", f"{path}: at most {maximum} items", path=path, max=maximum)
     if len(value) < minimum:
-        raise _bad(path, f"at least {minimum} items")
+        raise _refuse(path, f"at least {minimum} items")
     return value
 
 
 def _col(value: Any, path: str, cols: dict[str, Column]) -> Column:
     if not isinstance(value, str):
-        raise _bad(path, "must be a column name")
+        raise _refuse(path, "must be a column name")
     col = cols.get(value)
     if col is None:
         raise SpecError("unknown_column", f"{path}: unknown column {value[:60]!r}", column=value[:60], path=path)
@@ -87,7 +87,7 @@ def _col(value: Any, path: str, cols: dict[str, Column]) -> Column:
 
 def _whole(value: Any, path: str, lo: int, hi: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise _bad(path, "must be a whole number")
+        raise _refuse(path, "must be a whole number")
     if not lo <= value <= hi:
         raise SpecError("too_large", f"{path}: {lo}..{hi}", path=path, max=hi)
     return value
@@ -97,13 +97,13 @@ def _flag(value: Any, path: str, default: bool) -> bool:
     if value is None:
         return default
     if not isinstance(value, bool):
-        raise _bad(path, "must be true or false")
+        raise _refuse(path, "must be true or false")
     return value
 
 
 def _text(value: Any, path: str, limit: int) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise _bad(path, "must be non-empty text")
+        raise _refuse(path, "must be non-empty text")
     value = value.strip()
     if len(value) > limit:
         raise SpecError("too_large", f"{path}: at most {limit} characters", path=path, max=limit)
@@ -143,18 +143,18 @@ def _dim(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     out: dict[str, Any] = {"column": col.name}
     shaping = [k for k in ("bucket", "part", "bins", "bin_width") if d.get(k) is not None]
     if len(shaping) > 1:
-        raise _bad(path, "use only one of bucket, part, bins, bin_width")
+        raise _refuse(path, "use only one of bucket, part, bins, bin_width")
     if d.get("bucket") is not None:
         if col.kind != "datetime":
             raise SpecError("type_mismatch", f"{path}.bucket: only a date column", path=path, expected="date")
         if d["bucket"] not in BUCKETS:
-            raise _bad(f"{path}.bucket", f"one of {', '.join(BUCKETS)}")
+            raise _refuse(f"{path}.bucket", f"one of {', '.join(BUCKETS)}")
         out["bucket"] = d["bucket"]
     if d.get("part") is not None:
         if col.kind != "datetime":
             raise SpecError("type_mismatch", f"{path}.part: only a date column", path=path, expected="date")
         if d["part"] not in dsl.DATE_PARTS:
-            raise _bad(f"{path}.part", f"one of {', '.join(dsl.DATE_PARTS)}")
+            raise _refuse(f"{path}.part", f"one of {', '.join(dsl.DATE_PARTS)}")
         out["part"] = d["part"]
     if d.get("bins") is not None:
         if col.kind != "numeric":
@@ -167,7 +167,7 @@ def _dim(raw: Any, path: str, cols: dict[str, Column]) -> dict:
                 "type_mismatch", f"{path}.bin_width: only a number column", path=path, expected="numeric"
             )
         if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w <= 0:
-            raise _bad(f"{path}.bin_width", "must be a positive number")
+            raise _refuse(f"{path}.bin_width", "must be a positive number")
         out["bin_width"] = float(w)
     if d.get("top_n") is not None:
         out["top_n"] = _whole(d["top_n"], f"{path}.top_n", 1, MAX_TOP_N)
@@ -178,7 +178,7 @@ def _dim(raw: Any, path: str, cols: dict[str, Column]) -> dict:
             _text(d["other_label"], f"{path}.other_label", MAX_LABEL) if d.get("other_label") is not None else "Other"
         )
     elif any(d.get(k) is not None for k in ("top_by", "other", "other_label")):
-        raise _bad(path, "top_by, other and other_label need top_n")
+        raise _refuse(path, "top_by, other and other_label need top_n")
     return out
 
 
@@ -189,11 +189,11 @@ def _simple(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     a = _obj(raw, path, {"fn", "column"}, {"fn"})
     fn = a["fn"]
     if not isinstance(fn, str) or fn not in FUNCTIONS:
-        raise _bad(f"{path}.fn", f"one of {', '.join(FUNCTIONS)}")
+        raise _refuse(f"{path}.fn", f"one of {', '.join(FUNCTIONS)}")
     out: dict[str, Any] = {"fn": fn}
     if a.get("column") is None:
         if fn != "count":
-            raise _bad(f"{path}.column", f"{fn} needs a column")
+            raise _refuse(f"{path}.column", f"{fn} needs a column")
         return out
     col = _col(a["column"], f"{path}.column", cols)
     if fn in ("sum", "mean", "median") and col.kind != "numeric":
@@ -225,9 +225,9 @@ def _measure(raw: Any, path: str, cols: dict[str, Column], metrics: dict[str, st
     if fn == "ratio":
         for k in ("column", "metric"):
             if m.get(k) is not None:
-                raise _bad(f"{path}.{k}", "a ratio takes numerator and denominator")
+                raise _refuse(f"{path}.{k}", "a ratio takes numerator and denominator")
         if m.get("numerator") is None or m.get("denominator") is None:
-            raise _bad(path, "a ratio needs numerator and denominator")
+            raise _refuse(path, "a ratio needs numerator and denominator")
         num = _simple(m["numerator"], f"{path}.numerator", cols)
         den = _simple(m["denominator"], f"{path}.denominator", cols)
         for part, name in ((num, "numerator"), (den, "denominator")):
@@ -248,20 +248,20 @@ def _measure(raw: Any, path: str, cols: dict[str, Column], metrics: dict[str, st
             )
         for k in ("column", "numerator", "denominator"):
             if m.get(k) is not None:
-                raise _bad(f"{path}.{k}", "a metric takes no column")
+                raise _refuse(f"{path}.{k}", "a metric takes no column")
         out = {"fn": "metric", "metric": slug}
         default = _clean_alias(metrics[slug])
     else:
         for k in ("numerator", "denominator", "metric"):
             if m.get(k) is not None:
-                raise _bad(f"{path}.{k}", f"not for {str(fn)[:20]}")
+                raise _refuse(f"{path}.{k}", f"not for {str(fn)[:20]}")
         out = _simple({k: v for k, v in m.items() if k in ("fn", "column")}, path, cols)
         default = _clean_alias(_words(out))
     alias = m.get("as")
     if alias is None:
         alias = default
     elif not isinstance(alias, str) or not _ALIAS.fullmatch(alias):
-        raise _bad(f"{path}.as", f"a short name of letters, digits, spaces and _ (max {MAX_NAME})")
+        raise _refuse(f"{path}.as", f"a short name of letters, digits, spaces and _ (max {MAX_NAME})")
     out["as"] = alias.strip()
     return out
 
@@ -271,7 +271,7 @@ def _measures(raw: Any, cols: dict[str, Column], metrics: dict[str, str], *, min
     out = [_measure(x, f"measures[{i}]", cols, metrics) for i, x in enumerate(items)]
     names = [x["as"] for x in out]
     if len(set(names)) != len(names):
-        raise _bad("measures", "two measures share a name")
+        raise _refuse("measures", "two measures share a name")
     return out
 
 
@@ -287,7 +287,7 @@ def _chart(raw: Any) -> dict | None:
     if c.get("type") is None:
         return {}
     if c["type"] not in CHART_TYPES:
-        raise _bad("chart.type", f"one of {', '.join(CHART_TYPES)}")
+        raise _refuse("chart.type", f"one of {', '.join(CHART_TYPES)}")
     return {"type": c["type"]}
 
 
@@ -296,12 +296,12 @@ def _pivot(top: dict, cols: dict[str, Column], columns: list[Column], metrics: d
     colds = [_dim(d, f"columns[{i}]", cols) for i, d in enumerate(_list(top.get("columns"), "columns", MAX_COLUMN_DIMS))]
     labels = [dim_label(d) for d in rows + colds]
     if len(set(labels)) != len(labels):
-        raise _bad("rows", "the same field twice")
+        raise _refuse("rows", "the same field twice")
     measures = _measures(top.get("measures"), cols, metrics)
     aliases = [m["as"] for m in measures]
     for d in rows + colds:
         if d.get("top_by") is not None and d["top_by"] not in aliases:
-            raise _bad("top_by", "must name one of the measures")
+            raise _refuse("top_by", "must name one of the measures")
     out: dict[str, Any] = {
         "kind": "pivot",
         "rows": rows,
@@ -319,7 +319,7 @@ def _pivot(top: dict, cols: dict[str, Column], columns: list[Column], metrics: d
             raise SpecError("unknown_column", "sort.by: not a measure", column=str(by)[:60], path="sort.by")
         direction = s.get("direction", "asc" if by == "label" else "desc")
         if direction not in ("asc", "desc"):
-            raise _bad("sort.direction", "asc or desc")
+            raise _refuse("sort.direction", "asc or desc")
         out["sort"] = {"by": by, "direction": direction}
     t = _obj(top.get("totals") or {}, "totals", {"rows", "columns", "subtotals"})
     out["totals"] = {
@@ -329,7 +329,7 @@ def _pivot(top: dict, cols: dict[str, Column], columns: list[Column], metrics: d
     }
     pct = top.get("percent_of")
     if pct is not None and pct not in PERCENT_OF:
-        raise _bad("percent_of", f"one of {', '.join(PERCENT_OF)}")
+        raise _refuse("percent_of", f"one of {', '.join(PERCENT_OF)}")
     out["percent_of"] = pct
     chart = _chart(top.get("chart"))
     if chart is not None:
@@ -349,7 +349,7 @@ def _segment_compare(top: dict, cols: dict[str, Column], columns: list[Column], 
             }
         )
     if segments[0]["name"] == segments[1]["name"]:
-        raise _bad("segments", "the two segments need different names")
+        raise _refuse("segments", "the two segments need different names")
     rows = [_dim(d, f"rows[{i}]", cols) for i, d in enumerate(_list(top.get("rows"), "rows", MAX_ROW_DIMS - 1))]
     out = {
         "kind": "segment_compare",
@@ -371,7 +371,7 @@ def _cohort(top: dict, cols: dict[str, Column], columns: list[Column]) -> dict:
         raise SpecError("type_mismatch", "date: must be a date column", path="date", expected="date")
     period = top.get("period", "month")
     if period not in COHORT_PERIODS:
-        raise _bad("period", f"one of {', '.join(COHORT_PERIODS)}")
+        raise _refuse("period", f"one of {', '.join(COHORT_PERIODS)}")
     out: dict[str, Any] = {
         "kind": "cohort",
         "entity": entity.name,
@@ -384,7 +384,7 @@ def _cohort(top: dict, cols: dict[str, Column], columns: list[Column]) -> dict:
     if top.get("value") is not None:
         v = _obj(top["value"], "value", {"fn", "column"}, {"fn", "column"})
         if v["fn"] != "sum":
-            raise _bad("value.fn", "only sum")
+            raise _refuse("value.fn", "only sum")
         c = _col(v["column"], "value.column", cols)
         if c.kind != "numeric":
             raise SpecError("type_mismatch", "value.column: needs a number column", path="value", expected="numeric")
@@ -405,11 +405,11 @@ def _funnel(top: dict, cols: dict[str, Column], columns: list[Column]) -> dict:
         s = _obj(s, f"steps[{i}]", {"name", "filters"}, {"name", "filters"})
         flt = filters_of(s["filters"], columns, f"steps[{i}].filters")
         if not flt or len(flt) > MAX_STEP_FILTERS:
-            raise _bad(f"steps[{i}].filters", f"1 to {MAX_STEP_FILTERS} filters")
+            raise _refuse(f"steps[{i}].filters", f"1 to {MAX_STEP_FILTERS} filters")
         steps.append({"name": _text(s["name"], f"steps[{i}].name", MAX_LABEL), "filters": flt})
     names = [s["name"] for s in steps]
     if len(set(names)) != len(names):
-        raise _bad("steps", "two steps share a name")
+        raise _refuse("steps", "two steps share a name")
     out["steps"] = steps
     out["filters"] = filters_of(top.get("filters"), columns)
     return out
@@ -420,10 +420,10 @@ def validate_spec(raw: Any, columns: list[Column], metrics: dict[str, str] | Non
     metrics = metrics or {}
     cols = {c.name: c for c in columns}
     if not isinstance(raw, dict):
-        raise _bad("spec", "must be an object")
+        raise _refuse("spec", "must be an object")
     kind = raw.get("kind", "pivot")
     if kind not in KINDS:
-        raise _bad("kind", f"one of {', '.join(KINDS)}")
+        raise _refuse("kind", f"one of {', '.join(KINDS)}")
     if kind == "pivot":
         return _pivot(_obj(raw, "spec", _PIVOT_KEYS), cols, columns, metrics)
     if kind == "segment_compare":
@@ -441,5 +441,5 @@ def validate_spec(raw: Any, columns: list[Column], metrics: dict[str, str] | Non
 
 def validate_name(value: Any) -> str:
     if not isinstance(value, str) or not _NAME.fullmatch(value.strip()):
-        raise _bad("name", "1 to 80 characters")
+        raise _refuse("name", "1 to 80 characters")
     return value.strip()
