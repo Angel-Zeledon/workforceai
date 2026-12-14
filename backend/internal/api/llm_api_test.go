@@ -72,7 +72,7 @@ func TestLLMDefaultIsThePlatformModel(t *testing.T) {
 	}
 	var v application.LLMView
 	_ = json.Unmarshal(body, &v)
-	if v.ActiveProvider != "deepseek" || !v.UsingPlatformModel || !v.EncryptionOn || len(v.Providers) != 6 {
+	if v.ActiveProvider != "deepseek" || !v.UsingPlatformModel || !v.EncryptionOn || len(v.Providers) != 11 {
 		t.Fatalf("view = %s", body)
 	}
 	for _, p := range v.Providers {
@@ -107,6 +107,43 @@ func TestLLMPlatformProviderFollowsTheOperatorSetting(t *testing.T) {
 	_ = json.Unmarshal(body, &v)
 	if v.PlatformDefault != "deepseek" {
 		t.Fatalf("custom as platform = %s", v.PlatformDefault)
+	}
+}
+
+// On-premise: a local model server needs an address, not a key; plain http is accepted only on a private address, and the key
+// field never carries a secret for it.
+func TestLLMLocalModelServerNeedsNoKeyAndOnlyPrivateHTTP(t *testing.T) {
+	e := newEnv(t, opts{llm: true})
+	put := func(provider string, body map[string]any) (int, []byte) {
+		resp, b := e.do("PUT", "/api/v1/settings/llm/providers/"+provider, "", body, nil)
+		return resp.StatusCode, b
+	}
+	if c, b := put("vllm", map[string]any{"model": "llama-3.3-70b", "base_url": "http://vllm.models.svc:8000/v1"}); c != 200 {
+		t.Fatalf("local without key: %d %s", c, b)
+	}
+	if c, b := put("ollama", map[string]any{"model": "qwen3:32b", "base_url": "http://10.1.2.3:11434/v1"}); c != 200 {
+		t.Fatalf("ollama private http: %d %s", c, b)
+	}
+	if c, _ := put("vllm", map[string]any{"model": "m", "base_url": "http://api.public-cloud.com/v1"}); c != 400 && c != 422 {
+		t.Fatalf("plain http to a public address must be refused: %d", c)
+	}
+	if c, _ := put("vllm", map[string]any{"model": "m"}); c != 400 && c != 422 {
+		t.Fatalf("the address is required: %d", c)
+	}
+	// a cloud provider still needs its key
+	if c, _ := put("azure_openai", map[string]any{"model": "gpt-4.1", "base_url": "https://acme.openai.azure.com/openai/v1"}); c != 400 && c != 422 {
+		t.Fatalf("azure needs a key: %d", c)
+	}
+	_, body := e.do("GET", "/api/v1/settings/llm", "", nil, nil)
+	var v application.LLMView
+	_ = json.Unmarshal(body, &v)
+	for _, p := range v.Providers {
+		if p.ID == "vllm" && (!p.Configured || p.KeyLast4 != "" || !p.Local) {
+			t.Fatalf("vllm view: %+v", p)
+		}
+	}
+	if resp, _ := e.do("PUT", "/api/v1/settings/llm/active", "", map[string]any{"provider": "vllm"}, nil); resp.StatusCode != 200 {
+		t.Fatalf("a local server can be made the active model: %d", resp.StatusCode)
 	}
 }
 

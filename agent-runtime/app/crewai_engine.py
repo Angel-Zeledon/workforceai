@@ -69,6 +69,7 @@ from .models import (
     Usage,
 )
 from .providers import (
+    record_provider_spend,
     sends_store_false,
     _api_key,
     DEFAULT_MODELS,
@@ -456,6 +457,7 @@ class CrewAIEngine(AgentEngine):
         if writes > 0 and cfg.id == "anthropic":  # a cache write is billed 25% above the normal input price
             cost = round(cost + estimate_cost(writes, 0, cfg.model, cfg.id) * ANTHROPIC_CACHE_WRITE_PREMIUM, 5)
         extra["cache_write_tokens"] = writes or None
+        record_provider_spend(cfg.id, cost)
         return Usage(model=cfg.model, input_tokens=i, output_tokens=o, cost_usd=cost,
                      duration_ms=int((time.monotonic() - t0) * 1000), provider=cfg.id, cached_tokens=c or None, **extra)
 

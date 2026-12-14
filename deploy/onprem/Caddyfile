@@ -1,0 +1,36 @@
+# TLS con el certificado de su CA corporativa (tls/server.crt y tls/server.key). Sin Let's Encrypt: funciona sin Internet.
+{
+	auto_https off
+	admin off
+}
+
+https://{$DOMAIN} {
+	tls /etc/caddy/tls/server.crt /etc/caddy/tls/server.key
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	@backend path /api/* /ws
+	handle @backend {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+http://{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

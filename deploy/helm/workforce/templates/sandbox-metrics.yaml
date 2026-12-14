@@ -1,0 +1,96 @@
+{{- $name := include "wf.fullname" . -}}
+{{- $secret := include "wf.secretName" . -}}
+{{- if .Values.sandbox.enabled }}
+# El runner ejecuta código de agentes en contenedores desechables: necesita un daemon Docker (sidecar dind, PRIVILEGIADO).
+# Aíslelo en un nodo/espacio de nombres propio. Es opcional y está apagado por defecto (docs/onprem/seguridad.md).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-sandbox
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "sandbox" "Release" .Release) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "sandbox" "Release" .Release) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      containers:
+        - name: runner
+          image: {{ include "wf.image" (dict "root" . "key" "sandboxRunner") }}
+          env:
+            - {name: PORT, value: "8090"}
+            - {name: DOCKER_HOST, value: "tcp://127.0.0.1:2375"}
+            - name: SANDBOX_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: sandbox-token}}
+          ports: [{name: http, containerPort: 8090}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+        - name: dind
+          image: docker:27-dind
+          env: [{name: DOCKER_TLS_CERTDIR, value: ""}]
+          securityContext: {privileged: true}
+{{- if .Values.sandbox.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-sandbox
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "sandbox" "Release" .Release) | nindent 4 }}
+  ports: [{name: http, port: 8090, targetPort: http}]
+{{- end }}
+{{- end }}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels: {{ include "wf.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}{{ toYaml . | nindent 4 }}{{- end }}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name }}}
+  endpoints:
+    - port: http
+      path: /api/public/v1/metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      {{- with .Values.metrics.serviceMonitor.tokenSecret }}
+      authorization: {type: Bearer, credentials: {name: {{ . }}, key: token}}
+      {{- end }}
+{{- end }}
+{{- if .Values.metrics.grafanaDashboard.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-grafana-dashboard
+  labels:
+    {{ .Values.metrics.grafanaDashboard.labelKey }}: "1"
+    {{- include "wf.labels" . | nindent 4 }}
+data:
+  workforce.json: |-
+{{ .Files.Get "files/grafana-dashboard.json" | indent 4 }}
+{{- end }}
+{{- if .Values.metrics.prometheusRule.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  labels: {{ include "wf.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}{{ toYaml . | nindent 4 }}{{- end }}
+spec:
+  groups:
+    - name: workforce
+      rules:
+        - alert: WorkforceBackendDown
+          expr: absent(up{job=~".*backend.*"} == 1)
+          for: 5m
+          labels: {severity: critical}
+          annotations: {summary: "El backend de AI Workforce no responde"}
+{{- end }}

@@ -1,0 +1,178 @@
+# AI Workforce OS on-premise — un solo servidor (Docker Compose). Para clústeres use el chart Helm (deploy/helm/workforce).
+# 1) cp .env.example .env  y complete los valores (./install.sh lo hace por usted y genera los secretos).
+# 2) docker compose up -d
+# Nada de este archivo llama a servidores del proveedor: las imágenes salen de IMAGE_REGISTRY (su espejo interno o el paquete sin conexión).
+name: workforce
+
+x-app: &app
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp:size=512m"]
+  logging: {driver: json-file, options: {max-size: "20m", max-file: "5"}}
+
+services:
+  caddy:
+    <<: *app
+    image: ${CADDY_IMAGE:-caddy:2.8-alpine}
+    ports: ["80:80", "443:443"]
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./tls:/etc/caddy/tls:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN (p. ej. ia.suempresa.com)}
+    depends_on: [backend, frontend]
+    networks: [edge, internal]
+
+  frontend:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-}aiworkforce-frontend:${IMAGE_TAG:?defina IMAGE_TAG}
+    tmpfs: ["/tmp:size=64m", "/app/.next/cache:size=256m"]
+    networks: [internal]
+
+  backend:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-}aiworkforce-backend:${IMAGE_TAG:?defina IMAGE_TAG}
+    environment:
+      PORT: "8080"
+      DEPLOYMENT_MODE: onprem
+      OFFLINE_MODE: ${OFFLINE_MODE:-false}
+      ON_PREM_REGION: ${ON_PREM_REGION:-}
+      AUTH_ENABLED: "true"
+      TRIAL_ENABLED: "false"
+      ENABLE_DEMO_RESET: "false"
+      ALLOWED_ORIGINS: https://${DOMAIN}
+      UI_BASE_URL: https://${DOMAIN}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      BUDGET_USD: ${BUDGET_USD:-0}
+      DATABASE_URL: postgres://workforce:${POSTGRES_PASSWORD:?}@postgres:5432/workforce?sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?}
+      RUNTIME_URL: http://runtime:8000
+      RUNTIME_TOKEN: ${RUNTIME_TOKEN:?}
+      CONNECTIONS_KEK: ${CONNECTIONS_KEK:?}
+      S3_ENDPOINT: http://objects:9000
+      S3_BUCKET: wfai-drive
+      S3_REGION: us-east-1
+      S3_USE_PATH_STYLE: "true"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      PLATFORM_LLM_PROVIDER: ${PLATFORM_LLM_PROVIDER:-}
+      PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL:-}
+      ALLOWED_PROVIDERS: ${ALLOWED_PROVIDERS:-}
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-}
+      EMBEDDINGS_BASE_URL: ${EMBEDDINGS_BASE_URL:-}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-}
+      LOCAL_ENDPOINT_DOMAINS: ${LOCAL_ENDPOINT_DOMAINS:-}
+      LICENSE_FILE: /etc/wfai/license.wflic
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,postgres,redis,objects,runtime,sandbox}
+    volumes:
+      - ./license:/etc/wfai:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      objects: {condition: service_started}
+    networks: [internal, egress]
+
+  runtime:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-}aiworkforce-agent-runtime:${IMAGE_TAG:?}
+    environment:
+      DEPLOYMENT_MODE: onprem
+      OFFLINE_MODE: ${OFFLINE_MODE:-false}
+      ON_PREM_REGION: ${ON_PREM_REGION:-}
+      RUNTIME_TOKEN: ${RUNTIME_TOKEN:?}
+      MODEL_PROVIDER_ORDER: ${MODEL_PROVIDER_ORDER:-}
+      ALLOWED_PROVIDERS: ${ALLOWED_PROVIDERS:-}
+      PREFER_LOCAL_MODELS: ${PREFER_LOCAL_MODELS:-false}
+      LOCAL_ENDPOINT_DOMAINS: ${LOCAL_ENDPOINT_DOMAINS:-}
+      VLLM_BASE_URL: ${VLLM_BASE_URL:-}
+      VLLM_MODEL: ${VLLM_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-}
+      LMSTUDIO_MODEL: ${LMSTUDIO_MODEL:-}
+      TGI_BASE_URL: ${TGI_BASE_URL:-}
+      TGI_MODEL: ${TGI_MODEL:-}
+      AZURE_OPENAI_BASE_URL: ${AZURE_OPENAI_BASE_URL:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_MODEL: ${AZURE_OPENAI_MODEL:-}
+      AZURE_OPENAI_PRIVATE: ${AZURE_OPENAI_PRIVATE:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,postgres,redis,objects,backend}
+    # Con OFFLINE_MODE=true el runtime solo habla con modelos de la red privada; salida a modelos: red `models`.
+    networks: [internal, egress]
+
+  postgres:
+    <<: *app
+    image: ${POSTGRES_IMAGE:-postgres:16.6-alpine}
+    read_only: false
+    environment:
+      POSTGRES_USER: workforce
+      POSTGRES_DB: workforce
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["pgdata:/var/lib/postgresql/data", "walarchive:/wal-archive"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workforce -d workforce"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [internal]
+
+  redis:
+    <<: *app
+    image: ${REDIS_IMAGE:-redis:7.4.2-alpine}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly yes --dir /data"]
+    environment: {REDIS_PASSWORD: "${REDIS_PASSWORD:?}"}
+    volumes: ["redisdata:/data"]
+    networks: [internal]
+
+  objects:
+    <<: *app
+    image: ${OBJECTS_IMAGE:-rustfs/rustfs:1.0.1}
+    read_only: false
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
+    volumes: ["objdata:/data"]
+    networks: [internal]
+
+  # Archivado de WAL al almacenamiento de objetos (PITR): `docker compose --profile pitr up -d wal-sync` tras `./pitr.sh enable`.
+  wal-sync:
+    profiles: [pitr]
+    restart: unless-stopped
+    image: ${MC_IMAGE:-minio/mc:RELEASE.2024-10-02T08-27-28Z}
+    entrypoint: ["sh", "-c", "mc mb --ignore-existing s3/wfai-wal; while true; do mc mirror --overwrite /wal s3/wfai-wal/wal; sleep 30; done"]
+    environment: {MC_HOST_s3: "http://${S3_ACCESS_KEY:?}:${S3_SECRET_KEY:?}@objects:9000"}
+    volumes: ["walarchive:/wal:ro"]
+    networks: [internal]
+
+  # Sandbox de código: OPCIONAL. Necesita el socket de Docker; actívelo solo si su política lo permite (docs/onprem/seguridad.md).
+  sandbox:
+    <<: *app
+    profiles: [sandbox]
+    image: ${IMAGE_REGISTRY:-}aiworkforce-sandbox-runner:${IMAGE_TAG:?}
+    read_only: true
+    cap_drop: []
+    user: root
+    environment: {PORT: "8090", SANDBOX_TOKEN: "${SANDBOX_TOKEN:-}"}
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    networks: [internal]
+
+networks:
+  edge: {}
+  internal: {internal: true}
+  # Red con salida hacia sus modelos (GPU), SMTP, IdP y SIEM. En modo sin conexión el propio producto rechaza todo destino fuera de la red privada.
+  egress: {}
+
+volumes: {walarchive: {}, pgdata: {}, redisdata: {}, objdata: {}, caddy-data: {}, caddy-config: {}}

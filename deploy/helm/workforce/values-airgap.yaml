@@ -1,0 +1,11 @@
+# Instalación sin Internet: imágenes desde el registro interno, nada sale de la red privada, solo modelos propios.
+global:
+  imageRegistry: registry.suempresa.local/workforce
+  imagePullPolicy: IfNotPresent
+deployment:
+  offline: true
+models:
+  allowedProviders: "vllm,ollama,lmstudio,tgi,azure_openai"
+  preferLocal: true
+networkPolicy:
+  allowInternetEgress: false

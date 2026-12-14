@@ -476,7 +476,7 @@
           <li><h3 data-i18n="m.3.t">You decide where data goes</h3><p data-i18n="m.3.d">Allowed providers per company, «only with my keys», zero retention, region and masking before the model. If no allowed provider fits, the request is blocked: it does not go out another way.</p></li>
           <li><h3 data-i18n="m.4.t">A license, not a subscription</h3><p data-i18n="m.4.d">You buy a license for your company, not seats by the month. Design rule: nothing in the product depends on our servers, with no mandatory telemetry or external resources. The hosted version is only a demo.</p></li>
         </ul>
-        <p class="fine reveal pl-note" data-i18n="m.note">The on-premise installation package with a license (installer, offline update, signed license) is in preparation; today it is deployed with Docker Compose. The local-model route has not yet been measured on a GPU in production.</p>
+        <p class="fine reveal pl-note" data-i18n="m.note">On-premise install ready: Helm chart, single-server bundle, air-gapped install with a signed package and a signed license verified offline. Not yet installed in a customer's data center, and the local-model path has not been measured on a production GPU yet.</p>
       </div>
     </section>
 
@@ -678,7 +678,7 @@
           <section class="col col-soon reveal" aria-labelledby="col3-h">
             <h3 id="col3-h"><span class="dot" aria-hidden="true"></span><span data-i18n="st.col3">Planned</span></h3>
             <ul data-stagger>
-              <li><h4 data-i18n="st.7.t">On-premise installation package and license management</h4><p data-i18n="st.7.d">Installer, offline update and a signed license file: in preparation. Today it is deployed with Docker Compose on one server. WhatsApp stays out for now.</p></li>
+              <li><h4 data-i18n="st.7.t">On-premise install and license</h4><p data-i18n="st.7.d">Helm chart, single-server bundle, signed offline package with SBOM, signed license that never phones home and backup with continuous archiving: built and validated separately; a full install in a customer's data center and a scripted point-in-time restore are still pending. WhatsApp stays out for now.</p></li>
               <li><h4 data-i18n="st.8.t">Certifications</h4><p data-i18n="st.8.d">SOC 2, ISO 27001 and ISO 42001 are in preparation; there is no certification.</p></li>
             </ul>
           </section>
@@ -701,6 +701,26 @@
           <li><span class="u-n" aria-hidden="true">4</span><h3 data-i18n="use.4.t">Receive</h3><p data-i18n="use.4.d">You get a report, and every finished task earns coins to dress your team and decorate the office.</p></li>
         </ol>
         <p class="usage-cta reveal"><a class="btn btn-ghost btn-arrow" data-guide="getting-started" href="/en/guide/getting-started/"><span data-i18n="use.cta">Read the full user guide</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+      </div>
+    </section>
+
+    <!-- INSTALACION PROPIA -->
+    <section class="section alt" id="onprem" aria-labelledby="onprem-h">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="kicker" data-i18n="onprem.kicker">Self-hosted</p>
+          <h2 id="onprem-h" data-i18n="onprem.title">Install it in your own infrastructure.</h2>
+          <p class="lead" data-i18n="onprem.lead">AI Workforce OS runs in your data center or private cloud, even with no Internet, and is bought with a license, not a subscription. Nothing depends on our servers.</p>
+        </div>
+        <ul class="pillars reveal" data-stagger>
+          <li><h3 data-i18n="onprem.1.t">Your data, your network</h3><p data-i18n="onprem.1.d">Database, files and agents inside your perimeter. With offline mode the product refuses any connection outside your private network and shows which destinations are still configured.</p></li>
+          <li><h3 data-i18n="onprem.2.t">The model you choose</h3><p data-i18n="onprem.2.d">Your own models (vLLM, Ollama, LM Studio, TGI or private Azure OpenAI) or an external provider with your own keys, per department and with caps. A local model satisfies zero retention and residency.</p></li>
+          <li><h3 data-i18n="onprem.3.t">A license that never phones home</h3><p data-i18n="onprem.3.d">A signed file verified offline. If it expires the product turns read-only: data is never lost. Perpetual or term.</p></li>
+          <li><h3 data-i18n="onprem.4.t">Operations for IT</h3><p data-i18n="onprem.4.d">Helm chart and a single-server bundle, air-gapped install with a signed package and SBOM, verified backups, upgrades with approval, Prometheus metrics and a support bundle with no personal data.</p></li>
+        </ul>
+        <div class="actions reveal">
+          <a class="btn btn-primary btn-lg" href="mailto:info@workforceai.es?subject=Instalacion%20propia" data-i18n="onprem.cta">Talk to sales</a>
+        </div>
       </div>
     </section>
 

@@ -80,6 +80,10 @@ def _price_for(model: str | None, provider: str | None = None) -> tuple[float, f
     forced = _env_price("PRICE_IN_PER_M", "PRICE_OUT_PER_M")  # global override wins (legacy)
     if forced:
         return forced
+    if provider in ("vllm", "ollama", "lmstudio", "tgi"):  # the customer's own hardware: no per-token fee unless they set an internal rate
+        return _env_price(f"{provider.upper()}_PRICE_IN_PER_M", f"{provider.upper()}_PRICE_OUT_PER_M") or (0.0, 0.0)
+    if provider == "azure_openai":  # Azure bills by deployment: own rate (AZURE_OPENAI_PRICE_*) or the default one
+        return _env_price("AZURE_OPENAI_PRICE_IN_PER_M", "AZURE_OPENAI_PRICE_OUT_PER_M") or (PRICE_IN_PER_M, PRICE_OUT_PER_M)
     if provider == "custom":  # unknown model names on a custom endpoint: own rate or the default one
         return _env_price("CUSTOM_PRICE_IN_PER_M", "CUSTOM_PRICE_OUT_PER_M") or (PRICE_IN_PER_M, PRICE_OUT_PER_M)
     key = (model or "").split("/")[-1].lower()
@@ -96,7 +100,7 @@ def _cached_price_for(model: str | None, provider: str | None, p_in: float) -> f
     """Cache-hit input price. Falls back to the normal input price when the model lists none, when a rate is
     forced by env (PRICE_IN_PER_M / custom endpoint) or when the listed price is not lower (same rule as the
     backend's cachedPriceFor)."""
-    if _env_price("PRICE_IN_PER_M", "PRICE_OUT_PER_M") or provider == "custom":
+    if _env_price("PRICE_IN_PER_M", "PRICE_OUT_PER_M") or provider in ("custom", "azure_openai", "vllm", "ollama", "lmstudio", "tgi"):
         return p_in
     c = CACHED_PRICES.get((model or "").split("/")[-1].lower())
     return c if c is not None and c < p_in else p_in

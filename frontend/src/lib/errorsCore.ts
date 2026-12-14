@@ -87,6 +87,9 @@ export const CODE_PHRASE: Record<string, string> = {
   provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",
   provider_unavailable: "provider_unavailable", all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout", model_bad_output: "model_bad_output",
  
+  // on-premise license
+  license_read_only: "license_read_only", license_bad_signature: "license_bad", license_unknown_key: "license_bad", license_malformed: "license_bad", license_invalid: "license_bad",
+  license_other_install: "license_other_install", license_older: "license_older", license_not_needed: "license_not_needed",
   // data protection, holdings, entry channels
   zero_retention_unavailable: "zero_retention", region_blocked: "region_blocked", data_key_revoked: "data_key_revoked", key_service_unavailable: "data_key_revoked",
   byok_not_enabled: "byok_state", byok_conflict: "byok_state", unknown_key_service: "byok_state", holding_code_invalid: "holding_code", holding_already_member: "holding_member",

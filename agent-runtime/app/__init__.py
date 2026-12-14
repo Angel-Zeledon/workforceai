@@ -11,3 +11,11 @@ wants it can set PYTHON_DOTENV_DISABLED=false.
 import os
 
 os.environ.setdefault("PYTHON_DOTENV_DISABLED", "true")
+
+# Nothing phones home (docs/onprem/sin-conexion.md). CrewAI sends usage telemetry to its own servers and litellm
+# downloads its model price map from GitHub when it is imported: both are switched off for every installation, hosted
+# or on-premise, before those libraries load. The price map packaged inside litellm is used instead.
+for _k, _v in (("CREWAI_DISABLE_TELEMETRY", "true"), ("CREWAI_DISABLE_TRACKING", "true"), ("OTEL_SDK_DISABLED", "true"),
+               ("LITELLM_LOCAL_MODEL_COST_MAP", "True"), ("LITELLM_TELEMETRY", "False"), ("ANONYMIZED_TELEMETRY", "false"),
+               ("DO_NOT_TRACK", "1")):
+    os.environ.setdefault(_k, _v)

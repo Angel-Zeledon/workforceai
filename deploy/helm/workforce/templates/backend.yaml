@@ -1,0 +1,157 @@
+{{- $secret := include "wf.secretName" . -}}
+{{- $host := include "wf.host" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wf.fullname" . }}-backend
+  labels: {{ include "wf.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  {{- if not .Values.backend.hpa.enabled }}
+  replicas: {{ .Values.backend.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{ include "wf.selector" (dict "component" "backend" "Release" .Release) | nindent 6 }}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  template:
+    metadata:
+      labels: {{ include "wf.selector" (dict "component" "backend" "Release" .Release) | nindent 8 }}
+      annotations:
+        checksum/license: {{ .Values.deployment.license.existingSecret | default "none" | sha256sum | trunc 12 }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      serviceAccountName: {{ include "wf.fullname" . }}
+      {{- include "wf.pullSecrets" . | nindent 6 }}
+      {{- include "wf.podSecurity" . | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      {{- include "wf.scheduling" (dict "root" . "component" "backend") | nindent 6 }}
+      containers:
+        - name: backend
+          image: {{ include "wf.image" (dict "root" . "key" "backend") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "wf.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            {{- include "wf.commonEnv" . | nindent 12 }}
+            {{- include "wf.proxyEnv" . | nindent 12 }}
+            - {name: PORT, value: "8080"}
+            - {name: AUTH_ENABLED, value: "true"}
+            - {name: ALLOWED_ORIGINS, value: {{ .Values.backend.allowedOrigins | default (printf "https://%s" $host) | quote }}}
+            - {name: UI_BASE_URL, value: {{ printf "https://%s" $host | quote }}}
+            - {name: BUDGET_USD, value: {{ .Values.backend.budgetUsd | quote }}}
+            - {name: RUNTIME_URL, value: "http://{{ include "wf.fullname" . }}-runtime:8000"}
+            - {name: TRUSTED_PROXIES, value: {{ .Values.backend.trustedProxies | quote }}}
+            - {name: ENABLE_DEMO_RESET, value: "false"}
+            - {name: TRIAL_ENABLED, value: "false"}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: jwt-secret}}
+            - name: RUNTIME_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: runtime-token}}
+            - name: CONNECTIONS_KEK
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: connections-kek}}
+            {{- if .Values.postgresql.bundled }}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: postgres-password}}
+            - name: DATABASE_URL
+              value: "postgres://workforce:$(POSTGRES_PASSWORD)@{{ include "wf.fullname" . }}-postgres:5432/workforce?sslmode=disable"
+            {{- else }}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ include "wf.dbSecret" . }}, key: database-url}}
+            {{- with .Values.externalDatabase.migrateExistingSecret }}
+            - name: MIGRATE_DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ . }}, key: migrate-database-url}}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.redis.bundled }}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: redis-password}}
+            - name: REDIS_URL
+              value: "redis://:$(REDIS_PASSWORD)@{{ include "wf.fullname" . }}-redis:6379"
+            {{- else }}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: {{ required "externalRedis.existingSecret es obligatorio cuando redis.bundled=false" .Values.externalRedis.existingSecret }}, key: redis-url}}
+            {{- end }}
+            {{- if .Values.objects.bundled }}
+            - {name: S3_ENDPOINT, value: "http://{{ include "wf.fullname" . }}-objects:9000"}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: s3-access-key}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: s3-secret-key}}
+            {{- else }}
+            - {name: S3_ENDPOINT, value: {{ required "objects.external.endpoint es obligatorio cuando objects.bundled=false" .Values.objects.external.endpoint | quote }}}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ required "objects.external.existingSecret es obligatorio" .Values.objects.external.existingSecret }}, key: s3-access-key}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.objects.external.existingSecret }}, key: s3-secret-key}}
+            {{- end }}
+            - {name: S3_BUCKET, value: {{ .Values.objects.bucket | quote }}}
+            - {name: S3_REGION, value: {{ .Values.objects.region | quote }}}
+            - {name: S3_USE_PATH_STYLE, value: {{ .Values.objects.pathStyle | quote }}}
+            {{- if .Values.models.defaultProvider }}
+            - {name: PLATFORM_LLM_PROVIDER, value: {{ .Values.models.defaultProvider | quote }}}
+            {{- end }}
+            {{- if .Values.models.platformModel }}
+            - {name: PLATFORM_LLM_MODEL, value: {{ .Values.models.platformModel | quote }}}
+            {{- end }}
+            {{- if .Values.models.allowedProviders }}
+            - {name: ALLOWED_PROVIDERS, value: {{ .Values.models.allowedProviders | quote }}}
+            {{- end }}
+            {{- with .Values.models.embeddings }}
+            {{- if .provider }}
+            - {name: EMBEDDINGS_PROVIDER, value: {{ .provider | quote }}}
+            {{- if .baseUrl }}
+            - {name: EMBEDDINGS_BASE_URL, value: {{ .baseUrl | quote }}}
+            {{- end }}
+            {{- if .model }}
+            - {name: EMBEDDINGS_MODEL, value: {{ .model | quote }}}
+            {{- end }}
+            {{- if .dimensions }}
+            - {name: EMBEDDINGS_DIMENSIONS, value: {{ .dimensions | quote }}}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.models.localEndpointDomains }}
+            - {name: LOCAL_ENDPOINT_DOMAINS, value: {{ .Values.models.localEndpointDomains | quote }}}
+            {{- end }}
+            {{- if .Values.sandbox.enabled }}
+            - {name: SANDBOX_URL, value: "http://{{ include "wf.fullname" . }}-sandbox:8090"}
+            - name: SANDBOX_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: sandbox-token}}
+            - {name: SANDBOX_MAX_RUNTIME_SECONDS, value: {{ .Values.sandbox.maxRuntimeSeconds | quote }}}
+            - {name: SANDBOX_MAX_RUNS_PER_DAY, value: {{ .Values.sandbox.maxRunsPerDay | quote }}}
+            {{- end }}
+            {{- with .Values.deployment.license.existingSecret }}
+            - name: LICENSE_FILE
+              value: /etc/wfai/license/license
+            {{- end }}
+            {{- range $k, $v := .Values.backend.env }}
+            - {name: {{ $k }}, value: {{ $v | quote }}}
+            {{- end }}
+          {{- with .Values.backend.extraEnvFrom }}
+          envFrom: {{ toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, initialDelaySeconds: 30, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 5}
+          startupProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, failureThreshold: 60}
+          resources: {{ toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- with .Values.deployment.license.existingSecret }}
+            - {name: license, mountPath: /etc/wfai/license, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: {{ .Values.backend.tmpSizeLimit }}}
+        {{- with .Values.deployment.license.existingSecret }}
+        - name: license
+          secret: {secretName: {{ . }}, items: [{key: {{ $.Values.deployment.license.secretKey }}, path: license}]}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wf.fullname" . }}-backend
+  labels: {{ include "wf.labels" . | nindent 4 }}
+spec:
+  selector: {{ include "wf.selector" (dict "component" "backend" "Release" .Release) | nindent 4 }}
+  ports: [{name: http, port: 8080, targetPort: http}]

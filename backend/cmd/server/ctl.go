@@ -50,6 +50,15 @@ func runCtl(log *slog.Logger, args []string) error {
 	if strings.HasPrefix(cmd, "evidence-") || strings.HasPrefix(cmd, "incident-") {
 		return runCtlEvidence(log, cmd, args[1:])
 	}
+	if strings.HasPrefix(cmd, "license-") {
+		return runCtlLicense(log, cmd, args[1:])
+	}
+	if cmd == "doctor" {
+		return runCtlDoctor(log, args[1:])
+	}
+	if cmd == "support-bundle" {
+		return runCtlSupport(log, args[1:])
+	}
 	if cmd == "contract-set" || cmd == "contract-show" {
 		return runCtlContract(log, cmd, args[1:])
 	}

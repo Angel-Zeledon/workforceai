@@ -3,6 +3,8 @@ package api
 
 import (
 	"aiworkforce/backend/internal/bizrec"
+	"aiworkforce/backend/internal/license"
+	"aiworkforce/backend/internal/onprem"
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/contentops"
@@ -177,6 +179,11 @@ type Deps struct {
 	// set and AuthRoutes (login/register/refresh...) is mounted at /api/v1/auth.
 	AuthEnabled bool
 	Auth        *auth.Service
+	// License gates writes when an on-premise license is missing or expired (license.go); LicenseUsage reports seats and
+	// departments in use; RuntimeEndpoints lists the model hosts the runtime reports (offline audit). All optional.
+	License          *license.Manager
+	LicenseUsage     func(ctx context.Context, org string) (seats, departments int)
+	RuntimeEndpoints func(ctx context.Context) []onprem.Endpoint
 	// OrgConfig serves workflow templates, onboarding, org settings/tone and
 	// schedules (see orgconfig.go). Optional: nil leaves those routes unmounted.
 	OrgConfig *application.OrgConfig
@@ -543,6 +550,7 @@ func NewRouter(d Deps) http.Handler {
 	r.Get("/healthz", s.healthz)
 	r.With(s.wsToken, s.authenticate, s.tenant).Get("/ws", s.ws)
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(s.licenseGate)
 		r.Get("/healthz", s.healthz)
 		if d.AuthEnabled && d.AuthRoutes != nil {
 			r.Mount("/auth", d.AuthRoutes)
@@ -612,6 +620,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOrgConfig(r)
 			s.mountModelPolicy(r)
 			s.mountLLM(r)
+			s.mountLicense(r)
 			s.mountAudit(r)
 			s.mountCost(r)
 			s.mountConnections(r)

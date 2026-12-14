@@ -8,7 +8,7 @@ import { authFetch } from "./session";
  */
 export interface LLMProvider {
   id: string; label: string; platform: boolean; models: string[]; default_model: string;
-  default_base_url?: string; supports_base_url: boolean; requires_base_url: boolean; supports_org_id: boolean; key_url?: string;
+  default_base_url?: string; local?: boolean; key_optional?: boolean; supports_base_url: boolean; requires_base_url: boolean; supports_org_id: boolean; key_url?: string;
   configured: boolean; model: string; base_url?: string; org_id?: string; project_id?: string;
   key_last4?: string; updated_at?: string; last_test_code?: string; last_test_at?: string;
 }

@@ -1,0 +1,5 @@
+# Vendor license PUBLIC keys, one per line:  <key id>:<base64url Ed25519 public key>
+# Generate the pair with `server ctl license-keygen -out <dir>` on the vendor's own machine; keep the private key OUT of this
+# repository and out of every image. Paste only the public line below (or pass it at build time with
+# -ldflags "-X aiworkforce/backend/internal/license.BuildKeys=<line>"). Several lines are allowed so a key can be rotated.
+# Empty on purpose: a build without a key refuses every license.

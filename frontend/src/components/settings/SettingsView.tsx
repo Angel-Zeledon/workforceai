@@ -35,6 +35,8 @@ import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { LeadDelegation } from "./LeadDelegation";
 import { DataProtectionSettings } from "./DataProtectionSettings";
 import { SiemSettings } from "./SiemSettings";
+import { LicensePanel } from "./LicensePanel";
+import { licenseApi } from "@/lib/licenseApi";
 import { HoldingSettings } from "./HoldingSettings";
 import { ChannelsSettings } from "./ChannelsSettings";
 import { M365Settings } from "./M365Settings";
@@ -45,10 +47,10 @@ import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365", "siem"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365", "siem", "license"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
-  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", m365: "m365.title", siem: "siem.title",
+  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", m365: "m365.title", siem: "siem.title", license: "license.title",
   exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
@@ -135,6 +137,8 @@ export function SettingsView() {
   const [hasXa, setHasXa] = useState(false); // Cumplimiento or Dirección de negocio: the exceptional access screen
   useEffect(() => { exceptionalApi.functions().then((f) => setHasXa(f.includes("compliance") || f.includes("business") || f.includes("platform"))).catch(() => setHasXa(false)); }, []);
   const held = useMyFunctions();
+  const [onPrem, setOnPrem] = useState(false); // the Licencia row only exists where the product is sold on-premise
+  useEffect(() => { licenseApi.brief().then((b) => setOnPrem(b.mode === "onprem")).catch(() => setOnPrem(false)); }, []);
   const canPlan = useCan("metrics:read");
   // The Plan row only where the deployment has plans (every plan of the catalog has a hard AI cap).
   const [hasPlan, setHasPlan] = useState(false);
@@ -191,6 +195,7 @@ export function SettingsView() {
             {sub === "channels" && <ChannelsSettings />}
             {sub === "m365" && <M365Settings />}
             {sub === "siem" && <SiemSettings />}
+            {sub === "license" && <LicensePanel />}
             {sub === "kill" && <KillSwitchDialog onClose={() => open(null)} />}
           </PageModeCtx.Provider>
         </div>
@@ -210,6 +215,7 @@ export function SettingsView() {
     { id: "delegation", group: "workspace", testid: "settings-delegation", icon: "users", title: t("deleg.title"), body: t("deleg.rowBody"), hidden: !isAdmin, run: () => open("delegation") },
     { id: "exceptional", group: "safety", testid: "settings-exceptional", icon: "shield", title: t("func.xa.title"), body: t("func.xa.rowBody"), hidden: !signedIn || !hasXa, run: () => open("exceptional") },
     { id: "plan", group: "workspace", testid: "settings-plan", icon: "bag", title: t("planpage.title"), body: t("settings.page.plan"), hidden: !hasPlan || !showArea(held, "billing"), run: () => open("plan") },
+    { id: "license", group: "workspace", testid: "settings-license", icon: "shield", title: t("license.title"), body: t("settings.page.license"), hidden: !isAdmin || !onPrem, run: () => open("license") },
     { id: "rules", group: "workspace", testid: "settings-rules", icon: "edit", title: t("rules.title"), body: t("rules.settings.rowBody"), hidden: !isAdmin, run: () => open("rules") },
     { id: "officeTemplate", group: "workspace", testid: "settings-office-template", icon: "layers", title: t("otpl.save.titleCompany"), body: t("otpl.settings.rowBody"), hidden: !isAdmin, run: () => open("officeTemplate") },
     { id: "portal", group: "workspace", testid: "settings-portal", icon: "layout", title: t("portal.brand.title"), body: t("portal.brand.rowBody"), run: () => open("portal") },

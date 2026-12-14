@@ -341,6 +341,25 @@ func (c *Client) Health(ctx context.Context) (string, error) {
 	return h.Mode, nil
 }
 
+// ExternalEndpoint is a model endpoint of the runtime outside the customer's perimeter (host only, never a key).
+type ExternalEndpoint struct {
+	Provider string `json:"provider"`
+	Host     string `json:"host"`
+}
+
+// ExternalEndpoints asks the runtime which of its configured model endpoints are not local, and whether it runs in offline
+// mode (modo sin conexion). An unreachable runtime returns an error: the caller says so instead of reporting "clean".
+func (c *Client) ExternalEndpoints(ctx context.Context) (list []ExternalEndpoint, offline bool, err error) {
+	var h struct {
+		Offline  bool               `json:"offline_mode"`
+		External []ExternalEndpoint `json:"external_endpoints"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/healthz", nil, &h); err != nil {
+		return nil, false, err
+	}
+	return h.External, h.Offline, nil
+}
+
 // Providers reports which model providers the runtime has credentials for
 // (never the keys) and the one it uses first (DeepSeek when its key is present,
 // otherwise Anthropic).

@@ -42,6 +42,9 @@ func embedQuery(ctx context.Context, e Embedder, texts []string) ([][]float32, i
 // PricePerM is the default USD price per million tokens of a provider's
 // embeddings (EMBEDDINGS_PRICE_PER_M overrides it for every provider).
 func PricePerM(provider string) float64 {
+	if IsLocalEmbedProvider(provider) {
+		return 0 // the customer's own hardware: no per-token fee
+	}
 	if provider == "gemini" {
 		return DefaultGeminiEmbedPrice
 	}
@@ -61,7 +64,7 @@ type EmbedResolver func(ctx context.Context, org string) EmbedChoice
 
 // EmbedConfig is the platform embeddings provider (environment).
 type EmbedConfig struct {
-	Provider string // "" (off) | openai | custom | gemini
+	Provider string // "" (off) | openai | custom | gemini | vllm | ollama | lmstudio | tgi
 	APIKey   string
 	Model    string
 	BaseURL  string
@@ -98,7 +101,17 @@ func EmbedConfigFromEnv() EmbedConfig {
 	} else if c.Model == "" {
 		c.Model = DefaultEmbedModel
 	}
-	if c.Provider != "openai" && c.Provider != "custom" && c.Provider != "gemini" || c.APIKey == "" {
+	if IsLocalEmbedProvider(c.Provider) {
+		// A model server of the customer (vLLM, Ollama, LM Studio, TGI: POST {base}/embeddings): needs its address, no key.
+		if c.BaseURL == "" {
+			c.Provider = ""
+		} else if c.APIKey == "" {
+			c.APIKey = "not-needed"
+		}
+		if strings.TrimSpace(os.Getenv("EMBEDDINGS_MODEL")) == "" {
+			c.Model = "nomic-embed-text" // the common local embeddings model; set EMBEDDINGS_MODEL for another
+		}
+	} else if c.Provider != "openai" && c.Provider != "custom" && c.Provider != "gemini" || c.APIKey == "" {
 		c.Provider = ""
 	}
 	return c
@@ -225,7 +238,14 @@ type ResolverConfig struct {
 }
 
 // embedCapable are the BYO providers whose API serves embeddings.
-var embedCapable = []string{"openai", "custom", "gemini"}
+var embedCapable = []string{"openai", "custom", "gemini", "vllm", "ollama", "lmstudio", "tgi"}
+
+// LocalEmbedProviders are the self-hosted servers that can embed locally (same ids as the chat providers, so the data policy,
+// regions and zero retention of the organization apply to them the same way).
+var LocalEmbedProviders = []string{"vllm", "ollama", "lmstudio", "tgi"}
+
+// IsLocalEmbedProvider reports whether p is one of LocalEmbedProviders.
+func IsLocalEmbedProvider(p string) bool { return slices.Contains(LocalEmbedProviders, p) }
 
 // NewResolver applies the rules of docs/architecture/agent-search.md:
 //  1. an organization on its own key (byo_only) never uses the platform's

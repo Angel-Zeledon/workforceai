@@ -41,6 +41,8 @@ var GlobalTables = map[string]string{
 	"holding_policy":     "minimum protection of the group; the company's own settings stay in the company",
 	"status_incidents":   "incidents of the whole platform shown on the public /estado page (operator-written), no company data",
 	"scheduler_leases":   "which server instance scans the schedules (platform coordination, no company data)",
+	"onprem_license":     "the installation's license file (one per install, signed by us; no company data)",
+	"onprem_clock":       "the installation's trusted clock high-water mark for license checks (no company data)",
 }
 
 // NoRLSTables are the tables with an org_id column that deliberately have NO row-level security. TestPGRLSEveryOrgTableIsForced

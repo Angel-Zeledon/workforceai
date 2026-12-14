@@ -60,7 +60,7 @@ func wireNotify(log *slog.Logger, cfg config.Config, pg *postgres.Store, store a
 	if pg != nil {
 		orgContracts = &contract.PG{DB: pg}
 	}
-	plans.OwnLimits = orgContracts.GetLimits
+	plans.OwnLimits = licenseOwnLimits(licenseMgr, orgContracts.GetLimits) // on-premise: the license is the ceiling
 	orgPlans = plans
 	// The free plan cap is enforced where every call is reserved (Budget.Reserve): never silent, never over.
 	orch.Budget().OrgCapFor = plans.OrgCap

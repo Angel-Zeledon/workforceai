@@ -1,0 +1,27 @@
+{
+  "title": "AI Workforce OS - Operación",
+  "uid": "workforce-ops",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["workforce"],
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {"list": [{"name": "datasource", "type": "datasource", "query": "prometheus"}]},
+  "panels": [
+    {"id": 1, "type": "stat", "title": "Backend disponible", "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+     "datasource": {"type": "prometheus", "uid": "${datasource}"},
+     "targets": [{"expr": "sum(up{job=~\".*backend.*\"})", "refId": "A"}]},
+    {"id": 2, "type": "timeseries", "title": "Solicitudes por segundo", "gridPos": {"h": 8, "w": 9, "x": 6, "y": 0},
+     "datasource": {"type": "prometheus", "uid": "${datasource}"},
+     "targets": [{"expr": "sum(rate(wfai_http_requests_total[5m]))", "refId": "A"}]},
+    {"id": 3, "type": "timeseries", "title": "Gasto de IA por día", "gridPos": {"h": 8, "w": 9, "x": 15, "y": 0},
+     "datasource": {"type": "prometheus", "uid": "${datasource}"},
+     "targets": [{"expr": "sum(increase(wfai_ai_cost_usd_total[1d]))", "refId": "A"}]},
+    {"id": 4, "type": "timeseries", "title": "CPU de los pods", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+     "datasource": {"type": "prometheus", "uid": "${datasource}"},
+     "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{pod=~\".*workforce.*|.*backend.*|.*runtime.*\"}[5m]))", "refId": "A"}]},
+    {"id": 5, "type": "timeseries", "title": "Memoria de los pods", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+     "datasource": {"type": "prometheus", "uid": "${datasource}"},
+     "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{pod=~\".*workforce.*|.*backend.*|.*runtime.*\"})", "refId": "A"}]}
+  ]
+}

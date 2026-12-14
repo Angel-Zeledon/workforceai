@@ -476,7 +476,7 @@
           <li><h3 data-i18n="m.3.t">Tú decides adónde van los datos</h3><p data-i18n="m.3.d">Proveedores permitidos por empresa, «solo con mis claves», retención cero, región y enmascarado antes del modelo. Si ningún proveedor permitido sirve, el pedido se bloquea: no sale por otra vía.</p></li>
           <li><h3 data-i18n="m.4.t">Licencia, no suscripción</h3><p data-i18n="m.4.d">Se compra una licencia para tu empresa, no puestos por mes. Regla de diseño: nada del producto depende de nuestros servidores, sin telemetría obligatoria ni recursos externos. La versión alojada es solo una demo.</p></li>
         </ul>
-        <p class="fine reveal pl-note" data-i18n="m.note">El paquete de instalación on-premise con licencia (instalador, actualización sin conexión, licencia firmada) está en preparación; hoy se despliega con Docker Compose. La vía de modelo local no se ha medido todavía con una GPU en producción.</p>
+        <p class="fine reveal pl-note" data-i18n="m.note">Instalación on-premise lista: chart de Helm, paquete para un servidor, instalación sin conexión con paquete firmado y licencia firmada que se verifica sin conexión. Aún no se ha instalado en el centro de datos de un cliente, y la vía de modelo local no se ha medido todavía con una GPU en producción.</p>
       </div>
     </section>
 
@@ -678,7 +678,7 @@
           <section class="col col-soon reveal" aria-labelledby="col3-h">
             <h3 id="col3-h"><span class="dot" aria-hidden="true"></span><span data-i18n="st.col3">Planeado</span></h3>
             <ul data-stagger>
-              <li><h4 data-i18n="st.7.t">Paquete de instalación on-premise y gestión de la licencia</h4><p data-i18n="st.7.d">Instalador, actualización sin conexión y archivo de licencia firmado: en preparación. Hoy se despliega con Docker Compose en un servidor. WhatsApp queda fuera por ahora.</p></li>
+              <li><h4 data-i18n="st.7.t">Instalación on-premise y licencia</h4><p data-i18n="st.7.d">Chart de Helm, paquete para un servidor, paquete sin conexión firmado con SBOM, licencia firmada sin llamar a casa y respaldo con archivado continuo: construidos y validados por separado; falta una instalación completa en el centro de datos de un cliente y la restauración a un minuto concreto con guion. WhatsApp queda fuera por ahora.</p></li>
               <li><h4 data-i18n="st.8.t">Certificaciones</h4><p data-i18n="st.8.d">SOC 2, ISO 27001 e ISO 42001 están en preparación; no hay ninguna certificación.</p></li>
             </ul>
           </section>
@@ -701,6 +701,26 @@
           <li><span class="u-n" aria-hidden="true">4</span><h3 data-i18n="use.4.t">Recibe</h3><p data-i18n="use.4.d">Obtienes un informe, y cada tarea terminada suma monedas para vestir a tus agentes y decorar la oficina.</p></li>
         </ol>
         <p class="usage-cta reveal"><a class="btn btn-ghost btn-arrow" data-guide="getting-started" href="/guia/primeros-pasos/"><span data-i18n="use.cta">Leer la guía de uso completa</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+      </div>
+    </section>
+
+    <!-- INSTALACION PROPIA -->
+    <section class="section alt" id="onprem" aria-labelledby="onprem-h">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="kicker" data-i18n="onprem.kicker">Instalación propia</p>
+          <h2 id="onprem-h" data-i18n="onprem.title">Instálalo en tu infraestructura.</h2>
+          <p class="lead" data-i18n="onprem.lead">AI Workforce OS corre en tu centro de datos o nube privada, incluso sin Internet, y se compra con licencia, no con suscripción. Nada depende de nuestros servidores.</p>
+        </div>
+        <ul class="pillars reveal" data-stagger>
+          <li><h3 data-i18n="onprem.1.t">Tus datos, tu red</h3><p data-i18n="onprem.1.d">Base de datos, archivos y agentes dentro de tu perímetro. Con el modo sin conexión, el producto rechaza cualquier conexión fuera de tu red privada y te muestra qué destinos quedan configurados.</p></li>
+          <li><h3 data-i18n="onprem.2.t">El modelo que tú elijas</h3><p data-i18n="onprem.2.d">Modelos propios (vLLM, Ollama, LM Studio, TGI o Azure OpenAI privado) o un proveedor externo con tus propias claves, por departamento y con topes. Un modelo local cumple retención cero y residencia.</p></li>
+          <li><h3 data-i18n="onprem.3.t">Licencia sin llamar a casa</h3><p data-i18n="onprem.3.d">Un archivo firmado que se verifica sin conexión. Si vence, el producto pasa a solo lectura: nunca se pierden datos. Perpetua o por periodo.</p></li>
+          <li><h3 data-i18n="onprem.4.t">Operación para TI</h3><p data-i18n="onprem.4.d">Chart de Helm y paquete para un solo servidor, instalación aislada con paquete firmado y SBOM, respaldo verificado, actualización con aprobación, métricas Prometheus y paquete de soporte sin datos personales.</p></li>
+        </ul>
+        <div class="actions reveal">
+          <a class="btn btn-primary btn-lg" href="mailto:info@workforceai.es?subject=Instalacion%20propia" data-i18n="onprem.cta">Hablar con ventas</a>
+        </div>
       </div>
     </section>
 
