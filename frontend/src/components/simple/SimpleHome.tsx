@@ -28,6 +28,7 @@ import { AccountMenu } from "../admin/AdminMenu";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
+import { DictationButton } from "../automation/VoiceDictation";
 import { DeskAsk } from "../desk/DeskAsk";
 import { AgentChangeButton } from "./AgentChange";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
@@ -419,6 +420,7 @@ export function SimpleHome() {
               <div className="mb-1.5 flex flex-wrap gap-2">
                 <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
                 <AgentChangeButton agentId={agentId} agentName={name} />
+                <DictationButton />
               </div>
               <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={multi ? resolveConv : undefined}
                 placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
