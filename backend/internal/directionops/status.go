@@ -38,48 +38,107 @@ type ProjectFacts struct {
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 }
 
-// ComputeRAG is the light the facts deserve and why. Deterministic: red = something already failed or is late or over
-// budget; amber = something will if nobody acts; green = on track; done = finished.
-func ComputeRAG(f ProjectFacts, now time.Time) (string, []string) {
-	if f.FinishedAt != nil || f.Status == "done" || f.Status == "completed" {
-		return Done, nil
+// Why is one reason of a light as a code with its values ("deadline_passed", "failed_many" with the count...): the screens
+// word it in the person's language; Spanish() is the sentence for the agents and the audit.
+type Why struct {
+	Code string   `json:"code"`
+	Args []string `json:"args,omitempty"`
+}
+
+// Spanish is the reason as a sentence.
+func (w Why) Spanish() string {
+	arg := func(i int) string {
+		if i < len(w.Args) {
+			return w.Args[i]
+		}
+		return ""
 	}
-	var red, amber []string
+	switch w.Code {
+	case "deadline_passed":
+		return "La fecha límite ya pasó y el proyecto no ha terminado."
+	case "over_budget":
+		return "Superó su presupuesto."
+	case "failed_many":
+		return arg(0) + " tareas fallaron."
+	case "failed_one":
+		return "Una tarea falló."
+	case "paused":
+		return "El proyecto está en pausa."
+	case "needs_input":
+		return arg(0) + " tareas esperan datos de una persona."
+	case "awaiting_approval":
+		return arg(0) + " tareas esperan una aprobación."
+	case "budget_80":
+		return "Ya usó el " + arg(0) + " % del presupuesto."
+	case "deadline_soon":
+		return "Faltan menos de 7 días y lleva el " + arg(0) + " % de las tareas."
+	}
+	return w.Code
+}
+
+// WhyOf lists the reasons of the light of a project as codes: the reds first, then the ambers. It is the only place that
+// decides them; ComputeRAG takes the light and the Spanish sentences from it.
+func WhyOf(f ProjectFacts, now time.Time) []Why {
+	red, amber := reasons(f, now)
+	return append(red, amber...)
+}
+
+func reasons(f ProjectFacts, now time.Time) (red, amber []Why) {
+	if f.FinishedAt != nil || f.Status == "done" || f.Status == "completed" {
+		return nil, nil
+	}
 	if f.DeadlineAt != nil && now.After(*f.DeadlineAt) {
-		red = append(red, "La fecha límite ya pasó y el proyecto no ha terminado.")
+		red = append(red, Why{Code: "deadline_passed"})
 	}
 	if f.BudgetUSD > 0 && f.SpentUSD > f.BudgetUSD {
-		red = append(red, "Superó su presupuesto.")
+		red = append(red, Why{Code: "over_budget"})
 	}
 	if f.Failed >= 2 {
-		red = append(red, fmt.Sprintf("%d tareas fallaron.", f.Failed))
+		red = append(red, Why{Code: "failed_many", Args: []string{fmt.Sprint(f.Failed)}})
 	} else if f.Failed == 1 {
-		amber = append(amber, "Una tarea falló.")
+		amber = append(amber, Why{Code: "failed_one"})
 	}
 	if f.Status == "paused" {
-		amber = append(amber, "El proyecto está en pausa.")
+		amber = append(amber, Why{Code: "paused"})
 	}
 	if f.NeedsInput > 0 {
-		amber = append(amber, fmt.Sprintf("%d tareas esperan datos de una persona.", f.NeedsInput))
+		amber = append(amber, Why{Code: "needs_input", Args: []string{fmt.Sprint(f.NeedsInput)}})
 	}
 	if f.Awaiting > 0 {
-		amber = append(amber, fmt.Sprintf("%d tareas esperan una aprobación.", f.Awaiting))
+		amber = append(amber, Why{Code: "awaiting_approval", Args: []string{fmt.Sprint(f.Awaiting)}})
 	}
 	if f.BudgetUSD > 0 && f.SpentUSD/f.BudgetUSD >= 0.8 && f.SpentUSD <= f.BudgetUSD {
-		amber = append(amber, fmt.Sprintf("Ya usó el %d %% del presupuesto.", int(f.SpentUSD/f.BudgetUSD*100)))
+		amber = append(amber, Why{Code: "budget_80", Args: []string{fmt.Sprint(int(f.SpentUSD / f.BudgetUSD * 100))}})
 	}
 	if f.DeadlineAt != nil && f.TasksTotal > 0 {
 		left := f.DeadlineAt.Sub(now)
 		prog := float64(f.TasksDone) / float64(f.TasksTotal)
 		if left > 0 && left < 7*24*time.Hour && prog < 0.7 {
-			amber = append(amber, fmt.Sprintf("Faltan menos de 7 días y lleva el %d %% de las tareas.", int(prog*100)))
+			amber = append(amber, Why{Code: "deadline_soon", Args: []string{fmt.Sprint(int(prog * 100))}})
 		}
+	}
+	return red, amber
+}
+
+// ComputeRAG is the light the facts deserve and why (Spanish). Deterministic: red = something already failed or is late or
+// over budget; amber = something will if nobody acts; green = on track; done = finished.
+func ComputeRAG(f ProjectFacts, now time.Time) (string, []string) {
+	if f.FinishedAt != nil || f.Status == "done" || f.Status == "completed" {
+		return Done, nil
+	}
+	red, amber := reasons(f, now)
+	say := func(ws []Why) []string {
+		var out []string
+		for _, w := range ws {
+			out = append(out, w.Spanish())
+		}
+		return out
 	}
 	switch {
 	case len(red) > 0:
-		return Red, append(red, amber...)
+		return Red, append(say(red), say(amber)...)
 	case len(amber) > 0:
-		return Amber, amber
+		return Amber, say(amber)
 	}
 	return Green, nil
 }
@@ -100,8 +159,9 @@ type StatusLine struct {
 	Name      string    `json:"name"`
 	OfficeID  string    `json:"office_id,omitempty"`
 	Owner     string    `json:"owner,omitempty"`
-	Light     string    `json:"light"` // computed
-	Why       []string  `json:"why,omitempty"`
+	Light     string    `json:"light"`               // computed
+	Why       []string  `json:"why,omitempty"`       // Spanish, for the agents and the audit
+	WhyCodes  []Why     `json:"why_codes,omitempty"` // the same reasons as codes the screens word
 	Progress  float64   `json:"progress"`
 	Previous  string    `json:"previous_light,omitempty"`
 	Changed   bool      `json:"changed"`
@@ -112,15 +172,26 @@ type StatusLine struct {
 	Decisions []string  `json:"decisions"`
 }
 
+// DecisionItem is one thing asked of the committee, with the project it is about.
+type DecisionItem struct {
+	Project string   `json:"project"`
+	Code    string   `json:"code,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	Text    string   `json:"text,omitempty"`
+}
+
 // Portfolio is the weekly status of all projects the person sees, with the totals of a portfolio view.
 type Portfolio struct {
-	Week        string         `json:"week"` // Monday of the week, YYYY-MM-DD
-	Lines       []StatusLine   `json:"lines"`
-	Counts      map[string]int `json:"counts"`
-	Missing     []string       `json:"missing"`   // names of projects without a declared update this week
-	Decisions   []string       `json:"decisions"` // everything asked of the committee, with its project
-	MismatchPct float64        `json:"mismatch_pct"`
-	OnTimePct   float64        `json:"on_time_pct"` // projects with a declared update this week
+	Week      string         `json:"week"` // Monday of the week, YYYY-MM-DD
+	Lines     []StatusLine   `json:"lines"`
+	Counts    map[string]int `json:"counts"`
+	Missing   []string       `json:"missing"`   // names of projects without a declared update this week
+	Decisions []string       `json:"decisions"` // everything asked of the committee, with its project (Spanish, for the agents and the markdown)
+	// DecisionItems are the same decisions one by one, for the screens: Code names a decision the system derived
+	// ("approve_tasks", "give_input") with its Args; when Code is empty, Text is what the owner wrote.
+	DecisionItems []DecisionItem `json:"decision_items"`
+	MismatchPct   float64        `json:"mismatch_pct"`
+	OnTimePct     float64        `json:"on_time_pct"` // projects with a declared update this week
 }
 
 // WeekOf returns the Monday of the week of t.
@@ -230,17 +301,19 @@ func (s *Service) Portfolio(ctx context.Context, org string, a bizrec.Actor, fac
 			prev[d.ProjectID] = d
 		}
 	}
-	p := Portfolio{Week: week, Lines: []StatusLine{}, Counts: map[string]int{}, Missing: []string{}, Decisions: []string{}}
+	p := Portfolio{Week: week, Lines: []StatusLine{}, Counts: map[string]int{}, Missing: []string{}, Decisions: []string{}, DecisionItems: []DecisionItem{}}
 	declaredN, mismatch := 0, 0
 	for _, f := range facts {
 		light, why := ComputeRAG(f, now)
-		ln := StatusLine{ProjectID: f.ID, Name: f.Name, OfficeID: f.OfficeID, Owner: f.Owner, Light: light, Why: why, Progress: progressOf(f), Risks: []string{}, Decisions: []string{}}
+		ln := StatusLine{ProjectID: f.ID, Name: f.Name, OfficeID: f.OfficeID, Owner: f.Owner, Light: light, Why: why, WhyCodes: WhyOf(f, now), Progress: progressOf(f), Risks: []string{}, Decisions: []string{}}
 		ln.Risks = append(ln.Risks, why...)
 		if f.Awaiting > 0 {
 			ln.Decisions = append(ln.Decisions, fmt.Sprintf("Aprobar %d tareas que esperan una decisión.", f.Awaiting))
+			p.DecisionItems = append(p.DecisionItems, DecisionItem{Project: f.Name, Code: "approve_tasks", Args: []string{fmt.Sprint(f.Awaiting)}})
 		}
 		if f.NeedsInput > 0 {
 			ln.Decisions = append(ln.Decisions, fmt.Sprintf("Dar datos para %d tareas detenidas.", f.NeedsInput))
+			p.DecisionItems = append(p.DecisionItems, DecisionItem{Project: f.Name, Code: "give_input", Args: []string{fmt.Sprint(f.NeedsInput)}})
 		}
 		if pd, ok := prev[f.ID]; ok {
 			ln.Previous = pd.Light
@@ -250,6 +323,9 @@ func (s *Service) Portfolio(ctx context.Context, org string, a bizrec.Actor, fac
 			ln.Declared = &dd
 			ln.Risks = append(ln.Risks, dd.Risks...)
 			ln.Decisions = append(ln.Decisions, dd.Decisions...)
+			for _, x := range dd.Decisions {
+				p.DecisionItems = append(p.DecisionItems, DecisionItem{Project: f.Name, Text: x})
+			}
 			if light != Done && dd.Light != light {
 				ln.Mismatch = true
 				mismatch++

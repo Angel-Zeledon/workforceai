@@ -1,0 +1,295 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "procurement",
+  "version": "2026.12.2",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "proc.entregas_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Entregas abiertas y atrasadas (cada lunes)",
+          "note": "Órdenes de compra abiertas con entrega vencida o en riesgo esta semana."
+        },
+        "en": {
+          "title": "Open and late deliveries (every Monday)",
+          "note": "Open purchase orders with a delivery overdue or at risk this week."
+        },
+        "pt": {
+          "title": "Entregas abertas e atrasadas (toda segunda)",
+          "note": "Ordens de compra abertas com entrega vencida ou em risco nesta semana."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Órdenes de compra",
+        "i18n": {
+          "es": {
+            "text": "Con las órdenes de compra abiertas de la carpeta del departamento, lista las entregas vencidas o que vencen esta semana: proveedor, orden, días de atraso, efecto en operaciones y un mensaje sugerido al proveedor. Los mensajes quedan como borrador.",
+            "suggestion": "Lista las entregas de proveedores atrasadas o en riesgo esta semana"
+          },
+          "en": {
+            "text": "From the open purchase orders in the department folder, list the deliveries overdue or due this week: supplier, order, days late, effect on operations and a suggested message to the supplier. Messages stay as drafts.",
+            "suggestion": "List the supplier deliveries that are late or at risk this week"
+          },
+          "pt": {
+            "text": "Com as ordens de compra abertas da pasta do departamento, liste as entregas vencidas ou que vencem esta semana: fornecedor, ordem, dias de atraso, efeito nas operações e uma mensagem sugerida ao fornecedor. As mensagens ficam como rascunho.",
+            "suggestion": "Liste as entregas de fornecedores atrasadas ou em risco nesta semana"
+          }
+        }
+      }
+    },
+    {
+      "id": "proc.cierre_recepciones",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": -2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre de recepciones del mes",
+          "note": "Antes del cierre contable: mercancía recibida sin factura y facturas sin recepción."
+        },
+        "en": {
+          "title": "Month receipts cut-off",
+          "note": "Before the accounting close: goods received without an invoice and invoices without a receipt."
+        },
+        "pt": {
+          "title": "Fechamento dos recebimentos do mês",
+          "note": "Antes do fechamento contábil: mercadoria recebida sem fatura e faturas sem recebimento."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Facturas y recepciones",
+        "i18n": {
+          "es": {
+            "text": "Cruza las recepciones de {{mes}} con las facturas de proveedores: lista lo recibido sin factura (para la provisión de Contabilidad) y las facturas sin recepción o con diferencias de cantidad o precio. Marca cada orden como coincide, coincide con diferencias o no coincide.",
+            "suggestion": "Haz el cierre de recepciones de {{mes}}: recibido sin factura y facturas sin recepción"
+          },
+          "en": {
+            "text": "Match the receipts of {{mes}} with the supplier invoices: list what was received without an invoice (for Accounting's accrual) and the invoices without a receipt or with quantity or price differences. Mark each order as matches, matches with differences or does not match.",
+            "suggestion": "Do the {{mes}} receipts cut-off: received without an invoice and invoices without a receipt"
+          },
+          "pt": {
+            "text": "Cruze os recebimentos de {{mes}} com as faturas de fornecedores: liste o recebido sem fatura (para a provisão da Contabilidade) e as faturas sem recebimento ou com diferenças de quantidade ou preço. Marque cada ordem como confere, confere com diferenças ou não confere.",
+            "suggestion": "Faça o fechamento dos recebimentos de {{mes}}: recebido sem fatura e faturas sem recebimento"
+          }
+        }
+      }
+    },
+    {
+      "id": "proc.plan_compras_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Plan de compras del mes",
+          "note": "Qué se necesita comprar este mes, con las solicitudes aprobadas y el presupuesto de cada área."
+        },
+        "en": {
+          "title": "Monthly purchase plan",
+          "note": "What needs to be bought this month, with the approved requests and each area's budget."
+        },
+        "pt": {
+          "title": "Plano de compras do mês",
+          "note": "O que precisa ser comprado neste mês, com as solicitações aprovadas e o orçamento de cada área."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Órdenes de compra",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de compras de {{mes}} con las solicitudes aprobadas y el inventario de la carpeta: qué comprar, cantidad, proveedor sugerido, fecha necesaria, monto y centro de costo. Marca lo que excede el presupuesto del área y lo que puede juntarse en una sola orden.",
+            "suggestion": "Prepara el plan de compras de {{mes}}"
+          },
+          "en": {
+            "text": "Prepare the purchase plan for {{mes}} with the approved requests and the inventory in the folder: what to buy, quantity, suggested supplier, date needed, amount and cost center. Flag what exceeds the area's budget and what can be combined into one order.",
+            "suggestion": "Prepare the {{mes}} purchase plan"
+          },
+          "pt": {
+            "text": "Prepare o plano de compras de {{mes}} com as solicitações aprovadas e o estoque da pasta: o que comprar, quantidade, fornecedor sugerido, data necessária, valor e centro de custo. Marque o que excede o orçamento da área e o que pode ser reunido em uma só ordem.",
+            "suggestion": "Prepare o plano de compras de {{mes}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "proc.contratos_marco",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 5
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Contratos marco por vencer (cada mes)",
+          "note": "Contratos y acuerdos marco que vencen o se renuevan en los próximos 90 días."
+        },
+        "en": {
+          "title": "Framework contracts about to expire (monthly)",
+          "note": "Framework contracts and agreements that expire or renew in the next 90 days."
+        },
+        "pt": {
+          "title": "Contratos-quadro a vencer (todo mês)",
+          "note": "Contratos e acordos-quadro que vencem ou renovam nos próximos 90 dias."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Contratos",
+        "i18n": {
+          "es": {
+            "text": "Revisa los contratos con proveedores de la carpeta y lista los que vencen o se renuevan solos en los próximos 90 días: proveedor, fecha, plazo de aviso, gasto del último año y si conviene renovar, renegociar o cambiar. Ordena por fecha.",
+            "suggestion": "Lista los contratos con proveedores que vencen en los próximos 90 días"
+          },
+          "en": {
+            "text": "Review the supplier contracts in the folder and list those expiring or auto-renewing in the next 90 days: supplier, date, notice period, last year's spend and whether to renew, renegotiate or switch. Sort by date.",
+            "suggestion": "List the supplier contracts expiring in the next 90 days"
+          },
+          "pt": {
+            "text": "Revise os contratos com fornecedores da pasta e liste os que vencem ou renovam sozinhos nos próximos 90 dias: fornecedor, data, prazo de aviso, gasto do último ano e se convém renovar, renegociar ou trocar. Ordene por data.",
+            "suggestion": "Liste os contratos com fornecedores que vencem nos próximos 90 dias"
+          }
+        }
+      }
+    },
+    {
+      "id": "proc.evaluacion_proveedores",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 8,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Evaluación trimestral de proveedores",
+          "note": "Cumplimiento de entrega, calidad, precio y servicio de los proveedores principales."
+        },
+        "en": {
+          "title": "Quarterly supplier evaluation",
+          "note": "Delivery, quality, price and service performance of the main suppliers."
+        },
+        "pt": {
+          "title": "Avaliação trimestral de fornecedores",
+          "note": "Cumprimento de entrega, qualidade, preço e serviço dos principais fornecedores."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Proveedores",
+        "i18n": {
+          "es": {
+            "text": "Evalúa a los proveedores principales de {{trimestre}} con los datos de la carpeta: entregas a tiempo y completas, calidad, variación de precio, incidencias y respuesta. Da una calificación por proveedor con sus razones y propone una acción (mantener, mejorar con plan, reducir volumen). La decisión es de quien aprueba.",
+            "suggestion": "Evalúa a los proveedores de {{trimestre}}"
+          },
+          "en": {
+            "text": "Evaluate the main suppliers for {{trimestre}} with the data in the folder: on-time and in-full deliveries, quality, price variance, incidents and responsiveness. Give a rating per supplier with its reasons and propose an action (keep, improve with a plan, reduce volume). The decision belongs to the approver.",
+            "suggestion": "Evaluate the suppliers for {{trimestre}}"
+          },
+          "pt": {
+            "text": "Avalie os principais fornecedores de {{trimestre}} com os dados da pasta: entregas no prazo e completas, qualidade, variação de preço, ocorrências e resposta. Dê uma nota por fornecedor com seus motivos e proponha uma ação (manter, melhorar com plano, reduzir volume). A decisão é de quem aprova.",
+            "suggestion": "Avalie os fornecedores de {{trimestre}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "proc.plan_anual",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Plan anual de compras y ahorros",
+          "note": "Arranque del plan del año siguiente con el gasto por categoría y las metas de ahorro."
+        },
+        "en": {
+          "title": "Annual purchase and savings plan",
+          "note": "Start of next year's plan with spend by category and savings targets."
+        },
+        "pt": {
+          "title": "Plano anual de compras e economias",
+          "note": "Início do plano do ano seguinte com o gasto por categoria e as metas de economia."
+        }
+      },
+      "task": {
+        "agent_role": "procurement",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Órdenes de compra",
+        "i18n": {
+          "es": {
+            "text": "Prepara el borrador del plan anual de compras con el gasto del año por categoría y proveedor: categorías con más gasto, oportunidades de ahorro (consolidar, renegociar, licitar), calendario de licitaciones y contratos marco por renovar. Marca los supuestos.",
+            "suggestion": "Prepara el borrador del plan anual de compras"
+          },
+          "en": {
+            "text": "Prepare the draft annual purchase plan with the year's spend by category and supplier: top-spend categories, savings opportunities (consolidate, renegotiate, tender), tender calendar and framework contracts to renew. Mark the assumptions.",
+            "suggestion": "Prepare the draft annual purchase plan"
+          },
+          "pt": {
+            "text": "Prepare o rascunho do plano anual de compras com o gasto do ano por categoria e fornecedor: categorias com mais gasto, oportunidades de economia (consolidar, renegociar, licitar), calendário de licitações e contratos-quadro a renovar. Marque as premissas.",
+            "suggestion": "Prepare o rascunho do plano anual de compras"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,6 +4,47 @@
   "requests": [
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "documentos",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Documentos",
+              "help": "Elige el archivo o la carpeta con los documentos del consejo."
+            },
+            "en": {
+              "label": "Documents",
+              "help": "Pick the file or folder with the board documents."
+            },
+            "pt": {
+              "label": "Documentos",
+              "help": "Escolha o arquivo ou a pasta com os documentos do conselho."
+            }
+          }
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo del consejo",
+              "help": "Periodo que cubre la presentación, por ejemplo: tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Board period",
+              "help": "Period the presentation covers, for example: third quarter 2026."
+            },
+            "pt": {
+              "label": "Período do conselho",
+              "help": "Período que a apresentação cobre, por exemplo: terceiro trimestre de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Presentación del consejo (PPTX)",
@@ -21,6 +62,27 @@
     },
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "documento",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Documento",
+              "help": "Elige el documento que se va a resumir."
+            },
+            "en": {
+              "label": "Document",
+              "help": "Pick the document to summarize."
+            },
+            "pt": {
+              "label": "Documento",
+              "help": "Escolha o documento a resumir."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Resumen ejecutivo de una página con fuentes",
@@ -38,6 +100,27 @@
     },
     {
       "agent_role": "project_manager",
+      "fields": [
+        {
+          "name": "transcripcion",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Transcripción",
+              "help": "Elige el archivo con la transcripción o las notas de la reunión."
+            },
+            "en": {
+              "label": "Transcript",
+              "help": "Pick the file with the meeting transcript or notes."
+            },
+            "pt": {
+              "label": "Transcrição",
+              "help": "Escolha o arquivo com a transcrição ou as anotações da reunião."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Acta con acciones, responsables y fechas",
@@ -55,6 +138,27 @@
     },
     {
       "agent_role": "project_manager",
+      "fields": [
+        {
+          "name": "actas",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Actas",
+              "help": "Elige el archivo o la carpeta con las actas anteriores."
+            },
+            "en": {
+              "label": "Minutes",
+              "help": "Pick the file or folder with the previous minutes."
+            },
+            "pt": {
+              "label": "Atas",
+              "help": "Escolha o arquivo ou a pasta com as atas anteriores."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Compromisos vencidos por responsable",
@@ -72,6 +176,47 @@
     },
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "okr",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo de OKR",
+              "help": "Elige la hoja o documento con los objetivos y resultados clave."
+            },
+            "en": {
+              "label": "OKR file",
+              "help": "Pick the sheet or document with the objectives and key results."
+            },
+            "pt": {
+              "label": "Arquivo de OKR",
+              "help": "Escolha a planilha ou documento com os objetivos e resultados-chave."
+            }
+          }
+        },
+        {
+          "name": "trimestre",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Trimestre",
+              "help": "Por ejemplo: tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Quarter",
+              "help": "For example: third quarter 2026."
+            },
+            "pt": {
+              "label": "Trimestre",
+              "help": "Por exemplo: terceiro trimestre de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Estado de los OKR del trimestre",
@@ -89,6 +234,27 @@
     },
     {
       "agent_role": "project_manager",
+      "fields": [
+        {
+          "name": "proyectos",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Estado de los proyectos",
+              "help": "Elige el archivo con la lista de proyectos y su avance."
+            },
+            "en": {
+              "label": "Project status",
+              "help": "Pick the file with the project list and progress."
+            },
+            "pt": {
+              "label": "Status dos projetos",
+              "help": "Escolha o arquivo com a lista de projetos e seu andamento."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Estatus consolidado de proyectos",
@@ -106,6 +272,27 @@
     },
     {
       "agent_role": "project_manager",
+      "fields": [
+        {
+          "name": "fecha",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha del comité",
+              "help": "Día en que se reúne el comité."
+            },
+            "en": {
+              "label": "Committee date",
+              "help": "Day the committee meets."
+            },
+            "pt": {
+              "label": "Data do comitê",
+              "help": "Dia em que o comitê se reúne."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Preparar el comité ejecutivo",
@@ -123,6 +310,27 @@
     },
     {
       "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "decision",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Decisión",
+              "help": "Escribe qué se decidió, quién decidió y por qué."
+            },
+            "en": {
+              "label": "Decision",
+              "help": "Write what was decided, by whom and why."
+            },
+            "pt": {
+              "label": "Decisão",
+              "help": "Escreva o que foi decidido, por quem e por quê."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Registro de una decisión",

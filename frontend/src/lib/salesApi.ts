@@ -11,14 +11,14 @@ import { policyRules } from "./policyRulesApi";
 export interface PriceList { id: string; name: string; version: number; source: string; row_count: number; active: boolean; imported_at: string; issues?: { line: number; message: string }[] }
 export interface QuoteLine { sku: string; qty: number; offered_price?: number }
 export interface QuotedLine extends QuoteLine {
-  status: string; message: string; price?: number; list_price?: number; floor?: number; discount_pct: number; total?: number; cite?: { list_name: string; version: number; line: number };
+  status: string; message: string; args?: string[]; price?: number; list_price?: number; floor?: number; discount_pct: number; total?: number; cite?: { list_name: string; version: number; line: number };
 }
 export interface Article { id: string; code: string; title: string; question: string; answer: string; sources: string[]; count: number; origin: string; status: string; review_by?: string }
 export interface KbMiss { id: string; question: string; times: number; last_at: string }
 export interface Survey { id: string; case_id: string; number: string; kind: string; score?: number; comment?: string; detractor: boolean; owner_id?: string; due_at?: string; closed_at?: string; answered_at?: string }
 export interface Scores { answers: number; csat_avg?: number; nps?: number; open_detractors: number; late_detractors: number }
 export interface Alert { case_id: string; number: string; clock: string; kind: "warning" | "breach"; due: string }
-export interface Finding { kind: string; record_id: string; name: string; owner_id: string; detail: string }
+export interface Finding { kind: string; record_id: string; name: string; owner_id: string; detail: string; args?: string[] }
 export interface Review { records: number; findings: Finding[]; changes: SalesChange[]; by_owner: Record<string, number> }
 export interface FatalDate { label: string; date: string; computed: boolean; verified: boolean; note?: string }
 export interface Complaint {

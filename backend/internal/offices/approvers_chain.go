@@ -189,13 +189,19 @@ func (p ApprovalPolicy) inChain(ctx context.Context, org string, m *Model, userI
 	if userID == "" {
 		return false
 	}
-	g, err := p.chain(ctx, org, m, a)
-	if err != nil {
-		return false
+	views := []domain.Approval{a}
+	for i := range a.Chain {
+		views = append(views, a.AtLevel(i)) // somebody who decides a later level sees it before their turn
 	}
-	for _, grp := range g {
-		if slices.Contains(grp, userID) {
-			return true
+	for _, v := range views {
+		g, err := p.chain(ctx, org, m, v)
+		if err != nil {
+			return false
+		}
+		for _, grp := range g {
+			if slices.Contains(grp, userID) {
+				return true
+			}
 		}
 	}
 	return false
@@ -208,6 +214,7 @@ func (p ApprovalPolicy) Authority(ctx context.Context, org, userID string, a dom
 	if err != nil || m == nil {
 		return ""
 	}
+	a = a.Current()
 	g, err := p.chain(ctx, org, m, a)
 	if err != nil {
 		return ""

@@ -36,6 +36,12 @@ const Schema = "aiw.department_pack/1"
 // Locales of the texts of a pack.
 var Locales = []string{"es", "en", "pt"}
 
+// A pack has this many example requests: every department starts with a full library, each one a guided form.
+const (
+	MinRequests = 8
+	MaxRequests = 10
+)
+
 // Cadences a suggested task may have.
 var Cadences = []string{"daily", "weekly", "monthly", "quarterly"}
 
@@ -45,8 +51,28 @@ type Text struct {
 	Text  string `json:"text"`
 }
 
+// FieldText is the words of one guided field in one language: its label, the help shown under it and, for a choice,
+// the options a person picks from (the same number in every language: the value sent is the option of the language).
+type FieldText struct {
+	Label   string   `json:"label"`
+	Help    string   `json:"help"`
+	Options []string `json:"options,omitempty"`
+}
+
+// rawField is one blank of a request as a typed form field (requestlib.Field), with its words in every language.
+type rawField struct {
+	Name     string               `json:"name"`
+	Type     string               `json:"type"`
+	Required bool                 `json:"required"`
+	Min      *float64             `json:"min,omitempty"`
+	Max      *float64             `json:"max,omitempty"`
+	MaxLen   int                  `json:"max_len,omitempty"`
+	I18n     map[string]FieldText `json:"i18n"`
+}
+
 type rawRequest struct {
 	AgentRole string          `json:"agent_role"`
+	Fields    []rawField      `json:"fields"`
 	I18n      map[string]Text `json:"i18n"`
 }
 
@@ -68,6 +94,8 @@ type Request struct {
 	AgentRole string `json:"agent_role"` // the specialty that does it best ("" = any)
 	Title     string `json:"title"`
 	Text      string `json:"text"`
+	// Fields is the guided form of the request: one typed field per blank, with its label and help in the locale.
+	Fields []requestlib.Field `json:"fields"`
 }
 
 // Task is a suggested recurring task, resolved for a locale.
@@ -113,7 +141,18 @@ func (p Pack) Requests(loc string) []Request {
 	out := make([]Request, 0, len(p.raw.Requests))
 	for _, r := range p.raw.Requests {
 		x := r.I18n[l]
-		out = append(out, Request{AgentRole: r.AgentRole, Title: x.Title, Text: x.Text})
+		out = append(out, Request{AgentRole: r.AgentRole, Title: x.Title, Text: x.Text, Fields: fieldsFor(r.Fields, l)})
+	}
+	return out
+}
+
+// fieldsFor resolves the typed fields of a request for a locale.
+func fieldsFor(raw []rawField, l string) []requestlib.Field {
+	out := make([]requestlib.Field, 0, len(raw))
+	for _, f := range raw {
+		t := f.I18n[l]
+		out = append(out, requestlib.Field{Name: f.Name, Label: t.Label, Help: t.Help, Type: f.Type, Required: f.Required,
+			Options: slices.Clone(t.Options), Min: f.Min, Max: f.Max, MaxLen: f.MaxLen})
 	}
 	return out
 }
@@ -152,8 +191,8 @@ func validate(p rawPack) error {
 	if p.Schema != Schema || !ok {
 		return fmt.Errorf("%s: schema or profession is not valid", p.Profession)
 	}
-	if n := len(p.Requests); n < 5 || n > 8 {
-		return fmt.Errorf("%s: a pack has 5 to 8 example requests, got %d", p.Profession, n)
+	if n := len(p.Requests); n < MinRequests || n > MaxRequests {
+		return fmt.Errorf("%s: a pack has %d to %d example requests, got %d", p.Profession, MinRequests, MaxRequests, n)
 	}
 	if n := len(p.Tasks); n < 3 || n > 5 {
 		return fmt.Errorf("%s: a pack has 3 to 5 suggested tasks, got %d", p.Profession, n)
@@ -186,6 +225,9 @@ func validate(p rawPack) error {
 				return fmt.Errorf("%s: request %d (%s) has other blanks than the Spanish one", p.Profession, i, l)
 			}
 		}
+		if err := validateFields(p.Profession, i, r); err != nil {
+			return err
+		}
 		if titles[r.I18n["es"].Title] {
 			return fmt.Errorf("%s: duplicate request %q", p.Profession, r.I18n["es"].Title)
 		}
@@ -197,6 +239,35 @@ func validate(p rawPack) error {
 		}
 		if err := text(tk.I18n, fmt.Sprintf("task %d", i)); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateFields checks the guided form of a request: one typed field for EVERY blank (a non-technical person fills a
+// form, never a prompt), with its label and help in the three languages and, for a choice, the same options in each.
+func validateFields(profession string, i int, r rawRequest) error {
+	blanks := requestlib.Fields(r.I18n["es"].Text)
+	if len(r.Fields) != len(blanks) {
+		return fmt.Errorf("%s: request %d has %d guided fields for %d blanks", profession, i, len(r.Fields), len(blanks))
+	}
+	for _, f := range r.Fields {
+		if !slices.Contains(blanks, f.Name) {
+			return fmt.Errorf("%s: request %d: the field %q is not a blank of the text", profession, i, f.Name)
+		}
+		for _, l := range Locales {
+			t, ok := f.I18n[l]
+			if !ok || strings.TrimSpace(t.Label) == "" || strings.TrimSpace(t.Help) == "" {
+				return fmt.Errorf("%s: request %d: the field %q lacks its %s label or help", profession, i, f.Name, l)
+			}
+			if f.Type == requestlib.FieldChoice && len(t.Options) != len(f.I18n["es"].Options) {
+				return fmt.Errorf("%s: request %d: the field %q has other options in %s", profession, i, f.Name, l)
+			}
+		}
+	}
+	for _, l := range Locales {
+		if _, err := requestlib.CleanSchema(r.I18n[l].Text, fieldsFor(r.Fields, l)); err != nil {
+			return fmt.Errorf("%s: request %d (%s): %w", profession, i, l, err)
 		}
 	}
 	return nil

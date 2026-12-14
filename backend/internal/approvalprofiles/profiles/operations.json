@@ -1,0 +1,79 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "operations",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": false
+  },
+  "summary": {
+    "es": "Jefe de turno y gerente de planta; Finanzas en los ajustes grandes. Los avisos a clientes salen con aprobación.",
+    "en": "Shift lead and plant manager; Finance for large adjustments. Notices to customers go out with approval.",
+    "pt": "Chefe de turno e gerente de planta; Finanças nos ajustes grandes. Os avisos a clientes saem com aprovação."
+  },
+  "steps": [
+    {
+      "id": "shift",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Jefe de turno",
+          "note": "El jefe de turno registra la excepción o la solicitud del día: faltante, retraso, paro o cambio."
+        },
+        "en": {
+          "label": "Shift lead",
+          "note": "The shift lead logs the day's exception or request: shortage, delay, stoppage or change."
+        },
+        "pt": {
+          "label": "Chefe de turno",
+          "note": "O chefe de turno registra a exceção ou solicitação do dia: falta, atraso, parada ou mudança."
+        }
+      }
+    },
+    {
+      "id": "plant",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Gerente de planta u operaciones",
+          "note": "El líder de Operaciones aprueba cambios de proceso, ajustes de inventario y compromisos de entrega."
+        },
+        "en": {
+          "label": "Plant or operations manager",
+          "note": "The operations lead approves process changes, inventory adjustments and delivery commitments."
+        },
+        "pt": {
+          "label": "Gerente de planta ou operações",
+          "note": "O líder de Operações aprova mudanças de processo, ajustes de estoque e compromissos de entrega."
+        }
+      }
+    },
+    {
+      "id": "finance",
+      "kind": "approve",
+      "approver": "position",
+      "band": "top",
+      "consult": [
+        "accounting"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Ajustes de inventario grandes",
+          "note": "Los ajustes de inventario por encima del tope de la empresa también los aprueba Finanzas."
+        },
+        "en": {
+          "label": "Large inventory adjustments",
+          "note": "Inventory adjustments above the company threshold are also approved by Finance."
+        },
+        "pt": {
+          "label": "Grandes ajustes de estoque",
+          "note": "Os ajustes de estoque acima do limite da empresa também são aprovados pelas Finanças."
+        }
+      }
+    }
+  ]
+}

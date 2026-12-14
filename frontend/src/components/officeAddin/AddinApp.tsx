@@ -5,7 +5,7 @@ import Script from "next/script";
 import { tr } from "@/lib/i18n-core";
 import { API_URL } from "@/lib/config";
 import {
-  askBody, draftText, isHost, paneLocale, safeTraceUrl, sheetPlan, slidesPlan, ssoNeedsFallback, taskOf, tasksFor, toBase64, validate, waitForAnswer,
+  askBody, draftText, refusedKey, isHost, paneLocale, safeTraceUrl, sheetPlan, slidesPlan, ssoNeedsFallback, taskOf, tasksFor, toBase64, validate, waitForAnswer,
   type Answer, type Host, type TaskDef,
 } from "@/lib/officeAddin/core";
 import { AddinClient, AddinError, type DriveFile, type Me, type TokenSource } from "@/lib/officeAddin/client";
@@ -143,7 +143,7 @@ function Pane({ host, client, me, t, lang }: { host: Host; client: AddinClient; 
         fetchOnce: () => client.turn(first.agent ?? "", first.turn_id ?? "", task.format),
       });
       if (a.status === "no_agent") fail("m365.pane.noAgent");
-      else if (a.status === "refused") setErr(null), setMsg(null), setAnswer({ ...a, answer: a.message });
+      else if (a.status === "refused") fail(refusedKey(a.code));
       else if (a.status === "accepted") fail("m365.pane.slow");
       else setAnswer(a);
     } catch (e) { fail(e instanceof AddinError ? e.key : "m365.err.generic"); }

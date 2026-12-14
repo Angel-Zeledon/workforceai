@@ -1,0 +1,81 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "marketing",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Marca y, para las afirmaciones, Legal. Nada se publica ni se envía sin aprobación.",
+    "en": "Brand and, for claims, Legal. Nothing is published or sent without approval.",
+    "pt": "Marca e, para as afirmações, o Jurídico. Nada é publicado nem enviado sem aprovação."
+  },
+  "steps": [
+    {
+      "id": "draft",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Borrador de la pieza",
+          "note": "El agente o el diseñador prepara la pieza con el manual de marca."
+        },
+        "en": {
+          "label": "Piece draft",
+          "note": "The agent or designer prepares the piece following the brand manual."
+        },
+        "pt": {
+          "label": "Rascunho da peça",
+          "note": "O agente ou o designer prepara a peça seguindo o manual de marca."
+        }
+      }
+    },
+    {
+      "id": "brand",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "any",
+      "commitment": "external_send",
+      "i18n": {
+        "es": {
+          "label": "Aprobación de marca",
+          "note": "El líder de Marketing aprueba la voz, el tono y el uso de la marca antes de publicar."
+        },
+        "en": {
+          "label": "Brand approval",
+          "note": "The marketing lead approves voice, tone and brand use before publishing."
+        },
+        "pt": {
+          "label": "Aprovação de marca",
+          "note": "O líder de Marketing aprova a voz, o tom e o uso da marca antes de publicar."
+        }
+      }
+    },
+    {
+      "id": "claims",
+      "kind": "review",
+      "approver": "",
+      "band": "any",
+      "commitment": "external_send",
+      "consult": [
+        "legal"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Afirmaciones a Legal",
+          "note": "Toda afirmación de precio, resultado, comparación o salud pasa por Legal; también el aviso de contenido hecho con IA."
+        },
+        "en": {
+          "label": "Claims to Legal",
+          "note": "Every price, result, comparison or health claim goes through Legal; so does the notice for AI-generated content."
+        },
+        "pt": {
+          "label": "Afirmações ao Jurídico",
+          "note": "Toda afirmação de preço, resultado, comparação ou saúde passa pelo Jurídico; também o aviso de conteúdo feito com IA."
+        }
+      }
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOr, trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { bizworkApi, type ChannelTone, type Voice, type VoiceScore } from "@/lib/bizworkApi";
-import { splitLines } from "@/lib/bizworkLogic";
+import { splitLines, voiceArgs, voiceCode } from "@/lib/bizworkLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
 import { ErrorNote } from "../ui/ErrorNote";
 import { Loading } from "../ui";
@@ -60,7 +61,7 @@ export function VoicePanel({ officeId }: { officeId: string }) {
             <div data-testid="bz-voice-score" className="grid gap-1.5">
               <p className="text-[15px] font-semibold text-ink">{t("bz.voice.score", { n: score.score })} <Pill tone={score.passed ? "ok" : "bad"}>{t(score.passed ? "bz.voice.pass" : "bz.voice.fail")}</Pill></p>
               {score.checks.filter((c) => !c.pass).map((c, i) => (
-                <p key={i} className="rounded-lg border border-line bg-panel2 px-3 py-1.5 text-[12.5px] text-ink2">−{c.penalty} · {c.detail}{c.fix ? ` ${c.fix}` : ""}</p>
+                <p key={i} className="rounded-lg border border-line bg-panel2 px-3 py-1.5 text-[12.5px] text-ink2">−{c.penalty} · {trOrKey(codeKey("bz.voice.c.", voiceCode(c)), "bz.voice.c.other", argVars(voiceArgs(c, (ch) => trOr(`bz.ch.${ch}`, ch))))}{c.fix ? ` ${c.fix}` : ""}</p>
               ))}
               {score.checks.every((c) => c.pass) && <p className="text-[12.5px] text-mute">{t("bz.voice.allgood")}</p>}
             </div>

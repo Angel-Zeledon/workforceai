@@ -316,7 +316,10 @@ type Finding struct {
 	Code     string `json:"code"`
 	Severity string `json:"severity"` // alert | warning | info
 	Employee string `json:"employee"`
-	Message  string `json:"message"`
+	Message  string `json:"message"` // Spanish, for the audit and the agents
+	// Key and Args let the screens write the finding in the person's language: Key names the wording, Args are the values in it.
+	Key  string   `json:"key,omitempty"`
+	Args []string `json:"args,omitempty"`
 	// NeedsOther: only a person other than the one who ran the review can mark it as checked (segregation of duties).
 	NeedsOther bool       `json:"needs_other,omitempty"`
 	Resolved   bool       `json:"resolved"`
@@ -337,6 +340,8 @@ type Review struct {
 	Compared  string    `json:"compared_with"` // the previous period, "" when there was none
 	Findings  []Finding `json:"findings"`
 	Notes     []string  `json:"notes"`
+	// NoteCodes mirror Notes one to one ("no_previous", "no_min_wage"): the screens translate the code.
+	NoteCodes []string `json:"note_codes,omitempty"`
 }
 
 type snapshot struct {
@@ -422,6 +427,7 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 		rev.Compared = prev.Period
 	} else {
 		rev.Notes = append(rev.Notes, "No hay un periodo anterior guardado: esta revisión no compara variaciones.")
+		rev.NoteCodes = append(rev.NoteCodes, "no_previous")
 	}
 	recs, _ := loadAll[SalaryChange](ctx, s, org, KindSalaryRec)
 	hasRec := map[string]bool{}
@@ -430,8 +436,8 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 			hasRec[r.Employee] = true
 		}
 	}
-	add := func(code, sev, emp, msg string, other bool) {
-		rev.Findings = append(rev.Findings, Finding{Code: code, Severity: sev, Employee: emp, Message: msg, NeedsOther: other})
+	add := func(code, sev, emp, msg string, other bool, args ...string) {
+		rev.Findings = append(rev.Findings, Finding{Code: code, Key: code, Args: args, Severity: sev, Employee: emp, Message: msg, NeedsOther: other})
 	}
 	seen := map[string]int{}
 	acctOwner := map[string]string{}
@@ -447,6 +453,7 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 	}
 	if floor == nil {
 		rev.Notes = append(rev.Notes, "No hay un salario mínimo cargado para este país: no se revisó. Cárgalo en las opciones con su fecha y su fuente.")
+		rev.NoteCodes = append(rev.NoteCodes, "no_min_wage")
 	}
 	cur := snapshot{Period: period, Rows: map[string]snapRow{}}
 	for _, r := range rows {
@@ -456,7 +463,7 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 		}
 		if r.Account != "" {
 			if other, dup := acctOwner[r.Account]; dup && other != r.ID {
-				add("shared_account", "alert", r.ID, fmt.Sprintf("La misma cuenta bancaria la comparten dos empleados (%s y %s).", other, r.ID), true)
+				add("shared_account", "alert", r.ID, fmt.Sprintf("La misma cuenta bancaria la comparten dos empleados (%s y %s).", other, r.ID), true, other, r.ID)
 			}
 			acctOwner[r.Account] = r.ID
 			if !accountOK(r.Account) {
@@ -479,7 +486,10 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 				monthly = floor.Amount
 			}
 			if r.Gross < monthly && !strings.Contains(period, "Q") && !strings.Contains(period, "W") { // monthly files only: a fortnight is not comparable
-				add("below_minimum", "alert", r.ID, fmt.Sprintf("El bruto está por debajo del mínimo cargado por la empresa (%s, vigente %s).", floorLabel(*floor), floor.AsOf), false)
+				add("below_minimum", "alert", r.ID, fmt.Sprintf("El bruto está por debajo del mínimo cargado por la empresa (%s, vigente %s).", floorLabel(*floor), floor.AsOf), false, fmt.Sprintf("%.2f", floor.Amount), floor.AsOf)
+				if floor.Period == "daily" {
+					rev.Findings[len(rev.Findings)-1].Key = "below_minimum_daily"
+				}
 			}
 		}
 		if prev.Rows != nil {
@@ -488,9 +498,9 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 					pct := (r.Gross - old.Gross) / old.Gross * 100
 					switch {
 					case !hasRec[r.ID]:
-						add("salary_change_no_record", "alert", r.ID, fmt.Sprintf("El salario cambió %.1f%% frente a %s y no hay registro de ese cambio.", pct, prev.Period), false)
+						add("salary_change_no_record", "alert", r.ID, fmt.Sprintf("El salario cambió %.1f%% frente a %s y no hay registro de ese cambio.", pct, prev.Period), false, fmt.Sprintf("%.1f", pct), prev.Period)
 					case math.Abs(pct) >= jump:
-						add("salary_jump", "warning", r.ID, fmt.Sprintf("El salario cambió %.1f%% frente a %s (tiene registro, pero es un cambio grande).", pct, prev.Period), false)
+						add("salary_jump", "warning", r.ID, fmt.Sprintf("El salario cambió %.1f%% frente a %s (tiene registro, pero es un cambio grande).", pct, prev.Period), false, fmt.Sprintf("%.1f", pct), prev.Period)
 					}
 				}
 				if r.Account != "" && old.Acct != "" && hashAcct(org, r.Account) != old.Acct {

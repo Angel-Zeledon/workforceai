@@ -13,10 +13,10 @@ export interface Claim {
 export interface ClaimInput { office_id?: string; text: string; type?: string; product?: string; markets?: string[]; support: ClaimSupport; valid_from?: string; valid_until?: string }
 export type Verdict = "supported" | "unsupported" | "expired" | "needs_legal" | "pending_approval" | "market_not_covered";
 export interface Finding {
-  sentence: string; type: string; verdict: Verdict; blocking: boolean; claim_id?: string; claim?: string; support?: ClaimSupport; valid_until?: string; reason: string;
+  sentence: string; type: string; verdict: Verdict; blocking: boolean; claim_id?: string; claim?: string; support?: ClaimSupport; valid_until?: string; reason: string; reason_code?: string; reason_args?: string[];
 }
 export interface CheckResult { findings: Finding[]; checked: number; supported: number; blocking: number; needs_legal: boolean }
-export interface VoiceCheck { rule: string; pass: boolean; penalty: number; detail: string; fix?: string }
+export interface VoiceCheck { rule: string; pass: boolean; penalty: number; detail: string; code?: string; args?: string[]; fix?: string }
 export interface VoiceScore { score: number; checks: VoiceCheck[]; passed: boolean }
 export interface ReviewResult { claims: CheckResult; voice?: VoiceScore }
 
@@ -69,10 +69,10 @@ export interface Checkin { id: string; kr_id: string; value?: number; confidence
 
 export interface Declared { light: string; done?: string; next?: string; risks?: string[]; decisions?: string[] }
 export interface StatusLine {
-  project_id: string; name: string; office_id?: string; owner?: string; light: "green" | "amber" | "red" | "done"; why?: string[]; progress: number; previous_light?: string;
+  project_id: string; name: string; office_id?: string; owner?: string; light: "green" | "amber" | "red" | "done"; why?: string[]; why_codes?: { code: string; args?: string[] }[]; progress: number; previous_light?: string;
   changed: boolean; declared?: Declared; mismatch: boolean; no_update: boolean; risks: string[]; decisions: string[];
 }
-export interface Portfolio { week: string; lines: StatusLine[]; counts: Record<string, number>; missing: string[]; decisions: string[]; mismatch_pct: number; on_time_pct: number }
+export interface Portfolio { week: string; lines: StatusLine[]; counts: Record<string, number>; missing: string[]; decisions: string[]; decision_items?: { project: string; code?: string; args?: string[]; text?: string }[]; mismatch_pct: number; on_time_pct: number }
 
 export interface FigureSource { title?: string; ref?: string; page?: string }
 export interface Figure { text: string; source?: FigureSource; traceable: boolean }

@@ -209,6 +209,12 @@ var packs = []Pack{
 }
 
 func init() {
+	packs = append(packs, morePacks...)
+	for i := range packs {
+		if packs[i].Department == "Operaciones y logística" {
+			packs[i].Terms = append(packs[i].Terms, moreOperations...)
+		}
+	}
 	for i := range packs {
 		packs[i].Name = fmt.Sprintf("%s (%s)", packs[i].Department, countryName(packs[i].Country))
 		packs[i].Count = len(packs[i].Terms)

@@ -506,3 +506,14 @@ func Verify(zipBytes []byte, wantFingerprint string) (Manifest, error) {
 	}
 	return man, nil
 }
+
+// SignManifest signs bytes with the evidence key (the same one that signs the compliance package) and returns the
+// signature, the public key (both base64) and the key fingerprint. Other exports of the platform (the period pack
+// for the auditor) use it so one key and one fingerprint serve the auditor.
+func (b *Builder) SignManifest(data []byte) (sigB64, pubB64, fingerprint string, err error) {
+	if b == nil || len(b.Key) != ed25519.PrivateKeySize {
+		return "", "", "", errors.New("no hay clave de firma de evidencia")
+	}
+	pub := b.Key.Public().(ed25519.PublicKey)
+	return base64.StdEncoding.EncodeToString(ed25519.Sign(b.Key, data)), base64.StdEncoding.EncodeToString(pub), Fingerprint(pub), nil
+}

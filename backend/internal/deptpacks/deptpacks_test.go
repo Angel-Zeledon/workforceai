@@ -32,7 +32,7 @@ func TestPacksAreCompleteInEveryLanguage(t *testing.T) {
 		}
 		for _, loc := range Locales {
 			rs, ts := p.Requests(loc), p.Tasks(loc)
-			if len(rs) < 5 || len(rs) > 8 || len(ts) < 3 || len(ts) > 5 {
+			if len(rs) < MinRequests || len(rs) > MaxRequests || len(ts) < 3 || len(ts) > 5 {
 				t.Fatalf("%s/%s: %d requests, %d tasks", k, loc, len(rs), len(ts))
 			}
 			// the department has its own folder tree, not the generic Documents/Policies one
@@ -52,6 +52,35 @@ func TestPacksAreCompleteInEveryLanguage(t *testing.T) {
 		es, en, pt := p.Requests("es")[0], p.Requests("en")[0], p.Requests("pt")[0]
 		if es.Text == en.Text || es.Text == pt.Text || en.Text == pt.Text {
 			t.Fatalf("%s: the first request is not translated", k)
+		}
+	}
+}
+
+// Every request is a guided form: one typed field per blank, with label and help in each language, and no field of a
+// type the form cannot check (the blanks are never left as free text where a better type exists).
+func TestEveryRequestIsAGuidedForm(t *testing.T) {
+	for _, k := range Keys() {
+		p, _ := For(k)
+		kinds := map[string]bool{}
+		for _, loc := range Locales {
+			for _, r := range p.Requests(loc) {
+				if len(r.Fields) != len(requestlib.Fields(r.Text)) {
+					t.Fatalf("%s/%s: %q has %d fields for %d blanks", k, loc, r.Title, len(r.Fields), len(requestlib.Fields(r.Text)))
+				}
+				for _, f := range r.Fields {
+					if f.Label == "" || f.Help == "" || f.Label == f.Name {
+						t.Fatalf("%s/%s: %q field %s has no words", k, loc, r.Title, f.Name)
+					}
+					kinds[f.Type] = true
+				}
+				// the same schema the library validates when a leader saves it
+				if _, err := requestlib.Clean(requestlib.Input{Title: r.Title, Text: r.Text, Schema: r.Fields}); err != nil {
+					t.Fatalf("%s/%s: %q: %v", k, loc, r.Title, err)
+				}
+			}
+		}
+		if !kinds[requestlib.FieldFile] || len(kinds) < 3 {
+			t.Fatalf("%s: the forms only use %v: a form with files and other types, not only text", k, kinds)
 		}
 	}
 }

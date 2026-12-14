@@ -12,7 +12,7 @@ export interface SalesCase {
 }
 export interface SalesChange {
   id: string; profile: string; object: string; record_id: string; record_name: string; owner_id: string; field: string; old_value: string;
-  new_value: string; reason: string; source: string; batch_id?: string; status: string; proposed_at: string; error?: string;
+  new_value: string; reason: string; reason_code?: string; reason_args?: string[]; source: string; batch_id?: string; status: string; proposed_at: string; error?: string;
 }
 
 /** Departments that get the tab: by the words their name uses (sales, customer service, support, after-sales...). */

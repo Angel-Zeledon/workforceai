@@ -450,7 +450,7 @@ func (s *server) m365Ask(r *http.Request, who m365.Member, text, host string, en
 	}
 	if s.PersonQuota != nil && s.AuthEnabled {
 		if st, err := s.quotaStatusOf(ctx, org, who.UserID); err == nil && st.State == personquota.StateOver {
-			return m365.Answer{Status: "refused", Message: quotaReachedMsg}, nil
+			return m365.Answer{Status: "refused", Message: quotaReachedMsg, Code: "person_quota_reached"}, nil
 		}
 	}
 	cands, err := s.m365Candidates(r, enabled)
@@ -469,7 +469,14 @@ func (s *server) m365Ask(r *http.Request, who m365.Member, text, host string, en
 		return m365.Answer{Status: "no_agent"}, nil
 	}
 	if err := s.checkAgentUse(r, domain.ChatAgentPrefix+agent); err != nil {
-		return m365.Answer{Status: "refused", Message: err.Error()}, nil
+		code := "other"
+		switch {
+		case errors.Is(err, errAgentRetired):
+			code = "agent_retired"
+		case errors.Is(err, errAgentNotUsable):
+			code = "agent_not_usable"
+		}
+		return m365.Answer{Status: "refused", Message: err.Error(), Code: code}, nil
 	}
 	turn, _, err := s.Orch.PostChatKeyed(ctx, domain.ChatAgentPrefix+agent, text, key)
 	if err != nil {

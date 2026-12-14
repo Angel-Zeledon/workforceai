@@ -1,0 +1,96 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "direction",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Líder del área, dirección y secretario del consejo. El agente prepara; las decisiones y las actas son de las personas.",
+    "en": "Area lead, direction and board secretary. The agent prepares; decisions and minutes belong to people.",
+    "pt": "Líder da área, direção e secretário do conselho. O agente prepara; as decisões e atas são das pessoas."
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Preparación",
+          "note": "El agente reúne la información del tema: resumen, cifras y fuentes; no decide."
+        },
+        "en": {
+          "label": "Preparation",
+          "note": "The agent gathers the topic's information: summary, figures and sources; it does not decide."
+        },
+        "pt": {
+          "label": "Preparação",
+          "note": "O agente reúne as informações do tema: resumo, números e fontes; não decide."
+        }
+      }
+    },
+    {
+      "id": "lead",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Dirección del área",
+          "note": "El líder del área aprueba lo que se presenta al comité."
+        },
+        "en": {
+          "label": "Area lead",
+          "note": "The area lead approves what goes to the committee."
+        },
+        "pt": {
+          "label": "Direção da área",
+          "note": "O líder da área aprova o que é apresentado ao comitê."
+        }
+      }
+    },
+    {
+      "id": "board",
+      "kind": "approve",
+      "approver": "direction",
+      "band": "top",
+      "i18n": {
+        "es": {
+          "label": "Temas del consejo",
+          "note": "Los temas del consejo los revisa la dirección y los registra el secretario; las decisiones y las actas son de las personas, no del agente."
+        },
+        "en": {
+          "label": "Board items",
+          "note": "Board items are reviewed by direction and recorded by the secretary; decisions and minutes belong to people, not the agent."
+        },
+        "pt": {
+          "label": "Temas do conselho",
+          "note": "Os temas do conselho são revisados pela direção e registrados pelo secretário; as decisões e atas são das pessoas, não do agente."
+        }
+      }
+    },
+    {
+      "id": "secretary",
+      "kind": "review",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Secretario del consejo",
+          "note": "El secretario revisa el acta y los acuerdos antes de que queden asentados."
+        },
+        "en": {
+          "label": "Board secretary",
+          "note": "The secretary reviews the minutes and resolutions before they are entered."
+        },
+        "pt": {
+          "label": "Secretário do conselho",
+          "note": "O secretário revisa a ata e os acordos antes de serem registrados."
+        }
+      }
+    }
+  ]
+}

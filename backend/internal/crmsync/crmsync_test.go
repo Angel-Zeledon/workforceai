@@ -139,6 +139,17 @@ func TestWeeklyReviewFindsStaleDealsAndProposesInBatch(t *testing.T) {
 	if len(rv.Changes) != 2 || rv.Changes[0].Status != Proposed {
 		t.Fatalf("changes: %+v", rv.Changes)
 	}
+	// every finding and every system-made reason carries what the screens need to word it in the person's language
+	for _, f := range rv.Findings {
+		if (f.Kind == Stale || f.Kind == OverdueClose || f.Kind == AmountRange || f.Kind == Duplicate || f.Kind == MissingField) && len(f.Args) == 0 {
+			t.Errorf("finding %s has no args", f.Kind)
+		}
+	}
+	for _, c := range rv.Changes {
+		if c.ReasonCode == "" {
+			t.Errorf("change of %s has no reason code", c.Field)
+		}
+	}
 	x, err := rv.XLSX()
 	if err != nil || len(x) < 1000 {
 		t.Fatalf("xlsx %v %d", err, len(x))

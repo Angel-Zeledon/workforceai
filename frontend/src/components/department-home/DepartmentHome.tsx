@@ -30,6 +30,7 @@ import { CalendarTab } from "./CalendarTab";
 import { WorkTab } from "../bizwork/WorkTab";
 import { SalesTab } from "./sales/SalesTab";
 import { isSalesDept } from "@/lib/salesLogic";
+import { AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
 
@@ -211,6 +212,9 @@ function Home({ id }: { id?: string }) {
         {tab === "subs" && <SubsTab office={o} branch={branch} onChanged={load} />}
         {tab === "activity" && <ActivityTab office={o} branch={branch} />}
         {tab === "start" && !o.general && <StartTab officeId={o.id} canManage={o.can_manage || admin} />}
+        {tab === "authority" && <AuthorityPanel department={name} />}
+        {tab === "purchases" && <ThreeWayPanel department={name} />}
+        {tab === "expenses" && <ExpensesPanel />}
       </div>
       {hire && <HireWizard officeId={o.id} onClose={() => { setHire(false); load(); }} />}
     </div>

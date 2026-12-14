@@ -1,0 +1,78 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "legal",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Dueño del contrato, Legal y firmante con poderes. Todo lo que obliga a la empresa pasa por una persona con poder.",
+    "en": "Contract owner, Legal and a signatory with powers. Anything that binds the company goes through a person with authority.",
+    "pt": "Dono do contrato, Jurídico e signatário com poderes. Tudo que obriga a empresa passa por uma pessoa com poder."
+  },
+  "steps": [
+    {
+      "id": "owner",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Dueño del contrato",
+          "note": "Quien lo pide en el negocio responde por el fondo comercial: precio, plazo y alcance."
+        },
+        "en": {
+          "label": "Contract owner",
+          "note": "Whoever asks for it in the business answers for the commercial substance: price, term and scope."
+        },
+        "pt": {
+          "label": "Dono do contrato",
+          "note": "Quem o pede no negócio responde pelo mérito comercial: preço, prazo e escopo."
+        }
+      }
+    },
+    {
+      "id": "legal",
+      "kind": "review",
+      "approver": "dept_lead",
+      "band": "any",
+      "commitment": "contract",
+      "i18n": {
+        "es": {
+          "label": "Revisión de Legal",
+          "note": "El abogado revisa riesgos y cláusulas; el agente marca y propone redacción, no decide."
+        },
+        "en": {
+          "label": "Legal review",
+          "note": "The lawyer reviews risks and clauses; the agent flags and proposes wording, it does not decide."
+        },
+        "pt": {
+          "label": "Revisão do Jurídico",
+          "note": "O advogado revisa riscos e cláusulas; o agente marca e propõe redação, não decide."
+        }
+      }
+    },
+    {
+      "id": "signatory",
+      "kind": "sign",
+      "approver": "position",
+      "band": "top",
+      "commitment": "contract",
+      "i18n": {
+        "es": {
+          "label": "Firmante con poderes",
+          "note": "Firma quien tiene poder acreditado en la escritura o en el poder notarial; el agente nunca firma ni envía a firma por su cuenta."
+        },
+        "en": {
+          "label": "Signatory with powers",
+          "note": "Signed by whoever has authority proven in the deed or power of attorney; the agent never signs or sends for signature on its own."
+        },
+        "pt": {
+          "label": "Signatário com poderes",
+          "note": "Assina quem tem poder comprovado na escritura ou na procuração; o agente nunca assina nem envia para assinatura por conta própria."
+        }
+      }
+    }
+  ]
+}

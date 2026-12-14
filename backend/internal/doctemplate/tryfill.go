@@ -34,7 +34,7 @@ func (s *Service) TryFill(ctx context.Context, org string, v offices.Viewer, id 
 	}
 	if s.Terms != nil && t.Scope == ScopeOffice {
 		for _, f := range s.Terms.Check(ctx, org, t.Ref, textOfInput(in)) {
-			rep.add(LevelWarn, "forbidden_term", "", "%s", f)
+			rep.add(LevelWarn, "forbidden_term", "forbidden_term", "", "%s", f)
 		}
 	}
 	return rep, nil

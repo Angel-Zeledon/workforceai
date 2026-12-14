@@ -1,0 +1,101 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "procurement",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Solicitante, dueño del presupuesto, Compras y, por monto, Finanzas. Quien pide no aprueba su propia compra.",
+    "en": "Requester, budget owner, Procurement and, by amount, Finance. Whoever asks does not approve their own purchase.",
+    "pt": "Solicitante, dono do orçamento, Compras e, por valor, Finanças. Quem pede não aprova a própria compra."
+  },
+  "steps": [
+    {
+      "id": "request",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Solicitante",
+          "note": "Quien necesita la compra la pide con monto, centro de costo y justificación."
+        },
+        "en": {
+          "label": "Requester",
+          "note": "Whoever needs the purchase asks for it with amount, cost center and justification."
+        },
+        "pt": {
+          "label": "Solicitante",
+          "note": "Quem precisa da compra a pede com valor, centro de custo e justificativa."
+        }
+      }
+    },
+    {
+      "id": "budget",
+      "kind": "approve",
+      "approver": "budget_owner",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Dueño del presupuesto",
+          "note": "Quien responde por el presupuesto del centro de costo confirma que hay partida."
+        },
+        "en": {
+          "label": "Budget owner",
+          "note": "Whoever answers for the cost center budget confirms the funds are there."
+        },
+        "pt": {
+          "label": "Dono do orçamento",
+          "note": "Quem responde pelo orçamento do centro de custo confirma que há verba."
+        }
+      }
+    },
+    {
+      "id": "procurement",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "middle",
+      "commitment": "payment",
+      "i18n": {
+        "es": {
+          "label": "Compras",
+          "note": "El líder de Compras valida proveedor, precio y condiciones cuando el monto pasa el primer tope."
+        },
+        "en": {
+          "label": "Procurement",
+          "note": "The procurement lead validates supplier, price and terms when the amount passes the first threshold."
+        },
+        "pt": {
+          "label": "Compras",
+          "note": "O líder de Compras valida fornecedor, preço e condições quando o valor passa do primeiro limite."
+        }
+      }
+    },
+    {
+      "id": "finance",
+      "kind": "approve",
+      "approver": "position",
+      "band": "top",
+      "commitment": "payment",
+      "consult": [
+        "accounting"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Finanzas por monto",
+          "note": "Por encima del tope alto, Finanzas autoriza el compromiso; el tope lo fija la empresa en su matriz de autoridad."
+        },
+        "en": {
+          "label": "Finance by amount",
+          "note": "Above the top threshold, Finance authorizes the commitment; the company sets the threshold in its authority matrix."
+        },
+        "pt": {
+          "label": "Finanças por valor",
+          "note": "Acima do limite alto, as Finanças autorizam o compromisso; o limite é definido pela empresa em sua matriz de autoridade."
+        }
+      }
+    }
+  ]
+}

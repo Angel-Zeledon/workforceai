@@ -47,6 +47,20 @@ func TestThreeLayers(t *testing.T) {
 	if len(r.Matched) != 2 || r.Matched[0].Layer != LayerExact || r.Matched[1].Layer != LayerRules {
 		t.Fatalf("matched %+v", r.Matched)
 	}
+	// the screens word every reason from its code
+	for _, p := range append(append([]Pair{}, r.Matched...), r.Suggested...) {
+		if p.ReasonCode == "" {
+			t.Errorf("pair %s has no reason code", p.ID)
+		}
+	}
+	if r.Matched[0].ReasonCode != ReasonExact || r.Matched[1].ReasonCode != ReasonSimilarRef || len(r.Matched[1].ReasonArgs) != 1 {
+		t.Errorf("codes %q %q %v", r.Matched[0].ReasonCode, r.Matched[1].ReasonCode, r.Matched[1].ReasonArgs)
+	}
+	for _, u := range append(append([]Unmatched{}, r.UnmatchedA...), r.UnmatchedB...) {
+		if u.Code == "" || len(u.Args) == 0 {
+			t.Errorf("unmatched %s: code %q args %v", u.Item.ID, u.Code, u.Args)
+		}
+	}
 	if len(r.Suggested) != 2 {
 		t.Fatalf("suggested %v", ids(r.Suggested))
 	}

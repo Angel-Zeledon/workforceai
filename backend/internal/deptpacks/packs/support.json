@@ -4,6 +4,27 @@
   "requests": [
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Correos reenviados",
+              "help": "Elige el archivo o la carpeta con los correos de los clientes."
+            },
+            "en": {
+              "label": "Forwarded emails",
+              "help": "Pick the file or folder with the customers' emails."
+            },
+            "pt": {
+              "label": "E-mails encaminhados",
+              "help": "Escolha o arquivo ou a pasta com os e-mails dos clientes."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Clasificar los correos reenviados",
@@ -21,6 +42,47 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "caso",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Caso",
+              "help": "Pega el mensaje del cliente o escribe el número del caso y lo que pasó."
+            },
+            "en": {
+              "label": "Case",
+              "help": "Paste the customer message or write the case number and what happened."
+            },
+            "pt": {
+              "label": "Caso",
+              "help": "Cole a mensagem do cliente ou escreva o número do caso e o que aconteceu."
+            }
+          }
+        },
+        {
+          "name": "cliente",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Cliente",
+              "help": "Nombre del cliente o de la empresa, como aparece en tus registros."
+            },
+            "en": {
+              "label": "Customer",
+              "help": "Name of the customer or company, as in your records."
+            },
+            "pt": {
+              "label": "Cliente",
+              "help": "Nome do cliente ou da empresa, como aparece nos seus registros."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Responder el caso de un cliente",
@@ -38,6 +100,27 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "queja",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Queja",
+              "help": "Pega la queja del cliente completa."
+            },
+            "en": {
+              "label": "Complaint",
+              "help": "Paste the customer's full complaint."
+            },
+            "pt": {
+              "label": "Reclamação",
+              "help": "Cole a reclamação completa do cliente."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Atender una queja",
@@ -55,6 +138,47 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "caso",
+          "type": "text",
+          "required": true,
+          "max_len": 300,
+          "i18n": {
+            "es": {
+              "label": "Caso",
+              "help": "Número del caso o una descripción corta."
+            },
+            "en": {
+              "label": "Case",
+              "help": "Case number or a short description."
+            },
+            "pt": {
+              "label": "Caso",
+              "help": "Número do caso ou uma descrição curta."
+            }
+          }
+        },
+        {
+          "name": "departamento",
+          "type": "department",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Departamento",
+              "help": "Elige el departamento de la lista."
+            },
+            "en": {
+              "label": "Department",
+              "help": "Pick the department from the list."
+            },
+            "pt": {
+              "label": "Departamento",
+              "help": "Escolha o departamento na lista."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Resumen para escalar un caso",
@@ -72,6 +196,27 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "solicitud",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Solicitud",
+              "help": "Pega la solicitud del cliente y los datos de la compra."
+            },
+            "en": {
+              "label": "Request",
+              "help": "Paste the customer's request and the purchase details."
+            },
+            "pt": {
+              "label": "Solicitação",
+              "help": "Cole a solicitação do cliente e os dados da compra."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Revisar una solicitud de reembolso",
@@ -89,6 +234,47 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Casos resueltos",
+              "help": "Elige el archivo con los casos resueltos del periodo."
+            },
+            "en": {
+              "label": "Resolved cases",
+              "help": "Pick the file with the period's resolved cases."
+            },
+            "pt": {
+              "label": "Casos resolvidos",
+              "help": "Escolha o arquivo com os casos resolvidos do período."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Artículos de ayuda con los casos resueltos",
@@ -106,6 +292,47 @@
     },
     {
       "agent_role": "support",
+      "fields": [
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Encuestas",
+              "help": "Elige el archivo con las respuestas de las encuestas de satisfacción."
+            },
+            "en": {
+              "label": "Surveys",
+              "help": "Pick the file with the satisfaction survey answers."
+            },
+            "pt": {
+              "label": "Pesquisas",
+              "help": "Escolha o arquivo com as respostas das pesquisas de satisfação."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Análisis de encuestas de satisfacción",
@@ -118,6 +345,64 @@
         "pt": {
           "title": "Análise das pesquisas de satisfação",
           "text": "Analise as pesquisas de satisfação de {{periodo}} do arquivo {{archivo}}: pontuação, temas mais repetidos, alertas e três melhorias sugeridas."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Casos del periodo",
+              "help": "Elige el archivo con los casos, su prioridad y sus fechas de respuesta y cierre."
+            },
+            "en": {
+              "label": "Cases of the period",
+              "help": "Pick the file with the cases, their priority and their response and closing dates."
+            },
+            "pt": {
+              "label": "Casos do período",
+              "help": "Escolha o arquivo com os casos, sua prioridade e suas datas de resposta e encerramento."
+            }
+          }
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Informe del cumplimiento de SLA",
+          "text": "Con el archivo de casos {{archivo}} de {{periodo}}, calcula el cumplimiento de los tiempos de primera respuesta y de resolución por prioridad. Lista los casos que incumplieron, la causa probable y qué cambiar para mejorar."
+        },
+        "en": {
+          "title": "SLA compliance report",
+          "text": "From the cases file {{archivo}} for {{periodo}}, calculate compliance with first-response and resolution times by priority. List the cases that missed them, the likely cause and what to change to improve."
+        },
+        "pt": {
+          "title": "Relatório de cumprimento de SLA",
+          "text": "Com o arquivo de casos {{archivo}} de {{periodo}}, calcule o cumprimento dos prazos de primeira resposta e de resolução por prioridade. Liste os casos que descumpriram, a causa provável e o que mudar para melhorar."
         }
       }
     }

@@ -4,6 +4,47 @@
   "requests": [
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Extracto bancario y mayor",
+              "help": "Elige el archivo con el extracto del banco (o la carpeta con el extracto y el mayor)."
+            },
+            "en": {
+              "label": "Bank statement and ledger",
+              "help": "Pick the file with the bank statement (or the folder with the statement and the ledger)."
+            },
+            "pt": {
+              "label": "Extrato bancário e razão",
+              "help": "Escolha o arquivo com o extrato do banco (ou a pasta com o extrato e o razão)."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Conciliación bancaria del mes",
@@ -21,6 +62,28 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Cierre de mes",
@@ -38,6 +101,27 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Reporte de gastos",
+              "help": "Elige el archivo con los gastos y sus comprobantes."
+            },
+            "en": {
+              "label": "Expense report",
+              "help": "Pick the file with the expenses and their receipts."
+            },
+            "pt": {
+              "label": "Relatório de despesas",
+              "help": "Escolha o arquivo com as despesas e seus comprovantes."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Revisión de gastos de empleados",
@@ -55,6 +139,27 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Antigüedad de saldos",
+              "help": "Elige el reporte de cuentas por cobrar con fechas de vencimiento."
+            },
+            "en": {
+              "label": "Receivables aging",
+              "help": "Pick the receivables report with due dates."
+            },
+            "pt": {
+              "label": "Aging de recebíveis",
+              "help": "Escolha o relatório de contas a receber com datas de vencimento."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Cuentas por cobrar vencidas",
@@ -72,6 +177,46 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Facturas por pagar",
+              "help": "Elige el reporte de facturas pendientes de pago con sus vencimientos."
+            },
+            "en": {
+              "label": "Invoices payable",
+              "help": "Pick the report of invoices awaiting payment with their due dates."
+            },
+            "pt": {
+              "label": "Faturas a pagar",
+              "help": "Escolha o relatório de faturas pendentes de pagamento com seus vencimentos."
+            }
+          }
+        },
+        {
+          "name": "semana",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Semana",
+              "help": "Elige el lunes de la semana de pagos."
+            },
+            "en": {
+              "label": "Week",
+              "help": "Pick the Monday of the payment week."
+            },
+            "pt": {
+              "label": "Semana",
+              "help": "Escolha a segunda-feira da semana de pagamentos."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Propuesta de pagos a proveedores",
@@ -89,6 +234,47 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Real y presupuesto",
+              "help": "Elige el archivo con las cifras reales y el presupuesto del periodo."
+            },
+            "en": {
+              "label": "Actual and budget",
+              "help": "Pick the file with the actual figures and the period budget."
+            },
+            "pt": {
+              "label": "Realizado e orçamento",
+              "help": "Escolha o arquivo com os valores realizados e o orçamento do período."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Variaciones contra el presupuesto",
@@ -106,6 +292,68 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "cliente",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Cliente",
+              "help": "Nombre del cliente o de la empresa, como aparece en tus registros."
+            },
+            "en": {
+              "label": "Customer",
+              "help": "Name of the customer or company, as in your records."
+            },
+            "pt": {
+              "label": "Cliente",
+              "help": "Nome do cliente ou da empresa, como aparece nos seus registros."
+            }
+          }
+        },
+        {
+          "name": "concepto",
+          "type": "text",
+          "required": true,
+          "max_len": 200,
+          "i18n": {
+            "es": {
+              "label": "Concepto",
+              "help": "Qué se factura, por ejemplo: servicio de consultoría de noviembre."
+            },
+            "en": {
+              "label": "Item",
+              "help": "What is invoiced, for example: November consulting service."
+            },
+            "pt": {
+              "label": "Descrição",
+              "help": "O que se fatura, por exemplo: serviço de consultoria de novembro."
+            }
+          }
+        },
+        {
+          "name": "pedido",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Pedido",
+              "help": "Número o nombre del pedido, por ejemplo: PED-1042."
+            },
+            "en": {
+              "label": "Order",
+              "help": "Number or name of the order, for example: ORD-1042."
+            },
+            "pt": {
+              "label": "Pedido",
+              "help": "Número ou nome do pedido, por exemplo: PED-1042."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Borrador de factura",
@@ -123,6 +371,28 @@
     },
     {
       "agent_role": "accounting",
+      "fields": [
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Lista de impuestos del periodo",

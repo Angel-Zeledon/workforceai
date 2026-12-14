@@ -41,7 +41,8 @@ type Answer struct {
 	Agent     string
 	AgentName string
 	Text      string
-	Message   string // when refused: what to tell the person (already worded)
+	Message   string // when refused: what to tell the person (already worded, Spanish: Teams answers with it)
+	Code      string // when refused: why, as a code ("person_quota_reached", "agent_retired", "agent_not_usable", "other"): the add-in words it itself
 	RequestID string // the request of a task turn: the trace
 	Sources   []string
 }

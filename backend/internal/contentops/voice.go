@@ -54,8 +54,12 @@ type VoiceCheck struct {
 	Rule    string `json:"rule"` // banned | required | length | emoji | formality | exclamation | rhythm
 	Pass    bool   `json:"pass"`
 	Penalty int    `json:"penalty"`
-	Detail  string `json:"detail"`
-	Fix     string `json:"fix,omitempty"`
+	Detail  string `json:"detail"` // Spanish, for the agents and the audit
+	// Code and Args say the same in a form the screens word in the person's language: Code is Rule (formality splits in
+	// formality_usted / formality_tu); Args are the values in the sentence, in order.
+	Code string   `json:"code,omitempty"`
+	Args []string `json:"args,omitempty"`
+	Fix  string   `json:"fix,omitempty"`
 }
 
 // VoiceScore is the «prueba de voz» of a draft.
@@ -105,6 +109,9 @@ func ScoreVoice(draft, channel string, v Voice) VoiceScore {
 	score, checks := 100, []VoiceCheck{}
 	bannedHit := false
 	add := func(c VoiceCheck) {
+		if c.Code == "" {
+			c.Code = c.Rule
+		}
 		score -= c.Penalty
 		checks = append(checks, c)
 	}
@@ -114,7 +121,7 @@ func ScoreVoice(draft, channel string, v Voice) VoiceScore {
 		}
 		if containsTerm(folded, b) {
 			bannedHit = true
-			c := VoiceCheck{Rule: "banned", Penalty: 20, Detail: fmt.Sprintf("Dice «%s», que la marca no usa.", b)}
+			c := VoiceCheck{Rule: "banned", Penalty: 20, Detail: fmt.Sprintf("Dice «%s», que la marca no usa.", b), Args: []string{b}}
 			for _, ex := range v.Bad {
 				if ex.Fix != "" && containsTerm(bizrec.Fold(ex.Text), b) {
 					c.Fix = ex.Fix
@@ -133,39 +140,39 @@ func ScoreVoice(draft, channel string, v Voice) VoiceScore {
 			if rq.Note != "" {
 				d += " " + rq.Note
 			}
-			add(VoiceCheck{Rule: "required", Penalty: 10, Detail: d})
+			add(VoiceCheck{Rule: "required", Penalty: 10, Detail: d, Args: []string{rq.Term, rq.Note}})
 		}
 	}
 	if t, ok := v.Channels[ch]; ok {
 		if n := wordCount(draft); t.MaxWords > 0 && n > t.MaxWords {
-			add(VoiceCheck{Rule: "length", Penalty: 10, Detail: fmt.Sprintf("Tiene %d palabras y para %s el máximo es %d.", n, ch, t.MaxWords)})
+			add(VoiceCheck{Rule: "length", Penalty: 10, Detail: fmt.Sprintf("Tiene %d palabras y para %s el máximo es %d.", n, ch, t.MaxWords), Args: []string{fmt.Sprint(n), ch, fmt.Sprint(t.MaxWords)}})
 		}
 		if !t.AllowEmoji && hasEmoji(draft) {
-			add(VoiceCheck{Rule: "emoji", Penalty: 5, Detail: "Lleva emojis y en " + ch + " la marca no los usa."})
+			add(VoiceCheck{Rule: "emoji", Penalty: 5, Detail: "Lleva emojis y en " + ch + " la marca no los usa.", Args: []string{ch}})
 		}
 		if n := strings.Count(draft, "!"); t.MaxExclaim > 0 && n > t.MaxExclaim {
-			add(VoiceCheck{Rule: "exclamation", Penalty: 5, Detail: fmt.Sprintf("Tiene %d exclamaciones; el máximo para %s es %d.", n, ch, t.MaxExclaim)})
+			add(VoiceCheck{Rule: "exclamation", Penalty: 5, Detail: fmt.Sprintf("Tiene %d exclamaciones; el máximo para %s es %d.", n, ch, t.MaxExclaim), Args: []string{fmt.Sprint(n), ch, fmt.Sprint(t.MaxExclaim)}})
 		}
 		switch t.Formality {
 		case "usted":
 			if reTu.MatchString(strings.ToLower(draft)) {
-				add(VoiceCheck{Rule: "formality", Penalty: 10, Detail: "Tutea al lector y en " + ch + " la marca habla de usted."})
+				add(VoiceCheck{Rule: "formality", Penalty: 10, Detail: "Tutea al lector y en " + ch + " la marca habla de usted.", Code: "formality_usted", Args: []string{ch}})
 			}
 		case "tu":
 			if reUsted.MatchString(strings.ToLower(draft)) && !reTu.MatchString(strings.ToLower(draft)) {
-				add(VoiceCheck{Rule: "formality", Penalty: 10, Detail: "Habla de usted y en " + ch + " la marca tutea."})
+				add(VoiceCheck{Rule: "formality", Penalty: 10, Detail: "Habla de usted y en " + ch + " la marca tutea.", Code: "formality_tu", Args: []string{ch}})
 			}
 		}
 	}
 	// rhythm: very long sentences read like a contract; compare with the examples the brand marked as good
 	if long := longestSentence(draft); long > 45 && (len(v.Good) == 0 || long > 2*avgWords(v.Good)+10) {
-		add(VoiceCheck{Rule: "rhythm", Penalty: 5, Detail: fmt.Sprintf("Hay una frase de %d palabras; los ejemplos de la marca son más cortos.", long)})
+		add(VoiceCheck{Rule: "rhythm", Penalty: 5, Detail: fmt.Sprintf("Hay una frase de %d palabras; los ejemplos de la marca son más cortos.", long), Args: []string{fmt.Sprint(long)}})
 	}
 	if score < 0 {
 		score = 0
 	}
 	if len(checks) == 0 {
-		checks = append(checks, VoiceCheck{Rule: "ok", Pass: true, Detail: "Cumple las reglas de voz que se pueden comprobar. El tono sigue necesitando una lectura humana."})
+		checks = append(checks, VoiceCheck{Rule: "ok", Code: "ok", Pass: true, Detail: "Cumple las reglas de voz que se pueden comprobar. El tono sigue necesitando una lectura humana."})
 	}
 	return VoiceScore{Score: score, Checks: checks, Passed: score >= PassScore && !bannedHit}
 }

@@ -35,7 +35,7 @@ export const TAB_SECTIONS: Record<CompanyTab, readonly string[]> = {
   results: ["outcomes", "adoption", "reports", "okr", "portfolio", "board"],
   rollout: [],
   pilots: [],
-  budget: ["annual", "chargeback", "sla", "spend", "contract", "controls", "capture"],
+  budget: ["annual", "chargeback", "sla", "spend", "contract", "controls", "capture", "authority", "p2p", "expenses", "pack"],
   traces: ["sessions", "audit", "retention"],
   reviews: [],
   platform: ["identity", "members", "connections", "protection", "slo", "kill", "channels", "api", "policies", "queue"],

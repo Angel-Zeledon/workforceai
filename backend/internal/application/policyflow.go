@@ -59,6 +59,8 @@ type PolicyService struct {
 	// access: the requester resolver, the resource labeler and the rules cache of the RBAC + ABAC access rules
 	// (access_flow.go). It has its own lock because Decide holds mu while it builds the subject.
 	access accessCache
+	// memCommits is the ledger of commitments of the authority matrix when there is no Counters store.
+	memCommits map[string][]commitRecord
 }
 
 // SetScopeResolver installs how to find the project and batch of a request (nil disables project/batch scopes).
@@ -96,6 +98,8 @@ type PolicyInput struct {
 	Args        map[string]any
 	Risk        string
 	RequestedBy string // the human on whose behalf the agent acts ("" in demo mode)
+	// TaskID is the task the request belongs to (the ledger of commitments of the authority matrix).
+	TaskID string
 
 	// project and batch of the request (filled by prepare from the run's context; scope permissions only).
 	projectID, batchID string
@@ -115,12 +119,14 @@ type PolicyVerdict struct {
 	NoSelfApproval    bool
 	// ApproverKind/ApproverRef are who the matching rule names as approver ("" = the default of the agent's
 	// department); DeadlineHours is the business time each level has before the approval goes up.
-	ApproverKind  string
-	ApproverRef   string
+	ApproverKind string
+	ApproverRef  string
+	// Chain: one approver per level, in order (the authority matrix); empty for a plain approval.
+	Chain         []domain.ApprovalLevel
 	DeadlineHours int
 	Autonomy      string
-	ArgsHash          string
-	Amount            *float64
+	ArgsHash      string
+	Amount        *float64
 }
 
 // Allowed, NeedsApproval and Denied are convenience predicates.
@@ -377,6 +383,7 @@ func (p *PolicyService) decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	if !applies(rules, in.Agent.ID) {
 		applyPricing(&v, rules.Governance, in) // discount and margin rules apply to every company, with their defaults
+		p.applyAuthority(ctx, org, &v, rules.Governance, in)
 		v.NoSelfApproval = v.NeedsApproval() && rules.Governance.SelfApprovalForbidden()
 		return v
 	}
@@ -415,6 +422,7 @@ func (p *PolicyService) decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		v.ApproverKind, v.ApproverRef, v.DeadlineHours = string(req.Approver.Kind), req.Approver.Ref, req.DeadlineHours
 	}
 	applyPricing(&v, rules.Governance, in)
+	p.applyAuthority(ctx, org, &v, rules.Governance, in)
 	return v
 }
 

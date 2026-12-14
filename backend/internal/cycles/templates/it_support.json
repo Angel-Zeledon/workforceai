@@ -1,0 +1,306 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "it_support",
+  "version": "2026.12.2",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "it.altas_bajas_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Altas, cambios y bajas de la semana (cada lunes)",
+          "note": "Personas que entran, cambian de puesto o salen, contra sus cuentas y accesos."
+        },
+        "en": {
+          "title": "Joiners, movers and leavers of the week (every Monday)",
+          "note": "People joining, moving or leaving, against their accounts and access."
+        },
+        "pt": {
+          "title": "Admissões, mudanças e desligamentos da semana (toda segunda)",
+          "note": "Pessoas que entram, mudam de cargo ou saem, contra suas contas e acessos."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Accesos",
+        "i18n": {
+          "es": {
+            "text": "Cruza la lista de altas, cambios de puesto y bajas de la semana de la carpeta con las cuentas y accesos activos: quién debe tener cuentas nuevas, quién conserva accesos de su puesto anterior y quién se fue y sigue con acceso. Propón las solicitudes; los accesos los aprueba quien corresponde.",
+            "suggestion": "Cruza las altas y bajas de la semana con las cuentas activas"
+          },
+          "en": {
+            "text": "Match this week's list of joiners, movers and leavers in the folder against the active accounts and access: who needs new accounts, who keeps access from a previous role and who left and still has access. Propose the requests; access is approved by the right person.",
+            "suggestion": "Match this week's joiners and leavers with the active accounts"
+          },
+          "pt": {
+            "text": "Cruze a lista de admissões, mudanças de cargo e desligamentos da semana da pasta com as contas e acessos ativos: quem deve ter contas novas, quem mantém acessos do cargo anterior e quem saiu e continua com acesso. Proponha as solicitações; os acessos são aprovados por quem de direito.",
+            "suggestion": "Cruze as admissões e desligamentos da semana com as contas ativas"
+          }
+        }
+      }
+    },
+    {
+      "id": "it.cab_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 2,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Comité de cambios (CAB, cada martes)",
+          "note": "Cambios propuestos para la semana, con riesgo, plan de reversa y ventana."
+        },
+        "en": {
+          "title": "Change advisory board (CAB, every Tuesday)",
+          "note": "Changes proposed for the week, with risk, rollback plan and window."
+        },
+        "pt": {
+          "title": "Comitê de mudanças (CAB, toda terça)",
+          "note": "Mudanças propostas para a semana, com risco, plano de reversão e janela."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Cambios",
+        "i18n": {
+          "es": {
+            "text": "Prepara la agenda del comité de cambios con las solicitudes de la carpeta: para cada cambio, qué es, a quién afecta, riesgo, plan de reversa, ventana propuesta y lo que falta para decidirlo. Marca los de emergencia aparte. El comité decide; el agente no aprueba cambios.",
+            "suggestion": "Prepara la agenda del comité de cambios (CAB)"
+          },
+          "en": {
+            "text": "Prepare the change advisory board agenda from the requests in the folder: for each change, what it is, who it affects, risk, rollback plan, proposed window and what is missing to decide it. Mark emergency changes separately. The board decides; the agent does not approve changes.",
+            "suggestion": "Prepare the change advisory board (CAB) agenda"
+          },
+          "pt": {
+            "text": "Prepare a pauta do comitê de mudanças com as solicitações da pasta: para cada mudança, o que é, quem afeta, risco, plano de reversão, janela proposta e o que falta para decidi-la. Marque as de emergência à parte. O comitê decide; o agente não aprova mudanças.",
+            "suggestion": "Prepare a pauta do comitê de mudanças (CAB)"
+          }
+        }
+      }
+    },
+    {
+      "id": "it.ventana_parches",
+      "countries": [],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 14,
+        "roll": "back"
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "source": "Los fabricantes publican parches en un ciclo mensual; la fecha exacta la anuncia cada fabricante",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Fecha aproximada (segunda semana del mes): confirma la fecha real en el aviso de cada fabricante.",
+        "en": "Approximate date (second week of the month): confirm the real date in each vendor's notice.",
+        "pt": "Data aproximada (segunda semana do mês): confirme a data real no aviso de cada fornecedor."
+      },
+      "i18n": {
+        "es": {
+          "title": "Ventana de parches del mes",
+          "note": "Los fabricantes publican parches de seguridad cada mes (los de Microsoft, el segundo martes); se planea la ventana de instalación."
+        },
+        "en": {
+          "title": "Monthly patch window",
+          "note": "Vendors release security patches every month (Microsoft's on the second Tuesday); the installation window is planned."
+        },
+        "pt": {
+          "title": "Janela de patches do mês",
+          "note": "Os fornecedores publicam patches de segurança todo mês (os da Microsoft, na segunda terça); planeja-se a janela de instalação."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Cambios",
+        "i18n": {
+          "es": {
+            "text": "Planea la ventana de parches de {{mes}} con el inventario de la carpeta: sistemas que requieren parches críticos, orden de instalación (primero un grupo piloto), ventana propuesta, plan de reversa y a quién avisar. Genera la solicitud de cambio para el comité; nada se instala solo.",
+            "suggestion": "Planea la ventana de parches de {{mes}}"
+          },
+          "en": {
+            "text": "Plan the {{mes}} patch window from the inventory in the folder: systems needing critical patches, installation order (a pilot group first), proposed window, rollback plan and whom to notify. Create the change request for the board; nothing is installed on its own.",
+            "suggestion": "Plan the {{mes}} patch window"
+          },
+          "pt": {
+            "text": "Planeje a janela de patches de {{mes}} com o inventário da pasta: sistemas que exigem patches críticos, ordem de instalação (primeiro um grupo piloto), janela proposta, plano de reversão e quem avisar. Gere a solicitação de mudança para o comitê; nada é instalado sozinho.",
+            "suggestion": "Planeje a janela de patches de {{mes}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "it.licencias_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Licencias y suscripciones por renovar",
+          "note": "Licencias, certificados y suscripciones que vencen en los próximos 90 días, y las que no se usan."
+        },
+        "en": {
+          "title": "Licenses and subscriptions to renew",
+          "note": "Licenses, certificates and subscriptions expiring in the next 90 days, and those not in use."
+        },
+        "pt": {
+          "title": "Licenças e assinaturas a renovar",
+          "note": "Licenças, certificados e assinaturas que vencem nos próximos 90 dias, e as que não são usadas."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Activos",
+        "i18n": {
+          "es": {
+            "text": "Con el inventario de activos y licencias de la carpeta, lista las licencias, certificados y suscripciones que vencen en los próximos 90 días: proveedor, fecha, costo, usuarios que la usan y si conviene renovar, reducir o cancelar. Ordena por fecha. La renovación la aprueba quien tiene el presupuesto.",
+            "suggestion": "Lista las licencias y suscripciones que vencen en 90 días"
+          },
+          "en": {
+            "text": "From the asset and license inventory in the folder, list the licenses, certificates and subscriptions expiring in the next 90 days: vendor, date, cost, users and whether to renew, reduce or cancel. Sort by date. The budget owner approves the renewal.",
+            "suggestion": "List the licenses and subscriptions expiring in 90 days"
+          },
+          "pt": {
+            "text": "Com o inventário de ativos e licenças da pasta, liste as licenças, certificados e assinaturas que vencem nos próximos 90 dias: fornecedor, data, custo, usuários e se convém renovar, reduzir ou cancelar. Ordene por data. A renovação é aprovada por quem tem o orçamento.",
+            "suggestion": "Liste as licenças e assinaturas que vencem em 90 dias"
+          }
+        }
+      }
+    },
+    {
+      "id": "it.revision_accesos",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 10,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión trimestral de accesos",
+          "note": "Cuentas con privilegios y accesos a sistemas críticos, para que cada responsable los confirme."
+        },
+        "en": {
+          "title": "Quarterly access review",
+          "note": "Privileged accounts and access to critical systems, for each owner to confirm."
+        },
+        "pt": {
+          "title": "Revisão trimestral de acessos",
+          "note": "Contas com privilégios e acessos a sistemas críticos, para que cada responsável os confirme."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Accesos",
+        "i18n": {
+          "es": {
+            "text": "Prepara la revisión de accesos de {{trimestre}}: cuentas con privilegios de administración y accesos a sistemas críticos, por responsable, con la fecha del último uso, cuentas inactivas más de 90 días y las que no tienen dueño. Genera la lista para que cada responsable confirme o retire. Nada se retira solo.",
+            "suggestion": "Prepara la revisión de accesos de {{trimestre}}"
+          },
+          "en": {
+            "text": "Prepare the access review for {{trimestre}}: accounts with administration privileges and access to critical systems, by owner, with the last-use date, accounts inactive for more than 90 days and those with no owner. Produce the list for each owner to confirm or remove. Nothing is removed on its own.",
+            "suggestion": "Prepare the {{trimestre}} access review"
+          },
+          "pt": {
+            "text": "Prepare a revisão de acessos de {{trimestre}}: contas com privilégios de administração e acessos a sistemas críticos, por responsável, com a data do último uso, contas inativas há mais de 90 dias e as que não têm dono. Gere a lista para que cada responsável confirme ou retire. Nada é retirado sozinho.",
+            "suggestion": "Prepare a revisão de acessos de {{trimestre}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "it.prueba_respaldos",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 15,
+        "months": [
+          3,
+          6,
+          9,
+          12
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Prueba trimestral de restauración de respaldos",
+          "note": "Una restauración de prueba de los sistemas críticos, con el tiempo que tomó."
+        },
+        "en": {
+          "title": "Quarterly backup restore test",
+          "note": "A test restore of the critical systems, with how long it took."
+        },
+        "pt": {
+          "title": "Teste trimestral de restauração de backups",
+          "note": "Uma restauração de teste dos sistemas críticos, com o tempo que levou."
+        }
+      },
+      "task": {
+        "agent_role": "it_support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Runbooks",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de la prueba de restauración del trimestre: sistemas críticos a probar, qué respaldo usar, quién la hace, criterio de éxito y el tiempo de recuperación esperado. Con los resultados de la última prueba, lista lo que falló y quedó pendiente.",
+            "suggestion": "Prepara la prueba de restauración de respaldos del trimestre"
+          },
+          "en": {
+            "text": "Prepare the quarter's restore test plan: critical systems to test, which backup to use, who does it, success criteria and the expected recovery time. With the last test's results, list what failed and remains pending.",
+            "suggestion": "Prepare the quarter's backup restore test"
+          },
+          "pt": {
+            "text": "Prepare o plano do teste de restauração do trimestre: sistemas críticos a testar, qual backup usar, quem faz, critério de sucesso e o tempo de recuperação esperado. Com os resultados do último teste, liste o que falhou e ficou pendente.",
+            "suggestion": "Prepare o teste de restauração de backups do trimestre"
+          }
+        }
+      }
+    }
+  ]
+}
