@@ -32,7 +32,7 @@ export function InboxFeed({ workspaceId }: { workspaceId: string }) {
     retry: false,
   });
   const mark = useMutation({
-    mutationFn: inboxApi.markRead,
+    mutationFn: (b: Parameters<typeof inboxApi.markRead>[0]) => inboxApi.markRead(b),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inbox'] }),
   });
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];

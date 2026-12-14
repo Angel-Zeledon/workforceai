@@ -16,7 +16,7 @@ export function InboxPreferences() {
   const qc = useQueryClient();
   const prefs = useQuery({ queryKey: ['inbox', 'prefs'], queryFn: () => inboxApi.preferences(), retry: false });
   const save = useMutation({
-    mutationFn: inboxApi.savePreferences,
+    mutationFn: (b: Parameters<typeof inboxApi.savePreferences>[0]) => inboxApi.savePreferences(b),
     onSuccess: (data) => qc.setQueryData(['inbox', 'prefs'], data),
   });
   if (prefs.isLoading) return null;
