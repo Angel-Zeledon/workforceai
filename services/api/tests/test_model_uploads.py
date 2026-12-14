@@ -189,6 +189,16 @@ class _Evil:
         return (os.system, (f"touch {self.marker}",))
 
 
+class _Spawn:
+    def __init__(self, marker: str) -> None:
+        self.marker = marker
+
+    def __reduce__(self):  # noqa: ANN204
+        import subprocess
+
+        return (subprocess.check_call, (["touch", self.marker],))
+
+
 # ------------------------------------------------------------------ the happy paths
 def test_sklearn_joblib_pipeline_is_checked_registered_deployed_and_served_as_onnx(w: World) -> None:
     X, _y = _frame()
@@ -329,12 +339,13 @@ def test_malicious_pickle_never_runs_in_the_api_and_is_contained(w: World, tmp_p
 
 
 def test_the_audit_hook_stops_code_even_when_the_allowlist_is_widened(make, tmp_path: Path) -> None:
-    # An operator who allowlists ``os`` / ``posix`` still does not let a pickle start programs.
-    w = World(make(PYCARET_MODEL_UPLOAD_EXTRA_MODULES="os,posix,nt"))
+    # An operator who allowlists ``subprocess`` still does not let a pickle start programs:
+    # the name passes the allowlist, the sandbox's audit hook stops the process start.
+    w = World(make(PYCARET_MODEL_UPLOAD_EXTRA_MODULES="subprocess"))
     marker = tmp_path / "pwned2"
-    r = w.upload("model.pkl", pickle.dumps(_Evil(str(marker))))
+    r = w.upload("model.pkl", pickle.dumps(_Spawn(str(marker))))
     assert r.status_code == 422, r.text
-    assert _code(r) == "model_upload_blocked" and r.json()["params"]["operation"] == "os.system"
+    assert _code(r) == "model_upload_blocked" and r.json()["params"]["operation"] == "subprocess.Popen"
     assert not marker.exists()
 
 

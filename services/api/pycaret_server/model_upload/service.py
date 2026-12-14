@@ -588,6 +588,7 @@ def validate(
     except ApiError as exc:
         row.status = "failed"
         row.error_code = exc.code
+        _drop(row.artifact_uri)  # a refused file is not kept (the row and its hash are)
         row.report = {"format": fmt.key, "executable": fmt.executable, "error": {"code": exc.code, "params": exc.params}}
         _audit(db, user, row, "model_upload.rejected")
         db.commit()
