@@ -66,9 +66,11 @@ describe('DryRunPanel', () => {
   });
 
   it('names a failed signature check instead of a generic error', async () => {
-    dryRun.mockRejectedValue({
-      response: { status: 409, data: { code: 'artifact_integrity_failed', detail: 'x', params: {} } },
-    });
+    dryRun.mockRejectedValue(
+      Object.assign(new Error('409'), {
+        response: { status: 409, data: { code: 'artifact_integrity_failed', detail: 'x', params: {} } },
+      }),
+    );
     setup();
     await screen.findByRole('textbox', { name: 'Payload' });
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
