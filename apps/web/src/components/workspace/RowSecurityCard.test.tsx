@@ -114,7 +114,7 @@ describe('RowSecurityCard', () => {
     const add = screen.getByRole('button', { name: /add rule/i });
     expect(add).toBeDisabled();
     await user.type(screen.getByLabelText('Name'), 'Reps');
-    await user.selectOptions(screen.getByLabelText('Data source', { selector: 'select' }), 'ds1');
+    await user.selectOptions(screen.getAllByLabelText('Data source', { selector: 'select' })[0], 'ds1');
     await user.type(screen.getByLabelText('Column'), 'region');
     await user.type(screen.getByLabelText('Attribute name'), 'region');
     await waitFor(() => expect(add).toBeEnabled());
