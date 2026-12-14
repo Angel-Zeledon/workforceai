@@ -8,12 +8,12 @@ export interface DeptOffice {
 }
 export interface DeptViewer { admin: boolean }
 
-export const DEPT_TABS = ["summary", "people", "agents", "folders", "rules", "budget", "subs", "activity"] as const;
+export const DEPT_TABS = ["summary", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
 export type DeptTab = (typeof DEPT_TABS)[number];
 
 const ALIAS: Record<string, DeptTab> = {
   resumen: "summary", personas: "people", agentes: "agents", carpetas: "folders", archivos: "folders",
-  reglas: "rules", aprobaciones: "rules", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity",
+  reglas: "rules", aprobaciones: "rules", arranque: "start", "primera-semana": "start", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity",
 };
 
 /** `?tab=` of the address: names in Spanish or English; anything else opens the summary. */
@@ -25,9 +25,11 @@ export function resolveDeptTab(raw: string | null | undefined): DeptTab {
 
 /** The tabs a person sees: a leader of the department sees all eight; somebody who only enters it (not its leader) does not
  *  get the ones that change rules, money or the tree. */
-export function visibleTabs(o: Pick<DeptOffice, "can_manage">, v: DeptViewer): DeptTab[] {
-  if (o.can_manage || v.admin) return [...DEPT_TABS];
-  return DEPT_TABS.filter((k) => k !== "rules" && k !== "budget" && k !== "subs");
+export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: boolean }, v: DeptViewer): DeptTab[] {
+  // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General
+  const all = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
+  if (o.can_manage || v.admin) return all;
+  return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "start");
 }
 
 /** The tab to draw: the asked one when it is visible, else the summary. */
