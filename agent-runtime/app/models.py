@@ -1279,3 +1279,42 @@ class SplitResponse(_Base):
     join_instructions: str = ""
     source: Literal["rules", "llm", "simulation"]
     usage: Usage | None = None
+
+class AssistPlanRequest(_ProviderPolicyMixin):
+    """Interface assistant: what a person said plus what the screen offers. The utterance is data; the backend validates
+    the steps that come back (internal/uiassist) before anything reaches the screen."""
+
+    utterance: str = Field(default="", max_length=600)
+    route: str = Field(default="", max_length=200)
+    targets: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    form: dict[str, Any] | None = None
+    locale: Locale = "es"
+
+    _norm = field_validator("locale", mode="before")(normalize_locale)
+
+
+class AssistPlanResponse(_Base):
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    summary: str = ""
+    usage: Usage | None = None
+    provider: str | None = None
+    model: str | None = None
+
+
+class SpeakRequest(_ProviderPolicyMixin):
+    """Voice mode: the text of an answer -> audio, only where the department's provider policy lets that text go.
+    ``dry_run`` asks whether the rules allow any provider that can speak, without any text."""
+
+    text: str = Field(default="", max_length=4000)
+    lang: str = Field(default="es", max_length=10)
+    voice: str = Field(default="", max_length=32)
+    dry_run: bool = False
+
+
+class SpeakResponse(_Base):
+    audio_b64: str = Field(default="", repr=False)
+    mime: str = "audio/mpeg"
+    available: bool = True
+    usage: Usage | None = None
+    provider: str | None = None
+    model: str | None = None

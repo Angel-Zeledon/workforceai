@@ -1137,6 +1137,21 @@ class CrewAIEngine(AgentEngine):
             raise bad_output("empty summary")
         return SummarizeResponse(text=text, usage=usage, provider=usage.provider, model=usage.model)
 
+    async def assist_plan(self, req):
+        """Interface assistant: steps for the screen, as JSON. Any failure of the model is a failure of this call (the
+        backend then uses its deterministic rules); what comes back is validated by the backend, never trusted."""
+        from .assist import AssistLLM, build_assist_prompt
+        from .models import AssistPlanResponse
+
+        res, usage = await self._run(
+            role="Asistente de la interfaz", goal="Convertir lo que dice una persona en pasos sobre la pantalla, sin inventar destinos ni campos",
+            backstory=system_rules(req.locale, "neutral"),
+            description=build_assist_prompt(req.utterance, req.route, req.targets, req.form, req.locale),
+            expected="JSON con steps y summary", schema=AssistLLM, policy=policy_from_request(req, "assist"), kind="assist",
+            max_cost_usd=req.max_cost_usd)
+        steps = [s.model_dump() for s in res.steps][:12]
+        return AssistPlanResponse(steps=steps, summary=(res.summary or "")[:200], usage=usage, provider=usage.provider, model=usage.model)
+
     async def extract(self, req):
         """Values of a schema out of a document, with their citations. Same provider policy as every call (the
         organization's keys, allowed providers, tiers, region, zero retention), the budget guard and the usage record."""

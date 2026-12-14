@@ -49,6 +49,8 @@ var defaultCallMaxTokens = map[domain.UsageKind]int{
 	UsageSummarize:         2000,
 	UsageExtract:           3000,
 	UsageTranscribe:        1000,
+	UsageAssist:            700,
+	UsageSpeak:             100,
 	UsageSplit:             1500,
 }
 
@@ -96,7 +98,7 @@ func callEstimateUSD(model string, kind domain.UsageKind, payload any) float64 {
 // calls (chat, summarize) carry no tool manuals; the planner calls carry the agent list and the planning rules.
 func promptOverhead(kind domain.UsageKind) int {
 	switch kind {
-	case domain.UsageChat, UsageSummarize, UsageExtract, UsageTranscribe:
+	case domain.UsageChat, UsageSummarize, UsageExtract, UsageTranscribe, UsageAssist, UsageSpeak:
 		return 700
 	case domain.UsagePlan, UsagePlanPhases, UsagePlanPhase, UsageReplan, UsageCounterargument, UsageDebate:
 		return 1200

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
 import { myTasksApi, type OfficeChoice } from "@/lib/automationApi";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 import { whenParts, weekdayKey, type Proposal } from "@/lib/automationLogic";
 
 // The card the assistant shows when somebody asks for something that repeats («cada lunes a las 9 mándame el resumen de
@@ -52,15 +53,26 @@ export function ScheduleCard({ proposal, offices, onSaved, onDismiss }: { propos
       setDone(true); onSaved();
     } catch (e) { setErr(errorText(e, { fallbackKey: "auto.task.err.save" })); } finally { setBusy(false); }
   }
+  const hi = useAssistForm("scheduled-task", {
+    enabled: !done,
+    values: { title, instruction, time, office },
+    set: {
+      title: (v) => setTitle(v.slice(0, 120)), instruction: (v) => setInstruction(v.slice(0, 2000)),
+      time: (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v.trim()); if (m && Number(m[1]) < 24 && Number(m[2]) < 60) setTime(`${m[1].padStart(2, "0")}:${m[2]}`); },
+      office: (v) => { if (offices.some((o) => o.id === v)) setOffice(v); },
+    },
+    options: { office: offices.map((o) => ({ value: o.id, label: o.name })) },
+    actions: { confirm },
+  });
   if (done) return null;
   return (
     <div className="my-2 rounded-[10px] border border-line-strong bg-panel p-3.5 shadow-sm" data-testid="schedule-card">
       <div className="mb-2 text-[13px] font-semibold text-ink">{t("auto.card.title")}</div>
       <label className="mb-2 block text-[12px] text-ink2">{t("auto.card.what")}
-        <input className={`${input} mt-1`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        <input className={`${input} mt-1 ${hi("title")}`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="mb-2 block text-[12px] text-ink2">{t("auto.card.instruction")}
-        <textarea className={`${input} mt-1 min-h-[56px]`} value={instruction} maxLength={2000} onChange={(e) => setInstruction(e.target.value)} />
+        <textarea className={`${input} mt-1 min-h-[56px] ${hi("instruction")}`} value={instruction} maxLength={2000} onChange={(e) => setInstruction(e.target.value)} />
       </label>
       <div className="mb-2 flex flex-wrap items-end gap-3 text-[12px] text-ink2">
         <div>
@@ -68,7 +80,7 @@ export function ScheduleCard({ proposal, offices, onSaved, onDismiss }: { propos
           <div className="mt-1 text-[13px] font-medium text-ink">{t(when.key, { ...when.vars, days })}</div>
         </div>
         <label>{t("auto.card.time")}
-          <input type="time" className={`${input} mt-1 w-[110px]`} value={time} onChange={(e) => setTime(e.target.value)} />
+          <input type="time" className={`${input} mt-1 w-[110px] ${hi("time")}`} value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
         <div>
           <div>{t("auto.card.zone")}</div>
@@ -77,7 +89,7 @@ export function ScheduleCard({ proposal, offices, onSaved, onDismiss }: { propos
       </div>
       {offices.length > 1 && (
         <label className="mb-2 block text-[12px] text-ink2">{t("auto.card.office")}
-          <select className={`${input} mt-1`} value={office} onChange={(e) => setOffice(e.target.value)}>
+          <select className={`${input} mt-1 ${hi("office")}`} value={office} onChange={(e) => setOffice(e.target.value)}>
             {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </label>

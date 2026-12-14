@@ -20,6 +20,7 @@ import (
 	"aiworkforce/backend/internal/mytasks"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/triggers"
+	"aiworkforce/backend/internal/uiassist"
 	"aiworkforce/backend/internal/voice"
 )
 
@@ -165,10 +166,17 @@ func wireExtractions(cfg config.Config, pg *postgres.Store, rec *application.Rec
 }
 
 // wireVoice builds dictation: the platform transcribes only when the department's data rules allow it.
-func wireVoice(cfg config.Config, cw connWiring, guard *dataguard.Service, of *offices.Service, orch *application.Orchestrator) *api.VoiceDeps {
-	d := &api.VoiceDeps{}
+func wireVoice(cfg config.Config, pg *postgres.Store, cw connWiring, guard *dataguard.Service, of *offices.Service, orch *application.Orchestrator) *api.VoiceDeps {
+	d := &api.VoiceDeps{Settings: &voice.MemorySettings{}}
+	if pg != nil {
+		d.Settings = pg.VoiceSettings()
+	}
 	if orch != nil { // the runtime applies the company's provider policy: own keys, allowed providers, region, zero retention
 		d.Transcriber = runtimeTranscriber{orch: orch}
+		d.Speaker = runtimeSpeaker{orch: orch}
+		d.Assist = func(_ context.Context, org, office string) uiassist.Model {
+			return runtimeAssist{orch: orch, org: org, office: office}
+		}
 	}
 	d.Policy = func(ctx context.Context, org, office string) (voice.Policy, bool) {
 		p := voice.Policy{}
@@ -265,4 +273,108 @@ func voiceReason(reason string) string {
 		return voice.ReasonDataPolicy
 	}
 	return voice.ReasonNoProvider
+}
+
+// runtimeSpeaker reads answers aloud through the runtime (POST /v1/speak): the text goes only to a provider the
+// department's data policy allows, after the department's personal-data rules; the cost goes to the ledger.
+type runtimeSpeaker struct{ orch *application.Orchestrator }
+
+func (t runtimeSpeaker) ctx(ctx context.Context, org, office string) context.Context {
+	ctx = application.WithOrg(ctx, org)
+	return application.WithRequestOffice(application.WithoutRequestOffice(ctx), officeOrEmpty(office))
+}
+
+func (t runtimeSpeaker) Check(ctx context.Context, org, office string) string {
+	switch t.orch.SpeakAvailable(t.ctx(ctx, org, office)) {
+	case "":
+		return ""
+	case "zero_retention":
+		return voice.ReasonZeroRetention
+	case "region":
+		return voice.ReasonRegion
+	case "data_policy":
+		return voice.ReasonDataPolicy
+	}
+	return voice.ReasonNoProvider
+}
+
+func (t runtimeSpeaker) Speak(ctx context.Context, org, office, text, lang, voiceName string) ([]byte, string, error) {
+	out, err := t.orch.Speak(t.ctx(ctx, org, office), application.SpeakRequest{Text: text, Lang: lang, Voice: voiceName})
+	var blocked *application.SpeakBlocked
+	var ex *application.Exceeded
+	switch {
+	case errors.As(err, &blocked):
+		return nil, "", &voice.Blocked{Reason: voiceReason(blocked.Reason)}
+	case errors.As(err, &ex):
+		return nil, "", voice.ErrBudget
+	case err != nil:
+		return nil, "", err
+	}
+	audio, derr := base64.StdEncoding.DecodeString(out.AudioB64)
+	if derr != nil || len(audio) == 0 {
+		return nil, "", voice.ErrUnreadable
+	}
+	mime := out.Mime
+	if mime == "" {
+		mime = "audio/mpeg"
+	}
+	return audio, mime, nil
+}
+
+// runtimeAssist is the company's model as the interface assistant's proposer (POST /v1/assist-plan). Whatever it returns is
+// untrusted: internal/uiassist validates every step before the screen sees it.
+type runtimeAssist struct {
+	orch        *application.Orchestrator
+	org, office string
+}
+
+func (a runtimeAssist) Propose(ctx context.Context, in uiassist.ModelInput) (uiassist.ModelOutput, error) {
+	ctx = application.WithOrg(ctx, a.org)
+	ctx = application.WithRequestOffice(application.WithoutRequestOffice(ctx), officeOrEmpty(a.office))
+	req := application.AssistPlanRequest{Utterance: in.Utterance, Route: in.Route, Locale: in.Locale}
+	for _, t := range in.Targets {
+		req.Targets = append(req.Targets, map[string]any{"id": t.ID, "kind": t.Kind, "label": t.Label, "route": t.Route})
+	}
+	for _, f := range in.Forms {
+		fields := make([]map[string]any, 0, len(f.Fields))
+		for _, fl := range f.Fields {
+			m := map[string]any{"name": fl.Name, "label": fl.Label, "type": fl.Type}
+			if len(fl.Options) > 0 {
+				m["options"] = fl.Options
+			}
+			fields = append(fields, m)
+		}
+		acts := make([]map[string]any, 0, len(f.Actions))
+		for _, ac := range f.Actions {
+			if !ac.Bulk {
+				acts = append(acts, map[string]any{"id": ac.ID, "label": ac.Label, "risk": ac.Risk})
+			}
+		}
+		form := map[string]any{"id": f.ID, "label": f.Label, "route": f.Route, "tab": f.Tab, "fields": fields, "actions": acts, "visible": f.ID == in.Visible}
+		if f.ID == in.Visible {
+			req.Form = form
+		} else {
+			req.Targets = append(req.Targets, map[string]any{"id": f.ID, "kind": "form", "label": f.Label, "route": f.Route, "tab": f.Tab})
+		}
+	}
+	resp, err := a.orch.AssistPlan(ctx, req)
+	if err != nil {
+		return uiassist.ModelOutput{}, err
+	}
+	out := uiassist.ModelOutput{Summary: resp.Summary}
+	for _, m := range resp.Steps {
+		st := uiassist.Step{}
+		str := func(k string) string { v, _ := m[k].(string); return v }
+		st.Kind, st.Target, st.Form, st.Field, st.Value, st.Action, st.Text = str("kind"), str("target"), str("form"), str("field"), str("value"), str("action"), str("text")
+		if p, ok := m["params"].(map[string]any); ok {
+			st.Params = map[string]string{}
+			for k, v := range p {
+				if sv, ok := v.(string); ok {
+					st.Params[k] = sv
+				}
+			}
+		}
+		out.Steps = append(out.Steps, st)
+	}
+	return out, nil
 }

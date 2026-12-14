@@ -36,6 +36,7 @@ import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
 import { DictationButton } from "../automation/VoiceDictation";
+import { VoiceModeButton } from "../voice/VoiceHost";
 import { ScheduleFromText } from "../automation/ScheduleCard";
 import { looksRecurring } from "@/lib/automationLogic";
 import { DeskAsk } from "../desk/DeskAsk";
@@ -390,7 +391,7 @@ export function SimpleHome() {
                 {pinBar}
                 {moreBar}
               </div>
-              <ChatInput key={agentId} trail={<DictationButton />} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
+              <ChatInput key={agentId} trail={<><VoiceModeButton /><DictationButton /></>} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
                 placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
             </div>

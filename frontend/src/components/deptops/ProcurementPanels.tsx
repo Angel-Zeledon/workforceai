@@ -7,6 +7,7 @@ import { btnGhost, btnPrimary } from "../org/shared";
 import { Loading } from "../ui";
 import { Card, Empty, Field, inputCls, PanelHead, Pill, useAction, useLoad } from "../bizwork/shared";
 import { DopsError, sel } from "./shared";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const DOC_TYPES = ["tax_certificate", "insurance", "repse", "contract", "bank_certificate", "other"];
@@ -22,6 +23,15 @@ export function SuppliersPanel({ officeId }: { officeId: string }) {
   const [f, setF] = useState({ name: "", country: "MX", tax_id: "", services: false, need_insurance: false, need_contract: false });
   const [doc, setDoc] = useState({ supplier: "", type: "tax_certificate", number: "", expires: "", ref: "" });
   const run = (fn: () => Promise<unknown>) => act.run(async () => { await fn(); reload(); org.reload(); });
+  // voice / typed control: adding the supplier is a confirmed action
+  const hi = useAssistForm("supplier-file", {
+    values: { name: f.name, country: f.country, tax_id: f.tax_id, services: f.services, need_insurance: f.need_insurance, need_contract: f.need_contract },
+    set: {
+      name: (v) => setF((x) => ({ ...x, name: v })), country: (v) => setF((x) => ({ ...x, country: v.slice(0, 2).toUpperCase() })), tax_id: (v) => setF((x) => ({ ...x, tax_id: v })),
+      services: (v) => setF((x) => ({ ...x, services: v === "true" })), need_insurance: (v) => setF((x) => ({ ...x, need_insurance: v === "true" })), need_contract: (v) => setF((x) => ({ ...x, need_contract: v === "true" })),
+    },
+    actions: { add: async () => { if (f.name.trim() && f.tax_id.trim() && !act.busy) await run(async () => { await deptopsApi.saveSupplier({ office_id: officeId, ...f }); setF({ ...f, name: "", tax_id: "" }); }); } },
+  });
   const linked = new Set((data?.suppliers ?? []).map((x) => x.org_supplier_id).filter(Boolean));
   return (
     <div className="grid gap-5" data-testid="dops-suppliers">
@@ -29,9 +39,9 @@ export function SuppliersPanel({ officeId }: { officeId: string }) {
         <PanelHead title={t("dops.sup.title")} hint={t("dops.sup.hint")} />
         <Card className="grid gap-2.5" testid="dops-sup-form">
           <div className="grid gap-2.5 sm:grid-cols-3">
-            <Field label={t("dops.sup.name")}><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={inputCls} /></Field>
-            <Field label={t("dops.sup.country")}><input value={f.country} maxLength={2} onChange={(e) => setF({ ...f, country: e.target.value.toUpperCase() })} className={inputCls} /></Field>
-            <Field label={t("dops.sup.taxId")}><input value={f.tax_id} onChange={(e) => setF({ ...f, tax_id: e.target.value })} className={inputCls} /></Field>
+            <Field label={t("dops.sup.name")}><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={`${inputCls} ${hi("name")}`} /></Field>
+            <Field label={t("dops.sup.country")}><input value={f.country} maxLength={2} onChange={(e) => setF({ ...f, country: e.target.value.toUpperCase() })} className={`${inputCls} ${hi("country")}`} /></Field>
+            <Field label={t("dops.sup.taxId")}><input value={f.tax_id} onChange={(e) => setF({ ...f, tax_id: e.target.value })} className={`${inputCls} ${hi("tax_id")}`} /></Field>
           </div>
           <div className="flex flex-wrap gap-4 text-[12.5px] text-ink2">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.services} onChange={(e) => setF({ ...f, services: e.target.checked })} />{t("dops.sup.services")}</label>

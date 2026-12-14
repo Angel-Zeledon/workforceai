@@ -19,6 +19,7 @@ import { usePreferences, useOffice3d } from "@/lib/preferences";
 import { useOfficeView } from "@/lib/officeView";
 import { isListShown } from "@/lib/officeViewLogic";
 import { orgApi } from "@/lib/orgConfigApi";
+import { VoiceHost } from "../voice/VoiceHost";
 import { setNavigator, SECTIONS, sectionOf } from "@/lib/navBridge";
 import { usePendingCount } from "@/lib/pending";
 import { useHome } from "@/lib/home";
@@ -136,6 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <Toaster />
         <ShieldAlerts />
+        <VoiceHost />
       </div>
     );
   }
@@ -218,6 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <Toaster />
       <ShieldAlerts />
+      <VoiceHost />
       <TourOverlay />
       {section === "office" && <WelcomeOverlay />}
     </div>

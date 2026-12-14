@@ -107,6 +107,8 @@ export const CONCEPT_GUIDE = {
   mcpServer: "ajustes",
   mcpRisk: "aprobaciones-y-seguridad",
   mcpSwitches: "ajustes",
+  voiceMode: "tu-chat",
+  uiAssist: "tu-chat",
 } as const satisfies Record<string, string | null>;
 
 export type ConceptId = keyof typeof CONCEPT_GUIDE;

@@ -36,7 +36,7 @@ from .models import (
 
 if TYPE_CHECKING:  # avoid a circular import (estimate.py imports engine.py)
     from .estimate import EstimateRequest, EstimateResponse
-    from .models import OCRResponse, SplitRequest, SplitResponse
+    from .models import AssistPlanResponse, OCRResponse, SplitRequest, SplitResponse
 
 log = logging.getLogger("agent_runtime")
 
@@ -220,6 +220,13 @@ class AgentEngine(abc.ABC):
         n_in, n_out = sim_usage_tokens(req, text)
         return SummarizeResponse(text=text, usage=Usage(model="simulation-claude-sonnet", input_tokens=n_in,
                                                        output_tokens=n_out, cost_usd=estimate_cost(n_in, n_out), duration_ms=0))
+
+    async def assist_plan(self, req) -> "AssistPlanResponse":
+        """Interface assistant. Default (simulation): no model, no steps: the backend falls back to its deterministic rules."""
+        from .models import AssistPlanResponse, Usage
+
+        return AssistPlanResponse(steps=[], usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,
+                                                        cost_usd=0.0, duration_ms=0))
 
     async def extract(self, req: ExtractRequest) -> ExtractResponse:
         """Field extraction. Default (simulation): nothing is read, nothing is invented; the backend sends the value to review."""

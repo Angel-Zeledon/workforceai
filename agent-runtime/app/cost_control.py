@@ -34,6 +34,7 @@ DEFAULT_MAX_TOKENS: dict[str, int] = {
     "ocr": 3500,
     "extract": 3000,
     "route": 300,
+    "assist": 700,
     "chat": 350,
     "replan": 3000,
     "counterargument": 1200,
@@ -98,7 +99,7 @@ def output_cap(provider: str, max_tokens: int) -> int:
 
 # Interactive kinds: the backend gives a chat turn's runtime call 30 s (CHAT_TIMEOUT). Waiting longer for a rate
 # limit only produces an answer nobody reads, while still spending a request of the quota.
-INTERACTIVE_KINDS = frozenset({"route", "chat"})
+INTERACTIVE_KINDS = frozenset({"route", "chat", "assist"})
 
 
 def max_retry_wait_s(kind: str) -> float:

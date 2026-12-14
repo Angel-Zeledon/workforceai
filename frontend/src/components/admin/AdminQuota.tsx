@@ -7,6 +7,7 @@ import { useNeedsYou } from "@/lib/needsYou";
 import { alertsText, parseAlerts } from "@/lib/budgetCapsLogic";
 import { Btn } from "../ui";
 import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad } from "./AdminParts";
+import { useAssistForm } from "@/lib/uiActions/useAssistForm";
 
 const TONE = { mute: "text-mute", ok: "text-ok", warn: "text-warn font-semibold", err: "text-err font-semibold" } as const;
 const BAR = { mute: "bg-line", ok: "bg-accent", warn: "bg-warn", err: "bg-err" } as const;
@@ -55,6 +56,17 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
   const [def, setDef] = useState<string | null>(null);
   const [max, setMax] = useState<string | null>(null);
   const [al, setAl] = useState<string | null>(null);
+  // voice / typed control (the company-wide limits; saving is a confirmed action, never a fill)
+  const hi = useAssistForm("budget-limits", {
+    enabled: !!data?.can_edit_config && !officeId,
+    values: {
+      default_usd: def ?? (data && data.config.default_usd > 0 ? String(data.config.default_usd) : ""),
+      leader_max_usd: max ?? (data && data.config.leader_max_usd > 0 ? String(data.config.leader_max_usd) : ""),
+      alert_pcts: al ?? (data ? alertsText(data.config.alert_pcts) : ""),
+    },
+    set: { default_usd: setDef, leader_max_usd: setMax, alert_pcts: setAl },
+    actions: { save: () => saveCfg() },
+  });
   if (!data) return err ? <Notice kind="err">{err}</Notice> : null;
   const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
   const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
@@ -77,11 +89,11 @@ export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
       {data.can_edit_config && !officeId && (
         <div data-testid="quota-config" className="mb-3 flex flex-wrap items-end gap-3">
           <label className="text-[12px] text-ink2">{t("quota.default")}
-            <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.none")} value={dv} onChange={(e) => setDef(e.target.value)} /></label>
+            <input className={`${inputCls} mt-1 block w-36 ${hi("default_usd")}`} type="number" min={0} step="1" placeholder={t("quota.none")} value={dv} onChange={(e) => setDef(e.target.value)} /></label>
           <label className="text-[12px] text-ink2">{t("quota.leaderMax")}
-            <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.sameAsDefault")} value={mv} onChange={(e) => setMax(e.target.value)} /></label>
+            <input className={`${inputCls} mt-1 block w-36 ${hi("leader_max_usd")}`} type="number" min={0} step="1" placeholder={t("quota.sameAsDefault")} value={mv} onChange={(e) => setMax(e.target.value)} /></label>
           <label className="text-[12px] text-ink2">{t("quota.alerts")}
-            <input data-testid="quota-alerts" aria-invalid={ap === null} className={`${inputCls} mt-1 block w-36 ${ap === null ? "border-err" : ""}`} placeholder="80, 100" value={av} onChange={(e) => setAl(e.target.value)} /></label>
+            <input data-testid="quota-alerts" aria-invalid={ap === null} className={`${inputCls} mt-1 block w-36 ${ap === null ? "border-err" : ""} ${hi("alert_pcts")}`} placeholder="80, 100" value={av} onChange={(e) => setAl(e.target.value)} /></label>
           <Btn kind="primary" disabled={!dp.ok || !mp.ok || ap === null || (def === null && max === null && al === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
         </div>
       )}

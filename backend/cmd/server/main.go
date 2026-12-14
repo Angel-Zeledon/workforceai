@@ -464,7 +464,7 @@ func run(log *slog.Logger) error {
 	// Personal scheduled tasks, watched-folder extractions and dictation (personal_automation.go): they ride on the triggers scheduler.
 	deps.MyTasks = wireMyTasks(cfg, pg, rec, deps.Triggers, triggerRequests{inboxRequests{orch: orch, agents: store}}, officesSvc, ws.drive)
 	deps.Extractions = wireExtractions(cfg, pg, rec, deps.Triggers, cw, dataProt.guard, triggerBudget{orch: orch, of: officesSvc}, triggerDirectory{of: officesSvc, dr: ws.drive}, ws.drive, orch)
-	deps.Voice = wireVoice(cfg, cw, dataProt.guard, officesSvc, orch)
+	deps.Voice = wireVoice(cfg, pg, cw, dataProt.guard, officesSvc, orch)
 	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
 	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
 		return err
