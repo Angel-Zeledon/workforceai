@@ -46,6 +46,9 @@ type rlAccess struct {
 	m   *offices.Model // nil: no departments, only General exists
 	v   offices.Viewer
 	uid string
+	// champ are the departments whose champion the person is: they curate that department's library (publish what the people
+	// propose, retire what nobody uses) and nothing else of it, and never another department's.
+	champ map[string]bool
 }
 
 func (s *server) rlAccessOf(r *http.Request) (rlAccess, error) {
@@ -53,6 +56,14 @@ func (s *server) rlAccessOf(r *http.Request) (rlAccess, error) {
 	a.uid = a.v.UserID
 	if a.uid == "" {
 		a.uid = "local"
+	}
+	if s.DeptStart != nil && a.v.UserID != "" {
+		if offs, err := s.DeptStart.ChampionOffices(r.Context(), s.org(r), a.v.UserID); err == nil && len(offs) > 0 {
+			a.champ = map[string]bool{}
+			for _, o := range offs {
+				a.champ[o] = true
+			}
+		}
 	}
 	if s.Offices != nil {
 		m, err := s.Offices.Model(r.Context(), s.org(r))
@@ -94,6 +105,9 @@ func (a rlAccess) manage(office string) bool {
 	o, _ := a.m.Office(office)
 	if o.Visibility == offices.Private && !a.m.IsMember(a.uid, office) {
 		return false
+	}
+	if a.champ[office] && office != offices.GeneralID && a.m.IsMember(a.uid, office) {
+		return true
 	}
 	return a.m.CanManage(a.v, office)
 }

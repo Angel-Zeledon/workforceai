@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/outcomes"
@@ -89,6 +90,9 @@ func (s *server) getOutcomes(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	if reqs, err := s.Store.ListRequests(ctx, org); err == nil {
+		tasks = deptstart.WithoutPractice(tasks, deptstart.PracticeRequests(reqs)) // practice never flatters a report
 	}
 	aps, err := s.Store.ListApprovals(ctx, org, string(domain.ApprovalRejected))
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/offices"
 )
@@ -186,6 +187,10 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 
 	// who has used the platform at all (to tell who has not started) and who was active each week
 	everActor := map[string]bool{}
+	practice := map[string]bool{}
+	if reqs, err := s.Store.ListRequests(ctx, s.org(r)); err == nil {
+		practice = deptstart.PracticeRequests(reqs) // a request made from a practice step is not adoption
+	}
 	for _, action := range []string{"chat.turn", "request.created"} {
 		cursor := ""
 		for page := 0; page < adoptionAuditPages; page++ {
@@ -196,6 +201,9 @@ func (s *server) directionAdoption(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, e := range res.Items {
 				if e.Actor == "" || e.Actor == "user" || e.Actor == "system" || strings.HasPrefix(e.Actor, "standing:") {
+					continue
+				}
+				if action == "request.created" && practice[e.RequestID] {
 					continue
 				}
 				everActor[e.Actor] = true
