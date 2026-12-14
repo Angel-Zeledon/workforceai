@@ -364,7 +364,7 @@ def test_common_coercion_and_json_options() -> None:
     assert common.jsonable_cell(dt.date(2026, 1, 2)) == "2026-01-02"
     assert common.jsonable_cell(b"hi") == "hi"
     assert common.jsonable_cell(b"\xff\xfe") == "//4="
-    assert common.jsonable_cell({"a": {1, 2}}) == '{"a": "[1, 2]"}'
+    assert common.jsonable_cell({"a": {1, 2}}) == '{"a": [1, 2]}'
     assert common.jsonable_cell(uuid.UUID(int=1)).endswith("0001")
     assert common.flatten_doc({"a": {"b": {"c": {"d": {"e": 1}}}}}, max_depth=2) == {
         "a.b": '{"c": {"d": {"e": 1}}}'
