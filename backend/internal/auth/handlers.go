@@ -607,17 +607,6 @@ func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// AuthConfigHandler serves the public GET /api/v1/auth/config, which tells the
-// frontend whether to show the login (auth on) or the open demo (auth off).
-func AuthConfigHandler(enabled bool) http.HandlerFunc {
-	return AuthConfigHandlerV(enabled, false, false, false)
-}
-
-// AuthConfigHandlerV also tells the UI whether new accounts must verify their e-mail.
-func AuthConfigHandlerV(enabled, verification, trial, passwordReset bool) http.HandlerFunc {
-	return AuthConfigHandlerHelpers(enabled, verification, trial, passwordReset, false)
-}
-
 // AuthConfigHandlerHelpers also tells the UI whether temporary helpers are on (HELPERS_ENABLED): the frontend reads
 // helpers_enabled to show or hide everything about them.
 func AuthConfigHandlerHelpers(enabled, verification, trial, passwordReset, helpers bool) http.HandlerFunc {

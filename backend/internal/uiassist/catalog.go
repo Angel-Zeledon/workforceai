@@ -77,18 +77,6 @@ var byID = func() map[string]Route {
 	return m
 }()
 
-// RouteByID returns a route of the catalog.
-func RouteByID(id string) (Route, bool) { r, ok := byID[id]; return r, ok }
-
-// RouteIDs lists the ids of the catalog (the registry coverage test of the screen reads this through the api).
-func RouteIDs() []string {
-	out := make([]string, 0, len(Catalog))
-	for _, r := range Catalog {
-		out = append(out, r.ID)
-	}
-	return out
-}
-
 // pathFor builds the URL of a route from its params; the office param is required when the path has one.
 func pathFor(r Route, params map[string]string) (string, error) {
 	p := r.Path

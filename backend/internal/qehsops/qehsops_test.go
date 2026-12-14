@@ -24,7 +24,6 @@ var (
 	qlead = bizrec.Actor{ID: "u-qlead"}
 	q1    = bizrec.Actor{ID: "u-q1"}
 	q2    = bizrec.Actor{ID: "u-q2"}
-	olead = bizrec.Actor{ID: "u-olead"}
 	o1    = bizrec.Actor{ID: "u-o1"}
 	f1    = bizrec.Actor{ID: "u-f1"}
 )

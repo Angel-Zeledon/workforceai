@@ -84,8 +84,6 @@ const (
 	// standupLookback bounds "since the last stand-up" (a Monday stand-up covers the weekend; at most a week).
 	standupLookback = 7 * 24 * time.Hour
 	retroWindow     = 7 * 24 * time.Hour
-	// qualityWindowDays is the window of the quality score the retro reads (its default window).
-	qualityWindowDays = 30
 )
 
 func (s *Service) org(ctx context.Context) string { return application.OrgFrom(ctx, s.cfg.OrgID) }

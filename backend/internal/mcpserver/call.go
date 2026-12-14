@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -48,19 +47,6 @@ func (s *Server) Call(ctx context.Context, a Actor, name string, args map[string
 		return result{}, false
 	}
 	return s.run(ctx, a, t, args, true), true
-}
-
-// inner runs a tool that a composition needs; it checks the tool is offered too, but does not audit or count a call.
-func (s *Server) inner(ctx context.Context, a Actor, name string, args map[string]any) (any, int, bool) {
-	t, found := Lookup(name)
-	if !found || !t.offered(a) {
-		return nil, http.StatusForbidden, false
-	}
-	if !s.officeOK(ctx, a, t, args) {
-		return nil, http.StatusForbidden, false
-	}
-	v, status, _ := s.exec(ctx, a, t, args)
-	return v, status, true
 }
 
 func (s *Server) run(ctx context.Context, a Actor, t Tool, args map[string]any, count bool) result {
@@ -436,12 +422,3 @@ func (s *Server) consume(ctx context.Context, a Actor, t Tool, args map[string]a
 	return err == nil && ok
 }
 
-// sortedKeys is a helper for stable outputs.
-func sortedKeys[V any](mm map[string]V) []string {
-	out := make([]string, 0, len(mm))
-	for k := range mm {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}

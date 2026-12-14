@@ -40,12 +40,6 @@ type Fetcher interface {
 	Get(ctx context.Context, rawURL string) ([]byte, error)
 }
 
-// DefaultURLCheck is the policy for the address of an external agent: a public http(s) address, never an internal one.
-func DefaultURLCheck(raw string) error {
-	_, _, err := webtool.NetGuard{}.CheckURL(raw)
-	return err
-}
-
 // HTTPTransport reaches the three kinds of endpoint over HTTP. It never follows redirects and never uses the proxy of the
 // environment, and the address of every request is checked and pinned (no second name resolution to rebind).
 type HTTPTransport struct {

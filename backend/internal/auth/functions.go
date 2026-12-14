@@ -83,9 +83,6 @@ var functionGate = map[Permission][]Function{
 	PermContractRead: {FuncFinance, FuncBusiness},
 }
 
-// GatedBy returns the functions that open perm for an administrator (nil when the role alone decides).
-func GatedBy(perm Permission) []Function { return functionGate[perm] }
-
 // roleCan reports whether a person with this role and these functions holds perm. functions == nil means "not set
 // yet": an administrator holds DefaultAdminFunctions. A non-nil empty slice is an administrator with none.
 func roleCan(role Role, functions []Function, perm Permission) bool {

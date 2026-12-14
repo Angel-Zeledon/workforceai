@@ -48,7 +48,6 @@ type Handler struct {
 func NewHandler(svc *Service, cfg HandlerConfig) *Handler { return &Handler{svc: svc, cfg: cfg} }
 
 type orgKey struct{}
-type actorKey struct{}
 
 // Routes is the SCIM root (mounted at /api/v1/scim/v2).
 func (h *Handler) Routes() http.Handler {

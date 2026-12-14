@@ -37,8 +37,6 @@ const (
 // Anchor is a place inside one version of a file.
 type Anchor = fileplace.Anchor
 
-type area = fileplace.Area
-
 func parseArea(s string) (fileplace.Area, bool) { return fileplace.ParseArea(s) }
 
 // ParseFragment reads "p=7", "page=7", "sheet=Ventas!B12:D14" or "slide=4".

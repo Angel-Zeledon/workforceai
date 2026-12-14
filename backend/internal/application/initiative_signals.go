@@ -117,9 +117,6 @@ var signalDedupe = map[string]time.Duration{
 	SignalQualityDrop:   7 * 24 * time.Hour,
 }
 
-// SignalDedupe returns the dedupe window of a signal (0 = the service default).
-func SignalDedupe(signal string) time.Duration { return signalDedupe[signal] }
-
 // DefaultSignalSettings: every signal on with conservative thresholds; the initiative budget still bounds how many
 // suggestions reach people.
 func DefaultSignalSettings() SignalSettings {

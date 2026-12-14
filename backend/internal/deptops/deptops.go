@@ -16,7 +16,6 @@ package deptops
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 	"sync"
@@ -120,8 +119,6 @@ func (s *Service) leadOf(ctx context.Context, org string, a bizrec.Actor, office
 	}
 	return v, nil
 }
-
-func isNotFound(err error) bool { return errors.Is(err, domain.ErrNotFound) }
 
 // ---- business days ----
 

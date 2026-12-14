@@ -52,16 +52,6 @@ func sampleCatalog(t *testing.T) *academy.Catalog {
 	return c
 }
 
-func newSvc(t *testing.T) (*academy.Service, *clock) {
-	t.Helper()
-	clk := &clock{t: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)}
-	svc := academy.New(academy.Config{Store: academy.NewMemStore(), Catalog: sampleCatalog(t), Now: clk.Now,
-		People: func(context.Context, string) ([]academy.Person, error) {
-			return []academy.Person{{UserID: "u1", Name: "Ana Pérez", Email: "ana@x.com"}}, nil
-		}})
-	return svc, clk
-}
-
 // correctAnswers answers right the first n questions of an exam (what a test taker who knows it would do): the
 // test reads the right option out of the store, which the browser never can.
 func answersFor(t *testing.T, st academy.Store, id string, right int) []*int {

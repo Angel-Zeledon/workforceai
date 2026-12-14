@@ -132,8 +132,6 @@ func TestGroupCloseTrialBalancesBalance(t *testing.T) {
 	}
 }
 
-type tbTotals map[string]cents // account -> debit - credit, by sub
-
 func readTBs(t *testing.T, s Set) (map[string]map[int]cents, map[string]string) {
 	t.Helper()
 	out := map[string]map[int]cents{}

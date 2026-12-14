@@ -85,11 +85,6 @@ func (s *server) mountChannelsPublic(r chi.Router) {
 
 // ---------------------------------------------------------------- admin
 
-type channelOut struct {
-	channels.Channel
-	Address string `json:"address,omitempty"`
-}
-
 func (s *server) channelList(w http.ResponseWriter, r *http.Request) {
 	cs, err := s.Channels.List(r.Context(), s.org(r))
 	if err != nil {

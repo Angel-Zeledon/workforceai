@@ -58,8 +58,6 @@ func (s *Service) model(ctx context.Context, org string) offView {
 	return offView{m: m}
 }
 
-func viewerOf(a Actor) offices.Viewer { return offices.Viewer{UserID: a.ID, Admin: a.Admin} }
-
 // canSee: the actor may know that the skill exists. System actors (the runtime)
 // are not people and are not filtered here; assignment keeps them in line.
 func canSee(v offView, a Actor, sk Skill) bool {

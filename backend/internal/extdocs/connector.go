@@ -2,7 +2,6 @@ package extdocs
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -107,6 +106,3 @@ func uniq(in []string) []string {
 	return out
 }
 
-func errf(base error, format string, a ...any) error {
-	return fmt.Errorf("%w: %s", base, fmt.Sprintf(format, a...))
-}

@@ -131,13 +131,6 @@ func (s *server) myTaskList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *server) auditMyTask(r *http.Request, action, id string, d map[string]any) {
-	if s.Rec == nil {
-		return
-	}
-	s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: action, Entity: "my_task", EntityID: id, Details: d})
-}
-
 func (s *server) myTaskCreate(w http.ResponseWriter, r *http.Request) {
 	var in mytasks.Input
 	if err := s.decode(w, r, &in); err != nil {

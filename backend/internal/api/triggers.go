@@ -93,13 +93,6 @@ func (s *server) triggerOf(w http.ResponseWriter, r *http.Request) (triggers.Vie
 	return v, true
 }
 
-func (s *server) auditTrigger(r *http.Request, action, id string, d map[string]any) {
-	if s.Rec == nil {
-		return
-	}
-	s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: action, Entity: "trigger", EntityID: id, Details: d})
-}
-
 func (s *server) listTriggers(w http.ResponseWriter, r *http.Request) {
 	office := chi.URLParam(r, "id")
 	if !s.managesOffice(r, office) {

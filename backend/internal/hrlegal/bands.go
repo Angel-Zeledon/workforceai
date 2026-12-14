@@ -6,7 +6,6 @@ import (
 	"encoding/csv"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -296,4 +295,3 @@ func (s *Service) bandIndex(ctx context.Context, org string) []Band {
 	return b
 }
 
-func ftoa(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }

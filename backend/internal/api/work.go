@@ -310,9 +310,6 @@ func (w *workScope) context() *http.Request {
 	return w.r.WithContext(ctx)
 }
 
-// seesWork reports whether the person of the request sees the work of an agent (true without offices).
-func (s *server) seesWork(r *http.Request, agentID string) bool { return s.work(r).agent(agentID) }
-
 // hideWork answers 404 for the work of an agent ({id}) the person may not see and reports whether it did.
 func (s *server) hideWork(w http.ResponseWriter, r *http.Request) bool {
 	id := chi.URLParam(r, "id")

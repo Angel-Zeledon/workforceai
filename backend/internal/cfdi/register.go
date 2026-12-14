@@ -92,10 +92,6 @@ func (r *Register) addFile(name string, data []byte, depth int) {
 	}
 }
 
-// AddZip opens a ZIP of XML invoices (nested ZIPs up to two levels). Inflated size, entry count, ratio and the size of
-// each file are bounded; a declared size is never trusted (the bytes actually read are counted).
-func (r *Register) AddZip(name string, data []byte) error { return r.addZip(name, data, 0) }
-
 var errZip = errors.New("zip")
 
 func zipReason(err error) string {

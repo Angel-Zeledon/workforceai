@@ -177,14 +177,6 @@ func (f *fakeGraph) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func mustJSON(t *testing.T, s string) string {
-	t.Helper()
-	if !json.Valid([]byte(s)) {
-		t.Fatalf("bad test json: %s", s)
-	}
-	return s
-}
-
 // serveUser answers as Microsoft does for a person's own token: only what that person may open.
 func (f *fakeGraph) serveUser(w http.ResponseWriter, r *http.Request, acct string) {
 	f.UserAuth = append(f.UserAuth, acct+" "+r.URL.Path)

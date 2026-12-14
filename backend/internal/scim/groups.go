@@ -94,9 +94,6 @@ type Access interface {
 // SetAccess installs what groups grant (call it before serving: the offices are built after the identity stack).
 func (s *Service) SetAccess(a Access) { s.access = a }
 
-// GroupsEnabled says whether custom groups are available (a store that supports them).
-func (s *Service) GroupsEnabled() bool { return s.groups != nil }
-
 var errGroupsOff = errf(400, "invalidValue", "groups are the roles admin, member and viewer")
 
 // GroupView is a custom group with its members, for the SCIM answer.

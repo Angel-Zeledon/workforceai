@@ -244,5 +244,3 @@ func tr(loc, key string) string {
 	return msgs["es"][key]
 }
 
-// Tr exposes the texts to the API layer (the add-in answers).
-func Tr(loc, key string) string { return tr(loc, key) }

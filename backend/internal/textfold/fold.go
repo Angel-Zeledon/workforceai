@@ -5,7 +5,6 @@
 package textfold
 
 import (
-	"sort"
 	"strings"
 	"unicode"
 )
@@ -107,9 +106,3 @@ func asciiWord(w string) bool {
 	return true
 }
 
-// Sorted returns a sorted copy (stable output for tests and cache keys).
-func Sorted(in []string) []string {
-	out := append([]string(nil), in...)
-	sort.Strings(out)
-	return out
-}

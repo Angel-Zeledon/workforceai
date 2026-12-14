@@ -143,8 +143,6 @@ type PersonStatus struct {
 	Required  bool     `json:"required"` // without connecting, this source shows the person nothing
 }
 
-func (s *Service) users() UserStore { return s.cfg.Users }
-
 func (s *Service) delegator(ctx context.Context, c Connection) (Delegator, bool) {
 	if s.cfg.Users == nil || ModeOf(c) == AuthAppOnly {
 		return nil, false

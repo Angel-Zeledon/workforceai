@@ -333,17 +333,6 @@ func Get(id string) (Entry, bool) {
 	return e, ok
 }
 
-// ForProfession lists the profiles that benefit a profession.
-func ForProfession(profession string) []Entry {
-	var out []Entry
-	for _, e := range Catalog() {
-		if slices.Contains(e.Professions, profession) {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 // Approval says who must look at a call of a tool of this class: nobody (READ), the person is told (DRAFT) or a person
 // approves it (WRITE, DESTRUCTIVE: every time, whatever the autonomy).
 func Approval(risk string) string {

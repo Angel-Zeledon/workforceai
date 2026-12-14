@@ -91,9 +91,6 @@ func eventsURL(public, org string) string {
 	return p
 }
 
-// EventsPath is the path of the Events API request URL of an organization (relative to the API base).
-func EventsPath(org string) string { return eventsURL("", org) }
-
 // ask runs one question end to end and returns the message to show. It never returns an error: every failure is a
 // sentence the person can act on.
 func (s *Service) ask(ctx context.Context, org string, rec Record, bot, team, slackUser, txt string, files []SlackFile, key string) Msg {

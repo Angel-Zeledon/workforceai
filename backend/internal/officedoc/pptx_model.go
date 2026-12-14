@@ -94,16 +94,6 @@ func ParseDeck(raw any) (Deck, error) {
 	return d, d.Normalize()
 }
 
-// IsDeck tells whether a document argument describes a deck (it has slides and no sheets or blocks).
-func IsDeck(raw any) bool {
-	m, ok := raw.(map[string]any)
-	if !ok {
-		return false
-	}
-	_, has := m["slides"]
-	return has
-}
-
 // Normalize cleans text and enforces every limit.
 func (d *Deck) Normalize() error {
 	d.Title = oneLine(d.Title, MaxTitleRunes)

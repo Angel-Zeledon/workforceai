@@ -342,14 +342,6 @@ func oneLine(v string, max int) string {
 	return truncate(v, max)
 }
 
-// stored is the email as the drive file shows it plus what the caller needs to audit.
-type storedEmail struct {
-	markdown   []byte
-	hashSource string
-	suspect    bool
-	signals    []string
-}
-
 var executableExts = map[string]bool{".exe": true, ".dll": true, ".bat": true, ".cmd": true, ".com": true, ".scr": true, ".msi": true,
 	".js": true, ".jse": true, ".vbs": true, ".vbe": true, ".wsf": true, ".ps1": true, ".sh": true, ".jar": true, ".lnk": true, ".apk": true,
 	".app": true, ".bin": true, ".reg": true, ".hta": true, ".html": true, ".htm": true, ".svg": true, ".iso": true, ".zip": true}
