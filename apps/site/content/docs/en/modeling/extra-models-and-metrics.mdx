@@ -1,0 +1,28 @@
+---
+title: "Extra models, your own metrics and bias mitigation"
+description: "Add neural networks, rank by a metric you defined, bring your own estimator and reduce the gap between groups, all from the interface."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+These options are off by default. Turn them on only when a plain comparison is not enough.
+
+## In the models step
+
+The models step of a classification or regression pipeline has a **More models and metrics** card:
+
+- **Include neural networks** adds neural network models to the comparison. They need the deep-learning extras on the server; when they are missing the switch is disabled and says why.
+- **Custom metrics** lists the metrics you defined for this task. A chosen metric becomes a column in the leaderboard and can rank the models.
+- **Your own estimators** lists scikit-learn compatible classes you registered. They train on a compute agent: pick one in the train step.
+
+Define metrics and estimators in **Settings > Metrics**. There you can try an expression on a few answers before saving it, register an estimator by its `package.module:ClassName` entry point and queue a check that imports it on a compute agent. Your code is never imported by the API server.
+
+## Reduce bias
+
+On a yes/no model, the **Fairness** tab of a model has a **Reduce bias** card. Choose the column that defines the groups, optionally cut points for a number column, the good outcome and a method:
+
+- **Reweighing** retrains the model with row weights that balance the groups.
+- **Threshold optimizer** keeps the model and sets a cut-off per group. It uses the protected attribute when deciding, and says so.
+
+You see the gap between groups before and after, group by group, and the accuracy. A new model is only added to the run when you ask for it; nothing is deployed and no decision rule changes. Earlier attempts stay in the list and can be reopened.

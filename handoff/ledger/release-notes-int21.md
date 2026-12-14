@@ -308,3 +308,19 @@ Seams:
 - ADDED: evaluation caps `max_audit_sinks` 2, `max_catalog_connections` 2, `max_model_transfers_per_day` 10.
 - DOCS: four guides en+es under guides/models (aliases-and-transfers, registry-events-and-ci, lineage-and-catalogs, audit-streams) and the MCP tool table.
 - INTERNAL: migration `e7a1c3b5d9f4` (down `n1b3d5f7a9c2`).
+
+## WAVE1 api-only-ui: surface finished backends (`feat/w1-api-only-ui`)
+
+- `ADDED` **Run diff in the UI.** `Changes` tab on the run page and a "what changed" section in the pipeline results `Runs` tab: metric movement, dataset / features / hyperparameters / settings / seed, the heuristic order stated on screen, swap base and other (`GET /runs/{a}/diff/{b}`).
+- `ADDED` **Pre-launch estimates.** Time and cost range card on the new-experiment page (`POST /runs/estimate`, priced with `costs/prices`); ceiling of GPU/CPU-hours and cost on the training job form (nodes x GPUs x time limit).
+- `ADDED` **Deployment Test tab:** payload contract table, dry-run predict (`?dry_run=true`, nothing recorded), ignored columns, header mapping, and a plain message for `artifact_integrity_failed`.
+- `ADDED` **Trace in prediction logs:** `trace_id`, `model_version_id`, `input_hash` in `GET /deployments/{id}/prediction-logs` and a Trace column in the recent-predictions card.
+- `ADDED` **Models step toggles:** neural networks, custom metrics and own estimators on classification / regression pipelines (stored as `neural`, `custom_metrics`, `custom_estimators` on `model_selection`); needs-agent note.
+- `ADDED` **Settings > Metrics:** own-estimator register / check / archive, metric expression preview.
+- `FIXED` **Bias mitigation panel** read a response shape the server never sent (`disparity`, full `items`) and crashed once a model had an earlier mitigation. Rebuilt: column picker from the server candidates, cut points for number columns, positive class, goal, per-group before/after table, history opened by id, warnings in en+es.
+- `ADDED` **Vision fine-tune wizard** (4 steps) replacing the bare form: model cards with licences and the weights-terms confirmation, archive upload, ranges from the server, GPU / agent / register / time limit, progress, metrics, cancel.
+- `ADDED` **Data contract check** card on the dataset profile page (`POST /data-contracts/check`): editable contract, seed from the profile, violations in the UI language.
+- `ADDED` **Node filter on training job logs** (per-node chips; the log already carried the node).
+- `DOCS` `modeling/compare-runs`, `modeling/extra-models-and-metrics`, `training/vision-fine-tuning`, `monitoring/dry-run-and-contract`, `monitoring/data-contract-check` en+es; about 60 help entries and about 150 UI strings en+es.
+- `INTERNAL` No migration (id `a1a9698c40de` reserved, unused). One backend line set: three audit fields on the prediction-logs response.
+- `TESTS` vitest for RunDiffPanel, estimate cards, DryRunPanel, MitigationPanel, AlgorithmBreadthOptions, VisionFinetuneWizard, ContractCheckCard, NodeLogFilter, PredictionLogsCard trace; pytest `test_prediction_logs_trace.py`.

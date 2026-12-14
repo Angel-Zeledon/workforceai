@@ -1,0 +1,28 @@
+---
+title: "Modelos extra, métricas propias y mitigación de sesgo"
+description: "Añade redes neuronales, ordena por una métrica que definiste, trae tu propio estimador y reduce la brecha entre grupos, todo desde la interfaz."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Estas opciones vienen desactivadas. Actívalas solo cuando una comparación simple no alcance.
+
+## En el paso de modelos
+
+El paso de modelos de un pipeline de clasificación o regresión tiene una tarjeta **Más modelos y métricas**:
+
+- **Incluir redes neuronales** añade modelos de redes neuronales a la comparación. Necesitan los extras de aprendizaje profundo en el servidor; si faltan, el interruptor queda desactivado y dice por qué.
+- **Métricas propias** lista las métricas que definiste para esta tarea. Una métrica elegida se vuelve una columna del ranking y puede ordenar los modelos.
+- **Tus propios estimadores** lista las clases compatibles con scikit-learn que registraste. Se entrenan en un agente de cómputo: elige uno en el paso de entrenar.
+
+Define métricas y estimadores en **Ajustes > Métricas**. Allí puedes probar una expresión con unas respuestas antes de guardarla, registrar un estimador por su punto de entrada `paquete.modulo:NombreDeClase` y poner en cola una prueba que lo importa en un agente de cómputo. El servidor de la API nunca importa tu código.
+
+## Reducir el sesgo
+
+En un modelo sí/no, la pestaña **Equidad** de un modelo tiene una tarjeta **Reducir el sesgo**. Elige la columna que define los grupos, si hace falta los puntos de corte de una columna numérica, el resultado favorable y un método:
+
+- **Reponderado** reentrena el modelo con pesos por fila que equilibran los grupos.
+- **Optimizador de umbrales** conserva el modelo y fija un umbral por grupo. Usa el atributo protegido al decidir, y lo dice.
+
+Ves la brecha entre grupos antes y después, grupo por grupo, y la exactitud. Solo se añade un modelo nuevo a la ejecución si lo pides; no se despliega nada ni cambia ninguna regla de decisión. Los intentos anteriores quedan en la lista y se pueden reabrir.

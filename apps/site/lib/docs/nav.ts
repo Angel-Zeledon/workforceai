@@ -118,6 +118,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'modeling/hyperparameters',
       'modeling/cross-validation',
       'modeling/metrics',
+      'modeling/compare-runs',
+      'modeling/extra-models-and-metrics',
     ],
   },
   {
@@ -131,6 +133,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'training/environments',
       'training/model-packages',
       'training/autologging',
+      'training/vision-fine-tuning',
     ],
   },
   {
@@ -157,6 +160,8 @@ export const DOCS_NAV: DocsNavSection[] = [
       'monitoring/external-models',
       'monitoring/slos-and-load-tests',
       'monitoring/prediction-tracing',
+      'monitoring/dry-run-and-contract',
+      'monitoring/data-contract-check',
     ],
   },
   {

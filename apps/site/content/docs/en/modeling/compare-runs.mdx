@@ -1,0 +1,31 @@
+---
+title: "Compare runs and estimate before you start"
+description: "See what changed between two runs and how long and how much a new run will probably take, before you press start."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Two screens that save you from guessing: the run comparison, and the estimate shown before a run starts.
+
+## Compare two runs
+
+Open a run and choose the **Changes** tab (or **Runs** inside a pipeline's results), then pick another run of the same experiment. You see:
+
+- **Main metric**: the value in each run, the difference, and whether it got better or worse (for errors lower is better).
+- **What probably moved it**: the changed areas, listed as data, features, hyperparameters, other settings and the random seed.
+- **Details** for each area: row counts and empty cells, columns whose average or spread shifted, features added or removed, and the settings that differ.
+
+The order of the causes is a rule of thumb: data changes usually matter more than feature changes, which usually matter more than hyperparameters. It is not a proof that one change caused the move. A different seed alone can shift a metric a little, so small differences may be noise.
+
+Use **Swap base and other** to read the changes the other way round. The same data is available from `GET /api/v1/runs/{run_id}/diff/{other_run_id}`.
+
+## Estimate before you start
+
+When you create an experiment, a card above the **Create and run** button shows a time range and, when your administrator has set prices, a cost range. The range comes from this workspace's finished runs of the same task; with fewer than three it falls back to a rough guess and says so. The estimate never blocks the start.
+
+The same calculation is `POST /api/v1/runs/estimate` with the rows, columns and kinds of model you plan to train.
+
+## Training jobs
+
+The form for a training job shows the most the job can use: nodes times GPUs or cores times the time limit. It is a ceiling, because a job that ends sooner costs less. Prices come from **Settings > Costs**.
