@@ -32,7 +32,8 @@ export interface DiffResult { from: number; to: number; added: number; removed: 
 /** Server-read preview of an office file (xlsx sheets, docx blocks): the browser never parses the package. */
 export interface PreviewSheet { name: string; rows: string[][]; truncated?: boolean }
 export interface PreviewBlock { type: "heading" | "paragraph" | "bullets" | "table"; level?: number; text?: string; items?: string[]; rows?: string[][] }
-export interface Preview { kind: "sheets" | "doc" | "none"; sheets?: PreviewSheet[]; blocks?: PreviewBlock[]; truncated: boolean; note?: string }
+export interface PreviewSlide { title: string; lines: string[]; notes?: string }
+export interface Preview { kind: "sheets" | "doc" | "slides" | "none"; sheets?: PreviewSheet[]; blocks?: PreviewBlock[]; slides?: PreviewSlide[]; truncated: boolean; note?: string }
 export interface Trash { folders: DriveFolder[]; files: DriveFile[] }
 /** Storage of the organization; max_upload_bytes is the cap of one uploaded file (bigger with S3). */
 export interface DriveUsage { used_bytes: number; quota_bytes: number; max_file_bytes: number; max_upload_bytes?: number }

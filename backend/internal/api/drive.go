@@ -56,6 +56,7 @@ func (s *server) mountDrive(r chi.Router) {
 	r.With(grant).Delete("/drive/grants/{id}", s.driveRevokeGrant)
 	s.mountDriveShares(r, read, write)
 	s.mountDriveComments(r)
+	s.mountDocxChanges(r, read, write) // tracked changes of a Word file (docassets.go)
 }
 
 func (s *server) drivePrincipal(r *http.Request) drive.Principal { return drive.Human(s.actor(r)) }

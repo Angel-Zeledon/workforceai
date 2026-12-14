@@ -13,7 +13,7 @@ test("fileKind picks the viewer by extension, then mime", () => {
   assert.equal(fileKind("logo.png"), "image");
   assert.equal(fileKind("run.py"), "code");
   assert.equal(fileKind("notes.txt"), "text");
-  assert.equal(fileKind("deck.pptx"), "other");
+  assert.equal(fileKind("deck.pptx"), "deck");
   assert.equal(fileKind("noext", "text/markdown"), "markdown");
   // html and svg are never rendered: they are not images or documents here
   assert.equal(fileKind("page.html"), "other");
