@@ -101,6 +101,10 @@ EXTRA = {
     "hpo_failed": "The study stopped because of an unexpected error.",
     "hpo_no_trial_succeeded": "No trial finished successfully.",
     "hpo_worker_lost": "The compute agent running the study stopped answering.",
+    # Why a RAG / agent-evaluation run ended: stored on the run (``ragops_runs.error_code``).
+    "ragops_run_crashed": "The run stopped because of an unexpected error.",
+    "ragops_run_budget_reached": "The run stopped when its budget was used up. The results so far are kept.",
+    "ragops_run_no_results": "The run finished without any result.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``

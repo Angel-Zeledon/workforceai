@@ -46,6 +46,7 @@ from mlflow_es.errors import (
     WaitTimeoutError,
 )
 from mlflow_es.genai import PromptVersion, Span, Tracer
+from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.resources import Serving, TrialPruned, verify_callback_signature
 from mlflow_es.models import (
     ApiKey,
@@ -82,6 +83,7 @@ __all__ = [
     "APIError",
     "APITimeoutError",
     "ApiKey",
+    "AgentEval",
     "AuthenticationError",
     "BadRequestError",
     "BatchJob",
@@ -111,6 +113,7 @@ __all__ = [
     "Prediction",
     "Project",
     "PromptVersion",
+    "RagOps",
     "RateLimitError",
     "RegisteredModel",
     "Run",
@@ -127,6 +130,7 @@ __all__ = [
     "Workspace",
     "__version__",
     "FeatureView",
+    "Guardrails",
     "OnlineFeatures",
     "TrainingSet",
     "Serving",

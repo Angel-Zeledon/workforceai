@@ -197,6 +197,8 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'workspace.models',
   },
 
+  { id: 'workspace.ragOps', path: `${W}/rag`, level: 'auto', section: 'models', title: 'app.pageTitles.ragOps', crumb: 'ragOps', parent: 'workspace.models' },
+
   // Models trained from code (training jobs) or imported: served on the workspace's machines.
   { id: 'workspace.modelPackages', path: `${W}/model-packages`, level: 'auto', section: 'models', title: 'app.pageTitles.modelPackages', crumb: 'modelPackages' },
   { id: 'workspace.modelPackage', path: `${W}/model-packages/:packageId`, level: 'auto', section: 'models', title: 'app.pageTitles.modelPackage', crumb: 'modelPackage', parent: 'workspace.modelPackages' },

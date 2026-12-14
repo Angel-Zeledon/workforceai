@@ -139,6 +139,7 @@
     "trainingJobs": "Training jobs",
     "newTrainingJob": "New training job",
     "trainingJob": "Training job",
+    "ragOps": "RAG and agents",
     "modelPackages": "Model packages",
     "modelPackage": "Model package",
     "environments": "Environments",

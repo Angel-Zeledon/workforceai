@@ -76,6 +76,16 @@ READ_ONLY = {
     "get_prompt",
     "list_traces",
     "get_trace",
+    "list_rag_pipelines",
+    "get_rag_pipeline",
+    "query_rag_pipeline",
+    "list_rag_runs",
+    "get_rag_run",
+    "get_guardrails",
+    "list_guardrail_events",
+    "list_sessions",
+    "get_session",
+    "get_tool_metrics",
     "list_training_jobs",
     "get_training_job",
     "list_compute_pools",
@@ -1886,6 +1896,143 @@ def test_feature_platform_read_tools():
     )
     assert out["pushable"] is True
     assert json.loads(sql.calls[0].request.content)["features"] == [{"feature_view_id": "fv1"}]
+
+
+@respx.mock
+def test_ragops_read_tools():
+    respx.get(f"{API}/workspaces/w1/ragops/pipelines").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "p1",
+                    "name": "handbook",
+                    "status": "ready",
+                    "deployed": True,
+                    "serve_name": "handbook",
+                    "index": {"backend": "exact", "chunks": 12},
+                }
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_rag_pipelines", {"workspace_id": "w1"}))
+    assert out["pipelines"][0]["pipeline_id"] == "p1" and out["pipelines"][0]["deployed"] is True
+
+    respx.get(f"{API}/ragops/pipelines/p1").mock(
+        return_value=httpx.Response(
+            200, json={"id": "p1", "name": "handbook", "status": "ready", "config": {"a": 1}}
+        )
+    )
+    respx.get(f"{API}/ragops/pipelines/p1/documents").mock(
+        return_value=httpx.Response(200, json=[{"id": "d1", "name": "faq.md", "chunk_count": 4}])
+    )
+    respx.get(f"{API}/ragops/pipelines/p1/runs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "r1",
+                    "kind": "retrieval_eval",
+                    "status": "succeeded",
+                    "result": {"metrics": {"mrr": 0.8}},
+                }
+            ],
+        )
+    )
+    p = payload(call(build_server(CFG), "get_rag_pipeline", {"pipeline_id": "p1"}))
+    assert p["documents"][0]["chunks"] == 4 and p["recent_runs"][0]["metrics"] == {"mrr": 0.8}
+
+    q = respx.post(f"{API}/ragops/pipelines/p1/query").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "backend": "exact",
+                "mode": "hybrid",
+                "took_ms": 3,
+                "passages": [{"document": "faq.md", "score": 0.9, "text": "x" * 2000}],
+            },
+        )
+    )
+    r = payload(
+        call(build_server(CFG), "query_rag_pipeline", {"pipeline_id": "p1", "query": "refunds"})
+    )
+    assert json.loads(q.calls.last.request.content)["top_k"] == 5
+    assert len(r["passages"][0]["text"]) < 900
+    assert call(
+        build_server(CFG), "query_rag_pipeline", {"pipeline_id": "../x", "query": "a"}
+    ).is_error
+
+    respx.get(f"{API}/ragops/runs/r1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "r1",
+                "status": "succeeded",
+                "result": {"metrics": {"mrr": 1}, "items": [{"question": "q" * 900}]},
+            },
+        )
+    )
+    run = payload(call(build_server(CFG), "get_rag_run", {"run_id": "r1"}))
+    assert len(run["items"][0]["question"]) < 500 and run["metrics"] == {"mrr": 1}
+
+    lst = respx.get(f"{API}/workspaces/w1/ragops/runs").mock(
+        return_value=httpx.Response(200, json=[{"id": "r1", "kind": "simulation"}])
+    )
+    payload(call(build_server(CFG), "list_rag_runs", {"workspace_id": "w1", "kind": "simulation"}))
+    assert lst.calls.last.request.url.params["kind"] == "simulation"
+
+    respx.get(f"{API}/workspaces/w1/ragops/guardrails").mock(
+        return_value=httpx.Response(
+            200, json=[{"endpoint_id": "e1", "endpoint_name": "chat", "active": True}]
+        )
+    )
+    g = payload(call(build_server(CFG), "get_guardrails", {"workspace_id": "w1"}))
+    assert g["endpoints"][0]["endpoint_id"] == "e1"
+    respx.get(f"{API}/llm-endpoints/e1/guardrails").mock(
+        return_value=httpx.Response(
+            200, json={"endpoint_name": "chat", "configured": True, "enabled": True, "config": {}}
+        )
+    )
+    g = payload(call(build_server(CFG), "get_guardrails", {"workspace_id": "w1", "endpoint_id": "e1"}))
+    assert g["endpoint"] == "chat" and g["configured"] is True
+    respx.get(f"{API}/workspaces/w1/ragops/guardrails/events").mock(
+        return_value=httpx.Response(
+            200,
+            json={"total": 1, "by_rule": {"pii": 1}, "items": [{"rule": "pii", "action": "mask"}]},
+        )
+    )
+    ev = payload(call(build_server(CFG), "list_guardrail_events", {"workspace_id": "w1"}))
+    assert ev["by_rule"] == {"pii": 1} and ev["events"][0]["action"] == "mask"
+
+    respx.get(f"{API}/workspaces/w1/ragops/sessions").mock(
+        return_value=httpx.Response(
+            200, json={"total": 1, "items": [{"session_id": "s1", "turns": 3}]}
+        )
+    )
+    assert payload(call(build_server(CFG), "list_sessions", {"workspace_id": "w1"}))["sessions"][0][
+        "turns"
+    ] == 3
+    respx.get(f"{API}/workspaces/w1/ragops/sessions/s1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "session_id": "s1",
+                "turns": [{"trace_id": "t1", "user": "hi", "assistant": "a" * 2000}],
+                "scores": [{"rubric": "resolution", "score": 0.5, "reason": "ok"}],
+                "tools": {"calls": 2},
+            },
+        )
+    )
+    s = payload(call(build_server(CFG), "get_session", {"workspace_id": "w1", "session_id": "s1"}))
+    assert len(s["turns"][0]["assistant"]) < 700 and s["scores"][0]["rubric"] == "resolution"
+    assert call(
+        build_server(CFG), "get_session", {"workspace_id": "w1", "session_id": "a/b"}
+    ).is_error
+    respx.get(f"{API}/workspaces/w1/ragops/tool-metrics").mock(
+        return_value=httpx.Response(200, json={"days": 7, "tools": [{"name": "search", "calls": 4}]})
+    )
+    tm = payload(call(build_server(CFG), "get_tool_metrics", {"workspace_id": "w1"}))
+    assert tm["tools"][0]["name"] == "search"
 
 
 @respx.mock

@@ -388,6 +388,18 @@ TAGS: list[dict[str, str]] = [
         "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
+    {
+        "name": "rag-pipelines",
+        "description": "RAG pipeline builder: chunking and embedding policies, a vector index (pgvector when PostgreSQL has it, else hnswlib or an exact scan), retrieval evaluation (recall@k, MRR, nDCG, judged groundedness) and deployment of a pipeline as a model on the LLM gateway.",
+    },
+    {
+        "name": "guardrails",
+        "description": "Per-endpoint guardrails of the LLM gateway: PII, toxicity and jailbreak checks on requests, PII, toxicity and JSON-schema checks on answers, with flag, mask or block actions, an optional judge for borderline texts and a metadata-only event log.",
+    },
+    {
+        "name": "agent-evaluation",
+        "description": "Conversation and agent evaluation: multi-turn judges over sessions, tool-call metrics, simulated users, and a playground that runs registry prompt versions against gateway endpoints and links back to traces.",
+    },
     {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
     {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
     {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},

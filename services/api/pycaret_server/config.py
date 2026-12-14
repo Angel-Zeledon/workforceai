@@ -1536,6 +1536,20 @@ class Settings(BaseSettings):
     rate_limit_rag_ask_user: int = Field(20, ge=0)
     rate_limit_rag_ask_window_seconds: int = Field(300, ge=1)
     rag_llm_daily_workspace: int = Field(300, ge=0)
+    # --- RAG pipeline builder, guardrails, agent evaluation (package ``ragops``) ---
+    # Kill switch (PYCARET_RAGOPS_ENABLED). Vector index: auto | pgvector | hnswlib | exact.
+    ragops_enabled: bool = True
+    ragops_index_backend: str = "auto"
+    ragops_max_pipelines: int = Field(20, ge=1)
+    ragops_max_documents_pipeline: int = Field(200, ge=1)
+    ragops_max_chunks_pipeline: int = Field(50_000, ge=10)
+    ragops_max_eval_items: int = Field(500, ge=1)
+    ragops_max_sim_turns: int = Field(12, ge=1, le=50)
+    ragops_max_sim_scenarios: int = Field(20, ge=1)
+    ragops_max_judge_sessions: int = Field(200, ge=1)
+    ragops_hashing_dim: int = Field(384, ge=64, le=2048)
+    ragops_guardrail_event_days: int = Field(30, ge=1)
+    ragops_guardrail_judge_timeout_seconds: float = Field(20.0, gt=0)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False
