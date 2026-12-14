@@ -69,3 +69,23 @@ the `app` block, and moving it into the module where it belongs.
 
 When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
 tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.
+
+## AI agents for data teams (`ai-agents-for-data-teams`)
+
+A fourth, cross-profession course for the agents side of the product (the former WorkforceAI app, now part of
+mymlflow). Every step has a "For your role" section with data engineers, data scientists and data analysts, and an
+"If you come from..." section. Steps are `kind: concept` without an `app` block until the merged app's routes for
+these screens exist in `APP_SECTIONS`; then add the block.
+
+| Feature | Step |
+|---|---|
+| One chat with routing to department agents, three views | `agents-at-work/one-chat-for-every-request` |
+| Connection catalog, own database (read-only SQL), per-tool risk, on-behalf-of | `connect/connect-your-data-sources` |
+| The platform's own MCP server (OAuth PKCE, levels, destructive confirmation) | `connect/drive-the-platform-over-mcp` |
+| Agent builder, importer, capability kits | `build/build-or-import-an-agent` |
+| Evaluations, environments, safety tests, emergency stop | `build/evaluate-and-promote-an-agent` |
+| Tool risk and approvals, traces, sources, SIEM | `trust/approvals-traces-and-sources` |
+| Own keys or local models, model policy, budgets | `models-and-data/choose-the-model` |
+| Masking, zero retention, residency, retention by document type | `models-and-data/protect-sensitive-data` |
+| Voice mode and the interface assistant | `everyday/voice-mode-and-voice-control` |
+| Department templates, glossary, calendar | `everyday/templates-glossary-and-calendar` |
