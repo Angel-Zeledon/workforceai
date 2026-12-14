@@ -100,6 +100,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/notebooks-and-analyses',
       'guides/ai-advisor',
       'guides/inbox-and-activity',
+      'guides/guided-start',
       'guides/settings/workspace-settings',
       'guides/settings/costs',
       'guides/settings/integrations-and-automation',
