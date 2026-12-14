@@ -19,7 +19,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"aiworkforce/backend/internal/bankstmt"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/fincents"
 )
 
 // Q3: bank statement import (finance_treasury, catalog 4.5). A person uploads
@@ -80,6 +82,9 @@ func ParseStatement(data []byte, locale string) (ParsedStatement, error) {
 		return ParsedStatement{}, fmt.Errorf("%w: the statement exceeds %d MB", ErrTooLarge, MaxStatementBytes>>20)
 	}
 	sum := sha256.Sum256(data)
+	if f := bankstmt.Detect(data); f != "" { // MT940, CAMT.053, Norma 43 (internal/bankstmt)
+		return parseStructuredStatement(data, f, hex.EncodeToString(sum[:]))
+	}
 	var (
 		raw       [][]string
 		truncated bool
@@ -560,4 +565,40 @@ func statementFilename(s string) string {
 		n = strings.TrimSuffix(n, ".pdf")
 	}
 	return n
+}
+
+// parseStructuredStatement reads MT940, CAMT.053 or Norma 43 with internal/bankstmt and lays the movements out as a plain
+// table (date, value date, account, description, counterparty, reference, debit, credit): the same shape a CSV statement
+// has, so agents and the rest of the product read every statement alike. Amounts are exact (summed in cents).
+func parseStructuredStatement(data []byte, format, sum string) (ParsedStatement, error) {
+	sts, err := bankstmt.ParseStructured(data)
+	if err != nil {
+		return ParsedStatement{}, invalid("unreadable_statement: the %s file could not be read: %v", format, err)
+	}
+	out := ParsedStatement{Format: format, SHA256: sum}
+	out.Rows = append(out.Rows, []any{"Fecha", "Fecha valor", "Cuenta", "Descripción", "Contraparte", "Referencia", "Cargo", "Abono"})
+	for _, st := range sts {
+		for _, e := range st.Entries {
+			if len(out.Rows) > maxStatementRows {
+				out.Truncated = true
+				return out, nil
+			}
+			var debit, credit any = "", ""
+			if e.Amount < 0 {
+				debit = fincents.Float(-e.Amount)
+			} else {
+				credit = fincents.Float(e.Amount)
+			}
+			out.Rows = append(out.Rows, []any{e.Date, e.ValueDate, st.Account, clip(e.Description), clip(e.Counterparty), clip(e.Reference), debit, credit})
+		}
+	}
+	return out, nil
+}
+
+func clip(s string) string {
+	r := []rune(s)
+	if len(r) > maxStatementCell {
+		return string(r[:maxStatementCell])
+	}
+	return s
 }
