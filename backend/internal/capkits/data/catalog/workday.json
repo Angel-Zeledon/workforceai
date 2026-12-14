@@ -1,0 +1,92 @@
+{
+ "id": "workday",
+ "kind": "hris",
+ "name": "Workday",
+ "vendor": "Workday",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "hr",
+  "it_support"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee la estructura, los puestos y los movimientos de personal; cambiar un dato de una persona lo aprueba RR. HH.",
+   "data": "Personas, puestos, organización y movimientos (datos personales)"
+  },
+  "en": {
+   "what": "Reads structure, positions and staff movements; changing a person record is approved by HR.",
+   "data": "People, positions, organization and movements (personal data)"
+  },
+  "pt": {
+   "what": "Lê a estrutura, os cargos e as movimentações de pessoal; alterar o dado de uma pessoa é aprovado pelo RH.",
+   "data": "Pessoas, cargos, organização e movimentações (dados pessoais)"
+  }
+ },
+ "tools": [
+  {
+   "name": "get_worker",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee la ficha de una persona",
+    "en": "Reads a person record",
+    "pt": "Lê a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "search_workers",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca personas",
+    "en": "Searches people",
+    "pt": "Busca pessoas"
+   }
+  },
+  {
+   "name": "list_positions",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista puestos",
+    "en": "Lists positions",
+    "pt": "Lista cargos"
+   }
+  },
+  {
+   "name": "list_job_requisitions",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista vacantes",
+    "en": "Lists job requisitions",
+    "pt": "Lista vagas"
+   }
+  },
+  {
+   "name": "update_worker",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza la ficha de una persona",
+    "en": "Updates a person record",
+    "pt": "Atualiza a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "change_compensation",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Cambia la compensación",
+    "en": "Changes compensation",
+    "pt": "Altera a remuneração"
+   }
+  },
+  {
+   "name": "terminate_worker",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Da de baja a una persona",
+    "en": "Terminates a worker",
+    "pt": "Desliga uma pessoa"
+   }
+  }
+ ]
+}

@@ -1,0 +1,153 @@
+{
+ "profession": "procurement",
+ "tools": [
+  "fs",
+  "spreadsheet",
+  "calculator",
+  "docs",
+  "artifacts"
+ ],
+ "workflows": [
+  {
+   "id": "rfq_comparison",
+   "skills": [
+    "rfq-request",
+    "vendor-comparison"
+   ],
+   "i18n": {
+    "es": "Solicitud de cotización y comparativo",
+    "en": "Request for quotation and comparison",
+    "pt": "Solicitação de cotação e comparativo"
+   }
+  },
+  {
+   "id": "purchase_order",
+   "skills": [
+    "purchase-order-draft",
+    "approval-matrix-check"
+   ],
+   "i18n": {
+    "es": "Orden de compra y matriz de autoridad",
+    "en": "Purchase order and authority matrix",
+    "pt": "Ordem de compra e matriz de autoridade"
+   }
+  },
+  {
+   "id": "three_way_match",
+   "skills": [
+    "three-way-match"
+   ],
+   "i18n": {
+    "es": "Cotejo de tres vías",
+    "en": "Three-way match",
+    "pt": "Conciliação de três vias"
+   }
+  },
+  {
+   "id": "segregation_of_duties",
+   "skills": [
+    "procurement-sod-check"
+   ],
+   "i18n": {
+    "es": "Segregación de funciones",
+    "en": "Segregation of duties",
+    "pt": "Segregação de funções"
+   }
+  },
+  {
+   "id": "supplier_onboarding",
+   "skills": [
+    "supplier-evaluation",
+    "supplier-onboarding-check",
+    "supplier-bank-change-check"
+   ],
+   "i18n": {
+    "es": "Alta y evaluación de proveedores",
+    "en": "Supplier onboarding and evaluation",
+    "pt": "Cadastro e avaliação de fornecedores"
+   }
+  },
+  {
+   "id": "framework_contracts",
+   "skills": [
+    "framework-contract-tracking",
+    "service-contract-review"
+   ],
+   "i18n": {
+    "es": "Contratos marco",
+    "en": "Framework contracts",
+    "pt": "Contratos-quadro"
+   }
+  },
+  {
+   "id": "procurement_system",
+   "skills": [],
+   "i18n": {
+    "es": "Conexión con el sistema de compras",
+    "en": "Procurement system connection",
+    "pt": "Conexão com o sistema de compras"
+   },
+   "platform": true
+  },
+  {
+   "id": "spend_vs_budget",
+   "skills": [
+    "spend-commitment-control",
+    "budget-vs-actual",
+    "cost-reduction-plan"
+   ],
+   "i18n": {
+    "es": "Gasto contra presupuesto",
+    "en": "Spend against budget",
+    "pt": "Gasto contra orçamento"
+   }
+  }
+ ],
+ "extra_skills": [
+  "shipping-delay-notice",
+  "inventory-reorder-plan",
+  "accounts-payable-run"
+ ],
+ "connections": [
+  {
+   "catalog": "sap_ariba",
+   "why": {
+    "es": "Para leer solicitudes, cotizaciones y proveedores en SAP Ariba.",
+    "en": "To read requests, quotes and suppliers in SAP Ariba.",
+    "pt": "Para ler requisições, cotações e fornecedores no SAP Ariba."
+   }
+  },
+  {
+   "catalog": "coupa",
+   "why": {
+    "es": "Para empresas que compran con Coupa.",
+    "en": "For companies that buy with Coupa.",
+    "pt": "Para empresas que compram com o Coupa."
+   }
+  },
+  {
+   "catalog": "sap_s4hana",
+   "why": {
+    "es": "Para leer órdenes, recepciones y facturas en SAP MM.",
+    "en": "To read orders, receipts and invoices in SAP MM.",
+    "pt": "Para ler ordens, recebimentos e faturas no SAP MM."
+   }
+  },
+  {
+   "catalog": "oracle_fusion",
+   "why": {
+    "es": "Para compras en Oracle Fusion Cloud o E-Business Suite.",
+    "en": "For purchasing in Oracle Fusion Cloud or E-Business Suite.",
+    "pt": "Para compras no Oracle Fusion Cloud ou E-Business Suite."
+   }
+  },
+  {
+   "catalog": "dynamics_business_central",
+   "why": {
+    "es": "Para compras en Dynamics 365 Business Central.",
+    "en": "For purchasing in Dynamics 365 Business Central.",
+    "pt": "Para compras no Dynamics 365 Business Central."
+   }
+  }
+ ]
+}

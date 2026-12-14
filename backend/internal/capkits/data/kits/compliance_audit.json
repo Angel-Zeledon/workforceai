@@ -1,0 +1,139 @@
+{
+ "profession": "compliance_audit",
+ "pending": true,
+ "role": "internal_auditor",
+ "tools": [
+  "fs_read"
+ ],
+ "workflows": [
+  {
+   "id": "risk_register",
+   "skills": [
+    "risk-register"
+   ],
+   "i18n": {
+    "es": "Registro de riesgos",
+    "en": "Risk register",
+    "pt": "Registro de riscos"
+   }
+  },
+  {
+   "id": "control_testing",
+   "skills": [
+    "internal-control-test"
+   ],
+   "i18n": {
+    "es": "Matriz de controles y pruebas",
+    "en": "Control matrix and tests",
+    "pt": "Matriz de controles e testes"
+   }
+  },
+  {
+   "id": "findings",
+   "skills": [
+    "audit-findings-report"
+   ],
+   "i18n": {
+    "es": "Hallazgos y acciones correctivas",
+    "en": "Findings and corrective actions",
+    "pt": "Achados e ações corretivas"
+   }
+  },
+  {
+   "id": "auditor_package",
+   "skills": [
+    "auditor-evidence-package",
+    "audit-evidence-list"
+   ],
+   "i18n": {
+    "es": "Paquete para el auditor",
+    "en": "Auditor package",
+    "pt": "Pacote para o auditor"
+   }
+  },
+  {
+   "id": "access_review",
+   "skills": [
+    "access-recertification"
+   ],
+   "i18n": {
+    "es": "Revisión periódica de accesos",
+    "en": "Periodic access review",
+    "pt": "Revisão periódica de acessos"
+   }
+  },
+  {
+   "id": "sod",
+   "skills": [
+    "segregation-of-duties-review"
+   ],
+   "i18n": {
+    "es": "Segregación de funciones",
+    "en": "Segregation of duties",
+    "pt": "Segregação de funções"
+   }
+  },
+  {
+   "id": "ai_governance",
+   "skills": [
+    "ai-governance-record"
+   ],
+   "i18n": {
+    "es": "Gobierno de IA",
+    "en": "AI governance",
+    "pt": "Governança de IA"
+   }
+  },
+  {
+   "id": "sanctions_pep",
+   "skills": [
+    "sanctions-pep-screening"
+   ],
+   "i18n": {
+    "es": "Sanciones y PEP",
+    "en": "Sanctions and PEP",
+    "pt": "Sanções e PEP"
+   }
+  },
+  {
+   "id": "legal_hold_export",
+   "skills": [
+    "legal-hold-export"
+   ],
+   "i18n": {
+    "es": "Conservación legal y exportación",
+    "en": "Legal hold and export",
+    "pt": "Retenção legal e exportação"
+   }
+  }
+ ],
+ "extra_skills": [
+  "compliance-checklist"
+ ],
+ "connections": [
+  {
+   "catalog": "servicenow",
+   "why": {
+    "es": "Para leer cambios, incidentes y evidencia de controles en ServiceNow.",
+    "en": "To read changes, incidents and control evidence in ServiceNow.",
+    "pt": "Para ler mudanças, incidentes e evidências de controles no ServiceNow."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para leer evidencia con los permisos de cada persona.",
+    "en": "To read evidence with each person permissions.",
+    "pt": "Para ler evidências com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para muestrear datos de la empresa, solo lectura.",
+    "en": "To sample company data, read-only.",
+    "pt": "Para amostrar dados da empresa, somente leitura."
+   }
+  }
+ ]
+}

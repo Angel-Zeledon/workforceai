@@ -173,9 +173,9 @@ func (s *Service) AgentSkills(ctx context.Context, agentID string) ([]AgentSkill
 
 // Bounds of what an agent sees on every run.
 const (
-	MaxRunSkills      = 12
+	MaxRunSkills      = 24
 	MaxRunDescription = 240
-	MaxRunChars       = 3000
+	MaxRunChars       = 6500
 	// MaxLoadChars bounds one skill.load answer (the rest is read by file).
 	MaxLoadChars = 24000
 )

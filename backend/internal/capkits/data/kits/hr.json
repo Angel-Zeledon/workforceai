@@ -1,0 +1,186 @@
+{
+ "profession": "hr",
+ "tools": [
+  "fs",
+  "ats",
+  "email"
+ ],
+ "workflows": [
+  {
+   "id": "recruiting",
+   "skills": [
+    "job-description",
+    "candidate-screening",
+    "interview-questions"
+   ],
+   "i18n": {
+    "es": "Reclutamiento",
+    "en": "Recruiting",
+    "pt": "Recrutamento"
+   }
+  },
+  {
+   "id": "cv_to_table",
+   "skills": [
+    "cv-batch-to-table"
+   ],
+   "i18n": {
+    "es": "CV de la carpeta a tabla",
+    "en": "CV folder to table",
+    "pt": "CVs da pasta para tabela"
+   }
+  },
+  {
+   "id": "payroll_precheck",
+   "skills": [
+    "payroll-file-precheck",
+    "payroll-checklist"
+   ],
+   "i18n": {
+    "es": "Revisión previa de nómina",
+    "en": "Payroll pre-check",
+    "pt": "Revisão prévia da folha"
+   }
+  },
+  {
+   "id": "workers_transparency",
+   "skills": [
+    "workers-representation-notice"
+   ],
+   "i18n": {
+    "es": "Transparencia a la representación de los trabajadores",
+    "en": "Transparency to workers representatives",
+    "pt": "Transparência aos representantes dos trabalhadores"
+   }
+  },
+  {
+   "id": "people_decisions",
+   "skills": [
+    "people-decision-record"
+   ],
+   "i18n": {
+    "es": "Decisiones sobre personas",
+    "en": "Decisions about people",
+    "pt": "Decisões sobre pessoas"
+   }
+  },
+  {
+   "id": "id_masking",
+   "skills": [
+    "sensitive-id-handling"
+   ],
+   "i18n": {
+    "es": "Enmascarado de identificadores",
+    "en": "Identifier masking",
+    "pt": "Mascaramento de identificadores"
+   }
+  },
+  {
+   "id": "confidential_cases",
+   "skills": [
+    "confidential-case-intake"
+   ],
+   "i18n": {
+    "es": "Casos laborales confidenciales",
+    "en": "Confidential labor cases",
+    "pt": "Casos trabalhistas confidenciais"
+   }
+  },
+  {
+   "id": "joiner_mover_leaver",
+   "skills": [
+    "onboarding-checklist",
+    "offboarding-handoff",
+    "exit-interview-summary"
+   ],
+   "i18n": {
+    "es": "Altas, cambios y bajas",
+    "en": "Joiners, movers and leavers",
+    "pt": "Admissões, mudanças e desligamentos"
+   }
+  },
+  {
+   "id": "training",
+   "skills": [
+    "training-plan",
+    "training-certificates-tracker"
+   ],
+   "i18n": {
+    "es": "Formación y constancias",
+    "en": "Training and certificates",
+    "pt": "Treinamento e certificados"
+   }
+  },
+  {
+   "id": "policy_desk",
+   "skills": [
+    "hr-policy-answer",
+    "hr-policy-draft",
+    "faq-builder"
+   ],
+   "i18n": {
+    "es": "Ventanilla de dudas de política",
+    "en": "Policy help desk",
+    "pt": "Balcão de dúvidas de política"
+   }
+  },
+  {
+   "id": "performance_comp",
+   "skills": [
+    "performance-review-draft",
+    "compensation-change-record"
+   ],
+   "i18n": {
+    "es": "Desempeño y compensación",
+    "en": "Performance and compensation",
+    "pt": "Desempenho e remuneração"
+   }
+  },
+  {
+   "id": "hris_profile",
+   "skills": [
+    "hris-export-upload"
+   ],
+   "i18n": {
+    "es": "Conexión con HRIS y ATS",
+    "en": "HRIS and ATS connection",
+    "pt": "Conexão com HRIS e ATS"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "workday",
+   "why": {
+    "es": "Para leer la estructura, las altas y las bajas en Workday; los cambios los aprueba una persona.",
+    "en": "To read structure, hires and exits in Workday; changes are approved by a person.",
+    "pt": "Para ler estrutura, admissões e desligamentos no Workday; as alterações são aprovadas por uma pessoa."
+   }
+  },
+  {
+   "catalog": "successfactors",
+   "why": {
+    "es": "Para empresas que usan SAP SuccessFactors como sistema de personal.",
+    "en": "For companies that use SAP SuccessFactors as their HR system.",
+    "pt": "Para empresas que usam o SAP SuccessFactors como sistema de pessoal."
+   }
+  },
+  {
+   "catalog": "bamboohr",
+   "why": {
+    "es": "Para empresas medianas que llevan su personal en BambooHR.",
+    "en": "For mid-size companies that keep their people records in BambooHR.",
+    "pt": "Para empresas médias que mantêm seu pessoal no BambooHR."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para leer políticas y expedientes con los permisos de cada persona.",
+    "en": "To read policies and files with each person permissions.",
+    "pt": "Para ler políticas e dossiês com as permissões de cada pessoa."
+   }
+  }
+ ]
+}

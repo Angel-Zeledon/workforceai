@@ -128,5 +128,5 @@
       "en": "# Proposal for {client}\n\n## Scope\n\n## Investment\n\n## Timeline and deliverables\n\n## Terms\n"
     }
   ],
-  "default_skills": ["b2b-proposal", "quote-builder", "lead-qualification", "sales-call-prep", "follow-up-sequence", "objection-handling", "client-email", "account-plan", "churn-risk-review", "win-loss-analysis", "escalation-summary", "refund-request-review"]
+  "default_skills": ["b2b-proposal", "quote-builder", "lead-qualification", "sales-call-prep", "follow-up-sequence", "objection-handling", "client-email", "account-plan", "churn-risk-review", "win-loss-analysis", "escalation-summary", "refund-request-review", "price-floor-check", "discount-approval-package", "crm-hygiene-review", "renewal-plan", "sales-handoff-pack", "cold-outreach-email"]
 }

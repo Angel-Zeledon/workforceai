@@ -1,0 +1,64 @@
+{
+ "id": "bamboohr",
+ "kind": "hris",
+ "name": "BambooHR",
+ "vendor": "BambooHR",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "hr"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee el directorio, las ausencias y los puestos; los cambios los aprueba RR. HH.",
+   "data": "Personas, ausencias y puestos (datos personales)"
+  },
+  "en": {
+   "what": "Reads the directory, absences and positions; changes are approved by HR.",
+   "data": "People, absences and positions (personal data)"
+  },
+  "pt": {
+   "what": "Lê o diretório, as ausências e os cargos; as alterações são aprovadas pelo RH.",
+   "data": "Pessoas, ausências e cargos (dados pessoais)"
+  }
+ },
+ "tools": [
+  {
+   "name": "get_employee",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee la ficha de una persona",
+    "en": "Reads a person record",
+    "pt": "Lê a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "list_time_off",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista ausencias",
+    "en": "Lists time off",
+    "pt": "Lista ausências"
+   }
+  },
+  {
+   "name": "update_employee",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza la ficha de una persona",
+    "en": "Updates a person record",
+    "pt": "Atualiza a ficha de uma pessoa"
+   }
+  },
+  {
+   "name": "terminate_employee",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Da de baja a una persona",
+    "en": "Terminates an employee",
+    "pt": "Desliga uma pessoa"
+   }
+  }
+ ]
+}

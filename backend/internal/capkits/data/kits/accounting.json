@@ -1,0 +1,212 @@
+{
+ "profession": "accounting",
+ "tools": [
+  "fs",
+  "ledger",
+  "spreadsheet"
+ ],
+ "workflows": [
+  {
+   "id": "cfdi_reading",
+   "skills": [
+    "cfdi-invoice-reader"
+   ],
+   "i18n": {
+    "es": "Lectura de CFDI y Facturae",
+    "en": "CFDI and Facturae reading",
+    "pt": "Leitura de CFDI e Facturae"
+   }
+  },
+  {
+   "id": "bank_statements",
+   "skills": [
+    "bank-statement-import"
+   ],
+   "i18n": {
+    "es": "Extractos bancarios",
+    "en": "Bank statements",
+    "pt": "Extratos bancários"
+   }
+  },
+  {
+   "id": "reconciliation",
+   "skills": [
+    "bank-reconciliation"
+   ],
+   "i18n": {
+    "es": "Conciliación bancaria",
+    "en": "Bank reconciliation",
+    "pt": "Conciliação bancária"
+   }
+  },
+  {
+   "id": "month_close",
+   "skills": [
+    "month-end-close"
+   ],
+   "i18n": {
+    "es": "Cierre mensual",
+    "en": "Month-end close",
+    "pt": "Fechamento mensal"
+   }
+  },
+  {
+   "id": "fiscal_id_validation",
+   "skills": [
+    "fiscal-id-validation"
+   ],
+   "i18n": {
+    "es": "Validación fiscal de clientes y proveedores",
+    "en": "Tax id validation of customers and suppliers",
+    "pt": "Validação fiscal de clientes e fornecedores"
+   }
+  },
+  {
+   "id": "erp_journal_export",
+   "skills": [
+    "erp-journal-export"
+   ],
+   "i18n": {
+    "es": "Pólizas en el formato del ERP",
+    "en": "Journal entries in ERP format",
+    "pt": "Lançamentos no formato do ERP"
+   }
+  },
+  {
+   "id": "electronic_accounting",
+   "skills": [
+    "electronic-accounting-check"
+   ],
+   "i18n": {
+    "es": "Contabilidad electrónica",
+    "en": "Electronic accounting",
+    "pt": "Contabilidade eletrônica"
+   }
+  },
+  {
+   "id": "collections",
+   "skills": [
+    "accounts-receivable-aging",
+    "payment-reminder"
+   ],
+   "i18n": {
+    "es": "Cobranza",
+    "en": "Collections",
+    "pt": "Cobrança"
+   }
+  },
+  {
+   "id": "accounts_payable",
+   "skills": [
+    "three-way-match",
+    "accounts-payable-run",
+    "supplier-bank-change-check"
+   ],
+   "i18n": {
+    "es": "Cuentas por pagar",
+    "en": "Accounts payable",
+    "pt": "Contas a pagar"
+   }
+  },
+  {
+   "id": "expenses",
+   "skills": [
+    "expense-report-review"
+   ],
+   "i18n": {
+    "es": "Gastos y viáticos",
+    "en": "Expenses and travel",
+    "pt": "Despesas e viagens"
+   }
+  },
+  {
+   "id": "income_statement",
+   "skills": [
+    "income-statement-from-invoices"
+   ],
+   "i18n": {
+    "es": "Estado de resultados desde facturas",
+    "en": "Income statement from invoices",
+    "pt": "Demonstração de resultados a partir de faturas"
+   }
+  },
+  {
+   "id": "fpa",
+   "skills": [
+    "budget-vs-actual",
+    "variance-analysis"
+   ],
+   "i18n": {
+    "es": "Presupuesto contra real y variaciones",
+    "en": "Budget versus actual and variances",
+    "pt": "Orçamento versus realizado e variações"
+   }
+  },
+  {
+   "id": "auditor_package",
+   "skills": [
+    "auditor-evidence-package"
+   ],
+   "i18n": {
+    "es": "Paquete para el auditor",
+    "en": "Auditor package",
+    "pt": "Pacote para o auditor"
+   }
+  }
+ ],
+ "extra_skills": [
+  "tax-checklist",
+  "fixed-asset-register",
+  "invoice-draft"
+ ],
+ "connections": [
+  {
+   "catalog": "contpaqi",
+   "why": {
+    "es": "Para leer balanzas y pólizas de CONTPAQi y preparar las pólizas que luego importa una persona.",
+    "en": "To read CONTPAQi trial balances and entries and prepare the entries a person then imports.",
+    "pt": "Para ler balancetes e lançamentos do CONTPAQi e preparar os que uma pessoa importa depois."
+   }
+  },
+  {
+   "catalog": "aspel",
+   "why": {
+    "es": "Para empresas que llevan su contabilidad en Aspel (SAE, COI, Banco).",
+    "en": "For companies that keep their books in Aspel (SAE, COI, Banco).",
+    "pt": "Para empresas que mantêm a contabilidade no Aspel (SAE, COI, Banco)."
+   }
+  },
+  {
+   "catalog": "sap_s4hana",
+   "why": {
+    "es": "Para consultar partidas abiertas, saldos y documentos contables en SAP.",
+    "en": "To query open items, balances and accounting documents in SAP.",
+    "pt": "Para consultar partidas abertas, saldos e documentos contábeis no SAP."
+   }
+  },
+  {
+   "catalog": "oracle_netsuite",
+   "why": {
+    "es": "Para leer el libro mayor y las cuentas por pagar y cobrar de NetSuite.",
+    "en": "To read the NetSuite ledger and payables and receivables.",
+    "pt": "Para ler o razão e as contas a pagar e receber do NetSuite."
+   }
+  },
+  {
+   "catalog": "dynamics_business_central",
+   "why": {
+    "es": "Para leer el libro mayor y los movimientos en Dynamics 365 Business Central.",
+    "en": "To read the ledger and movements in Dynamics 365 Business Central.",
+    "pt": "Para ler o razão e os movimentos no Dynamics 365 Business Central."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para leer soportes y carpetas de cierre con los permisos de cada persona.",
+    "en": "To read supporting files and close folders with each person permissions.",
+    "pt": "Para ler comprovantes e pastas de fechamento com as permissões de cada pessoa."
+   }
+  }
+ ]
+}

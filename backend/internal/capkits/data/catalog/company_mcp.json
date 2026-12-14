@@ -1,0 +1,39 @@
+{
+ "id": "company_mcp",
+ "kind": "generic",
+ "name": "MCP propio de la empresa",
+ "vendor": "",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "accounting",
+  "direction",
+  "hr",
+  "it_support",
+  "legal",
+  "marketing",
+  "operations",
+  "procurement",
+  "sales",
+  "support",
+  "treasury",
+  "compliance_audit",
+  "quality_ehs"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Conecta el servidor MCP que la propia empresa opera; las herramientas se descubren y un administrador marca cuáles solo leen. Toda herramienta sin marcar pide aprobación.",
+   "data": "Lo que el MCP de la empresa exponga"
+  },
+  "en": {
+   "what": "Connects the MCP server the company runs itself; tools are discovered and an administrator marks which ones only read. Every unmarked tool asks for approval.",
+   "data": "Whatever the company MCP exposes"
+  },
+  "pt": {
+   "what": "Conecta o servidor MCP que a própria empresa opera; as ferramentas são descobertas e um administrador marca quais apenas leem. Toda ferramenta sem marca pede aprovação.",
+   "data": "O que o MCP da empresa expuser"
+  }
+ },
+ "tools": []
+}

@@ -73,7 +73,9 @@
   "tools": [
     "fs",
     "docs",
-    "email"
+    "email",
+    "spreadsheet",
+    "calculator"
   ],
   "permissions": [
     "read:support",
@@ -148,5 +150,5 @@
       "en": "# Priority criteria\n\n## Urgent\nCustomer without service, legal or safety risk, wrong charge.\n\n## High\nRepeated complaint or key customer.\n\n## Normal\nUsual questions and requests.\n\n## Low\nSuggestions and comments.\n"
     }
   ],
-  "default_skills": ["support-reply", "complaint-handling", "escalation-summary", "faq-builder", "knowledge-base-article", "refund-request-review", "client-email", "customer-satisfaction-survey", "nps-feedback-analysis"]
+  "default_skills": ["support-reply", "complaint-handling", "escalation-summary", "faq-builder", "knowledge-base-article", "refund-request-review", "client-email", "customer-satisfaction-survey", "nps-feedback-analysis", "consumer-complaint-deadlines", "consumer-authority-complaint", "ticket-export-reader", "inbound-triage"]
 }

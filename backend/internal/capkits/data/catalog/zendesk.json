@@ -1,0 +1,82 @@
+{
+ "id": "zendesk",
+ "kind": "support",
+ "name": "Zendesk",
+ "vendor": "Zendesk",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "support"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee tickets, macros y artículos; responder o cambiar un ticket lo aprueba una persona.",
+   "data": "Tickets, clientes, macros y artículos de ayuda"
+  },
+  "en": {
+   "what": "Reads tickets, macros and articles; replying to or changing a ticket is approved by a person.",
+   "data": "Tickets, customers, macros and help articles"
+  },
+  "pt": {
+   "what": "Lê tickets, macros e artigos; responder ou alterar um ticket é aprovado por uma pessoa.",
+   "data": "Tickets, clientes, macros e artigos de ajuda"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_tickets",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca tickets",
+    "en": "Searches tickets",
+    "pt": "Busca tickets"
+   }
+  },
+  {
+   "name": "get_ticket",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee un ticket",
+    "en": "Reads a ticket",
+    "pt": "Lê um ticket"
+   }
+  },
+  {
+   "name": "list_articles",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista artículos",
+    "en": "Lists articles",
+    "pt": "Lista artigos"
+   }
+  },
+  {
+   "name": "create_ticket_draft",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Prepara un borrador de respuesta",
+    "en": "Prepares a reply draft",
+    "pt": "Prepara um rascunho de resposta"
+   }
+  },
+  {
+   "name": "update_ticket",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza un ticket",
+    "en": "Updates a ticket",
+    "pt": "Atualiza um ticket"
+   }
+  },
+  {
+   "name": "send_reply",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Envía una respuesta al cliente",
+    "en": "Sends a reply to the customer",
+    "pt": "Envia uma resposta ao cliente"
+   }
+  }
+ ]
+}

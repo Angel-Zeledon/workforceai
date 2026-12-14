@@ -1,0 +1,73 @@
+{
+ "id": "sap_ariba",
+ "kind": "procurement",
+ "name": "SAP Ariba",
+ "vendor": "SAP",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "procurement"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee solicitudes, cotizaciones y proveedores; crear u aprobar documentos lo aprueba una persona.",
+   "data": "Solicitudes, cotizaciones, órdenes y proveedores"
+  },
+  "en": {
+   "what": "Reads requests, quotes and suppliers; creating or approving documents is approved by a person.",
+   "data": "Requests, quotes, orders and suppliers"
+  },
+  "pt": {
+   "what": "Lê requisições, cotações e fornecedores; criar ou aprovar documentos é aprovado por uma pessoa.",
+   "data": "Requisições, cotações, ordens e fornecedores"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_requisitions",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca solicitudes de compra",
+    "en": "Searches requisitions",
+    "pt": "Busca requisições"
+   }
+  },
+  {
+   "name": "get_purchase_order",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee una orden de compra",
+    "en": "Reads a purchase order",
+    "pt": "Lê uma ordem de compra"
+   }
+  },
+  {
+   "name": "list_suppliers",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista proveedores",
+    "en": "Lists suppliers",
+    "pt": "Lista fornecedores"
+   }
+  },
+  {
+   "name": "create_requisition",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea una solicitud de compra",
+    "en": "Creates a requisition",
+    "pt": "Cria uma requisição"
+   }
+  },
+  {
+   "name": "approve_purchase_order",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Aprueba una orden de compra",
+    "en": "Approves a purchase order",
+    "pt": "Aprova uma ordem de compra"
+   }
+  }
+ ]
+}

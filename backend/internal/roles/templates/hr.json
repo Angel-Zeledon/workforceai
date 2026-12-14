@@ -126,5 +126,5 @@
       "en": "name,role,stage,next_interview,notes\n"
     }
   ],
-  "default_skills": ["job-description", "candidate-screening", "interview-questions", "onboarding-checklist", "hr-policy-draft", "faq-builder", "training-plan", "performance-review-draft", "exit-interview-summary", "payroll-checklist"]
+  "default_skills": ["job-description", "candidate-screening", "interview-questions", "onboarding-checklist", "hr-policy-draft", "faq-builder", "training-plan", "performance-review-draft", "exit-interview-summary", "payroll-checklist", "cv-batch-to-table", "payroll-file-precheck", "workers-representation-notice", "people-decision-record", "sensitive-id-handling", "confidential-case-intake", "offboarding-handoff", "training-certificates-tracker", "hr-policy-answer", "compensation-change-record", "hris-export-upload"]
 }

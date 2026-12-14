@@ -1,0 +1,49 @@
+{
+ "id": "company_database",
+ "kind": "generic",
+ "name": "Base de datos de la empresa",
+ "vendor": "",
+ "transport": "provider",
+ "provider": "database",
+ "profile": "",
+ "professions": [
+  "accounting",
+  "direction",
+  "hr",
+  "it_support",
+  "legal",
+  "marketing",
+  "operations",
+  "procurement",
+  "sales",
+  "support",
+  "treasury",
+  "compliance_audit",
+  "quality_ehs"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lectura de una base de datos de la empresa (réplica de solo lectura, esquemas permitidos).",
+   "data": "Los esquemas que el administrador permita"
+  },
+  "en": {
+   "what": "Reading of a company database (read-only replica, allowed schemas).",
+   "data": "The schemas the administrator allows"
+  },
+  "pt": {
+   "what": "Leitura de um banco de dados da empresa (réplica somente leitura, esquemas permitidos).",
+   "data": "Os esquemas que o administrador permitir"
+  }
+ },
+ "tools": [
+  {
+   "name": "db.read",
+   "risk": "READ",
+   "i18n": {
+    "es": "Consulta de solo lectura",
+    "en": "Read-only query",
+    "pt": "Consulta somente leitura"
+   }
+  }
+ ]
+}

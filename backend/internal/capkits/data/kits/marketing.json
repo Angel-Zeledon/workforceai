@@ -1,0 +1,150 @@
+{
+ "profession": "marketing",
+ "tools": [
+  "fs",
+  "docs",
+  "artifacts",
+  "spreadsheet",
+  "calendar"
+ ],
+ "workflows": [
+  {
+   "id": "claims_review",
+   "skills": [
+    "claims-review"
+   ],
+   "i18n": {
+    "es": "Revisión de afirmaciones",
+    "en": "Claims review",
+    "pt": "Revisão de afirmações"
+   }
+  },
+  {
+   "id": "brand_voice",
+   "skills": [
+    "brand-voice-guide",
+    "brand-voice-check"
+   ],
+   "i18n": {
+    "es": "Voz de marca",
+    "en": "Brand voice",
+    "pt": "Voz da marca"
+   }
+  },
+  {
+   "id": "editorial_calendar",
+   "skills": [
+    "editorial-calendar"
+   ],
+   "i18n": {
+    "es": "Calendario editorial",
+    "en": "Editorial calendar",
+    "pt": "Calendário editorial"
+   }
+  },
+  {
+   "id": "approvals",
+   "skills": [
+    "brand-legal-approval"
+   ],
+   "i18n": {
+    "es": "Aprobación de marca y de legal",
+    "en": "Brand and legal approval",
+    "pt": "Aprovação de marca e jurídico"
+   }
+  },
+  {
+   "id": "ai_content_notice",
+   "skills": [
+    "ai-content-register"
+   ],
+   "i18n": {
+    "es": "Aviso y registro de contenido con IA",
+    "en": "AI content notice and register",
+    "pt": "Aviso e registro de conteúdo com IA"
+   }
+  },
+  {
+   "id": "mentions",
+   "skills": [
+    "mentions-triage"
+   ],
+   "i18n": {
+    "es": "Comentarios y menciones",
+    "en": "Comments and mentions",
+    "pt": "Comentários e menções"
+   }
+  },
+  {
+   "id": "launch_projects",
+   "skills": [
+    "product-launch-checklist",
+    "event-plan",
+    "marketing-campaign-plan"
+   ],
+   "i18n": {
+    "es": "Lanzamientos, campañas y eventos",
+    "en": "Launches, campaigns and events",
+    "pt": "Lançamentos, campanhas e eventos"
+   }
+  },
+  {
+   "id": "branded_pieces",
+   "skills": [
+    "social-media-post",
+    "press-release",
+    "landing-page-copy",
+    "newsletter-draft"
+   ],
+   "i18n": {
+    "es": "Piezas con la plantilla de marca",
+    "en": "Pieces with the brand template",
+    "pt": "Peças com o modelo da marca"
+   }
+  },
+  {
+   "id": "performance",
+   "skills": [
+    "campaign-performance-report",
+    "ab-test-readout"
+   ],
+   "i18n": {
+    "es": "Rendimiento de campañas",
+    "en": "Campaign performance",
+    "pt": "Desempenho de campanhas"
+   }
+  }
+ ],
+ "extra_skills": [
+  "seo-brief",
+  "ad-copy-variants",
+  "competitor-brief",
+  "customer-case-study"
+ ],
+ "connections": [
+  {
+   "catalog": "hubspot",
+   "why": {
+    "es": "Para leer campañas, listas y resultados de marketing en HubSpot.",
+    "en": "To read campaigns, lists and marketing results in HubSpot.",
+    "pt": "Para ler campanhas, listas e resultados de marketing no HubSpot."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para leer el manual de marca y los activos con permisos de cada persona.",
+    "en": "To read the brand guide and assets with each person permissions.",
+    "pt": "Para ler o manual da marca e os ativos com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "google_drive",
+   "why": {
+    "es": "Para equipos que guardan sus piezas en Google Drive.",
+    "en": "For teams that keep their pieces in Google Drive.",
+    "pt": "Para equipes que guardam suas peças no Google Drive."
+   }
+  }
+ ]
+}

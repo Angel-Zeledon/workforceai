@@ -134,5 +134,5 @@
       "en": "risk,probability,impact,owner,mitigation,status\n"
     }
   ],
-  "default_skills": ["project-plan", "risk-register", "weekly-status-report", "product-launch-checklist", "decision-log", "meeting-agenda"]
+  "default_skills": ["project-plan", "risk-register", "weekly-status-report", "product-launch-checklist", "decision-log", "meeting-agenda", "meeting-minutes", "agreements-followup", "portfolio-status-rollup", "business-continuity-plan"]
 }

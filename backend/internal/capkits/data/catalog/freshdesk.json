@@ -1,0 +1,64 @@
+{
+ "id": "freshdesk",
+ "kind": "support",
+ "name": "Freshdesk",
+ "vendor": "Freshworks",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "support"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee tickets y artículos; responder o cambiar un ticket lo aprueba una persona.",
+   "data": "Tickets, clientes y artículos de ayuda"
+  },
+  "en": {
+   "what": "Reads tickets and articles; replying to or changing a ticket is approved by a person.",
+   "data": "Tickets, customers and help articles"
+  },
+  "pt": {
+   "what": "Lê tickets e artigos; responder ou alterar um ticket é aprovado por uma pessoa.",
+   "data": "Tickets, clientes e artigos de ajuda"
+  }
+ },
+ "tools": [
+  {
+   "name": "list_tickets",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista tickets",
+    "en": "Lists tickets",
+    "pt": "Lista tickets"
+   }
+  },
+  {
+   "name": "get_ticket",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee un ticket",
+    "en": "Reads a ticket",
+    "pt": "Lê um ticket"
+   }
+  },
+  {
+   "name": "update_ticket",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Actualiza un ticket",
+    "en": "Updates a ticket",
+    "pt": "Atualiza um ticket"
+   }
+  },
+  {
+   "name": "send_reply",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Envía una respuesta al cliente",
+    "en": "Sends a reply to the customer",
+    "pt": "Envia uma resposta ao cliente"
+   }
+  }
+ ]
+}

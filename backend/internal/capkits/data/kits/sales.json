@@ -1,0 +1,155 @@
+{
+ "profession": "sales",
+ "tools": [
+  "fs",
+  "crm",
+  "email",
+  "proposal_builder"
+ ],
+ "workflows": [
+  {
+   "id": "price_list",
+   "skills": [
+    "price-floor-check"
+   ],
+   "i18n": {
+    "es": "Lista de precios y piso",
+    "en": "Price list and floor",
+    "pt": "Lista de preços e piso"
+   }
+  },
+  {
+   "id": "discount_desk",
+   "skills": [
+    "discount-approval-package"
+   ],
+   "i18n": {
+    "es": "Aprobación de descuentos",
+    "en": "Discount approval",
+    "pt": "Aprovação de descontos"
+   }
+  },
+  {
+   "id": "quote_proposal",
+   "skills": [
+    "quote-builder",
+    "b2b-proposal"
+   ],
+   "i18n": {
+    "es": "Cotización y propuesta",
+    "en": "Quote and proposal",
+    "pt": "Cotação e proposta"
+   }
+  },
+  {
+   "id": "crm_hygiene",
+   "skills": [
+    "crm-hygiene-review",
+    "lead-qualification"
+   ],
+   "i18n": {
+    "es": "CRM y revisión del pipeline",
+    "en": "CRM and pipeline review",
+    "pt": "CRM e revisão do pipeline"
+   }
+  },
+  {
+   "id": "forecast",
+   "skills": [
+    "sales-forecast-call"
+   ],
+   "i18n": {
+    "es": "Pronóstico y cierre del trimestre",
+    "en": "Forecast and quarter close",
+    "pt": "Previsão e fechamento do trimestre"
+   },
+   "role": "analyst"
+  },
+  {
+   "id": "renewals",
+   "skills": [
+    "renewal-plan",
+    "account-plan",
+    "churn-risk-review"
+   ],
+   "i18n": {
+    "es": "Renovaciones y plan de cuenta",
+    "en": "Renewals and account plan",
+    "pt": "Renovações e plano de conta"
+   }
+  },
+  {
+   "id": "handoffs",
+   "skills": [
+    "sales-handoff-pack"
+   ],
+   "i18n": {
+    "es": "Traspasos a otros departamentos",
+    "en": "Hand-offs to other departments",
+    "pt": "Repasses a outros departamentos"
+   }
+  },
+  {
+   "id": "prospecting",
+   "skills": [
+    "cold-outreach-email",
+    "sales-call-prep",
+    "follow-up-sequence",
+    "objection-handling",
+    "win-loss-analysis"
+   ],
+   "i18n": {
+    "es": "Prospección y seguimiento",
+    "en": "Prospecting and follow-up",
+    "pt": "Prospecção e acompanhamento"
+   }
+  }
+ ],
+ "extra_skills": [
+  "client-email",
+  "escalation-summary",
+  "refund-request-review"
+ ],
+ "connections": [
+  {
+   "catalog": "salesforce",
+   "why": {
+    "es": "Para leer cuentas y oportunidades y proponer cambios al pipeline, que una persona aprueba.",
+    "en": "To read accounts and opportunities and propose pipeline changes, which a person approves.",
+    "pt": "Para ler contas e oportunidades e propor mudanças no pipeline, que uma pessoa aprova."
+   }
+  },
+  {
+   "catalog": "hubspot",
+   "why": {
+    "es": "Para equipos que llevan su pipeline en HubSpot.",
+    "en": "For teams that keep their pipeline in HubSpot.",
+    "pt": "Para equipes que mantêm o pipeline no HubSpot."
+   }
+  },
+  {
+   "catalog": "dynamics365_sales",
+   "why": {
+    "es": "Para equipos que usan Dynamics 365 Sales.",
+    "en": "For teams that use Dynamics 365 Sales.",
+    "pt": "Para equipes que usam o Dynamics 365 Sales."
+   }
+  },
+  {
+   "catalog": "zoho_crm",
+   "why": {
+    "es": "Para equipos que usan Zoho CRM.",
+    "en": "For teams that use Zoho CRM.",
+    "pt": "Para equipes que usam o Zoho CRM."
+   }
+  },
+  {
+   "catalog": "pipedrive",
+   "why": {
+    "es": "Para equipos que usan Pipedrive.",
+    "en": "For teams that use Pipedrive.",
+    "pt": "Para equipes que usam o Pipedrive."
+   }
+  }
+ ]
+}

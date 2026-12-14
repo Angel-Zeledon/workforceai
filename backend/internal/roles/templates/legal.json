@@ -116,5 +116,5 @@
       "en": "# Contract review\n\n- [ ] Parties and purpose\n- [ ] Price and payment terms\n- [ ] Penalties and caps\n- [ ] Intellectual property\n- [ ] Confidentiality\n- [ ] Termination and governing law\n"
     }
   ],
-  "default_skills": ["nda-review", "service-contract-review", "employment-contract-review", "lease-agreement-review", "contract-redline-summary", "data-processing-agreement-review", "compliance-checklist", "privacy-policy-check", "terms-of-service-summary", "legal-memo", "legal-deadline-tracker", "demand-letter"]
+  "default_skills": ["nda-review", "service-contract-review", "employment-contract-review", "lease-agreement-review", "contract-redline-summary", "data-processing-agreement-review", "compliance-checklist", "privacy-policy-check", "terms-of-service-summary", "legal-memo", "legal-deadline-tracker", "demand-letter", "contract-renewal-calendar", "signature-authority-check", "ropa-register", "data-subject-request", "legal-hold-export", "whistleblower-routing", "regulatory-notices-calendar", "contract-repository-search"]
 }

@@ -82,7 +82,8 @@
     "fs",
     "docs",
     "spreadsheet",
-    "artifacts"
+    "artifacts",
+    "calculator"
   ],
   "permissions": [
     "read:it",
@@ -158,18 +159,5 @@
       "en": "# Change request\n\n- What changes and why:\n- Systems and people affected:\n- Risk (low, medium, high) and why:\n- Test plan:\n- Rollback plan:\n- Proposed window:\n- Change advisory board (CAB) decision:\n"
     }
   ],
-  "default_skills": [
-    "it-access-request-review",
-    "change-request",
-    "knowledge-base-article",
-    "escalation-summary",
-    "incident-postmortem",
-    "security-incident-checklist",
-    "bug-report-triage",
-    "sop-writer",
-    "risk-register",
-    "fixed-asset-register",
-    "weekly-status-report",
-    "faq-builder"
-  ]
+  "default_skills": ["it-access-request-review", "change-request", "knowledge-base-article", "escalation-summary", "incident-postmortem", "security-incident-checklist", "bug-report-triage", "sop-writer", "risk-register", "fixed-asset-register", "weekly-status-report", "faq-builder", "ticket-triage", "joiner-mover-leaver-access", "access-recertification", "cab-agenda", "itsm-ticket-handoff", "asset-license-inventory", "incident-runbook"]
 }

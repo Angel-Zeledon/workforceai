@@ -1,0 +1,73 @@
+{
+ "id": "coupa",
+ "kind": "procurement",
+ "name": "Coupa",
+ "vendor": "Coupa",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "procurement"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Lee solicitudes, órdenes y facturas; crear u aprobar lo hace una persona.",
+   "data": "Solicitudes, órdenes, facturas y proveedores"
+  },
+  "en": {
+   "what": "Reads requisitions, orders and invoices; creating or approving is done by a person.",
+   "data": "Requisitions, orders, invoices and suppliers"
+  },
+  "pt": {
+   "what": "Lê requisições, ordens e faturas; criar ou aprovar é feito por uma pessoa.",
+   "data": "Requisições, ordens, faturas e fornecedores"
+  }
+ },
+ "tools": [
+  {
+   "name": "search_requisitions",
+   "risk": "READ",
+   "i18n": {
+    "es": "Busca solicitudes de compra",
+    "en": "Searches requisitions",
+    "pt": "Busca requisições"
+   }
+  },
+  {
+   "name": "get_invoice",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lee una factura",
+    "en": "Reads an invoice",
+    "pt": "Lê uma fatura"
+   }
+  },
+  {
+   "name": "list_suppliers",
+   "risk": "READ",
+   "i18n": {
+    "es": "Lista proveedores",
+    "en": "Lists suppliers",
+    "pt": "Lista fornecedores"
+   }
+  },
+  {
+   "name": "create_requisition",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Crea una solicitud de compra",
+    "en": "Creates a requisition",
+    "pt": "Cria uma requisição"
+   }
+  },
+  {
+   "name": "approve_invoice",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Aprueba una factura para pago",
+    "en": "Approves an invoice for payment",
+    "pt": "Aprova uma fatura para pagamento"
+   }
+  }
+ ]
+}

@@ -17,6 +17,7 @@ const (
 	ReasonSkillUnavailable   = "skill_unavailable"    // the skill no longer exists or is not active
 	ReasonBudgetAboveCeiling = "budget_above_ceiling" // the old cap is above the department's or the organization's
 	ReasonToolsFreer         = "tools_freer"          // the old version had more tools
+	ReasonCapabilitiesFreer  = "capabilities_freer"   // the old version had fewer skills, tools or connections turned off
 	ReasonControl            = "control"              // pause, read-only and rehearsal are changed from their switches
 	ReasonStructural         = "structural"           // name, title, role and department are not restored
 	ReasonAccess             = "access"               // who may use the agent, its folders and its position are granted by hand
@@ -38,6 +39,7 @@ const (
 	OpUnassignSkill    = "unassign_skill"
 	OpSetBudget        = "set_budget"
 	OpSetJob           = "set_job"
+	OpSetCapabilities  = "set_capabilities"
 )
 
 // ErrUnsupported is returned by an Executor for a part the deployment does not have.
@@ -86,6 +88,12 @@ type Executor interface {
 	UnassignSkill(ctx context.Context, agentID, skillID string) error
 	SetBudget(ctx context.Context, agentID string, usd float64) error
 	SetJob(ctx context.Context, agentID string, j Job, tools []string) error
+}
+
+// CapabilityExecutor is the optional part of an Executor that writes the skills, tools and connections an agent has turned
+// off (internal/capkits). An Executor without it cannot restore them: the field is skipped as unavailable.
+type CapabilityExecutor interface {
+	SetCapabilitiesOff(ctx context.Context, agentID string, off []string) error
 }
 
 var autonomyRank = map[string]int{"suggest": 1, "approve_each": 2, "rules": 3, "autonomous": 4}
@@ -324,6 +332,15 @@ func PlanRestore(old, cur Config, env PlanEnv) Plan {
 			skip("tools", ReasonToolsFreer)
 		}
 	}
+	// Capabilities the agent turned off: only ever more of them (restoring is never freer than now).
+	if !slices.Equal(old.CapabilitiesOff, cur.CapabilitiesOff) {
+		if subset(cur.CapabilitiesOff, old.CapabilitiesOff) {
+			p.Apply = append(p.Apply, Step{Field: "capabilities_off", Op: OpSetCapabilities})
+			p.target.CapabilitiesOff = old.CapabilitiesOff
+		} else {
+			skip("capabilities_off", ReasonCapabilitiesFreer)
+		}
+	}
 	jobChange := !jobEqual(old.Job, cur.Job)
 	switch {
 	case jobChange && (old.Job == nil || cur.Job == nil):
@@ -418,6 +435,12 @@ func (s *Service) Restore(ctx context.Context, org, agentID string, n int, c Cau
 			err = ex.UnassignSkill(ctx, agentID, st.Skill.ID)
 		case OpSetBudget:
 			err = ex.SetBudget(ctx, agentID, *st.BudgetUSD)
+		case OpSetCapabilities:
+			if ce, ok := ex.(CapabilityExecutor); ok {
+				err = ce.SetCapabilitiesOff(ctx, agentID, plan.target.CapabilitiesOff)
+			} else {
+				err = ErrUnsupported
+			}
 		case OpSetJob:
 			if !jobDone {
 				j := cur.Job

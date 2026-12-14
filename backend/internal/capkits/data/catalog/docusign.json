@@ -1,0 +1,76 @@
+{
+ "id": "docusign",
+ "kind": "esign",
+ "name": "DocuSign",
+ "vendor": "DocuSign",
+ "transport": "mcp",
+ "profile": "",
+ "auth": "bearer",
+ "professions": [
+  "legal",
+  "sales",
+  "hr",
+  "procurement"
+ ],
+ "i18n": {
+  "es": {
+   "what": "Consulta el estado de los sobres y descarga copias firmadas; preparar o enviar un sobre a firma lo aprueba una persona con poder.",
+   "data": "Contratos, firmantes y estado de firma"
+  },
+  "en": {
+   "what": "Checks envelope status and downloads signed copies; preparing or sending an envelope for signature is approved by a person with authority.",
+   "data": "Contracts, signers and signature status"
+  },
+  "pt": {
+   "what": "Consulta o status dos envelopes e baixa cópias assinadas; preparar ou enviar um envelope para assinatura é aprovado por uma pessoa com poder.",
+   "data": "Contratos, signatários e status de assinatura"
+  }
+ },
+ "tools": [
+  {
+   "name": "get_envelope_status",
+   "risk": "READ",
+   "i18n": {
+    "es": "Consulta el estado de un sobre",
+    "en": "Checks an envelope status",
+    "pt": "Consulta o status de um envelope"
+   }
+  },
+  {
+   "name": "download_signed_document",
+   "risk": "READ",
+   "i18n": {
+    "es": "Descarga la copia firmada",
+    "en": "Downloads the signed copy",
+    "pt": "Baixa a cópia assinada"
+   }
+  },
+  {
+   "name": "create_envelope_draft",
+   "risk": "WRITE",
+   "i18n": {
+    "es": "Prepara un sobre sin enviarlo",
+    "en": "Prepares an envelope without sending",
+    "pt": "Prepara um envelope sem enviar"
+   }
+  },
+  {
+   "name": "send_envelope",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Envía el sobre a firma",
+    "en": "Sends the envelope for signature",
+    "pt": "Envia o envelope para assinatura"
+   }
+  },
+  {
+   "name": "void_envelope",
+   "risk": "DESTRUCTIVE",
+   "i18n": {
+    "es": "Anula un sobre",
+    "en": "Voids an envelope",
+    "pt": "Anula um envelope"
+   }
+  }
+ ]
+}

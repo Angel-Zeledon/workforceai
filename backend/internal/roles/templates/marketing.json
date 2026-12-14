@@ -83,7 +83,9 @@
   "tools": [
     "fs",
     "docs",
-    "artifacts"
+    "artifacts",
+    "spreadsheet",
+    "calendar"
   ],
   "permissions": [
     "read:marketing",
@@ -158,18 +160,5 @@
       "en": "# Piece review\n\n- Piece and channel:\n- Follows the brand guide (tone, terms, logo):\n- Claims that need support:\n- Needs Legal approval (yes/no and why):\n- Was it generated with AI? Proposed notice:\n- Approved by (name and date):\n"
     }
   ],
-  "default_skills": [
-    "brand-voice-guide",
-    "marketing-campaign-plan",
-    "social-media-post",
-    "newsletter-draft",
-    "press-release",
-    "seo-brief",
-    "landing-page-copy",
-    "ad-copy-variants",
-    "ab-test-readout",
-    "product-launch-checklist",
-    "competitor-brief",
-    "customer-case-study"
-  ]
+  "default_skills": ["brand-voice-guide", "marketing-campaign-plan", "social-media-post", "newsletter-draft", "press-release", "seo-brief", "landing-page-copy", "ad-copy-variants", "ab-test-readout", "product-launch-checklist", "competitor-brief", "customer-case-study", "claims-review", "brand-voice-check", "editorial-calendar", "brand-legal-approval", "ai-content-register", "mentions-triage", "event-plan", "campaign-performance-report"]
 }

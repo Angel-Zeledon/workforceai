@@ -1,0 +1,106 @@
+{
+ "profession": "quality_ehs",
+ "pending": true,
+ "role": "quality_ehs",
+ "tools": [
+  "fs",
+  "docs",
+  "spreadsheet",
+  "calendar"
+ ],
+ "workflows": [
+  {
+   "id": "document_control",
+   "skills": [
+    "document-control"
+   ],
+   "i18n": {
+    "es": "Control documental",
+    "en": "Document control",
+    "pt": "Controle documental"
+   }
+  },
+  {
+   "id": "capa",
+   "skills": [
+    "capa-nonconformity"
+   ],
+   "i18n": {
+    "es": "No conformidades y CAPA",
+    "en": "Nonconformities and CAPA",
+    "pt": "Não conformidades e CAPA"
+   }
+  },
+  {
+   "id": "internal_audits",
+   "skills": [
+    "internal-audit-program"
+   ],
+   "i18n": {
+    "es": "Auditorías internas",
+    "en": "Internal audits",
+    "pt": "Auditorias internas"
+   }
+  },
+  {
+   "id": "ehs_incidents",
+   "skills": [
+    "ehs-incident-report"
+   ],
+   "i18n": {
+    "es": "Incidentes y cuasi accidentes",
+    "en": "Incidents and near misses",
+    "pt": "Incidentes e quase acidentes"
+   }
+  },
+  {
+   "id": "ehs_calendar",
+   "skills": [
+    "ehs-compliance-calendar"
+   ],
+   "i18n": {
+    "es": "Simulacros, inspecciones y vencimientos",
+    "en": "Drills, inspections and expiries",
+    "pt": "Simulados, inspeções e vencimentos"
+   }
+  },
+  {
+   "id": "indicators",
+   "skills": [
+    "quality-safety-indicators"
+   ],
+   "i18n": {
+    "es": "Indicadores de calidad y seguridad",
+    "en": "Quality and safety indicators",
+    "pt": "Indicadores de qualidade e segurança"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "sap_s4hana",
+   "why": {
+    "es": "Para leer lotes, inspecciones y no conformidades en SAP QM.",
+    "en": "To read batches, inspections and nonconformities in SAP QM.",
+    "pt": "Para ler lotes, inspeções e não conformidades no SAP QM."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para el control documental con los permisos de cada persona.",
+    "en": "For document control with each person permissions.",
+    "pt": "Para o controle documental com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "company_mcp",
+   "why": {
+    "es": "Para el sistema de calidad o seguridad de la propia empresa expuesto por su MCP.",
+    "en": "For the company own quality or safety system exposed by its MCP.",
+    "pt": "Para o sistema de qualidade ou segurança da própria empresa exposto pelo seu MCP."
+   }
+  }
+ ]
+}
