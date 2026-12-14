@@ -891,5 +891,9 @@
   "rmConfirmName": {
     "title": "Type the name to confirm",
     "body": "Deleting a model removes all its versions and cannot be undone. Typing its name makes sure you picked the right one."
+  },
+  "quotaModelUploads": {
+    "title": "Models imported from files",
+    "body": "Model files you uploaded and checked in the last 24 hours (ONNX, pickle, boosters). The count frees up as they age past a day."
   }
 }

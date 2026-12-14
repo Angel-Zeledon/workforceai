@@ -936,5 +936,58 @@
   "traceAudit": {
     "title": "Traza y auditoría",
     "body": "El ID de traza une la llamada con tu propia trazabilidad (W3C traceparent, o si no el ID de solicitud). La versión del modelo y una huella de la entrada permiten demostrar qué modelo respondió a qué entrada."
+  },
+  "byoFile": {
+    "title": "Archivo del modelo",
+    "body": "El archivo en el que guardaste el modelo fuera de esta app: .onnx, un .pkl / .joblib de scikit-learn, un .json / .ubj de XGBoost, un .txt de LightGBM o un .cbm de CatBoost. Se revisa antes de hacer nada más."
+  },
+  "byoFormat": {
+    "title": "Formato",
+    "body": "Cómo guarda el archivo el modelo. ONNX y los archivos de boosters solo contienen números y árboles. Pickle y joblib contienen objetos de Python y pueden ejecutar código al abrirse, por eso se tratan con más cuidado."
+  },
+  "byoFramework": {
+    "title": "Biblioteca",
+    "body": "La biblioteca que creó el modelo (por ejemplo scikit-learn o XGBoost), leída del archivo. Debe estar instalada en este servidor para servirlo, salvo que se haya convertido a ONNX."
+  },
+  "byoTask": {
+    "title": "Tarea",
+    "body": "Clasificación predice una categoría (sí / no, un tipo de producto); regresión predice un número. Se lee del modelo; cámbiala solo si la revisión se equivocó."
+  },
+  "byoSchema": {
+    "title": "Columnas de entrada",
+    "body": "Los nombres de columna que espera el modelo, en orden. Muchos archivos los guardan. Si el tuyo no, escríbelos separados por comas o añade datos de ejemplo con encabezado."
+  },
+  "byoClasses": {
+    "title": "Clases",
+    "body": "Las etiquetas que el modelo puede predecir, en el orden de sus probabilidades. Los boosters suelen guardar solo posiciones (0, 1, 2); escribe las etiquetas reales para que las predicciones se lean bien."
+  },
+  "byoSample": {
+    "title": "Datos de ejemplo",
+    "body": "Unas filas de ejemplo (CSV con encabezado, o JSON) que la revisión pasa por el modelo para comprobar que funciona. También son el ejemplo del panel de prueba y la primera referencia de deriva.",
+    "example": "Opcional. Sin ellos se usan filas de ceros."
+  },
+  "byoSandbox": {
+    "title": "Entorno aislado",
+    "body": "Tu archivo se abre en un proceso aparte y cerrado: sin contraseñas, sin red, con poca memoria y un límite de tiempo. Si intenta algo que un modelo nunca necesita, se detiene y se rechaza."
+  },
+  "byoVersionMismatch": {
+    "title": "Versión distinta",
+    "body": "El archivo se guardó con otra versión de la biblioteca que la instalada aquí. Las predicciones pueden variar un poco o fallar. Revisa las predicciones de ejemplo o vuelve a guardar el modelo con la versión instalada."
+  },
+  "byoOnnx": {
+    "title": "Conversión a ONNX",
+    "body": "Cuando se puede, el modelo también se convierte a ONNX, un formato portable más rápido y seguro. Si el convertido da las mismas respuestas con el ejemplo, es el que sirve; tu archivo original se guarda."
+  },
+  "byoPermission": {
+    "title": "Quién puede importar pickles",
+    "body": "Los archivos pickle y joblib pueden ejecutar cualquier código al abrirse, así que solo los administradores del espacio (y los roles que permita tu operador) pueden importarlos. ONNX y boosters los puede importar cualquier miembro con permiso de escritura."
+  },
+  "byoWarnings": {
+    "title": "Avisos",
+    "body": "Cosas que conviene saber antes de desplegar, por ejemplo una versión distinta o que no diste datos de ejemplo. No detienen la importación."
+  },
+  "byoServedAs": {
+    "title": "Se sirve como",
+    "body": "Qué archivo responde las predicciones una vez desplegado: el modelo ONNX convertido o tu archivo original en su entorno aislado."
   }
 }

@@ -25,6 +25,7 @@ READ_ONLY = {
     "list_pipelines",
     "list_runs",
     "list_models",
+    "list_uploaded_models",
     "list_connections",
     "browse_connection",
     "list_projects",
@@ -2533,3 +2534,34 @@ def test_govern2_tools_are_read_only_gets_and_hide_secrets():
         return_value=httpx.Response(200, json={"items": [], "total": 0})
     )
     assert payload(call(server, "list_deployment_comments", {"deployment_id": "dep1"}))["total"] == 0
+
+
+@respx.mock
+def test_list_uploaded_models_is_read_only_and_compact():
+    route = respx.get(f"{API}/workspaces/w1/model-uploads").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "u1",
+                    "filename": "churn.joblib",
+                    "format": "pickle",
+                    "status": "registered",
+                    "report": {
+                        "framework": "sklearn",
+                        "task": "classification",
+                        "served_format": "onnx",
+                        "warnings": [{"code": "pickle_runs_code", "params": {}}],
+                    },
+                    "registered_model_version_id": "v1",
+                    "pipeline_id": "p1",
+                    "sha256": "x" * 64,
+                }
+            ],
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "list_uploaded_models", {"workspace_id": "w1", "registered_only": True}))
+    assert out["uploads"][0]["served_format"] == "onnx" and out["uploads"][0]["warnings"] == ["pickle_runs_code"]
+    assert "sha256" not in out["uploads"][0]
+    assert route.calls.last.request.url.params["registered"] == "true"

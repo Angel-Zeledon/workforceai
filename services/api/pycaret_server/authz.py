@@ -468,6 +468,9 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "managed-compute": "compute.manage",
         "metrics": "analysis.write",
         "model-monitoring": "monitoring.manage",
+        # byomodel: members import models; pickle/joblib also need models.upload_executable,
+        # enforced by model_upload.service.require_executable (admins + operator-listed roles).
+        "model-uploads": "model.register",
         "neural-networks": "experiment.write",
         "notebook-management": "experiment.write",
         "notebook-servers": "experiment.write",

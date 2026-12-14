@@ -78,6 +78,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/models/registry-events-and-ci',
       'guides/models/lineage-and-catalogs',
       'guides/models/audit-streams',
+      'guides/models/import-models',
       'guides/models/responsible-ai',
       'guides/deployments/deploy-and-test',
       'guides/deployments/batch-predictions',

@@ -78,6 +78,7 @@ _BATCH = re.compile(r"^/api/v1/deployments/[^/]+/batch/?$")
 _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
 _IMAGE_UPLOAD = re.compile(r"^/api/v1/workspaces/[^/]+/image-sources/?$")
 _IMAGE_PREDICT = re.compile(r"^/api/v1/(deployments/[^/]+|inference/[^/]+/[^/]+)/predict-image/?$")
+_MODEL_UPLOAD = re.compile(r"^/api/v1/workspaces/[^/]+/model-uploads/?$")
 _TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
 #: A file put through the protocol's artifact service (a run's or a logged model's file).
 _COMPAT_ARTIFACT = re.compile(r"^/api/2\.0/mlflow-artifacts/artifacts/.+$")
@@ -104,6 +105,9 @@ def body_cap(path: str) -> int:
         from pycaret_server.api.data_sources import _MAX_UPLOAD_BYTES
 
         return _MAX_UPLOAD_BYTES + _ENVELOPE
+    if _MODEL_UPLOAD.match(path):
+        # the largest file any plan allows (the route checks the workspace's own cap) + sample
+        return settings.model_upload_max_bytes + settings.model_upload_max_sample_bytes + _ENVELOPE
     if _KNOWLEDGE_UPLOAD.match(path):
         return settings.rag_max_file_bytes + _ENVELOPE
     if _BATCH.match(path):

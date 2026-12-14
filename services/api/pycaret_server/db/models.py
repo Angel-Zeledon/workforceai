@@ -2273,6 +2273,47 @@ class RegisteredModelVersion(UUIDMixin, TimestampMixin, Base):
     kv_tags: Mapped[dict | None] = mapped_column(JSON)
 
 
+class ModelUpload(UUIDMixin, TimestampMixin, Base):
+    """A model file trained elsewhere and uploaded to be served here (``model_upload``).
+
+    The original bytes live under the ``byo-quarantine`` object prefix and are never loaded by
+    the server process: pickle-based and native booster files are opened only by the sandbox
+    child, ONNX files only by the ONNX checks. ``report`` is what the sandbox found (framework,
+    task, columns, classes, versions, warnings, sample outputs, ONNX conversion). Registering
+    makes a server-written Pipeline + RegisteredModelVersion (``source = "upload"``).
+    """
+
+    __tablename__ = "model_uploads"
+    __table_args__ = (Index("ix_model_uploads_ws_created", "workspace_id", "created_at"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    #: ``onnx`` | ``pickle`` | ``xgboost_json`` | ``xgboost_ubj`` | ``lightgbm_txt`` | ``catboost_cbm``
+    format: Mapped[str] = mapped_column(String(32), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    artifact_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    #: The ONNX file converted from the original when it answers the same (served instead).
+    onnx_uri: Mapped[str | None] = mapped_column(String(1024))
+    #: ``validated`` | ``failed`` | ``registered``
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="validated")
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    report: Mapped[dict | None] = mapped_column(JSON)
+    #: Up to a few hundred rows of the sample data (test-panel example and drift reference).
+    sample: Mapped[dict | None] = mapped_column(JSON)
+    pipeline_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
+    )
+    registered_model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="SET NULL"), index=True
+    )
+
+
 class GitRepository(UUIDMixin, TimestampMixin, Base):
     """Phase 5: a Git repo a project syncs Experiments / Trials / Runs to.
 

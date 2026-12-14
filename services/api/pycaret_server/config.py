@@ -210,6 +210,9 @@ class PlanLimits(BaseModel):
     max_tracking_bytes: int | None = Field(default=None, ge=0)
     # Imports from other tracking servers / W&B exports a workspace may start per day.
     max_tracking_imports_per_day: int | None = Field(default=None, ge=0)
+    # Models trained elsewhere: largest file and uploads (validations) per rolling day.
+    max_model_upload_bytes: int | None = Field(default=None, ge=1)
+    max_model_uploads_per_day: int | None = Field(default=None, ge=0)
 
     # Hyperparameter optimization studies (``hpo``): trials per study, trials that
     # run at once in one study, studies running at once and studies kept per workspace.
@@ -339,6 +342,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_tracking_runs": 2_000,
         "max_tracking_bytes": 1 * _GB,
         "max_tracking_imports_per_day": 5,
+        "max_model_upload_bytes": 200 * _MB,
+        "max_model_uploads_per_day": 5,
         "max_hpo_trials_per_study": 50,
         "max_hpo_parallelism": 2,
         "max_hpo_active_studies": 2,
@@ -1763,6 +1768,23 @@ class Settings(BaseSettings):
     tracking_onnx_load_timeout_seconds: float = Field(30.0, gt=0)
     tracking_onnx_predict_timeout_seconds: float = Field(20.0, gt=0)
     tracking_onnx_max_predict_rows: int = Field(10_000, ge=1)
+    # Models trained elsewhere, uploaded and served here (``model_upload``). Pickle / joblib files
+    # are programs: they are only ever loaded in a resource-capped child process with no secrets
+    # (``sandbox``) or not accepted at all (``off``). ONNX and native booster files stay available.
+    model_upload_pickle: Literal["sandbox", "off"] = "sandbox"
+    model_upload_max_bytes: int = Field(200 * _MB, ge=1024)
+    model_upload_max_sample_bytes: int = Field(5 * _MB, ge=1024)
+    model_upload_max_per_day: int = Field(50, ge=0)
+    #: Workspace roles that hold ``models.upload_executable`` besides workspace admins (comma list).
+    model_upload_executable_roles: str = ""
+    #: Extra top-level modules a pickle may name (comma list), on top of the built-in allowlist.
+    model_upload_extra_modules: str = ""
+    model_upload_memory_mb: int = Field(3072, ge=256)
+    model_upload_inspect_timeout_seconds: float = Field(120.0, gt=0)
+    model_upload_predict_timeout_seconds: float = Field(30.0, gt=0)
+    model_upload_max_predict_rows: int = Field(10_000, ge=1)
+    #: Serving children kept alive at once (one per uploaded model in use, least recently used out).
+    model_upload_max_workers: int = Field(4, ge=1)
     # Tracking writes per user per window, and new runs per user per hour. 0 disables.
     rate_limit_tracking_writes: int = Field(1200, ge=0)
     rate_limit_tracking_writes_window_seconds: int = Field(60, ge=1)

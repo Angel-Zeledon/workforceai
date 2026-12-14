@@ -836,6 +836,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_import
 
     app.include_router(tracking_import.router, prefix="/api/v1")
+    # Models trained elsewhere: upload, check in a sandbox, register, deploy.
+    from pycaret_server.api import model_uploads
+
+    app.include_router(model_uploads.router, prefix="/api/v1")
     # Ask your data: plain-language questions run as validated query plans.
     from pycaret_server.api import ask_data as ask_data_api
 

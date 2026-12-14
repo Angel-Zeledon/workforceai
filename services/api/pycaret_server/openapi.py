@@ -369,6 +369,12 @@ TAGS: list[dict[str, str]] = [
         "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "
         "is used for the job only and never stored.",
     },
+    {
+        "name": "model-uploads",
+        "description": "Import models trained elsewhere (ONNX, scikit-learn pickle / joblib, XGBoost, "
+        "LightGBM, CatBoost): checked in an isolated sandbox, registered as model versions and "
+        "deployed like any other. Pickle files run code, so they need a workspace admin.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},

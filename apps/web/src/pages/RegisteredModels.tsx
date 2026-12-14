@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { Boxes, Package, Plus } from 'lucide-react';
+import { Boxes, Package, Plus, Upload } from 'lucide-react';
 import { MOVED_MODEL_TABS } from '@/nav/settingsSections';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from '@/components/Dialog';
@@ -34,6 +34,7 @@ import { ApprovalsPanel } from '@/pages/Approvals';
 import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { ImportModelDialog } from '@/components/models/ImportModelDialog';
 
 export type ModelsTab = 'registry' | 'approvals' | 'lineage';
 
@@ -60,7 +61,8 @@ function ModelRegistry() {
   const [, setParams] = useSearchParams();
   const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
-  const { canWrite } = useWorkspaceAccess(wsId);
+  const [importOpen, setImportOpen] = useState(false);
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -130,7 +132,12 @@ function ModelRegistry() {
             ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }
             : undefined
         }
-        secondary={[{ label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` }]}
+        secondary={[
+          ...(canWrite && tab.value === 'registry'
+            ? [{ label: t('importModel.button'), icon: Upload, onClick: () => setImportOpen(true) }]
+            : []),
+          { label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` },
+        ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
 
@@ -246,6 +253,8 @@ function ModelRegistry() {
           </>
         )}
       </div>
+
+      <ImportModelDialog wsId={wsId} projectId={projectId} open={importOpen} onClose={() => setImportOpen(false)} />
 
       <Dialog
         open={newOpen}

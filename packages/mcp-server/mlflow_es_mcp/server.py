@@ -96,6 +96,7 @@ TOOL_SCOPES = {
     "tracking_list_dashboards": "read",
     "tracking_list_alert_events": "read",
     "list_models": "read",
+    "list_uploaded_models": "read",
     "list_connections": "read",
     "browse_connection": "read",
     "list_deployments": "predict",
@@ -1229,6 +1230,41 @@ def build_server(
                 ],
                 **page(versions, limit),
             }
+
+    @tool(title="List uploaded models", annotations=read_only)
+    def list_uploaded_models(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        registered_only: Annotated[bool, Field(description="Only uploads that became a model version.")] = False,
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """List models imported from files trained elsewhere (ONNX, pickle / joblib, boosters).
+
+        Each row says the format, the framework and task the sandbox check found, whether
+        the converted ONNX or the original file serves, and the registry version it became.
+        Read-only: importing a file is done in the app or with the SDK.
+        """
+        with sdk(ctx) as c:
+            items = c.models.uploads(workspace_id, registered=registered_only or None)
+            rows = []
+            for u in items[:limit]:
+                rep = u.get("report") or {}
+                rows.append(
+                    {
+                        "upload_id": u.get("id"),
+                        "filename": u.get("filename"),
+                        "format": u.get("format"),
+                        "status": u.get("status"),
+                        "framework": rep.get("framework"),
+                        "task": rep.get("task"),
+                        "served_format": rep.get("served_format"),
+                        "warnings": [w.get("code") for w in rep.get("warnings") or [] if isinstance(w, dict)],
+                        "registered_model_version_id": u.get("registered_model_version_id"),
+                        "pipeline_id": u.get("pipeline_id"),
+                        "created_at": u.get("created_at"),
+                    }
+                )
+            return {"uploads": rows, **page(items, limit)}
 
     @tool(title="List foundation models", annotations=read_only)
     def list_foundation_models(

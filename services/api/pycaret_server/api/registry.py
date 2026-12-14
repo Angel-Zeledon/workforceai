@@ -104,6 +104,8 @@ def _serialise_version(v: RegisteredModelVersion) -> dict:
         "deployable": bool(v.deployable) if v.deployable is not None else True,
         "logged_model_id": v.logged_model_id,
         "source": v.source,
+        # Format / framework / task of a model imported from a file (``source == "upload"``).
+        "kv_tags": dict(v.kv_tags or {}),
     }
 
 

@@ -891,5 +891,9 @@
   "rmConfirmName": {
     "title": "Escribe el nombre para confirmar",
     "body": "Borrar un modelo elimina todas sus versiones y no se puede deshacer. Escribir su nombre asegura que elegiste el correcto."
+  },
+  "quotaModelUploads": {
+    "title": "Modelos importados desde archivos",
+    "body": "Archivos de modelo que subiste y se revisaron en las últimas 24 horas (ONNX, pickle, boosters). El contador se libera al pasar un día."
   }
 }

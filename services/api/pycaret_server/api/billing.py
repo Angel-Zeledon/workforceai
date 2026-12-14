@@ -88,6 +88,7 @@ class UsageItem(BaseModel):
         "tracking_runs",
         "tracking_storage",
         "tracking_imports",
+        "model_uploads",
         "serving_runtimes",
         "stream_consumers",
         "online_evals",
@@ -224,6 +225,8 @@ class PlanLimitsRead(BaseModel):
     max_backfill_partitions: int | None = None
     max_data_contracts: int | None = None
     max_tracking_imports_per_day: int | None = None
+    max_model_upload_bytes: int | None = None
+    max_model_uploads_per_day: int | None = None
     max_explained_rows_per_day: int | None = None
     # INT21c: scale and cloud integrations.
     max_scale_rows: int | None = None
@@ -761,6 +764,13 @@ def get_billing(
                 unit="count",
             ),
             UsageItem(
+                key="model_uploads",
+                label="Models imported today",
+                current=_model_uploads_today(db, ws.id),
+                max=_model_uploads_cap(db, ws.id),
+                unit="count",
+            ),
+            UsageItem(
                 key="serving_runtimes",
                 label="Serving runtimes",
                 current=_serving_count(db, ws.id, "runtimes"),
@@ -1242,3 +1252,16 @@ async def onvo_webhook(
         _log.error("billing: could not read ONVO for a webhook (%s)", exc.kind)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "ONVO could not be reached") from exc
     return {"received": True, "duplicate": not processed, "outcome": outcome}
+
+
+def _model_uploads_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.model_upload.service import uploads_today
+
+    return uploads_today(db, workspace_id)
+
+
+def _model_uploads_cap(db: Session, workspace_id: str) -> int | None:
+    from pycaret_server.model_upload.service import per_day
+
+    cap = per_day(db, workspace_id)
+    return cap or None

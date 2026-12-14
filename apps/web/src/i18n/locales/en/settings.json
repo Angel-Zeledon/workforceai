@@ -389,7 +389,8 @@
       "watches": "Followed items",
       "transformModels": "SQL models",
       "transformRunsToday": "Model runs today",
-      "dataContracts": "Data contracts"
+      "dataContracts": "Data contracts",
+      "modelUploads": "Models imported today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
