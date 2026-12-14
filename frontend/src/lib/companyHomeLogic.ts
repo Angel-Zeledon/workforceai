@@ -37,8 +37,8 @@ export const TAB_SECTIONS: Record<CompanyTab, readonly string[]> = {
   pilots: [],
   budget: ["annual", "chargeback", "sla", "spend", "contract", "controls", "capture", "authority", "p2p", "expenses", "pack"],
   traces: ["sessions", "audit", "retention"],
-  reviews: [],
-  platform: ["identity", "members", "connections", "protection", "slo", "kill", "channels", "api", "policies", "queue"],
+  reviews: ["access", "allowances", "redteam"],
+  platform: ["identity", "members", "connections", "protection", "slo", "kill", "channels", "api", "policies", "queue", "redteam"],
 };
 
 /** Tabs a person sees. `held` null (unknown, or the open demo): all of them, the server answers for what is theirs. */
@@ -93,7 +93,7 @@ const DIRECCION: Record<string, [CompanyTab, string?]> = {
 const ADMIN: Record<string, [CompanyTab, string?]> = {
   spend: ["budget", "spend"], members: ["platform", "members"], reports: ["results", "reports"], audit: ["traces", "audit"],
   retention: ["traces", "retention"], queue: ["platform", "queue"], api: ["platform", "api"], policies: ["platform", "policies"],
-  controls: ["budget", "controls"],
+  controls: ["budget", "controls"], redteam: ["platform", "redteam"],
 };
 
 /** `from`: the old route; `search`: its query string. Other parameters (pilot, …) are kept. */

@@ -1,4 +1,5 @@
 "use client";
+import { SheetMethod } from "../answer/SheetMethod";
 import { useCallback, useEffect, useState } from "react";
 import {
   artifactApi, attachModeOf, useArtifact, useArtifacts, type ArtifactLink, type ArtifactVersionInfo, type AttachMode, type StoredArtifact,
@@ -165,6 +166,11 @@ export function ArtifactPane({ id, deskId, focused, onFocus }: { id: string; des
           </aside>
         )}
       </div>
+      {!MOCK && art.kind === "sheet" && art.content !== undefined && (
+        <div className="max-h-48 shrink-0 overflow-y-auto border-t border-line bg-panel2/40 px-3 pb-2">
+          <SheetMethod artifactId={id} version={art.head_version} />
+        </div>
+      )}
       {links.length > 0 && (
         <footer data-testid="ws-linked-artifacts" className="flex flex-wrap items-center gap-1.5 border-t border-line bg-panel2/40 px-3 py-1.5 text-[11px]">
           <span className="font-semibold uppercase tracking-wide text-mute">{t("art.links")}</span>

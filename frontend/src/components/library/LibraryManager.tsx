@@ -3,13 +3,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { errorText } from "@/lib/errors";
+import type { FormField } from "@/lib/automationLogic";
 import { officesApi } from "@/lib/officesApi";
 import { requestLibraryApi } from "@/lib/requestLibraryApi";
-import { GENERAL, MAX_TEXT, MAX_TITLE, sortForManager, unused, validate, type LibItem } from "@/lib/requestLibraryLogic";
+import { GENERAL, sortForManager, unused, type LibItem } from "@/lib/requestLibraryLogic";
 import { PageHeader } from "../nav/ui2";
 import { Icon } from "../icons";
 import { Loading, useAgentName } from "../ui";
 import { ErrorNote } from "../ui/ErrorNote";
+import { FormBuilder } from "../automation/FormBuilder";
 
 // Gestión de la biblioteca de pedidos (leads: their department; direction: the company and every department).
 // Server: GET /request-library?manage=1 and the writes of backend/internal/api/request_library.go; the server decides
@@ -117,27 +119,13 @@ function EditDialog({ item, dests, initialOffice, onClose, onSaved }: { item: Li
   const agents = useStore((s) => s.agents);
   const order = useStore((s) => s.agentOrder);
   const agentName = useAgentName();
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [text, setText] = useState(item?.text ?? "");
   const [agent, setAgent] = useState(item?.agent_id ?? "");
   const [office, setOffice] = useState(item?.office_id || initialOffice || dests.find((d) => d.id !== GENERAL)?.id || dests[0]?.id || "");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
   const ids = order.length ? order : Object.keys(agents);
-  const save = async () => {
-    const problem = validate({ title, text });
-    if (problem) { setErr(t(`biblio.problem.${problem}`)); return; }
-    setBusy(true); setErr("");
-    try {
-      if (item) await requestLibraryApi.update(item.id, { title, text, agent_id: agent });
-      else await requestLibraryApi.create({ title, text, agent_id: agent, office_id: office });
-      onSaved();
-    } catch (e) { setErr(errorText(e, { fallbackKey: "biblio.err.save" })); setBusy(false); }
-  };
   return (
     <div role="dialog" aria-modal="true" aria-label={t(item ? "biblio.manage.edit" : "biblio.manage.new")} data-testid="library-dialog" className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
       <button type="button" aria-label={t("biblio.close")} className="absolute inset-0 bg-navy/40" onClick={onClose} />
-      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-[10px] border border-line bg-panel shadow-float sm:rounded-[10px]">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-[10px] border border-line bg-panel shadow-float sm:rounded-[10px]">
         <h2 className="px-4 pb-2 pt-4 text-[15px] font-semibold text-ink">{t(item ? "biblio.manage.edit" : "biblio.manage.new")}</h2>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-3">
           {!item && (
@@ -147,26 +135,20 @@ function EditDialog({ item, dests, initialOffice, onClose, onSaved }: { item: Li
               </select>
             </label>
           )}
-          <label className="block text-[12px] font-medium text-ink2">{t("biblio.f.title")}
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX_TITLE} placeholder={t("biblio.f.titlePh")} data-testid="library-title" autoFocus className={`${input} mt-1`} />
-          </label>
-          <label className="block text-[12px] font-medium text-ink2">{t("biblio.f.text")}
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={MAX_TEXT} data-testid="library-text" className={`${input} mt-1 resize-none`} />
-          </label>
-          <p className="text-[11.5px] text-mute">{t("biblio.f.textHint", { ex: "{{cliente}}" })}</p>
           <label className="block text-[12px] font-medium text-ink2">{t("biblio.f.agent")}
             <select value={agent} onChange={(e) => setAgent(e.target.value)} className={`${input} mt-1`}>
               <option value="">{t("biblio.f.agentAny")}</option>
               {ids.map((id) => <option key={id} value={id}>{agentName(id)}</option>)}
             </select>
           </label>
-          {err && <p role="alert" className="text-[12px] text-err">{err}</p>}
+          {/* Title, text with {{blanks}}, the type of each blank (guided form) and the history of versions */}
+          <FormBuilder officeId={office} agentId={agent} onSaved={onSaved}
+            initial={item ? { id: item.id, title: item.title, text: item.text, schema: (item.form ?? []) as FormField[], agent_id: item.agent_id ?? "" } : undefined} />
         </div>
-        <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
+        <div className="flex justify-end border-t border-line px-4 py-3">
           <button type="button" onClick={onClose} className={ghost}>{t("biblio.fill.cancel")}</button>
-          <button type="submit" disabled={busy} data-testid="library-save" className={primary}>{t(busy ? "biblio.saving" : "biblio.save")}</button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
