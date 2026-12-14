@@ -79,7 +79,7 @@ export function DirectionPanel() {
 
   return (
     <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
-      <PageHeader testid="direction-header" title={t("dir.title")} description={t("dir.description")}
+      <PageHeader testid="direction-header" title={t("dir.title")} help="deptTree" description={t("dir.description")}
         actions={tab === "today" && rows && rows.length > 1 ? (
           <div role="group" aria-label={t("dir.sort.label")} className="flex rounded-[10px] border border-line bg-panel p-0.5 text-[12.5px] font-medium">
             {(["attention", "name"] as const).map((s) => (

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -57,7 +58,7 @@ export function ChargebackPanel() {
     <div data-testid="chargeback-panel" className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-ink">{t("chargeback.title")}</h2>
+          <h2 className="text-[15px] font-semibold text-ink">{t("chargeback.title")} <ConceptHelp id="chargeback" className="ml-1.5" /></h2>
           <p className="mt-1 max-w-2xl text-[12.5px] text-mute">{view?.scope === "branch" ? t("chargeback.subtitle.lead") : t("chargeback.subtitle")}</p>
         </div>
         <label className="text-[12.5px] text-ink2">
@@ -109,7 +110,7 @@ export function ChargebackPanel() {
 
           {view.scope === "all" && r.centres.length > 0 && (
             <section className="rounded-xl border border-line bg-panel p-4">
-              <h3 className="text-[13.5px] font-semibold text-ink">{t("chargeback.centres.title")}</h3>
+              <h3 className="text-[13.5px] font-semibold text-ink">{t("chargeback.centres.title")} <ConceptHelp id="costCenter" className="ml-1.5" /></h3>
               <table className="mt-2 w-full text-left text-[12.5px]">
                 <thead className="text-mute"><tr><th className="py-1 font-medium">{t("chargeback.col.centre")}</th><th className="font-medium">{t("chargeback.col.gl")}</th><th className="text-right font-medium">{t("chargeback.col.total")}</th></tr></thead>
                 <tbody>{r.centres.map((c) => (

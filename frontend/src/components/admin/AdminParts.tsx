@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { inputCls } from "../connections/shared";
@@ -9,10 +11,10 @@ export const thCls = "px-3 py-2 text-left text-[11px] font-semibold uppercase tr
 export const tdCls = "px-3 py-2 text-[12.5px] text-ink";
 export { inputCls };
 
-export function Panel({ title, body, children, testid }: { title: string; body?: string; children: ReactNode; testid?: string }) {
+export function Panel({ title, body, children, testid, help }: { title: string; body?: string; children: ReactNode; testid?: string; help?: ConceptId }) {
   return (
     <section data-testid={testid} className="ac-rise rounded-xl border border-line bg-panel p-5">
-      <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h2>
       {body && <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-mute">{body}</p>}
       <div className="mt-4 space-y-3 text-[13px] text-ink2">{children}</div>
     </section>

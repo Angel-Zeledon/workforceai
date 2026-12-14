@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { intlLocale } from "@/lib/i18n-core";
@@ -97,7 +98,7 @@ export function CalendarTab({ office }: { office: DeptOffice }) {
 
       {!!view.holidays.length && (
         <section className="grid gap-1" aria-label={t("cyc.holidays")}>
-          <h2 className="text-[13px] font-semibold text-ink">{t("cyc.holidays")}</h2>
+          <h2 className="text-[13px] font-semibold text-ink">{t("cyc.holidays")} <ConceptHelp id="cycles" className="ml-1.5" /></h2>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink2" data-testid="cyc-holidays">
             {view.holidays.map((h) => <li key={h.date}><span className="font-semibold">{dayFmt(h.date, { day: "numeric", month: "short" })}</span> {h.name}{h.origin === "company" && <span className="text-mute"> ({t("cyc.company")})</span>}</li>)}
           </ul>

@@ -7,6 +7,7 @@ import { useCan } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import { skipVerdict, waitingParts, type AnswerKind, type QuestionItem, type SkipImpact } from "@/lib/questionsLogic";
 import type { Approval } from "@/lib/types";
+import { ConceptHelp } from "../concepts/ConceptHelp";
 import { Btn, RiskBadge, useAgentColor, useAgentName } from "../ui";
 import { CodeRunView } from "../code/CodeRunView";
 import { ActionName } from "./ActionName";
@@ -91,7 +92,7 @@ export function PendingCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
           {!compact && <span className="whitespace-nowrap rounded px-1.5 py-[2px] text-[10px] font-semibold uppercase tracking-wide bg-accent/10 text-accent">{t(`pendingCard.kind.${kind}`)}</span>}
-          {risk && <RiskBadge risk={risk} />}
+          {risk && <><RiskBadge risk={risk} />{!compact && <ConceptHelp id="riskClass" />}</>}
         </div>
       </div>
       <div className="mt-2">

@@ -5,6 +5,8 @@ import { useT } from "@/lib/i18n";
 import { go } from "@/lib/navBridge";
 import { Icon } from "../icons";
 import { conceptOf, type Concept } from "./ConceptLegend";
+import { CONCEPT_GUIDE, GUIDE_EN, type ConceptId } from "@/lib/conceptRegistry";
+import { LANDING_URL } from "@/lib/config";
 
 const POP_W = 320;
 
@@ -13,7 +15,100 @@ const POP_W = 320;
  * and "Ver dónde se usa" (the screen of the concept): a popover under the button on a computer, a sheet from the bottom
  * on a phone. Closes with Esc, the X or a tap outside, and gives the focus back to the button.
  */
-export function ConceptHelp({ concept, className = "" }: { concept: Concept; className?: string }) {
+export function ConceptHelp(props: { concept: Concept; className?: string } | { id: ConceptId; className?: string }) {
+  if ("id" in props) return <ConceptTip id={props.id} className={props.className} />;
+  return <GlossaryHelp concept={props.concept} className={props.className} />;
+}
+
+const TIP_W = 288;
+
+/**
+ * Standard «(?)» of the whole app: `<ConceptHelp id="sod" />` next to a label. Hover, keyboard focus or a tap shows a small
+ * box (concept.<id>.title / .body in the catalogs, registry in lib/conceptRegistry.ts) with an optional «Saber más» link to
+ * the user guide. Esc closes; the box is fixed-positioned (no layout shift) and kept inside the viewport.
+ */
+function ConceptTip({ id, className = "" }: { id: ConceptId; className?: string }) {
+  const { t, locale } = useT();
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const uid = useId();
+  const tipId = `concept-tip-${uid}`;
+  const guide = CONCEPT_GUIDE[id];
+
+  const clear = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+  const show = (delay: number) => { clear(); timer.current = setTimeout(() => setOpen(true), delay); };
+  const hide = (delay: number) => { clear(); timer.current = setTimeout(() => { setOpen(false); setPos(null); }, delay); };
+  useEffect(() => clear, []);
+
+  const place = useCallback(() => {
+    const b = btn.current, p = tip.current;
+    if (!b || !p) return;
+    const r = b.getBoundingClientRect();
+    const h = p.offsetHeight;
+    const below = r.bottom + 8 + h <= window.innerHeight - 8 || r.top - 8 - h < 8;
+    const top = below ? r.bottom + 8 : r.top - 8 - h;
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - TIP_W / 2, window.innerWidth - TIP_W - 8));
+    setPos({ top: Math.max(8, top), left });
+  }, []);
+
+  useLayoutEffect(() => { if (open) place(); }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { clear(); setOpen(false); setPos(null); } };
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (tip.current?.contains(target) || btn.current?.contains(target)) return;
+      clear(); setOpen(false); setPos(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, place]);
+
+  const guideHref = guide ? LANDING_URL + (locale === "en" && GUIDE_EN[guide] ? `en/guide/${GUIDE_EN[guide]}/` : `guia/${guide}/`) : null;
+
+  return (
+    <>
+      <button ref={btn} type="button" data-testid={`concept-tip-${id}`} aria-label={t("concept.help.aria", { name: t(`concept.${id}.title`) })}
+        aria-describedby={open ? tipId : undefined} aria-expanded={open}
+        onMouseEnter={() => show(120)} onMouseLeave={() => hide(180)}
+        onFocus={() => show(0)} onBlur={() => hide(120)}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); clear(); setOpen((v) => !v); }}
+        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-mute transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${open ? "text-accent" : ""} ${className}`}>
+        <Icon name="help" size={14} />
+      </button>
+      {open && typeof document !== "undefined" && createPortal(
+        <div ref={tip} id={tipId} role="tooltip" data-testid="concept-tip-box" data-concept={id}
+          onMouseEnter={clear} onMouseLeave={() => hide(180)}
+          style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: TIP_W, visibility: pos ? "visible" : "hidden" }}
+          className="fixed z-[80] rounded-[10px] border border-line bg-panel p-3 text-left shadow-pop">
+          <div className="text-[13px] font-semibold leading-tight text-ink">{t(`concept.${id}.title`)}</div>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink2">{t(`concept.${id}.body`)}</p>
+          {guideHref && (
+            <a href={guideHref} target="_blank" rel="noopener noreferrer" data-testid="concept-tip-more"
+              className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:underline">
+              {t("concept.help.more")} <Icon name="chevron" size={12} />
+            </a>
+          )}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+function GlossaryHelp({ concept, className = "" }: { concept: Concept; className?: string }) {
   const { t } = useT();
   const c = conceptOf(concept);
   const [open, setOpen] = useState(false);

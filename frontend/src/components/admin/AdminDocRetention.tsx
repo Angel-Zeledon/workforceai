@@ -47,7 +47,7 @@ export function AdminDocRetention() {
   });
   const toggleJanitor = (on: boolean) => guard(async () => { await docRetentionApi.janitor(on); reload(); });
   return (
-    <Panel title={t("docret.title")} body={t("docret.body")} testid="adm-docret">
+    <Panel title={t("docret.title")} help="docRetention" body={t("docret.body")} testid="adm-docret">
       {err && <Notice kind="err">{err}</Notice>}
       {!manage && <Notice kind="warn">{t("docret.readOnly")}</Notice>}
       <p className="text-[12px] text-mute">{t("docret.rule")}</p>

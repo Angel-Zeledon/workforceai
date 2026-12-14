@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -68,7 +69,7 @@ export function DlpScopePanel({ scope, targetId, officeId }: { scope: "connectio
     <section className="grid gap-3 rounded-lg border border-line px-3 py-3" data-testid={`dlp-scope-${scope}`} aria-label={t("dlp.title")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-ink">{t("dlp.title")}</h3>
+          <h3 className="text-[13px] font-semibold text-ink">{t("dlp.title")} <ConceptHelp id="dlp" className="ml-1.5" /></h3>
           <p className="mt-0.5 text-[12.5px] leading-snug text-mute">{t(`dlp.scope.${scope}.intro`)}</p>
         </div>
         {canChange && !form && <button type="button" data-testid="dlp-scope-new" className={btnPrimary} onClick={() => setForm({ draft: emptyDlpDraft(scope, targetId) })}>{t("dlp.new")}</button>}

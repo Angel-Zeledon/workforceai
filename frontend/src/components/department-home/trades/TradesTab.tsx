@@ -1,4 +1,5 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n";
@@ -54,6 +55,11 @@ function Summary({ trade, office }: { trade: Trade; office: string }) {
 
 const label = (t: (k: string) => string, k: string) => t(`tr.f.${k}`);
 
+const TRADE_HELP: Partial<Record<string, ConceptId>> = {
+  accounts: "authorityMatrix", batches: "paymentBatches", forecasts: "forecast13", risks: "risksControls", controls: "risksControls",
+  ncs: "capa", docs: "sopCurrent",
+};
+
 function Panel({ def, office, people }: { def: SectionDef; office: DeptOffice; people: PersonRef[] }) {
   const { t } = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -63,7 +69,7 @@ function Panel({ def, office, people }: { def: SectionDef; office: DeptOffice; p
   useEffect(load, [load]);
   const show = (r: Row, names: string[]) => names.map((n) => (r[n] == null || r[n] === "" ? "" : String(r[n]))).filter(Boolean);
   return (
-    <Section title={t(`tr.sec.${def.key}`)} hint={t(`tr.hint.${def.key}`)} actions={def.create && <button type="button" className={btnGhost} data-testid="tr-new" onClick={() => setOpen(!open)}>{t("tr.new")}</button>}>
+    <Section title={t(`tr.sec.${def.key}`)} help={TRADE_HELP[def.key]} hint={t(`tr.hint.${def.key}`)} actions={def.create && <button type="button" className={btnGhost} data-testid="tr-new" onClick={() => setOpen(!open)}>{t("tr.new")}</button>}>
       <Notice err={err} onRetry={load} />
       {open && def.create && (
         <Form fields={def.create.fields} people={people} submitLabel={t("tr.save")} busy={busy === "create"}

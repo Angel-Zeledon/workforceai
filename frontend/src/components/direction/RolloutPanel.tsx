@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -58,7 +59,7 @@ export function RolloutPanel() {
   return (
     <div data-testid="rollout-panel" className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6">
       <div>
-        <h2 className="text-[15px] font-semibold text-ink">{t("ro.title")}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{t("ro.title")} <ConceptHelp id="wave" className="ml-1.5" /></h2>
         <p className="mt-1 max-w-3xl text-[12.5px] text-mute">{canPlan ? t("ro.body") : t("ro.body.lead")}</p>
       </div>
       {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "ro.err.load" }} />}
@@ -193,7 +194,7 @@ function WaveCard({ wave: w, now, canPlan, canConnectors, busy, decisions, act }
       )}
 
       <div className="mt-3 rounded-[10px] bg-panel2/50 p-3 text-[12.5px] text-ink2">
-        <div className="font-medium text-ink">{t("ro.criteria.title")}</div>
+        <div className="font-medium text-ink">{t("ro.criteria.title")} <ConceptHelp id="successCriteria" className="ml-1.5" /></div>
         <p className="mt-0.5">{t("ro.criteria.observe", { n: w.criteria.observe_days || 14 })}{names.length === 0 ? ` · ${t("ro.criteria.none")}` : ""}</p>
         {names.length > 0 && w.status === "planned" && (
           <ul className="mt-1 list-disc pl-5">{names.map((k) => <li key={k}>{t(`ro.crit.${k}.target`, { n: round2(targetOf(w, k)) })}</li>)}</ul>

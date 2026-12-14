@@ -70,7 +70,7 @@ export function VoicePanel({ officeId }: { officeId: string }) {
       </section>
 
       <section>
-        <PanelHead title={t("bz.voice.title")} hint={t("bz.voice.hint")} actions={data?.voice ? <Pill tone="info">{t("bz.voice.version", { n: data.voice.version })}</Pill> : undefined} />
+        <PanelHead title={t("bz.voice.title")} help="brandVoice" hint={t("bz.voice.hint")} actions={data?.voice ? <Pill tone="info">{t("bz.voice.version", { n: data.voice.version })}</Pill> : undefined} />
         <ErrorNote err={err} onRetry={reload} />
         {!data && !err && <Loading rows={3} />}
         {data && (

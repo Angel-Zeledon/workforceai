@@ -29,7 +29,7 @@ export function OkrPanel({ officeId, company = false }: { officeId: string; comp
 
   return (
     <div className="grid gap-4" data-testid="bz-okr">
-      <PanelHead title={t("bz.okr.title")} hint={t("bz.okr.hint")} actions={data ? <Pill tone={data.fresh_pct >= 80 ? "ok" : "warn"}>{t("bz.okr.fresh", { pct: Math.round(data.fresh_pct) })}</Pill> : undefined} />
+      <PanelHead title={t("bz.okr.title")} help="okr" hint={t("bz.okr.hint")} actions={data ? <Pill tone={data.fresh_pct >= 80 ? "ok" : "warn"}>{t("bz.okr.fresh", { pct: Math.round(data.fresh_pct) })}</Pill> : undefined} />
       <ErrorNote err={err} onRetry={reload} />
       {!data && !err && <Loading rows={3} />}
       {data && data.objectives.length === 0 && <Empty>{t("bz.okr.empty")}</Empty>}

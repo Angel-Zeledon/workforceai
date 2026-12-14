@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -37,7 +38,7 @@ export function SaveTemplatePanel({ officeId, company, officeName, onClose }: { 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="otpl-save-title" className="font-display text-[15px] font-semibold text-ink">
-            {company ? t("otpl.save.titleCompany") : t("otpl.save.title", { name: officeName ?? ex?.template.name ?? "" })}
+            {company ? t("otpl.save.titleCompany") : t("otpl.save.title", { name: officeName ?? ex?.template.name ?? "" })} <ConceptHelp id="myTemplate" className="ml-1.5" />
           </h2>
           <p className="mt-1 text-[12.5px] leading-snug text-mute">{t("otpl.save.lead")}</p>
         </div>

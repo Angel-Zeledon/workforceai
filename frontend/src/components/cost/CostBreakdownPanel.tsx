@@ -43,7 +43,7 @@ export function CostBreakdownPanel() {
   const reqList = Object.values(requests).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
 
   return (
-    <Card title={t("cost.breakdown.title")}
+    <Card title={t("cost.breakdown.title")} help="chargeback"
       right={
         <select data-testid="cost-breakdown-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t("cost.breakdown.scope")}
           className="max-w-[220px] rounded-md border border-line bg-panel2 px-2 py-1 text-[11px] text-ink">
@@ -140,7 +140,7 @@ export function BudgetLimitsPanel() {
   };
 
   return (
-    <Card title={t("cost.limits.title")}>
+    <Card title={t("cost.limits.title")} help="capMode">
       <div data-testid="cost-limits" className="space-y-3 p-4 text-[12px]">
         <div className="text-ink">
           {t("cost.limits.org", { used: usd(status.org.used_usd), budget: status.org.budget_usd > 0 ? usd(status.org.budget_usd) : none })}

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
@@ -26,9 +27,9 @@ function Inner() {
 
   return (
     <div data-testid="company-home" className="flex h-full flex-col overflow-y-auto bg-bg">
-      <PageHeader testid="company-header" title={t("co.title")} description={description}
+      <PageHeader testid="company-header" title={t("co.title")} help="direction" description={description}
         actions={canTrace ? <Btn data-testid="company-trace-cta" onClick={() => router.push(traceHref())}>{t("co.trace.cta")}</Btn> : undefined} />
-      {canTrace && <p data-testid="company-trace-hint" className="border-b border-line bg-accent-soft px-4 py-2 text-[12.5px] text-ink2 sm:px-6">{t("co.trace.hint")}</p>}
+      {canTrace && <p data-testid="company-trace-hint" className="border-b border-line bg-accent-soft px-4 py-2 text-[12.5px] text-ink2 sm:px-6">{t("co.trace.hint")} <ConceptHelp id="trace" className="ml-1.5" /></p>}
       {tab === null ? (
         <div className="p-6"><EmptyState icon="shield" title={t("co.empty.title")} body={t("co.empty.body")} /></div>
       ) : (

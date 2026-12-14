@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -99,7 +100,7 @@ export function AgentRoleEditor({ agentId, chart, onClose, onSaved }: { agentId:
           </Field>
 
           <fieldset>
-            <legend className="mb-1 text-[12px] font-semibold">{t("org.role.tools")}</legend>
+            <legend className="mb-1 text-[12px] font-semibold">{t("org.role.tools")} <ConceptHelp id="tool" className="ml-1.5" /></legend>
             <p className="mb-2 text-[11px] text-mute">{t("org.role.toolsHint")}</p>
             <div className="flex flex-wrap gap-2">
               {ceiling.length === 0 && <span className="text-[12px] text-mute">{t("org.role.noTools")}</span>}

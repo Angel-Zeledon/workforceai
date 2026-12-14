@@ -50,7 +50,7 @@ export function ClaimsPanel({ officeId }: { officeId: string }) {
       </section>
 
       <section>
-        <PanelHead title={t("bz.claims.title")} hint={t("bz.claims.hint")} />
+        <PanelHead title={t("bz.claims.title")} help="approvedClaims" hint={t("bz.claims.hint")} />
         <ErrorNote err={err} onRetry={reload} />
         {!data && !err && <Loading rows={3} />}
         {data && mine.length === 0 && <Empty>{t("bz.claims.empty")}</Empty>}

@@ -38,7 +38,7 @@ export function ApprovalSettings() {
 
   return (
     <div data-testid="approval-settings" className="mx-auto max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
-      <Card title={t("perm.settings.default")}>
+      <Card title={t("perm.settings.default")} help="autonomy">
         <select data-testid="perm-default" disabled={!v.can_edit_default || busy} value={v.default_level}
           onChange={(e) => act(() => permissionsApi.setDefault(e.target.value as PlainLevel | ""))}
           className="w-full rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-[13px] text-ink disabled:opacity-50 sm:w-auto">

@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trOrKey, useT } from "@/lib/i18n";
 import { argVars, codeKey } from "@/lib/serverText";
@@ -14,6 +16,7 @@ import { ErrorNote } from "../ui/ErrorNote";
 
 const TABS = ["contracts", "transparency", "payroll", "cases", "signing"] as const;
 type Tab = (typeof TABS)[number];
+const HL_HELP: Partial<Record<Tab, ConceptId>> = { transparency: "transparencyPack", cases: "confidentialCases", signing: "eSignature" };
 
 const tone: Record<Tone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-err", mute: "text-mute" };
 const inputCls = "min-h-9 rounded-[10px] border border-line bg-panel px-2 text-[13px] text-ink";
@@ -336,6 +339,7 @@ export function HrLegalPanel() {
             className={`min-h-10 px-3 text-sm ${tab === k ? "border-b-2 border-accent font-medium text-accent" : "text-ink2 hover:text-ink"}`}>{t(`hl.tab.${k}`)}</button>
         ))}
       </div>
+      {HL_HELP[tab] && <p className="flex items-center gap-1 text-xs text-mute">{t(`hl.tab.${tab}`)}<ConceptHelp id={HL_HELP[tab]} /></p>}
       {tab === "contracts" && <Contracts depts={depts} people={people} />}
       {tab === "transparency" && <Transparency />}
       {tab === "payroll" && <Payroll />}

@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
@@ -49,7 +50,7 @@ export function PositionSection({ id, parts = ["position", "skills", "folders"] 
   const boss = current?.reports_to ? pos?.positions.find((p) => p.id === current.reports_to)?.name : "";
 
   return (
-    <Card title={parts.length === 1 && parts[0] === "folders" ? t("pos.agent.folders") : t("pos.agent.title")}>
+    <Card title={parts.length === 1 && parts[0] === "folders" ? t("pos.agent.folders") : t("pos.agent.title")} help="position">
       <div data-testid="position-section" className="space-y-5">
         {error && <p role="alert" className="rounded-lg bg-red-500/10 px-2.5 py-2 text-[12px] text-red-700">{error}</p>}
 
@@ -78,7 +79,7 @@ export function PositionSection({ id, parts = ["position", "skills", "folders"] 
         </div>}
 
         {parts.includes("skills") && <section aria-labelledby={`pos-skills-${id}`}>
-          <h4 id={`pos-skills-${id}`} className="mb-1.5 text-[12px] font-medium text-ink">{t("pos.agent.skills")}</h4>
+          <h4 id={`pos-skills-${id}`} className="mb-1.5 text-[12px] font-medium text-ink">{t("pos.agent.skills")} <ConceptHelp id="skill" className="ml-1.5" /></h4>
           {skills === null ? <p className="text-[12px] text-mute">{t("pos.loading")}</p> : !skills.length ? <Empty>{t("pos.agent.skills.none")}</Empty> : (
             <ul data-testid="position-skills" className="space-y-1">
               {skills.map((s) => (

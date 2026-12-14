@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { call } from "@/lib/api";
@@ -98,7 +99,7 @@ export function SummaryTab({ office, branch, onGo }: { office: DeptOffice; branc
       <UpcomingCycle officeId={office.id} canManage={office.can_manage} onGo={onGo} />
 
       <section aria-label={t("dh.wait.title")} data-testid="dept-awaiting">
-        <h2 className="text-[14px] font-semibold text-ink">{t("dh.wait.title")}{waiting.length > 0 && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-semibold text-accent">{waiting.length}</span>}</h2>
+        <h2 className="text-[14px] font-semibold text-ink">{t("dh.wait.title")} <ConceptHelp id="approval" className="ml-1.5" />{waiting.length > 0 && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-semibold text-accent">{waiting.length}</span>}</h2>
         {err != null && <div className="mt-2"><ErrorNote err={err} onRetry={() => void loadInbox()} context={{ fallbackKey: "dh.wait.err" }} /></div>}
         {inbox === null && <p className="mt-2 text-[13px] text-mute">{t("org.loading")}</p>}
         {inbox && waiting.length === 0 && <p className="mt-2 rounded-[10px] border border-dashed border-line px-4 py-5 text-center text-[13px] text-mute" data-testid="dept-awaiting-empty">{t("dh.wait.none")}</p>}

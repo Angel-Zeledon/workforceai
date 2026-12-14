@@ -1,14 +1,16 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { IdentityError } from "@/lib/identityApi";
 import { Btn } from "../ui";
 
-export function IdCard({ title, desc, testid, children }: { title: string; desc?: string; testid: string; children: ReactNode }) {
+export function IdCard({ title, desc, testid, children, help }: { title: string; desc?: string; testid: string; children: ReactNode; help?: ConceptId }) {
   return (
     <section data-testid={testid} className="space-y-3 rounded-xl border border-line bg-panel p-5">
       <div>
-        <h2 className="text-[13.5px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[13.5px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h2>
         {desc && <p className="mt-1 text-[12.5px] leading-relaxed text-mute">{desc}</p>}
       </div>
       {children}

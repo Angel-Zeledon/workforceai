@@ -1,4 +1,5 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
 import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { Icon, type IconName } from "../icons";
@@ -6,13 +7,14 @@ import { conceptOf, type Concept } from "../concepts/ConceptLegend";
 import { ConceptHelp } from "../concepts/ConceptHelp";
 
 /** Consistent page header: title (with "¿Qué es esto?" when the page is a concept), what the page is for, the primary action. */
-export function PageHeader({ title, description, actions, testid, concept }: { title: string; description?: string; actions?: ReactNode; testid?: string; concept?: Concept }) {
+export function PageHeader({ title, description, actions, testid, concept, help }: { title: string; description?: string; actions?: ReactNode; testid?: string; concept?: Concept; help?: ConceptId }) {
   return (
     <div data-testid={testid} className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line bg-panel px-4 py-3 sm:px-6 sm:py-4">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
           <h1 className="font-display text-[18px] font-semibold leading-tight tracking-tight text-ink sm:text-xl">{title}</h1>
           {concept && <ConceptHelp concept={concept} />}
+          {help && <ConceptHelp id={help} />}
         </div>
         {description && <p className="mt-0.5 max-w-2xl text-[12.5px] leading-snug text-mute sm:text-[13px]">{description}</p>}
       </div>

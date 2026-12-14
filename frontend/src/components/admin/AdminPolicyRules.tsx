@@ -1,4 +1,6 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -8,10 +10,10 @@ import { Btn } from "../ui";
 import { inputCls, Notice, Panel, useErrText, useLoad } from "./AdminParts";
 import { AdminAccessRules, AdminPolicyExplain } from "./AdminAccessRules";
 
-function Rule({ title, what, example, children }: { title: string; what: string; example: string; children: ReactNode }) {
+function Rule({ title, what, example, children, help }: { title: string; what: string; example: string; children: ReactNode; help?: ConceptId }) {
   return (
     <div className="rounded-[10px] border border-line p-4">
-      <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+      <h3 className="text-[13px] font-semibold text-ink">{title}{help && <ConceptHelp id={help} className="ml-1.5" />}</h3>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink2">{what}</p>
       {example && <p className="mt-1 text-[12px] leading-relaxed text-mute">{example}</p>}
       <div className="mt-3 space-y-3">{children}</div>
@@ -72,7 +74,7 @@ export function AdminPolicyRules() {
   };
 
   return (
-    <Panel title={t("adm.rules.title")} body={t("adm.rules.body")} testid="adm-rules">
+    <Panel title={t("adm.rules.title")} help="authorityMatrix" body={t("adm.rules.body")} testid="adm-rules">
       {!canEdit && <Notice kind="warn">{t("adm.rules.ownerOnly")}</Notice>}
       {err && <Notice kind="err">{err}</Notice>}
 
@@ -84,7 +86,7 @@ export function AdminPolicyRules() {
         </div>
       </Rule>
 
-      <Rule title={t("doa.tiers.title")} what={t("doa.tiers.what")} example={t("doa.tiers.example")}>
+      <Rule title={t("doa.tiers.title")} help="approvalChain" what={t("doa.tiers.what")} example={t("doa.tiers.example")}>
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 text-[11.5px] font-medium text-mute">
             <span className="mb-1 block">{t("doa.currency.label")}</span>
@@ -198,7 +200,7 @@ export function AdminPolicyRules() {
         )}
       </Rule>
 
-      <Rule title={t("sod.title")} what={t("sod.what")} example={t("sod.example")}>
+      <Rule title={t("sod.title")} help="sod" what={t("sod.what")} example={t("sod.example")}>
         <label className="block text-[11.5px] font-medium text-mute">
           <span className="mb-1 block">{t("sod.mode.label")}</span>
           <select data-testid="rules-sod" className={`${inputCls} w-80 max-w-full`} value={draft.sod} disabled={off} onChange={(e) => set({ sod: e.target.value as SoDMode })}>
@@ -210,7 +212,7 @@ export function AdminPolicyRules() {
 
       <BudgetOwners />
 
-      <Rule title={t("adm.rules.dual.title")} what={t("adm.rules.dual.what")} example={t("adm.rules.dual.example")}>
+      <Rule title={t("adm.rules.dual.title")} help="singleApprover" what={t("adm.rules.dual.what")} example={t("adm.rules.dual.example")}>
         <Check id="rules-dual" checked={draft.dualOn} disabled={off} onChange={(v) => set({ dualOn: v })} label={t("adm.rules.dual.on")} />
         {draft.dualOn && (
           <div className="space-y-3 pl-6">

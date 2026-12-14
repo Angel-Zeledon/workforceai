@@ -62,7 +62,7 @@ function Procedures({ dept }: { dept: string }) {
 
   return (
     <div className="grid gap-3">
-      <Card title={t("oi.sop.title")} hint={t("oi.sop.hint")} testid="ops-sops">
+      <Card title={t("oi.sop.title")} help="sopCurrent" hint={t("oi.sop.hint")} testid="ops-sops">
         <label className={`${btnPrimary} justify-self-start`}>{t("oi.sop.import")}
           <input type="file" className="sr-only" accept=".docx,.xlsx,.pdf,.txt,.csv,.md" onChange={(e) => void onFile(e.target.files?.[0])} data-testid="ops-sop-file" />
         </label>

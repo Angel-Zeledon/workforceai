@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { intlLocale } from "@/lib/i18n-core";
@@ -25,7 +26,7 @@ export function UpcomingCycle({ officeId, canManage, onGo }: { officeId: string;
   return (
     <section aria-label={t("cyc.sum.title")} data-testid="dept-upcoming">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[14px] font-semibold text-ink">{t("cyc.sum.title")}</h2>
+        <h2 className="text-[14px] font-semibold text-ink">{t("cyc.sum.title")} <ConceptHelp id="cycles" className="ml-1.5" /></h2>
         <button type="button" onClick={() => onGo("calendar")} className="text-[12.5px] font-semibold text-accent hover:underline">{t("cyc.sum.all")}</button>
       </div>
       {needsCountry ? (

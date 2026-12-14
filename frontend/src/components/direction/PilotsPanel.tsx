@@ -22,7 +22,7 @@ export function PilotsPanel({ focus = "" }: { focus?: string }) {
   if (!data && !err) return null;
   if (data && data.pilots.length === 0 && !data.can_create) return null;
   return (
-    <Panel title={t("pilot.title")} body={t("pilot.body")} testid="dir-pilots">
+    <Panel title={t("pilot.title")} help="pilot" body={t("pilot.body")} testid="dir-pilots">
       {err && <Notice kind="err">{err}</Notice>}
       {data && !data.gate_enforced && <Notice kind="warn">{t("pilot.gateOff")}</Notice>}
       {data?.pilots.length === 0 && <p className="text-[12.5px] text-mute">{t("pilot.none")}</p>}

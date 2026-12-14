@@ -69,7 +69,7 @@ function LegalHolds({ people, depts }: { people: Member[]; depts: { id: string; 
   });
   const who = (h: LegalHold) => (h.scope === "org" ? t("legal.scope.org") : `${t(`legal.scope.${h.scope}`)}: ${h.target_label || h.target}`);
   return (
-    <Panel title={t("legal.hold.title")} body={t("legal.hold.body")} testid="adm-legal-holds">
+    <Panel title={t("legal.hold.title")} help="legalHold" body={t("legal.hold.body")} testid="adm-legal-holds">
       {err && <Notice kind="err">{err}</Notice>}
       {active.length > 0 && <Notice kind="warn">{t("legal.hold.activeNote", { n: active.length })}</Notice>}
       <div className="grid gap-3 sm:grid-cols-3">

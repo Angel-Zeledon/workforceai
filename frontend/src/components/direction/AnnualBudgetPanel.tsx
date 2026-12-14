@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -113,7 +114,7 @@ export function AnnualBudgetPanel() {
     <div data-testid="annual-budget-panel" className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-ink">{t("ab.title")}</h2>
+          <h2 className="text-[15px] font-semibold text-ink">{t("ab.title")} <ConceptHelp id="budget" className="ml-1.5" /></h2>
           <p className="mt-1 max-w-3xl text-[12.5px] text-mute">{t("ab.body")}</p>
         </div>
         <label className="text-[12.5px] text-ink2">

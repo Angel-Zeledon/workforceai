@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmtDateTime, useT } from "@/lib/i18n";
 import { intlLocale } from "@/lib/i18n-core";
@@ -85,7 +86,7 @@ export function ActivityTab({ office, branch }: { office: DeptOffice; branch: De
 
   return (
     <div className="grid gap-4" data-testid="dept-activity">
-      <p className="text-[13px] text-mute">{t("dh.act.hint")}</p>
+      <p className="text-[13px] text-mute">{t("dh.act.hint")} <ConceptHelp id="trace" className="ml-1.5" /></p>
       <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("dh.act.filters")}>
         <label className="grid gap-1 text-[12px] font-semibold text-ink2">{t("dh.act.person")}
           <select data-testid="dept-act-person" value={f.person} onChange={(e) => set({ person: e.target.value })} className={field}>

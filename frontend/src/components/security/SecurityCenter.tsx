@@ -1,4 +1,5 @@
 "use client";
+import type { ConceptId } from "@/lib/conceptRegistry";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { MOCK } from "@/lib/config";
@@ -25,8 +26,8 @@ import { RehearsalCenterCard } from "../rehearsal/RehearsalCenterCard";
 import { simulateInjection } from "@/lib/shield";
 import { emailDrafts, inboxHref } from "@/lib/inboxLogic";
 
-function Section({ id, title, children, right }: { id: string; title: string; children: ReactNode; right?: ReactNode }) {
-  return <div data-testid={id}><Card title={title} right={right}>{children}</Card></div>;
+function Section({ id, title, children, right, help }: { id: string; title: string; children: ReactNode; right?: ReactNode; help?: ConceptId }) {
+  return <div data-testid={id}><Card title={title} right={right} help={help}>{children}</Card></div>;
 }
 
 function GlobalState() {

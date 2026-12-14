@@ -196,7 +196,7 @@ function SlaSettings({ office }: { office: string }) {
     setPol({ ...pol, policy: { ...pol.policy, targets: { ...pol.policy.targets, [p]: { ...pol.policy.targets[p], [k]: n } } } });
   };
   return (
-    <Section title={t("sv.sla.title")} hint={t("sv.sla.hint", { name: pol.calendar.name })}>
+    <Section title={t("sv.sla.title")} help="sla" hint={t("sv.sla.hint", { name: pol.calendar.name })}>
       <Notice err={err} />
       <div className={card}>
         <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 text-[12.5px]">

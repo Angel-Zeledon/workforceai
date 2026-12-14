@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -48,7 +49,7 @@ export function AccessReviewPanel() {
   return (
     <div data-testid="access-reviews" className="mx-auto max-w-5xl space-y-5 px-4 py-4 sm:px-6">
       <div>
-        <h2 className="text-[15px] font-semibold text-ink">{t("ar.title")}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{t("ar.title")} <ConceptHelp id="accessReview" className="ml-1.5" /></h2>
         <p className="mt-1 max-w-2xl text-[12.5px] text-mute">{list?.can_manage ? t("ar.subtitle") : t("ar.subtitle.lead")}</p>
       </div>
       {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "ar.err.load" }} />}

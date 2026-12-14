@@ -46,7 +46,7 @@ export function AlmSection({ id }: { id: string }) {
   const pointer = (k: "draft" | "test" | "production") => (k === "draft" ? env.draft : env[k]);
 
   return (
-    <Card title={t("alm.title")}>
+    <Card title={t("alm.title")} help="environments">
       <div data-testid="agent-alm" className="space-y-3">
         <p className="text-xs text-ink2">{t("alm.intro")}</p>
         <p className="text-xs text-ink2">{t("alm.pinNote")}</p>

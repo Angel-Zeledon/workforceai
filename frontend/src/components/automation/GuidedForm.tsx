@@ -1,4 +1,5 @@
 "use client";
+import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
@@ -43,7 +44,7 @@ export function GuidedForm({ itemId, title, form, onReady, onCancel }: { itemId:
 
   return (
     <div data-testid="guided-form">
-      <div className="mb-3 text-[14px] font-semibold text-ink">{title}</div>
+      <div className="mb-3 text-[14px] font-semibold text-ink">{title}<ConceptHelp id="guidedForms" className="ml-1.5" /></div>
       <div className="space-y-3">
         {form.map((f) => {
           const e = errs[f.name];
