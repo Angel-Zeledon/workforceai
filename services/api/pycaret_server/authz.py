@@ -468,6 +468,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "training": "experiment.write",
         "validation": "experiment.write",
         "vision-finetuning": "experiment.write",
+        # wsowner (int21): the handlers enforce owner / recipient checks themselves.
+        "workspace-ownership": "workspace.read",
     }.items()
 }
 _FALLBACK_READ = "workspace.read"
