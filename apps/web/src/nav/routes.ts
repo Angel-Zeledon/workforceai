@@ -172,6 +172,8 @@ export const ROUTES: readonly RouteDef[] = [
     crumb: 'dashboard',
     parent: 'workspace.dashboards',
   },
+  { id: 'workspace.runBoards', path: `${W}/runboards`, level: 'workspace', section: 'runs', title: 'app.pageTitles.runBoards', crumb: 'runBoards' },
+  { id: 'workspace.runBoard', path: `${W}/runboards/:dashId`, level: 'workspace', section: 'runs', title: 'app.pageTitles.runBoard', crumb: 'runBoard', parent: 'workspace.runBoards' },
   { id: 'workspace.report', path: `${W}/reports/:reportId`, level: 'workspace', section: 'reports', title: 'app.pageTitles.report', crumb: 'report', parent: 'workspace.reports' },
   { id: 'workspace.orchestration', path: `${W}/orchestration`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.orchestration', crumb: 'orchestration', parent: 'workspace.pipelines' },
   { id: 'workspace.orchestrationDetail', path: `${W}/orchestration/:pipelineId`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.orchestrationDetail', crumb: 'orchestrationDetail', parent: 'workspace.orchestration' },

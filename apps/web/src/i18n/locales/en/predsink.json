@@ -11,7 +11,7 @@
     "extra": "Extra columns",
     "extraAdd": "Add",
     "extraRemove": "Remove {{name}}",
-    "extraHint": "Up to {{max}} input columns, copied as attr_<name>.",
+    "extraHint": "Up to {{max}} input columns, copied with the prefix attr_ (attr_ followed by the column name).",
     "save": "Save",
     "publish": "Publish predictions",
     "sync": "Sync now",

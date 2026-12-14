@@ -11,7 +11,7 @@
     "extra": "Columnas extra",
     "extraAdd": "Añadir",
     "extraRemove": "Quitar {{name}}",
-    "extraHint": "Hasta {{max}} columnas de entrada, copiadas como attr_<nombre>.",
+    "extraHint": "Hasta {{max}} columnas de entrada, copiadas con el prefijo attr_ (attr_ seguido del nombre de la columna).",
     "save": "Guardar",
     "publish": "Publicar predicciones",
     "sync": "Sincronizar ahora",

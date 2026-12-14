@@ -23,7 +23,7 @@ vi.mock('@/hooks/useWorkspaceAccess', () => ({ useWorkspaceAccess: () => ({ canW
 
 const row = { id: 'd1', name: 'main', project_id: 'p1', panel_count: 3, updated_at: '2026-12-01T10:00:00Z', description: null };
 
-function renderPage(url = '/workspaces/w1/dashboards') {
+function renderPage(url = '/workspaces/w1/runboards') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -89,7 +89,7 @@ describe('RunBoards', () => {
   });
 
   it('opens the alerts tab from the URL', async () => {
-    renderPage('/workspaces/w1/dashboards?tab=alerts');
+    renderPage('/workspaces/w1/runboards?tab=alerts');
     expect(await screen.findByText('No alerts yet')).toBeInTheDocument();
   });
 });

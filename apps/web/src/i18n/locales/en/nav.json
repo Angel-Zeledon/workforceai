@@ -138,6 +138,8 @@
     "featureStore": "Feature store",
     "dashboards": "Dashboards",
     "dashboard": "Dashboard",
+    "runBoards": "Run charts",
+    "runBoard": "Run chart",
     "trainingJobs": "Training jobs",
     "newTrainingJob": "New training job",
     "trainingJob": "Training job",

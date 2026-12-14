@@ -79,6 +79,11 @@ const FAILED = job({
 });
 
 vi.mock('@/api/endpoints', () => ({
+  predSinkApi: {
+    get: () => Promise.resolve({ configured: false, table_name: 'predictions_churn_prod', limits: {}, columns: [] }),
+    health: () => Promise.resolve({ deployment_id: 'd1', days: 30, columns: [], rows: [], kpis: {} }),
+    destinations: () => Promise.resolve({ items: [], kinds: [] }),
+  },
   featureStoreApi: { lookups: () => Promise.resolve([]), list: () => Promise.resolve([]) },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Acme' }) },
   deploymentsApi: {

@@ -138,6 +138,8 @@
     "featureStore": "Almacén de variables",
     "dashboards": "Paneles de control",
     "dashboard": "Panel de control",
+    "runBoards": "Gráficos de ejecuciones",
+    "runBoard": "Gráfico de ejecuciones",
     "trainingJobs": "Trabajos de entrenamiento",
     "newTrainingJob": "Nuevo trabajo de entrenamiento",
     "trainingJob": "Trabajo de entrenamiento",
