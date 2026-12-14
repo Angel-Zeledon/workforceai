@@ -1,0 +1,1145 @@
+{
+ "schema": "aiw.week_one/1",
+ "departments": {
+  "accounting": {
+   "reviewer": {
+    "es": "El contador o contralor firma; el agente solo prepara.",
+    "en": "The accountant or controller signs; the agent only prepares.",
+    "pt": "O contador ou controller assina; o agente só prepara."
+   },
+   "lesson": {
+    "es": "Regla de oro de Contabilidad: el agente prepara, una persona con autoridad aprueba y queda rastro. Sus números se comprueban contra el archivo.",
+    "en": "Golden rule for Accounting: the agent prepares, a person with authority approves and a trail remains. Its numbers are checked against the file.",
+    "pt": "Regra de ouro da Contabilidade: o agente prepara, uma pessoa com autoridade aprova e fica o rastro. Seus números são conferidos com o arquivo."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Facturas recibidas contra la orden de compra",
+       "in": "Facturas recibidas y órdenes de compra",
+       "out": "Una ficha por factura con campos clave y diferencias"
+      },
+      "en": {
+       "title": "Received invoices against the purchase order",
+       "in": "Received invoices and purchase orders",
+       "out": "A sheet per invoice with key fields and differences"
+      },
+      "pt": {
+       "title": "Faturas recebidas contra a ordem de compra",
+       "in": "Faturas recebidas e ordens de compra",
+       "out": "Uma ficha por fatura com campos-chave e diferenças"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Factura, orden y recepción: excepciones",
+       "in": "Facturas, órdenes y recepciones",
+       "out": "Lista de excepciones del cotejo de tres vías"
+      },
+      "en": {
+       "title": "Invoice, order and receipt: exceptions",
+       "in": "Invoices, orders and receipts",
+       "out": "List of three-way match exceptions"
+      },
+      "pt": {
+       "title": "Fatura, ordem e recebimento: exceções",
+       "in": "Faturas, ordens e recebimentos",
+       "out": "Lista de exceções do cruzamento de três vias"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Plan del cierre con responsable y fecha",
+       "in": "Checklist del cierre anterior y calendario fiscal",
+       "out": "Plan del cierre con un responsable y una fecha por tarea"
+      },
+      "en": {
+       "title": "Close plan with owner and date",
+       "in": "Previous close checklist and tax calendar",
+       "out": "Close plan with an owner and a date per task"
+      },
+      "pt": {
+       "title": "Plano do fechamento com responsável e data",
+       "in": "Checklist do fechamento anterior e calendário fiscal",
+       "out": "Plano do fechamento com responsável e data por tarefa"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Presupuesto contra real: las 10 variaciones mayores",
+       "in": "Presupuesto contra real del mes",
+       "out": "Una página con las diez variaciones mayores para el analista"
+      },
+      "en": {
+       "title": "Budget against actual: the 10 biggest variances",
+       "in": "The month's budget against actual",
+       "out": "One page with the ten biggest variances for the analyst"
+      },
+      "pt": {
+       "title": "Orçamento contra realizado: as 10 maiores variações",
+       "in": "Orçamento contra realizado do mês",
+       "out": "Uma página com as dez maiores variações para o analista"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Partidas no conciliadas con pareos sugeridos",
+       "in": "Estado de cuenta del banco y auxiliar de bancos",
+       "out": "Partidas sin conciliar con un pareo sugerido para cada una"
+      },
+      "en": {
+       "title": "Unreconciled items with suggested matches",
+       "in": "Bank statement and bank ledger",
+       "out": "Unreconciled items with a suggested match for each"
+      },
+      "pt": {
+       "title": "Itens não conciliados com pareamentos sugeridos",
+       "in": "Extrato bancário e auxiliar de bancos",
+       "out": "Itens sem conciliar com um pareamento sugerido para cada"
+      }
+     }
+    }
+   ]
+  },
+  "procurement": {
+   "reviewer": {
+    "es": "Compras y el solicitante deciden; el agente compara y propone.",
+    "en": "Procurement and the requester decide; the agent compares and proposes.",
+    "pt": "Compras e o solicitante decidem; o agente compara e propõe."
+   },
+   "lesson": {
+    "es": "Regla de oro de Compras: el agente compara con los mismos criterios para todos los proveedores y nunca adjudica; adjudica una persona con autoridad.",
+    "en": "Golden rule for Procurement: the agent compares every supplier with the same criteria and never awards; a person with authority awards.",
+    "pt": "Regra de ouro de Compras: o agente compara todos os fornecedores com os mesmos critérios e nunca adjudica; adjudica uma pessoa com autoridade."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Tres cotizaciones en una tabla comparable",
+       "in": "Tres cotizaciones en PDF",
+       "out": "Tabla con precio, plazo, pago y garantía por proveedor"
+      },
+      "en": {
+       "title": "Three quotes in one comparable table",
+       "in": "Three quotes as PDF",
+       "out": "Table with price, lead time, payment and warranty per supplier"
+      },
+      "pt": {
+       "title": "Três cotações em uma tabela comparável",
+       "in": "Três cotações em PDF",
+       "out": "Tabela com preço, prazo, pagamento e garantia por fornecedor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Requisición a borrador de RFQ",
+       "in": "Una requisición",
+       "out": "Borrador de solicitud de cotización con criterios de evaluación"
+      },
+      "en": {
+       "title": "Requisition to RFQ draft",
+       "in": "A requisition",
+       "out": "Request-for-quote draft with evaluation criteria"
+      },
+      "pt": {
+       "title": "Requisição para rascunho de RFQ",
+       "in": "Uma requisição",
+       "out": "Rascunho de solicitação de cotação com critérios de avaliação"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Compras fuera de contrato",
+       "in": "Órdenes del mes y contratos marco",
+       "out": "Desvíos: otro proveedor o precio arriba de lo pactado"
+      },
+      "en": {
+       "title": "Purchases outside the contract",
+       "in": "The month's orders and framework contracts",
+       "out": "Deviations: another supplier or a price above the agreed one"
+      },
+      "pt": {
+       "title": "Compras fora de contrato",
+       "in": "Ordens do mês e contratos-quadro",
+       "out": "Desvios: outro fornecedor ou preço acima do combinado"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Órdenes abiertas priorizadas con recordatorio",
+       "in": "Reporte de órdenes abiertas",
+       "out": "Lista priorizada y borrador de recordatorio por proveedor"
+      },
+      "en": {
+       "title": "Open orders prioritized with a reminder",
+       "in": "Open orders report",
+       "out": "Prioritized list and a reminder draft per supplier"
+      },
+      "pt": {
+       "title": "Ordens abertas priorizadas com lembrete",
+       "in": "Relatório de ordens abertas",
+       "out": "Lista priorizada e rascunho de lembrete por fornecedor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Ficha del proveedor con vigencias y faltantes",
+       "in": "Documentos de un proveedor",
+       "out": "Ficha con fechas de vencimiento y documentos que faltan"
+      },
+      "en": {
+       "title": "Supplier sheet with validity dates and gaps",
+       "in": "A supplier's documents",
+       "out": "Sheet with expiry dates and missing documents"
+      },
+      "pt": {
+       "title": "Ficha do fornecedor com vigências e faltantes",
+       "in": "Documentos de um fornecedor",
+       "out": "Ficha com datas de vencimento e documentos faltantes"
+      }
+     }
+    }
+   ]
+  },
+  "hr": {
+   "reviewer": {
+    "es": "Selección y RR. HH. deciden siempre; el agente nunca descarta a una persona.",
+    "en": "Selection and HR always decide; the agent never rules a person out.",
+    "pt": "Seleção e RH sempre decidem; o agente nunca descarta uma pessoa."
+   },
+   "lesson": {
+    "es": "Regla de oro de RR. HH.: la IA prepara y una persona decide. Nada de cribado automático ni de datos como edad o estado civil; las reglas laborales dependen del país: confirma con tu asesor.",
+    "en": "Golden rule for HR: AI prepares and a person decides. No automatic screening and no data like age or marital status; labor rules depend on the country: confirm with your advisor.",
+    "pt": "Regra de ouro de RH: a IA prepara e uma pessoa decide. Sem triagem automática nem dados como idade ou estado civil; as regras trabalhistas dependem do país: confirme com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Perfil del puesto a borrador de oferta",
+       "in": "Perfil del puesto",
+       "out": "Borrador de oferta con rango salarial y lenguaje neutro"
+      },
+      "en": {
+       "title": "Job profile to an offer draft",
+       "in": "A job profile",
+       "out": "Offer draft with salary range and neutral language"
+      },
+      "pt": {
+       "title": "Perfil da vaga para rascunho de oferta",
+       "in": "Perfil da vaga",
+       "out": "Rascunho de oferta com faixa salarial e linguagem neutra"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Currículums en una ficha comparable",
+       "in": "Requisitos y tres currículums ficticios",
+       "out": "Ficha comparable; decide una persona"
+      },
+      "en": {
+       "title": "Résumés in a comparable sheet",
+       "in": "Requirements and three fictional résumés",
+       "out": "Comparable sheet; a person decides"
+      },
+      "pt": {
+       "title": "Currículos em uma ficha comparável",
+       "in": "Requisitos e três currículos fictícios",
+       "out": "Ficha comparável; uma pessoa decide"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Dudas de empleados con cita a la política",
+       "in": "Políticas internas y cuatro preguntas",
+       "out": "Respuestas que citan la política"
+      },
+      "en": {
+       "title": "Employee questions with a policy citation",
+       "in": "Internal policies and four questions",
+       "out": "Answers that cite the policy"
+      },
+      "pt": {
+       "title": "Dúvidas de funcionários com citação da política",
+       "in": "Políticas internas e quatro perguntas",
+       "out": "Respostas que citam a política"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Calendario de nómina y obligaciones",
+       "in": "Fechas de corte",
+       "out": "Calendario con corte, pago y responsable"
+      },
+      "en": {
+       "title": "Payroll and obligations calendar",
+       "in": "Cut-off dates",
+       "out": "Calendar with cut-off, payment and owner"
+      },
+      "pt": {
+       "title": "Calendário de folha e obrigações",
+       "in": "Datas de corte",
+       "out": "Calendário com corte, pagamento e responsável"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Inventario de sistemas de IA a borrador de informe",
+       "in": "Inventario de sistemas de IA",
+       "out": "Borrador del informe a la representación; confirma con tu asesor"
+      },
+      "en": {
+       "title": "AI systems inventory to a report draft",
+       "in": "AI systems inventory",
+       "out": "Draft of the report to employee representatives; confirm with your advisor"
+      },
+      "pt": {
+       "title": "Inventário de sistemas de IA para rascunho de relatório",
+       "in": "Inventário de sistemas de IA",
+       "out": "Rascunho do relatório à representação; confirme com seu assessor"
+      }
+     }
+    }
+   ]
+  },
+  "sales": {
+   "reviewer": {
+    "es": "El ejecutivo revisa y envía; el descuento lo aprueba quien corresponda.",
+    "en": "The account executive reviews and sends; the discount is approved by the right person.",
+    "pt": "O executivo revisa e envia; o desconto é aprovado por quem de direito."
+   },
+   "lesson": {
+    "es": "Regla de oro de Ventas: nada sale al cliente sin que lo apruebe el ejecutivo, y los campos del CRM se proponen, no se escriben solos.",
+    "en": "Golden rule for Sales: nothing goes to the customer without the executive's approval, and CRM fields are proposed, not written on their own.",
+    "pt": "Regra de ouro de Vendas: nada sai ao cliente sem a aprovação do executivo, e os campos do CRM são propostos, não escritos sozinhos."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Ficha de una página para la llamada",
+       "in": "Cuenta y datos del CRM",
+       "out": "Ficha con contexto, riesgos y preguntas para la llamada"
+      },
+      "en": {
+       "title": "One-page sheet for the call",
+       "in": "Account and CRM data",
+       "out": "Sheet with context, risks and questions for the call"
+      },
+      "pt": {
+       "title": "Ficha de uma página para a ligação",
+       "in": "Conta e dados do CRM",
+       "out": "Ficha com contexto, riscos e perguntas para a ligação"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Notas a correo de seguimiento",
+       "in": "Notas de la reunión",
+       "out": "Correo de seguimiento para aprobar"
+      },
+      "en": {
+       "title": "Notes to a follow-up email",
+       "in": "Meeting notes",
+       "out": "Follow-up email to approve"
+      },
+      "pt": {
+       "title": "Notas para e-mail de acompanhamento",
+       "in": "Notas da reunião",
+       "out": "E-mail de acompanhamento para aprovar"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Transcripción a campos del CRM",
+       "in": "Transcripción de una llamada",
+       "out": "Campos propuestos para el CRM, con aprobación"
+      },
+      "en": {
+       "title": "Transcript to CRM fields",
+       "in": "A call transcript",
+       "out": "Proposed CRM fields, with approval"
+      },
+      "pt": {
+       "title": "Transcrição para campos do CRM",
+       "in": "Transcrição de uma ligação",
+       "out": "Campos propostos para o CRM, com aprovação"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Cotización en la plantilla aprobada",
+       "in": "Lista de precios y requerimientos",
+       "out": "Cotización con el descuento marcado si pide aprobación"
+      },
+      "en": {
+       "title": "Quote in the approved template",
+       "in": "Price list and requirements",
+       "out": "Quote with the discount flagged if it needs approval"
+      },
+      "pt": {
+       "title": "Cotação no modelo aprovado",
+       "in": "Lista de preços e requisitos",
+       "out": "Cotação com o desconto sinalizado se precisar de aprovação"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Oportunidades sin actividad",
+       "in": "Lista de oportunidades",
+       "out": "Riesgos y una pregunta sugerida por oportunidad"
+      },
+      "en": {
+       "title": "Opportunities without activity",
+       "in": "Opportunity list",
+       "out": "Risks and a suggested question per opportunity"
+      },
+      "pt": {
+       "title": "Oportunidades sem atividade",
+       "in": "Lista de oportunidades",
+       "out": "Riscos e uma pergunta sugerida por oportunidade"
+      }
+     }
+    }
+   ]
+  },
+  "support": {
+   "reviewer": {
+    "es": "Una persona aprueba cada respuesta antes de enviarla; «pasar a una persona» siempre está disponible.",
+    "en": "A person approves each reply before it is sent; «hand over to a person» is always available.",
+    "pt": "Uma pessoa aprova cada resposta antes de enviá-la; «passar para uma pessoa» está sempre disponível."
+   },
+   "lesson": {
+    "es": "Regla de oro de Atención: el agente propone, nunca promete reembolsos ni plazos y cita la base de conocimiento. Los plazos legales dependen del país: confirma con tu asesor.",
+    "en": "Golden rule for Support: the agent proposes, never promises refunds or deadlines and cites the knowledge base. Legal deadlines depend on the country: confirm with your advisor.",
+    "pt": "Regra de ouro do Atendimento: o agente propõe, nunca promete reembolsos nem prazos e cita a base de conhecimento. Os prazos legais dependem do país: confirme com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Ticket a borrador de respuesta con cita",
+       "in": "Tickets y base de conocimiento",
+       "out": "Respuesta propuesta que cita el artículo"
+      },
+      "en": {
+       "title": "Ticket to a reply draft with citation",
+       "in": "Tickets and knowledge base",
+       "out": "Proposed reply that cites the article"
+      },
+      "pt": {
+       "title": "Ticket para rascunho de resposta com citação",
+       "in": "Tickets e base de conhecimento",
+       "out": "Resposta proposta que cita o artigo"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Hilo largo a resumen de tres líneas",
+       "in": "Un hilo de un caso",
+       "out": "Resumen de tres líneas para el nivel 2"
+      },
+      "en": {
+       "title": "Long thread to a three-line summary",
+       "in": "A case thread",
+       "out": "Three-line summary for level 2"
+      },
+      "pt": {
+       "title": "Conversa longa para resumo de três linhas",
+       "in": "Uma conversa de um caso",
+       "out": "Resumo de três linhas para o nível 2"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Correos con categoría, prioridad y cola",
+       "in": "Correos entrantes",
+       "out": "Categoría, prioridad y cola para cada uno"
+      },
+      "en": {
+       "title": "Emails with category, priority and queue",
+       "in": "Incoming emails",
+       "out": "Category, priority and queue for each"
+      },
+      "pt": {
+       "title": "E-mails com categoria, prioridade e fila",
+       "in": "E-mails recebidos",
+       "out": "Categoria, prioridade e fila para cada um"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Aviso de plazo de reclamaciones",
+       "in": "Reclamaciones con su fecha",
+       "out": "Aviso de las que están por vencer; los plazos de ejemplo se confirman con el asesor"
+      },
+      "en": {
+       "title": "Complaint deadline alert",
+       "in": "Complaints with their date",
+       "out": "Alert for those about to expire; sample deadlines are confirmed with the advisor"
+      },
+      "pt": {
+       "title": "Aviso de prazo de reclamações",
+       "in": "Reclamações com sua data",
+       "out": "Aviso das que estão para vencer; os prazos de exemplo se confirmam com o assessor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Casos cerrados a borrador de artículo",
+       "in": "Casos cerrados",
+       "out": "Borrador de artículo de ayuda"
+      },
+      "en": {
+       "title": "Closed cases to an article draft",
+       "in": "Closed cases",
+       "out": "Help article draft"
+      },
+      "pt": {
+       "title": "Casos encerrados para rascunho de artigo",
+       "in": "Casos encerrados",
+       "out": "Rascunho de artigo de ajuda"
+      }
+     }
+    }
+   ]
+  },
+  "legal": {
+   "reviewer": {
+    "es": "Un abogado de la empresa revisa y decide; el agente no da asesoría legal.",
+    "en": "A company lawyer reviews and decides; the agent gives no legal advice.",
+    "pt": "Um advogado da empresa revisa e decide; o agente não dá assessoria jurídica."
+   },
+   "lesson": {
+    "es": "Regla de oro de Legal: cada sugerencia remite a su fuente (playbook, contrato o política) y las reglas de cada país se confirman con tu asesor.",
+    "en": "Golden rule for Legal: every suggestion points to its source (playbook, contract or policy) and each country's rules are confirmed with your advisor.",
+    "pt": "Regra de ouro do Jurídico: cada sugestão remete à sua fonte (playbook, contrato ou política) e as regras de cada país se confirmam com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "NDA recibido con semáforo",
+       "in": "Un NDA en Word y el playbook",
+       "out": "Semáforo por cláusula y cambios propuestos"
+      },
+      "en": {
+       "title": "Received NDA with traffic light",
+       "in": "An NDA in Word and the playbook",
+       "out": "Traffic light per clause and proposed changes"
+      },
+      "pt": {
+       "title": "NDA recebido com semáforo",
+       "in": "Um NDA em Word e o playbook",
+       "out": "Semáforo por cláusula e mudanças propostas"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Contrato firmado a tabla de vigencia",
+       "in": "Un contrato firmado",
+       "out": "Vigencia, renovación y penalizaciones"
+      },
+      "en": {
+       "title": "Signed contract to a validity table",
+       "in": "A signed contract",
+       "out": "Validity, renewal and penalties"
+      },
+      "pt": {
+       "title": "Contrato assinado para tabela de vigência",
+       "in": "Um contrato assinado",
+       "out": "Vigência, renovação e penalidades"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Avisos de vencimiento a 90 y 30 días",
+       "in": "Repositorio de contratos",
+       "out": "Lista de avisos con fecha límite de aviso previo"
+      },
+      "en": {
+       "title": "Expiry alerts at 90 and 30 days",
+       "in": "Contract repository",
+       "out": "Alert list with the notice deadline"
+      },
+      "pt": {
+       "title": "Avisos de vencimento a 90 e 30 dias",
+       "in": "Repositório de contratos",
+       "out": "Lista de avisos com prazo de aviso prévio"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Pregunta interna con cita a la política",
+       "in": "Políticas y una pregunta",
+       "out": "Respuesta que cita la política"
+      },
+      "en": {
+       "title": "Internal question with policy citation",
+       "in": "Policies and a question",
+       "out": "Answer that cites the policy"
+      },
+      "pt": {
+       "title": "Pergunta interna com citação da política",
+       "in": "Políticas e uma pergunta",
+       "out": "Resposta que cita a política"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Operaciones del mes para el aviso",
+       "in": "Operaciones del mes",
+       "out": "Lista agrupada para revisar; umbrales: confirma con tu asesor"
+      },
+      "en": {
+       "title": "The month's operations for the notice",
+       "in": "The month's operations",
+       "out": "Grouped list to review; thresholds: confirm with your advisor"
+      },
+      "pt": {
+       "title": "Operações do mês para o aviso",
+       "in": "Operações do mês",
+       "out": "Lista agrupada para revisar; limites: confirme com seu assessor"
+      }
+     }
+    }
+   ]
+  },
+  "operations": {
+   "reviewer": {
+    "es": "El responsable de operaciones decide; el documento de transporte lo revisa una persona.",
+    "en": "The operations lead decides; a person reviews the transport document.",
+    "pt": "O responsável de operações decide; uma pessoa revisa o documento de transporte."
+   },
+   "lesson": {
+    "es": "Regla de oro de Operaciones: el agente ordena y avisa de las excepciones; no cambia pedidos ni embarques. Los documentos de transporte dependen del país: confirma con tu asesor.",
+    "en": "Golden rule for Operations: the agent orders and flags exceptions; it does not change orders or shipments. Transport documents depend on the country: confirm with your advisor.",
+    "pt": "Regra de ouro de Operações: o agente ordena e avisa das exceções; não altera pedidos nem embarques. Os documentos de transporte dependem do país: confirme com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Cinco puntos para la reunión de la mañana",
+       "in": "Entregas y pedidos en riesgo",
+       "out": "Lista de cinco puntos con el motivo de cada riesgo"
+      },
+      "en": {
+       "title": "Five points for the morning meeting",
+       "in": "Deliveries and orders at risk",
+       "out": "List of five points with the reason for each risk"
+      },
+      "pt": {
+       "title": "Cinco pontos para a reunião da manhã",
+       "in": "Entregas e pedidos em risco",
+       "out": "Lista de cinco pontos com o motivo de cada risco"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Orden de embarque a borrador de documento",
+       "in": "Una orden de embarque",
+       "out": "Borrador del documento de transporte para revisión humana"
+      },
+      "en": {
+       "title": "Shipping order to a document draft",
+       "in": "A shipping order",
+       "out": "Draft of the transport document for human review"
+      },
+      "pt": {
+       "title": "Ordem de embarque para rascunho de documento",
+       "in": "Uma ordem de embarque",
+       "out": "Rascunho do documento de transporte para revisão humana"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "SKU por revisar según ABC",
+       "in": "Existencias y ventas",
+       "out": "Clasificación ABC y SKU por revisar"
+      },
+      "en": {
+       "title": "SKUs to review by ABC",
+       "in": "Stock and sales",
+       "out": "ABC classification and SKUs to review"
+      },
+      "pt": {
+       "title": "SKUs para revisar segundo ABC",
+       "in": "Estoque e vendas",
+       "out": "Classificação ABC e SKUs para revisar"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Borrador del paquete S&OP",
+       "in": "Pronóstico y plan",
+       "out": "Borrador del paquete con brechas entre demanda y plan"
+      },
+      "en": {
+       "title": "Draft S&OP pack",
+       "in": "Forecast and plan",
+       "out": "Draft pack with gaps between demand and plan"
+      },
+      "pt": {
+       "title": "Rascunho do pacote S&OP",
+       "in": "Previsão e plano",
+       "out": "Rascunho do pacote com lacunas entre demanda e plano"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Duplicados y vacíos en proveedores y SKU",
+       "in": "Maestro de proveedores y SKU",
+       "out": "Duplicados y campos vacíos para corregir"
+      },
+      "en": {
+       "title": "Duplicates and gaps in suppliers and SKUs",
+       "in": "Supplier and SKU master",
+       "out": "Duplicates and empty fields to fix"
+      },
+      "pt": {
+       "title": "Duplicados e vazios em fornecedores e SKUs",
+       "in": "Cadastro de fornecedores e SKUs",
+       "out": "Duplicados e campos vazios para corrigir"
+      }
+     }
+    }
+   ]
+  },
+  "marketing": {
+   "reviewer": {
+    "es": "La persona de marca y Legal aprueban; el agente nunca publica.",
+    "en": "The brand owner and Legal approve; the agent never publishes.",
+    "pt": "A pessoa de marca e o Jurídico aprovam; o agente nunca publica."
+   },
+   "lesson": {
+    "es": "Regla de oro de Marketing: toda afirmación necesita fuente aprobada, Legal revisa lo sensible y el contenido generado con IA lleva su aviso según el país: confirma con tu asesor.",
+    "en": "Golden rule for Marketing: every claim needs an approved source, Legal reviews what is sensitive and AI-generated content carries its notice according to the country: confirm with your advisor.",
+    "pt": "Regra de ouro de Marketing: toda afirmação precisa de fonte aprovada, o Jurídico revisa o sensível e o conteúdo gerado por IA leva seu aviso conforme o país: confirme com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Plan de campañas a calendario editorial",
+       "in": "Plan de campañas",
+       "out": "Calendario por canal con huecos visibles"
+      },
+      "en": {
+       "title": "Campaign plan to editorial calendar",
+       "in": "Campaign plan",
+       "out": "Calendar per channel with visible gaps"
+      },
+      "pt": {
+       "title": "Plano de campanhas para calendário editorial",
+       "in": "Plano de campanhas",
+       "out": "Calendário por canal com lacunas visíveis"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Pieza contra el manual de marca",
+       "in": "Una pieza y el manual de marca",
+       "out": "Desvíos y afirmaciones para Legal"
+      },
+      "en": {
+       "title": "Piece against the brand guide",
+       "in": "A piece and the brand guide",
+       "out": "Deviations and claims for Legal"
+      },
+      "pt": {
+       "title": "Peça contra o manual de marca",
+       "in": "Uma peça e o manual de marca",
+       "out": "Desvios e afirmações para o Jurídico"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Métricas a resumen de una página",
+       "in": "Exportación de métricas",
+       "out": "Resumen de rendimiento con la columna de cada cifra"
+      },
+      "en": {
+       "title": "Metrics to a one-page summary",
+       "in": "Metrics export",
+       "out": "Performance summary with the column of each figure"
+      },
+      "pt": {
+       "title": "Métricas para resumo de uma página",
+       "in": "Exportação de métricas",
+       "out": "Resumo de desempenho com a coluna de cada número"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Menciones de la semana y tono",
+       "in": "Menciones de la semana",
+       "out": "Resumen de tema y tono con ejemplos"
+      },
+      "en": {
+       "title": "Mentions of the week and tone",
+       "in": "The week's mentions",
+       "out": "Topic and tone summary with examples"
+      },
+      "pt": {
+       "title": "Menções da semana e tom",
+       "in": "Menções da semana",
+       "out": "Resumo de tema e tom com exemplos"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Texto con IA y su aviso",
+       "in": "Un texto generado con IA",
+       "out": "Pieza con aviso propuesto y registro de quién aprobó"
+      },
+      "en": {
+       "title": "AI text and its notice",
+       "in": "An AI-generated text",
+       "out": "Piece with a proposed notice and a record of who approved"
+      },
+      "pt": {
+       "title": "Texto com IA e seu aviso",
+       "in": "Um texto gerado com IA",
+       "out": "Peça com aviso proposto e registro de quem aprovou"
+      }
+     }
+    }
+   ]
+  },
+  "it_support": {
+   "reviewer": {
+    "es": "El responsable de cada sistema aprueba los accesos; el comité de cambios aprueba los cambios.",
+    "en": "The owner of each system approves access; the change board approves changes.",
+    "pt": "O responsável de cada sistema aprova os acessos; o comitê de mudanças aprova as mudanças."
+   },
+   "lesson": {
+    "es": "Regla de oro de TI: el agente prepara listas de accesos y cambios, nunca concede ni aplica nada, y nunca pide ni guarda credenciales.",
+    "en": "Golden rule for IT: the agent prepares access and change lists, never grants or applies anything, and never asks for or stores credentials.",
+    "pt": "Regra de ouro de TI: o agente prepara listas de acessos e mudanças, nunca concede nem aplica nada, e nunca pede nem guarda credenciais."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Ticket a categoría, prioridad y grupo",
+       "in": "Tickets de la cola",
+       "out": "Categoría, prioridad y grupo resolutor"
+      },
+      "en": {
+       "title": "Ticket to category, priority and group",
+       "in": "Queue tickets",
+       "out": "Category, priority and resolver group"
+      },
+      "pt": {
+       "title": "Ticket para categoria, prioridade e grupo",
+       "in": "Tickets da fila",
+       "out": "Categoria, prioridade e grupo resolvedor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Hilo largo a resumen al escalar",
+       "in": "Un ticket con hilo largo",
+       "out": "Resumen de una página para el grupo resolutor"
+      },
+      "en": {
+       "title": "Long thread to an escalation summary",
+       "in": "A ticket with a long thread",
+       "out": "One-page summary for the resolver group"
+      },
+      "pt": {
+       "title": "Conversa longa para resumo ao escalar",
+       "in": "Um ticket com conversa longa",
+       "out": "Resumo de uma página para o grupo resolvedor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Ticket resuelto a artículo",
+       "in": "Un ticket resuelto",
+       "out": "Borrador de artículo de la base de conocimiento"
+      },
+      "en": {
+       "title": "Resolved ticket to an article",
+       "in": "A resolved ticket",
+       "out": "Knowledge base article draft"
+      },
+      "pt": {
+       "title": "Ticket resolvido para artigo",
+       "in": "Um ticket resolvido",
+       "out": "Rascunho de artigo da base de conhecimento"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Notas del ingeniero a runbook",
+       "in": "Notas del ingeniero",
+       "out": "Runbook con pasos, comprobación y vuelta atrás"
+      },
+      "en": {
+       "title": "Engineer's notes to a runbook",
+       "in": "Engineer's notes",
+       "out": "Runbook with steps, check and rollback"
+      },
+      "pt": {
+       "title": "Notas do engenheiro para runbook",
+       "in": "Notas do engenheiro",
+       "out": "Runbook com passos, verificação e retorno"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Tickets del mes a reporte de SLA",
+       "in": "Tickets del mes",
+       "out": "Reporte de cumplimiento de SLA por prioridad"
+      },
+      "en": {
+       "title": "The month's tickets to an SLA report",
+       "in": "The month's tickets",
+       "out": "SLA compliance report per priority"
+      },
+      "pt": {
+       "title": "Tickets do mês para relatório de SLA",
+       "in": "Tickets do mês",
+       "out": "Relatório de cumprimento de SLA por prioridade"
+      }
+     }
+    }
+   ]
+  },
+  "direction": {
+   "reviewer": {
+    "es": "La dirección revisa; las actas y los paquetes las confirma una persona antes de circular.",
+    "en": "Management reviews; a person confirms minutes and packs before they circulate.",
+    "pt": "A direção revisa; uma pessoa confirma atas e pacotes antes de circularem."
+   },
+   "lesson": {
+    "es": "Regla de oro de Dirección: cada cifra lleva su fuente, lo que no tiene fuente se marca, y el seguimiento es de compromisos, no una evaluación de personas.",
+    "en": "Golden rule for Management: every figure carries its source, what has no source is flagged, and the follow-up is of commitments, not an evaluation of people.",
+    "pt": "Regra de ouro da Direção: cada número leva sua fonte, o que não tem fonte é marcado, e o acompanhamento é de compromissos, não uma avaliação de pessoas."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Documento largo a resumen ejecutivo con fuentes",
+       "in": "Un informe largo",
+       "out": "Una página con cada afirmación respaldada por su fuente"
+      },
+      "en": {
+       "title": "Long document to an executive summary with sources",
+       "in": "A long report",
+       "out": "One page with every statement backed by its source"
+      },
+      "pt": {
+       "title": "Documento longo para resumo executivo com fontes",
+       "in": "Um relatório longo",
+       "out": "Uma página com cada afirmação respaldada por sua fonte"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Transcripción a acta con acciones",
+       "in": "Transcripción del comité",
+       "out": "Acta con acciones, responsables y fechas"
+      },
+      "en": {
+       "title": "Transcript to minutes with actions",
+       "in": "Committee transcript",
+       "out": "Minutes with actions, owners and dates"
+      },
+      "pt": {
+       "title": "Transcrição para ata com ações",
+       "in": "Transcrição do comitê",
+       "out": "Ata com ações, responsáveis e datas"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Compromisos vencidos por responsable",
+       "in": "Compromisos de las actas",
+       "out": "Lista de vencidos por responsable"
+      },
+      "en": {
+       "title": "Overdue commitments per owner",
+       "in": "Commitments from the minutes",
+       "out": "List of overdue items per owner"
+      },
+      "pt": {
+       "title": "Compromissos vencidos por responsável",
+       "in": "Compromissos das atas",
+       "out": "Lista de vencidos por responsável"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Proyectos a estatus consolidado con semáforo",
+       "in": "Estado de varios proyectos",
+       "out": "Informe con semáforo justificado por un dato"
+      },
+      "en": {
+       "title": "Projects to a consolidated status with traffic light",
+       "in": "Status of several projects",
+       "out": "Report with a traffic light justified by a fact"
+      },
+      "pt": {
+       "title": "Projetos para status consolidado com semáforo",
+       "in": "Status de vários projetos",
+       "out": "Relatório com semáforo justificado por um dado"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Pedido de dirección a paquete del consejo",
+       "in": "OKR y pedido de la dirección",
+       "out": "Borrador del paquete del consejo en documento"
+      },
+      "en": {
+       "title": "Management request to a board pack",
+       "in": "OKRs and the management request",
+       "out": "Draft board pack as a document"
+      },
+      "pt": {
+       "title": "Pedido da direção para pacote do conselho",
+       "in": "OKRs e pedido da direção",
+       "out": "Rascunho do pacote do conselho em documento"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

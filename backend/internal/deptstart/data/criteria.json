@@ -1,0 +1,865 @@
+{
+ "schema": "aiw.success_criteria/1",
+ "departments": {
+  "accounting": [
+   {
+    "id": "close_days",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 6,
+    "unit": "days",
+    "i18n": {
+     "es": {
+      "name": "Días de cierre contable",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Accounting close days",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Dias de fechamento contábil",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "auto_reconciled",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 70,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Conciliaciones y revisiones sin intervención",
+      "hint": ""
+     },
+     "en": {
+      "name": "Reconciliations and reviews with no intervention",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Conciliações e revisões sem intervenção",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "exceptions",
+    "metric": "exception_pct",
+    "direction": "lte",
+    "target": 5,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos con error o rechazados",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work with errors or rejected",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos com erro ou rejeitados",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "cycle",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 24,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas desde el pedido hasta el entregable",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours from request to deliverable",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas do pedido até o entregável",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "procurement": [
+   {
+    "id": "po_cycle",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 5,
+    "unit": "days",
+    "i18n": {
+     "es": {
+      "name": "Ciclo de requisición a orden de compra",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Requisition-to-purchase-order cycle",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Ciclo de requisição a ordem de compra",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "off_contract",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 5,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Compras fuera de contrato",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Purchases outside contract",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Compras fora de contrato",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "comparison_time",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 8,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas para tener un comparativo de cotizaciones",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours to get a quote comparison",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas para ter um comparativo de cotações",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "unattended",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 60,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos sin retoques",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work with no edits",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos sem retoques",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "hr": [
+   {
+    "id": "time_to_hire",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 35,
+    "unit": "days",
+    "i18n": {
+     "es": {
+      "name": "Tiempo de contratación",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Time to hire",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Tempo de contratação",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "answered_without_person",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 60,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Consultas resueltas sin intervención de una persona",
+      "hint": ""
+     },
+     "en": {
+      "name": "Questions solved with no person's intervention",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Consultas resolvidas sem intervenção de uma pessoa",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "rework",
+    "metric": "rework_pct",
+    "direction": "lte",
+    "target": 15,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos devueltos para rehacer",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work sent back to redo",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos devolvidos para refazer",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "active",
+    "metric": "active_people",
+    "direction": "gte",
+    "target": 3,
+    "unit": "people",
+    "i18n": {
+     "es": {
+      "name": "Personas del departamento que lo usan",
+      "hint": ""
+     },
+     "en": {
+      "name": "Department people using it",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Pessoas do departamento que usam",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "sales": [
+   {
+    "id": "crm_notes",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 10,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Notas al CRM por vendedor y semana",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "CRM notes per seller per week",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Notas no CRM por vendedor e semana",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "proposal_time",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 4,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas de preparación de una propuesta",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours to prepare a proposal",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas para preparar uma proposta",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 90,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Entregables a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Deliverables on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Entregáveis no prazo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "active",
+    "metric": "active_people",
+    "direction": "gte",
+    "target": 3,
+    "unit": "people",
+    "i18n": {
+     "es": {
+      "name": "Vendedores que lo usan",
+      "hint": ""
+     },
+     "en": {
+      "name": "Sellers using it",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Vendedores que usam",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "support": [
+   {
+    "id": "first_response",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 4,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Tiempo de primera respuesta al cliente",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Time to first response to the customer",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Tempo da primeira resposta ao cliente",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "draft_time",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 1,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas hasta tener la respuesta propuesta",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours until the proposed reply is ready",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas até ter a resposta proposta",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "accepted_unchanged",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 50,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Borradores aceptados sin cambios",
+      "hint": ""
+     },
+     "en": {
+      "name": "Drafts accepted unchanged",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Rascunhos aceitos sem alterações",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Casos dentro del plazo (el plazo legal se confirma con tu asesor)",
+      "hint": ""
+     },
+     "en": {
+      "name": "Cases within the deadline (confirm the legal deadline with your advisor)",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Casos dentro do prazo (o prazo legal se confirma com seu assessor)",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "legal": [
+   {
+    "id": "nda_days",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 2,
+    "unit": "days",
+    "i18n": {
+     "es": {
+      "name": "Días de revisión de un NDA",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "NDA review days",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Dias de revisão de um NDA",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "expiry_on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Avisos de vencimiento entregados a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Expiry alerts delivered on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Avisos de vencimento entregues no prazo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "undated",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 0,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Contratos sin fecha de vencimiento registrada",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Contracts with no recorded expiry date",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Contratos sem data de vencimento registrada",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "exceptions",
+    "metric": "exception_pct",
+    "direction": "lte",
+    "target": 3,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos con error o rechazados",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work with errors or rejected",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos com erro ou rejeitados",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "operations": [
+   {
+    "id": "morning_ready",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 90,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Excepciones listas antes de la reunión de la mañana",
+      "hint": ""
+     },
+     "en": {
+      "name": "Exceptions ready before the morning meeting",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Exceções prontas antes da reunião da manhã",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "cycle",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 4,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas desde el pedido hasta el entregable",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours from request to deliverable",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas do pedido até o entregável",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "unattended",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 60,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos sin retoques",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work with no edits",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos sem retoques",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "rework",
+    "metric": "rework_pct",
+    "direction": "lte",
+    "target": 15,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Trabajos devueltos para rehacer",
+      "hint": ""
+     },
+     "en": {
+      "name": "Work sent back to redo",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos devolvidos para refazer",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "marketing": [
+   {
+    "id": "approval_cycle",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 48,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas de una pieza desde el brief hasta quedar lista para aprobar",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours of a piece from brief to ready for approval",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas de uma peça do briefing até ficar pronta para aprovar",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "brand_rework",
+    "metric": "rework_pct",
+    "direction": "lte",
+    "target": 20,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Piezas devueltas por desvíos de marca",
+      "hint": ""
+     },
+     "en": {
+      "name": "Pieces sent back for brand deviations",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Peças devolvidas por desvios de marca",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "legal_cycle",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 3,
+    "unit": "days",
+    "i18n": {
+     "es": {
+      "name": "Días de revisión de Legal por pieza sensible",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Legal review days per sensitive piece",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Dias de revisão do Jurídico por peça sensível",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "cases",
+    "metric": "cases",
+    "direction": "gte",
+    "target": 20,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Piezas y resúmenes terminados",
+      "hint": ""
+     },
+     "en": {
+      "name": "Finished pieces and summaries",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Peças e resumos concluídos",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "it_support": [
+   {
+    "id": "deflection",
+    "metric": "unattended_pct",
+    "direction": "gte",
+    "target": 40,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Tickets resueltos sin retoques del agente",
+      "hint": ""
+     },
+     "en": {
+      "name": "Tickets solved with no edits to the agent's work",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Tickets resolvidos sem retoques no trabalho do agente",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "resolution",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 24,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Tiempo mediano de resolución",
+      "hint": ""
+     },
+     "en": {
+      "name": "Median resolution time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Tempo mediano de resolução",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "sla",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Cumplimiento de SLA",
+      "hint": ""
+     },
+     "en": {
+      "name": "SLA compliance",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Cumprimento de SLA",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "cases",
+    "metric": "cases",
+    "direction": "gte",
+    "target": 30,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Trabajos terminados",
+      "hint": ""
+     },
+     "en": {
+      "name": "Finished work",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos concluídos",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "direction": [
+   {
+    "id": "overdue",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 5,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Compromisos vencidos",
+      "hint": "Se mide en tu sistema de origen y se anota a mano."
+     },
+     "en": {
+      "name": "Overdue commitments",
+      "hint": "Measured in your source system and entered by hand."
+     },
+     "pt": {
+      "name": "Compromissos vencidos",
+      "hint": "Medido no seu sistema de origem e anotado à mão."
+     }
+    }
+   },
+   {
+    "id": "minutes_same_day",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 90,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Actas y paquetes entregados a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Minutes and packs delivered on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Atas e pacotes entregues no prazo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "pack_time",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 24,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Horas para tener el borrador del paquete",
+      "hint": ""
+     },
+     "en": {
+      "name": "Hours to have the pack draft",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Horas para ter o rascunho do pacote",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "cases",
+    "metric": "cases",
+    "direction": "gte",
+    "target": 10,
+    "unit": "count",
+    "i18n": {
+     "es": {
+      "name": "Trabajos terminados",
+      "hint": ""
+     },
+     "en": {
+      "name": "Finished work",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Trabalhos concluídos",
+      "hint": ""
+     }
+    }
+   }
+  ]
+ }
+}
