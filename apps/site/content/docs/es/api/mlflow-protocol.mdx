@@ -2,7 +2,7 @@
 title: "Usa clientes que hablan el protocolo REST de MLflow"
 description: "mymlflow es compatible con clientes que hablan el protocolo REST de MLflow: apunta la dirección de seguimiento a tu servidor y usa una clave de API como token."
 status: complete
-updated: "2026-12-09"
+updated: "2026-12-14"
 lessons: []
 ---
 
@@ -59,11 +59,27 @@ El filtro de búsqueda y `order_by` usan el lenguaje descrito en [Registra exper
 | Production | `production` (solo un administrador del espacio de trabajo puede hacerlo, igual que promover en la aplicación) |
 | Archived | `archived` |
 
+## Trazas, prompts y OpenTelemetry
+
+Las mismas claves de API sirven para las llamadas GenAI del protocolo: el código que ya traza un agente o carga prompts solo necesita la dirección y el token.
+
+| Grupo | Qué funciona |
+|---|---|
+| Trazas | start, get, search (filtro por `trace.name`, `trace.status`, `trace.timestamp_ms`, `trace.execution_time_ms`, `tags.<nombre>`, `metadata.<nombre>`, `span.name`, `span.type`, `feedback.<nombre>`, `expectation.<nombre>`), poner y quitar etiqueta, eliminar, en `/api/3.0/mlflow/traces` y en el antiguo `/api/2.0/mlflow/traces` |
+| Datos de la traza | los spans que un cliente sube como `traces.json` se guardan como spans normales: aparecen en el explorador de trazas con coste, feedback, jueces y reglas de enmascarado |
+| Evaluaciones | feedback y expectativas sobre una traza: crear, leer, actualizar, eliminar |
+| Prompts | registrar un prompt y sus versiones, alias, etiquetas, buscar, cargar por versión o alias, eliminar, mediante las rutas de modelos registrados. Se guardan prompts de texto y de chat y la etiqueta de ajustes del modelo |
+| OpenTelemetry | `POST /v1/traces` (JSON o protobuf, gzip) con la clave como token de portador; añade la cabecera `x-mlflow-experiment-id` para colocar las trazas en un experimento. `/v1/metrics` y `/v1/logs` se aceptan y se descartan, así que un exportador estándar apuntado a la dirección base funciona. Se entienden las convenciones semánticas GenAI (`gen_ai.*`), OpenInference y los atributos de span de MLflow |
+
+Los prompts son los mismos que ves en la aplicación en GenAI, con las mismas versiones y alias. Diferencias: el nombre usa minúsculas, dígitos, `.`, `_` y `-` (80 como máximo); guardar el mismo texto que la última versión devuelve esa versión en lugar de crear otra; un prompt no se puede renombrar; las versiones no tienen etapas.
+
+Una traza con experimento sigue el acceso del proyecto del experimento; las trazas enviadas sin él (OTLP simple) siguen visibles para el espacio de trabajo como antes.
+
 ## Lo que no se admite
 
 - Autenticación básica: usa el token de portador.
 - Archivos muy grandes: se admiten subidas multiparte, pero el tamaño total de un archivo sigue limitado (50 MB en un servidor con valores por defecto).
-- Funciones fuera del seguimiento y del registro, por ejemplo el servicio de modelos o la gestión de prompts del protocolo.
+- Funciones fuera del seguimiento, las trazas, los prompts y el registro, por ejemplo el servicio de modelos del protocolo.
 - Cualquier cosa que obligue al servidor a ejecutar tus archivos: nunca carga archivos de modelo subidos.
 - La llamada `log-model` de un modelo se guarda como etiqueta de la ejecución (una descripción del modelo), no como archivo almacenado.
 

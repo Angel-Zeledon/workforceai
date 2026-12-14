@@ -32,6 +32,7 @@ from pycaret_server.genai import service
 from pycaret_server.genai.masking import Masker
 from pycaret_server.genai.models import GenaiPrompt, GenaiPromptVersion, GenaiSpan, GenaiTrace
 from pycaret_server.genai.otlp import RawSpan
+from pycaret_server.genai_compat.models import GenaiCompatTrace
 
 _log = logging.getLogger(__name__)
 
@@ -69,6 +70,25 @@ _OI_KINDS = {
     "GUARDRAIL": "chain",
     "EVALUATOR": "chain",
 }
+#: mlflow.spanType values (MLflow's own span attribute) -> our kinds.
+_MLFLOW_KINDS = {
+    "LLM": "llm",
+    "CHAT_MODEL": "llm",
+    "RETRIEVER": "retrieval",
+    "RERANKER": "retrieval",
+    "TOOL": "tool",
+    "CHAIN": "chain",
+    "PARSER": "chain",
+    "WORKFLOW": "chain",
+    "TASK": "chain",
+    "GUARDRAIL": "chain",
+    "EVALUATOR": "chain",
+    "MEMORY": "chain",
+    "AGENT": "agent",
+    "EMBEDDING": "embedding",
+}
+#: traceloop.span.kind values (OpenLLMetry) -> our kinds.
+_TL_KINDS = {"workflow": "chain", "task": "chain", "agent": "agent", "tool": "tool"}
 #: gen_ai.operation.name values -> our kinds.
 _OP_KINDS = {
     "chat": "llm",
@@ -78,10 +98,18 @@ _OP_KINDS = {
     "embeddings": "embedding",
     "execute_tool": "tool",
     "invoke_agent": "agent",
+    "invoke_workflow": "chain",
     "create_agent": "agent",
+    "retrieval": "retrieval",
 }
 KINDS = ("llm", "retrieval", "tool", "chain", "agent", "embedding", "other")
-_MODEL_KEYS = ("gen_ai.response.model", "gen_ai.request.model", "llm.model_name", "mymlflow.model")
+_MODEL_KEYS = (
+    "gen_ai.response.model",
+    "gen_ai.request.model",
+    "llm.model_name",
+    "mlflow.llm.model",
+    "mymlflow.model",
+)
 _IN_TOKENS = (
     "gen_ai.usage.input_tokens",
     "gen_ai.usage.prompt_tokens",
@@ -96,14 +124,20 @@ _OUT_TOKENS = (
 )
 _INPUT_KEYS = (
     "mymlflow.input",
+    "mlflow.spanInputs",
     "input.value",
+    "traceloop.entity.input",
+    "gen_ai.tool.call.arguments",
     "gen_ai.input.messages",
     "gen_ai.prompt",
     "llm.prompts",
 )
 _OUTPUT_KEYS = (
     "mymlflow.output",
+    "mlflow.spanOutputs",
     "output.value",
+    "traceloop.entity.output",
+    "gen_ai.tool.call.result",
     "gen_ai.output.messages",
     "gen_ai.completion",
     "llm.output_messages",
@@ -155,6 +189,12 @@ def span_kind(attrs: dict[str, Any], name: str) -> str:
     k = attrs.get("mymlflow.span.kind")
     if isinstance(k, str) and k.lower() in KINDS:
         return k.lower()
+    ml = attrs.get("mlflow.spanType")
+    if isinstance(ml, str) and ml.upper() in _MLFLOW_KINDS:
+        return _MLFLOW_KINDS[ml.upper()]
+    tl = attrs.get("traceloop.span.kind")
+    if isinstance(tl, str) and tl.lower() in _TL_KINDS:
+        return _TL_KINDS[tl.lower()]
     oi = attrs.get("openinference.span.kind")
     if isinstance(oi, str) and oi.upper() in _OI_KINDS:
         return _OI_KINDS[oi.upper()]
@@ -432,6 +472,9 @@ def _to_row(
     kind = span_kind(a, sp.name)
     model = _first(a, _MODEL_KEYS)
     tin, tout = _int(_first(a, _IN_TOKENS)), _int(_first(a, _OUT_TOKENS))
+    usage = a.get("mlflow.chat.tokenUsage")
+    if isinstance(usage, dict) and not (tin or tout):
+        tin, tout = _int(usage.get("input_tokens")), _int(usage.get("output_tokens"))
     explicit = _first(a, _COST_KEYS)
     if explicit is not None:
         try:
@@ -519,13 +562,19 @@ def refresh_trace(db: Session, trace: GenaiTrace) -> None:
         svc = a.get("resource.service.name")
         if isinstance(svc, str) and svc and not trace.service:
             trace.service = svc[:120]
-        sess = a.get("session.id") or a.get("mymlflow.session")
+        sess = (
+            a.get("session.id")
+            or a.get("gen_ai.conversation.id")
+            or a.get("mlflow.trace.session")
+            or a.get("mymlflow.session")
+        )
         if isinstance(sess, str) and sess and not trace.session_id:
             trace.session_id = sess[:120]
-        usr = a.get("user.id") or a.get("enduser.id") or a.get("mymlflow.user")
+        usr = a.get("user.id") or a.get("enduser.id") or a.get("mlflow.trace.user") or a.get("mymlflow.user")
         if isinstance(usr, str) and usr and not trace.user_label:
             trace.user_label = usr[:120]
-    if trace.service:
+    pinned = db.scalar(select(GenaiCompatTrace.id).where(GenaiCompatTrace.trace_pk == trace.id))
+    if trace.service and not (pinned and trace.project_id):
         trace.project_id = service.project_for_service(db, trace.workspace_id, trace.service)
     tags = dict(trace.tags or {})
     for a in attrs_all:
