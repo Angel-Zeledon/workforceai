@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tradeOf, resolveSection, SECTIONS, pesos, tone } from "./tradesLogic.ts";
+import { tradeOf, resolveSection, SECTIONS, pesos, tone, flagReady, flagNeedsNote, sortFlags, checklistFromSop, checklistFromTemplate, sopUsable, inspectionComplete, inspectionBody, photoOf } from "./tradesLogic.ts";
 
 test("each department gets its own tab by name; Cumplimiento alone stays Legal", () => {
   assert.equal(tradeOf("Tesorería"), "treasury");
@@ -41,4 +41,50 @@ test("money and tones", () => {
   assert.equal(tone("expired"), "err");
   assert.equal(tone("released"), "ok");
   assert.equal(tone("draft"), "warn");
+});
+
+test("a flag set aside or escalated needs a reason; reviewed does not; open ones come first", () => {
+  assert.equal(flagNeedsNote("reviewed"), false);
+  assert.ok(flagReady("reviewed", ""));
+  assert.ok(!flagReady("dismissed", " "));
+  assert.ok(!flagReady("escalated", "ab"));
+  assert.ok(flagReady("escalated", "pago repetido"));
+  assert.ok(!flagReady("deleted", "motivo largo"));
+  assert.deepEqual(sortFlags([{ index: 0, status: "reviewed" }, { index: 1, status: "open" }, { index: 2, status: "escalated" }]).map((f) => f.index), [1, 2, 0]);
+});
+
+test("a checklist comes from a template or from a procedure, and an expired procedure is not offered", () => {
+  const items = checklistFromTemplate("forklift", (k) => k);
+  assert.equal(items.length, 5);
+  assert.equal(items[0].text, "tr.tpl.forklift.1");
+  assert.ok(items[0].critical && !items[2].critical);
+  const c = checklistFromSop([{ n: 1, text: "Cerrar válvula", check: "manómetro en 0", safety: true }, { n: 2, text: " " }, { n: 3, text: "Avisar" }]);
+  assert.deepEqual(c, [{ text: "Cerrar válvula (manómetro en 0)", critical: true }, { text: "Avisar", critical: false }]);
+  assert.ok(sopUsable({ status: "published", validity: "current" }));
+  assert.ok(!sopUsable({ status: "published", validity: "expired" }));
+  assert.ok(!sopUsable({ status: "draft" }));
+});
+
+test("an inspection is complete when every item is answered and a failure has its note", () => {
+  const items = [{ id: "a" }, { id: "b" }];
+  assert.ok(!inspectionComplete(items, { a: { result: "ok", note: "" } }));
+  assert.ok(!inspectionComplete(items, { a: { result: "ok", note: "" }, b: { result: "fail", note: "" } }));
+  const ans = { a: { result: "ok", note: "" }, b: { result: "fail", note: "fuga visible" } };
+  assert.ok(inspectionComplete(items, ans));
+  const b = inspectionBody("c1", " Planta ", "2026-12-13", items, ans, true, "u1");
+  assert.equal(b.site_office_id, "");
+  assert.equal(b.place, "Planta");
+  assert.equal(b.owner_id, "u1");
+  assert.equal(inspectionBody("c1", "x", "d", items, ans, false, "u1").owner_id, "");
+});
+
+test("the incident form leaves its department empty (the server fills it) and carries the photo and its text", () => {
+  const inc = SECTIONS.quality.find((s) => s.key === "incidents").create;
+  const b = inc.build({ type: "accident", occurred_on: "2026-12-13", location: "Andén", description: "x", photo: { path: "/Incidentes/a.jpg", text: " lote 7 " } }, "o1");
+  assert.equal(b.site_office_id, "");
+  assert.deepEqual(b.photos, ["/Incidentes/a.jpg"]);
+  assert.equal(b.photo_text, "lote 7");
+  assert.deepEqual(inc.build({}, "o1").photos, []);
+  assert.deepEqual(photoOf(undefined), { path: "", text: "", reason: "" });
+  for (const t of inc.fields.find((f) => f.name === "type").options) assert.ok(["accident", "near_miss", "unsafe_condition", "environmental"].includes(t));
 });

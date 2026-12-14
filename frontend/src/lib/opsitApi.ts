@@ -46,7 +46,7 @@ export interface ChangeWindow { id: string; kind: string; title: string; start: 
 export interface Completeness { missing: string[]; problems: string[]; ready: boolean }
 export interface Rfc { id: string; title: string; type: string; risk: string; status: string; description: string; reason: string; systems: string[]; plan: string; rollback: string; tests: string; comms: string; start?: string; end?: string; emergency_reason?: string; approvals: { by: string }[]; completeness: Completeness }
 
-export interface Handoff { id: string; profile: string; title: string; description: string; priority: string; status: string; itsm_ref?: string; call?: { tool: string; arguments: Record<string, unknown>; requires_approval: boolean } }
+export interface Handoff { id: string; profile: string; title: string; description: string; priority: string; status: string; itsm_ref?: string; send_reason?: string; sent_by?: string; call?: { tool: string; arguments: Record<string, unknown>; requires_approval: boolean } }
 
 export interface Metric { key: string; value: number; unit: string; baseline: number; good?: string }
 export interface MetricsView { area: string; days: number; items: Metric[]; baseline_at: string }
@@ -87,6 +87,7 @@ export const opsitApi = {
     if (b.image) fd.append("image", b.image, b.name || "foto.jpg");
     return form<Capture>("/opsit/captures", fd);
   },
+  capture_get: (id: string) => call<Capture>("GET", `/opsit/captures/${e(id)}`),
   noticeDraft: (text: string) => call<MaintNotice>("POST", "/opsit/captures/notice-draft", { text }),
   confirm: (id: string, b: { header?: string[]; rows?: string[][]; ack_flags?: boolean; ack_warning?: boolean; notice?: MaintNotice }) => call<Capture>("POST", `/opsit/captures/${e(id)}/confirm`, b),
   discard: (id: string) => call("POST", `/opsit/captures/${e(id)}/discard`, {}),
@@ -135,6 +136,7 @@ export const opsitApi = {
   handoffs: () => call<{ handoffs: Handoff[] }>("GET", "/opsit/handoffs"),
   prepareHandoff: (b: Record<string, unknown>) => call<Handoff>("POST", "/opsit/handoffs", b),
   confirmHandoff: (id: string, title: string, description: string) => call<Handoff>("POST", `/opsit/handoffs/${e(id)}/confirm`, { title, description }),
+  sendHandoff: (id: string) => call<Handoff>("POST", `/opsit/handoffs/${e(id)}/send`, {}),
   sentHandoff: (id: string, ref: string) => call<Handoff>("POST", `/opsit/handoffs/${e(id)}/sent`, { ref }),
 
   importAssets: (file: File) => { const fd = new FormData(); fd.append("file", file, file.name); return form<ImportResult>("/opsit/inventory/assets", fd); },

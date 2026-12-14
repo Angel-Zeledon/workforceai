@@ -147,11 +147,8 @@ type Keep = (kind: "ticket" | "notice" | "photo", payload: Draft["payload"]) => 
 function PhotoFlow({ dept, action, keep, done }: { dept: string; action: FieldAction; keep: Keep; done: () => void }) {
   const { t } = useT();
   const [cap, setCap] = useState<Capture | null>(null);
-  const [rows, setRows] = useState<string[][]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [ackF, setAckF] = useState(false);
-  const [ackW, setAckW] = useState(false);
   const [shift, setShift] = useState("");
 
   async function onFile(f: File | undefined) {
@@ -159,36 +156,71 @@ function PhotoFlow({ dept, action, keep, done }: { dept: string; action: FieldAc
     setBusy(true); setErr(null);
     const img = await shrink(f);
     try {
-      const c = await opsitApi.capture({ dept, kind: action.cap!, shift, image: img, name: f.name });
-      setCap(c); setRows(c.rows);
+      setCap(await opsitApi.capture({ dept, kind: action.cap!, shift, image: img, name: f.name }));
     } catch (e) {
       if (isNetworkError(e)) { await keep("photo", { dept, kind: action.cap, shift, name: f.name, mime: "image/jpeg", image_b64: b64(new Uint8Array(await img.arrayBuffer())) }); done(); }
       else setErr(e);
     } finally { setBusy(false); }
   }
 
-  const flagged = useMemo(() => new Set((cap?.flags ?? []).map((f) => `${f.row}:${f.col}`)), [cap]);
-  const need = cap ? confirmNeeds(cap, ackF, ackW) : null;
+  if (cap) return <CaptureReview cap={cap} done={done} />;
+  return (
+    <Card title={t(`oi.field.a.${action.id}`)} hint={t("oi.field.photoHint")}>
+      {action.id === "count" && (
+        <select className={inputCls} value={shift} onChange={(e) => setShift(e.target.value)} aria-label={t("oi.field.shift")}>
+          <option value="">{t("oi.field.shift")}</option><option value="day">{t("oi.field.day")}</option><option value="night">{t("oi.field.night")}</option>
+        </select>
+      )}
+      <label className={`${btnPrimary} min-h-14 text-[15px]`}>
+        {busy ? t("oi.field.reading") : t("oi.field.takePhoto")}
+        <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => void onFile(e.target.files?.[0])} data-testid="field-file" />
+      </label>
+      <ErrorNote err={err} />
+    </Card>
+  );
+}
+
+/** The review of a capture that is still a draft, whether it was just taken or waits on the server from before: a table is
+ *  checked cell by cell (doubtful ones marked and acknowledged), a maintenance notice field by field. Nothing is used until it
+ *  is confirmed here; the person can also discard it. */
+export function CaptureReview({ cap, done }: { cap: Capture; done: () => void }) {
+  const { t } = useT();
+  const [rows, setRows] = useState<string[][]>(cap.rows ?? []);
+  const [notice, setNotice] = useState<MaintNotice | null>(cap.notice ?? null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const [ackF, setAckF] = useState(false);
+  const [ackW, setAckW] = useState(false);
+  const flagged = useMemo(() => new Set((cap.flags ?? []).map((f) => `${f.row}:${f.col}`)), [cap]);
+  const need = notice ? null : confirmNeeds(cap, ackF, ackW);
 
   async function confirm() {
-    if (!cap) return;
     setBusy(true); setErr(null);
-    try { await opsitApi.confirm(cap.id, { header: cap.header, rows, ack_flags: ackF, ack_warning: ackW }); done(); } catch (e) { setErr(e); } finally { setBusy(false); }
+    try { await opsitApi.confirm(cap.id, notice ? { notice } : { header: cap.header, rows, ack_flags: ackF, ack_warning: ackW }); done(); } catch (e) { setErr(e); } finally { setBusy(false); }
   }
+  const discard = async () => { await opsitApi.discard(cap.id).catch(() => undefined); done(); };
 
-  if (!cap) {
+  if (notice) {
+    const set = (k: keyof MaintNotice, v: string) => setNotice((cur) => (cur ? { ...cur, [k]: v } : cur));
     return (
-      <Card title={t(`oi.field.a.${action.id}`)} hint={t("oi.field.photoHint")}>
-        {action.id === "count" && (
-          <select className={inputCls} value={shift} onChange={(e) => setShift(e.target.value)} aria-label={t("oi.field.shift")}>
-            <option value="">{t("oi.field.shift")}</option><option value="day">{t("oi.field.day")}</option><option value="night">{t("oi.field.night")}</option>
+      <Card title={t("oi.field.review")} hint={t("oi.field.noticeReview")} testid="field-notice-review">
+        {notice.safety && <p className="rounded-md bg-err/10 px-2 py-1.5 text-[13px] font-semibold text-err">{t("oi.field.safety")}</p>}
+        {(["equipment", "location", "symptom"] as const).map((k) => (
+          <label key={k} className="grid gap-0.5 text-[12px] text-mute">{t(`oi.field.n.${k}`)}
+            <input className={`${inputCls} text-[15px]`} value={notice[k]} onChange={(e) => set(k, e.target.value)} />
+          </label>
+        ))}
+        <label className="grid gap-0.5 text-[12px] text-mute">{t("oi.field.n.priority")}
+          <select className={inputCls} value={notice.priority} onChange={(e) => set("priority", e.target.value)}>
+            <option value="low">{t("oi.field.p.low")}</option><option value="medium">{t("oi.field.p.medium")}</option><option value="high">{t("oi.field.p.high")}</option>
           </select>
-        )}
-        <label className={`${btnPrimary} min-h-14 text-[15px]`}>
-          {busy ? t("oi.field.reading") : t("oi.field.takePhoto")}
-          <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => void onFile(e.target.files?.[0])} data-testid="field-file" />
         </label>
+        {notice.questions.map((q, i) => <p key={i} className="text-[12.5px] text-ink2">• {q}</p>)}
         <ErrorNote err={err} />
+        <div className="flex gap-2">
+          <button type="button" className={`${btnPrimary} min-h-12 flex-1`} disabled={busy} onClick={() => void confirm()} data-testid="field-notice-confirm">{t("oi.field.confirm")}</button>
+          <button type="button" className={`${btnGhost} min-h-12`} onClick={() => void discard()} data-testid="field-discard">{t("oi.field.discard")}</button>
+        </div>
       </Card>
     );
   }
@@ -211,12 +243,12 @@ function PhotoFlow({ dept, action, keep, done }: { dept: string; action: FieldAc
           </tbody>
         </table>
       </div>
-      {cap.flags.length > 0 && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={ackF} onChange={(e) => setAckF(e.target.checked)} data-testid="field-ack-flags" />{t("oi.field.ackFlags")}</label>}
+      {(cap.flags ?? []).length > 0 && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={ackF} onChange={(e) => setAckF(e.target.checked)} data-testid="field-ack-flags" />{t("oi.field.ackFlags")}</label>}
       {(cap.warnings ?? []).length > 0 && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={ackW} onChange={(e) => setAckW(e.target.checked)} />{t("oi.field.ackWarn")}</label>}
       <ErrorNote err={err} />
       <div className="flex gap-2">
         <button type="button" className={`${btnPrimary} min-h-12 flex-1`} disabled={busy || need !== null} onClick={() => void confirm()} data-testid="field-confirm">{t("oi.field.confirm")}</button>
-        <button type="button" className={`${btnGhost} min-h-12`} onClick={async () => { await opsitApi.discard(cap.id).catch(() => undefined); done(); }}>{t("oi.field.discard")}</button>
+        <button type="button" className={`${btnGhost} min-h-12`} onClick={() => void discard()} data-testid="field-discard">{t("oi.field.discard")}</button>
       </div>
     </Card>
   );
@@ -226,53 +258,25 @@ function PhotoFlow({ dept, action, keep, done }: { dept: string; action: FieldAc
 function NoticeFlow({ dept, keep, done }: { dept: string; keep: Keep; done: () => void }) {
   const { t } = useT();
   const [text, setText] = useState("");
-  const [n, setN] = useState<MaintNotice | null>(null);
-  const [capId, setCapId] = useState("");
+  const [cap, setCap] = useState<Capture | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   async function draft() {
     setBusy(true); setErr(null);
     try {
-      const c = await opsitApi.capture({ dept, kind: "maintenance", text });
-      setCapId(c.id); setN(c.notice ?? null);
+      setCap(await opsitApi.capture({ dept, kind: "maintenance", text }));
     } catch (e) {
       if (isNetworkError(e)) { await keep("notice", { dept, text }); done(); } else setErr(e);
     } finally { setBusy(false); }
   }
-  async function confirm() {
-    if (!n) return;
-    setBusy(true);
-    try { await opsitApi.confirm(capId, { notice: n }); done(); } catch (e) { setErr(e); } finally { setBusy(false); }
-  }
-  const set = (k: keyof MaintNotice, v: string) => setN((cur) => (cur ? { ...cur, [k]: v } : cur));
-
-  if (!n) {
-    return (
-      <Card title={t("oi.field.a.notice")} hint={t("oi.field.noticeHint")}>
-        <textarea className={`${inputCls} min-h-28 text-[15px]`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("oi.field.noticePh")} data-testid="field-notice-text" />
-        <div className="flex items-center gap-2"><VoiceDictation office={dept} onText={(x) => setText((c) => (c ? `${c} ${x}` : x))} /><span className="text-[12px] text-mute">{t("oi.field.voice")}</span></div>
-        <ErrorNote err={err} />
-        <button type="button" className={`${btnPrimary} min-h-12`} disabled={busy || text.trim().length < 3} onClick={() => void draft()} data-testid="field-notice-go">{t("oi.field.makeDraft")}</button>
-      </Card>
-    );
-  }
+  if (cap?.notice) return <CaptureReview cap={cap} done={done} />;
   return (
-    <Card title={t("oi.field.review")} hint={t("oi.field.noticeReview")} testid="field-notice-review">
-      {n.safety && <p className="rounded-md bg-err/10 px-2 py-1.5 text-[13px] font-semibold text-err">{t("oi.field.safety")}</p>}
-      {(["equipment", "location", "symptom"] as const).map((k) => (
-        <label key={k} className="grid gap-0.5 text-[12px] text-mute">{t(`oi.field.n.${k}`)}
-          <input className={`${inputCls} text-[15px]`} value={n[k]} onChange={(e) => set(k, e.target.value)} />
-        </label>
-      ))}
-      <label className="grid gap-0.5 text-[12px] text-mute">{t("oi.field.n.priority")}
-        <select className={inputCls} value={n.priority} onChange={(e) => set("priority", e.target.value)}>
-          <option value="low">{t("oi.field.p.low")}</option><option value="medium">{t("oi.field.p.medium")}</option><option value="high">{t("oi.field.p.high")}</option>
-        </select>
-      </label>
-      {n.questions.map((q, i) => <p key={i} className="text-[12.5px] text-ink2">• {q}</p>)}
+    <Card title={t("oi.field.a.notice")} hint={t("oi.field.noticeHint")}>
+      <textarea className={`${inputCls} min-h-28 text-[15px]`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("oi.field.noticePh")} data-testid="field-notice-text" />
+      <div className="flex items-center gap-2"><VoiceDictation office={dept} onText={(x) => setText((c) => (c ? `${c} ${x}` : x))} /><span className="text-[12px] text-mute">{t("oi.field.voice")}</span></div>
       <ErrorNote err={err} />
-      <button type="button" className={`${btnPrimary} min-h-12`} disabled={busy} onClick={() => void confirm()} data-testid="field-notice-confirm">{t("oi.field.confirm")}</button>
+      <button type="button" className={`${btnPrimary} min-h-12`} disabled={busy || text.trim().length < 3} onClick={() => void draft()} data-testid="field-notice-go">{t("oi.field.makeDraft")}</button>
     </Card>
   );
 }
@@ -338,21 +342,29 @@ function ProcedureFlow({ dept }: { dept: string }) {
   );
 }
 
-/** Captures taken but not confirmed yet: a draft on the server that nothing uses until the person checks it. */
+/** Captures taken but not confirmed yet: a draft on the server that nothing uses until the person checks it. They can be
+ *  reviewed and confirmed from here (not only discarded): a reading that came in while the signal was weak, or on another phone. */
 function ToReview({ dept }: { dept: string }) {
   const { t } = useT();
   const [list, setList] = useState<Capture[]>([]);
   const [open, setOpen] = useState<Capture | null>(null);
-  useEffect(() => { opsitApi.captures(dept).then((r) => setList(r.captures.filter((c) => c.status === "draft"))).catch(() => setList([])); }, [dept, open]);
+  const [err, setErr] = useState<unknown>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { opsitApi.captures(dept).then((r) => setList(r.captures.filter((c) => c.status === "draft"))).catch(() => setList([])); }, [dept, tick]);
+  if (open) return <CaptureReview cap={open} done={() => { setOpen(null); setTick((n) => n + 1); }} />;
   if (!list.length) return null;
   return (
     <Card title={t("oi.field.toReview", { n: list.length })} hint={t("oi.field.toReviewHint")} testid="field-toreview">
       {list.map((c) => (
-        <div key={c.id} className="flex items-center justify-between gap-2 text-[13px]">
+        <div key={c.id} className="flex items-center justify-between gap-2 text-[13px]" data-testid="field-toreview-row">
           <span>{t(`oi.field.ck.${c.kind}`)}</span>
-          <button type="button" className={btnGhost} onClick={async () => { await opsitApi.discard(c.id).catch(() => undefined); setOpen(c); }}>{t("oi.field.discard")}</button>
+          <span className="flex gap-2">
+            <button type="button" className={btnPrimary} data-testid="field-toreview-open" onClick={() => { setErr(null); opsitApi.capture_get(c.id).then(setOpen).catch(setErr); }}>{t("oi.field.reviewIt")}</button>
+            <button type="button" className={btnGhost} onClick={async () => { await opsitApi.discard(c.id).catch(() => undefined); setTick((n) => n + 1); }}>{t("oi.field.discard")}</button>
+          </span>
         </div>
       ))}
+      <ErrorNote err={err} />
     </Card>
   );
 }

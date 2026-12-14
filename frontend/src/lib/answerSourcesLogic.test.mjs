@@ -46,6 +46,7 @@ test("review signals: unsupported figures come first and the banner follows the 
   assert.equal(signalsState(null), "none");
   assert.equal(signalsState({ items: [items[1]], sourced: 0, calculated: 0, unsupported: 1, banner: false }), "banner", "an unsupported count is never hidden");
   assert.equal(reasonKey("location_mismatch"), "answerSources.reason.locationMismatch");
+  assert.equal(reasonKey("document_expired"), "answerSources.reason.expired");
   assert.equal(reasonKey("something_new"), "answerSources.reason.other", "an unknown code gets the generic sentence, never the code");
 });
 
