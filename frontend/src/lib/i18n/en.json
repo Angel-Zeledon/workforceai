@@ -15138,7 +15138,7 @@
   "cap.dept.title": "Agent capabilities",
   "cap.dept.help": "Turn off or forbid tools, skills or connections for your whole department and those below. What is forbidden cannot be turned back on below; the strictest rule always wins.",
   "cap.dept.kind": "Type",
-  "cap.dept.item": "Name (for example email)",
+  "cap.dept.item": "Choose what…",
   "cap.dept.mode": "Rule",
   "cap.dept.forbid": "Forbid",
   "cap.dept.off": "Off by default",
@@ -15147,5 +15147,6 @@
   "cap.dept.agent": "Agent",
   "cap.dept.turnedOff": "Turned off",
   "cap.dept.allOn": "All on ({n})",
-  "cap.dept.skills": "Create or edit department skills and test them"
+  "cap.dept.skills": "Create or edit department skills and test them",
+  "nav.catalog": "Catalog"
 }

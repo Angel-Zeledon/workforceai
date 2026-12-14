@@ -15138,7 +15138,7 @@
   "cap.dept.title": "Capacidades de los agentes",
   "cap.dept.help": "Apaga o prohíbe herramientas, habilidades o conexiones para todo tu departamento y los de abajo. Lo prohibido no lo puede volver a encender nadie por debajo; gana siempre la regla más estricta.",
   "cap.dept.kind": "Tipo",
-  "cap.dept.item": "Nombre (por ejemplo email)",
+  "cap.dept.item": "Elige qué…",
   "cap.dept.mode": "Regla",
   "cap.dept.forbid": "Prohibir",
   "cap.dept.off": "Apagar por defecto",
@@ -15147,5 +15147,6 @@
   "cap.dept.agent": "Agente",
   "cap.dept.turnedOff": "Apagado",
   "cap.dept.allOn": "Todo encendido ({n})",
-  "cap.dept.skills": "Crear o editar habilidades del departamento y probarlas"
+  "cap.dept.skills": "Crear o editar habilidades del departamento y probarlas",
+  "nav.catalog": "Catálogo"
 }

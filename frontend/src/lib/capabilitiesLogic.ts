@@ -4,6 +4,15 @@
 export type CapKind = "skill" | "tool" | "connection";
 export const CAP_KINDS: readonly CapKind[] = ["skill", "tool", "connection"];
 
+/** The tools an agent can have (the names the sheet words as cap.tool.<id>). */
+export const TOOL_IDS = ["artifacts", "ats", "bi", "calculator", "calendar", "code", "contract_review", "crm", "docs", "email", "fs", "fs_read", "inventory", "ledger", "planner", "proposal_builder", "repo_read", "spreadsheet", "web"] as const;
+
+export interface PickOption { id: string; label: string }
+/** The options of the department picker for a kind, sorted by label: nobody types a technical name. */
+export function sortOptions(opts: PickOption[]): PickOption[] {
+  return [...opts].sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export interface CapItem {
   kind: CapKind;
   id: string;

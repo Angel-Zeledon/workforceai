@@ -7,7 +7,7 @@ export const NAV_AREA_FUNCTIONS: Partial<Record<FunctionArea, readonly string[]>
 const showArea = (held: string[] | null, a: FunctionArea) => held === null || (NAV_AREA_FUNCTIONS[a] ?? []).some((f) => held.includes(f));
 
 /** The old sections that stay reachable by URL; only some of them are listed under «Más herramientas». */
-export type MoreId = "office" | "chats" | "projects" | "xreq" | "meetings" | "goals" | "people" | "offices" | "agents" | "skills" | "customers" | "connections";
+export type MoreId = "office" | "chats" | "projects" | "xreq" | "meetings" | "goals" | "people" | "offices" | "agents" | "skills" | "customers" | "connections" | "catalog";
 
 export interface NavInput {
   /** GET /me/home level ("person" | "department" | "direction" | "administration"); undefined while it loads */
@@ -48,7 +48,7 @@ export function isLeader(i: Pick<NavInput, "level" | "leadsOffice">): boolean {
   return i.leadsOffice || i.level === "department";
 }
 
-const ORDER: MoreId[] = ["office", "chats", "projects", "xreq", "meetings", "goals", "people", "offices", "agents", "skills", "customers", "connections"];
+const ORDER: MoreId[] = ["office", "chats", "projects", "xreq", "meetings", "goals", "people", "offices", "agents", "skills", "catalog", "customers", "connections"];
 const BASE_MORE: MoreId[] = ["office", "chats", "projects", "xreq", "meetings", "goals"];
 
 /** The sections listed under «Más herramientas»: leaders, direction and (once they asked for it) employees; each only where the permissions reach. */
@@ -58,10 +58,10 @@ export function moreTools(i: NavInput): MoreId[] {
   if (!leader && !direction && !i.preferFull) return [];
   const out = new Set<MoreId>(BASE_MORE);
   if (leader || direction) { out.add("people"); out.add("agents"); out.add("skills"); }
-  if (leader) out.add("offices");
+  if (leader) { out.add("offices"); out.add("catalog"); }
   const has = (a: FunctionArea) => direction && (i.isAdmin || showArea(i.held, a));
   if (has("direction")) { out.add("offices"); out.add("customers"); }
-  if (has("platform")) { out.add("connections"); out.add("offices"); }
+  if (has("platform")) { out.add("connections"); out.add("offices"); out.add("catalog"); }
   return ORDER.filter((x) => out.has(x));
 }
 

@@ -9,7 +9,9 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/capkits"
 	"aiworkforce/backend/internal/connections"
+	"aiworkforce/backend/internal/connections/mcp"
 	longmem "aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/vault"
@@ -63,7 +65,11 @@ func newBulkEnv(t *testing.T) *bulkEnv {
 				}
 				return "", nil
 			}
+			if mp, err := mcp.New(); err == nil && cn.Providers != nil {
+				cn.Providers[connections.MCPProvider] = mp
+			}
 			d.Conns = cn
+			d.Caps = capkits.New(capkits.Config{Store: capkits.NewMemStore(), Directory: capDir{svc: d.Offices}})
 		}
 	})
 	b.officeApprovals = p

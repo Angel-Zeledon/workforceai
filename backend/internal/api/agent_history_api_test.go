@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/agenthistory"
+	"aiworkforce/backend/internal/capkits"
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
@@ -50,6 +51,7 @@ func newHistEnv(t *testing.T, more ...func(d *api.Deps)) *histEnv {
 			d.Permissions = &application.PermissionsService{Store: cs, Agents: d.Store, Rec: d.Rec, OrgID: d.Cfg.OrgID, Log: d.Log,
 				SetLevel: d.Trust.ChooseLevel}
 			withPositions(d) // positions inside a department: the position is part of the snapshot
+			d.Caps = capkits.New(capkits.Config{Store: capkits.NewMemStore(), Directory: capDir{svc: d.Offices}}) // before the history reads its sources
 			h.hist = api.NewAgentHistory(*d, agenthistory.NewMemStore())
 			obs := &agenthistory.Observer{Inner: rec.Pub}
 			obs.Bind(h.hist)
@@ -138,6 +140,7 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 		{"POST", base + "/control", map[string]any{"action": "read_only"}, "read_only"},
 		{"PUT", base + "/rehearsal", map[string]any{"enabled": true}, "rehearsal"},
 		{"PUT", base + "/access", map[string]any{"visibility": "people", "shares": []map[string]string{{"user_id": ana, "level": "chat"}}}, "access"},
+		{"PUT", base + "/capabilities", map[string]any{"kind": "tool", "id": "crm", "mode": "off"}, "capabilities_off"},
 		{"PUT", base + "/folder-access", map[string]any{"path": "/Clients/Acme", "level": "edit"}, "folders"},
 	}
 	covered := map[string]bool{}
