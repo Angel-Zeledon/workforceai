@@ -239,21 +239,25 @@ def emit_activity(verb: str, **kwargs: Any) -> None:
         _log.debug("activity emit failed", exc_info=True)
 
 
-def after_finish(db: Session, run: AgentRtRun) -> None:
-    """Conversation reply, evaluation scoring, activity and the ``agent.run_finished`` event."""
-    _CTX_CACHE.pop(run.id, None)
-    try:
-        if run.thread_id and run.status == "succeeded":
-            from pycaret_server.agent_runtime import memory
-            from pycaret_server.agent_runtime.models import AgentRtThread
+def record_reply(db: Session, run: AgentRtRun) -> None:
+    """Append the final answer to the run's conversation (inside the finishing commit)."""
+    if not run.thread_id or run.status != "succeeded":
+        return
+    from pycaret_server.agent_runtime import memory
+    from pycaret_server.agent_runtime.models import AgentRtThread
 
+    try:
+        with db.begin_nested():
             thread = db.get(AgentRtThread, run.thread_id)
             if thread is not None:
                 memory.append(db, thread, "assistant", run.output, run.id)
-                db.commit()
-    except Exception:  # noqa: BLE001
-        db.rollback()
+    except Exception:  # noqa: BLE001 - the run's result matters more than its transcript
         _log.exception("agent run %s: conversation not updated", run.id)
+
+
+def after_finish(db: Session, run: AgentRtRun) -> None:
+    """Evaluation scoring, activity and the ``agent.run_finished`` event."""
+    _CTX_CACHE.pop(run.id, None)
     if run.eval_run_id:
         try:
             from pycaret_server.agent_runtime import evals

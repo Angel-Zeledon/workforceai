@@ -135,13 +135,14 @@ def _finish(db: Session, run: AgentRtRun, status: str, *, code: str | None = Non
         )
     ):
         ap.state = "cancelled"
+    from pycaret_server.agent_runtime import ship
+
+    ship.record_reply(db, run)  # the conversation is complete when the run reads as finished
     db.commit()
     from pycaret_server.agent_runtime import tracing
 
     tracing.export_finished(db, run)
     _audit(db, run)
-    from pycaret_server.agent_runtime import ship
-
     ship.after_finish(db, run)
     return status
 
