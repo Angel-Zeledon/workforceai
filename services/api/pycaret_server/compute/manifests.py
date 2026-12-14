@@ -232,7 +232,7 @@ def notebook_server(pool: ComputePool, spec: Any, *, storage_gi: int) -> list[di
 # ------------------------------------------------------------------ serving runtimes
 
 
-def serving_runtime(pool: ComputePool, rt: Any, *, image: str) -> list[dict[str, Any]]:
+def serving_runtime(pool: ComputePool, rt: Any, *, image: str, controller: bool = False) -> list[dict[str, Any]]:
     """Deployment + Service (+ HPA) of a serving runtime, placed on ``pool``.
 
     The same objects as the operator manifests (``serving_ops.manifests.kubernetes``);
@@ -242,7 +242,7 @@ def serving_runtime(pool: ComputePool, rt: Any, *, image: str) -> list[dict[str,
 
     from pycaret_server.serving_ops import manifests as sm
 
-    docs = [d for d in yaml.safe_load_all(sm.kubernetes(rt, image=image)) if isinstance(d, dict)]
+    docs = [d for d in yaml.safe_load_all(sm.kubernetes(rt, image=image, controller=controller)) if isinstance(d, dict)]
     out: list[dict[str, Any]] = []
     for d in docs:
         if d.get("kind") not in ("Deployment", "Service", "HorizontalPodAutoscaler"):
@@ -250,6 +250,9 @@ def serving_runtime(pool: ComputePool, rt: Any, *, image: str) -> list[dict[str,
         d["metadata"]["labels"] = {**(d["metadata"].get("labels") or {}), **MANAGED_BY,
                                    POOL_LABEL: pool.id, WS_LABEL: pool.workspace_id, KIND_LABEL: "serving"}
         if d["kind"] == "Deployment":
+            tmpl_meta = d["spec"]["template"].setdefault("metadata", {})
+            tmpl_meta["labels"] = {**(tmpl_meta.get("labels") or {}), **MANAGED_BY, POOL_LABEL: pool.id,
+                                   WS_LABEL: pool.workspace_id, KIND_LABEL: "serving"}
             spec = d["spec"]["template"]["spec"]
             spec.pop("tolerations", None)
             spec.update(placement(pool))

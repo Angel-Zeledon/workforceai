@@ -80,6 +80,16 @@ def reset_client() -> None:
             stats[k] = 0
 
 
+def _wake(runtime_id: str | None) -> None:
+    """Tell the fleet autoscaler a request found no pod (scale-to-zero runtimes). Never raises."""
+    try:
+        from pycaret_server.ops_fleet.autoscale import request_wake
+
+        request_wake(runtime_id)
+    except Exception:  # noqa: BLE001
+        _log.debug("wake hook failed", exc_info=True)
+
+
 class RuntimeUnavailable(Exception):
     """The runtime could not be reached (or refused the token)."""
 
@@ -111,6 +121,7 @@ class ServingTarget:
             try:
                 return self._remote(key, path, rows)
             except RuntimeUnavailable as exc:
+                _wake(self.runtime_id)
                 if not self.fallback:
                     raise ApiError(
                         status.HTTP_503_SERVICE_UNAVAILABLE,

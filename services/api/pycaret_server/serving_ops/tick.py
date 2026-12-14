@@ -5,7 +5,8 @@ Every ``serving_tick_seconds`` (API scheduler):
 1. rollouts: next canary step, verification, automatic rollback;
 2. SLOs: evaluate, alert on a change of state;
 3. async predictions: forget expired answers, re-queue requests whose job was lost;
-4. serving runtimes: refresh the shown status (readiness probe);
+4. serving runtimes: refresh the shown status (readiness probe), after the fleet autoscaler
+   (``ops_fleet.autoscale``, operator opt-in) moved the replicas of pool-hosted runtimes;
 5. stream consumers: a consumer whose lease ran out is shown as stopped.
 
 Each part is isolated: one failing never stops the others.
@@ -47,6 +48,12 @@ def run_tick(session_factory: Callable[[], Session], *, probe_runtimes: bool = T
 
     step("rollouts", rollouts.advance_all)
     step("slo", lambda db: len(slo.check_all(db)))
+    def autoscale(db: Session) -> Any:
+        from pycaret_server.ops_fleet import autoscale as fleet_autoscale
+
+        return fleet_autoscale.run_tick(db)
+
+    step("autoscale", autoscale)
     step("async_expired", async_predict.expire)
     step("async_requeued", async_predict.requeue_stale)
 

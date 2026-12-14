@@ -62,6 +62,7 @@ ITEM_KINDS = (
     "ownership_transfer",
     "agent_tool_call",
     "llm_consultation",
+    "fleet_action",
 )
 
 
@@ -433,7 +434,11 @@ def _external_providers(db: Session, user: Any, workspace_id: str) -> list[dict[
     import importlib
 
     out: list[dict[str, Any]] = []
-    for name in ("pycaret_server.deploytargets.approvals", "pycaret_server.agent_runtime.inbox"):
+    for name in (
+        "pycaret_server.deploytargets.approvals",
+        "pycaret_server.agent_runtime.inbox",
+        "pycaret_server.ops_fleet.approvals",
+    ):
         try:
             mod = importlib.import_module(name)
         except ImportError:

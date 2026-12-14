@@ -260,6 +260,11 @@ class PlanLimitsRead(BaseModel):
     max_transform_models: int | None = None
     max_transform_runs_per_day: int | None = None
     max_backfill_partitions: int | None = None
+    max_fleet_actions_per_day: int | None = None
+    max_fleet_action_targets: int | None = None
+    max_runbooks: int | None = None
+    max_breach_workflows: int | None = None
+    max_autoscale_policies: int | None = None
     max_data_contracts: int | None = None
     max_tracking_imports_per_day: int | None = None
     max_model_upload_bytes: int | None = None
@@ -528,6 +533,23 @@ def _compute_count(db: Session, workspace_id: str, what: str) -> int:
     return int(db.scalar(q) or 0)
 
 
+def _fleet_usage(db: Session, workspace_id: str, cap: Any) -> list[UsageItem]:
+    """ops-fleet: batch actions today, runbooks, breach workflows, autoscale policies."""
+    from pycaret_server.ops_fleet.limits import usage_counts
+
+    n = usage_counts(db, workspace_id)
+    rows = (
+        ("fleet_actions_today", "Fleet actions today", "max_fleet_actions_per_day", "day"),
+        ("runbooks", "Runbooks", "max_runbooks", None),
+        ("breach_workflows", "Breach workflows", "max_breach_workflows", None),
+        ("autoscale_policies", "Autoscale policies", "max_autoscale_policies", None),
+    )
+    return [
+        UsageItem(key=key, label=label, current=n[key], max=cap(attr), unit="count", period=period)
+        for key, label, attr, period in rows
+    ]
+
+
 def _serving_count(db: Session, workspace_id: str, what: str) -> int:
     """Serving runtimes or stream consumers of a workspace (usage page)."""
     from sqlalchemy import func
@@ -765,6 +787,7 @@ def get_billing(
                 max=cap("max_watches"),
                 unit="count",
             ),
+            *_fleet_usage(db, ws.id, cap),
             UsageItem(
                 key="transform_models",
                 label="SQL models",

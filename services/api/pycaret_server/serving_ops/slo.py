@@ -126,8 +126,33 @@ def check_all(db: Session) -> list[dict[str, Any]]:
             changes.append(_alert(db, d, cfg, stats, "deployment.slo_recovered", 0.0))
     db.commit()
     for ch in changes:
+        ch["payload"]["runbooks"] = _runbooks(db, ch["payload"])
         _fire(ch["event"], ch["payload"])
+        if ch["event"] == "deployment.slo_breached":
+            _start_workflows(db, ch["payload"])
     return changes
+
+
+def _runbooks(db: Session, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """ops-fleet: the runbooks to open for this breach (rides in the webhook payload)."""
+    try:
+        from pycaret_server.ops_fleet.runbooks import links_for
+
+        return links_for(db, payload["workspace_id"], payload["deployment_id"], "slo_breach")
+    except Exception:  # noqa: BLE001
+        _log.debug("runbook lookup failed", exc_info=True)
+        return []
+
+
+def _start_workflows(db: Session, payload: dict[str, Any]) -> None:
+    """ops-fleet: pipelines wired to an SLO breach. Never raises."""
+    try:
+        from pycaret_server.pipedag import triggers as pipedag_triggers
+
+        pipedag_triggers.on_slo_breach(db, payload["workspace_id"], payload["deployment_id"], payload.get("observed"))
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        _log.warning("slo breach workflow hook failed", exc_info=True)
 
 
 def _alert(

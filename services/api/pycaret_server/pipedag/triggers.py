@@ -33,7 +33,7 @@ from pycaret_server.pipedag.models import PipedagPipeline, PipedagTrigger
 
 _log = logging.getLogger(__name__)
 
-KINDS = ("schedule", "data_arrival", "drift_alert", "webhook", "git_push")
+KINDS = ("schedule", "data_arrival", "drift_alert", "webhook", "git_push", "monitor_alert", "slo_breach")
 SECRET_KINDS = ("webhook", "git_push")
 MAX_HOOK_BODY = 1_000_000
 MAX_BRANCHES = 20
@@ -114,6 +114,21 @@ def normalize_config(db: Session, workspace_id: str, kind: str, config: Any) -> 
                 raise _invalid("deployment_id must be a deployment of this workspace")
             return {"deployment_id": dep.id}
         return {"deployment_id": None}
+    if kind in ("monitor_alert", "slo_breach"):
+        # ops-fleet: "on breach run this pipeline". Optional deployment; a monitor trigger can also
+        # name one alert rule of that deployment.
+        dep_id = cfg.get("deployment_id")
+        if dep_id:
+            dep = db.get(Deployment, str(dep_id))
+            if dep is None or dep.workspace_id != workspace_id:
+                raise _invalid("deployment_id must be a deployment of this workspace")
+        out = {"deployment_id": str(dep_id) if dep_id else None}
+        if kind == "monitor_alert":
+            rule = cfg.get("rule_id")
+            if rule is not None and (not isinstance(rule, str) or len(rule) > 64):
+                raise _invalid("rule_id must be the id of an alert rule")
+            out["rule_id"] = rule or None
+        return out
     if kind == "webhook":
         return {"accept_params": bool(cfg.get("accept_params", False))}
     repo_id = cfg.get("repo_id")
@@ -150,6 +165,10 @@ def create_trigger(
     """Create a trigger; the secret (webhook / git push) is returned once, never stored in clear."""
     kind = str(body.get("kind") or "")
     svc.check_trigger_quota(db, pipeline.workspace_id)
+    if kind in ("monitor_alert", "slo_breach"):
+        from pycaret_server.ops_fleet.limits import check_workflow_quota
+
+        check_workflow_quota(db, pipeline.workspace_id)
     cfg = normalize_config(db, pipeline.workspace_id, kind, body.get("config"))
     params = body.get("params") or {}
     if not isinstance(params, dict) or len(json.dumps(params, default=str)) > MAX_PARAM_BYTES:
@@ -405,6 +424,53 @@ def on_drift_alert(db: Session, alert: Any) -> list[dict[str, Any]]:
                     "deployment_id": alert.deployment_id,
                     "drift_alert_id": alert.id,
                     "max_psi": alert.max_psi,
+                },
+            )
+        )
+    return out
+
+
+def on_monitor_alert(db: Session, alert: Any) -> list[dict[str, Any]]:
+    """A monitoring v2 alert opened on a deployment: start the pipelines wired to it (ops-fleet)."""
+    out = []
+    for t in _matching(db, alert.workspace_id, "monitor_alert"):
+        cfg = t.config or {}
+        if cfg.get("deployment_id") and cfg["deployment_id"] != alert.deployment_id:
+            continue
+        if cfg.get("rule_id") and cfg["rule_id"] != alert.rule_id:
+            continue
+        out.append(
+            fire(
+                db,
+                t,
+                ref=f"monitor_alert:{alert.id}",
+                extra_params={
+                    "deployment_id": alert.deployment_id,
+                    "monitor_alert_id": alert.id,
+                    "alert_metric": alert.metric,
+                    "alert_value": alert.last_value,
+                },
+            )
+        )
+    return out
+
+
+def on_slo_breach(db: Session, workspace_id: str, deployment_id: str, observed: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """A deployment's SLO went into breach: start the pipelines wired to it (ops-fleet)."""
+    out = []
+    for t in _matching(db, workspace_id, "slo_breach"):
+        want = (t.config or {}).get("deployment_id")
+        if want and want != deployment_id:
+            continue
+        out.append(
+            fire(
+                db,
+                t,
+                ref=f"slo_breach:{deployment_id}",
+                extra_params={
+                    "deployment_id": deployment_id,
+                    "slo_p95_ms": (observed or {}).get("p95_ms"),
+                    "slo_error_rate": (observed or {}).get("error_rate"),
                 },
             )
         )

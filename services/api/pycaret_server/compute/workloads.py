@@ -158,9 +158,11 @@ def deploy_runtime(db: Session, rt: Any) -> dict[str, Any]:
     cluster = db.get(ComputeCluster, pool.cluster_id)
     s = get_settings()
     image = s.k8s_agent_image or s.notebook_server_image
-    from pycaret_server.serving_ops.manifests import TOKEN_SECRET
+    from pycaret_server.ops_fleet.autoscale import is_controlled
+    from pycaret_server.serving_ops.manifests import TOKEN_SECRET, k8s_name
 
-    objs = mf.serving_runtime(pool, rt, image=pool.image or image)
+    controlled = is_controlled(db, rt.id)
+    objs = mf.serving_runtime(pool, rt, image=pool.image or image, controller=controlled)
     token = s.serving_runtime_token.get_secret_value() if s.serving_runtime_token is not None else ""
     with client_for(cluster) as kc:
         if token:
@@ -168,9 +170,19 @@ def deploy_runtime(db: Session, rt: Any) -> dict[str, Any]:
                       "metadata": {"name": TOKEN_SECRET, "labels": dict(mf.MANAGED_BY)},
                       "type": "Opaque", "stringData": {"token": token}})
         for obj in objs:
+            if controlled and obj["kind"] == "Deployment":
+                # Re-applying must not undo what the autoscaler chose (including 0).
+                live = kc.get("Deployment", obj["metadata"]["name"])
+                if live is not None:
+                    obj["spec"]["replicas"] = int((live.get("spec") or {}).get("replicas") or 0)
             kc.apply(obj)
+        if controlled:  # a former HPA would fight the controller
+            try:
+                kc.delete("HorizontalPodAutoscaler", k8s_name(rt))
+            except k8s.KubeError:
+                _log.info("could not delete the HPA of runtime %s", rt.id, exc_info=True)
     names = [f"{o['kind']}/{o['metadata']['name']}" for o in objs]
-    from pycaret_server.serving_ops.manifests import PORT, k8s_name
+    from pycaret_server.serving_ops.manifests import PORT
 
     url = f"http://{svc_host(k8s_name(rt), cluster.namespace)}:{PORT}"
     with _urls_lock:

@@ -54,7 +54,9 @@ def _resources(rt: ServingRuntime) -> dict[str, Any]:
     return out
 
 
-def kubernetes(rt: ServingRuntime, *, image: str = "ghcr.io/mymlflow/api:latest") -> str:
+def kubernetes(
+    rt: ServingRuntime, *, image: str = "ghcr.io/mymlflow/api:latest", controller: bool = False
+) -> str:
     name = k8s_name(rt)
     labels = {"app.kubernetes.io/name": "mymlflow", "app.kubernetes.io/component": name}
     container: dict[str, Any] = {
@@ -122,7 +124,11 @@ def kubernetes(rt: ServingRuntime, *, image: str = "ghcr.io/mymlflow/api:latest"
         "spec": {"selector": labels, "ports": [{"name": "http", "port": PORT, "targetPort": PORT}]},
     }
     docs: list[dict[str, Any]] = [deployment, service]
-    scaler = _scaler(rt, name)
+    # ``controller``: the platform autoscaler (ops_fleet) owns the replica count, so no HPA /
+    # ScaledObject is generated and the Deployment keeps 1 replica until the controller moves it.
+    scaler = None if controller else _scaler(rt, name)
+    if controller:
+        deployment["spec"]["replicas"] = max(1, int(rt.min_replicas))
     if scaler is not None:
         docs.append(scaler)
     header = (
@@ -272,5 +278,5 @@ def compose(rt: ServingRuntime) -> str:
     return header + text
 
 
-def render(rt: ServingRuntime, fmt: str) -> str:
-    return compose(rt) if fmt == "compose" else kubernetes(rt)
+def render(rt: ServingRuntime, fmt: str, *, controller: bool = False) -> str:
+    return compose(rt) if fmt == "compose" else kubernetes(rt, controller=controller)

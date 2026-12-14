@@ -543,6 +543,9 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "reproducibility": "experiment.write",
         "responsible-ai": "experiment.write",
         "serving": "deployment.manage",
+        # ops-fleet: reads are workspace reads; requesting a batch needs deployment.manage and the
+        # handlers add the approver / admin checks (decisions, autoscaler, pod logs).
+        "fleet-ops": "deployment.manage",
         "tracking-boards": "experiment.write",
         "tracking-import": "experiment.write",
         "tracking-reports": "experiment.write",
