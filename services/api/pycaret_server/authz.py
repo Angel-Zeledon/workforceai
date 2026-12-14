@@ -193,6 +193,7 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
+    # perm-coherence: groups are managed by member managers; access of one resource by its owner.
     # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/embed-tokens"): "report.share",
     ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
@@ -361,6 +362,10 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(saml|sso|security-policy)(/|$)", "settings.manage"),
+        # perm-coherence: groups are managed by member managers; the access list of one resource is
+        # changed by its owner (the handler checks the owner level), which needs the share permission.
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/access-groups(/|$)", "member.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/resources/\{kind\}/\{resource_id\}/access(/|$)", "report.share"),
         # INBOX-ACTIVITY: routes to chat / paging are connections (admins); the rest of the inbox is reading.
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$|^/api/v1/inbox-routes/\{route_id\}(/test)?$", "connection.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$", "workspace.read"),
@@ -475,6 +480,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "activity": "comment.write",
         "approvals-inbox": "approval.decide",
         "workspace-roles": "member.manage",
+        "resource-access": "report.share",
         "workspace-security": "settings.manage",
         "saml": "settings.manage",
         "scim": "member.manage",
@@ -726,18 +732,24 @@ def prepare_request(
     db.info[_STRENGTH_KEY] = strength
     db.info[_ENROLLED_KEY] = enrolled
     workspace_id = request.path_params.get("workspace_id")
-    if perm is None or not workspace_id:
+    if perm is None:
         return
-    from pycaret_server.db import WorkspaceMember
+    if workspace_id:
+        from pycaret_server.db import WorkspaceMember
 
-    member = db.scalar(
-        select(WorkspaceMember).where(
-            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        member = db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+            )
         )
-    )
-    # Not a member: the route answers its own 403 / 404, exactly as before.
-    if member is not None:
-        enforce_membership(db, member)
+        # Not a member: the route answers its own 403 / 404, exactly as before.
+        if member is not None:
+            enforce_membership(db, member)
+    # Resource-level access (owner / editors / viewers) of the dashboard, query, pivot, semantic
+    # model, agent, workflow, notebook or dataset the path names.
+    from pycaret_server.perms import central
+
+    central.enforce(path, request.path_params, db, user, perm)
 
 
 def _enforce_installation_mfa(request: Request, perm: str | None, strength: str, user: Any) -> None:

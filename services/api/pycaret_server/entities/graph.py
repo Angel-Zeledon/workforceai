@@ -299,14 +299,26 @@ def finish(db: Session, workspace_id: str, g: Any) -> None:
         )
 
 
-def apply_visibility(g: Any, visible_projects: set[str] | None) -> None:
-    """Hide the names of entities in projects the caller cannot read (``None`` = every project)."""
-    if visible_projects is None:
+#: Child kinds that follow the access list of their parent kind.
+_PARENT_KIND = {"dataset_version": "data_source", "agent_version": "agent", "workflow_run": "workflow"}
+
+
+def apply_visibility(
+    g: Any, visible_projects: set[str] | None, hidden: set[tuple[str, str]] | None = None
+) -> None:
+    """Hide the names of entities in projects the caller cannot read (``None`` = every project) and
+    of restricted resources (``hidden``: ``(kind, id)`` pairs of items they may not see)."""
+    if visible_projects is None and not hidden:
         return
     keep = {"kind", "id", "label", "url", "group", "stale"}
     for node in g.nodes.values():
         pid = node.get("project_id")
-        if pid and pid not in visible_projects:
+        parent_kind = _PARENT_KIND.get(node.get("kind", ""))
+        masked = bool(hidden) and (
+            (node.get("kind"), node.get("id")) in hidden
+            or (parent_kind is not None and (parent_kind, node.get("parent_id")) in hidden)
+        )
+        if masked or (visible_projects is not None and pid and pid not in visible_projects):
             for k in [k for k in node if k not in keep]:
                 del node[k]
             node.update(label=f"{node['kind']} {node['id'][:8]}", url=None, restricted=True)

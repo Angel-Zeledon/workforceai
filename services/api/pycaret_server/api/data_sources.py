@@ -220,6 +220,9 @@ def list_data_sources(
         .where(DataSource.workspace_id == workspace_id)
         .order_by(DataSource.created_at.desc())
     ).all()
+    from pycaret_server.perms import service as perms
+
+    rows = perms.filter_visible(db, user, workspace_id, "data_source", rows)
     reveal = _can_edit_config(user, membership)
     from pycaret_server.api.connections import connection_warnings_for_sources
 

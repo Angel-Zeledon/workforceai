@@ -2659,7 +2659,20 @@
     "write_keys_required": "A merge needs at least one key column.",
     "write_mode_invalid": "The mode {{mode}} is not valid. Use append or merge.",
     "write_table_missing": "The destination table {{table}} does not exist and creating it is off.",
-    "write_unsupported_kind": "A {{kind}} connection cannot be written to."
+    "write_unsupported_kind": "A {{kind}} connection cannot be written to.",
+    "resource_role_insufficient": "You can see this item, but your access to it does not allow this action (needs {{needed}}).",
+    "resource_kind_unsupported": "This kind of item has no access list.",
+    "acl_principal_invalid": "That person or group is not part of this workspace.",
+    "acl_role_invalid": "The access role must be viewer, editor or owner.",
+    "acl_role_exceeds_workspace_role": "That person's workspace role can only view this kind of item, so they cannot be made an editor or owner.",
+    "acl_grant_not_found": "That access grant does not exist.",
+    "acl_visibility_invalid": "Visibility must be workspace or restricted.",
+    "group_not_found": "Access group not found.",
+    "group_member_invalid": "Every group member must be a member of this workspace.",
+    "group_name_required": "Give the group a name.",
+    "group_name_taken": "A group with this name already exists.",
+    "access_group_limit_reached": "This workspace already has {{used}} of the {{cap}} access groups it may keep. Delete one you no longer use.",
+    "resource_grant_limit_reached": "This workspace already has {{used}} of the {{cap}} access grants it may keep. Remove one you no longer need."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

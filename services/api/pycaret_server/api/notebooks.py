@@ -124,13 +124,15 @@ def list_notebooks(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    _project_access(project_id, user, db, "viewer")
+    proj = _project_access(project_id, user, db, "viewer")
     rows = db.scalars(
         select(Notebook)
         .where(Notebook.project_id == project_id)
         .order_by(Notebook.created_at.desc())
     ).all()
-    return [_serialise_notebook(n) for n in rows]
+    from pycaret_server.perms import service as perms
+
+    return [_serialise_notebook(n) for n in perms.filter_visible(db, user, proj.workspace_id, "notebook", rows)]
 
 
 @router.post(

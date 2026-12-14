@@ -48,6 +48,7 @@ from pycaret_server.activity import limits as activity_limits
 from pycaret_server.costs import limits as cost_limits
 from pycaret_server.semantic import service as semantic_service
 from pycaret_server.dashboards import limits as dashboard_limits
+from pycaret_server.perms import limits as access_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -169,6 +170,8 @@ class PlanLimitsRead(BaseModel):
     max_semantic_models: int | None = None
     max_semantic_join_rows: int | None = None
     max_dashboards: int | None = None
+    max_access_groups: int | None = None
+    max_resource_grants: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
     max_open_requests: int | None = None
@@ -900,6 +903,20 @@ def get_billing(
                 label="Dashboards",
                 current=dashboard_limits.dashboard_count(db, ws.id),
                 max=cap("max_dashboards"),
+                unit="count",
+            ),
+            UsageItem(
+                key="access_groups",
+                label="Access groups",
+                current=access_limits.group_count(db, ws.id),
+                max=cap("max_access_groups"),
+                unit="count",
+            ),
+            UsageItem(
+                key="resource_grants",
+                label="Resource access grants",
+                current=access_limits.grant_count(db, ws.id),
+                max=cap("max_resource_grants"),
                 unit="count",
             ),
             UsageItem(

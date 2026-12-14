@@ -297,6 +297,9 @@ class PlanLimits(BaseModel):
     max_semantic_join_rows: int | None = Field(default=None, ge=1)
     # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
     max_dashboards: int | None = Field(default=None, ge=0)
+    # perm-coherence: access groups and per-resource access grants a workspace may keep.
+    max_access_groups: int | None = Field(default=None, ge=0)
+    max_resource_grants: int | None = Field(default=None, ge=0)
     # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
     max_saved_queries: int | None = Field(default=None, ge=0)
     max_query_rows: int | None = Field(default=None, ge=1)
@@ -443,6 +446,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_semantic_models": 5,
         "max_semantic_join_rows": 5_000_000,
         "max_dashboards": 10,
+        "max_access_groups": 5,
+        "max_resource_grants": 100,
         "max_saved_queries": 50,
         "max_query_rows": 10_000,
         "max_open_requests": 20,

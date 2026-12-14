@@ -784,7 +784,11 @@ def _visible_graph(db: Session, user: Any, workspace_id: str) -> lineage.Graph:
     from pycaret_server.entities import graph as entity_graph
 
     g = lineage.build(db, workspace_id)
-    entity_graph.apply_visibility(g, visible_project_ids(db, user, workspace_id))
+    from pycaret_server.perms import service as perms
+
+    entity_graph.apply_visibility(
+        g, visible_project_ids(db, user, workspace_id), perms.hidden_nodes(db, user, workspace_id)
+    )
     return g
 
 

@@ -146,8 +146,13 @@ def semantic_schema(user: CurrentUser) -> dict[str, Any]:
 @router.get("/workspaces/{workspace_id}/semantic-models", summary="List semantic models")
 def list_models(workspace_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
     member = _require_access(user, db, workspace_id)
+    from pycaret_server.perms import service as perms
+
     return {
-        "items": [service.serialise(db, m) for m in service.active_models(db, workspace_id)],
+        "items": [
+            service.serialise(db, m)
+            for m in perms.filter_visible(db, user, workspace_id, "semantic_model", service.active_models(db, workspace_id))
+        ],
         "can_write": _can_write(user, member),
         "max_models": service.cap(db, workspace_id, "max_semantic_models"),
     }

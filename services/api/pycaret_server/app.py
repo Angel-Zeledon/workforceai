@@ -863,6 +863,9 @@ def create_app() -> FastAPI:
 
     app.include_router(dashboards_api.router, prefix="/api/v1")
     app.include_router(dashboards_api.pages_router)
+    from pycaret_server.api import resource_access as resource_access_api  # perm-coherence
+
+    app.include_router(resource_access_api.router, prefix="/api/v1")
     # SQL editor: read-only queries, visual builder, saved queries with parameters.
     from pycaret_server.api import queries as queries_api
 

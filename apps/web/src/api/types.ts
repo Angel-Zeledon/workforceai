@@ -2307,6 +2307,8 @@ export interface PlanLimits {
   max_rls_policies?: number | null;
   max_embed_tokens?: number | null;
   max_semantic_models?: number | null;
+  max_access_groups?: number | null;
+  max_resource_grants?: number | null;
   max_semantic_join_rows?: number | null;
   max_saved_queries?: number | null;
   max_query_rows?: number | null;

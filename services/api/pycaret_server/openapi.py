@@ -455,6 +455,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Dashboards: versioned documents of panels (KPI, table, bar, line, pie, text) over governed metrics or saved Ask-your-data queries, with global date and category filters computed on the server, and read-only share links that freeze a snapshot.",
     },
     {
+        "name": "resource-access",
+        "description": "Access groups and the access list of one dashboard, saved query, pivot, semantic model, agent, workflow, notebook or dataset: owner, editors and viewers (people or groups), restricted or workspace-wide visibility, and a who-has-access report. A grant never gives more than the member's workspace role; every change is audited.",
+    },
+    {
         "name": "prediction-sink",
         "description": "Predictions and model health as data: a deployment's batch, scheduled and sampled online predictions kept as an append-only table that is also a data source (SQL editor, dashboards, reports, Ask your data), a daily model-health table, and write-back to Postgres, MySQL, SQL Server, Snowflake or BigQuery (insert or merge on keys, opt-in per connection).",
     },

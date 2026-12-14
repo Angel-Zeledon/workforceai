@@ -218,7 +218,10 @@ def list_dashboards(
     """Every dashboard of the workspace, with how many it may still add."""
     m = _require_access(user, db, workspace_id)
     role = getattr(m, "role", "owner")
-    items = [service.serialise(db, d) for d in service.active_dashboards(db, workspace_id)]
+    from pycaret_server.perms import service as perms
+
+    visible = perms.filter_visible(db, user, workspace_id, "dashboard", service.active_dashboards(db, workspace_id))
+    items = [service.serialise(db, d) for d in visible]
     _plan, lim = plans._workspace_limits(db, workspace_id)  # noqa: SLF001
     return {
         "items": items,
@@ -647,7 +650,15 @@ def embedded_dashboard_page(
     d = db.get(Dashboard, claims.object_id)
     row = db.get(EmbedToken, claims.jti)
     creator = db.get(User, row.created_by) if row is not None and row.created_by else None
-    if d is None or d.archived_at is not None or d.workspace_id != claims.workspace_id or creator is None:
+    from pycaret_server.perms import service as perms
+
+    if (
+        d is None
+        or d.archived_at is not None
+        or d.workspace_id != claims.workspace_id
+        or creator is None
+        or perms.level_of(db, creator, "dashboard", d) < perms.VIEWER  # the creator lost access: the embed stops
+    ):
         return HTMLResponse(dash_page.render_gone(chosen), status_code=404, headers=gone_headers)
     _number, spec = _spec_of(db, d, None)
     rendered = renderer.render(

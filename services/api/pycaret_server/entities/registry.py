@@ -267,6 +267,10 @@ _KINDS: tuple[EntityKind, ...] = (
         "query", "bi", "pycaret_server.db:SavedQuery", extra_attrs=("description",),
         url=_P + "/queries?query={id}", optional=True,
     ),
+    EntityKind(
+        "semantic_model", "bi", "pycaret_server.db:SemanticModel", extra_attrs=("slug", "description"),
+        url=_P + "/semantic-models/{id}", archived_attr="archived_at", optional=True,
+    ),
     EntityKind("report", "bi", "pycaret_server.db:ReportSchedule", url=_P + "/subscriptions?schedule={id}", optional=True),
     EntityKind("pivot", "bi", "pycaret_server.pivot.models:SavedPivot", url=_P + "/explore?pivot={id}", optional=True),
     # ---- agents
