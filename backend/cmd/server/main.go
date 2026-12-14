@@ -250,6 +250,7 @@ func run(log *slog.Logger) error {
 				return policy.CanonEmail(u.Email)
 			}
 		}
+		sodSvc.Policy = policySvc
 		orch.SetSoD(sodSvc)
 	}
 	var auditSvc *application.AuditService

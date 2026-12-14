@@ -80,6 +80,8 @@ type SoD struct {
 	Store    ConfigStore    // organization rules (the mode)
 	Counters counters.Store // persistence; nil keeps everything in memory
 	Rec      *Recorder
+	// Policy (optional) keeps the ledger of commitments the authority matrix adds up; «¿quién aprobaría esto?» reads it.
+	Policy *PolicyService
 
 	// Screener answers the sanctions and PEP screening of a new client; nil serves the lists the company loaded
 	// (fin_onboarding.go). A connector of the company implements finrules.Screener.

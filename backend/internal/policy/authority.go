@@ -728,3 +728,21 @@ func (m *AuthorityMatrix) convert(x float64, from, to, org string) (float64, boo
 	}
 	return math.Ceil(x*rf/rt*100-1e-9) / 100, true
 }
+
+// CurrencyOf is the currency a call declares for its amount ("" = none).
+func CurrencyOf(args map[string]any) string { return analyze(args).currency }
+
+// CommitmentSubjects are what a commitment is about (the supplier, its bank account or tax id, the order): two
+// commitments that share one are related, and their amounts are added up against the bands.
+func CommitmentSubjects(args map[string]any) []string {
+	s := scanSubjects(args)
+	return append(append([]string{}, s.pos...), s.suppliers...)
+}
+
+// ConvertTo converts an amount between two currencies through the organization's (rounded up to the cent).
+func (m *AuthorityMatrix) ConvertTo(x float64, from, to, org string) (float64, bool) {
+	if m == nil {
+		return x, from == to
+	}
+	return m.convert(x, NormalizeCurrency(from), NormalizeCurrency(to), NormalizeCurrency(org))
+}

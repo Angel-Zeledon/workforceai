@@ -34,6 +34,8 @@ func (s *server) mountAudit(r chi.Router) {
 	s.mountBudgetOwners(r)
 	s.mountPeriods(r)
 	s.mountFinControls(r)
+	s.mountP2P(r)
+	s.mountFinPack(r)
 }
 
 // parseTime accepts RFC 3339 or a plain date (UTC midnight).
