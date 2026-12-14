@@ -23,6 +23,8 @@ import { SummaryTab } from "./SummaryTab";
 import { ActivityTab } from "./ActivityTab";
 import { BudgetTab, SubsTab } from "./BranchTabs";
 import { CalendarTab } from "./CalendarTab";
+import { SalesTab } from "./sales/SalesTab";
+import { isSalesDept } from "@/lib/salesLogic";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
 
@@ -63,15 +65,19 @@ function Home({ id }: { id?: string }) {
 
   const asked = resolveDeptTab(search.get("tab"));
   const visible = useMemo(() => (o ? visibleTabs(o, { admin }) : []), [o, admin]);
-  const tab = tabOrSummary(asked, visible);
-  const pick = (k: DeptTab, focus = false) => {
+  // «Ventas y servicio»: one more tab, only for sales and customer-service departments (components/department-home/sales)
+  const hasSales = !!o && isSalesDept(o.name);
+  const salesAsked = hasSales && ["sales", "ventas", "servicio"].includes((search.get("tab") ?? "").toLowerCase());
+  const tabs: (DeptTab | "sales")[] = hasSales ? [...visible, "sales"] : visible;
+  const tab: DeptTab | "sales" = salesAsked ? "sales" : tabOrSummary(asked, visible);
+  const pick = (k: DeptTab | "sales", focus = false) => {
     router.replace(`${base}?tab=${k}`, { scroll: false });
     if (focus) requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${k}"]`)?.focus());
   };
   const onKey = (e: KeyboardEvent) => {
-    const n = visible.length, i = visible.indexOf(tab);
+    const n = tabs.length, i = tabs.indexOf(tab);
     const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
-    if (to >= 0) { e.preventDefault(); pick(visible[to], true); }
+    if (to >= 0) { e.preventDefault(); pick(tabs[to], true); }
   };
 
   if (error) return <div className="p-6"><p role="alert" className="text-sm font-semibold text-red-600">{t("offices.error.load")} <button type="button" onClick={load} className="underline">{t("org.retry")}</button></p></div>;
@@ -138,7 +144,7 @@ function Home({ id }: { id?: string }) {
           </div>
         </div>
         <div ref={list} role="tablist" aria-label={t("dh.tabs")} onKeyDown={onKey} className="wf-hscroll mt-3 flex gap-1 overflow-x-auto">
-          {visible.map((k) => (
+          {tabs.map((k) => (
             <button key={k} type="button" role="tab" id={`dept-tab-${k}`} data-tab={k} data-testid={`dept-tab-${k}`} aria-selected={tab === k} aria-controls={`dept-panel-${k}`} tabIndex={tab === k ? 0 : -1}
               onClick={() => pick(k)} className={`min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === k ? "border-accent text-accent" : "border-transparent text-mute hover:text-ink"}`}>{t(`dh.tab.${k}`)}</button>
           ))}
@@ -147,6 +153,7 @@ function Home({ id }: { id?: string }) {
       <div role="tabpanel" id={`dept-panel-${tab}`} aria-labelledby={`dept-tab-${tab}`} className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
         {tab === "summary" && <SummaryTab office={o} branch={branch} onGo={(k) => pick(k)} />}
         {tab === "calendar" && <CalendarTab office={o} />}
+        {tab === "sales" && <SalesTab office={o} base={base} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">
             <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>
