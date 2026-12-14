@@ -32,6 +32,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -75,6 +76,7 @@ from pycaret_server.model_identity import model_block, suggest_trial_name
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
+from pycaret_server.runs import estimator
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
@@ -209,6 +211,82 @@ def submit_run(
         raise
     idem.complete(run.id)
     return _serialise_run(run, db)
+
+
+class EstimateRequest(BaseModel):
+    """Body of ``POST /runs/estimate``: the shape of a run about to be launched."""
+
+    workspace_id: str
+    task: str = "classification"
+    n_rows: int = Field(ge=1, le=10_000_000_000)
+    n_cols: int = Field(ge=1, le=1_000_000)
+    models: list[str] | None = Field(
+        default=None, max_length=500, description="Kinds: fit|compare|tune|ensemble|blend|stack."
+    )
+    n_models: int | None = Field(default=None, ge=1, le=5000)
+    n_steps: int = Field(default=0, ge=0, le=500)
+
+
+class EstimateResponse(BaseModel):
+    low: float
+    expected: float
+    high: float
+    basis: str
+    n_samples: int
+
+
+@router.post("/runs/estimate", response_model=EstimateResponse)
+def estimate_run(
+    payload: EstimateRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> EstimateResponse:
+    """Read-only time estimate (seconds) for a run, from this workspace's history."""
+    if db.get(Workspace, payload.workspace_id) is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_access(user, db, payload.workspace_id)
+    if payload.task not in estimator.TASK_FACTOR:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "estimate_unknown_task",
+            "Unknown task for an estimate.",
+        )
+    rows = db.execute(
+        select(Run.duration_ms, Run.snapshot, Run.leaderboard)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .where(
+            Project.workspace_id == payload.workspace_id,
+            Run.status == "completed",
+            Run.duration_ms.is_not(None),
+            Experiment.task == payload.task,
+        )
+        .order_by(Run.created_at.desc())
+        .limit(200)
+    ).all()
+    history = [h for h in (_history_sample(*r) for r in rows) if h is not None]
+    est = estimator.estimate(
+        n_rows=payload.n_rows,
+        n_cols=payload.n_cols,
+        task=payload.task,
+        kinds=payload.models,
+        n_models=payload.n_models,
+        n_steps=payload.n_steps,
+        history=history,
+    )
+    return EstimateResponse(**est.as_dict())
+
+
+def _history_sample(duration_ms, snapshot, leaderboard) -> estimator.Sample | None:
+    """Best-effort (rows, cols, models, seconds) of a finished run; None when unknown."""
+    snap = snapshot or {}
+    inline = snap.get("data_inline")
+    n_rows = int(snap.get("data_inline_rows") or 0)
+    n_cols = len(inline[0]) if inline and isinstance(inline[0], dict) else 0
+    if not n_rows or not n_cols:
+        return None
+    n_models = len(leaderboard) if isinstance(leaderboard, list) and leaderboard else 1
+    return estimator.Sample(n_rows, n_cols, n_models, float(duration_ms) / 1000.0)
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunResponse)

@@ -19,6 +19,7 @@
     "503": "El servicio no está disponible por ahora. Inténtalo de nuevo en un momento."
   },
   "codes": {
+    "estimate_unknown_task": "Tarea desconocida para una estimación.",
     "valreport_already_running": "Las pruebas de este informe ya se están ejecutando. Espera a que terminen o cancélalas.",
     "valreport_bad_threshold": "Los límites del semáforo de '{{test}}' no son válidos: usa números, con el verde al menos tan exigente como el ámbar.",
     "valreport_conclusion_required": "Escribe la conclusión del validador antes de finalizar el informe.",

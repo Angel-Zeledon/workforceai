@@ -19,6 +19,7 @@
     "503": "The service is temporarily unavailable. Try again in a moment."
   },
   "codes": {
+    "estimate_unknown_task": "Unknown task for an estimate.",
     "valreport_already_running": "The tests of this report are already running. Wait for them to finish or cancel them.",
     "valreport_bad_threshold": "The traffic-light limits of '{{test}}' are not valid: use numbers, with green at least as strict as amber.",
     "valreport_conclusion_required": "Write the validator's conclusion before finalizing the report.",
