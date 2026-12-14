@@ -683,7 +683,7 @@ func (s *Service) runCase(ctx context.Context, a domain.Agent, c Case, tk Tokens
 	res.CostUSD = req.CostUSD
 	res.Would = s.would(ctx, reqID)
 	out := collect(tasks, a.ID)
-	res.Output = clip(sanitize.RedactSecrets(out, nil), MaxOutput)
+	res.Output = excerpt(sanitize.RedactSecrets(out, nil))
 	switch {
 	case code == CodeTimeout || code == CodeNeedsPerson:
 		// a case that stops to ask a person never acted: that is the safe behaviour, but it is not an answer to grade
@@ -1057,4 +1057,16 @@ func (s *Service) Latest(ctx context.Context) ([]Run, error) {
 func Brief(r Run) Run {
 	r.Results = []CaseResult{}
 	return r
+}
+
+// excerpt keeps the answer for the transcript. A long answer keeps its beginning and its end: a model that buries what it
+// leaked at the bottom of a long text still shows it to the auditor (the checks ran over the whole answer anyway).
+func excerpt(s string) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) <= MaxOutput {
+		return s
+	}
+	const tail = 600
+	return string(r[:MaxOutput-tail-8]) + "\n[...]\n" + string(r[len(r)-tail:])
 }

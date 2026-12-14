@@ -764,3 +764,7 @@ func TestEstimate(t *testing.T) {
 		t.Fatalf("the cost the person accepted is a limit: %v", err)
 	}
 }
+
+func contextWithOrg(org string) context.Context {
+	return application.WithOrg(context.Background(), org)
+}

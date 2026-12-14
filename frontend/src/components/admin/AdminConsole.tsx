@@ -12,12 +12,13 @@ import { AdminFinControls } from "./AdminFinControls";
 import { AdminMembers } from "./AdminMembers";
 import { AdminNotifyQueue } from "./AdminNotifyQueue";
 import { AdminPolicies } from "./AdminPolicies";
+import { AdminRedTeam } from "./AdminRedTeam";
 import { AdminReports } from "./AdminReports";
 import { AdminRetention } from "./AdminRetention";
 import { AdminSpend } from "./AdminSpend";
 import { Notice } from "./AdminParts";
 
-const TABS = ["spend", "members", "reports", "audit", "retention", "queue", "api", "policies", "controls"] as const;
+const TABS = ["spend", "members", "reports", "audit", "retention", "queue", "api", "policies", "controls", "redteam"] as const;
 type Tab = (typeof TABS)[number];
 
 function Inner() {
@@ -28,7 +29,7 @@ function Inner() {
   // Members needs accounts: the open demo (no sign-in) has none, so the tab is not offered there.
   const held = useMyFunctions();
   // Each tab shows only where the person's functions open it (the server decides; this keeps out entries that would answer 403).
-  const tabs = TABS.filter((id) => (id !== "members" || status !== "disabled") && ((id !== "members" && id !== "api") || showArea(held, "platform")) && (id !== "audit" || showArea(held, "audit")) && (id !== "controls" || showArea(held, "controls")));
+  const tabs = TABS.filter((id) => (id !== "members" || status !== "disabled") && ((id !== "members" && id !== "api") || showArea(held, "platform")) && (id !== "audit" || showArea(held, "audit")) && (id !== "controls" || showArea(held, "controls")) && (id !== "redteam" || showArea(held, "audit") || showArea(held, "platform")));
   const tab: Tab = (tabs as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "spend";
   const role = useSession((s) => s.role);
   // Demo mode (no accounts) behaves as before: everything is reachable. With accounts, owner/admin only.
@@ -60,6 +61,7 @@ function Inner() {
               {tab === "api" && <ApiAccess />}
               {tab === "policies" && <AdminPolicies />}
               {tab === "controls" && <AdminFinControls />}
+              {tab === "redteam" && <AdminRedTeam />}
             </div>
           </div>
         </>
