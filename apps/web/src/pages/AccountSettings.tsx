@@ -25,6 +25,7 @@ import { MIN_PASSWORD, MAX_PASSWORD_BYTES, passwordBytes } from '@/components/pa
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { ConnectEditorPanel } from '@/components/account/ConnectEditorPanel';
+import { SoundsPanel } from '@/components/account/SoundsPanel';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
 import { PersonaPicker } from '@/components/personas/PersonaPicker';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -335,6 +336,7 @@ export function AccountSettings() {
       { value: 'profile', label: t('tabs.profile') },
       { value: 'security', label: t('tabs.security') },
       { value: 'api-keys', label: t('tabs.apiKeys') },
+      { value: 'sounds', label: t('tabs.sounds') },
       { value: 'editor', label: t('tabs.connect') },
     ],
     'aria-label': t('tabs.label'),
@@ -352,6 +354,8 @@ export function AccountSettings() {
           <TwoFactorPanel />
         ) : tab.value === 'api-keys' ? (
           <ApiKeysPanel />
+        ) : tab.value === 'sounds' ? (
+          <SoundsPanel />
         ) : tab.value === 'editor' ? (
           <ConnectEditorPanel />
         ) : (

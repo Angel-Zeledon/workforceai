@@ -14,6 +14,7 @@ import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useRunProgress } from '@/hooks/useRunProgress';
 import { useRunLinks } from '@/nav/runLinks';
+import { useJobFinishedSound } from '@/hooks/useSoundCues';
 
 export function TrainingChip({
   runId,
@@ -37,6 +38,7 @@ export function TrainingChip({
   const done = p.status === 'succeeded';
   const failed = p.status === 'failed' || p.status === 'cancelled';
   const live = !done && !failed;
+  useJobFinishedSound(p.status);
 
   const told = useRef(false);
   useEffect(() => {

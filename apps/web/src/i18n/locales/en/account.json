@@ -63,7 +63,11 @@
     "existingKey": "Already have a key with read, write and predict permissions? Use it in place of YOUR_API_KEY.",
     "configTitle": "2. Paste this setup",
     "clientLabel": "Editor",
-    "client": { "claude": "Claude Code", "cursor": "Cursor", "vscode": "VS Code" },
+    "client": {
+      "claude": "Claude Code",
+      "cursor": "Cursor",
+      "vscode": "VS Code"
+    },
     "intoFile": "Save this in {{file}} (project root):",
     "intoTerminal": "Run this in your terminal:",
     "placeholderHint": "Replace YOUR_API_KEY with your key, or create one on the left to fill it in.",
@@ -76,7 +80,8 @@
     "profile": "Profile",
     "apiKeys": "API keys",
     "label": "Account sections",
-    "security": "Security"
+    "security": "Security",
+    "sounds": "Sounds"
   },
   "security": {
     "title": "Two-step verification",
@@ -165,6 +170,51 @@
       "body": "Give it a name, then follow your browser's prompt. The passkey is saved on this device or your password manager and asks for your fingerprint, face or PIN.",
       "defaultName": "Passkey",
       "added": "Passkey added. Next time, choose \"Sign in with a passkey\" on the sign-in page."
+    }
+  },
+  "sounds": {
+    "header": "Notification sounds",
+    "cuesHeader": "Sounds",
+    "quietHeader": "Quiet hours",
+    "intro": "Short, soft sounds for things that need your attention. They never replace the badges and messages on screen. Your browser only allows sound after you have clicked or typed on the page once.",
+    "master": "Play sounds",
+    "volume": "Volume",
+    "sample": "Play sample",
+    "sampleFor": "Play sample: {{cue}}",
+    "cueSwitch": "Sound: {{cue}}",
+    "quiet": "Quiet hours",
+    "from": "From",
+    "to": "to",
+    "rules": "At most one sound every 2 seconds. In a hidden tab only alerts and approval requests make a sound. Nothing plays for something you just did yourself, except when a long job finishes.",
+    "cue": {
+      "success": {
+        "label": "Finished",
+        "hint": "A run, training or deployment finished well."
+      },
+      "failure": {
+        "label": "Failed",
+        "hint": "A run or job failed."
+      },
+      "alert": {
+        "label": "Alert",
+        "hint": "Monitoring, drift or a service-level breach."
+      },
+      "approval": {
+        "label": "Approval requested",
+        "hint": "Something is waiting for your decision in the inbox."
+      },
+      "mention": {
+        "label": "Mention or comment",
+        "hint": "Someone mentioned you or commented."
+      },
+      "message": {
+        "label": "Reply",
+        "hint": "An assistant or agent answered you."
+      },
+      "click": {
+        "label": "Click confirmation",
+        "hint": "A tiny tick when you confirm an action. Off by default."
+      }
     }
   }
 }

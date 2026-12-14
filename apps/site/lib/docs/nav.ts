@@ -134,6 +134,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/settings/integrations-and-automation',
       'guides/service-status',
       'guides/account',
+      'guides/sounds',
     ],
   },
   {

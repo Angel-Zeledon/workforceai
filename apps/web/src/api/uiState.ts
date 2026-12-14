@@ -5,7 +5,7 @@
  */
 import { api } from '@/api/client';
 
-export type UiStateKey = 'ui.persona' | 'ui.recents' | 'ui.pins' | 'ui.navGroups';
+export type UiStateKey = 'ui.persona' | 'ui.recents' | 'ui.pins' | 'ui.navGroups' | 'ui.sounds';
 
 export interface UiStateItem<T = unknown> {
   key: UiStateKey;
