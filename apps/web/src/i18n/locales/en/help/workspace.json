@@ -723,5 +723,13 @@
   "embedShownOnce": {
     "title": "Shown only once",
     "body": "The token is not stored and cannot be read again. Copy it now into the place that will use it. If you lose it, revoke it and make another."
+  },
+  "quotaPredSinks": {
+    "title": "Prediction tables",
+    "body": "Deployments of this workspace that publish their predictions as a table."
+  },
+  "quotaPredSinkRows": {
+    "title": "Prediction rows today",
+    "body": "Prediction rows kept today across the workspace, against the daily limit. Rows over the limit are not kept."
   }
 }

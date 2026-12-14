@@ -33,6 +33,17 @@ describe('dashboard helpers', () => {
     expect(panelProblems(defaultPanel('text', 't'), 'metric')).toEqual(['text']);
   });
 
+  it('checks a deployment number panel', () => {
+    const base = { ...defaultPanel('kpi', 'v'), title: 'Rows' };
+    expect(panelProblems(base, 'deployment')).toEqual(['deployment', 'measure']);
+    const ok = { ...base, kpi_source: { deployment_id: 'd1', measure: 'volume', days: 30 } };
+    expect(panelProblems(ok, 'deployment')).toEqual([]);
+    expect(panelProblems({ ...ok, kpi_source: { ...ok.kpi_source, days: 0 } }, 'deployment')).toEqual(['days']);
+    expect(panelProblems({ ...ok, kpi_source: { ...ok.kpi_source, days: 366 } }, 'deployment')).toEqual(['days']);
+    expect(panelProblems({ ...ok, kind: 'pie' }, 'deployment')).toEqual(['deploymentKind']);
+    expect(panelProblems({ ...ok, kind: 'line' }, 'deployment')).toEqual([]);
+  });
+
   it('builds only the filters the user set', () => {
     const defs = [
       { id: 'period', type: 'date_range' as const, label: 'Period' },

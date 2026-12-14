@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { askDataApi, dataSourcesApi } from '@/api/endpoints';
+import { askDataApi, dataSourcesApi, deploymentsApi } from '@/api/endpoints';
+import { HEALTH_MEASURES } from '@/api/predSinkTypes';
 import { metricsApi } from '@/api/metrics';
 import type { DashboardPanelSpec, DatePart, PanelKind, PanelSort } from '@/api/dashboardTypes';
 import { Dialog } from '@/components/Dialog';
@@ -37,7 +38,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const { t } = useTranslation('dashboards');
   const { t: tc } = useTranslation('common');
   const [panel, setPanel] = useState<DashboardPanelSpec>(() => initial ?? defaultPanel('kpi', 'panel'));
-  const [mode, setMode] = useState<'metric' | 'plan'>('metric');
+  const [mode, setMode] = useState<'metric' | 'plan' | 'deployment'>('metric');
+  const { t: tpRaw } = useTranslation('predsink');
+  const tp = tpRaw as unknown as (key: string) => string;
   const [planText, setPlanText] = useState('');
   const [planBad, setPlanBad] = useState(false);
 
@@ -45,7 +48,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
     if (!open) return;
     const start = initial ?? defaultPanel('kpi', slugId('panel', takenIds));
     setPanel(start);
-    setMode(start.plan ? 'plan' : 'metric');
+    setMode(start.kpi_source ? 'deployment' : start.plan ? 'plan' : 'metric');
     setPlanText(start.plan ? JSON.stringify(start.plan, null, 2) : '');
     setPlanBad(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the dialog opens
@@ -55,7 +58,12 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   const sources = useQuery({
     queryKey: ['data-sources', workspaceId],
     queryFn: () => dataSourcesApi.list(workspaceId),
-    enabled: open && !isText,
+    enabled: open && !isText && mode !== 'deployment',
+  });
+  const deployments = useQuery({
+    queryKey: ['deployments', workspaceId],
+    queryFn: () => deploymentsApi.list(workspaceId),
+    enabled: open && mode === 'deployment',
   });
   const dsId = panel.data_source_id ?? '';
   const metrics = useQuery({
@@ -85,12 +93,24 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
       metric: panel.metric,
       group_by: kind === 'bar' || kind === 'line' || kind === 'pie' ? (panel.group_by ?? { column: '' }) : undefined,
       plan: panel.plan,
+      kpi_source: panel.kpi_source,
     });
   };
 
   const draft = useMemo<DashboardPanelSpec>(() => {
     const out: DashboardPanelSpec = { ...panel };
     if (isText) return out;
+    if (mode === 'deployment') {
+      delete out.metric;
+      delete out.plan;
+      delete out.group_by;
+      delete out.sort;
+      delete out.data_source_id;
+      delete out.date_column;
+      out.kpi_source = panel.kpi_source ?? { deployment_id: '', measure: 'volume', days: 30 };
+      return out;
+    }
+    delete out.kpi_source;
     if (mode === 'metric') {
       delete out.plan;
       if (!grouped && panel.kind !== 'table') delete out.group_by;
@@ -114,6 +134,10 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
   ];
 
   const submit = () => {
+    if (mode === 'deployment' && !problems.length) {
+      onSave({ ...draft, limit: draft.kind === 'kpi' ? 1 : (draft.limit ?? 30) });
+      return;
+    }
     if (mode === 'plan' && !parsePlan(planText).ok) {
       setPlanBad(true);
       return;
@@ -188,6 +212,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
 </HelpLabel>
               <input id="dp-title" maxLength={120} className={INPUT} value={panel.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
+            {mode !== 'deployment' && (
             <div>
               <HelpLabel htmlFor="dp-source" help="data.dashboardSource">
 {t('panel.source')}
@@ -199,6 +224,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 options={sourceOptions}
               />
             </div>
+            )}
             <div>
               <HelpLabel htmlFor="dp-mode" help="data.dashboardMode">
 {t('panel.mode')}
@@ -206,15 +232,63 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               <Select
                 id="dp-mode"
                 value={mode}
-                onChange={(v) => setMode(v as 'metric' | 'plan')}
+                onChange={(v) => {
+                  setMode(v as 'metric' | 'plan' | 'deployment');
+                  if (v === 'deployment' && !panel.kpi_source) set({ kpi_source: { deployment_id: '', measure: 'volume', days: 30 } });
+                }}
                 options={[
                   { value: 'metric', label: t('panel.modeMetric') },
                   { value: 'plan', label: t('panel.modePlan') },
+                  { value: 'deployment', label: tp('kpi.kind') },
                 ]}
               />
             </div>
 
-            {mode === 'metric' ? (
+            {mode === 'deployment' ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <HelpLabel htmlFor="dp-dep" help="deploy.predKpiDeployment">
+                    {tp('kpi.deployment')}
+                  </HelpLabel>
+                  <Select
+                    id="dp-dep"
+                    value={panel.kpi_source?.deployment_id ?? ''}
+                    onChange={(v) => set({ kpi_source: { measure: 'volume', days: 30, ...panel.kpi_source, deployment_id: v } })}
+                    options={[
+                      { value: '', label: tp('kpi.pick') },
+                      ...(deployments.data ?? []).map((d) => ({ value: d.id, label: d.endpoint_slug })),
+                    ]}
+                  />
+                </div>
+                <div>
+                  <HelpLabel htmlFor="dp-measure" help="deploy.predKpiMeasure">
+                    {tp('kpi.measure')}
+                  </HelpLabel>
+                  <Select
+                    id="dp-measure"
+                    value={panel.kpi_source?.measure ?? 'volume'}
+                    onChange={(v) => set({ kpi_source: { deployment_id: '', days: 30, ...panel.kpi_source, measure: v } })}
+                    options={HEALTH_MEASURES.map((m) => ({ value: m, label: tp(`measure.${m}`) }))}
+                  />
+                </div>
+                <div>
+                  <HelpLabel htmlFor="dp-days" help="deploy.predKpiDays">
+                    {tp('kpi.days')}
+                  </HelpLabel>
+                  <input
+                    id="dp-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    className={INPUT}
+                    value={panel.kpi_source?.days ?? 30}
+                    onChange={(e) =>
+                      set({ kpi_source: { deployment_id: '', measure: 'volume', ...panel.kpi_source, days: Math.floor(Number(e.target.value) || 0) } })
+                    }
+                  />
+                </div>
+              </div>
+            ) : mode === 'metric' ? (
               <>
                 <div>
                   <HelpLabel htmlFor="dp-metric" help="data.dashboardMetric">
@@ -300,7 +374,7 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               </div>
             )}
 
-            {panel.kind !== 'kpi' ? (
+            {panel.kind !== 'kpi' && mode !== 'deployment' ? (
               <div>
                 <HelpLabel htmlFor="dp-limit" help="data.dashboardRows">
 {t('panel.limit')}

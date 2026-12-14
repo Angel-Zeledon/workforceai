@@ -556,5 +556,73 @@
   "monitorEmbed": {
     "title": "Deriva de texto y embeddings",
     "body": "Marca una entrada como texto para seguir su longitud, vocabulario y proporción de palabras nuevas, o como embedding (lista de números) para ver cuánto se mueven el centroide y la distribución. La base es el periodo de referencia o el primer tráfico."
+  },
+  "predSink": {
+    "title": "Publicar predicciones como tabla",
+    "body": "Guarda en una tabla cada predicción por lotes, programada y online muestreada de este despliegue, para consultarla en el editor SQL, los paneles, los informes y Pregunta a tus datos. Solo se añaden filas; las viejas salen al acabar la retención."
+  },
+  "predSinkSources": {
+    "title": "Qué predicciones",
+    "body": "Los archivos por lotes y las ejecuciones programadas guardan todas las filas que puntúan. Online guarda las filas muestreadas del registro de predicciones en vivo, incorporadas cada pocos minutos. Elige solo lo que se va a analizar."
+  },
+  "predSinkIdColumn": {
+    "title": "Columna de id",
+    "body": "La columna de entrada que dice a quién o qué se puntuó (id de cliente, de pedido). Rellena business_id para cruzar los resultados con tus tablas y con resultados posteriores."
+  },
+  "predSinkExtra": {
+    "title": "Columnas extra",
+    "body": "Columnas de entrada copiadas junto a cada predicción como attr_<nombre> (hasta 10), por ejemplo región o segmento. La seguridad por filas y los filtros de los paneles pueden usarlas."
+  },
+  "predSinkRetention": {
+    "title": "Retención (días)",
+    "body": "Cuánto tiempo se conservan las filas. Las más antiguas se eliminan. Déjalo vacío para usar el valor del espacio; el límite de evaluación puede acotarlo."
+  },
+  "predSinkTable": {
+    "title": "Tabla publicada",
+    "body": "El nombre de la fuente de datos gestionada (predictions_<endpoint>). Se reescribe en cada sincronización, así que no subas archivos encima. Una segunda fuente, model_health_<endpoint>, guarda los números diarios de salud."
+  },
+  "predSinkRows": {
+    "title": "Filas guardadas",
+    "body": "Cuántas predicciones hay guardadas y cuántas se guardaron hoy frente al límite diario. Las filas que superan el límite diario no se guardan."
+  },
+  "predDestinations": {
+    "title": "Escribir en una base de datos",
+    "body": "Escribe también cada lote nuevo de filas en una tabla de tu propia base de datos. Nunca se borra ni se altera nada: si falta la tabla se crea; si a una tabla le falta una columna, se rechaza."
+  },
+  "predWriteAllowed": {
+    "title": "Escritura permitida",
+    "body": "Un administrador del espacio debe permitir una vez la escritura por cada conexión. Puede limitarse a un esquema. Sin ello no se acepta ningún destino de esa conexión."
+  },
+  "predAllowedSchema": {
+    "title": "Esquema permitido",
+    "body": "Si se indica, los destinos de esta conexión deben estar dentro de ese esquema, para que las predicciones no acaben en otro lugar de la base de datos."
+  },
+  "predDestMode": {
+    "title": "Insertar o fusionar",
+    "body": "Añadir solo agrega filas. Fusionar actualiza las filas cuyas columnas clave ya existen y agrega el resto, así que repetir no duplica."
+  },
+  "predDestKeys": {
+    "title": "Columnas clave",
+    "body": "Las columnas que identifican una fila al fusionar. prediction_id (por defecto) es único por fila puntuada. Usa business_id para conservar solo la última predicción por cliente."
+  },
+  "predDestCreate": {
+    "title": "Crear la tabla si falta",
+    "body": "Si está activo, una tabla inexistente se crea con las columnas correctas. Las tablas existentes nunca se modifican; si falta una columna, la escritura se rechaza."
+  },
+  "predHealth": {
+    "title": "Salud del modelo",
+    "body": "Una fila por día: peticiones, filas puntuadas, errores, latencia, deriva, coste de servicio y resultados que llegaron después. Los mismos números se publican como la fuente de datos model_health."
+  },
+  "predKpiMeasure": {
+    "title": "Número de un despliegue",
+    "body": "Un número en vivo de un despliegue: volumen, peticiones, errores, latencia, deriva, coste o resultados, en los últimos días que elijas. El estado de deriva es texto, así que no puede lanzar una alerta."
+  },
+  "predKpiDays": {
+    "title": "Días",
+    "body": "Cuántos días hacia atrás se calcula el número, de 1 a 365."
+  },
+  "predKpiDeployment": {
+    "title": "Despliegue",
+    "body": "El despliegue al que pertenece el número. Necesitas acceso a su espacio para verlo."
   }
 }

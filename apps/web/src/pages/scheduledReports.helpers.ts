@@ -15,7 +15,10 @@ export const FREQUENCIES: ReportFrequency[] = ['daily', 'weekly', 'monthly', 'in
 
 export interface ReportForm {
   name: string;
-  kind: 'metric' | 'query_plan';
+  kind: 'metric' | 'query_plan' | 'deployment_kpi';
+  deploymentId: string;
+  measure: string;
+  kpiDays: string;
   dataSourceId: string;
   metric: string;
   groupBy: string;
@@ -50,6 +53,9 @@ export function emptyForm(language: 'en' | 'es', timezone: string = defaultTimez
   return {
     name: '',
     kind: 'metric',
+    deploymentId: '',
+    measure: 'volume',
+    kpiDays: '30',
     dataSourceId: '',
     metric: '',
     groupBy: '',
@@ -96,6 +102,11 @@ export function scheduleToForm(s: ReportSchedule): ReportForm {
     f.dataSourceId = src.data_source_id;
     f.metric = src.metric;
     f.groupBy = src.group_by?.[0]?.column ?? '';
+  } else if (src.kind === 'deployment_kpi') {
+    f.kind = 'deployment_kpi';
+    f.deploymentId = src.deployment_id;
+    f.measure = src.measure;
+    f.kpiDays = String(src.days ?? 30);
   } else {
     f.kind = 'query_plan';
     f.dataSourceId = src.data_source_id ?? s.source_info.data_source_id ?? '';
@@ -125,6 +136,9 @@ export function formToAlert(f: ReportForm): ReportAlert | null {
 }
 
 export function formToSource(f: ReportForm): ReportSource {
+  if (f.kind === 'deployment_kpi') {
+    return { kind: 'deployment_kpi', deployment_id: f.deploymentId, measure: f.measure, days: int(f.kpiDays, 30) };
+  }
   if (f.kind === 'metric') {
     const src: ReportSource = { kind: 'metric', data_source_id: f.dataSourceId, metric: f.metric };
     if (f.groupBy.trim()) src.group_by = [{ column: f.groupBy.trim() }];
@@ -153,7 +167,13 @@ export function formToBody(f: ReportForm): ReportBody {
 /** Key under `scheduledReports.problems.*` of the first thing missing, or null when the form can be sent. */
 export function formProblem(f: ReportForm): string | null {
   if (!f.name.trim()) return 'name';
-  if (!f.dataSourceId) return 'source';
+  if (f.kind === 'deployment_kpi') {
+    const days = Number(f.kpiDays);
+    if (!f.deploymentId) return 'deployment';
+    if (!f.measure) return 'measure';
+    if (!Number.isInteger(days) || days < 1 || days > 365) return 'kpiDays';
+    if (f.mode === 'alert' && f.measure === 'drift_status') return 'alertText';
+  } else if (!f.dataSourceId) return 'source';
   if (f.kind === 'metric' && !f.metric) return 'metric';
   if (f.kind === 'query_plan' && !f.turnId && !f.plan) return 'question';
   if (f.mode === 'alert' && (f.alertValue.trim() === '' || !Number.isFinite(Number(f.alertValue)))) return 'threshold';

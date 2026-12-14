@@ -384,7 +384,9 @@
       "featureTransforms": "Conjuntos de transformaciones",
       "quarantinedRows": "Filas en cuarentena",
       "rlsPolicies": "Políticas de seguridad por fila",
-      "embedTokens": "Tokens de incrustación activos"
+      "embedTokens": "Tokens de incrustación activos",
+      "predSinks": "Tablas de predicciones",
+      "predSinkRows": "Filas de predicciones guardadas hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -1561,7 +1563,11 @@
       "question": "Elige una pregunta guardada.",
       "threshold": "Escribe el número con el que compara la alerta.",
       "alertGrouped": "Una alerta necesita un solo número: quita la agrupación.",
-      "delivery": "Elige al menos un destinatario o activa el webhook."
+      "delivery": "Elige al menos un destinatario o activa el webhook.",
+      "deployment": "Elige un despliegue.",
+      "measure": "Elige un número.",
+      "kpiDays": "Los días deben ser un número entero de 1 a 365.",
+      "alertText": "El estado de deriva es texto, así que no puede lanzar una alerta. Elige un valor numérico."
     },
     "subjectMetric": "{{metric}} de {{source}}",
     "subjectQuestion": "Pregunta guardada sobre {{source}}",
@@ -1602,6 +1608,11 @@
     "alertFired": "alerta",
     "remove": "Quitar",
     "removeTitle": "Quitar informe",
-    "removeBody": "¿Quitar «{{name}}» y su historial de ejecuciones? No se enviará nada más."
+    "removeBody": "¿Quitar «{{name}}» y su historial de ejecuciones? No se enviará nada más.",
+    "kindDeployment": "Un número de un despliegue",
+    "deployment": "Despliegue",
+    "deploymentMeasure": "Número",
+    "deploymentDays": "Días hacia atrás",
+    "subjectDeployment": "{{measure}} de un despliegue"
   }
 }

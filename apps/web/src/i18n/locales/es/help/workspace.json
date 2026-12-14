@@ -723,5 +723,13 @@
   "embedShownOnce": {
     "title": "Se muestra una sola vez",
     "body": "El token no se guarda y no se puede volver a leer. Cópialo ahora en el lugar que lo usará. Si lo pierdes, revócalo y crea otro."
+  },
+  "quotaPredSinks": {
+    "title": "Tablas de predicciones",
+    "body": "Despliegues de este espacio que publican sus predicciones como tabla."
+  },
+  "quotaPredSinkRows": {
+    "title": "Filas de predicciones hoy",
+    "body": "Filas de predicciones guardadas hoy en todo el espacio, frente al límite diario. Las filas que lo superan no se guardan."
   }
 }

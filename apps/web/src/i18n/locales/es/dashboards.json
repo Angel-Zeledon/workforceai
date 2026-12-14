@@ -105,7 +105,11 @@
       "metric": "métrica",
       "group": "agrupar por",
       "plan": "plan de consulta",
-      "pieLimit": "como máximo 12 porciones"
+      "pieLimit": "como máximo 12 porciones",
+      "deploymentKind": "un panel KPI, de líneas o de barras",
+      "deployment": "despliegue",
+      "measure": "número",
+      "days": "días (1 a 365)"
     },
     "save": "Guardar panel"
   },

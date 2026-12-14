@@ -105,7 +105,11 @@
       "metric": "metric",
       "group": "group by",
       "plan": "query plan",
-      "pieLimit": "at most 12 slices"
+      "pieLimit": "at most 12 slices",
+      "deploymentKind": "a KPI, line or bar panel",
+      "deployment": "deployment",
+      "measure": "number",
+      "days": "days (1 to 365)"
     },
     "save": "Save panel"
   },

@@ -38,6 +38,7 @@ import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
+import { PredictionSinkPanel } from '@/components/deploy/PredictionSinkCard';
 import { PartitionedBatchCard } from '@/components/scale/PartitionedBatchCard';
 import {
   authLabel,
@@ -358,6 +359,7 @@ export function DeploymentDetail() {
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <PartitionedBatchCard deploymentId={d.id} workspaceId={d.workspace_id} active={d.status === 'active'} canWrite={canWrite} />
+              <PredictionSinkPanel deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} isAdmin={isAdmin} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <BacktestPanel
                 target={{ kind: 'deployment', deploymentId: d.id }}

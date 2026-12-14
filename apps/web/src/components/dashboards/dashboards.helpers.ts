@@ -80,13 +80,21 @@ export function parsePlan(text: string): { ok: true; plan: Record<string, unknow
 }
 
 /** What a panel form still lacks before it can be saved; empty when it is complete. */
-export function panelProblems(p: DashboardPanelSpec, mode: 'metric' | 'plan'): string[] {
+export function panelProblems(p: DashboardPanelSpec, mode: 'metric' | 'plan' | 'deployment'): string[] {
   const out: string[] = [];
   if (p.kind === 'text') {
     if (!p.text?.trim()) out.push('text');
     return out;
   }
   if (!p.title.trim()) out.push('title');
+  if (mode === 'deployment') {
+    const k = p.kpi_source;
+    if (p.kind !== 'kpi' && p.kind !== 'line' && p.kind !== 'bar') out.push('deploymentKind');
+    if (!k?.deployment_id) out.push('deployment');
+    if (!k?.measure) out.push('measure');
+    if (k && (!Number.isInteger(k.days) || k.days < 1 || k.days > 365)) out.push('days');
+    return out;
+  }
   if (!p.data_source_id) out.push('source');
   if (mode === 'metric') {
     if (!p.metric) out.push('metric');

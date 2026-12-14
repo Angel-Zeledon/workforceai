@@ -178,3 +178,20 @@ describe('<UsagePlan>', () => {
     expect(formatBytes(25 * 1024 * 1024)).toBe('25.0 MB');
   });
 });
+
+describe('<UsagePlan> prediction tables', () => {
+  it('shows the prediction-table and daily-row caps with their usage', async () => {
+    const base = evaluation();
+    getMock.mockResolvedValue({
+      ...base,
+      usage: [
+        ...base.usage,
+        { key: 'pred_sinks', label: 'Prediction sinks', current: 2, max: 5, unit: 'count' },
+        { key: 'pred_sink_rows_today', label: 'Prediction rows kept today', current: 100000, max: 100000, unit: 'count', period: 'day' },
+      ],
+    });
+    render(wrap());
+    expect(await screen.findByRole('meter', { name: 'Prediction tables usage' })).toHaveAttribute('aria-valuenow', '2');
+    expect(screen.getByRole('meter', { name: 'Prediction rows kept today usage' })).toHaveAttribute('aria-valuemax', '100000');
+  });
+});

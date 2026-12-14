@@ -384,7 +384,9 @@
       "featureTransforms": "Transform sets",
       "quarantinedRows": "Quarantined rows",
       "rlsPolicies": "Row-security policies",
-      "embedTokens": "Active embed tokens"
+      "embedTokens": "Active embed tokens",
+      "predSinks": "Prediction tables",
+      "predSinkRows": "Prediction rows kept today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -1561,7 +1563,11 @@
       "question": "Choose a saved question.",
       "threshold": "Enter the number the alert compares against.",
       "alertGrouped": "An alert needs one number: remove the grouping.",
-      "delivery": "Choose at least one recipient or turn on the webhook."
+      "delivery": "Choose at least one recipient or turn on the webhook.",
+      "deployment": "Choose a deployment.",
+      "measure": "Choose a number.",
+      "kpiDays": "Days must be a whole number from 1 to 365.",
+      "alertText": "Drift status is text, so it cannot raise an alert. Choose a numeric value."
     },
     "subjectMetric": "{{metric}} from {{source}}",
     "subjectQuestion": "Saved question on {{source}}",
@@ -1602,6 +1608,11 @@
     "alertFired": "alert",
     "remove": "Remove",
     "removeTitle": "Remove report",
-    "removeBody": "Remove “{{name}}” and its run history? Nothing more will be sent."
+    "removeBody": "Remove “{{name}}” and its run history? Nothing more will be sent.",
+    "kindDeployment": "A deployment number",
+    "deployment": "Deployment",
+    "deploymentMeasure": "Number",
+    "deploymentDays": "Days to look back",
+    "subjectDeployment": "{{measure}} of a deployment"
   }
 }
