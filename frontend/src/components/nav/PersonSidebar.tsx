@@ -15,6 +15,7 @@ import { useNeedsYou } from "@/lib/needsYou";
 import { useNeedsYouBadge } from "@/lib/useNeedsYouBadge";
 import { chatsApi, type ConvRow } from "@/lib/chats";
 import { NEW_CHAT_EVENT, SECTIONS, sectionOf } from "@/lib/navBridge";
+import { convDisplayTitle } from "@/lib/chatsLogic";
 import { departmentPath, groupConversations, navPlan } from "@/lib/navLogic";
 import { useViewer } from "../connections/shared";
 
@@ -64,8 +65,8 @@ function History({ onNavigate }: { onNavigate?: () => void }) {
           <ul className="space-y-0.5">
             {g.rows.map((r) => (
               <li key={r.id}>
-                <Link href={hrefOf(r)} prefetch={false} onClick={onNavigate} data-testid="nav-history-item" title={r.title}
-                  className="block truncate rounded-[10px] px-2.5 py-1.5 text-[12.5px] text-ink2 transition-colors hover:bg-panel2 hover:text-ink">{r.title || t("nav.newChat")}</Link>
+                <Link href={hrefOf(r)} prefetch={false} onClick={onNavigate} data-testid="nav-history-item" title={convDisplayTitle(r, t)}
+                  className="block truncate rounded-[10px] px-2.5 py-1.5 text-[12.5px] text-ink2 transition-colors hover:bg-panel2 hover:text-ink">{convDisplayTitle(r, t) || t("nav.newChat")}</Link>
               </li>
             ))}
           </ul>

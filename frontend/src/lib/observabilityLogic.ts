@@ -80,6 +80,18 @@ export function stepKey(kind: string): string {
   }
 }
 
+/** A tool step of the trace in words («Guardó un archivo»), never `fs · write`: toolstep.<tool>.<action> in the language
+ * of the person, then the tool alone, then a neutral sentence. The codes stay out of the screen. */
+export function toolStepLabel(tool: string | undefined, action: string | undefined, lookup: (key: string) => string | undefined): string {
+  const flat = (x: string | undefined) => String(x ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const t = flat(tool), a = flat(action);
+  for (const k of [t && a ? `toolstep.${t}.${a}` : "", t ? `toolstep.${t}` : ""]) {
+    const v = k ? lookup(k) : undefined;
+    if (v) return v;
+  }
+  return lookup("toolstep.unknown") ?? "";
+}
+
 /** Which version of the agent answered a step ("" when the record does not say): shown as «versión n». */
 export function versionNote(v: number | undefined): number | null {
   return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;

@@ -24,9 +24,10 @@ test("an app level is the highest MCP scope it holds", () => {
 
 test("snippets carry the endpoint and are valid JSON where they claim to be", () => {
   const s = snippets("https://app.empresa.com/mcp");
-  assert.equal(JSON.parse(s.claudeDesktop).mcpServers.aiworkforce.args[2], "https://app.empresa.com/mcp");
-  assert.equal(JSON.parse(s.cursor).mcpServers.aiworkforce.url, "https://app.empresa.com/mcp");
+  assert.equal(JSON.parse(s.claudeDesktop).mcpServers["mymlflow-office"].args[2], "https://app.empresa.com/mcp");
+  assert.equal(JSON.parse(s.cursor).mcpServers["mymlflow-office"].url, "https://app.empresa.com/mcp");
   assert.match(s.own, /tools\/list/);
+  for (const v of Object.values(s)) assert.ok(!/aiworkforce/i.test(v), "the server is named mymlflow-office");
 });
 
 test("only https (or this machine) is a usable endpoint", () => {

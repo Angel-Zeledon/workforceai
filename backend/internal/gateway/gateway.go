@@ -683,33 +683,34 @@ func (g *Gateway) buildPending(c application.GatewayCall, t target, cd candidate
 		}
 	}
 	// Readable card (QA 2026-11-30): "Enviar correo · cuenta", then lines a person reads; the flags stay in p.Flags.
-	p.Title = application.ApprovalVerb(c.Tool, c.Action) + " · " + cd.conn.AccountLabel
+	loc := c.Locale
+	p.Title = application.ApprovalVerbIn(loc, c.Tool, c.Action) + " · " + cd.conn.AccountLabel
 	subj := headline(c.Args)
-	lines := []string{"Cuenta: " + cd.conn.AccountLabel}
+	lines := []string{application.ApprovalWord(loc, "account") + ": " + cd.conn.AccountLabel}
 	if len(rcpt) > 0 {
-		lines = append(lines, "Para: "+strings.Join(rcpt, ", "))
+		lines = append(lines, application.ApprovalWord(loc, "to")+": "+strings.Join(rcpt, ", "))
 	}
 	if s := sanitize.SanitizeInline(subj, 120, sanitize.Options{Suspects: g.Suspects}); s != "" {
-		lines = append(lines, "Asunto: "+s)
+		lines = append(lines, application.ApprovalWord(loc, "subject")+": "+s)
 	}
 	switch p.Reversibility {
 	case "none", "irreversible":
-		lines = append(lines, "Se puede deshacer: no")
+		lines = append(lines, application.ApprovalWord(loc, "undo_no"))
 	case "reversible", "versioned":
-		lines = append(lines, "Se puede deshacer: sí")
+		lines = append(lines, application.ApprovalWord(loc, "undo_yes"))
 	}
 	if p.HoldSeconds > 0 {
-		lines = append(lines, fmt.Sprintf("Tras aprobar, espera %d s antes de salir: puedes cancelarlo en ese tiempo.", p.HoldSeconds))
+		lines = append(lines, application.ApprovalHold(loc, p.HoldSeconds))
 	}
 	p.Details = strings.Join(lines, "\n")
 	if t.provider.ID == connections.MCPProvider {
 		// What the person approves: the exact tool and arguments, as lines of text (never JSON, never internals).
-		p.Title, p.Details = application.MCPApprovalText(c.Args, func(s string) string {
+		p.Title, p.Details = application.MCPApprovalTextIn(loc, c.Args, func(s string) string {
 			return sanitize.SanitizeInline(s, 300, sanitize.Options{Suspects: g.Suspects})
 		})
 	}
 	p.RiskClass = g.riskClassOf(c, t, cd)
-	p.Details += "\nTipo de acción: " + classLabel(p.RiskClass)
+	p.Details += "\n" + application.ApprovalWord(loc, "action_type") + ": " + classLabel(loc, p.RiskClass)
 	return p
 }
 

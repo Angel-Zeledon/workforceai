@@ -2,46 +2,16 @@ package application
 
 import (
 	"aiworkforce/backend/internal/sanitize"
-	"regexp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
 
-// approvalVerbs names the common actions in words a person reads ("send" -> "Enviar correo").
-var approvalVerbs = map[string]string{
-	"email:send": "Enviar correo", "email:send_draft": "Enviar correo", "email:send_proposal": "Enviar propuesta", "email:reply": "Responder correo",
-	"fs:write": "Guardar archivo", "fs:delete": "Borrar archivo", "fs:move": "Mover archivo",
-	"calendar:create": "Crear evento", "calendar:invite": "Enviar invitación",
-}
-
-// actionVerbs names the action alone when the tool is not in approvalVerbs ("create_proposal" -> "Crear propuesta").
-var actionVerbs = map[string]string{
-	"create_proposal": "Crear propuesta", "send_proposal": "Enviar propuesta", "create_invoice": "Crear factura",
-	"send_invoice": "Enviar factura", "create_contact": "Crear contacto", "update_contact": "Actualizar contacto",
-	"create_deal": "Crear oportunidad", "update_deal": "Actualizar oportunidad", "post": "Publicar", "publish": "Publicar",
-	"pay": "Pagar", "transfer": "Transferir", "prepare": "Preparar", "draft": "Redactar", "analyze": "Analizar", "review": "Revisar", "schedule": "Programar", "book": "Reservar", "write_document": "Guardar documento",
-	"send": "Enviar", "send_draft": "Enviar borrador", "save_draft": "Guardar borrador", "reply": "Responder", "delete": "Borrar", "create": "Crear", "update": "Actualizar",
-}
-
-// approvalArgLabels are the names a person sees for the usual arguments.
-var approvalArgLabels = map[string]string{
-	"to": "Para", "cc": "Copia", "bcc": "Copia oculta", "subject": "Asunto", "path": "Archivo", "title": "Título",
-	"when": "Cuándo", "start": "Inicio", "end": "Fin", "amount": "Importe", "recipient": "Destinatario",
-	"company": "Empresa", "client": "Cliente", "customer": "Cliente", "lines": "Líneas", "items": "Conceptos",
-	"summary": "Resumen", "notes": "Notas", "note": "Nota", "terms": "Condiciones", "suggested_terms_note": "Condiciones sugeridas",
-	"description": "Descripción", "quantity": "Cantidad", "unit_price": "Precio unitario", "total": "Total",
-	"total_price": "Precio total", "estimated_total_cost": "Coste total estimado", "gross_margin": "Margen bruto",
-	"gross_margin_percent": "Margen bruto (%)", "currency": "Moneda", "due_date": "Vencimiento", "date": "Fecha",
-	"type": "Tipo", "kind": "Tipo", "outline": "Esquema", "sections": "Secciones", "intro": "Introducción", "next_steps": "Próximos pasos",
-	"financials": "Cifras", "conditions": "Condiciones", "scope": "Alcance", "goal": "Objetivo", "language": "Idioma",
-	"name": "Nombre", "email": "Correo", "phone": "Teléfono", "price": "Precio", "discount": "Descuento", "tax": "Impuesto",
-}
-
-// argLabel is the readable name of an argument key (known keys in Spanish; others without underscores).
-func argLabel(k string) string {
-	if l, ok := approvalArgLabels[strings.ToLower(k)]; ok {
-		return l
+// argLabelIn is the readable name of an argument key in the language (known keys translated; others without underscores).
+func argLabelIn(loc, k string) string {
+	if l, ok := approvalArgLabels3[strings.ToLower(k)]; ok {
+		return l[idx(loc)]
 	}
 	if k == "" {
 		return k
@@ -49,24 +19,34 @@ func argLabel(k string) string {
 	return strings.ToUpper(k[:1]) + strings.ReplaceAll(k[1:], "_", " ")
 }
 
+func argLabel(k string) string { return argLabelIn("es", k) }
+
 // ApprovalVerb names an action in words a person reads ("email", "send" -> "Enviar correo"); unknown actions keep
 // their own words without underscores.
-func ApprovalVerb(tool, action string) string {
-	if v, ok := approvalVerbs[tool+":"+action]; ok {
-		return v
+func ApprovalVerb(tool, action string) string { return ApprovalVerbIn("es", tool, action) }
+
+// ApprovalVerbIn is ApprovalVerb in the language of the person (es, en or pt).
+func ApprovalVerbIn(loc, tool, action string) string {
+	if v, ok := approvalVerbs3[tool+":"+action]; ok {
+		return v[idx(loc)]
 	}
-	if v, ok := actionVerbs[action]; ok {
-		return v
+	if v, ok := actionVerbs3[action]; ok {
+		return v[idx(loc)]
 	}
 	return strings.ReplaceAll(action, "_", " ")
 }
 
 // approvalText is the title and the details of an approval card: what the action does, readable, never JSON.
 func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
+	return approvalTextIn("es", tr, taskTitle)
+}
+
+// approvalTextIn is approvalText in the language of the run (es, en or pt).
+func approvalTextIn(loc string, tr ToolRequest, taskTitle string) (title, details string) {
 	if tr.Tool == "mcp" && tr.Action == "act" {
-		return MCPApprovalText(tr.Args, nil)
+		return MCPApprovalTextIn(loc, tr.Args, nil)
 	}
-	title = fmt.Sprintf("%s: %s", ApprovalVerb(tr.Tool, tr.Action), taskTitle)
+	title = fmt.Sprintf("%s: %s", ApprovalVerbIn(loc, tr.Tool, tr.Action), taskTitle)
 
 	var lines []string
 	body := ""
@@ -83,11 +63,11 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 			continue
 		case "attachments":
 			if xs, ok := v.([]any); ok {
-				lines = append(lines, fmt.Sprintf("Adjuntos: %d", len(xs)))
+				lines = append(lines, fmt.Sprintf("%s: %d", ApprovalWord(loc, "attachments"), len(xs)))
 			}
 			continue
 		}
-		label := argLabel(k)
+		label := argLabelIn(loc, k)
 		if s := argString(v); s != "" {
 			lines = append(lines, label+": "+s)
 		}
@@ -98,7 +78,7 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 	}
 	if gaps := sanitize.FindPlaceholders(body + "\n" + argString(tr.Args["subject"])); len(gaps) > 0 {
 		// a template gap must be seen before approving (QA 2026-11-29: "[Nombre del Gerente de Ventas]")
-		details = "Atención: el borrador tiene huecos sin rellenar: " + strings.Join(gaps, ", ") + "\n\n" + details
+		details = ApprovalWord(loc, "gaps") + ": " + strings.Join(gaps, ", ") + "\n\n" + details
 	}
 	return title, details
 }
@@ -107,6 +87,11 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 // is going to authorize them, as "name: value" lines, never JSON. inline cleans one value (the gateway passes its
 // sanitizer); nil only strips control characters. Values and lines are bounded so a card cannot be flooded.
 func MCPApprovalText(args map[string]any, inline func(string) string) (title, details string) {
+	return MCPApprovalTextIn("es", args, inline)
+}
+
+// MCPApprovalTextIn is MCPApprovalText in the language of the run (es, en or pt).
+func MCPApprovalTextIn(loc string, args map[string]any, inline func(string) string) (title, details string) {
 	if inline == nil {
 		inline = func(s string) string {
 			return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }), " ")
@@ -123,11 +108,11 @@ func MCPApprovalText(args map[string]any, inline func(string) string) (title, de
 	if tool == "" {
 		tool = "?"
 	}
-	lines := []string{"Herramienta: " + tool}
+	lines := []string{ApprovalWord(loc, "tool") + ": " + tool}
 	params, _ := args["arguments"].(map[string]any)
 	if params == nil {
 		if s, ok := args["arguments"].(string); ok && strings.TrimSpace(s) != "" {
-			lines = append(lines, "Argumentos: "+clip(s, 300))
+			lines = append(lines, ApprovalWord(loc, "arguments")+": "+clip(s, 300))
 		}
 	}
 	keys := make([]string, 0, len(params))
@@ -138,16 +123,16 @@ func MCPApprovalText(args map[string]any, inline func(string) string) (title, de
 	const maxLines = 25
 	for i, k := range keys {
 		if i == maxLines {
-			lines = append(lines, fmt.Sprintf("… (%d más)", len(keys)-maxLines))
+			lines = append(lines, ApprovalMore(loc, len(keys)-maxLines))
 			break
 		}
 		v := clip(exactString(params[k]), 300)
 		if v == "" {
-			v = "(vacío)"
+			v = ApprovalWord(loc, "empty")
 		}
 		lines = append(lines, clip(k, 64)+": "+v)
 	}
-	return "Ejecutar una herramienta externa: " + tool, strings.Join(lines, "\n")
+	return ApprovalWord(loc, "external_tool") + ": " + tool, strings.Join(lines, "\n")
 }
 
 func argOrder(k string) int {
@@ -227,7 +212,10 @@ func humanTaskTitle(title string) string {
 }
 
 // internalWords maps the machinery's names that a model leaks into client-facing text to plain words (longest first).
-var internalWords = []struct{ re *regexp.Regexp; to string }{
+var internalWords = []struct {
+	re *regexp.Regexp
+	to string
+}{
 	{regexp.MustCompile(`(?i)bloques? (?:marcados? como |de )?DATOS NO CONFIABLES`), "contenido externo"},
 	{regexp.MustCompile(`(?i)DATOS NO CONFIABLES`), "contenido externo"},
 	{regexp.MustCompile(`(?i)\buntrusted[_ ]data\b`), "contenido externo"},

@@ -6,7 +6,7 @@ test("tool ids read as words", () => {
   assert.equal(toolLabel("create_purchase_order", "es"), "Crear orden de compra");
   assert.equal(toolLabel("create_purchase_order", "en"), "Create purchase order");
   assert.equal(toolLabel("create_vendor_bill", "es"), "Crear factura de proveedor");
-  assert.equal(toolLabel("get_asiento", "es"), "Consultar asiento");
+  assert.equal(toolLabel("get_asiento", "es"), "Consultar asiento contable");
   assert.equal(toolLabel("get_account_balance", "es"), "Consultar saldo de cuenta");
   assert.equal(toolLabel("list_vendors", "pt").includes("_"), false);
 });

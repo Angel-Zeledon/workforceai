@@ -43,16 +43,16 @@ func (g *Gateway) writeAllowed(ctx context.Context, c application.GatewayCall, t
 }
 
 // classLabel is the plain word of a class for the person who reads the approval card.
-func classLabel(class string) string {
+func classLabel(loc, class string) string {
 	switch class {
 	case connections.ClassDraft:
-		return "Borrador"
+		return application.ApprovalWord(loc, "class_draft")
 	case connections.ClassWrite:
-		return "Escritura"
+		return application.ApprovalWord(loc, "class_write")
 	case connections.ClassDestructive:
-		return "Destructiva (no se puede deshacer o llega a alguien de fuera)"
+		return application.ApprovalWord(loc, "class_destr")
 	}
-	return "Lectura"
+	return application.ApprovalWord(loc, "class_read")
 }
 
 // draftNotice is what the person is told when an agent prepared a draft on their behalf.

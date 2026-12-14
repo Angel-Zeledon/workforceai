@@ -137,3 +137,17 @@ export function simpleAuthor(m: { from: string; kind?: string }, simpleAgent: st
   if (!simpleAgent || !assistant || m.from !== assistant || simpleAgent === assistant) return m.from;
   return m.kind === "delegation" || m.kind === "consult" || m.kind === "answer" ? m.from : simpleAgent;
 }
+
+/** The title of a conversation the system named by itself («Chat con Sofía Lara», «Oficina») in the language of the
+ * person who reads it, not the one it was created in. A title the person wrote stays as it is. */
+export function convDisplayTitle(
+  row: { title: string; title_custom?: boolean },
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const title = (row.title ?? "").trim();
+  if (row.title_custom || !title) return title;
+  const direct = /^(?:Chat con|Chat with|Chat com)\s+(.+)$/.exec(title);
+  if (direct) return t("chats.title.agent", { name: direct[1] });
+  if (/^(?:Oficina|Office|Escritório)$/.test(title)) return t("chats.title.office");
+  return title;
+}

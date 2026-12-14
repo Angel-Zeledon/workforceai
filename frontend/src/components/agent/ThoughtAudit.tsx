@@ -6,6 +6,8 @@ import { agentV2Api, downloadTraceExport, type Trace, type TraceList } from "@/l
 import { errorStatus, fmtLatency, nextBefore, segmentDefaultOpen, traceTotalTokens } from "@/lib/agentV2Logic";
 import { Btn, Card, Empty, timeAgo } from "../ui";
 import { reasonText } from "@/lib/errors";
+import { toolStepLabel } from "@/lib/observabilityLogic";
+import { hasKey } from "@/lib/i18n-core";
 
 const PAGE = 50;
 
@@ -59,8 +61,8 @@ export function TraceDetail({ trace }: { trace: Trace }) {
         {trace.tool_requests.length === 0 ? <div className="text-mute">{t("thoughts.noTools")}</div> : (
           <ul className="space-y-0.5">
             {trace.tool_requests.map((r, i) => (
-              <li key={i} className="font-mono text-[10.5px] text-ink2">
-                {r.tool}.{r.action} · {t("thoughts.risk")} {r.risk} · {r.decision ? t(`thoughts.decision.${r.decision}`) : "-"}
+              <li key={i} className="text-[10.5px] text-ink2">
+                {toolStepLabel(r.tool, r.action, (k) => (hasKey(k) ? t(k) : undefined))} · {t("thoughts.risk")} {r.risk} · {r.decision ? t(`thoughts.decision.${r.decision}`) : "-"}
                 {r.approval_status && <> · {t(`thoughts.approval.${r.approval_status}`)}</>}{r.reason && <span className="text-mute"> ({reasonText(r.reason)})</span>}
               </li>
             ))}

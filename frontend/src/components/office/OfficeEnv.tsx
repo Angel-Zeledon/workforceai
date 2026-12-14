@@ -180,7 +180,7 @@ function FloorSign({ pos, text, color, sub }: { pos: [number, number, number]; t
       const c = tex.image as HTMLCanvasElement;
       const g = c.getContext("2d");
       if (!g) return;
-      const family = (typeof document !== "undefined" && getComputedStyle(document.body).fontFamily) || "Inter, system-ui, sans-serif";
+      const family = (typeof document !== "undefined" && getComputedStyle(document.body).fontFamily) || "IBM Plex Sans, system-ui, sans-serif";
       const S = 2, H = 36, padX = 14, bar = 4; // CSS-px layout, drawn at 2x
       const main = `600 15px ${family}`, small = `500 12px ${family}`;
       g.font = main; const tw = g.measureText(text).width;

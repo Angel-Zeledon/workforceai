@@ -148,6 +148,7 @@ type cmdCall struct {
 	cmd     commands.Command
 	args    map[string]any
 	lang    string
+	pt      bool // the person reads Portuguese: the commands that speak in the conversation have it; the rest falls back to Spanish
 	surface string
 	agentID string // context agent (1:1 chat)
 	conv    string
@@ -160,6 +161,14 @@ type cmdCall struct {
 	loaded bool
 	// work (D3) is the person's view of the private departments' work: the commands leave out what it hides.
 	work *workScope
+}
+
+// t3 is t with Portuguese for the texts that are written in the conversation itself.
+func (c *cmdCall) t3(es, en, pt string) string {
+	if c.pt {
+		return pt
+	}
+	return c.t(es, en)
 }
 
 func (c *cmdCall) t(es, en string) string {
@@ -276,6 +285,13 @@ func (s *server) execCommand(r *http.Request, req runRequest) (int, runResponse)
 	if lang == "" {
 		lang = commands.DetectLang(req.Raw + " " + rest)
 	}
+	pt := strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.Lang)), "pt")
+	if lang == "" && pt {
+		lang = "es"
+	}
+	if lang == "" {
+		pt = s.orgLocaleCode(ctx) == "pt"
+	}
 	if lang == "" {
 		lang = s.orgLang(ctx)
 	}
@@ -316,7 +332,7 @@ func (s *server) execCommand(r *http.Request, req runRequest) (int, runResponse)
 	if h.run == nil || (h.available != nil && !h.available(s)) {
 		return errResp(http.StatusNotImplemented, "not_available", commands.L{ES: "Este servidor no tiene configurado lo que necesita /" + cmd.ID, EN: "This server does not have what /" + cmd.ID + " needs"})
 	}
-	c := &cmdCall{s: s, r: r, ctx: ctx, cmd: cmd, lang: lang, surface: surface, raw: req.Raw, org: s.org(r), actor: s.actor(r)}
+	c := &cmdCall{s: s, r: r, ctx: ctx, cmd: cmd, lang: lang, pt: pt && lang == "es", surface: surface, raw: req.Raw, org: s.org(r), actor: s.actor(r)}
 	c.work = s.work(r)
 	if err := c.work.load(); err != nil {
 		return errResp(http.StatusInternalServerError, "internal", commands.L{ES: "No pude leer los departamentos.", EN: "I could not read the departments."})
@@ -412,9 +428,23 @@ func (s *server) cmdAudit(ctx context.Context, r *http.Request, action, id strin
 
 // orgLang is the organization language ("es" when nothing is configured).
 func (s *server) orgLang(ctx context.Context) string {
+	if s.orgLocaleCode(ctx) == "en" {
+		return "en"
+	}
+	return "es"
+}
+
+// orgLocaleCode is the organization language: es, en or pt ("es" when nothing is configured).
+func (s *server) orgLocaleCode(ctx context.Context) string {
 	if s.OrgConfig != nil {
-		if st, err := s.OrgConfig.Style(ctx); err == nil && strings.HasPrefix(strings.ToLower(st.Locale), "en") {
-			return "en"
+		if st, err := s.OrgConfig.Style(ctx); err == nil {
+			l := strings.ToLower(st.Locale)
+			switch {
+			case strings.HasPrefix(l, "en"):
+				return "en"
+			case strings.HasPrefix(l, "pt"):
+				return "pt"
+			}
 		}
 	}
 	return "es"

@@ -12,6 +12,7 @@ El servidor MCP **no es un camino nuevo hacia los datos**: es otra puerta al mis
 
 - Punto de entrada: `POST /mcp` (Streamable HTTP, sin estado). Versiones aceptadas: 2025-06-18, 2025-03-26 y 2024-11-05.
 - Métodos: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`.
+- Nombre del servidor: `initialize` declara `serverInfo.name = "mymlflow-office"` (título «mymlflow Office»), y es el mismo nombre que usan los bloques de configuración de la tarjeta «Conectar por MCP» (`mcpServers["mymlflow-office"]` para Claude Desktop y Cursor). Las URI de los recursos siguen usando el esquema `aiworkforce://` por compatibilidad con clientes ya configurados.
 - `GET` y `DELETE` responden 405 (no hay sesiones ni flujo del servidor). Si el cliente solo acepta `text/event-stream`, la respuesta sale como un evento SSE.
 - Descubrimiento OAuth: `/.well-known/oauth-protected-resource` (y `/mcp`) y `/.well-known/oauth-authorization-server` (PKCE S256; autorización en `/oauth/consent`; token en `/api/public/oauth/token`).
 
@@ -88,6 +89,7 @@ Tabla `mcp_tool_rules` (migración 1630, con aislamiento por empresa). La empres
 - nadie decide su propia aprobación;
 - el interruptor de emergencia exige el interruptor de la empresa, el derecho de la persona y la segunda confirmación;
 - `tools/list` no ofrece lo que la persona no puede usar;
+- `initialize` declara el nombre `mymlflow-office` y la tarjeta de conexión usa ese mismo nombre (nunca `aiworkforce`);
 - OAuth con PKCE actúa como la persona; límites de ritmo y rastro de auditoría.
 
 ## Despliegue
