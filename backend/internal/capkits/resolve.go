@@ -116,12 +116,13 @@ func CheckChange(above []Layer, r Rule) error {
 	return nil
 }
 
-// Disabled returns the keys of the items that are not enabled (what the runtime must take away from the agent).
-func Disabled(states []State) map[string]bool {
-	m := map[string]bool{}
+// Disabled returns the keys of the items that are not enabled (what the runtime must take away from the agent), each
+// with the scope that decided it.
+func Disabled(states []State) map[string]string {
+	m := map[string]string{}
 	for _, s := range states {
 		if !s.Enabled {
-			m[s.Ref.Key()] = true
+			m[s.Ref.Key()] = s.By
 		}
 	}
 	return m

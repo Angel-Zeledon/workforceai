@@ -288,11 +288,12 @@ func (s *Service) AllRules(ctx context.Context, org string) ([]Stored, error) {
 	return s.cfg.Store.ListAll(ctx, org)
 }
 
-// Blocked is what the runtime takes away from an agent: the keys of the items that are not enabled after every layer.
+// Blocked is what the runtime takes away from an agent: the keys of the items that are not enabled after every layer, with
+// the scope that decided it.
 // pinnedOff, when given, replaces the agent's own choices with the ones of the production snapshot (a draft choice
 // reaches the people who use the agent only when it is promoted); what the company and the departments lock or turn
 // off is always read live, because a stricter control never waits for a promotion.
-func (s *Service) Blocked(ctx context.Context, org, agentID string, pinnedOff, pinnedOn []string, pinned bool) (map[string]bool, error) {
+func (s *Service) Blocked(ctx context.Context, org, agentID string, pinnedOff, pinnedOn []string, pinned bool) (map[string]string, error) {
 	layers, err := s.AgentLayers(ctx, org, agentID)
 	if err != nil {
 		return nil, err

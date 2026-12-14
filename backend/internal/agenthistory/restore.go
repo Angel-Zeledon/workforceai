@@ -93,7 +93,7 @@ type Executor interface {
 // CapabilityExecutor is the optional part of an Executor that writes the skills, tools and connections an agent has turned
 // off (internal/capkits). An Executor without it cannot restore them: the field is skipped as unavailable.
 type CapabilityExecutor interface {
-	SetCapabilitiesOff(ctx context.Context, agentID string, off []string) error
+	SetCapabilities(ctx context.Context, agentID string, off, on []string) error
 }
 
 var autonomyRank = map[string]int{"suggest": 1, "approve_each": 2, "rules": 3, "autonomous": 4}
@@ -332,11 +332,12 @@ func PlanRestore(old, cur Config, env PlanEnv) Plan {
 			skip("tools", ReasonToolsFreer)
 		}
 	}
-	// Capabilities the agent turned off: only ever more of them (restoring is never freer than now).
-	if !slices.Equal(old.CapabilitiesOff, cur.CapabilitiesOff) {
-		if subset(cur.CapabilitiesOff, old.CapabilitiesOff) {
+	// Capabilities the agent turned off or back on: restoring is never freer than now (at least what is off now stays off,
+	// and nothing is turned back on that is not on now).
+	if !slices.Equal(old.CapabilitiesOff, cur.CapabilitiesOff) || !slices.Equal(old.CapabilitiesOn, cur.CapabilitiesOn) {
+		if subset(cur.CapabilitiesOff, old.CapabilitiesOff) && subset(old.CapabilitiesOn, cur.CapabilitiesOn) {
 			p.Apply = append(p.Apply, Step{Field: "capabilities_off", Op: OpSetCapabilities})
-			p.target.CapabilitiesOff = old.CapabilitiesOff
+			p.target.CapabilitiesOff, p.target.CapabilitiesOn = old.CapabilitiesOff, old.CapabilitiesOn
 		} else {
 			skip("capabilities_off", ReasonCapabilitiesFreer)
 		}
@@ -437,7 +438,7 @@ func (s *Service) Restore(ctx context.Context, org, agentID string, n int, c Cau
 			err = ex.SetBudget(ctx, agentID, *st.BudgetUSD)
 		case OpSetCapabilities:
 			if ce, ok := ex.(CapabilityExecutor); ok {
-				err = ce.SetCapabilitiesOff(ctx, agentID, plan.target.CapabilitiesOff)
+				err = ce.SetCapabilities(ctx, agentID, plan.target.CapabilitiesOff, plan.target.CapabilitiesOn)
 			} else {
 				err = ErrUnsupported
 			}

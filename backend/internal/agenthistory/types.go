@@ -45,6 +45,9 @@ type Config struct {
 	// "tool:ledger", "connection:docusign"; internal/capkits). Only ever narrowing: what a department forbids is not here
 	// (that is policy and applies at once), and a restore never turns an item back on that is off now.
 	CapabilitiesOff []string `json:"capabilities_off,omitempty"`
+	// CapabilitiesOn are the ones the agent turned back on that a department had turned off by default (never one a
+	// department or the company locks).
+	CapabilitiesOn []string `json:"capabilities_on,omitempty"`
 	Job   *Job     `json:"job"`
 
 	Access  *Access       `json:"access"`  // who owns and may use the agent (offices)
@@ -102,7 +105,7 @@ type FolderGrant struct {
 
 // Fields lists the fields of Config in display order (the JSON names).
 var Fields = []string{"name", "title", "role", "department", "instructions", "creativity", "tags", "tone", "autonomy",
-	"permissions", "skills", "budget_usd", "paused", "read_only", "rehearsal", "tools", "capabilities_off", "job", "access", "folders", "position", "overrides"}
+	"permissions", "skills", "budget_usd", "paused", "read_only", "rehearsal", "tools", "capabilities_off", "capabilities_on", "job", "access", "folders", "position", "overrides"}
 
 // Actor kinds.
 const (

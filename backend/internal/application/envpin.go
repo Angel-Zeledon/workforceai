@@ -30,6 +30,38 @@ type EnvPin struct {
 	Skills                         []string // routing tags of the work profile
 	Instructions, Creativity, Tone string
 	HasJob                         bool // the snapshot knows the responsibilities (they are only pinned then)
+	// CapabilitiesOff and CapabilitiesOn are the agent's own choices in that snapshot ("skill:name", "tool:ledger",
+	// "connection:docusign"; internal/capkits): a draft choice reaches live traffic only when the agent is promoted.
+	CapabilitiesOff, CapabilitiesOn []string
+}
+
+// ToolFilter returns the tools an agent may not use because a department or the company forbids or turned them off, or
+// because its own (promoted) choices turned them off. It is read live: a lock never waits for a promotion. Nil: none.
+type ToolFilter func(ctx context.Context, org, agentID string, pin *EnvPin) []string
+
+// SetToolFilter installs the capability policy (cmd/server). Without it every tool of the agent is kept as before.
+func (o *Orchestrator) SetToolFilter(f ToolFilter) { o.toolFilter = f }
+
+// PinFrom is the environment snapshot of the work under ctx (nil: none).
+func PinFrom(ctx context.Context) *EnvPin { return pinFrom(ctx) }
+
+// applyCaps takes from the agent the tools the capability policy turned off. It only ever removes.
+func (o *Orchestrator) applyCaps(ctx context.Context, a domain.Agent, pin *EnvPin) domain.Agent {
+	if o.toolFilter == nil {
+		return a
+	}
+	off := o.toolFilter(ctx, o.org(ctx), a.ID, pin)
+	if len(off) == 0 {
+		return a
+	}
+	kept := make([]string, 0, len(a.Tools))
+	for _, t := range a.Tools {
+		if !slices.Contains(off, t) {
+			kept = append(kept, t)
+		}
+	}
+	a.Tools = kept
+	return a
 }
 
 // EnvPinner returns the snapshot an environment runs for an agent; nil, nil = the agent has no environments (live config).
@@ -120,10 +152,10 @@ func (o *Orchestrator) pinAgents(ctx context.Context, agents []domain.Agent, sty
 		pin, err := o.pinOf(ctx, a.ID, EnvFrom(ctx))
 		if err != nil {
 			o.log.Warn("environment snapshot unavailable for a chat", "agent", a.ID, "err", err)
-			out[i] = a
+			out[i] = o.applyCaps(ctx, a, nil) // a lock never waits: it applies even when the snapshot cannot be read
 			continue
 		}
-		out[i] = applyPin(a, pin)
+		out[i] = o.applyCaps(ctx, applyPin(a, pin), pin)
 		if pin != nil && style != nil {
 			if tones == nil {
 				tones = make(map[string]string, len(style.AgentTones)+1)

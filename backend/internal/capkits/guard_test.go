@@ -183,14 +183,14 @@ func TestStrictestWinsDownTheTree(t *testing.T) {
 			t.Fatalf("the lock was bypassed: %+v", st)
 		}
 	}
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); !b[items[0].Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[0].Key()] == "" {
 		t.Fatalf("the runtime would not block it: %v", b)
 	}
 	// ATTACK 4: a restore tries to bring it back
 	if err := s.ReplaceAgentChoices(ctx, "o", "u", "ag", nil, []string{items[0].Key()}); err != nil {
 		t.Fatal(err)
 	}
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); !b[items[0].Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[0].Key()] == "" {
 		t.Fatal("a restore reopened a locked tool")
 	}
 
@@ -198,20 +198,20 @@ func TestStrictestWinsDownTheTree(t *testing.T) {
 	if err := s.SetScope(ctx, "o", "lead", OfficeScope("fin"), Rule{Ref: items[1], Mode: ModeOff}); err != nil {
 		t.Fatal(err)
 	}
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); !b[items[1].Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[1].Key()] == "" {
 		t.Fatal("a department's default off did not reach its branch")
 	}
 	if err := s.SetAgent(ctx, "o", "u", "ag", items[1], ModeOn); err != nil {
 		t.Fatalf("an off by default (not a lock) can be turned on by the agent: %v", err)
 	}
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[1].Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[1].Key()] != "" {
 		t.Fatal("the agent's own choice was ignored")
 	}
 	// but a lock below the default wins over the agent's choice: the department forbids it too
 	if err := s.SetScope(ctx, "o", "lead", OfficeScope("ap"), Rule{Ref: items[1], Mode: ModeForbid}); err != nil {
 		t.Fatal(err)
 	}
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); !b[items[1].Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, false)); b[items[1].Key()] == "" {
 		t.Fatal("a department lock did not win over the agent's choice")
 	}
 	// an agent cannot lock for others, and bad refs are refused
@@ -239,16 +239,16 @@ func TestAgentChoiceWaitsForPromotion(t *testing.T) {
 		t.Fatalf("the draft is what history records: %v %v", off, on)
 	}
 	// production still holds the old snapshot (nothing off): the people using the agent still have the skill
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, true)); b[skill.Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, true)); b[skill.Key()] != "" {
 		t.Fatal("a draft change reached production without promotion")
 	}
 	// once promoted the snapshot carries the choice
-	if b := must2(s.Blocked(ctx, "o", "ag", off, on, true)); !b[skill.Key()] {
+	if b := must2(s.Blocked(ctx, "o", "ag", off, on, true)); b[skill.Key()] == "" {
 		t.Fatal("the promoted choice did not apply")
 	}
 	// while a lock of the company applies at once, whatever the snapshot says
 	_ = s.SetScope(ctx, "o", "cmp", ScopeCompany, Rule{Ref: ref(KindTool, "email"), Mode: ModeForbid})
-	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, true)); !b["tool:email"] {
+	if b := must2(s.Blocked(ctx, "o", "ag", nil, nil, true)); b["tool:email"] == "" {
 		t.Fatal("a company lock waited for a promotion")
 	}
 }

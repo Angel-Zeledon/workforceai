@@ -49,6 +49,8 @@ type Config struct {
 	// PositionSkills (optional) names the position an agent holds in its department and the skills (ids) it gives
 	// (internal/positions). An error leaves them out: fewer skills, never more.
 	PositionSkills func(ctx context.Context, org, agentID string) (position string, skillIDs []string, err error)
+	// Blocked (optional) names the skills an agent may not use now and the scope that decided it (internal/capkits).
+	Blocked func(ctx context.Context, org, agentID string) map[string]string
 	// Locale is the organization language for the starter skills (default "es").
 	Locale func(ctx context.Context) string
 	Now    func() time.Time

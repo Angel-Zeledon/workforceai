@@ -38,8 +38,10 @@ type AgentSkill struct {
 	AssignedBy string `json:"assigned_by,omitempty"`
 	// PositionName names the position a "position" skill comes from.
 	PositionName string `json:"position_name,omitempty"`
-	// Servable: agents receive it now (an approved version, not disabled).
+	// Servable: agents receive it now (an approved version, not disabled, not turned off by policy).
 	Servable bool `json:"servable"`
+	// BlockedBy is the scope that turned it off ("company", "office:<id>", "agent"; "" = nobody).
+	BlockedBy string `json:"blocked_by,omitempty"`
 }
 
 func servable(sk Skill) bool {
@@ -157,6 +159,18 @@ func (s *Service) AgentSkills(ctx context.Context, agentID string) ([]AgentSkill
 			if sk, ok := byName[name]; ok && !seen[sk.ID] && here(sk) {
 				seen[sk.ID] = true
 				out = append(out, AgentSkill{Skill: withOfficeName(m, sk), Via: ViaRole, Servable: servable(sk)})
+			}
+		}
+	}
+	// What a department or the company turned off or locked (internal/capkits), and what the agent's own promoted choices
+	// turned off, is never served: it is still listed (the agent sheet shows why) but Servable is false, so the run list
+	// and skill.load skip it. A skill is an instruction: this only ever removes.
+	if s.cfg.Blocked != nil {
+		if blocked := s.cfg.Blocked(ctx, org, agentID); len(blocked) > 0 {
+			for i := range out {
+				if by, ok := blocked[out[i].Name]; ok {
+					out[i].Servable, out[i].BlockedBy = false, by
+				}
 			}
 		}
 	}
