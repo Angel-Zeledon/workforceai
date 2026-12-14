@@ -90,6 +90,24 @@ def _fail(db: Session, sched: ReportSchedule, run: ReportRun, code: str, params:
     except Exception:  # noqa: BLE001
         _log.exception("failure notice of report %s failed", sched.id)
     run.details = details
+    # Inbox (inbox-activity): the owner sees the failure next to other work items.
+    try:
+        from pycaret_server.activity import emit
+
+        emit(
+            "report.failed",
+            workspace_id=sched.workspace_id,
+            entity_kind="report",
+            entity_id=sched.id,
+            entity_name=sched.name,
+            summary=f"{sched.name}: {message}"[:300],
+            severity="error",
+            payload={"run_id": run.id, "error_code": code, "paused": not sched.enabled},
+            owners=[sched.created_by] if sched.created_by else [],
+            link=f"/workspaces/{sched.workspace_id}/subscriptions?schedule={sched.id}",
+        )
+    except Exception:  # noqa: BLE001
+        _log.debug("report failure not sent to the inbox", exc_info=True)
 
 
 def run_schedule(db: Session, sched: ReportSchedule, trigger: str) -> ReportRun:
