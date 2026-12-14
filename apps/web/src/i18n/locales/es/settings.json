@@ -377,7 +377,9 @@
       "trackingImports": "Importaciones iniciadas hoy",
       "servingRuntimes": "Runtimes de servicio",
       "streamConsumers": "Consumidores de streams",
-      "integrationConnections": "Conexiones a la nube"
+      "integrationConnections": "Conexiones a la nube",
+      "rlsPolicies": "Políticas de seguridad por fila",
+      "embedTokens": "Tokens de incrustación activos"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

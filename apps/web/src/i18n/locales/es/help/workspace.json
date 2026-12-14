@@ -532,5 +532,13 @@
   "quotaIntegrations": {
     "title": "Conexiones a la nube",
     "body": "Cuántas conexiones a buckets (S3, GCS, Azure), hubs de modelos y Databricks puede tener este espacio en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "quotaRlsPolicies": {
+    "title": "Políticas de seguridad por fila",
+    "body": "Cuántas políticas de seguridad por fila puede tener este espacio en la evaluación. Elimina una que ya no necesites para añadir otra."
+  },
+  "quotaEmbedTokens": {
+    "title": "Tokens de incrustación activos",
+    "body": "Cuántos tokens de incrustación firmados pueden estar activos a la vez en la evaluación. Revoca uno que ya no uses para crear otro."
   }
 }

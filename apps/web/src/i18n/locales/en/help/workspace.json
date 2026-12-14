@@ -532,5 +532,13 @@
   "quotaIntegrations": {
     "title": "Cloud connections",
     "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "quotaRlsPolicies": {
+    "title": "Row-security policies",
+    "body": "How many row-security policies this workspace can keep in the evaluation. Delete one you no longer need to add another."
+  },
+  "quotaEmbedTokens": {
+    "title": "Active embed tokens",
+    "body": "How many signed embed tokens can be active at once in the evaluation. Revoke one you no longer use to create another."
   }
 }

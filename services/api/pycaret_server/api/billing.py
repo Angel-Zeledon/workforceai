@@ -93,6 +93,8 @@ class UsageItem(BaseModel):
         "reproductions",
         "cost_budgets",
         "integration_connections",
+        "rls_policies",
+        "embed_tokens",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -127,6 +129,8 @@ class PlanLimitsRead(BaseModel):
     max_automl_minutes_per_day: int | None = None
     max_reproductions_per_day: int | None = None
     max_cost_budgets: int | None = None
+    max_rls_policies: int | None = None
+    max_embed_tokens: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None

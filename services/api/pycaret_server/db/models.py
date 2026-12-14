@@ -3408,6 +3408,64 @@ class DataChatTurn(UUIDMixin, TimestampMixin, Base):
     metric_info: Mapped[dict | None] = mapped_column(JSON)
 
 
+class RlsPolicy(UUIDMixin, TimestampMixin, Base):
+    """A row-level security policy: ``column op value`` evaluated for the viewer (``bi_security``).
+
+    ``value_source`` is ``{"attr": key}``, ``{"role": true}``, ``{"user": true}`` or
+    ``{"literal": [..]}``; ``subjects`` lists who the policy applies to.
+    """
+
+    __tablename__ = "rls_policies"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(16), nullable=False, default="data_source")
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    column: Mapped[str] = mapped_column(String(120), nullable=False)
+    op: Mapped[str] = mapped_column(String(8), nullable=False, default="eq")
+    value_source: Mapped[dict] = mapped_column(JSON, nullable=False)
+    subjects: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class MemberAttribute(UUIDMixin, TimestampMixin, Base):
+    """One key / values attribute of a workspace member, read by row-security policies."""
+
+    __tablename__ = "member_attributes"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", "key", name="uq_member_attr"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(40), nullable=False)
+    values: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+
+
+class EmbedToken(UUIDMixin, TimestampMixin, Base):
+    """Revocation and audit row of a signed embed token (the token itself is not stored)."""
+
+    __tablename__ = "embed_tokens"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    label: Mapped[str | None] = mapped_column(String(120))
+    origins: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    attrs: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class MetricDefinition(UUIDMixin, TimestampMixin, Base):
     """A governed business metric ("Net sales") on one data source (package ``metrics``).
 
