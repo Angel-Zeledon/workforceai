@@ -15,16 +15,19 @@ const practiceBannerPT = "DADOS DE EXEMPLO FICTÍCIOS: não correspondem a nenhu
 const practicePrefixPT = "exemplo_"
 
 var deptGeneratorsPT = map[string]func(p Params) []File{
-	"accounting":  genAccountingPracticePT,
-	"procurement": genProcurementPracticePT,
-	"hr":          genHRPracticePT,
-	"sales":       genSalesPracticePT,
-	"support":     genSupportPracticePT,
-	"legal":       genLegalPracticePT,
-	"operations":  genOperationsPracticePT,
-	"marketing":   genMarketingPracticePT,
-	"it_support":  genITPracticePT,
-	"direction":   genDirectionPracticePT,
+	"accounting":       genAccountingPracticePT,
+	"procurement":      genProcurementPracticePT,
+	"hr":               genHRPracticePT,
+	"sales":            genSalesPracticePT,
+	"support":          genSupportPracticePT,
+	"legal":            genLegalPracticePT,
+	"operations":       genOperationsPracticePT,
+	"marketing":        genMarketingPracticePT,
+	"it_support":       genITPracticePT,
+	"direction":        genDirectionPracticePT,
+	"treasury":         genTreasuryPracticePT,
+	"compliance_audit": genComplianceAuditPracticePT,
+	"quality_ehs":      genQualityEHSPracticePT,
 }
 
 func practiceReadmePT(files []File) string {

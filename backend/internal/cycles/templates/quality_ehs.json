@@ -1,0 +1,218 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "quality_ehs",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-14",
+  "events": [
+    {
+      "id": "quality.inspecciones",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 5
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Inspecciones de seguridad y calidad del mes",
+          "note": "Programa de inspecciones con responsable y fecha."
+        },
+        "en": {
+          "title": "Month safety and quality inspections",
+          "note": "Inspection programme with owner and date."
+        },
+        "pt": {
+          "title": "Inspeções de segurança e qualidade do mês",
+          "note": "Programa de inspeções com responsável e data."
+        }
+      },
+      "task": {
+        "agent_role": "quality_ehs",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Inspecciones",
+        "i18n": {
+          "es": {
+            "text": "Lista las inspecciones de {{mes}} (áreas, puntos, responsable y fecha) y los hallazgos abiertos de las inspecciones anteriores que siguen sin cerrar.",
+            "suggestion": "Lista las inspecciones del mes"
+          },
+          "en": {
+            "text": "List the inspections of {{mes}} (areas, points, owner and date) and the open findings of earlier inspections that are still not closed.",
+            "suggestion": "List the month's inspections"
+          },
+          "pt": {
+            "text": "Liste as inspeções de {{mes}} (áreas, pontos, responsável e data) e os achados abertos de inspeções anteriores que continuam sem fechar.",
+            "suggestion": "Liste as inspeções do mês"
+          }
+        }
+      }
+    },
+    {
+      "id": "quality.calibraciones",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 10,
+        "months": [
+          3,
+          6,
+          9,
+          12
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Calibraciones de instrumentos del trimestre",
+          "note": "Instrumentos vencidos o por vencer."
+        },
+        "en": {
+          "title": "Quarter instrument calibrations",
+          "note": "Expired or soon-to-expire instruments."
+        },
+        "pt": {
+          "title": "Calibrações de instrumentos do trimestre",
+          "note": "Instrumentos vencidos ou a vencer."
+        }
+      },
+      "task": {
+        "agent_role": "quality_ehs",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Inspecciones",
+        "i18n": {
+          "es": {
+            "text": "Revisa el registro de instrumentos y lista las calibraciones vencidas y las que vencen en {{trimestre}}, con responsable y proveedor. Marca lo medido con un instrumento vencido.",
+            "suggestion": "Lista las calibraciones por vencer"
+          },
+          "en": {
+            "text": "Review the instrument register and list expired calibrations and those expiring in {{trimestre}}, with owner and supplier. Flag what was measured with an expired instrument.",
+            "suggestion": "List calibrations about to expire"
+          },
+          "pt": {
+            "text": "Revise o registro de instrumentos e liste as calibrações vencidas e as que vencem em {{trimestre}}, com responsável e fornecedor. Marque o que foi medido com um instrumento vencido.",
+            "suggestion": "Liste as calibrações a vencer"
+          }
+        }
+      }
+    },
+    {
+      "id": "quality.auditoria_iso",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          9
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "confirm": {
+        "es": "Propuesta interna, no una fecha legal: la certificación ISO es voluntaria; revisa con tu asesor.",
+        "en": "Internal proposal, not a legal date: ISO certification is voluntary; check with your advisor.",
+        "pt": "Proposta interna, não uma data legal: a certificação ISO é voluntária; revise com seu assessor."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Auditorías internas ISO 9001 / ISO 45001 (propuesta anual)",
+          "note": "Programa propuesto; el auditor no audita su propio proceso."
+        },
+        "en": {
+          "title": "ISO 9001 / ISO 45001 internal audits (annual proposal)",
+          "note": "Proposed programme; the auditor does not audit their own process."
+        },
+        "pt": {
+          "title": "Auditorias internas ISO 9001 / ISO 45001 (proposta anual)",
+          "note": "Programa proposto; o auditor não audita o próprio processo."
+        }
+      },
+      "task": {
+        "agent_role": "quality_ehs",
+        "offset_bdays": -10,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Procedimientos vigentes",
+        "i18n": {
+          "es": {
+            "text": "Propón el programa de auditorías internas ISO 9001 e ISO 45001: proceso, trimestre, auditor distinto del dueño del proceso y criterio. Es un borrador; revisa con tu asesor cómo aplican las normas a tu empresa.",
+            "suggestion": "Propón el programa de auditorías internas ISO"
+          },
+          "en": {
+            "text": "Propose the ISO 9001 and ISO 45001 internal audit programme: process, quarter, an auditor other than the process owner and criterion. It is a draft; check with your advisor how the standards apply to your company.",
+            "suggestion": "Propose the ISO internal audit programme"
+          },
+          "pt": {
+            "text": "Proponha o programa de auditorias internas ISO 9001 e ISO 45001: processo, trimestre, auditor diferente do dono do processo e critério. É um rascunho; revise com seu assessor como as normas se aplicam à sua empresa.",
+            "suggestion": "Proponha o programa de auditorias internas ISO"
+          }
+        }
+      }
+    },
+    {
+      "id": "quality.nom035_stps",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "confirm": {
+        "es": "Revisa con tu asesor: la norma y sus plazos deben confirmarse con el texto oficial vigente (STPS).",
+        "en": "Check with your advisor: the standard and its deadlines must be confirmed against the current official text (STPS).",
+        "pt": "Revise com seu assessor: a norma e seus prazos devem ser confirmados com o texto oficial vigente (STPS)."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión de NOM-035-STPS (factores de riesgo psicosocial)",
+          "note": "Fecha propuesta para revisar la política, la identificación y la evaluación; el plazo legal no está verificado aquí."
+        },
+        "en": {
+          "title": "NOM-035-STPS review (psychosocial risk factors)",
+          "note": "Proposed date to review the policy, identification and assessment; the legal deadline is not verified here."
+        },
+        "pt": {
+          "title": "Revisão da NOM-035-STPS (fatores de risco psicossocial)",
+          "note": "Data proposta para revisar a política, a identificação e a avaliação; o prazo legal não está verificado aqui."
+        }
+      },
+      "task": {
+        "agent_role": "quality_ehs",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Capacitación y competencias",
+        "i18n": {
+          "es": {
+            "text": "Prepara la revisión anual de la NOM-035-STPS: qué centros de trabajo y personas se evalúan, el estado de la política de prevención y las medidas pendientes. Revisa con tu asesor las obligaciones vigentes antes de citarlas.",
+            "suggestion": "Prepara la revisión anual de la NOM-035"
+          },
+          "en": {
+            "text": "Prepare the annual NOM-035-STPS review: which workplaces and people are assessed, the state of the prevention policy and pending measures. Check the obligations in force with your advisor before citing them.",
+            "suggestion": "Prepare the annual NOM-035 review"
+          },
+          "pt": {
+            "text": "Prepare a revisão anual da NOM-035-STPS: quais locais de trabalho e pessoas são avaliados, o estado da política de prevenção e as medidas pendentes. Revise com seu assessor as obrigações vigentes antes de citá-las.",
+            "suggestion": "Prepare a revisão anual da NOM-035"
+          }
+        }
+      }
+    }
+  ]
+}

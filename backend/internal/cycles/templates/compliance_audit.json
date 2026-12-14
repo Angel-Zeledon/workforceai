@@ -1,0 +1,207 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "compliance_audit",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-14",
+  "events": [
+    {
+      "id": "audit.plan_anual",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          1
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Plan anual de auditoría interna",
+          "note": "Se propone desde el registro de riesgos; nadie audita su propio departamento."
+        },
+        "en": {
+          "title": "Annual internal audit plan",
+          "note": "Proposed from the risk register; nobody audits their own department."
+        },
+        "pt": {
+          "title": "Plano anual de auditoria interna",
+          "note": "Proposto a partir do registro de riscos; ninguém audita o próprio departamento."
+        }
+      },
+      "task": {
+        "agent_role": "internal_auditor",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Plan de auditoría",
+        "i18n": {
+          "es": {
+            "text": "Propón el plan anual de auditoría interna del año desde el registro de riesgos: auditorías por orden de riesgo, alcance, trimestre y horas. Verifica que ningún auditor quede asignado a su propio departamento.",
+            "suggestion": "Propón el plan anual de auditoría"
+          },
+          "en": {
+            "text": "Propose the year's internal audit plan from the risk register: audits in risk order, scope, quarter and hours. Check that no auditor is assigned to their own department.",
+            "suggestion": "Propose the annual audit plan"
+          },
+          "pt": {
+            "text": "Proponha o plano anual de auditoria interna do ano a partir do registro de riscos: auditorias por ordem de risco, escopo, trimestre e horas. Verifique que nenhum auditor fique designado ao próprio departamento.",
+            "suggestion": "Proponha o plano anual de auditoria"
+          }
+        }
+      }
+    },
+    {
+      "id": "audit.pruebas_controles",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 5,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Pruebas trimestrales de controles",
+          "note": "Controles a probar, muestra y evidencia."
+        },
+        "en": {
+          "title": "Quarterly controls testing",
+          "note": "Controls to test, sample and evidence."
+        },
+        "pt": {
+          "title": "Testes trimestrais de controles",
+          "note": "Controles a testar, amostra e evidência."
+        }
+      },
+      "task": {
+        "agent_role": "internal_auditor",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Controles y pruebas",
+        "i18n": {
+          "es": {
+            "text": "Prepara las pruebas de controles de {{trimestre}}: controles a probar, tamaño de muestra y su criterio, evidencia a pedir y responsables. Anota los controles con deficiencias del trimestre anterior.",
+            "suggestion": "Prepara las pruebas de controles del trimestre"
+          },
+          "en": {
+            "text": "Prepare the controls tests of {{trimestre}}: controls to test, sample size and rationale, evidence to request and owners. Note the controls with deficiencies from the previous quarter.",
+            "suggestion": "Prepare the quarter's controls tests"
+          },
+          "pt": {
+            "text": "Prepare os testes de controles de {{trimestre}}: controles a testar, tamanho da amostra e critério, evidência a pedir e responsáveis. Anote os controles com deficiências do trimestre anterior.",
+            "suggestion": "Prepare os testes de controles do trimestre"
+          }
+        }
+      }
+    },
+    {
+      "id": "audit.calendario_regulatorio",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "confirm": {
+        "es": "Las fechas regulatorias dependen del país y del sector: revisa con tu asesor antes de actuar.",
+        "en": "Regulatory dates depend on the country and sector: check with your advisor before acting.",
+        "pt": "As datas regulatórias dependem do país e do setor: revise com seu assessor antes de agir."
+      },
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión del calendario regulatorio",
+          "note": "Obligaciones del mes con dueño y fuente; las fechas sin fuente se revisan con el asesor."
+        },
+        "en": {
+          "title": "Regulatory calendar review",
+          "note": "The month's obligations with owner and source; dates without a source are checked with the advisor."
+        },
+        "pt": {
+          "title": "Revisão do calendário regulatório",
+          "note": "Obrigações do mês com dono e fonte; as datas sem fonte são revisadas com o assessor."
+        }
+      },
+      "task": {
+        "agent_role": "internal_auditor",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Plan de auditoría",
+        "i18n": {
+          "es": {
+            "text": "Lista las obligaciones regulatorias de {{mes}} que ya tenemos en el calendario, con dueño y fuente. Marca las fechas sin fuente para revisarlas con tu asesor; no inventes obligaciones.",
+            "suggestion": "Lista las obligaciones regulatorias del mes"
+          },
+          "en": {
+            "text": "List the regulatory obligations of {{mes}} already in our calendar, with owner and source. Flag dates without a source to check with your advisor; do not invent obligations.",
+            "suggestion": "List the month's regulatory obligations"
+          },
+          "pt": {
+            "text": "Liste as obrigações regulatórias de {{mes}} que já temos no calendário, com dono e fonte. Marque as datas sem fonte para revisar com seu assessor; não invente obrigações.",
+            "suggestion": "Liste as obrigações regulatórias do mês"
+          }
+        }
+      }
+    },
+    {
+      "id": "audit.seguimiento_acciones",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 5
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de acciones y hallazgos (cada viernes)",
+          "note": "Acciones vencidas o por vencer y recordatorio al responsable."
+        },
+        "en": {
+          "title": "Follow-up of actions and findings (every Friday)",
+          "note": "Overdue or due actions and a reminder to the owner."
+        },
+        "pt": {
+          "title": "Acompanhamento de ações e achados (toda sexta)",
+          "note": "Ações vencidas ou a vencer e lembrete ao responsável."
+        }
+      },
+      "task": {
+        "agent_role": "internal_auditor",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Hallazgos y acciones",
+        "i18n": {
+          "es": {
+            "text": "Revisa las acciones correctivas abiertas: marca las vencidas y las que vencen en los próximos 14 días, las que no tienen responsable, y redacta el recordatorio para cada responsable.",
+            "suggestion": "Revisa las acciones correctivas vencidas"
+          },
+          "en": {
+            "text": "Review the open corrective actions: flag overdue ones, those due in the next 14 days and those without an owner, and draft the reminder for each owner.",
+            "suggestion": "Review the overdue corrective actions"
+          },
+          "pt": {
+            "text": "Revise as ações corretivas abertas: marque as vencidas, as que vencem nos próximos 14 dias e as sem responsável, e redija o lembrete para cada responsável.",
+            "suggestion": "Revise as ações corretivas vencidas"
+          }
+        }
+      }
+    }
+  ]
+}

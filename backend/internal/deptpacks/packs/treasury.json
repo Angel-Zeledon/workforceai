@@ -1,0 +1,199 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "treasury",
+  "requests": [
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Posición de caja del día",
+          "text": "Con el extracto del banco {{banco}} (archivo {{archivo}}) calcula la posición de caja del día por cuenta y en total, verifica que el saldo final cuadre con el movimiento y lista lo que no entiendes."
+        },
+        "en": {
+          "title": "Cash position of the day",
+          "text": "With the {{banco}} bank statement (file {{archivo}}) work out the day's cash position per account and in total, check that the closing balance matches the movements and list what you do not understand."
+        },
+        "pt": {
+          "title": "Posição de caixa do dia",
+          "text": "Com o extrato do banco {{banco}} (arquivo {{archivo}}) calcule a posição de caixa do dia por conta e no total, confira se o saldo final bate com a movimentação e liste o que não entender."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Pronóstico de caja a 13 semanas",
+          "text": "Arma el pronóstico de caja a 13 semanas desde {{semana_inicio}} con el extracto {{archivo_banco}}, las cuentas por pagar {{archivo_pagar}} y las por cobrar {{archivo_cobrar}}. Escribe cada supuesto y marca las semanas con saldo bajo."
+        },
+        "en": {
+          "title": "13-week cash-flow forecast",
+          "text": "Build the 13-week cash-flow forecast starting {{semana_inicio}} from the statement {{archivo_banco}}, payables {{archivo_pagar}} and receivables {{archivo_cobrar}}. Write down each assumption and flag the weeks with a low balance."
+        },
+        "pt": {
+          "title": "Previsão de caixa de 13 semanas",
+          "text": "Monte a previsão de caixa de 13 semanas a partir de {{semana_inicio}} com o extrato {{archivo_banco}}, contas a pagar {{archivo_pagar}} e a receber {{archivo_cobrar}}. Escreva cada premissa e marque as semanas com saldo baixo."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Lote de pagos para aprobar",
+          "text": "Prepara el lote de pagos del {{fecha}} con las facturas vencidas de {{archivo}}. Lista beneficiario, cuenta, importe y quién debe aprobar según el monto. Es un borrador: otra persona lo aprueba y otra lo libera en el banco."
+        },
+        "en": {
+          "title": "Payment batch for approval",
+          "text": "Prepare the payment batch of {{fecha}} from the overdue invoices in {{archivo}}. List payee, account, amount and who must approve according to the amount. It is a draft: another person approves it and another releases it at the bank."
+        },
+        "pt": {
+          "title": "Lote de pagamentos para aprovar",
+          "text": "Prepare o lote de pagamentos de {{fecha}} com as faturas vencidas de {{archivo}}. Liste beneficiário, conta, valor e quem deve aprovar conforme o valor. É um rascunho: outra pessoa aprova e outra libera no banco."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Cambios de cuenta bancaria a verificar",
+          "text": "Compara las cuentas de los beneficiarios del lote {{archivo_lote}} con el registro {{archivo_registro}}. Marca las cuentas nuevas o cambiadas y qué verificación por llamada falta antes de pagar."
+        },
+        "en": {
+          "title": "Bank account changes to verify",
+          "text": "Compare the payees' accounts in the batch {{archivo_lote}} with the register {{archivo_registro}}. Flag new or changed accounts and which call-back verification is missing before paying."
+        },
+        "pt": {
+          "title": "Mudanças de conta bancária a verificar",
+          "text": "Compare as contas dos beneficiários do lote {{archivo_lote}} com o cadastro {{archivo_registro}}. Marque as contas novas ou alteradas e qual verificação por ligação falta antes de pagar."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Movimientos atípicos del extracto",
+          "text": "Revisa el extracto {{archivo}} del periodo {{periodo}} y marca movimientos repetidos, fuera de horario, a una cuenta nueva o con importes redondos. Para cada uno di por qué lo marcas; no concluyas que es fraude."
+        },
+        "en": {
+          "title": "Unusual movements in the statement",
+          "text": "Review the statement {{archivo}} for the period {{periodo}} and flag repeated movements, out-of-hours ones, to a new account or with round amounts. For each one say why you flag it; do not conclude it is fraud."
+        },
+        "pt": {
+          "title": "Movimentos atípicos do extrato",
+          "text": "Revise o extrato {{archivo}} do período {{periodo}} e marque movimentos repetidos, fora do horário, para uma conta nova ou com valores redondos. Para cada um diga por que marcou; não conclua que é fraude."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Exposición a divisas",
+          "text": "Con las cuentas por pagar y cobrar en moneda extranjera de {{archivo}}, resume la exposición por moneda y por mes de vencimiento y el efecto de una variación de {{variacion}} % en el tipo de cambio. Sin recomendar coberturas."
+        },
+        "en": {
+          "title": "Foreign-exchange exposure",
+          "text": "With the foreign-currency payables and receivables in {{archivo}}, summarise the exposure per currency and due month and the effect of a {{variacion}} % move in the exchange rate. No hedging advice."
+        },
+        "pt": {
+          "title": "Exposição cambial",
+          "text": "Com as contas a pagar e a receber em moeda estrangeira de {{archivo}}, resuma a exposição por moeda e mês de vencimento e o efeito de uma variação de {{variacion}} % no câmbio. Sem recomendar hedge."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "i18n": {
+        "es": {
+          "title": "Poderes y firmantes por vencer",
+          "text": "Revisa el registro de cuentas y firmantes {{archivo}} y lista los poderes vencidos o que vencen en los próximos {{dias}} días, qué monto puede firmar cada persona y qué cuentas quedarían sin firmante. Revisa con tu asesor los poderes legales."
+        },
+        "en": {
+          "title": "Signatory powers about to expire",
+          "text": "Review the register of accounts and signatories {{archivo}} and list the powers that have expired or expire in the next {{dias}} days, what amount each person may sign and which accounts would be left without a signatory. Check legal powers with your advisor."
+        },
+        "pt": {
+          "title": "Poderes e assinantes a vencer",
+          "text": "Revise o cadastro de contas e assinantes {{archivo}} e liste os poderes vencidos ou que vencem nos próximos {{dias}} dias, qual valor cada pessoa pode assinar e quais contas ficariam sem assinante. Revise os poderes legais com seu assessor."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "finance_treasury",
+      "cadence": "daily",
+      "i18n": {
+        "es": {
+          "title": "Posición de caja (cada día hábil)",
+          "text": "Calcula la posición de caja del día con los extractos importados, verifica los saldos y lista los movimientos que no entiendes."
+        },
+        "en": {
+          "title": "Cash position (every business day)",
+          "text": "Work out the day's cash position from the imported statements, verify the balances and list the movements you do not understand."
+        },
+        "pt": {
+          "title": "Posição de caixa (todo dia útil)",
+          "text": "Calcule a posição de caixa do dia com os extratos importados, confira os saldos e liste os movimentos que não entender."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Lote de pagos de la semana",
+          "text": "Prepara el borrador del lote de pagos de la semana con las facturas por vencer, la verificación de cuentas cambiadas y quién aprueba cada monto. No se paga nada desde aquí."
+        },
+        "en": {
+          "title": "This week's payment batch",
+          "text": "Prepare the draft payment batch of the week from the invoices coming due, the check of changed accounts and who approves each amount. Nothing is paid from here."
+        },
+        "pt": {
+          "title": "Lote de pagamentos da semana",
+          "text": "Prepare o rascunho do lote de pagamentos da semana com as faturas a vencer, a verificação de contas alteradas e quem aprova cada valor. Nada é pago daqui."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Pronóstico de caja a 13 semanas",
+          "text": "Actualiza el pronóstico de caja a 13 semanas con lo real de la semana, explica las diferencias contra lo previsto y marca las semanas con saldo bajo."
+        },
+        "en": {
+          "title": "13-week cash forecast",
+          "text": "Update the 13-week cash forecast with the week's actuals, explain the differences against the forecast and flag weeks with a low balance."
+        },
+        "pt": {
+          "title": "Previsão de caixa de 13 semanas",
+          "text": "Atualize a previsão de caixa de 13 semanas com o realizado da semana, explique as diferenças contra o previsto e marque as semanas com saldo baixo."
+        }
+      }
+    },
+    {
+      "agent_role": "finance_treasury",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Conciliación bancaria y movimientos atípicos",
+          "text": "Concilia los extractos del mes anterior con el auxiliar de bancos, lista las partidas abiertas con su antigüedad y los movimientos atípicos para revisión humana."
+        },
+        "en": {
+          "title": "Bank reconciliation and unusual movements",
+          "text": "Reconcile last month's statements with the bank ledger, list the open items with their age and the unusual movements for human review."
+        },
+        "pt": {
+          "title": "Conciliação bancária e movimentos atípicos",
+          "text": "Concilie os extratos do mês anterior com o auxiliar de bancos, liste os itens em aberto com sua idade e os movimentos atípicos para revisão humana."
+        }
+      }
+    }
+  ]
+}

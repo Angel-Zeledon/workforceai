@@ -26,16 +26,19 @@ const PracticePrefix = "ejemplo_"
 const practiceNow = "2026-12-15"
 
 var deptGenerators = map[string]func(p Params) []File{
-	"accounting":  genAccountingPractice,
-	"procurement": genProcurementPractice,
-	"hr":          genHRPractice,
-	"sales":       genSalesPractice,
-	"support":     genSupportPractice,
-	"legal":       genLegalPractice,
-	"operations":  genOperationsPractice,
-	"marketing":   genMarketingPractice,
-	"it_support":  genITPractice,
-	"direction":   genDirectionPractice,
+	"accounting":       genAccountingPractice,
+	"procurement":      genProcurementPractice,
+	"hr":               genHRPractice,
+	"sales":            genSalesPractice,
+	"support":          genSupportPractice,
+	"legal":            genLegalPractice,
+	"operations":       genOperationsPractice,
+	"marketing":        genMarketingPractice,
+	"it_support":       genITPractice,
+	"direction":        genDirectionPractice,
+	"treasury":         genTreasuryPractice,
+	"compliance_audit": genComplianceAuditPractice,
+	"quality_ehs":      genQualityEHSPractice,
 }
 
 // DepartmentProfessions lists the professions that have a practice set, sorted.

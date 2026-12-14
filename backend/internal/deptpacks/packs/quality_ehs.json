@@ -1,0 +1,199 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "quality_ehs",
+  "requests": [
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Ficha de no conformidad",
+          "text": "Con la descripción {{descripcion}} y los registros {{archivo}} prepara la ficha de no conformidad: hecho, área, causa raíz propuesta, acciones correctiva y preventiva con responsable y fecha, y cómo se verificará su eficacia."
+        },
+        "en": {
+          "title": "Non-conformity sheet",
+          "text": "From the description {{descripcion}} and the records {{archivo}} prepare the non-conformity sheet: fact, area, proposed root cause, corrective and preventive actions with owner and date, and how effectiveness will be verified."
+        },
+        "pt": {
+          "title": "Ficha de não conformidade",
+          "text": "Com a descrição {{descripcion}} e os registros {{archivo}} prepare a ficha de não conformidade: fato, área, causa raiz proposta, ações corretiva e preventiva com responsável e data, e como a eficácia será verificada."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Reporte de incidente o cuasi accidente",
+          "text": "Con el relato {{relato}} (y la foto {{archivo}} si la hay) redacta el reporte de incidente: qué pasó, dónde, cuándo, daño o riesgo, acción inmediata y causa probable. Sin culpar a nadie ni suponer datos de salud."
+        },
+        "en": {
+          "title": "Incident or near-miss report",
+          "text": "From the account {{relato}} (and the photo {{archivo}} if any) draft the incident report: what happened, where, when, harm or risk, immediate action and probable cause. Blame no one and assume no health data."
+        },
+        "pt": {
+          "title": "Relatório de incidente ou quase acidente",
+          "text": "Com o relato {{relato}} (e a foto {{archivo}} se houver) redija o relatório de incidente: o que aconteceu, onde, quando, dano ou risco, ação imediata e causa provável. Sem culpar ninguém nem supor dados de saúde."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Lista de inspección",
+          "text": "Prepara la lista de inspección de {{area}} con los puntos de {{archivo}}, el criterio de cumplimiento de cada uno y un espacio para foto y observación. Resume después los hallazgos de la inspección ya hecha."
+        },
+        "en": {
+          "title": "Inspection checklist",
+          "text": "Prepare the inspection checklist for {{area}} with the points in {{archivo}}, the pass criterion of each and a space for photo and remark. Then summarise the findings of the completed inspection."
+        },
+        "pt": {
+          "title": "Lista de inspeção",
+          "text": "Prepare a lista de inspeção de {{area}} com os pontos de {{archivo}}, o critério de conformidade de cada um e um espaço para foto e observação. Depois resuma os achados da inspeção feita."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Procedimientos vencidos",
+          "text": "Revisa la lista de procedimientos {{archivo}} y marca los vencidos, los que vencen en {{dias}} días y los sin dueño. Propón quién debe revisarlos. No cites un procedimiento vencido como vigente."
+        },
+        "en": {
+          "title": "Expired procedures",
+          "text": "Review the procedure list {{archivo}} and flag expired ones, those expiring in {{dias}} days and those without an owner. Propose who should review them. Do not cite an expired procedure as current."
+        },
+        "pt": {
+          "title": "Procedimentos vencidos",
+          "text": "Revise a lista de procedimentos {{archivo}} e marque os vencidos, os que vencem em {{dias}} dias e os sem dono. Proponha quem deve revisá-los. Não cite um procedimento vencido como vigente."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Matriz de capacitación por puesto",
+          "text": "Con la plantilla {{archivo}} y los cursos requeridos por puesto, arma la matriz de capacitación: quién tiene cada curso, vigencia y quién está por vencer o sin cumplir."
+        },
+        "en": {
+          "title": "Training matrix per position",
+          "text": "With the staff list {{archivo}} and the courses required per position, build the training matrix: who holds each course, validity and who is about to expire or non-compliant."
+        },
+        "pt": {
+          "title": "Matriz de treinamento por cargo",
+          "text": "Com a lista de pessoal {{archivo}} e os cursos exigidos por cargo, monte a matriz de treinamento: quem tem cada curso, validade e quem está para vencer ou em descumprimento."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Programa de auditorías internas ISO",
+          "text": "Propón el programa de auditorías internas {{anio}} de {{norma}} para los procesos de {{archivo}}: proceso, trimestre, auditor distinto del dueño del proceso y criterio. Es un borrador; revisa con tu asesor cómo aplica la norma a tu empresa."
+        },
+        "en": {
+          "title": "ISO internal audit programme",
+          "text": "Propose the {{anio}} internal audit programme of {{norma}} for the processes in {{archivo}}: process, quarter, an auditor other than the process owner, and criterion. It is a draft; check with your advisor how the standard applies to your company."
+        },
+        "pt": {
+          "title": "Programa de auditorias internas ISO",
+          "text": "Proponha o programa de auditorias internas {{anio}} de {{norma}} para os processos de {{archivo}}: processo, trimestre, auditor diferente do dono do processo e critério. É um rascunho; revise com seu assessor como a norma se aplica à sua empresa."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "i18n": {
+        "es": {
+          "title": "Indicadores de calidad y seguridad",
+          "text": "Con los registros {{archivo}} del periodo {{periodo}} calcula no conformidades abiertas y vencidas, partes por millón, y frecuencia y gravedad de accidentes. Muestra la fórmula y las horas trabajadas usadas."
+        },
+        "en": {
+          "title": "Quality and safety indicators",
+          "text": "From the records {{archivo}} for the period {{periodo}} compute open and overdue non-conformities, parts per million, and accident frequency and severity. Show the formula and the hours worked used."
+        },
+        "pt": {
+          "title": "Indicadores de qualidade e segurança",
+          "text": "Com os registros {{archivo}} do período {{periodo}} calcule não conformidades abertas e vencidas, partes por milhão, e frequência e gravidade de acidentes. Mostre a fórmula e as horas trabalhadas usadas."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "quality_ehs",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de acciones y no conformidades",
+          "text": "Revisa las no conformidades y acciones abiertas: marca las vencidas y las que vencen esta semana y redacta el recordatorio para cada responsable."
+        },
+        "en": {
+          "title": "Follow-up of actions and non-conformities",
+          "text": "Review the open non-conformities and actions: flag overdue ones and those due this week and draft the reminder for each owner."
+        },
+        "pt": {
+          "title": "Acompanhamento de ações e não conformidades",
+          "text": "Revise as não conformidades e ações abertas: marque as vencidas e as que vencem esta semana e redija o lembrete para cada responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Inspecciones y procedimientos por vencer",
+          "text": "Lista las inspecciones del mes, las calibraciones y los procedimientos que vencen en los próximos 30 días, con dueño y fecha."
+        },
+        "en": {
+          "title": "Inspections and procedures expiring",
+          "text": "List the month's inspections, calibrations and the procedures expiring in the next 30 days, with owner and date."
+        },
+        "pt": {
+          "title": "Inspeções e procedimentos a vencer",
+          "text": "Liste as inspeções do mês, as calibrações e os procedimentos que vencem nos próximos 30 dias, com dono e data."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Indicadores de calidad y seguridad del mes",
+          "text": "Calcula los indicadores del mes anterior (no conformidades, partes por millón, frecuencia y gravedad de accidentes) y explica los cambios contra el mes previo."
+        },
+        "en": {
+          "title": "Monthly quality and safety indicators",
+          "text": "Compute last month's indicators (non-conformities, parts per million, accident frequency and severity) and explain the changes against the previous month."
+        },
+        "pt": {
+          "title": "Indicadores mensais de qualidade e segurança",
+          "text": "Calcule os indicadores do mês anterior (não conformidades, partes por milhão, frequência e gravidade de acidentes) e explique as mudanças contra o mês anterior."
+        }
+      }
+    },
+    {
+      "agent_role": "quality_ehs",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Capacitaciones y certificados por vencer",
+          "text": "Revisa la matriz de capacitación y lista las constancias y certificados que vencen el próximo trimestre, por persona y puesto, con el curso que renovar."
+        },
+        "en": {
+          "title": "Training and certificates expiring",
+          "text": "Review the training matrix and list the records and certificates that expire next quarter, per person and position, with the course to renew."
+        },
+        "pt": {
+          "title": "Treinamentos e certificados a vencer",
+          "text": "Revise a matriz de treinamento e liste os comprovantes e certificados que vencem no próximo trimestre, por pessoa e cargo, com o curso a renovar."
+        }
+      }
+    }
+  ]
+}

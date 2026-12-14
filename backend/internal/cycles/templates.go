@@ -23,6 +23,10 @@ const (
 	ProfLegal     = "legal"
 	ProfSupport   = "support"
 	ProfDirection = "direction"
+	// Treasury, compliance/risk/internal audit and quality/EHS (professions of internal/roles/professions.go).
+	ProfTreasury        = "treasury"
+	ProfComplianceAudit = "compliance_audit"
+	ProfQualityEHS      = "quality_ehs"
 )
 
 // Audiences of a task: who gets it as a suggestion in the chat.

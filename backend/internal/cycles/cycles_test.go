@@ -306,7 +306,7 @@ func TestCountryWithoutData(t *testing.T) {
 
 func TestTemplatesAreHonest(t *testing.T) {
 	profs := Professions()
-	if len(profs) != 5 {
+	if len(profs) != 8 {
 		t.Fatalf("professions: %v", profs)
 	}
 	legal := 0
@@ -377,7 +377,9 @@ func TestRender(t *testing.T) {
 
 func TestInferProfession(t *testing.T) {
 	for name, want := range map[string]string{"Finanzas": ProfFinance, "Cuentas por pagar": ProfFinance, "RR. HH.": ProfHR, "Recursos Humanos": ProfHR, "Legal": ProfLegal,
-		"Jurídico": ProfLegal, "Atención al cliente": ProfSupport, "Dirección": ProfDirection, "Ventas": "", "Operaciones": ""} {
+		"Jurídico": ProfLegal, "Atención al cliente": ProfSupport, "Dirección": ProfDirection, "Ventas": "", "Operaciones": "",
+		"Tesorería": ProfTreasury, "Treasury": ProfTreasury, "Cumplimiento, riesgos y auditoría interna": ProfComplianceAudit, "Internal audit": ProfComplianceAudit, "Cumplimiento": ProfLegal,
+		"Calidad y EHS": ProfQualityEHS, "Seguridad e higiene": ProfQualityEHS} {
 		if got := InferProfession(name); got != want {
 			t.Errorf("InferProfession(%q) = %q, want %q", name, got, want)
 		}

@@ -42,6 +42,10 @@ var professions = []Profession{
 	{Key: "it_support", Roles: []string{"it_support"}, teams: map[string]string{"es": "TI y mesa de ayuda", "en": "IT and service desk", "pt": "TI e service desk"}},
 	{Key: "hr", Roles: []string{"hr"}, teams: map[string]string{"es": "Recursos Humanos", "en": "People", "pt": "Recursos Humanos"}},
 	{Key: "direction", Roles: []string{"analyst", "project_manager"}, teams: map[string]string{"es": "Dirección", "en": "Management", "pt": "Direção"}},
+	// Treasury, compliance/risk/internal audit and quality/EHS are departments of a large company with their own work.
+	{Key: "treasury", Roles: []string{"finance_treasury"}, teams: map[string]string{"es": "Tesorería", "en": "Treasury", "pt": "Tesouraria"}},
+	{Key: "compliance_audit", Roles: []string{"internal_auditor"}, teams: map[string]string{"es": "Cumplimiento, riesgos y auditoría interna", "en": "Compliance, risk and internal audit", "pt": "Compliance, riscos e auditoria interna"}},
+	{Key: "quality_ehs", Roles: []string{"quality_ehs"}, teams: map[string]string{"es": "Calidad y EHS", "en": "Quality and EHS", "pt": "Qualidade e EHS"}},
 	{Key: "education", Roles: nil, teams: map[string]string{"es": "Capacitación", "en": "Training", "pt": "Treinamento"}},
 	{Key: ProfessionOther, Roles: nil, teams: map[string]string{"es": "General", "en": "General", "pt": "Geral"}},
 }
@@ -126,6 +130,21 @@ var officeFolders = map[string]map[string][]string{
 		"es": {"Paquetes del consejo", "Actas y acuerdos", "OKR", "Resúmenes ejecutivos", "Estatus de proyectos", "Políticas"},
 		"en": {"Board packs", "Minutes and actions", "OKRs", "Executive summaries", "Project status", "Policies"},
 		"pt": {"Pacotes do conselho", "Atas e ações", "OKRs", "Resumos executivos", "Status de projetos", "Políticas"},
+	},
+	"treasury": {
+		"es": {"Extractos y posición de caja", "Pronóstico de caja", "Pagos y lotes", "Cuentas bancarias y poderes", "Divisas", "Políticas"},
+		"en": {"Statements and cash position", "Cash forecast", "Payments and batches", "Bank accounts and signatories", "Foreign exchange", "Policies"},
+		"pt": {"Extratos e posição de caixa", "Previsão de caixa", "Pagamentos e lotes", "Contas bancárias e procuradores", "Câmbio", "Políticas"},
+	},
+	"compliance_audit": {
+		"es": {"Registro de riesgos", "Controles y pruebas", "Plan de auditoría", "Hallazgos y acciones", "Atestación de políticas", "Políticas"},
+		"en": {"Risk register", "Controls and testing", "Audit plan", "Findings and actions", "Policy attestation", "Policies"},
+		"pt": {"Registro de riscos", "Controles e testes", "Plano de auditoria", "Achados e ações", "Atestação de políticas", "Políticas"},
+	},
+	"quality_ehs": {
+		"es": {"No conformidades y CAPA", "Incidentes", "Inspecciones", "Procedimientos vigentes", "Capacitación y competencias", "Políticas"},
+		"en": {"Non-conformities and CAPA", "Incidents", "Inspections", "Procedures in force", "Training and competence", "Policies"},
+		"pt": {"Não conformidades e CAPA", "Incidentes", "Inspeções", "Procedimentos vigentes", "Treinamento e competências", "Políticas"},
 	},
 	"education": {
 		"es": {"Programas de capacitación", "Evaluaciones", "Rúbricas", "Resultados"},
