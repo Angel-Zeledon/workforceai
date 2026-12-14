@@ -40,7 +40,7 @@ var text = map[string]map[string]string{
 		"wApproved":   "aprobada",
 		"wRejected":   "rechazada",
 		"wPending":    "pendiente",
-		"rUnlinked":   "Tu cuenta de Slack no está vinculada a AI Workforce OS. En la app abre Seguridad › Slack, pide un código y escribe aquí `%s vincular <código>`.",
+		"rUnlinked":   "Tu cuenta de Slack no está vinculada a mymlflow Oficinas. En la app abre Seguridad › Slack, pide un código y escribe aquí `%s vincular <código>`.",
 		"rNotMember":  "Tu cuenta ya no pertenece a esta organización.",
 		"rForbidden":  "Tu rol no puede decidir aprobaciones.",
 		"rRole":       "Esta aprobación necesita un rol más alto que el tuyo.",
@@ -69,7 +69,7 @@ var text = map[string]map[string]string{
 		"linkUsage":   "Escribe `%s vincular <código>` con el código que te da la app.",
 		"unlinkOK":    "Tu cuenta de Slack quedó desvinculada.",
 		"unlinkNone":  "No había nada que desvincular.",
-		"test":        "Prueba de AI Workforce OS: el canal funciona. No hay nada que aprobar.",
+		"test":        "Prueba de mymlflow Oficinas: el canal funciona. No hay nada que aprobar.",
 	},
 	"en": {
 		"intro":       "An agent needs your decision.",
@@ -90,7 +90,7 @@ var text = map[string]map[string]string{
 		"wApproved":   "approved",
 		"wRejected":   "rejected",
 		"wPending":    "pending",
-		"rUnlinked":   "Your Slack account is not linked to AI Workforce OS. In the app open Security › Slack, get a code and type `%s link <code>` here.",
+		"rUnlinked":   "Your Slack account is not linked to mymlflow Office. In the app open Security › Slack, get a code and type `%s link <code>` here.",
 		"rNotMember":  "Your account no longer belongs to this organization.",
 		"rForbidden":  "Your role cannot decide approvals.",
 		"rRole":       "This approval needs a higher role than yours.",
@@ -119,7 +119,7 @@ var text = map[string]map[string]string{
 		"linkUsage":   "Type `%s link <code>` with the code the app gives you.",
 		"unlinkOK":    "Your Slack account was unlinked.",
 		"unlinkNone":  "There was nothing to unlink.",
-		"test":        "AI Workforce OS test: the channel works. There is nothing to approve.",
+		"test":        "mymlflow Office test: the channel works. There is nothing to approve.",
 	},
 	"pt": {
 		"intro":       "Um agente precisa da sua decisão.",
@@ -140,7 +140,7 @@ var text = map[string]map[string]string{
 		"wApproved":   "aprovada",
 		"wRejected":   "rejeitada",
 		"wPending":    "pendente",
-		"rUnlinked":   "Sua conta do Slack não está vinculada ao AI Workforce OS. No app abra Segurança › Slack, peça um código e digite aqui `%s vincular <código>`.",
+		"rUnlinked":   "Sua conta do Slack não está vinculada ao mymlflow Escritórios. No app abra Segurança › Slack, peça um código e digite aqui `%s vincular <código>`.",
 		"rNotMember":  "Sua conta não pertence mais a esta organização.",
 		"rForbidden":  "Seu papel não pode decidir aprovações.",
 		"rRole":       "Esta aprovação precisa de um papel mais alto que o seu.",
@@ -169,7 +169,7 @@ var text = map[string]map[string]string{
 		"linkUsage":   "Digite `%s vincular <código>` com o código que o app lhe dá.",
 		"unlinkOK":    "Sua conta do Slack foi desvinculada.",
 		"unlinkNone":  "Não havia nada para desvincular.",
-		"test":        "Teste do AI Workforce OS: o canal funciona. Não há nada para aprovar.",
+		"test":        "Teste do mymlflow Escritórios: o canal funciona. Não há nada para aprovar.",
 	},
 }
 

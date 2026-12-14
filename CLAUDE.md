@@ -10,6 +10,14 @@ learning.mymlflow.com (`apps/learn` del repo mlflow), por profesión: data engin
 (cómo usar la app en su trabajo y similitudes con otros programas que ya conocen). Renombrar la marca en pantallas,
 landing y documentación es un trabajo pendiente y coordinado entre los dos repos: no se hace a medias.
 
+**Nombres y direcciones (decisión del dueño, 2026-12-14):** esta app es **mymlflow Office** (es: «mymlflow Oficinas», pt: «mymlflow
+Escritórios») en https://office.mymlflow.com; Office es el producto principal y completo (una oficina cubre todo lo que un corporativo necesita para dar IA a cada departamento).
+**mymlflow Labs** (https://labs.mymlflow.com) es la ampliación para el equipo que necesite ML avanzado (entrenar, desplegar y vigilar
+modelos propios): se presenta así, nunca como un producto al mismo nivel. https://app.mymlflow.com es el portal para elegir app. La landing y la documentación de Office viven en mymlflow.com (`/office`, `/docs/office`; es: `/es/...`) y el
+aprendizaje en learning.mymlflow.com/office. Las dos apps son independientes (cuentas e instalaciones separadas). La carpeta `landing/`
+de este repo está retirada. Se mantienen a propósito los identificadores técnicos (módulo Go `aiworkforce/backend`, variables,
+tablas, rutas del VPS `/opt/workforceai`, `metadata.app = workforceai` de facturación, `/workforce` de Slack).
+
 ## Modelo de negocio (decisión del dueño, 2026-12-13)
 
 **Se vende on-premise**: el corporativo instala la app en su propia infraestructura (centro de datos, nube privada, incluso

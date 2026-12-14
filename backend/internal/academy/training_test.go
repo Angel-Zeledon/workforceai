@@ -136,7 +136,7 @@ func TestEmployeeExamIsRetiredButCertificatesStayVerifiable(t *testing.T) {
 	}
 	svc := academy.New(academy.Config{Store: st})
 	v, err := svc.Verify(ctx, "wfa 2345 6789")
-	if err != nil || !v.Valid || v.Cert != "empleado" || v.Title != "Usuario certificado de AI Workforce" || !v.IssuedAt.Equal(issued) {
+	if err != nil || !v.Valid || v.Cert != "empleado" || v.Title != "Usuario certificado de mymlflow Oficinas" || !v.IssuedAt.Equal(issued) {
 		t.Fatalf("verify: %+v %v", v, err)
 	}
 	me, _ := svc.Me(ctx, "org", "u1")

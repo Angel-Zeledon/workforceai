@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useHome } from "@/lib/home";
 import { logout, useSession } from "@/lib/session";
+import { SWITCH_APP_URL, docsUrl, learningUrl } from "@/lib/config";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { useNeedsYou } from "@/lib/needsYou";
@@ -75,7 +76,7 @@ function History({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function AccountFoot({ onNavigate }: { onNavigate?: () => void }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const router = useRouter();
   const user = useSession((s) => s.user);
   const offices = useCurrentOfficeStore((s) => s.offices);
@@ -98,6 +99,12 @@ function AccountFoot({ onNavigate }: { onNavigate?: () => void }) {
         <div role="menu" data-testid="nav-account-menu" className="absolute inset-x-2.5 bottom-[calc(100%-4px)] z-10 rounded-[10px] border border-line bg-panel p-1 shadow-float">
           <button type="button" role="menuitem" data-testid="nav-settings" onClick={() => { setOpen(false); onNavigate?.(); router.push("/settings"); }}
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="settings" size={15} className="text-mute" />{t("nav.settings")}</button>
+          {docsUrl(locale) && <button type="button" role="menuitem" data-testid="nav-docs" onClick={() => { setOpen(false); window.open(docsUrl(locale), "_blank", "noopener,noreferrer"); }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.docs")}</button>}
+          {learningUrl(locale) && <button type="button" role="menuitem" data-testid="nav-learning" onClick={() => { setOpen(false); window.open(learningUrl(locale), "_blank", "noopener,noreferrer"); }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.learning")}</button>}
+          {SWITCH_APP_URL && <button type="button" role="menuitem" data-testid="nav-switch-app" onClick={() => { setOpen(false); window.open(SWITCH_APP_URL, "_blank", "noopener,noreferrer"); }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-ink hover:bg-panel2"><Icon name="external" size={15} className="text-mute" />{t("nav.switchApp")}</button>}
           <button type="button" role="menuitem" data-testid="nav-logout" onClick={() => { setOpen(false); void logout().then(() => { window.location.href = "/login"; }); }}
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium text-err hover:bg-err/10"><Icon name="power" size={15} />{t("auth.logout")}</button>
         </div>
@@ -153,7 +160,7 @@ export function PersonSidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label={t("nav.main")} data-testid="sidebar" className="wf-nav flex h-full flex-col border-r border-line bg-panel text-ink">
       <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
         <AgentMark size={30} tone="dark" className="shrink-0" />
-        <span className="truncate text-[14px] font-semibold tracking-tight">AI Workforce OS</span>
+        <span className="truncate text-[14px] font-semibold tracking-tight">{t("brand.name")}</span>
       </div>
       <div className="shrink-0 space-y-0.5 px-2.5 pb-2">
         <button type="button" data-testid="nav-new-chat" onClick={newChat}

@@ -32,9 +32,9 @@ type Cert struct {
 
 // Certs are the three certifications, one per level of view of the corporate.
 var Certs = []Cert{
-	{ID: "empleado", Title: "Usuario certificado de AI Workforce", Level: "fundamentos", Retired: true},
+	{ID: "empleado", Title: "Usuario certificado de mymlflow Oficinas", Level: "fundamentos", Retired: true},
 	{ID: "lider", Title: "Líder de departamento certificado", Level: "asociado"},
-	{ID: "direccion", Title: "Administrador certificado de AI Workforce", Level: "experto"},
+	{ID: "direccion", Title: "Administrador certificado de mymlflow Oficinas", Level: "experto"},
 }
 
 // CertByID returns the certification with that id.

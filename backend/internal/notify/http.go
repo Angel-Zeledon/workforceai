@@ -120,7 +120,7 @@ func (s *Service) page(w http.ResponseWriter, loc string, status int, title, fai
 	e := html.EscapeString
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang="` + e(loc) + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">`)
-	b.WriteString(`<title>AI Workforce OS</title><style>body{font-family:system-ui,sans-serif;background:#f5f5f4;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}` +
+	b.WriteString(`<title>mymlflow Office</title><style>body{font-family:system-ui,sans-serif;background:#f5f5f4;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}` +
 		`main{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;max-width:460px;width:calc(100% - 32px)}h1{font-size:18px;margin:0 0 12px}` +
 		`.t{font-weight:600}.m{color:#555;font-size:14px}.d{color:#444;font-size:14px;white-space:pre-wrap}` +
 		`button,a.b{display:inline-block;margin-top:12px;padding:10px 18px;border:0;border-radius:6px;background:#047857;color:#fff;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer}` +

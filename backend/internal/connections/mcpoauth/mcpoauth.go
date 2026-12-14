@@ -278,7 +278,7 @@ func Probe(ctx context.Context, hc *http.Client, mcpURL string) (required bool, 
 		return false, ch, err
 	}
 	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{
-		"protocolVersion": "2025-03-26", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "workforce-ai", "version": "1"}}})
+		"protocolVersion": "2025-03-26", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "mymlflow-office", "version": "1"}}})
 	req, err := http.NewRequest(http.MethodPost, mcpURL, bytes.NewReader(body))
 	if err != nil {
 		return false, ch, &Error{Code: CodeInsecureURL}

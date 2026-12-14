@@ -1,4 +1,4 @@
-// Package m365 is the Microsoft 365 entry of a company (decision of the owner, 2026-12-13): `@Workforce` in Teams (a Bot
+// Package m365 is the Microsoft 365 entry of a company (decision of the owner, 2026-12-13): `@mymlflow Office` in Teams (a Bot
 // Framework bot, with approvals as Adaptive Cards) and the add-ins of Word, Excel, PowerPoint and Outlook.
 //
 // What this package guarantees, and the rest of the app keeps:

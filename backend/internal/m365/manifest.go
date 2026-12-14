@@ -46,9 +46,9 @@ func (c PackageConfig) AddinAudiences() []string {
 
 func shortName(c PackageConfig) string {
 	if n := strings.TrimSpace(c.OrgName); n != "" && len([]rune(n)) <= 18 {
-		return "Workforce · " + n
+		return "mymlflow · " + n
 	}
-	return "Workforce"
+	return "mymlflow Office"
 }
 
 // TeamsManifest is the manifest of the Teams app of the organization (a personal, group-chat and team bot).
@@ -64,8 +64,8 @@ func TeamsManifest(c PackageConfig) ([]byte, error) {
 	m := map[string]any{
 		"$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json", "manifestVersion": "1.17", "version": "1.0.0",
 		"id":        c.BotAppID,
-		"developer": map[string]any{"name": "Workforce", "websiteUrl": c.AppURL, "privacyUrl": c.AppURL + "/privacidad", "termsOfUseUrl": c.AppURL + "/terminos"},
-		"name":      map[string]any{"short": shortName(c), "full": "Workforce · agentes de tu empresa"},
+		"developer": map[string]any{"name": "mymlflow Office", "websiteUrl": c.AppURL, "privacyUrl": c.AppURL + "/privacidad", "termsOfUseUrl": c.AppURL + "/terminos"},
+		"name":      map[string]any{"short": shortName(c), "full": "mymlflow Office · agentes de tu empresa"},
 		"description": map[string]any{"short": "Los agentes de tu empresa, en Teams.",
 			"full": "Pide trabajo a los agentes de tu empresa desde Teams con tus permisos, y aprueba lo que espera tu decisión. Todo queda en la auditoría."},
 		"icons":       map[string]any{"color": "color.png", "outline": "outline.png"},
@@ -211,7 +211,7 @@ func AddinManifest(c PackageConfig, hostKey string) ([]byte, error) {
   xsi:type="%s">
   <Id>%s</Id>
   <Version>1.0.0.0</Version>
-  <ProviderName>Workforce</ProviderName>
+  <ProviderName>mymlflow Office</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="%s"/>
   <Description DefaultValue="Los agentes de tu empresa dentro de %s, con tus permisos. Nada se envía solo."/>
@@ -232,7 +232,7 @@ func AddinManifest(c PackageConfig, hostKey string) ([]byte, error) {
         <bt:Image id="Icon.16" DefaultValue="%s/icon-16.png"/><bt:Image id="Icon.32" DefaultValue="%s/icon-32.png"/><bt:Image id="Icon.80" DefaultValue="%s/icon-80.png"/>
       </bt:Images>
       <bt:Urls><bt:Url id="Taskpane.Url" DefaultValue="%s"/></bt:Urls>
-      <bt:ShortStrings><bt:String id="Group.Label" DefaultValue="Workforce"/><bt:String id="Task.Label" DefaultValue="Abrir Workforce"/></bt:ShortStrings>
+      <bt:ShortStrings><bt:String id="Group.Label" DefaultValue="mymlflow Office"/><bt:String id="Task.Label" DefaultValue="Abrir mymlflow Office"/></bt:ShortStrings>
       <bt:LongStrings><bt:String id="Task.Tip" DefaultValue="Pide trabajo a los agentes de tu empresa desde aquí."/></bt:LongStrings>
     </Resources>
     <WebApplicationInfo><Id>%s</Id><Resource>api://%s/%s</Resource><Scopes><Scope>openid</Scope><Scope>profile</Scope></Scopes></WebApplicationInfo>

@@ -1,4 +1,4 @@
-// Command server runs the AI Workforce OS backend.
+// Command server runs the mymlflow Office backend.
 package main
 
 import (

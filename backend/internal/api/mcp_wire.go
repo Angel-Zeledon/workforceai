@@ -103,7 +103,7 @@ func (s *server) mcpProtectedResource(w http.ResponseWriter, r *http.Request) {
 	b := s.mcpBase(r)
 	writeJSON(w, http.StatusOK, map[string]any{"resource": b + "/mcp", "authorization_servers": []string{b},
 		"scopes_supported": []string{publicapi.ScopeMCPRead, publicapi.ScopeMCPDraft, publicapi.ScopeMCPWrite}, "bearer_methods_supported": []string{"header"},
-		"resource_name": "AI Workforce OS"})
+		"resource_name": "mymlflow Office"})
 }
 
 func (s *server) mcpAuthServer(w http.ResponseWriter, r *http.Request) {

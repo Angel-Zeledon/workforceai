@@ -79,7 +79,7 @@ func BuildICS(name string, events []ICSEvent, now time.Time) string {
 	}
 	w("BEGIN:VCALENDAR")
 	w("VERSION:2.0")
-	w("PRODID:-//AI Workforce OS//Meetings//EN")
+	w("PRODID:-//mymlflow Office//Meetings//EN")
 	w("CALSCALE:GREGORIAN")
 	w("METHOD:PUBLISH")
 	if name != "" {

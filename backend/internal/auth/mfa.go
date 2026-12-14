@@ -53,7 +53,7 @@ func (r MFARecord) Enabled() bool { return !r.EnabledAt.IsZero() }
 
 const (
 	mfaChallengeTTL = 5 * time.Minute
-	mfaIssuer       = "AI Workforce OS"
+	mfaIssuer       = "mymlflow Office"
 	recoveryCodes   = 8
 )
 

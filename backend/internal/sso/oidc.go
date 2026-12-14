@@ -1,4 +1,4 @@
-// Package sso implements enterprise single sign-on for AI Workforce OS: generic OpenID Connect (authorization code flow
+// Package sso implements enterprise single sign-on for mymlflow Office: generic OpenID Connect (authorization code flow
 // with PKCE, state and nonce), verified e-mail domains (DNS TXT challenge) and the per-organization sign-in policy.
 // Design and threat model: docs/architecture/identity.md. Standard library only.
 package sso

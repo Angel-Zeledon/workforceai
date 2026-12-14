@@ -33,8 +33,8 @@ func buildPDF(d Doc) ([]byte, error) {
 	pdf.SetAutoPageBreak(true, 18)
 	pdf.SetCompression(true)
 	pdf.SetCreationDate(time.Now().UTC())
-	pdf.SetProducer("AI Workforce OS", true)
-	pdf.SetCreator("AI Workforce OS", true)
+	pdf.SetProducer("mymlflow Office", true)
+	pdf.SetCreator("mymlflow Office", true)
 	if d.Title != "" {
 		pdf.SetTitle(d.Title, true)
 	}

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { MOCK } from "@/lib/config";
+import { MOCK, SWITCH_APP_URL, docsUrl, learningUrl } from "@/lib/config";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { go } from "@/lib/navBridge";
@@ -16,6 +16,9 @@ import { useBootConnections } from "../security/ControlsChrome";
 import { showArea } from "@/lib/functionsLogic";
 import { useMyFunctions } from "@/lib/useMyFunctions";
 import { logout, orgLabel, switchOrg, useSession } from "@/lib/session";
+
+/** Opens a page of the mymlflow family in a new tab (no opener, no referrer). */
+function openExternal(url: string) { window.open(url, "_blank", "noopener,noreferrer"); }
 
 function Item({ icon, label, onClick, testid, disabled, danger, trailing, active, level }: {
   icon: IconName; label: string; onClick: () => void; testid: string; disabled?: boolean; danger?: boolean; trailing?: ReactNode; active?: boolean; level?: string;
@@ -41,7 +44,7 @@ const badge = (text: string, cls: string) => (
  * menu closing.
  */
 export function AccountMenu() {
-  const { t } = useT();
+  const { t, locale } = useT();
   useBootConnections();
   const [open, setOpen] = useState(false);
   const session = useSession();
@@ -135,6 +138,8 @@ export function AccountMenu() {
           )}
           <div className="py-1">
             <Item icon="doc" testid="learn-open" label={t("learn.menu")} onClick={run(() => go("/capacitacion"))} />
+            {docsUrl(locale) && <Item icon="external" testid="docs-open" label={t("nav.docs")} onClick={run(() => openExternal(docsUrl(locale)))} />}
+            {learningUrl(locale) && <Item icon="external" testid="learning-open" label={t("nav.learning")} onClick={run(() => openExternal(learningUrl(locale)))} />}
             {(isAdmin || isLead) && <Item icon="clipboard" testid="library-menu-open" label={t("biblio.menu")} onClick={run(() => go("/biblioteca"))} />}
           </div>
           <div className="py-1">
@@ -146,6 +151,7 @@ export function AccountMenu() {
               <Item icon="back" testid="demo-reset" label={t("hud.resetDemo")} onClick={run(reset)}
                 trailing={MOCK ? badge("Mock", "bg-violet-500/15 text-violet-700") : undefined} />
             )}
+            {SWITCH_APP_URL && <Item icon="external" testid="switch-app" label={t("nav.switchApp")} onClick={run(() => openExternal(SWITCH_APP_URL))} />}
             {signedIn && <Item icon="power" testid="logout" label={t("auth.logout")} onClick={run(() => { logout().then(() => { window.location.href = "/login"; }); })} />}
           </div>
         </div>

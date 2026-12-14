@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Creates in ONVO Pay the products and recurring prices of WorkforceAI's plans (docs/architecture/billing-onvo.md).
+"""Creates in ONVO Pay the products and recurring prices of mymlflow Office plans (docs/architecture/billing-onvo.md).
 
     ONVO_SECRET_KEY=onvo_test_secret_key_... python3 deploy/onvo-setup.py
 
@@ -8,7 +8,7 @@ Prints the ONVO_PRICE_* lines for deploy/vps/.env. Standard library only.
 
 Prices (USD, two months free when paid yearly): Pro 29 / 290, Max 99 / 990.
 The webhook is registered in the ONVO dashboard (Developers > Webhooks), not here: point it at
-https://app.workforceai.es/api/v1/billing/onvo/webhook and copy its secret into ONVO_WEBHOOK_SECRET.
+https://office.mymlflow.com/api/v1/billing/onvo/webhook and copy its secret into ONVO_WEBHOOK_SECRET.
 """
 import json
 import os
@@ -21,8 +21,8 @@ KEY = os.environ.get("ONVO_SECRET_KEY", "")
 
 PLANS = [
     # plan, product name, description, monthly cents, yearly cents
-    ("pro", "WorkforceAI Pro", "Para un equipo pequeño: 12 USD de IA al mes, 5 proyectos activos, 10 personas, 10 GB.", 2900, 29000),
-    ("max", "WorkforceAI Max", "Para varios equipos: 45 USD de IA al mes, 20 proyectos activos, 50 personas, 50 GB.", 9900, 99000),
+    ("pro", "mymlflow Office Pro", "Para un equipo pequeño: 12 USD de IA al mes, 5 proyectos activos, 10 personas, 10 GB.", 2900, 29000),
+    ("max", "mymlflow Office Max", "Para varios equipos: 45 USD de IA al mes, 20 proyectos activos, 50 personas, 50 GB.", 9900, 99000),
 ]
 
 
@@ -71,7 +71,7 @@ def main():
             env.append(f"ONVO_PRICE_{plan.upper()}_{period.upper()}={price['id']}")
     print("\nFor deploy/vps/.env:")
     print("\n".join(env))
-    print("\nWebhook (ONVO dashboard > Developers > Webhooks): https://app.workforceai.es/api/v1/billing/onvo/webhook")
+    print("\nWebhook (ONVO dashboard > Developers > Webhooks): https://office.mymlflow.com/api/v1/billing/onvo/webhook")
     print("then ONVO_WEBHOOK_SECRET=<its secret>, plus ONVO_SECRET_KEY, ONVO_PUBLISHABLE_KEY and PLANS=on.")
 
 

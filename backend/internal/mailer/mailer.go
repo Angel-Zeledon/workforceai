@@ -55,7 +55,7 @@ func (c SMTPConfig) Validate() error {
 		errs = append(errs, errors.New("SMTP_PORT must be a valid port"))
 	}
 	if _, err := mail.ParseAddress(c.From); err != nil {
-		errs = append(errs, errors.New("SMTP_FROM must be an address such as \"AI Workforce OS <no-reply@example.com>\""))
+		errs = append(errs, errors.New("SMTP_FROM must be an address such as \"mymlflow Office <no-reply@example.com>\""))
 	}
 	switch c.TLS {
 	case "tls", "starttls", "none":

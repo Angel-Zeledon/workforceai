@@ -1,6 +1,6 @@
 # Servidor MCP propio
 
-Decisión del dueño: «quiero que el sistema completo se pueda controlar con un MCP». Claude Desktop, ChatGPT, Copilot, Cursor o los agentes de la propia empresa pueden operar AI Workforce OS por MCP (Model Context Protocol), sin saltarse ninguna regla de la plataforma. Funciona on-premise: no depende de ningún servicio nuestro.
+Decisión del dueño: «quiero que el sistema completo se pueda controlar con un MCP». Claude Desktop, ChatGPT, Copilot, Cursor o los agentes de la propia empresa pueden operar mymlflow Office por MCP (Model Context Protocol), sin saltarse ninguna regla de la plataforma. Funciona on-premise: no depende de ningún servicio nuestro.
 
 Código: `backend/internal/mcpserver` (catálogo, protocolo, reglas, salida) y `backend/internal/api/mcp_wire.go` (conexión con los servicios reales).
 

@@ -1,6 +1,6 @@
 # agent-runtime
 
-Runtime Python (FastAPI + CrewAI) del AI Workforce OS. Recibe una tarea + contexto del backend Go y devuelve un resultado estructurado y/o `tool_requests`. **Nunca ejecuta herramientas ni llama sistemas externos.** Contrato: `docs/SPEC.md`.
+Runtime Python (FastAPI + CrewAI) del mymlflow Office. Recibe una tarea + contexto del backend Go y devuelve un resultado estructurado y/o `tool_requests`. **Nunca ejecuta herramientas ni llama sistemas externos.** Contrato: `docs/SPEC.md`.
 
 ## Endpoints
 `POST /v1/plan`, `POST /v1/run-task`, `POST /v1/consult`, `POST /v1/synthesize`, `POST /v1/estimate` (rango de costo por tarea antes de ejecutar; no llama al LLM; usa las mismas tarifas que el costo real), `GET /healthz` (`{status, mode: "simulation"|"live"}`).

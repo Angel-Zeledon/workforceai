@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useT, fmtDateTime } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
-import { API_URL, LANDING_URL } from "@/lib/config";
+import { API_URL, LANDING_URL, docsUrl } from "@/lib/config";
 import { Brand } from "../landing/Brand";
 import {
   COMPONENT_IDS, normalizeStatus, openIncidents, pastIncidents, unreachable,
@@ -79,8 +79,8 @@ export function StatusScreen() {
     <div className="min-h-screen bg-bg">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <a href={LANDING_URL} aria-label="AI Workforce OS"><Brand /></a>
-          <a className="inline-block py-2 text-sm text-accent hover:underline" href={`${LANDING_URL}confianza/`}>{t("status.trustLink")}</a>
+          <a href={LANDING_URL} aria-label={t("brand.name")}><Brand /></a>
+          <a className="inline-block py-2 text-sm text-accent hover:underline" href={docsUrl(locale, locale === "es" ? "confianza" : "trust") || LANDING_URL}>{t("status.trustLink")}</a>
         </div>
       </header>
       <main id="main" className="mx-auto max-w-3xl px-4 py-8">

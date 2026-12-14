@@ -93,12 +93,12 @@ export function sheetPlan(a: Answer): SheetPlan | null {
       return typeof v === "number" || typeof v === "boolean" ? v : v == null ? "" : String(v);
     });
   });
-  return { name: a.structured?.title || "Workforce", values, rows: values.length, cols, notes: a.structured?.notes ?? "" };
+  return { name: a.structured?.title || "mymlflow Office", values, rows: values.length, cols, notes: a.structured?.notes ?? "" };
 }
 
 /** A sheet name that Excel accepts and that is not taken: no \ / ? * [ ] :, at most 31 characters, "(2)" when it exists. */
 export function uniqueSheetName(base: string, existing: string[]): string {
-  const clean = (base.replace(/[\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim() || "Workforce").slice(0, 31);
+  const clean = (base.replace(/[\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim() || "mymlflow Office").slice(0, 31);
   const taken = new Set(existing.map((n) => n.toLowerCase()));
   if (!taken.has(clean.toLowerCase())) return clean;
   for (let i = 2; i < 1000; i++) {

@@ -506,7 +506,7 @@ func TestTeamCSV(t *testing.T) {
 	if !strings.HasPrefix(string(out), "\xEF\xBB\xBFNombre,Correo,Departamentos,Unidades empleado,Unidades líder,Unidades dirección,Certificaciones,Último intento\n") {
 		t.Fatalf("header: %q", out)
 	}
-	if !strings.Contains(string(out), "'=cmd") || !strings.Contains(string(out), "Ventas; Legal,3,1,0,\"Usuario certificado de AI Workforce (2026-12-07, WFA-0000-1111)\"") {
+	if !strings.Contains(string(out), "'=cmd") || !strings.Contains(string(out), "Ventas; Legal,3,1,0,\"Usuario certificado de mymlflow Oficinas (2026-12-07, WFA-0000-1111)\"") {
 		t.Fatalf("row: %q", out)
 	}
 }

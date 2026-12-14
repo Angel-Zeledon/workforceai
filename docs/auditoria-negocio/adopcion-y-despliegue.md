@@ -186,7 +186,7 @@ El panel responde a la pregunta «¿quién no está usando?» como si fuera neut
 ## 7. Examen y certificado del proveedor para todo empleado: se copió el modelo de formación de otro producto
 
 **Qué asumimos**
-- Tres rutas con certificación, incluida «Usuario certificado de AI Workforce» para el empleado de a pie: examen de 30 preguntas, 60 minutos, aprobado con 80 %, reintento a las 24 horas, certificado público con código verificable, y panel «Mi equipo» con CSV (`docs/superpowers/specs/2026-12-06-capacitacion-y-certificaciones-design.md`; `backend/internal/api/academy.go:20-28`).
+- Tres rutas con certificación, incluida «Usuario certificado de mymlflow Oficinas» para el empleado de a pie: examen de 30 preguntas, 60 minutos, aprobado con 80 %, reintento a las 24 horas, certificado público con código verificable, y panel «Mi equipo» con CSV (`docs/superpowers/specs/2026-12-06-capacitacion-y-certificaciones-design.md`; `backend/internal/api/academy.go:20-28`).
 - El origen fue una petición del dueño: «cópialos» (la academia de sus otros dos productos y el esquema de Azure), en el mismo documento, líneas 3-4.
 - Un empleado debe hacer una ruta de unas tres horas para estar formado (`frontend/src/content/capacitacion/empleado.json`).
 

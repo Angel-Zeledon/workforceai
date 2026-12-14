@@ -54,7 +54,7 @@ wait_health() { # nombre url
   return 1
 }
 
-echo "== Smoke AI Workforce OS =="
+echo "== Smoke mymlflow Office =="
 wait_health "backend" "$BACKEND_HEALTH" || die "backend no responde en $BACKEND_HEALTH"
 wait_health "agent-runtime" "${RUNTIME_URL}/healthz" || die "runtime no responde en ${RUNTIME_URL}/healthz"
 

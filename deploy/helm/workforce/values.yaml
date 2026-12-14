@@ -1,4 +1,4 @@
-# AI Workforce OS — edición on-premise. Valores por defecto: una instalación "pequeña" con PostgreSQL, Redis y almacenamiento
+# mymlflow Office — edición on-premise. Valores por defecto: una instalación "pequeña" con PostgreSQL, Redis y almacenamiento
 # S3 incluidos. Referencia completa en docs/onprem/instalacion.md. Perfiles de tamaño: values-small/medium/large.yaml.
 # Instalación sin Internet: values-airgap.yaml (+ docs/onprem/sin-conexion.md).
 

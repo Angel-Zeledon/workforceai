@@ -181,7 +181,7 @@ var badSheetChars = regexp.MustCompile(`[\\/?*\[\]:]`)
 func sheetName(s string) string {
 	s = strings.TrimSpace(badSheetChars.ReplaceAllString(s, " "))
 	if s == "" {
-		return "Workforce"
+		return "mymlflow Office"
 	}
 	return s
 }

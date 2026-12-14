@@ -170,7 +170,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
     <main className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="relative hidden flex-col justify-between gap-10 overflow-hidden bg-navy p-12 text-white lg:flex">
         <div aria-hidden className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px)", backgroundSize: "56px 56px" }} />
-        <a href={LANDING_URL} className="relative w-fit" aria-label="AI Workforce OS"><Brand tone="light" /></a>
+        <a href={LANDING_URL} className="relative w-fit" aria-label={t("brand.name")}><Brand tone="light" /></a>
         <div className="relative max-w-md">
           <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">{t("auth.brand.title")}</h2>
           <p className="mt-5 text-base leading-relaxed text-white/70">{t("auth.brand.sub")}</p>

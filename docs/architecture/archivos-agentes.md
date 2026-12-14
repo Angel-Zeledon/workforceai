@@ -117,7 +117,7 @@ del índice, sus embeddings y los recuerdos que salieron solo de él** (§5.4).
 2. Se muestra el **diff** (visual para pdf/docx/pptx, de texto para lo demás) y a dónde va.
 3. Al aprobar: escritura **condicionada** a la rev que teníamos (`If-Match`, `rev`, `sha`, `headRevisionId`). Si el
    origen cambió → no se escribe; queda `conflicto` y se ofrece "guardar como archivo nuevo junto al original"
-   (`Contrato (editado por WorkforceAI).pdf`) o, en Git, siempre una rama nueva.
+   (`Contrato (editado por mymlflow Office).pdf`) o, en Git, siempre una rama nueva.
 4. Se audita (quién aprobó, qué versión, qué rev quedó) y la aprobación se ejecuta una sola vez (ya existe).
 
 Los permisos de escritura se piden **solo cuando alguien activa la vuelta** en esa fuente (OAuth incremental).

@@ -26,7 +26,7 @@ function Wait-Health($name, $url) {
   return $false
 }
 
-Write-Host "== Smoke AI Workforce OS =="
+Write-Host "== Smoke mymlflow Office =="
 if (-not (Wait-Health "backend" "$ApiUrl/healthz")) { Die "backend no responde en $ApiUrl/healthz" }
 if (-not (Wait-Health "agent-runtime" "$RuntimeUrl/healthz")) { Die "runtime no responde en $RuntimeUrl/healthz" }
 

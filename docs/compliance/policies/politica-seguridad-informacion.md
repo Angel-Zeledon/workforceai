@@ -4,7 +4,7 @@
 > Convención: lo que dice «hoy» existe; lo marcado «objetivo, aún no implementado» no existe todavía. Esta política no declara ninguna certificación.
 
 ## 1. Propósito y alcance
-Proteger la confidencialidad, integridad y disponibilidad de los datos de las empresas clientes de AI Workforce OS y de los sistemas que los tratan. Aplica a todo el personal, contratistas y sistemas que operan el producto (aplicación, API, runtime de agentes, base de datos, respaldos, código y cuentas del operador).
+Proteger la confidencialidad, integridad y disponibilidad de los datos de las empresas clientes de mymlflow Office y de los sistemas que los tratan. Aplica a todo el personal, contratistas y sistemas que operan el producto (aplicación, API, runtime de agentes, base de datos, respaldos, código y cuentas del operador).
 
 ## 2. Principios
 1. **Controles deterministas en el servidor.** Un modelo de lenguaje puede ser engañado por texto no confiable; por eso el daño se limita con permisos, aprobaciones y topes en el backend, no con instrucciones en el prompt.

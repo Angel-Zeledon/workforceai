@@ -264,7 +264,7 @@ func streamRows(rows pgx.Rows, zw *zip.Writer, mt PersonManifestRow, redacted []
 
 func personReadme(m PersonManifest) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "AI Workforce OS - data about one person / Datos de una persona\n\n")
+	fmt.Fprintf(&b, "mymlflow Office - data about one person / Datos de una persona\n\n")
 	fmt.Fprintf(&b, "Organization: %s\nGenerated at: %s\n\n", m.Organization.Name, m.GeneratedAt.Format(time.RFC3339))
 	b.WriteString(`WHAT THIS CONTAINS
 account.json (account without the password), then one JSON Lines file per kind of record that is the person's or that

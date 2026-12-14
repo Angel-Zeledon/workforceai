@@ -44,7 +44,7 @@ export function CertificateView({ code }: { code: string }) {
       </div>
       <article data-testid="cert-page" className="relative rounded-[12px] border-2 border-accent bg-panel p-6 text-center sm:p-12">
         <div className="rounded-[8px] border border-line px-4 py-8 sm:px-10 sm:py-12">
-          <div className="mx-auto flex w-fit items-center gap-2.5"><AgentMark size={30} tone="dark" /><span className="text-[15px] font-semibold tracking-tight">AI Workforce OS</span></div>
+          <div className="mx-auto flex w-fit items-center gap-2.5"><AgentMark size={30} tone="dark" /><span className="text-[15px] font-semibold tracking-tight">{t("brand.name")}</span></div>
           <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.18em] text-accent">{t("learn.cert.of")}</p>
           <p className="mt-6 text-[14px] text-ink2">{t("learn.cert.awarded")}</p>
           <h1 className="mt-2 break-words text-[30px] font-semibold leading-tight tracking-tight sm:text-[40px]" data-testid="cert-name">{cert.full_name}</h1>

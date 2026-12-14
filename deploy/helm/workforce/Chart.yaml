@@ -1,6 +1,6 @@
 apiVersion: v2
 name: workforce
-description: AI Workforce OS, edición on-premise (backend, frontend, runtime de agentes, sandbox opcional, PostgreSQL, Redis y almacenamiento S3)
+description: mymlflow Office, edición on-premise (backend, frontend, runtime de agentes, sandbox opcional, PostgreSQL, Redis y almacenamiento S3)
 type: application
 version: 1.0.0
 # appVersion es la etiqueta de las imágenes (global.imageTag la reemplaza). Use una versión fija, nunca `latest`.

@@ -9,7 +9,7 @@ interface MockState { progress: string[]; exams: MockExam[]; certs: Record<strin
 const KEY = "wf.learn.mock.v1";
 const read = (): MockState => { try { return { progress: [], exams: [], certs: {}, failed: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { progress: [], exams: [], certs: {}, failed: {}, }; } };
 const write = (s: MockState) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
-const TITLES: Record<string, [string, string]> = { empleado: ["Usuario certificado de AI Workforce", "fundamentos"], lider: ["Líder de departamento certificado", "asociado"], direccion: ["Administrador certificado de AI Workforce", "experto"] };
+const TITLES: Record<string, [string, string]> = { empleado: ["Usuario certificado de mymlflow Oficinas", "fundamentos"], lider: ["Líder de departamento certificado", "asociado"], direccion: ["Administrador certificado de mymlflow Oficinas", "experto"] };
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const rnd = () => { const a = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; let s = ""; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return `WFA-${s.slice(0, 4)}-${s.slice(4)}`; };
 const err = (status: number, extra: object = {}) => Object.assign(new Error(`mock -> ${status}`), { status }, extra);

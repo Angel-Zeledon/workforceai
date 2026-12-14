@@ -1,6 +1,6 @@
-# AI Workforce OS on-premise
+# mymlflow Office on-premise
 
-AI Workforce OS se instala en la infraestructura de la empresa (centro de datos, nube privada, incluso sin Internet) y se compra
+mymlflow Office se instala en la infraestructura de la empresa (centro de datos, nube privada, incluso sin Internet) y se compra
 con **licencia**, no con suscripción. Nada del producto depende de servidores del proveedor: no hay verificación de licencia «por
 Internet», ni telemetría, ni fuentes ni recursos externos. El modelo de IA lo elige cada empresa (propio o de un proveedor
 externo con sus claves).

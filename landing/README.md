@@ -1,4 +1,12 @@
-# Landing de AI Workforce OS
+# Landing de AI Workforce OS — CARPETA RETIRADA
+
+> **Retirada (decisión del dueño, 2026-12-14).** La marca pasó a **mymlflow Office** y la landing y la documentación viven ahora en
+> mymlflow.com: https://mymlflow.com/office (es: /es/office) y https://mymlflow.com/docs/office (es: /es/docs/office). Su contenido se porta
+> allí en otra rama; esta carpeta se conserva solo como fuente de ese traslado y se borrará después.
+> Ya no se despliega en el VPS (`deploy/vps` no tiene el servicio `wf-landing`) y workforceai.es redirige a mymlflow.com/es/office.
+> No edites estos archivos: los cambios van al repositorio del sitio mymlflow.com. El texto que sigue es el original, con la marca antigua.
+
+## (Original) Landing de AI Workforce OS
 
 Sitio estático autocontenido: HTML + CSS + JS mínimo. Sin build, sin frameworks, sin CDNs (la fuente IBM Plex Sans va en `fonts/`, con su licencia OFL), sin formularios y sin analítica.
 
