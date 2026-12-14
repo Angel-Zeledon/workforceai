@@ -6,7 +6,7 @@ import type { Environments, EvalCase, EvalRun, EvalSetInput, Promotion, Requirem
 export function errorKey(code: string | undefined, status?: number): string {
   switch (code) {
     case "gate_failed": return "alm.err.gate";
-    case "stale_version": case "production_moved": case "target_gone": return "alm.err.stale";
+    case "stale_version": case "production_moved": case "target_gone": case "not_a_rollback_target": return "alm.err.stale";
     case "own_request": return "alm.err.ownRequest";
     case "own_change": return "alm.err.ownChange";
     case "override_not_allowed": return "alm.err.override";
@@ -60,6 +60,17 @@ export function actions(e: Environments, me?: string) {
     sole: !!e.sole_approver && !!p && mine !== false,
   };
 }
+
+/** Earlier versions production may go back to (newest first): only those older than the one in production. The server
+ *  lists them (`rollback_targets`) and re-checks every request; this only drops what is not "earlier". */
+export function rollbackTargets(e: Pick<Environments, "production" | "rollback_targets">): number[] {
+  const prod = e.production?.version;
+  if (!prod) return [];
+  return [...new Set(e.rollback_targets ?? [])].filter((v) => v < prod).sort((a, b) => b - a);
+}
+
+/** Whether the "Volver a esta versión" buttons can be pressed: whoever may request changes, and nothing else pending. */
+export const canRollback = (e: Pick<Environments, "can_request" | "pending">): boolean => e.can_request && !e.pending;
 
 export const MIN_OVERRIDE = 15;
 export const overrideValid = (reason: string): boolean => reason.trim().length >= MIN_OVERRIDE;

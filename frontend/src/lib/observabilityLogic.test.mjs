@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accessKey, budgetPct, errorCategoryKey, fmtMs, identityStateKey, parseTargetPct, pct, shortFingerprint, sloStatusKey, sloTone, sortRows, stepKey, topErrors, usd } from "./observabilityLogic.ts";
+import { accessKey, budgetPct, errorCategoryKey, fmtMs, identityStateKey, parseTargetPct, pct, shortFingerprint, sloStatusKey, sloTone, sortRows, stepKey, topErrors, usd, versionNote } from "./observabilityLogic.ts";
 
 test("a status has its sentence and tone; an unknown one reads as no data", () => {
   assert.equal(sloStatusKey("burned"), "obs.status.burned");
@@ -56,4 +56,12 @@ test("steps, access and identity states map to sentences", () => {
   assert.equal(identityStateKey("zzz"), "ident.state.unknown");
   assert.equal(shortFingerprint("ab12cd34ef56ab78cd90"), "ab12 cd34 ef56 ab78");
   assert.equal(shortFingerprint(undefined), "");
+});
+
+test("the version of the agent is shown only when the record carries a real one", () => {
+  assert.equal(versionNote(3), 3);
+  assert.equal(versionNote(0), null);
+  assert.equal(versionNote(undefined), null);
+  assert.equal(versionNote(-1), null);
+  assert.equal(versionNote(1.5), null);
 });

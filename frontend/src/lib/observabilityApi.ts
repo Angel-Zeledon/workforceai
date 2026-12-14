@@ -32,6 +32,7 @@ export interface TraceStep {
   at: string;
   kind: string;
   agent?: string;
+  agent_version?: number;
   text?: string;
   model?: string;
   input_tokens?: number;

@@ -57,6 +57,9 @@ type Step struct {
 	TaskID  string    `json:"task_id,omitempty"`
 	AgentID string    `json:"agent_id,omitempty"`
 	Agent   string    `json:"agent,omitempty"`
+	// AgentVersion is the version of the agent that ran the task (the one the execution record of the audit chain says);
+	// 0 when the record does not carry one, and then it is not sent.
+	AgentVersion int `json:"agent_version,omitempty"`
 	// Text is what the step says, in the language of the company, already redacted (the request, the reason of the route,
 	// the summary of the deliverable, the question of an approval).
 	Text string `json:"text,omitempty"`
@@ -410,6 +413,7 @@ func (b *Builder) Build(ctx context.Context, org, requestID string) (Session, er
 	if !latest.IsZero() && (s.Status == string(domain.RequestDone) || s.Status == string(domain.RequestFailed)) {
 		s.FinishedAt = &latest
 	}
+	stampVersions(s.Steps, s.Executions)
 	sort.SliceStable(s.Steps, func(i, j int) bool { return s.Steps[i].At.Before(s.Steps[j].At) })
 	return s, nil
 }
@@ -437,6 +441,25 @@ func (b *Builder) executions(ctx context.Context, org, requestID string) []Execu
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
 	return out
+}
+
+// stampVersions puts the version of the agent on every step of a task that has an execution record: the record is what
+// the platform wrote when the task ran, so it says which version answered (steps of tasks without a record stay as they are).
+func stampVersions(steps []Step, execs []Execution) {
+	by := map[string]int{}
+	for _, x := range execs {
+		if x.AgentVersion > 0 {
+			by[x.TaskID] = x.AgentVersion // the last record of a task wins
+		}
+	}
+	if len(by) == 0 {
+		return
+	}
+	for i := range steps {
+		if v := by[steps[i].TaskID]; v > 0 && steps[i].TaskID != "" && steps[i].AgentID != "" {
+			steps[i].AgentVersion = v
+		}
+	}
 }
 
 func (b *Builder) reportTitle(ctx context.Context, org, id string) (string, error) {

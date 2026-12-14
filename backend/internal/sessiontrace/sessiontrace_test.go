@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/audit"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/memory"
 )
@@ -148,6 +149,45 @@ func TestCSVDefusesFormulas(t *testing.T) {
 	out := CSV(s)
 	if strings.Contains(out, `,"=HYPERLINK`) || strings.Contains(out, `,"+cmd`) {
 		t.Fatalf("a formula reaches the spreadsheet: %s", out)
+	}
+}
+
+func TestStepsCarryTheVersionOfTheAgentThatRan(t *testing.T) {
+	st, b := seed(t)
+	ctx := context.Background()
+	rec := func(task string, v int) {
+		if err := st.AddAudit(ctx, org, domain.AuditLog{ID: "ex-" + task, TS: time.Date(2026, 12, 9, 9, 1, 0, 0, time.UTC), Action: audit.ExecutionAction, Entity: "task", EntityID: task,
+			RequestID: "r-1", Details: map[string]any{"agent_id": "x", "agent_version": v, "trace_id": "abc"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec("t-1", 4) // t-2 has no record (or one without a version): its steps carry none
+	rec("t-2", 0)
+	s, err := b.Build(ctx, org, "r-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var withV, without int
+	for _, step := range s.Steps {
+		switch {
+		case step.TaskID == "t-1" && step.AgentID != "":
+			if step.AgentVersion != 4 {
+				t.Errorf("%s step of t-1 has version %d, want 4", step.Kind, step.AgentVersion)
+			}
+			withV++
+		case step.TaskID == "t-2", step.Kind == StepRequest:
+			if step.AgentVersion != 0 {
+				t.Errorf("%s step has version %d, want none", step.Kind, step.AgentVersion)
+			}
+			without++
+		}
+	}
+	if withV < 3 || without == 0 {
+		t.Fatalf("steps with version = %d, without = %d", withV, without)
+	}
+	raw, _ := json.Marshal(s.Steps[0])
+	if strings.Contains(string(raw), "agent_version") {
+		t.Fatalf("a step without version must not send the field: %s", raw)
 	}
 }
 
