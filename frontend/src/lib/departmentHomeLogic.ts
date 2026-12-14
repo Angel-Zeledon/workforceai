@@ -30,9 +30,9 @@ export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: bool
   // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General
   const all = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
   if (o.can_manage || v.admin) return all;
-  // a champion who does not manage the department gets their own screen («Arranque»), and nothing that changes rules, money or the tree
-  return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "calendar" && (k !== "start" || !!o.champion));
-}
+  // a champion who does not manage the department gets only their own screen: «Arranque» with the champion board
+  if (o.champion && !o.general) return ["start"];
+  return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "calendar" && k !== "start");
 }
 
 /** The tab to draw: the asked one when it is visible, else the summary. */

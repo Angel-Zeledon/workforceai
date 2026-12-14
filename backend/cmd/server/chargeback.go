@@ -33,8 +33,15 @@ func wireChargeback(deps *api.Deps, pg *postgres.Store, store application.Store,
 			if err != nil {
 				return nil, err
 			}
+			practice, err := application.PracticeIDs(ctx, store, org) // practice work is not billed to a department
+			if err != nil {
+				return nil, err
+			}
 			var out []chargeback.Use
 			for _, u := range all {
+				if practice[u.RequestID] {
+					continue
+				}
 				if !u.TS.Before(from) && u.TS.Before(to) && u.CostUSD > 0 {
 					out = append(out, chargeback.Use{AgentID: u.AgentID, OfficeID: u.OfficeID, Class: chargeback.KindAgents, CostUSD: u.CostUSD, RequestID: u.RequestID})
 				}

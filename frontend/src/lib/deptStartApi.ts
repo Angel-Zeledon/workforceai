@@ -20,4 +20,9 @@ export const deptStartApi = {
   champions: (office: string): Promise<ChampionPeople> => call("GET", `/offices/${enc(office)}/champions`),
   setChampion: (office: string, user: string, champion: boolean): Promise<ChampionPeople> => call("PUT", `/offices/${enc(office)}/champions/${enc(user)}`, { champion }),
   board: (office: string): Promise<ChampionBoard> => call("GET", `/offices/${enc(office)}/champion-board`),
+  /** The departments the person is champion of (their own screen of «Mi departamento»). */
+  myChampion: async (): Promise<{ office_id: string; name: string }[]> => (await call<{ offices: { office_id: string; name: string }[] }>("GET", "/champion-offices")).offices ?? [],
+  /** «Retirar» a request of the library of the department (reversible with restore; audited by the server). */
+  retire: (id: string): Promise<unknown> => call("DELETE", `/request-library/${enc(id)}`),
+  restore: (id: string): Promise<unknown> => call("POST", `/request-library/${enc(id)}/restore`),
 };

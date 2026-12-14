@@ -1,7 +1,9 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
+	"strings"
 	"net/url"
 	"testing"
 
@@ -137,7 +139,9 @@ func TestDeptStartPracticeInstallAndRemove(t *testing.T) {
 		prev := o.deps
 		o.deps = func(d *api.Deps) {
 			prev(d)
-			d.DeptStart = deptstart.NewMemStore()
+			ds := deptstart.NewMemStore()
+			d.DeptStart = ds
+			d.Orch.SetPracticeClassifier(deptstart.Classifier(ds))
 		}
 	})
 	e, owner := p.e, p.owner.AccessToken
@@ -155,6 +159,32 @@ func TestDeptStartPracticeInstallAndRemove(t *testing.T) {
 	l := e.json("GET", api1+"/drive/list?path="+url.QueryEscape(path), owner, nil, 200)
 	if items, _ := l["files"].([]any); len(items) == 0 {
 		t.Fatalf("the sample files must be in the folder: %v", l)
+	}
+
+	// the SERVER marks practice requests (the flag is a field of the request): by the sample files they name, not by a tag
+	sample := ""
+	for _, f := range l["files"].([]any) {
+		if n := f.(map[string]any)["name"].(string); strings.HasSuffix(n, ".csv") {
+			sample = n
+		}
+	}
+	e.json("POST", api1+"/requests", emp, map[string]any{"text": "Revisa " + sample, "office_id": p.dep}, 202)
+	e.json("POST", api1+"/requests", emp, map[string]any{"text": "[Práctica] revisa el contrato real de verdad", "office_id": p.dep}, 202)
+	reqs, err := e.store.ListRequests(context.Background(), p.owner.OrgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	practice, real := 0, 0
+	for _, q := range reqs {
+		if strings.Contains(q.Text, sample) && q.Practice {
+			practice++
+		}
+		if strings.HasPrefix(q.Text, "[Práctica]") && !q.Practice {
+			real++
+		}
+	}
+	if practice != 1 || real != 1 {
+		t.Fatalf("practice = %d (want 1), tagged-but-real = %d (want 1): %+v", practice, real, reqs)
 	}
 	e.json("DELETE", api1+"/offices/"+p.dep+"/practice", other, nil, 404)
 	off := e.json("DELETE", api1+"/offices/"+p.dep+"/practice", owner, nil, 200)
@@ -179,7 +209,26 @@ func TestDeptStartChampionLibraryScope(t *testing.T) {
 	}
 	e.json("POST", api1+"/request-library", champ, req(d2), 403) // not a champion yet
 	e.json("PUT", api1+"/offices/"+d2+"/champions/"+e.userID(champ), owner, map[string]any{"champion": true}, 200)
-	e.json("POST", api1+"/request-library", champ, req(d2), 201)
+	item := e.json("POST", api1+"/request-library", champ, req(d2), 201)
+	id := item["id"].(string)
+	// the champion's own screen lists exactly their department
+	co := e.json("GET", api1+"/champion-offices", champ, nil, 200)["offices"].([]any)
+	if len(co) != 1 || co[0].(map[string]any)["office_id"] != d2 {
+		t.Fatalf("champion offices = %v", co)
+	}
+	if other := e.json("GET", api1+"/champion-offices", owner, nil, 200)["offices"].([]any); len(other) != 0 {
+		t.Fatalf("direction is not a champion: %v", other)
+	}
+	// «Retirar» is reversible; a colleague who is not champion can do neither
+	colleague := e.member(p.owner, "colleague-dl@example.com", auth.RoleMember)
+	e.json("PUT", api1+"/offices/"+d2+"/members/"+e.userID(colleague), owner, map[string]any{"role": "member"}, 200)
+	e.json("DELETE", api1+"/request-library/"+id, colleague, nil, 403)
+	if got := e.json("DELETE", api1+"/request-library/"+id, champ, nil, 200); got["status"] != "archived" {
+		t.Fatalf("retired = %v", got)
+	}
+	e.json("POST", api1+"/request-library/"+id+"/restore", colleague, nil, 404) // a retired request does not exist for them
+	e.json("POST", api1+"/request-library/"+id+"/restore", champ, nil, 200)
+	e.json("POST", api1+"/request-library/"+id+"/restore", champ, nil, 409) // it is not retired any more
 	e.json("POST", api1+"/request-library", champ, req(p.dep), 403)     // another department
 	e.json("POST", api1+"/request-library", champ, req("general"), 403) // nor the company's
 }

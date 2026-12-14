@@ -6,16 +6,16 @@
       "agent_role": "analyst",
       "i18n": {
         "es": {
-          "title": "Borrador del paquete para el consejo",
-          "text": "Con los documentos {{documentos}}, arma el borrador del paquete del consejo de {{periodo}}: orden del día, un resumen de media página por punto, la decisión que se pide en cada uno, los anexos y las cifras con su fuente. Lo que no tenga fuente se marca; la presentación final la prepara una persona."
+          "title": "Presentación del consejo (PPTX)",
+          "text": "Con los documentos {{documentos}}, prepara la presentación del consejo de {{periodo}} como un archivo .pptx con la plantilla del departamento: una diapositiva de portada, el orden del día, una diapositiva por punto con la decisión que se pide y las cifras con su fuente (la fuente va en la propia diapositiva, el resumen de media página en las notas del orador) y los anexos al final. Lo que no tenga fuente se marca en la diapositiva. Es un borrador: una persona lo revisa antes de enviarlo."
         },
         "en": {
-          "title": "Draft board pack",
-          "text": "With the documents {{documentos}}, build the draft board pack for {{periodo}}: agenda, a half-page summary per item, the decision requested on each, the annexes and the figures with their source. Anything without a source is flagged; a person prepares the final presentation."
+          "title": "Board presentation (PPTX)",
+          "text": "With the documents {{documentos}}, prepare the board presentation for {{periodo}} as a .pptx file using the department template: a cover slide, the agenda, one slide per item with the decision requested and the figures with their source (the source goes on the slide itself, the half-page summary in the speaker notes) and the annexes at the end. Anything without a source is flagged on the slide. It is a draft: a person reviews it before it is sent."
         },
         "pt": {
-          "title": "Rascunho do pacote para o conselho",
-          "text": "Com os documentos {{documentos}}, monte o rascunho do pacote do conselho de {{periodo}}: pauta, um resumo de meia página por ponto, a decisão pedida em cada um, os anexos e os números com sua fonte. O que não tiver fonte é marcado; a apresentação final é preparada por uma pessoa."
+          "title": "Apresentação do conselho (PPTX)",
+          "text": "Com os documentos {{documentos}}, prepare a apresentação do conselho de {{periodo}} como um arquivo .pptx com o modelo do departamento: um slide de capa, a pauta, um slide por ponto com a decisão pedida e os números com sua fonte (a fonte vai no próprio slide, o resumo de meia página nas notas do apresentador) e os anexos no final. O que não tiver fonte é marcado no slide. É um rascunho: uma pessoa revisa antes de enviar."
         }
       }
     },
@@ -199,16 +199,16 @@
       "cadence": "quarterly",
       "i18n": {
         "es": {
-          "title": "Borrador del paquete del consejo",
-          "text": "Arma el borrador del paquete del consejo del trimestre con los documentos de la carpeta."
+          "title": "Presentación del consejo (PPTX)",
+          "text": "Arma el borrador de la presentación del consejo del trimestre (.pptx, con la plantilla del departamento) con los documentos de la carpeta."
         },
         "en": {
-          "title": "Draft board pack",
-          "text": "Build the draft board pack of the quarter with the documents in the folder."
+          "title": "Board presentation (PPTX)",
+          "text": "Build the draft board presentation of the quarter (.pptx, using the department template) with the documents in the folder."
         },
         "pt": {
-          "title": "Rascunho do pacote do conselho",
-          "text": "Monte o rascunho do pacote do conselho do trimestre com os documentos da pasta."
+          "title": "Apresentação do conselho (PPTX)",
+          "text": "Monte o rascunho da apresentação do conselho do trimestre (.pptx, com o modelo do departamento) com os documentos da pasta."
         }
       }
     }

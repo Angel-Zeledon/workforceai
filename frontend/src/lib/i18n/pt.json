@@ -12172,5 +12172,8 @@
   "ds.board.retire": "Sugeridos para aposentar (sem uso há mais de 90 dias)",
   "ds.board.retire.none": "Nenhum: todos os pedidos foram usados recentemente.",
   "ds.board.uses": "{n} usos",
-  "ds.board.days": "{n} dias"
+  "ds.board.days": "{n} dias",
+  "ds.board.retireBtn": "Aposentar",
+  "ds.board.retired": "«{title}» não está mais na biblioteca.",
+  "ds.board.undo": "Desfazer"
 }

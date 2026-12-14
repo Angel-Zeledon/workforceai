@@ -12171,5 +12171,8 @@
   "ds.board.retire": "Suggested to retire (unused for over 90 days)",
   "ds.board.retire.none": "None: every request was used recently.",
   "ds.board.uses": "{n} uses",
-  "ds.board.days": "{n} days"
+  "ds.board.days": "{n} days",
+  "ds.board.retireBtn": "Retire",
+  "ds.board.retired": "«{title}» is no longer in the library.",
+  "ds.board.undo": "Undo"
 }

@@ -59,6 +59,7 @@ func (s *server) mountDeptStart(r chi.Router) {
 	r.With(read).Get("/offices/{id}/champions", s.dsChampions)
 	r.With(read).Put("/offices/{id}/champions/{user}", s.dsChampionPut)
 	r.With(read).Get("/offices/{id}/champion-board", s.dsBoard)
+	r.With(read).Get("/champion-offices", s.dsMyChampion)
 }
 
 // dsAccess answers «who may do what» for the department start from the offices model.
@@ -187,9 +188,9 @@ type dsDeptView struct {
 }
 
 // sampleFiles are the names of the sample files of each step of a department type (the practice set; deterministic).
-func sampleFiles(profession string) map[string][]string {
+func sampleFiles(profession, loc string) map[string][]string {
 	out := map[string][]string{}
-	set, err := demodata.GenerateDepartment(profession, demodata.Params{})
+	set, err := demodata.GenerateDepartment(profession, demodata.Params{Locale: deptstart.Locale(loc)})
 	if err != nil {
 		return out
 	}
@@ -223,7 +224,7 @@ func (s *server) dsDeptView(ctx context.Context, org, uid, office, name, prof, l
 			}
 		}
 	}
-	files := sampleFiles(prof)
+	files := sampleFiles(prof, loc)
 	folder := st.Path
 	if folder == "" {
 		folder = deptstart.PracticeFolder(loc)
@@ -456,7 +457,7 @@ func (s *server) dsPracticeInstall(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	set, err := demodata.GenerateDepartment(prof, demodata.Params{Locale: "es"})
+	set, err := demodata.GenerateDepartment(prof, demodata.Params{Locale: deptstart.Locale(loc)})
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -869,4 +870,25 @@ func (s *server) dsBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	board["champions"] = names
 	writeJSON(w, http.StatusOK, board)
+}
+
+// dsMyChampion are the departments the person is champion of (and still belongs to): the champion's own screen opens there.
+func (s *server) dsMyChampion(w http.ResponseWriter, r *http.Request) {
+	a, err := s.dsAccessOf(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	type row struct {
+		ID   string `json:"office_id"`
+		Name string `json:"name"`
+	}
+	out := []row{}
+	for id := range a.champ {
+		if a.champion(id) {
+			out = append(out, row{ID: id, Name: officeName(a.m, id)})
+		}
+	}
+	slices.SortFunc(out, func(x, y row) int { return strings.Compare(x.Name, y.Name) })
+	writeJSON(w, http.StatusOK, map[string]any{"offices": out})
 }

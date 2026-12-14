@@ -10,10 +10,26 @@ import (
 	"aiworkforce/backend/internal/demodata"
 	"aiworkforce/backend/internal/deptpacks"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/requestlib"
 )
 
 var ctx = context.Background()
+
+// The drive hides the practice folder from real work by name: its list must follow the names deptstart gives the folder.
+func TestDriveKnowsEveryPracticeFolder(t *testing.T) {
+	for _, loc := range Locales {
+		if !slices.Contains(drive.PracticeFolders, PracticeFolder(loc)) {
+			t.Fatalf("drive.PracticeFolders lacks %q", PracticeFolder(loc))
+		}
+		if !drive.InPracticeFolder("/Offices/Legal/" + PracticeFolder(loc) + "/x.csv") {
+			t.Fatalf("a file of the %s practice folder is not recognized", loc)
+		}
+	}
+	if drive.InPracticeFolder("/Offices/Legal/Contratos/x.csv") || drive.InPracticeFolder("/Offices/Legal/Práctica (datos de ejemplo) copia/x.csv") {
+		t.Fatal("a real folder is not a practice folder")
+	}
+}
 
 // Every department type that has a pack has a first week, a practice set with files for each of its five steps, and criteria.
 func TestEveryPackedDepartmentHasWeekOnePracticeAndCriteria(t *testing.T) {
@@ -61,21 +77,37 @@ func TestEveryPackedDepartmentHasWeekOnePracticeAndCriteria(t *testing.T) {
 }
 
 func TestPracticeRequestsNeverCount(t *testing.T) {
-	w := Win{Title: "Facturas", Out: "Una ficha"}
-	for _, loc := range Locales {
-		prompt := PracticePrompt(loc, w, []string{"ejemplo_a.csv"})
-		if !IsPracticeText(prompt) || !IsPracticeText("  "+prompt) {
-			t.Fatalf("%s: the prompt must carry the tag", loc)
-		}
-	}
-	if IsPracticeText("Revisa las facturas [Práctica]") || IsPracticeText("") {
-		t.Fatal("only a text that STARTS with the tag is practice")
-	}
-	reqs := []domain.Request{{ID: "r1", Text: "[Práctica] algo"}, {ID: "r2", Text: "real"}}
+	// the flag set by the server decides; the words of the text do not
+	reqs := []domain.Request{{ID: "r1", Text: "algo", Practice: true}, {ID: "r2", Text: "[Práctica] parece práctica pero es real"}}
 	tasks := []domain.Task{{ID: "t1", RequestID: "r1"}, {ID: "t2", RequestID: "r2"}, {ID: "t3", RequestID: "r1"}}
 	got := WithoutPractice(tasks, PracticeRequests(reqs))
 	if len(got) != 1 || got[0].ID != "t2" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// The server marks a request as practice from the department's state and the sample files it names, never from a tag.
+func TestClassifierDecidesFromPracticeStateAndFiles(t *testing.T) {
+	ctx := context.Background()
+	st := NewMemStore()
+	_ = st.SetProfession(ctx, "o", "legal", "legal", "b", time.Now())
+	c := Classifier(st)
+	sample := demodata.SampleNames("legal")[0]
+	if c(ctx, "o", "legal", "Revisa "+sample) {
+		t.Fatal("practice off: nothing is practice, even naming a sample file")
+	}
+	_ = st.SetPractice(ctx, "o", PracticeState{Office: "legal", On: true, Path: "/x", Files: 3})
+	if !c(ctx, "o", "legal", "Revisa "+strings.ToUpper(sample)) {
+		t.Fatal("a request naming a sample file of a department in practice mode is practice")
+	}
+	if c(ctx, "o", "legal", "[Práctica] revisa el contrato real") {
+		t.Fatal("a tag does not make practice")
+	}
+	if c(ctx, "o", "ventas", "Revisa "+sample) || c(ctx, "o2", "legal", "Revisa "+sample) {
+		t.Fatal("another department or organization has no practice mode on")
+	}
+	if c(ctx, "o", "", "Revisa "+sample) {
+		t.Fatal("no office, no practice")
 	}
 }
 

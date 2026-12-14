@@ -39,6 +39,7 @@ func (s *server) mountRequestLibrary(r chi.Router) {
 	r.With(write).Post("/request-library/{id}/publish", s.rlPublish)
 	r.With(write).Post("/request-library/{id}/use", s.rlUse)
 	r.With(write).Delete("/request-library/{id}", s.rlArchive)
+	r.With(write).Post("/request-library/{id}/restore", s.rlRestore) // «Retirar» is reversible
 }
 
 // rlAccess answers "who may do what" for one request from the offices model.
@@ -305,7 +306,35 @@ func (s *server) rlArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it.Status = requestlib.Archived
+	s.rlAudit(r, "request_library.retired", it)
 	s.rlSave(w, r, a, it, http.StatusOK)
+}
+
+// rlRestore brings a retired request back to the library of its department (who may retire it may restore it).
+func (s *server) rlRestore(w http.ResponseWriter, r *http.Request) {
+	a, it, ok := s.rlLoad(w, r)
+	if !ok {
+		return
+	}
+	if !a.view(it).CanEdit {
+		codeErr(w, http.StatusForbidden, "forbidden", "only the author or the lead of the department restores this request")
+		return
+	}
+	if it.Status != requestlib.Archived {
+		codeErr(w, http.StatusConflict, "conflict", "Este pedido no está retirado.")
+		return
+	}
+	it.Status = requestlib.Published
+	s.rlAudit(r, "request_library.restored", it)
+	s.rlSave(w, r, a, it, http.StatusOK)
+}
+
+// rlAudit records who retired or restored a request and from which department (the title is not personal data).
+func (s *server) rlAudit(r *http.Request, action string, it requestlib.Item) {
+	if s.Rec != nil {
+		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: action, Entity: "request_library", EntityID: it.ID,
+			Details: map[string]any{"office": it.OfficeID, "title": it.Title}})
+	}
 }
 
 func (s *server) rlUse(w http.ResponseWriter, r *http.Request) {

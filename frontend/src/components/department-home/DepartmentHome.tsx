@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
 import { orgChartApi } from "@/lib/orgChartApi";
+import { deptStartApi } from "@/lib/deptStartApi";
 import { leadAction, NO_DELEGATION, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
 import {
   branchOf, branchRoots, canSeeDepartmentHome, chainTo, managedOffices, resolveDeptTab, tabOrSummary, visibleTabs, type DeptTab,
@@ -54,15 +55,22 @@ function Home({ id }: { id?: string }) {
     }).catch(() => setPeople([]));
   }, []);
 
+  // the departments the person is champion of: their own screen of this page, even when they manage nothing
+  const [champ, setChamp] = useState<string[] | null>(null);
+  useEffect(() => { deptStartApi.myChampion().then((r) => setChamp(r.map((x) => x.office_id))).catch(() => setChamp([])); }, []);
+
   const admin = !!data?.me.admin;
   const offices = useMemo(() => data?.offices ?? [], [data]);
   const managed = useMemo(() => managedOffices(offices, { admin }), [offices, admin]);
-  const roots = useMemo(() => branchRoots(managed), [managed]);
-  const o = id ? managed.find((x) => x.id === id) : roots[0];
+  const champOffices = useMemo(() => offices.filter((x) => !x.general && (champ ?? []).includes(x.id) && !managed.some((m) => m.id === x.id)), [offices, champ, managed]);
+  const viewable = useMemo(() => [...managed, ...champOffices], [managed, champOffices]);
+  const roots = useMemo(() => branchRoots(viewable), [viewable]);
+  const o = id ? viewable.find((x) => x.id === id) : roots[0];
   const base = id ? `/departamento/${encodeURIComponent(id)}` : "/departamento";
 
   const asked = resolveDeptTab(search.get("tab"));
-  const visible = useMemo(() => (o ? visibleTabs(o, { admin }) : []), [o, admin]);
+  const visible = useMemo(() => (o ? visibleTabs({ ...o, champion: (champ ?? []).includes(o.id) }, { admin }) : []), [o, admin, champ]);
+  const championOnly = visible.length === 1 && visible[0] === "start" && !!o && !o.can_manage && !admin;
   const tab = tabOrSummary(asked, visible);
   const pick = (k: DeptTab, focus = false) => {
     router.replace(`${base}?tab=${k}`, { scroll: false });
@@ -75,14 +83,15 @@ function Home({ id }: { id?: string }) {
   };
 
   if (error) return <div className="p-6"><p role="alert" className="text-sm font-semibold text-red-600">{t("offices.error.load")} <button type="button" onClick={load} className="underline">{t("org.retry")}</button></p></div>;
-  if (!data) return <PageSkeleton />;
-  if (!canSeeDepartmentHome(offices, { admin }) || !o) {
+  if (!data || champ === null) return <PageSkeleton />;
+  const canSee = canSeeDepartmentHome(offices, { admin }) || champOffices.length > 0;
+  if (!canSee || !o) {
     // an employee, or a department that is not theirs: a plain message (the server enforces it anyway)
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center" data-testid="dept-home-denied">
         <h1 className="font-display text-[18px] font-semibold text-ink">{t("dh.denied.title")}</h1>
-        <p className="mt-2 text-[13.5px] text-ink2">{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.other" : "dh.denied.body")}</p>
-        <Link href={canSeeDepartmentHome(offices, { admin }) ? "/departamento" : "/asistente"} className={`${btnPrimary} mt-4`}>{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.mine" : "dh.denied.chat")}</Link>
+        <p className="mt-2 text-[13.5px] text-ink2">{t(canSee ? "dh.denied.other" : "dh.denied.body")}</p>
+        <Link href={canSee ? "/departamento" : "/asistente"} className={`${btnPrimary} mt-4`}>{t(canSee ? "dh.denied.mine" : "dh.denied.chat")}</Link>
       </div>
     );
   }
@@ -126,7 +135,7 @@ function Home({ id }: { id?: string }) {
                 </select>
               </label>
             )}
-            <div className="relative">
+            {!championOnly && <div className="relative">
               <button type="button" data-testid="dept-add" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className={btnPrimary}>{t("dh.add")}</button>
               {menu && (
                 <div role="menu" data-testid="dept-add-menu" className="absolute right-0 z-20 mt-1 grid min-w-[220px] gap-0.5 rounded-[10px] border border-line bg-panel p-1 shadow-pop">
@@ -134,7 +143,7 @@ function Home({ id }: { id?: string }) {
                   <button type="button" role="menuitem" data-testid="dept-add-agent" className={menuItem} onClick={addAgent}>{t("dh.add.agent")}</button>
                 </div>
               )}
-            </div>
+            </div>}
           </div>
         </div>
         <div ref={list} role="tablist" aria-label={t("dh.tabs")} onKeyDown={onKey} className="wf-hscroll mt-3 flex gap-1 overflow-x-auto">

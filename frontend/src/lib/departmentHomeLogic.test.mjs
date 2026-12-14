@@ -26,6 +26,10 @@ test("a leader sees every tab; somebody who only enters does not get rules, budg
   const v = visibleTabs({ can_manage: false }, { admin: false });
   assert.deepEqual(v, ["summary", "people", "agents", "folders", "activity"]);
   assert.equal(visibleTabs({ can_manage: true, general: true }, { admin: false }).includes("start"), false); // General has no first week
+  // a champion who does not manage the department: only their own screen; a champion who manages it keeps every tab
+  assert.deepEqual(visibleTabs({ can_manage: false, champion: true }, { admin: false }), ["start"]);
+  assert.equal(visibleTabs({ can_manage: true, champion: true }, { admin: false }).length, 10);
+  assert.deepEqual(visibleTabs({ can_manage: false, champion: true, general: true }, { admin: false }), ["summary", "people", "agents", "folders", "activity"]); // never General
   assert.equal(tabOrSummary("rules", v), "summary");
   assert.equal(tabOrSummary("people", v), "people");
 });

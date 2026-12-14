@@ -12171,5 +12171,8 @@
   "ds.board.retire": "Sugeridos para retirar (sin uso en más de 90 días)",
   "ds.board.retire.none": "Ninguno: todos los pedidos se han usado hace poco.",
   "ds.board.uses": "{n} usos",
-  "ds.board.days": "{n} días"
+  "ds.board.days": "{n} días",
+  "ds.board.retireBtn": "Retirar",
+  "ds.board.retired": "«{title}» ya no está en la biblioteca.",
+  "ds.board.undo": "Deshacer"
 }

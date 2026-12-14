@@ -51,23 +51,68 @@ func DepartmentProfessions() []string {
 // HasDepartment reports whether a profession has a practice set.
 func HasDepartment(profession string) bool { _, ok := deptGenerators[profession]; return ok }
 
-// GenerateDepartment builds the practice set of a profession: the readme and the files of its five quick wins.
+// locSet is what changes with the language of a practice set: the banner, the file prefix, the readme and the generators.
+type locSet struct {
+	banner, prefix, readmeName string
+	readme                     func(files []File) string
+	gens                       map[string]func(p Params) []File
+}
+
+// locSetOf: Spanish is the base (departments.go); English and Portuguese live in departments_en.go and departments_pt.go.
+func locSetOf(loc string) locSet {
+	switch loc {
+	case "en":
+		return locSet{practiceBannerEN, practicePrefixEN, "README.md", practiceReadmeEN, deptGeneratorsEN}
+	case "pt":
+		return locSet{practiceBannerPT, practicePrefixPT, "LEIAME.md", practiceReadmePT, deptGeneratorsPT}
+	}
+	return locSet{PracticeBanner, PracticePrefix, "LEEME.md", nil, deptGenerators}
+}
+
+// PracticePrefixOf is the prefix of the file names of a practice set in a language.
+func PracticePrefixOf(loc string) string { return locSetOf(loc).prefix }
+
+// GenerateDepartment builds the practice set of a profession in the language of p.Locale (es, en or pt; es by default):
+// the readme and the files of its five quick wins.
 func GenerateDepartment(profession string, p Params) (Set, error) {
-	g, ok := deptGenerators[profession]
+	ls := locSetOf(p.Locale)
+	g, ok := ls.gens[profession]
 	if !ok {
 		return Set{}, fmt.Errorf("no practice set for the department %q", profession)
 	}
 	files := g(p)
-	files = append(files, md("", PracticePrefix+"LEEME.md", practiceReadme(profession, files)))
 	for i := range files {
-		if !strings.HasPrefix(files[i].Name, PracticePrefix) {
-			files[i].Name = PracticePrefix + files[i].Name
+		if !strings.HasPrefix(files[i].Name, ls.prefix) {
+			files[i].Name = ls.prefix + files[i].Name
 		}
+	}
+	readme := ""
+	if ls.readme != nil {
+		readme = ls.readme(files)
+	} else {
+		readme = practiceReadme(profession, files)
+	}
+	files = append(files, md("", ls.prefix+ls.readmeName, readme))
+	for i := range files {
 		if len(files[i].Data) == 0 {
 			return Set{}, fmt.Errorf("practice set %q produced an empty file %q", profession, files[i].Name)
 		}
 	}
 	return Set{Files: files}, nil
+}
+
+// SampleNames are the names of the files of every language's practice set of a profession (what the server looks for in a
+// request to know that it is practice work).
+func SampleNames(profession string) []string {
+	var out []string
+	for _, loc := range []string{"es", "en", "pt"} {
+		if s, err := GenerateDepartment(profession, Params{Locale: loc}); err == nil {
+			for _, f := range s.Files {
+				out = append(out, f.Name)
+			}
+		}
+	}
+	return out
 }
 
 func practiceReadme(profession string, files []File) string {

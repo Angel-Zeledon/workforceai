@@ -18,6 +18,7 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/personquota"
@@ -31,6 +32,9 @@ import (
 func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
 	wirePilots(ctx, log, pg, store, rec, officesSvc, func() application.OrgLister { l, _ := store.(application.OrgLister); return l }(), deps) // bounded pilots (migration 1242)
+	if orch != nil && deps.DeptStart != nil {
+		orch.SetPracticeClassifier(deptstart.Classifier(deps.DeptStart)) // the SERVER marks practice requests (application/practice.go)
+	}
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		wireBudgetCaps(deps, orch, rec, budgetcaps.NewMemStore(), nil, nil)       // demo: modes and extras live in memory

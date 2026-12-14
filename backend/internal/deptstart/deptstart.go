@@ -15,6 +15,7 @@
 package deptstart
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"aiworkforce/backend/internal/demodata"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/requestlib"
 )
@@ -264,32 +266,47 @@ func CriterionByID(profession, id string) (CriterionDef, bool) {
 
 // ---- practice mode ----
 
-// The tag that starts the text of a request made from a practice step. Work with it is excluded from every report.
+// The tag the prompt of a practice step starts with (only to be read: reports go by domain.Request.Practice).
 var practiceTags = []string{"[Práctica]", "[Practice]", "[Prática]"}
 
 // PracticeTag is the tag in a language.
 func PracticeTag(loc string) string { return practiceTags[slices.Index(Locales, Locale(loc))] }
 
-// IsPracticeText reports whether a request text was made from a practice step.
-func IsPracticeText(text string) bool {
-	t := strings.TrimSpace(text)
-	for _, p := range practiceTags {
-		if strings.HasPrefix(t, p) {
-			return true
-		}
-	}
-	return false
-}
-
-// PracticeRequests are the ids of the practice requests among reqs.
+// PracticeRequests are the ids of the practice requests among reqs: the ones the SERVER marked when they were created
+// (domain.Request.Practice). What a person wrote in the text decides nothing.
 func PracticeRequests(reqs []domain.Request) map[string]bool {
 	out := map[string]bool{}
 	for _, r := range reqs {
-		if IsPracticeText(r.Text) {
+		if r.Practice {
 			out[r.ID] = true
 		}
 	}
 	return out
+}
+
+// Classifier is the server's decision at creation: a request is practice work when its department has the practice mode on and
+// the request names one of that department's sample files (in any language). The tag of the prompt is only for reading.
+func Classifier(st Store) func(ctx context.Context, org, office, text string) bool {
+	return func(ctx context.Context, org, office, text string) bool {
+		if st == nil || office == "" || text == "" {
+			return false
+		}
+		state, err := st.Practice(ctx, org, office)
+		if err != nil || !state.On {
+			return false
+		}
+		prof, err := st.Profession(ctx, org, office)
+		if err != nil || prof == "" {
+			return false
+		}
+		low := strings.ToLower(text)
+		for _, n := range demodata.SampleNames(prof) {
+			if strings.Contains(low, strings.ToLower(n)) {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // WithoutPractice drops the tasks of practice requests: what every report must read.

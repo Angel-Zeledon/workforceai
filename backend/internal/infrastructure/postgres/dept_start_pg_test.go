@@ -5,8 +5,43 @@ import (
 	"testing"
 	"time"
 
+	"aiworkforce/backend/internal/chargeback"
 	"aiworkforce/backend/internal/deptstart"
+	"aiworkforce/backend/internal/domain"
 )
+
+// Migration 1461: the practice flag is stored with the request and the chargeback leaves its usage out.
+func TestPGRequestPracticeFlagLeavesChargebackAlone(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	now := time.Now().UTC()
+	for _, r := range []domain.Request{
+		{ID: "real", Text: "trabajo real", Status: domain.RequestRunning, CreatedAt: now},
+		{ID: "prac", Text: "con archivos de ejemplo", Status: domain.RequestRunning, CreatedAt: now, Practice: true},
+	} {
+		if err := env.Store.CreateRequest(ctx, "org-a", r); err != nil {
+			t.Fatal(err)
+		}
+		if err := env.Store.AddUsage(ctx, "org-a", domain.UsageEntry{ID: "u-" + r.ID, RequestID: r.ID, AgentID: "a", Kind: domain.UsageRunTask, CostUSD: 2, TS: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ := env.Store.GetRequest(ctx, "org-a", "prac")
+	if !got.Practice {
+		t.Fatalf("the flag did not round-trip: %+v", got)
+	}
+	if got, _ := env.Store.GetRequest(ctx, "org-a", "real"); got.Practice {
+		t.Fatal("a real request is not practice")
+	}
+	uses, err := chargeback.UsageSQL(ctx, env.Store, "org-a", now.Add(-time.Hour), now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 1 || uses[0].RequestID != "real" {
+		t.Fatalf("chargeback must read only real work: %+v", uses)
+	}
+}
 
 // Migration 1460 (department start): every table round-trips, stays inside its organization and its department, and the
 // champion flag of one department says nothing about another.

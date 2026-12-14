@@ -42,6 +42,8 @@ var PersonOwned = map[string]PersonRule{
 	"chat_reads":               {"t.user_id = $1", "which chats they read"},
 	"compliance_delegates":     {"t.user_id = $1", "their delegated compliance access"},
 	"conversations":            {"t.owner_id = $1", "their private chats"},
+	"dept_champions":           {"t.user_id = $1", "their role as department champion"},
+	"dept_week_one":            {"t.user_id = $1", "their first-week checkmarks"},
 	"delegation_rules":         {"(t.from_type = 'person' AND t.from_id = $1) OR (t.to_type = 'person' AND t.to_id = $1) OR (t.approver_kind = 'person' AND t.approver_id = $1)", "delegation rules that name them"},
 	"department_budget_owners": {"t.user_id = $1", "their role as budget owner"},
 	"directory_people":         {"t.user_id = $1", "their entry of the corporate directory"},

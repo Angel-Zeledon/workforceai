@@ -197,21 +197,49 @@ function ChampionCard({ officeId }: { officeId: string }) {
 
 function Board({ b }: { b: ChampionBoard }) {
   const { t } = useT();
-  const list = (items: ChampionBoard["top_requests"], key: string, show: (r: ChampionBoard["top_requests"][number]) => string) => (
-    <div data-testid={`board-${key}`}>
-      <h3 className="text-[12.5px] font-semibold text-ink">{t(`ds.board.${key}`)}</h3>
-      {items.length === 0 ? <p className="text-[12px] text-mute">{t(`ds.board.${key}.none`)}</p> : (
-        <ul className="grid gap-0.5">{items.map((r) => <li key={r.id} className="flex justify-between gap-2 text-[12.5px] text-ink2"><span className="truncate">{r.title}</span><span className="shrink-0 text-mute">{show(r)}</span></li>)}</ul>
-      )}
-    </div>
-  );
+  const [retired, setRetired] = useState<{ id: string; title: string }[]>([]);
+  const [err, setErr] = useState("");
+  const gone = new Set(retired.map((r) => r.id));
+  const retire = async (r: { id: string; title: string }) => {
+    setErr("");
+    try { await deptStartApi.retire(r.id); setRetired((l) => [...l, { id: r.id, title: r.title }]); } catch (e) { setErr(errorText(e)); }
+  };
+  const undo = async (id: string) => {
+    setErr("");
+    try { await deptStartApi.restore(id); setRetired((l) => l.filter((x) => x.id !== id)); } catch (e) { setErr(errorText(e)); }
+  };
+  const list = (items: ChampionBoard["top_requests"], key: string, show: (r: ChampionBoard["top_requests"][number]) => string, withRetire = false) => {
+    const rows = items.filter((r) => !gone.has(r.id));
+    return (
+      <div data-testid={`board-${key}`}>
+        <h3 className="text-[12.5px] font-semibold text-ink">{t(`ds.board.${key}`)}</h3>
+        {rows.length === 0 ? <p className="text-[12px] text-mute">{t(`ds.board.${key}.none`)}</p> : (
+          <ul className="grid gap-0.5">
+            {rows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 text-[12.5px] text-ink2">
+                <span className="truncate">{r.title}</span>
+                <span className="flex shrink-0 items-center gap-2 text-mute">{show(r)}
+                  {withRetire && <button type="button" data-testid="board-retire" onClick={() => void retire(r)} className="font-semibold text-accent underline">{t("ds.board.retireBtn")}</button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="mt-2 grid gap-3 border-t border-line pt-3" data-testid="champion-board">
       <h3 className="text-[13px] font-semibold text-ink">{t("ds.board.title")}</h3>
       <p className="text-[12.5px] text-ink2">{b.adoption_known ? t("ds.board.adoption", { active: b.active_people, people: b.people }) : t("ds.board.adoption.unknown")} {t("ds.board.week", { done: b.week_one_finished, started: b.week_one_started })}</p>
       {list(b.top_requests, "top", (r) => t("ds.board.uses", { n: r.uses }))}
       {list(b.proposals, "proposals", () => "")}
-      {list(b.retire, "retire", (r) => t("ds.board.days", { n: r.days_old }))}
+      {list(b.retire, "retire", (r) => t("ds.board.days", { n: r.days_old }), true)}
+      {retired.map((r) => (
+        <p key={r.id} role="status" data-testid="board-retired" className="text-[12.5px] text-ink2">{t("ds.board.retired", { title: r.title })}{" "}
+          <button type="button" data-testid="board-undo" onClick={() => void undo(r.id)} className="font-semibold text-accent underline">{t("ds.board.undo")}</button></p>
+      ))}
+      {err && <p role="alert" className="text-[12px] text-err">{err}</p>}
     </div>
   );
 }
