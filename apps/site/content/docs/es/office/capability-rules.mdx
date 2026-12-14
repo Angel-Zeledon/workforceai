@@ -1,5 +1,5 @@
 ---
-sourceHash: "7acdcc504eac"
+sourceHash: "ec003db9520c"
 title: "Capacidades: kits, catálogo y reglas"
 description: "Qué trae cada profesión, el catálogo de perfiles de conexión y cómo la empresa, un departamento y un agente apagan o bloquean capacidades."
 status: complete
@@ -13,6 +13,8 @@ Un agente nuevo no empieza vacío: trae el kit de su profesión. Esta página ex
 
 Hay un kit por profesión (13: contabilidad, tesorería, compras, RR. HH., legal, cumplimiento y auditoría, ventas, atención, marketing, operaciones, calidad y EHS, TI y dirección). Cada kit reúne los flujos obligatorios del departamento, las habilidades que los cubren, las herramientas y los sistemas con los que ese departamento suele trabajar, con la razón de cada recomendación. Una profesión nueva se añade con un archivo; la prueba de completitud de departamentos falla hasta que lo tiene.
 
+<Screenshot src="/docs/img/office/office-capability-kits-es.webp" alt="Catálogo filtrado por el kit de capacidades de Ingeniería de datos." />
+
 ## El catálogo de perfiles de conexión
 
 El catálogo trae 32 perfiles: el MCP propio de la empresa, su base de datos y sistemas conocidos (ERP, CRM, RR. HH., ITSM, firma electrónica…). Cada uno indica qué hace, qué datos toca, una clase de riesgo por herramienta (`READ`, `WRITE`, `DESTRUCTIVE`) y qué profesiones se benefician.
@@ -20,6 +22,8 @@ El catálogo trae 32 perfiles: el MCP propio de la empresa, su base de datos y s
 - Un perfil no es una integración activa: configura el endpoint y la cuenta propios de la empresa por el mecanismo de conexiones (credenciales en la bóveda, lista de herramientas aprobada, departamento, aprobación de un administrador).
 - «Añadir a mi empresa» lo crea, y hasta que una persona lo conecta y lo activa por departamento no hace nada.
 - Los perfiles se probaron con servidores simulados; ninguno está verificado contra el sistema real del proveedor.
+
+<Screenshot src="/docs/img/office/office-catalog-es.webp" alt="Catálogo de habilidades y conexiones con perfiles de sistemas conocidos y qué leen o escriben (con aprobación)." />
 
 ## Reglas: empresa, departamento y agente
 

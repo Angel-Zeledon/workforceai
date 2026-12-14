@@ -123,6 +123,8 @@ If the JSON has an invalid value, the backend logs it and uses the full default 
 | `REWARDS_RULES` | empty | No | JSON with rules: `enabled`, `base` (`S`, `M`, `L`, `XL`), `default_complexity`, `first_try_bonus_pct`, `rework_pct`, `project_base`, `project_per_task`, `project_max`, `min_project_tasks`. |
 | `REWARDS_WELCOME_COINS` | `1000` | No | Welcome coins each organization receives once, the first time it opens the shop or the office. `0` turns it off. |
 
+<Screenshot src="/docs/img/office/office-shop-en.webp" alt="Shop of cosmetic items bought with coins earned by finished work." />
+
 ## Runtime: model providers and keys
 
 The runtime supports five providers: `deepseek`, `anthropic`, `openai`, `kimi` and `custom` (an OpenAI-compatible endpoint such as vLLM or Ollama). A provider counts as configured when its key (and, for `custom`, its base URL) is in the environment. With no provider configured, or with `SIMULATION=true`, the runtime uses the simulated engine: scripted answers, no keys and no cost.

@@ -1,5 +1,5 @@
 ---
-sourceHash: "840f4d358b87"
+sourceHash: "c58cb828a23f"
 title: "Protección de datos"
 description: "Enmascarado de datos personales antes del modelo, reglas DLP, retención cero por proveedor, región, llave propia, RLS y RGPD por persona."
 status: complete
@@ -37,6 +37,8 @@ Un departamento puede añadir reglas de prevención de pérdida de datos (detect
 | `GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}` | Reglas de la empresa. |
 | `GET /offices/{id}/dlp` | Las reglas que aplican a un departamento. |
 
+<Screenshot src="/docs/img/office/office-dlp-es.webp" alt="Reglas del departamento con el panel de protección de datos (reglas de salida y entrada hacia conectores)." />
+
 ## Retención cero por proveedor
 
 Con la regla activa solo responde un proveedor que garantice retención cero. Con el endpoint oficial de OpenAI se cumple por solicitud (`store: false`); con Azure OpenAI además la empresa confirma su contrato; con Anthropic, Gemini, DeepSeek, Kimi o un endpoint propio la empresa atestigua que su contrato la incluye, y esa atestación queda en la auditoría. Sin atestación el proveedor se bloquea con un motivo claro: nunca se envía por otra vía. La exigencia de un departamento baja por el árbol y gana la más estricta.
@@ -51,6 +53,8 @@ Con la regla activa solo responde un proveedor que garantice retención cero. Co
 `LLM_ZERO_RETENTION` (activa por defecto) controla `store: false` hacia OpenAI; ponerla en `0` solo sirve para depurar.
 
 </Note>
+
+<Screenshot src="/docs/img/office/office-models-es.webp" alt="Protección de datos: qué proveedores de modelos pueden recibir los datos de la empresa, retención cero y dónde se procesan." />
 
 ## Región de los datos
 

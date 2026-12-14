@@ -67,6 +67,8 @@ POST /api/v1/requests {"text": "..."}      -> 202 {"request_id": "..."}
   runtime POST /v1/synthesize                    -> report.created, request.completed
 ```
 
+<Screenshot src="/docs/img/office/office-chat-en.webp" alt="Employee chat with a single entry point: the request goes to the right agent and the reply shows which agent answered, with a «View trace» link." />
+
 ## Realtime channel
 
 `GET /ws` opens one WebSocket per organization. The backend publishes each event to Redis (channel `aiworkforce:events`) and a hub forwards the frame only to clients whose `org_id` matches; a frame without `org_id` is dropped. A frame with an `audience` reaches only those users.

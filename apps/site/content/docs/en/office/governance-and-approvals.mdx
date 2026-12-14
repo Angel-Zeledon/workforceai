@@ -21,11 +21,15 @@ Branches can be moved (with a preview of the effect), archived and restored, and
 | `GET`/`PUT /offices/{id}/autonomy-ceiling` | Autonomy ceiling of the department's agents. |
 | `GET`/`PUT /offices/{id}/budget-split` | Percentage of the budget each subdepartment receives. |
 
+<Screenshot src="/docs/img/office/office-company-en.webp" alt="Direction view of «Company»: the tree of departments and subdepartments with their actions, the 3D office of the whole company and what awaits a decision." />
+
 ## Policy engine: the strictest wins
 
 Every agent call goes through the policy engine. The principle is default deny: only what a grant allows runs. Verdicts are combined and the strictest wins (deny over require approval, and require approval over allow). Nothing coming from the runtime (arguments, declared risk, external content) can raise a permission.
 
 Besides roles (RBAC) there are attribute-based access rules (ABAC) with the rule that deny wins. `POST /policy/explain` says why a rule applied or not, and the "Approval rules" editor shows it in plain language.
+
+<Screenshot src="/docs/img/office/office-department-en.webp" alt="«My department» screen with the animated 3D office, the month's key figures and the next dates of the cycle." />
 
 ## Tool risk classes
 
@@ -44,6 +48,8 @@ Write allowances are managed with `GET`/`PUT`/`DELETE /compliance/write-allowanc
 
 </Note>
 
+<Screenshot src="/docs/img/office/office-approvals-en.webp" alt="Approvals tray with a pending high-risk action (sending an email) and the Approve and Reject buttons." />
+
 ## Authority matrix and segregation of duties
 
 Management defines who approves according to the amount and the kind of commitment (payment, contract, external send, personal data): tiers with their currency, approver (budget owner, department leader, parent's leader, a person, a position or management) and deadline in business hours. If nobody answers in time, the approval goes up one level through the org chart.
@@ -56,6 +62,8 @@ Caps are set per department and per agent, with a monthly or fiscal-year period.
 
 Alerts are configurable per cap (for example 50, 80 and 100 %) and are emitted once per threshold and period, even with several server instances.
 
+<Screenshot src="/docs/img/office/office-budgets-en.webp" alt="Spend and budget per department, with the period and the behaviour when a cap is reached." />
+
 ## Kill switch
 
 The global switch ("Stop everything") freezes the agents and closes access to the connections; it deletes nothing. Any administrator can stop and only the owner lifts the block. Each department also has its own switch, inherited downwards through the tree: stopping Finance also stops its subdepartments. Pausing one agent and a read-only mode exist as well.
@@ -66,12 +74,16 @@ An agent (instructions, tools, connectors and policies) goes through three stage
 
 The Evaluation center runs sets of cases against an agent in rehearsal mode (reading and reasoning only, no effects), with a score per run, comparison between versions and a cost estimate. Publishing an agent can require passed evaluations, and raising its autonomy requires evidence (real-work cases and shadow mode) accepted by someone who does not answer for the agent.
 
+<Screenshot src="/docs/img/office/office-agent-versions-en.webp" alt="Environments and evaluations of an agent: draft, test and production, and the earlier versions with the «Go back to this version» button." />
+
 ## Deadlines, exceptions and externals
 
 - Approval deadlines: management sets how long each level waits before escalating.
 - Approvals from the company's system: a token with the `approvals:decide` scope can decide an approval on behalf of a valid approver (e-mail or SCIM id); the same rules apply and it is recorded as decided from an external system.
 - Exceptional access: nobody reads a private department by being an administrator. It is requested with a reason and a duration and decided by that department's leader; an investigation (compliance only) is approved by two compliance people.
 - Shared services, project teams and externals with an end date: a department can offer itself as a service to the others; people can hold secondary memberships; a contractor or external loses access the day it ends, and their sponsor is warned beforehand.
+
+<Screenshot src="/docs/img/office/office-calendar-en.webp" alt="Department calendar with the cycle dates and agent tasks that switch on with one click." />
 
 ## What does not exist
 

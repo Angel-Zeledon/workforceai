@@ -1,5 +1,5 @@
 ---
-sourceHash: "9bd5f8a1764c"
+sourceHash: "a7833849a2b0"
 title: "Integraciones y canales"
 description: "Chat web, Slack, correo entrante por departamento, widget de intranet, API con tokens, webhooks, SharePoint y Google Drive con permisos por persona."
 status: complete
@@ -13,6 +13,8 @@ Esta página lista por dónde puede pedir trabajo la gente de la empresa y qué 
 
 `VENDOR_INTEGRATIONS` controla los conectores de un producto (GitHub, Google Calendar, Google Drive, Gmail, LinkedIn, calendario de Microsoft 365 y Slack). Vacío u `off`: todos apagados. `on` o `all`: todos encendidos. Una lista, por ejemplo `github,slack`: solo esos. Los genéricos (`custom_api`, `database`, `mcp`) nunca se ven afectados. Con un conector apagado, usarlo devuelve el código `vendor_integrations_disabled`.
 
+<Screenshot src="/docs/img/office/office-warehouse-es.webp" alt="Diálogo «Conectar una cuenta» con los almacenes de datos de solo lectura (Snowflake, BigQuery, Databricks SQL), bases de datos, Gmail, Slack y MCP." />
+
 ## Canales de entrada de la empresa
 
 Además del chat web (`/asistente`), una empresa abre canales de entrada, cada uno atado a un departamento y a un patrocinador (una persona que responde por él). Una llamada por un canal se enruta igual que el chat de ese patrocinador: mismo enrutador, misma comprobación de quién puede usar qué agente, mismos presupuestos y cupos, misma auditoría (actor `channel:<id>`), solo con los agentes de ese departamento y sus subdepartamentos, con límite diario propio. Si el patrocinador sale de la empresa, el canal deja de funcionar al instante. Los crea TI con `POST /channels` (`kind`, `name`, `office_id`, `sponsor_id`, `allowed_origins`, `allowed_senders`, `daily_limit`).
@@ -22,6 +24,8 @@ Además del chat web (`/asistente`), una empresa abre canales de entrada, cada u
 | API | `POST /channel/ask` con `Authorization: Bearer epk_...` y `{text, session?}`. La respuesta se lee en `GET /channel/turns/{turn}`. |
 | Correo por departamento | Cada departamento tiene una dirección secreta. No operamos un servidor de correo: la empresa apunta un proveedor de correo entrante (inbound parse) al webhook `POST /channel/email/{token}`. Exige token, SPF y DKIM en pase, y aplica las reglas de remitentes. Requiere `CHANNEL_INBOUND_DOMAIN`. |
 | Widget de intranet | Un chat pequeño que la empresa incrusta en su intranet. `POST /channel/widget/session` con la clave pública y el `Origin` exacto permitido devuelve una sesión firmada de vida corta (`wgs_...`) con la que se llama a `POST /channel/widget/ask`. Requiere `CHANNEL_SIGNING_KEY`. |
+
+<Screenshot src="/docs/img/office/office-connections-es.webp" alt="Pantalla de Conexiones: cuentas, buzones de datos e importación desde un enlace." />
 
 ## Slack
 

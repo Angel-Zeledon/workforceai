@@ -174,6 +174,8 @@ An assignment links a skill to an agent through `PUT` and `DELETE` on `/api/v1/a
 
 An agent only receives a skill if it is assigned (or is a default of its role), is neither deleted nor disabled, and has an approved version. While an edit waits for review, the approved version is served. In any other case the load is denied with `skill_not_available`.
 
+<Screenshot src="/docs/img/office/office-agent-builder-en.webp" alt="Agent builder wizard, first step «What it does», with the panel to try it with practice data." />
+
 ## How skills reach the model
 
 Disclosure is progressive, in two steps. On every run, the backend adds to the request only the name and description of the skills the agent can use, with caps: at most 12 skills, 240 characters per description and 3000 bytes in total. The runtime renders them in the prompt with an explicit rule: a skill guides how to work and never grants tools, connections, permissions, autonomy or approvals.
