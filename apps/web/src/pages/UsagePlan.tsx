@@ -30,6 +30,7 @@ import {
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
+  LayoutDashboard,
   Layers,
   Mail,
   Play,
@@ -42,7 +43,6 @@ import {
   Timer,
   Users,
   Wallet,
-  LayoutDashboard,
   Zap,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
@@ -118,6 +118,8 @@ const USAGE_LABEL_KEYS = {
   materializations: 'usagePlan.usageLabels.materializations',
   rag_sources: 'usagePlan.usageLabels.ragSources',
   gateway_cache_entries: 'usagePlan.usageLabels.gatewayCacheEntries',
+  pred_sinks: 'usagePlan.usageLabels.predSinks',
+  pred_sink_rows_today: 'usagePlan.usageLabels.predSinkRows',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -174,6 +176,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   materializations: Layers,
   rag_sources: CloudDownload,
   gateway_cache_entries: Database,
+  pred_sinks: Database,
+  pred_sink_rows_today: Database,
 };
 
 const QUOTA_HELP = {
@@ -230,6 +234,8 @@ const QUOTA_HELP = {
   materializations: 'workspace.quotaMaterializations',
   rag_sources: 'workspace.quotaRagSources',
   gateway_cache_entries: 'workspace.quotaGatewayCache',
+  pred_sinks: 'workspace.quotaPredSinks',
+  pred_sink_rows_today: 'workspace.quotaPredSinkRows',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

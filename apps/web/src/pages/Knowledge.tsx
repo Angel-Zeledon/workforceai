@@ -154,6 +154,12 @@ export function Knowledge() {
           {t('knowledge.pipelineLink')}
         </Link>
       </p>
+      <p className="text-[12.5px] text-ink-600 dark:text-ink-300">
+        {t('knowledge.pipelineNote')}{' '}
+        <Link className="text-accent-700 underline dark:text-accent-300" to={`/workspaces/${wsId}/rag`}>
+          {t('knowledge.pipelineLink')}
+        </Link>
+      </p>
 
       <Card className="space-y-3 p-4">
         <div className="flex items-center gap-1.5">

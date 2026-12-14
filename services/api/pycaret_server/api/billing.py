@@ -98,6 +98,8 @@ class UsageItem(BaseModel):
         "serving_runtimes",
         "stream_consumers",
         "online_evals",
+        "dashboards",
+        "saved_queries",
         "reproductions",
         "cost_budgets",
         "semantic_models",
@@ -115,6 +117,8 @@ class UsageItem(BaseModel):
         "transform_runs_today",
         "data_contracts",
         "rls_policies",
+        "pred_sinks",
+        "pred_sink_rows_today",
         "embed_tokens",
         "dashboards",
         "saved_queries",
@@ -175,6 +179,10 @@ class PlanLimitsRead(BaseModel):
     max_rag_source_items: int | None = None
     max_gateway_cache_entries: int | None = None
     max_materialize_rows: int | None = None
+    max_pred_sinks: int | None = None
+    max_pred_sink_rows_per_day: int | None = None
+    max_pred_sink_retention_days: int | None = None
+    max_pred_sink_destinations: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -509,6 +517,18 @@ def _gateway_cache_entries(db: Session, workspace_id: str) -> int:
     return cache_entry_count(db, workspace_id)
 
 
+
+
+def _pred_sink_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.pred_sink.limits import sink_count
+
+    return sink_count(db, workspace_id)
+
+
+def _pred_sink_rows_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.pred_sink.limits import rows_today
+
+    return rows_today(db, workspace_id)
 def _saved_queries(db: Session, workspace_id: str) -> int:
     from pycaret_server.queries.limits import saved_query_count
 
@@ -994,6 +1014,21 @@ def get_billing(
                 current=_gateway_cache_entries(db, ws.id),
                 max=cap("max_gateway_cache_entries"),
                 unit="count",
+            ),
+            UsageItem(
+                key="pred_sinks",
+                label="Prediction sinks",
+                current=_pred_sink_count(db, ws.id),
+                max=cap("max_pred_sinks"),
+                unit="count",
+            ),
+            UsageItem(
+                key="pred_sink_rows_today",
+                label="Prediction rows kept today",
+                current=_pred_sink_rows_today(db, ws.id),
+                max=cap("max_pred_sink_rows_per_day"),
+                unit="count",
+                period="day",
             ),
         ]
     options: list[PlanOption] = []

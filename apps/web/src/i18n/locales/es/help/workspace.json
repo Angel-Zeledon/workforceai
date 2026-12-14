@@ -1477,6 +1477,18 @@
     "title": "Conjuntos de datos materializados",
     "body": "Cuántas consultas guardadas o tablas dinámicas pueden conservarse como conjuntos de datos en la evaluación. Elimina una receta que ya no uses; sus versiones se quedan."
   },
+  "quotaPredSinks": {
+    "title": "Tablas de predicciones",
+    "body": "Despliegues de este espacio que publican sus predicciones como tabla."
+  },
+  "quotaPredSinkRows": {
+    "title": "Filas de predicciones hoy",
+    "body": "Filas de predicciones guardadas hoy en todo el espacio, frente al límite diario. Las filas que lo superan no se guardan."
+  },
+  "quotaDashboards": {
+    "title": "Paneles",
+    "body": "Paneles que conserva este espacio (los archivados no cuentan)."
+  },
   "llmCache": {
     "title": "Caché de respuestas",
     "body": "Reutiliza una respuesta anterior en lugar de pagar otra vez al modelo. Solo se aplica con instrucciones y opciones idénticas, y nunca a peticiones con datos personales."

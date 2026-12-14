@@ -81,6 +81,11 @@ const FAILED = job({
 // INT22: comments (govern2) have their own tests.
 vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/api/endpoints', () => ({
+  predSinkApi: {
+    get: () => Promise.resolve({ configured: false, table_name: 'predictions_churn_prod', limits: {}, columns: [] }),
+    health: () => Promise.resolve({ deployment_id: 'd1', days: 30, columns: [], rows: [], kpis: {} }),
+    destinations: () => Promise.resolve({ items: [], kinds: [] }),
+  },
   featureStoreApi: { lookups: () => Promise.resolve([]), list: () => Promise.resolve([]) },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Acme' }) },
   deploymentsApi: {
@@ -258,7 +263,7 @@ describe('no raw literals', () => {
     await user.click(screen.getByRole('button', { name: pseudo('Send request') }));
     expect(await screen.findByText(pseudo('Response'))).toBeInTheDocument();
     // The JSON payload in the request box and the request id are data.
-    const allow = ['https://studio.test/api/v1/deployments/churn-prod/predict', 'Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, /^curl -X POST [\s\S]*/, DATE];
+    const allow = ['customer_id', 'region', 'https://studio.test/api/v1/deployments/churn-prod/predict', 'Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, /^curl -X POST [\s\S]*/, DATE];
     expectNoRawLiterals(document.body, { allow });
 
     await user.click(screen.getByRole('tab', { name: pseudo('Versions') }));

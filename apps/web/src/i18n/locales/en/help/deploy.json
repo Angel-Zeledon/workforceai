@@ -989,5 +989,73 @@
   "byoServedAs": {
     "title": "Served as",
     "body": "Which file answers predictions once deployed: the converted ONNX model or your original file running in its sandbox."
+  },
+  "predSink": {
+    "title": "Publish predictions as a table",
+    "body": "Keeps every batch, scheduled and sampled online prediction of this deployment in one table that analysts can query in the SQL editor, dashboards, reports and Ask your data. Rows are only ever added; old ones leave when retention ends."
+  },
+  "predSinkSources": {
+    "title": "Which predictions",
+    "body": "Batch files and scheduled runs keep every row they score. Online keeps the sampled rows of the live prediction log, folded in every few minutes. Pick only what people will analyse."
+  },
+  "predSinkIdColumn": {
+    "title": "Id column",
+    "body": "The input column that says who or what was scored (customer id, order id). It fills business_id, so results can be joined to your own tables and to later outcomes."
+  },
+  "predSinkExtra": {
+    "title": "Extra columns",
+    "body": "Input columns copied next to each prediction with the prefix attr_ (up to 10), for example region or segment. Row security and dashboard filters can then use them."
+  },
+  "predSinkRetention": {
+    "title": "Retention (days)",
+    "body": "How long rows stay in the table. Older rows are removed. Leave it empty for the workspace default; the evaluation limit may cap it."
+  },
+  "predSinkTable": {
+    "title": "Published table",
+    "body": "The name of the managed data source (predictions_<endpoint>). It is rewritten on every sync, so do not upload over it. A second source, model_health_<endpoint>, holds the daily health numbers."
+  },
+  "predSinkRows": {
+    "title": "Rows kept",
+    "body": "How many predictions are stored, and how many were kept today against the daily limit. Rows over the daily limit are not kept."
+  },
+  "predDestinations": {
+    "title": "Write back to a database",
+    "body": "Also writes each new batch of rows to a table in your own database. Nothing is ever dropped or altered: a missing table is created, a table lacking a column is refused."
+  },
+  "predWriteAllowed": {
+    "title": "Writing allowed",
+    "body": "A workspace administrator must allow writing through each connection once. It can be limited to one schema. Without it no destination on that connection is accepted."
+  },
+  "predAllowedSchema": {
+    "title": "Allowed schema",
+    "body": "If set, destinations on this connection must be inside this schema, so predictions cannot land anywhere else in the database."
+  },
+  "predDestMode": {
+    "title": "Insert or merge",
+    "body": "Append only adds rows. Merge updates the rows whose key columns already exist and adds the rest, so running again never duplicates."
+  },
+  "predDestKeys": {
+    "title": "Key columns",
+    "body": "The columns that identify a row for a merge. The default prediction_id is unique per scored row. Use business_id to keep only the latest prediction per customer."
+  },
+  "predDestCreate": {
+    "title": "Create table if missing",
+    "body": "When on, a missing table is created with the right columns. Existing tables are never changed; if one lacks a column the write is refused."
+  },
+  "predHealth": {
+    "title": "Model health",
+    "body": "One row per day: requests, rows scored, errors, latency, drift, serving cost and outcomes that arrived later. The same numbers are published as the model_health data source."
+  },
+  "predKpiMeasure": {
+    "title": "Deployment number",
+    "body": "A live number of one deployment: volume, requests, errors, latency, drift, cost or outcomes, over the last days you choose. Drift status is text, so it cannot raise an alert."
+  },
+  "predKpiDays": {
+    "title": "Days",
+    "body": "How many days back the number is computed over, from 1 to 365."
+  },
+  "predKpiDeployment": {
+    "title": "Deployment",
+    "body": "The deployment the number belongs to. You need access to its workspace to see it."
   }
 }

@@ -200,7 +200,9 @@
     "modelExtensions": "Métricas y estimadores propios",
     "runCharts": "Gráficas de ejecuciones",
     "runChart": "Gráfica de ejecuciones",
-    "agent": "Agente"
+    "agent": "Agente",
+    "runBoards": "Gráficos de ejecuciones",
+    "runBoard": "Gráfico de ejecuciones"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {

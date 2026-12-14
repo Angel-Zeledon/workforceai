@@ -1,7 +1,7 @@
 """RAG connectors and gateway optimizer: document sources, answer cache, cheap-first routing.
 
 Revision ID: c56ac0cde771
-Revises: e56a92c1cb12
+Revises: 18ee2bef8677
 Create Date: 2026-12-14 18:00:00.000000+00:00
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c56ac0cde771"
-down_revision = "e56a92c1cb12"
+down_revision = "18ee2bef8677"
 branch_labels = None
 depends_on = None
 

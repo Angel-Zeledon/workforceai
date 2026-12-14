@@ -157,6 +157,7 @@ _RLS = "Demo accounts cannot define row security or embed tokens."
 _DASH = "Demo accounts cannot save dashboards or share them."
 _QUERIES = "Demo accounts can run queries but not save them."
 _MATERIALIZE = "Demo accounts cannot keep query or pivot results as datasets."
+_PREDSINK = "Demo accounts cannot publish predictions or write them to a database."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 _SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
@@ -297,6 +298,10 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/schedules"): _SCHEDULE,
     ("PUT", "/data-sources/{data_source_id}/auto-refresh"): _SCHEDULE,
     # Prepare data: demo accounts may preview, not build (storage and CPU).
+    ("PUT", "/deployments/{deployment_id}/prediction-sink"): _PREDSINK,
+    ("POST", "/deployments/{deployment_id}/prediction-sink/destinations"): _PREDSINK,
+    ("POST", "/prediction-sink-destinations/{destination_id}/push"): _PREDSINK,
+    ("PUT", "/workspaces/{workspace_id}/connections/{connection_id}/write-back"): _PREDSINK,
     ("POST", "/workspaces/{workspace_id}/data-prep"): _PREPARE,
     ("PUT", "/data-sources/{data_source_id}/recipe"): _PREPARE,
     ("POST", "/data-sources/{data_source_id}/recompute"): _PREPARE,

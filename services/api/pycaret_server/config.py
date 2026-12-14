@@ -310,6 +310,12 @@ class PlanLimits(BaseModel):
     max_rag_sources: int | None = Field(default=None, ge=0)
     max_rag_source_items: int | None = Field(default=None, ge=1)
     max_gateway_cache_entries: int | None = Field(default=None, ge=0)
+    # Prediction sinks (pred-to-data): deployments publishing predictions as data, rows kept per
+    # day (the rest of a day's rows are not kept), retention in days and write-back destinations.
+    max_pred_sinks: int | None = Field(default=None, ge=0)
+    max_pred_sink_rows_per_day: int | None = Field(default=None, ge=0)
+    max_pred_sink_retention_days: int | None = Field(default=None, ge=1)
+    max_pred_sink_destinations: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -450,6 +456,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_rag_sources": 5,
         "max_rag_source_items": 100,
         "max_gateway_cache_entries": 500,
+        "max_pred_sinks": 5,
+        "max_pred_sink_rows_per_day": 100_000,
+        "max_pred_sink_retention_days": 90,
+        "max_pred_sink_destinations": 3,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -993,6 +1003,12 @@ class Settings(BaseSettings):
     #: Days a run's history row is kept.
     pred_history_retention_days: int = Field(180, ge=1)
     pred_purge_interval_minutes: int = Field(60, ge=1)
+    # pred-to-data: how often sampled online predictions are folded into the prediction sinks, the
+    # most rows a managed predictions / health data source keeps, and the default retention.
+    pred_sink_sync_minutes: int = Field(15, ge=1)
+    pred_sink_snapshot_rows: int = Field(200_000, ge=1000)
+    pred_sink_retention_days: int = Field(90, ge=1)
+    pred_sink_push_rows_max: int = Field(500_000, ge=1000)
     #: Per-address limits of the public CSV link and of the preview route.
     rate_limit_pred_link_ip: int = Field(60, ge=0)
     rate_limit_pred_link_window_seconds: int = Field(60, ge=1)

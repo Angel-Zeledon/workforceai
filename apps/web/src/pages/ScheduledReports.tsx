@@ -10,7 +10,8 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BellRing, CalendarClock, History, Pause, Pencil, Play, Plus, Send, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/errors';
-import { askDataApi, dashboardsApi, dataSourcesApi, queriesApi, reportsApi } from '@/api/endpoints';
+import { askDataApi, dashboardsApi, dataSourcesApi, deploymentsApi, queriesApi, reportsApi } from '@/api/endpoints';
+import { HEALTH_MEASURES } from '@/api/predSinkTypes';
 import type { ReportPreview, ReportRunInfo, ReportSchedule } from '@/api/endpoints';
 import { metricsApi } from '@/api/metrics';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -106,6 +107,8 @@ interface EditorProps {
 export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }: EditorProps) {
   const { t, i18n } = useTranslation('settings');
   const tx = t as unknown as Translate;
+  const { t: tpRaw } = useTranslation('predsink');
+  const tp = tpRaw as unknown as Translate;
   const lang = i18n.language.startsWith('es') ? 'es' : 'en';
   const [f, setF] = useState<ReportForm>(() => emptyForm(lang));
   const [preview, setPreview] = useState<ReportPreview | null>(null);
@@ -120,6 +123,11 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
     setF((s) => ({ ...s, ...patch }));
   };
 
+  const deployments = useQuery({
+    queryKey: ['deployments', wsId],
+    queryFn: () => deploymentsApi.list(wsId),
+    enabled: open && f.kind === 'deployment_kpi',
+  });
   const sources = useQuery({
     queryKey: ['data-sources', wsId],
     queryFn: () => dataSourcesApi.list(wsId),
@@ -172,7 +180,9 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
       ? !!f.queryId
       : f.kind === 'dashboard'
         ? !!f.dashboardId
-        : !!f.dataSourceId && (f.kind === 'metric' ? !!f.metric : !!f.turnId || !!f.plan);
+        : f.kind === 'deployment_kpi'
+          ? !!f.deploymentId
+          : !!f.dataSourceId && (f.kind === 'metric' ? !!f.metric : !!f.turnId || !!f.plan);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!problem) save.mutate();
@@ -226,6 +236,7 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
                 },
                 { value: 'saved_query', label: t('scheduledReports.kindSavedQuery') },
                 { value: 'dashboard', label: t('scheduledReports.kindDashboard') },
+                { value: 'deployment_kpi', label: t('scheduledReports.kindDeployment') },
               ]}
             />
           </div>
@@ -267,6 +278,22 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
                 <p className="text-[12px] text-ink-500">{t('scheduledReports.noDashboards')}</p>
               ) : null}
             </div>
+          ) : f.kind === 'deployment_kpi' ? (
+            <div className="space-y-1">
+              <HelpLabel htmlFor="rep-dep" help="deploy.predKpiDeployment">
+                {t('scheduledReports.deployment')}
+              </HelpLabel>
+              <Select
+                id="rep-dep"
+                value={f.deploymentId}
+                disabled={!!editing}
+                onChange={(v) => set({ deploymentId: v })}
+                options={[
+                  { value: '', label: t('scheduledReports.choose') },
+                  ...(deployments.data ?? []).map((d) => ({ value: d.id, label: d.endpoint_slug })),
+                ]}
+              />
+            </div>
           ) : (
           <div className="space-y-1">
             <HelpLabel htmlFor="rep-ds" help="data.reportDataSource">
@@ -289,7 +316,33 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
           )}
         </div>
 
-        {f.kind === 'saved_query' || f.kind === 'dashboard' ? null : f.kind === 'metric' ? (
+        {f.kind === 'saved_query' || f.kind === 'dashboard' ? null : f.kind === 'deployment_kpi' ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <HelpLabel htmlFor="rep-measure" help="deploy.predKpiMeasure">
+                {t('scheduledReports.deploymentMeasure')}
+              </HelpLabel>
+              <Select
+                id="rep-measure"
+                value={f.measure}
+                onChange={(v) => set({ measure: v })}
+                options={HEALTH_MEASURES.map((m) => ({ value: m, label: tp(`measure.${m}`) }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <HelpLabel htmlFor="rep-kpi-days" help="deploy.predKpiDays">
+                {t('scheduledReports.deploymentDays')}
+              </HelpLabel>
+              <input
+                id="rep-kpi-days"
+                inputMode="numeric"
+                value={f.kpiDays}
+                onChange={(e) => set({ kpiDays: e.target.value })}
+                className={INPUT}
+              />
+            </div>
+          </div>
+        ) : f.kind === 'metric' ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <HelpLabel htmlFor="rep-metric" help="data.reportMetric">
@@ -678,6 +731,8 @@ function ReportCard({
 }) {
   const { t, i18n } = useTranslation('settings');
   const tx = t as unknown as Translate;
+  const { t: tpRaw } = useTranslation('predsink');
+  const tp = tpRaw as unknown as Translate;
   const [showRuns, setShowRuns] = useState(false);
   const send = useMutation({
     mutationFn: () => reportsApi.sendNow(s.id),
@@ -691,6 +746,8 @@ function ReportCard({
   const subject =
     (s.source_info.kind === 'saved_query' || s.source_info.kind === 'dashboard') && s.source_info.name
       ? s.source_info.name
+      : s.source.kind === 'deployment_kpi'
+      ? tx('scheduledReports.subjectDeployment', { measure: tp(`measure.${s.source.measure}`) })
       : s.source_info.kind === 'metric'
       ? t('scheduledReports.subjectMetric', {
           metric: s.source_info.metric ?? '',
