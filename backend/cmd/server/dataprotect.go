@@ -56,7 +56,7 @@ func wireDataProtect(log *slog.Logger, pg *postgres.Store, store application.Sto
 
 	// The company's own key. "local" keeps keys in this process's memory: only for demos and tests (BYOK_LOCAL_KMS=on); a real
 	// key service (AWS KMS, Google Cloud KMS, Azure Key Vault) is a new entry of this map implementing byok.KMS.
-	dp.byok = &byok.Manager{Store: bst, KMS: map[string]byok.KMS{}}
+	dp.byok = &byok.Manager{Store: bst, KMS: byokServices(log)}
 	if envOn("BYOK_LOCAL_KMS") {
 		log.Warn("BYOK_LOCAL_KMS is on: customer keys live in this process's memory (demo only)")
 		dp.byok.KMS["local"] = byok.NewLocalKMS()

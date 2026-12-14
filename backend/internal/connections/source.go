@@ -50,6 +50,8 @@ type MCPOAuth struct {
 	Registered string `json:"registered,omitempty"`
 	// Scopes are what the admin accepts to ask for; they are shown before the login.
 	Scopes []string `json:"scopes,omitempty"`
+	// CredMode says whose login serves a call: company (default), person, or person_required (see personal.go).
+	CredMode string `json:"cred_mode,omitempty"`
 }
 
 // MaxToolSchemaBytes bounds each schema kept per tool (a larger one is not kept, and then not enforced).
@@ -151,8 +153,21 @@ func (s Source) Normalize() (Source, error) {
 		if !authNameRe.MatchString(s.Auth.Name) {
 			return Source{}, invalid("source.auth.name must be a valid query parameter name")
 		}
+	case AuthOAuth:
+		s.Auth = SourceAuth{Style: AuthOAuth}
+		o, err := normMCPOAuth(s.OAuth)
+		if err != nil {
+			return Source{}, err
+		}
+		if o.AuthorizationEndpoint == "" || o.TokenEndpoint == "" {
+			return Source{}, invalid("source.oauth needs the authorization and token addresses of the API")
+		}
+		s.OAuth = &o
 	default:
-		return Source{}, invalid("source.auth.style must be bearer, header or query")
+		return Source{}, invalid("source.auth.style must be bearer, header, query or oauth")
+	}
+	if s.Auth.Style != AuthOAuth {
+		s.OAuth = nil
 	}
 	s.Description = strings.TrimSpace(s.Description)
 	if len([]rune(s.Description)) > maxSourceDescription {

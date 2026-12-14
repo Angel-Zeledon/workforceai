@@ -1,5 +1,4 @@
 "use client";
-import { AgentMark } from "../brand/AgentMark";
 import { ProviderAlert } from "./ProviderAlert";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -20,14 +19,13 @@ import { usePreferences, useOffice3d } from "@/lib/preferences";
 import { useOfficeView } from "@/lib/officeView";
 import { isListShown } from "@/lib/officeViewLogic";
 import { orgApi } from "@/lib/orgConfigApi";
-import { navGroups, setNavigator, SECTIONS, sectionOf } from "@/lib/navBridge";
+import { setNavigator, SECTIONS, sectionOf } from "@/lib/navBridge";
 import { usePendingCount } from "@/lib/pending";
-import { useNeedsYouBadge } from "@/lib/useNeedsYouBadge";
+import { useHome } from "@/lib/home";
 import { useViewMode } from "@/lib/viewMode";
-import { useAudience } from "@/lib/audience";
 import { useDepartmentLanding } from "../dept/useDepartmentLanding";
 import { useSession } from "@/lib/session";
-import { ViewAllSwitch } from "./ViewAll";
+import { PersonSidebar } from "./PersonSidebar";
 import { AccountMenu } from "../admin/AdminMenu";
 import { OrgIndicator } from "../auth/OrgIndicator";
 import { ControlsBanner } from "../security/ControlsChrome";
@@ -45,87 +43,7 @@ import { ActivationChecklist } from "./ActivationChecklist";
 import { OfficeSelect } from "./OfficeSelect";
 import { useCurrentOffice, useCurrentOfficeBoot } from "@/lib/currentOffice";
 
-const COLLAPSE_KEY = "wf.sidebar.collapsed";
-const MORE_KEY = "wf.sidebar.more";
-
-function NavLink({ href, icon, label, testid, active, collapsed, onNavigate, badge }: {
-  href: string; icon: IconName; label: string; testid: string; active: boolean; collapsed: boolean; onNavigate?: () => void; badge?: number | string;
-}) {
-  return (
-    <Link href={href} prefetch={false} data-testid={testid} data-active={active} aria-current={active ? "page" : undefined} title={collapsed ? label : undefined} onClick={onNavigate}
-      className={`group relative flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${active ? "bg-accent-soft font-semibold text-accent" : "text-ink2 hover:bg-panel2 hover:text-ink"} ${collapsed ? "justify-center px-0" : ""}`}>
-      {active && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-accent" />}
-      <Icon name={icon} size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />
-      {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-      {!collapsed && badge ? <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white">{badge}</span> : null}
-    </Link>
-  );
-}
-
-function Sidebar({ section, collapsed, onToggle, onNavigate }: { section: string; collapsed: boolean; onToggle?: () => void; onNavigate?: () => void }) {
-  const { t } = useT();
-  // the shop decorates the animated office: it is in the menu only while that is on (and the server has coins)
-  const office3d = useOffice3d();
-  const shopAvailable = useRewards((s) => s.available) && office3d;
-  const pending = useNeedsYouBadge(); // "Te necesitan": everything that waits for this person, from the server
-  const company = useAudience() === "company";
-  const groups = navGroups({ shopAvailable, company });
-  const [moreOpen, setMoreOpen] = useState(false);
-  useEffect(() => { try { setMoreOpen(localStorage.getItem(MORE_KEY) === "1"); } catch { /* private mode */ } }, []);
-  const toggleMore = () => setMoreOpen((o) => { try { localStorage.setItem(MORE_KEY, o ? "0" : "1"); } catch { /* ignore */ } return !o; });
-  const isActive = (id: string) => section === id || (id === "office" && section === "dashboard");
-  const link = (s: (typeof groups)[number]["items"][number]) => (
-    <NavLink key={s.id} href={s.href} icon={s.icon} label={t(s.label)} testid={`nav-${s.id}`} active={isActive(s.id)} collapsed={collapsed} onNavigate={onNavigate} badge={s.id === "pending" ? pending : undefined} />
-  );
-  return (
-    <nav aria-label={t("nav.main")} data-testid="sidebar" data-collapsed={collapsed} className="wf-nav flex h-full flex-col border-r border-line bg-panel text-ink">
-      {collapsed && onToggle ? (
-        // collapsed: the logo is also the way back to the full menu, so it never depends on the footer being in view
-        <button type="button" onClick={onToggle} data-testid="sidebar-expand-logo" title={t("nav.expand")} aria-label={t("nav.expand")}
-          className="flex h-14 w-full shrink-0 items-center justify-center border-b border-line transition hover:bg-panel2">
-          <AgentMark size={32} tone="dark" className="shrink-0" />
-        </button>
-      ) : (
-        <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-line ${collapsed ? "justify-center" : "px-4"}`}>
-          <AgentMark size={32} tone="dark" className="shrink-0" />
-          {!collapsed && <span className="truncate text-[14px] font-semibold tracking-tight">AI Workforce OS</span>}
-        </div>
-      )}
-      <div className="wf-nav-main min-h-0 flex-1 overflow-y-auto p-2.5">
-        {groups.filter((g) => g.id !== "bottom").map((g) => (
-          <div key={g.id} role="group" aria-label={g.label ? t(g.label) : undefined} data-testid={`nav-group-${g.id}`} className="mb-2 space-y-0.5 last:mb-0">
-            {g.label && g.id !== "more" && (collapsed
-              ? <div aria-hidden className="mx-3 my-2 border-t border-line first:hidden" />
-              : <div className="px-3 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-mute">{t(g.label)}</div>)}
-            {g.id === "more" ? (
-              <>
-                {!collapsed && (
-                  <button type="button" data-testid="nav-more-toggle" aria-expanded={moreOpen} onClick={toggleMore}
-                    className="flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-1.5 text-[13px] font-medium text-ink2 transition hover:bg-panel2 hover:text-ink">
-                    <Icon name="chevron" size={16} className={`shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-90" : ""}`} />
-                    <span className="min-w-0 flex-1 truncate text-left">{t("nav.group.more")}</span>
-                  </button>
-                )}
-                {(moreOpen || collapsed || g.items.some((s) => isActive(s.id))) && g.items.map(link)}
-              </>
-            ) : g.items.map(link)}
-          </div>
-        ))}
-      </div>
-      <div className="wf-nav-foot shrink-0 space-y-0.5 border-t border-line p-2.5">
-        {(groups.find((g) => g.id === "bottom")?.items ?? []).map(link)}
-        <ViewAllSwitch tone="light" compact={collapsed} />
-        {onToggle && (
-          <button type="button" onClick={onToggle} data-testid="sidebar-toggle" title={collapsed ? t("nav.expand") : t("nav.collapse")} aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
-            className={`flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-1.5 text-[12px] text-mute transition hover:bg-panel2 hover:text-ink ${collapsed ? "justify-center px-0" : ""}`}>
-            <Icon name="sidebar" size={17} className={`transition-transform duration-200 ${collapsed ? "rotate-180" : ""}`} />
-            {!collapsed && <span>{t("nav.collapse")}</span>}
-          </button>
-        )}
-      </div>
-    </nav>
-  );
-}
+const NEW_TITLES: Partial<Record<string, string>> = { mydept: "nav.myDept", company: "nav.company", assistant: "nav.newChat" };
 
 /** Frame of the signed-in app: collapsible sidebar (drawer on mobile), slim top bar and the routed page. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -144,7 +62,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const metrics = useStore((s) => s.metrics);
   const selected = useStore((s) => s.selectedAgentId);
   const viewerOpen = useFileViewer((s) => !!s.ref);
-  const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => { setNavigator((href) => router.push(href)); return () => setNavigator(null); }, [router]);
@@ -163,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       useViewMode.getState().init(uid, o.view_mode_default ?? null);
     }).catch(() => { /* older backend or no permission */ });
   }, [uid]);
-  useEffect(() => { try { setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1"); } catch { /* private mode */ } }, []);
+  useEffect(() => { void useHome.getState().load(); }, []);
   useEffect(() => { setDrawer(false); }, [pathname]);
   // Old stores keep reporting "is this screen open?" for code that still reads them: derive it from the URL.
   useEffect(() => {
@@ -174,11 +91,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     useStore.getState().setMode(shown === "dashboard" ? "dashboard" : "office");
   }, [section, shown]);
 
-  const toggleCollapsed = () => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1"); } catch { /* ignore */ } return !c; });
   // "Lista | Oficina 3D" is always there in Oficina: the 3D is chosen here, not in Ajustes
   const modeToggle = section === "office" || section === "dashboard";
   // the list is a view of the Office ("Lista | Oficina 3D"), so the title stays "Oficina"
-  const title = t(SECTIONS.find((s) => s.id === section)?.label ?? "nav.office");
+  const title = t(SECTIONS.find((s) => s.id === section)?.label ?? NEW_TITLES[section] ?? "nav.office");
   const pendingCount = usePendingCount();
   // the office the screens show: in the header next to Lista | Oficina 3D (own row on the phone)
   useCurrentOfficeBoot();
@@ -193,23 +109,44 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [currentOffice]); // eslint-disable-line react-hooks/exhaustive-deps
   const officeSelect = hasOffices && ["office", "dashboard", "pending", "agents", "projects", "department"].includes(section);
 
-  // the simple home (one agent, ChatGPT-like) brings its own column: no office menu, header or metrics around it
-  if (pathname === "/asistente" || pathname.startsWith("/asistente/")) {
-    return <div data-reduce={reduce ? "1" : "0"} className="flex h-dvh w-full overflow-hidden bg-bg text-ink">{children}</div>;
+  // the chat (/asistente) has the same sidebar as everything else; only the top bar of the app is left out
+  if (section === "assistant") {
+    return (
+      <div data-reduce={reduce ? "1" : "0"} className="flex h-dvh w-full overflow-hidden bg-bg text-ink">
+        <aside className="hidden w-[260px] shrink-0 md:block"><PersonSidebar /></aside>
+        {drawer && (
+          <div className="fixed inset-0 z-[80] md:hidden" data-testid="nav-drawer">
+            <button type="button" aria-label={t("nav.close")} className="absolute inset-0 bg-navy/50 ac-fade" onClick={() => setDrawer(false)} />
+            <aside className="ac-slide-left absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-panel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-float"><PersonSidebar onNavigate={() => setDrawer(false)} /></aside>
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 md:hidden">
+            <button type="button" data-testid="nav-open" aria-label={t("nav.open")} title={t("nav.open")} onClick={() => setDrawer(true)} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ink2 transition hover:bg-panel2"><Icon name="menu" size={20} /></button>
+            <span className="truncate text-[14px] font-semibold tracking-tight">{t("nav.newChat")}</span>
+          </header>
+          <TrialBanner />
+          <ControlsBanner />
+          <ProviderAlert />
+          <main className="relative flex min-h-0 flex-1">{children}</main>
+        </div>
+        <Toaster />
+        <ShieldAlerts />
+      </div>
+    );
   }
 
   return (
     <div data-reduce={reduce ? "1" : "0"} className="flex h-dvh w-full overflow-hidden bg-bg text-ink">
-      <aside className={`hidden shrink-0 transition-[width] duration-200 ease-out md:block ${collapsed ? "w-[64px]" : "w-[224px]"}`}>
-        <Sidebar section={section} collapsed={collapsed} onToggle={toggleCollapsed} />
-      </aside>
+      <aside className="hidden w-[260px] shrink-0 md:block"><PersonSidebar /></aside>
       {drawer && (
         <div className="fixed inset-0 z-[80] md:hidden" data-testid="nav-drawer">
           <button type="button" aria-label={t("nav.close")} className="absolute inset-0 bg-navy/50 ac-fade" onClick={() => setDrawer(false)} />
-          <aside className="ac-slide-left absolute inset-y-0 left-0 w-[260px] max-w-[85vw] bg-panel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-float"><Sidebar section={section} collapsed={false} onNavigate={() => setDrawer(false)} /></aside>
+          <aside className="ac-slide-left absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-panel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-float"><PersonSidebar onNavigate={() => setDrawer(false)} /></aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
+        <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[90] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent focus:shadow-float">{t("a11y.skip")}</a>
         <header className="relative z-[55] flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button type="button" data-testid="nav-open" aria-label={t("nav.open")} title={t("nav.open")} onClick={() => setDrawer(true)} className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink2 transition hover:bg-panel2 md:hidden"><Icon name="menu" size={20} /></button>
@@ -263,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ControlsBanner />
         <ProviderAlert />
         <CostOverlays />
-        <main className="relative min-h-0 flex-1">
+        <main id="main-content" tabIndex={-1} className="relative min-h-0 flex-1">
           <RouteCurtain section={section} />
           <div key={section === "dashboard" ? "office" : section} className="ac-page absolute inset-0">{children}</div>
           {/* Files in the conversation: viewer next to the chat (left of the agent panel when it is open) */}

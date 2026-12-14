@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"aiworkforce/backend/internal/sanitize"
+	"aiworkforce/backend/internal/tracectx"
 	"aiworkforce/backend/internal/vault"
 )
 
@@ -40,9 +41,12 @@ type Config struct {
 	Apps map[string]OAuthApp
 	// RedirectURL is the OAuth callback URL used with per-connection apps.
 	RedirectURL string
-	Suspects    *sanitize.Suspects
-	Audit       AuditFunc
-	Emit        EmitFunc
+	// IsMember says whether a person is still an active member of the organization (nil = always). A person who is not never
+	// has their personal credential used (personal.go).
+	IsMember func(ctx context.Context, org, userID string) bool
+	Suspects *sanitize.Suspects
+	Audit    AuditFunc
+	Emit     EmitFunc
 	// AdminCount returns how many humans can administer the org (owner+admin).
 	AdminCount func(ctx context.Context, org string) int
 	// UIBase is where the OAuth callback redirects the browser (default "/").
@@ -432,7 +436,7 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 		if _, ok := m.AuthMethodFor("oauth2_pkce"); !ok {
 			in.Kind = "api_key"
 		}
-		if in.Provider == MCPProvider && src != nil && src.Auth.Style == AuthOAuth {
+		if (in.Provider == MCPProvider || in.Provider == SourceProvider) && src != nil && src.Auth.Style == AuthOAuth {
 			in.Kind = "oauth2"
 		}
 	}
@@ -442,6 +446,10 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 	mcpLogin := in.Provider == MCPProvider && src != nil && src.Auth.Style == AuthOAuth && in.Mode == ModeLive
 	if in.Provider == MCPProvider && in.Mode == ModeLive && (in.Kind == "oauth2") != mcpLogin {
 		return Connection{}, invalid("an MCP server that logs in with OAuth takes kind oauth2 and source.auth.style oauth (and the other way round)")
+	}
+	apiLogin := in.Provider == SourceProvider && src != nil && src.Auth.Style == AuthOAuth && in.Mode == ModeLive
+	if in.Provider == SourceProvider && in.Mode == ModeLive && (in.Kind == "oauth2") != apiLogin {
+		return Connection{}, invalid("an API that logs in with OAuth takes kind oauth2 and source.auth.style oauth (and the other way round)")
 	}
 	now := s.Now().UTC()
 	c := Connection{ID: newID(), OrgID: org, Provider: in.Provider, Kind: in.Kind, Label: label, Mode: in.Mode,
@@ -453,6 +461,14 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 	}
 
 	switch {
+	case apiLogin:
+		// A custom API with an OAuth login: the addresses and the client are given by the admin (no discovery).
+		if in.Secret != nil {
+			return Connection{}, invalid("OAuth connections take no secret")
+		}
+		if err := s.apiOAuthSetup(ctx, &c, in); err != nil {
+			return Connection{}, err
+		}
 	case mcpLogin:
 		// An MCP server with an OAuth login: discovery and the client now; the admin logs in afterwards (OAuthStart).
 		if in.Secret != nil {
@@ -708,13 +724,15 @@ func (s *Service) Patch(ctx context.Context, org, id string, in PatchInput) (Con
 		if err := s.checkConnector(ctx, org, *src); err != nil {
 			return Connection{}, err
 		}
-		if c.Provider == MCPProvider && c.IsMCPOAuth() {
+		if c.IsMCPOAuth() {
 			// the login belongs to the server it was made for: the address, the way of logging in and what was
 			// discovered stay; to point elsewhere, connect a new server
 			if src.BaseURL != c.Source.BaseURL || src.Auth.Style != AuthOAuth {
 				return Connection{}, invalid("an MCP server with an OAuth login keeps its address and login: connect a new one instead")
 			}
-			src.OAuth = c.Source.OAuth
+			keep := *c.Source.OAuth
+			keep.CredMode = c.Source.OAuth.CredMode // changed only through SetCredMode
+			src.OAuth = &keep
 		} else if src.Auth.Style == AuthOAuth {
 			return Connection{}, invalid("an existing connection cannot switch to an OAuth login: connect it again")
 		}
@@ -873,6 +891,9 @@ func (s *Service) OAuthCallback(ctx context.Context, code, state, providerErr st
 	st, err := s.Store.ConsumeOAuthState(ctx, hashState(state), s.Now().UTC())
 	if err != nil {
 		return "", invalid("invalid_state")
+	}
+	if st.Personal { // a person connecting their own account: nothing of the company's login changes
+		return s.PersonalFinish(ctx, st, code, providerErr), nil
 	}
 	c, err := s.Store.GetConnection(ctx, st.OrgID, st.ConnectionID)
 	if err != nil {
@@ -1046,6 +1067,11 @@ func (s *Service) accessToken(ctx context.Context, c Connection) (string, error)
 	l.Lock()
 	defer l.Unlock()
 	if c.IsMCPOAuth() { // keeps its own cache: a token the server rejected is renewed before it expires
+		if tok, use, err := s.credentialFor(ctx, c); err != nil {
+			return "", err
+		} else if use {
+			return tok, nil
+		}
 		return s.mcpAccessToken(ctx, c)
 	}
 	s.tokMu.Lock()
@@ -1105,6 +1131,7 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	r2 := r.Clone(r.Context())
+	tracectx.Inject(r2) // W3C traceparent of the request the call serves (audit record of the execution)
 	switch {
 	case tok == "": // a source without a key (MCP, no_key): there is nothing to inject
 	case t.auth.Style == AuthHeader:
@@ -1141,6 +1168,7 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 				r3.Body = b
 			}
 			r3.Header.Set("Authorization", "Bearer "+tok2)
+			tracectx.Inject(r3)
 			_ = resp.Body.Close()
 			resp2, err := base.RoundTrip(r3)
 			if err != nil {
@@ -1253,7 +1281,7 @@ func (s *Service) Test(ctx context.Context, org, id, actor string) (TestResult, 
 			return TestResult{}, ErrUnknownProvider
 		}
 		start := time.Now()
-		res = p.Test(ctx, s.Handle(c))
+		res = p.Test(WithCaller(ctx, actor), s.Handle(c))
 		res.LatencyMS = int(time.Since(start).Milliseconds())
 	}
 	// The provider call takes a while: what changed meanwhile (a suspension, a revocation, an edit) is kept. Only the
@@ -1294,8 +1322,8 @@ func (s *Service) MarkNeedsReauth(ctx context.Context, org, id string) {
 // markNeedsReauthLocked is MarkNeedsReauth for a caller that already holds the connection's write lock.
 func (s *Service) markNeedsReauthLocked(ctx context.Context, org, id string) {
 	c, err := s.Store.GetConnection(ctx, org, id)
-	if err != nil || c.Status != StatusActive {
-		return
+	if err != nil || c.Status != StatusActive || CredModeOf(c) == CredPersonRequired {
+		return // with personal accounts only, one person without a login is not a connection that needs the admin
 	}
 	c.Status, c.StatusReason, c.LastErrorCode, c.UpdatedAt = StatusNeedsReauth, CodeReauthRequired, CodeReauthRequired, s.Now().UTC()
 	_ = s.Store.UpdateConnection(ctx, c)
@@ -1374,6 +1402,7 @@ func (s *Service) Revoke(ctx context.Context, org, id, confirmName, actor string
 	if s.OnRevoke != nil {
 		s.OnRevoke(ctx, org, id, "revoked")
 	}
+	s.revokeConnectionTokens(ctx, c) // the people's own logins of this connection end with it
 	pending := !s.revokeAtProvider(ctx, c)
 	now := s.Now().UTC()
 	if !pending {

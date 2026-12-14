@@ -30,6 +30,7 @@ func (s *server) mountTenantData(r chi.Router) {
 		return
 	}
 	r.With(s.requireRole(auth.RoleAdmin)).Get("/org/export", s.exportOrg)
+	s.mountPersonData(r) // access and erasure of one person (tenantdata_person.go)
 	r.Get("/org/deletion", s.orgDeletionStatus)
 	r.With(s.can(auth.PermOrgDelete)).Post("/org/deletion", s.scheduleOrgDeletion)
 	r.With(s.can(auth.PermOrgDelete)).Delete("/org/deletion", s.cancelOrgDeletion)

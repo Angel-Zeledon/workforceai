@@ -127,6 +127,15 @@ type CheckpointSource interface {
 	Checkpoint(ctx context.Context) (domain.AuditHead, error)
 }
 
+// RedactionSource is optionally implemented by a Source whose organization erased a person (GDPR, migration 1330): the
+// actor, entity and details of the entries about her were pseudonymized, so their stored hash no longer matches their
+// content. Redactions returns, for each such entry, the SHA-256 digest of the entry as it stood right after the
+// redaction. Verify then checks a redacted entry against that digest (it still detects any later edit) and keeps
+// checking its link to the entries before and after it, which is what keeps the chain valid.
+type RedactionSource interface {
+	Redactions(ctx context.Context) (map[int64]string, error)
+}
+
 // Report is the outcome of an integrity verification.
 type Report struct {
 	OK          bool   `json:"ok"`
@@ -138,6 +147,9 @@ type Report struct {
 	BrokenAtSeq int64  `json:"broken_at_seq,omitempty"`
 	// CheckpointSeq is the seq of the last entry removed by retention (0: nothing was purged); the walk starts after it.
 	CheckpointSeq int64 `json:"checkpoint_seq,omitempty"`
+	// Redacted is how many entries had personal fields pseudonymized by an erasure and were checked against the digest
+	// recorded at that moment instead of their original hash (0 when nobody was erased).
+	Redacted int64 `json:"redacted,omitempty"`
 	// Reason is one of: gap, prev_hash_mismatch, hash_mismatch, head_mismatch,
 	// anchor_mismatch, org_mismatch.
 	Reason string `json:"reason,omitempty"`
@@ -166,6 +178,13 @@ func Verify(ctx context.Context, orgID string, src Source, anchor *domain.AuditH
 		}
 	}
 	checkpoint := prev
+	var redactions map[int64]string
+	if rs, ok := src.(RedactionSource); ok {
+		var err error
+		if redactions, err = rs.Redactions(ctx); err != nil {
+			return rep, err
+		}
+	}
 	after := prev.Seq
 	for {
 		page, err := src.Chain(ctx, after, verifyPage)
@@ -191,7 +210,14 @@ func Verify(ctx context.Context, orgID string, src Source, anchor *domain.AuditH
 			}
 			chk := e
 			chk.OrgID = orgID
-			if Hash(chk) != e.Hash {
+			if digest, redacted := redactions[e.Seq]; redacted {
+				// Pseudonymized by an erasure: the content is checked against the digest taken then; the link (e.PrevHash and
+				// the next entry's prev_hash, both the original hash) is what ties it to the chain.
+				if Hash(chk) != digest {
+					return fail("hash_mismatch", "entry content was modified after it was pseudonymized")
+				}
+				rep.Redacted++
+			} else if Hash(chk) != e.Hash {
 				return fail("hash_mismatch", "entry content was modified")
 			}
 			if rep.Checked == 0 {

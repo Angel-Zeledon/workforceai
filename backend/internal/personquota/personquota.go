@@ -16,6 +16,8 @@ import (
 	"math"
 	"strings"
 	"time"
+
+	"aiworkforce/backend/internal/domain"
 )
 
 var (
@@ -29,6 +31,32 @@ var (
 type Config struct {
 	DefaultUSD   float64 `json:"default_usd"`
 	LeaderMaxUSD float64 `json:"leader_max_usd"`
+	// AlertPcts are the percentages of the quota at which the person is told (default 80 and 100). The lowest below
+	// 100 is where the state turns "near".
+	AlertPcts []int `json:"alert_pcts,omitempty"`
+}
+
+// Alerts is the list in force: the configured one or the default 80 / 100.
+func (c Config) Alerts() []int {
+	if len(c.AlertPcts) > 0 {
+		return c.AlertPcts
+	}
+	return domain.DefaultAlertPcts
+}
+
+// nearPct is the percentage from which a person is "near" the quota: the lowest configured threshold under 100 (80 when
+// there is none).
+func (c Config) nearPct() float64 {
+	near := 0
+	for _, p := range c.Alerts() {
+		if p < 100 && (near == 0 || p < near) {
+			near = p
+		}
+	}
+	if near == 0 {
+		return 80
+	}
+	return float64(near)
 }
 
 // Request statuses.
@@ -111,6 +139,9 @@ type Status struct {
 	State    string  `json:"state"`
 	// Custom: the person has an exception (their quota is not the default).
 	Custom bool `json:"custom"`
+	// AlertPcts are the thresholds in force and ReachedPct the highest one the month has reached (0 = none yet).
+	AlertPcts  []int `json:"alert_pcts,omitempty"`
+	ReachedPct int   `json:"reached_pct,omitempty"`
 }
 
 // Snapshot is what is needed to compute many statuses at once.
@@ -152,10 +183,11 @@ func (sn Snapshot) StatusOf(person string, spent float64) Status {
 	st.ExtraUSD = sn.Extras[person]
 	st.LimitUSD = base + st.ExtraUSD
 	st.UsedPct = math.Round(spent/st.LimitUSD*1000) / 10
+	st.AlertPcts, st.ReachedPct = sn.Cfg.Alerts(), domain.HighestReached(sn.Cfg.Alerts(), spent/st.LimitUSD*100)
 	switch {
 	case spent >= st.LimitUSD-1e-9:
 		st.State = StateOver
-	case spent >= 0.8*st.LimitUSD-1e-9:
+	case spent >= sn.Cfg.nearPct()/100*st.LimitUSD-1e-9:
 		st.State = StateNear
 	default:
 		st.State = StateOK
@@ -177,6 +209,11 @@ func (s *Service) SetConfig(ctx context.Context, org string, c Config) error {
 	if !validUSD(c.DefaultUSD) || !validUSD(c.LeaderMaxUSD) {
 		return fmt.Errorf("%w: the amounts must be between 0 and 1000000", ErrInvalid)
 	}
+	pcts, err := domain.NormalizeAlertPcts(c.AlertPcts)
+	if err != nil {
+		return fmt.Errorf("%w: the alert percentages are between 1 and %d, at most %d of them", ErrInvalid, domain.MaxAlertPct, domain.MaxAlertPcts)
+	}
+	c.AlertPcts = pcts
 	return s.Store.SetConfig(ctx, org, c)
 }
 

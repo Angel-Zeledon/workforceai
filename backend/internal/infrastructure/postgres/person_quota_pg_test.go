@@ -35,7 +35,7 @@ func TestPersonQuotaStore(t *testing.T) {
 
 	svc := &personquota.Service{Store: &personquota.PgStore{DB: env.Store}, Now: func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) }}
 	st := svc.Store
-	if c, err := st.Config(ctx, "org-a"); err != nil || c != (personquota.Config{}) {
+	if c, err := st.Config(ctx, "org-a"); err != nil || c.DefaultUSD != 0 || c.LeaderMaxUSD != 0 || len(c.AlertPcts) != 0 {
 		t.Fatalf("empty config: %v %v", c, err)
 	}
 	if err := svc.SetConfig(ctx, "org-a", personquota.Config{DefaultUSD: 10, LeaderMaxUSD: 20}); err != nil {
@@ -90,7 +90,7 @@ func TestPersonQuotaStore(t *testing.T) {
 	}
 	// organization b sees only its own rows
 	other, _ := svc.Load(ctx, "org-b")
-	if other.Cfg != (personquota.Config{}) || len(other.Overrides) != 1 || other.Overrides["ana"] != 15 || len(other.Extras) != 0 {
+	if other.Cfg.DefaultUSD != 0 || other.Cfg.LeaderMaxUSD != 0 || len(other.Cfg.AlertPcts) != 0 || len(other.Overrides) != 1 || other.Overrides["ana"] != 15 || len(other.Extras) != 0 {
 		t.Fatalf("isolation: %+v", other)
 	}
 	must(svc.SetPerson(ctx, "org-a", "beto", nil, "owner", false)) // back to the default

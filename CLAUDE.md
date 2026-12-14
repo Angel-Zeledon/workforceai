@@ -40,7 +40,12 @@ Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app
 - Ninguna pantalla muestra texto técnico (códigos, `status 5xx`, JSON, nombres de excepción): todo error dice qué pasa
   y qué hacer (`frontend/src/lib/errors.ts`; la prueba `errors.test.mjs` lo vigila).
 - Integraciones (decisión 2026-12-07, reemplaza la regla v1): SharePoint/OneDrive y Google Drive sí, respetando los
-  permisos de cada persona (el agente solo lee lo que esa persona puede leer); Slack, Gmail y similares siguen fuera.
+  permisos de cada persona (el agente solo lee lo que esa persona puede leer).
+  Microsoft 365 sí (decisión 2026-12-13): `@agente` en Teams (con aprobar desde el mensaje) y complementos de Word,
+  Excel, PowerPoint y Outlook, con los permisos de cada persona y las mismas reglas, presupuestos y auditoría.
+  Slack y Gmail también sí (decisión 2026-12-13, reemplaza «Slack, Gmail y similares fuera»), con las mismas reglas;
+  y una API pública documentada (con SDK y webhooks) para las empresas que usan una app propia. WhatsApp queda fuera
+  por ahora. El canal de denuncias es el de la empresa: nosotros solo orientamos hacia él, no lo somos.
   Además: API propia, base de datos y el MCP propio de la empresa.
 - Presupuestos: al llegar a un tope no se corta el servicio por defecto; cada tope elige avisar, pedir aprobación del
   excedente (por defecto) o detener.

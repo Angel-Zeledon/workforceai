@@ -42,9 +42,26 @@ var GlobalTables = map[string]string{
 	"scheduler_leases":   "which server instance scans the schedules (platform coordination, no company data)",
 }
 
+// NoRLSTables are the tables with an org_id column that deliberately have NO row-level security. TestPGRLSEveryOrgTableIsForced
+// fails for any other table with org_id that is not ENABLED and FORCED with a policy on app_current_org(), and fails when
+// an entry here is stale (the table got RLS, or disappeared), so this list can only shrink by a migration. Each of these
+// is read BEFORE the organization of the request is known (so there is no organization to bind yet) or across the
+// companies of a group; what they hold is a hash, an id or a role, never the company's work.
+// (member_profiles and org_setup used to be here: migration 1331 put them under RLS.)
+var NoRLSTables = map[string]string{
+	"durable_jobs":      "the shared job queue: any instance claims an expired lease across every organization (FOR UPDATE SKIP LOCKED) before it knows which one; holds a request id, an owner instance and lease times only",
+	"memberships":       "the log-in, the session refresh and the organization switch look a person up by user_id across every organization they belong to, before any organization is chosen; holds ids and a role only",
+	"refresh_tokens":    "a refresh token is found by its hash before the organization of the session is known (it is what tells it); holds hashes and ids only",
+	"scim_tokens":       "the SCIM bearer token is found by its hash to learn which organization it provisions; holds a hash and a date only",
+	"verified_domains":  "single sign-on routes a log-in to an organization by the e-mail domain, before any organization is bound; a domain belongs to exactly one organization",
+	"sso_pending":       "the single sign-on hand-off between the redirect and the callback, found by a one-time hash, before the session exists; short-lived and hashed",
+	"holding_companies": "a group (holding) reads which companies it contains across organizations by design; the group's direction sees counters only (holdings.go)",
+}
+
 // ExcludedFromExport are tenant tables that are purged but never exported
 // because every useful column is a secret or a one-time handshake value.
 var ExcludedFromExport = map[string]string{
+	"durable_jobs": "leases of the shared job queue (which server instance runs a request): operational, no business data; purged with the organization",
 	"oauth_states": "in-flight OAuth handshakes: hashed state and sealed PKCE verifier only",
 	// The passage index (migration 690) is derived data: a copy of the text of
 	// the drive files (exported themselves) plus provider embeddings. Purged with

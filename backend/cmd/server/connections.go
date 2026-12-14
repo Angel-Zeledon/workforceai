@@ -16,17 +16,18 @@ import (
 	"aiworkforce/backend/internal/connections"
 	"aiworkforce/backend/internal/connections/calendar"
 	"aiworkforce/backend/internal/connections/customapi"
-	"aiworkforce/backend/internal/connections/mcp"
 	"aiworkforce/backend/internal/connections/database"
 	"aiworkforce/backend/internal/connections/drive"
 	"aiworkforce/backend/internal/connections/github"
 	"aiworkforce/backend/internal/connections/gmail"
 	"aiworkforce/backend/internal/connections/linkedin"
+	"aiworkforce/backend/internal/connections/mcp"
 	"aiworkforce/backend/internal/connections/slack"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/kms"
 	"aiworkforce/backend/internal/sanitize"
 	"aiworkforce/backend/internal/vault"
 )
@@ -63,7 +64,13 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	}
 
 	var kw vault.KeyWrapper
-	if cfg.ConnectionsKEK != "" {
+	if w, err := kms.PlatformWrapper(os.Getenv, kmsBackends(log)); err != nil {
+		return connWiring{}, err
+	} else if w != nil {
+		// The platform key lives in a key service (AWS KMS, Google Cloud KMS, Azure Key Vault, Vault Transit), not in the environment.
+		kw = w
+		log.Info("the vault's key-encryption key is in a key service", "kind", w.Kind)
+	} else if cfg.ConnectionsKEK != "" {
 		w, err := vault.NewEnvKeyWrapper(cfg.ConnectionsKEK, cfg.ConnectionsKEKPrevious)
 		if err != nil {
 			return connWiring{}, err
@@ -179,7 +186,14 @@ func wireConnections(ctx context.Context, cfg config.Config, log *slog.Logger, p
 	}
 	cs, err := connections.NewService(connections.Config{Store: cstore, Vault: v, Apps: apps, Suspects: sus,
 		Providers: providers, Audit: audit, Emit: emit, AdminCount: adminCount, UIBase: cfg.UIBaseURL, RedirectURL: cfg.OAuthRedirectURL,
-		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled})
+		SourceTransport: customapi.Transport(allowPrivate), ProviderEnabled: cfg.VendorIntegrations.Enabled,
+		IsMember: func(c context.Context, org, userID string) bool { // a person who left never has their own login used
+			if authStore == nil {
+				return true
+			}
+			_, err := authStore.GetMembership(c, org, userID)
+			return err == nil
+		}})
 	if err != nil {
 		return connWiring{}, err
 	}

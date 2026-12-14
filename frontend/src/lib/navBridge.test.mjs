@@ -18,6 +18,15 @@ test("openInOffice selects the agent and then navigates to the office", () => {
   assert.deepEqual(calls, [["select", "sales"], ["nav", "/"]]);
 });
 
+test("the chat, Mi departamento and Empresa have their own sections", async () => {
+  const { sectionOf: so } = await import("./navBridge.ts");
+  assert.equal(so("/asistente"), "assistant");
+  assert.equal(so("/departamento"), "mydept");
+  assert.equal(so("/departamento/ventas"), "mydept");
+  assert.equal(so("/empresa"), "company");
+  assert.equal(so("/files"), "drive");
+});
+
 // ---- the grouped menu (UX tanda 1) ----
 import { NAV_GROUPS, navGroups, sectionOf, SECTIONS, teamsRedirectTarget } from "./navBridge.ts";
 

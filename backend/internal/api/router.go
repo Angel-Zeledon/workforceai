@@ -5,8 +5,10 @@ import (
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/siem"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -53,6 +55,7 @@ import (
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
+	"aiworkforce/backend/internal/status"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -197,6 +200,8 @@ type Deps struct {
 	// Offices serves /offices/*, /agents/directory, /agents/{id}/access and /memory/notes (offices.go): E2 offices,
 	// agent owners and visibility, office and personal memory. Optional.
 	Offices *offices.Service
+	// DocAssets serves the clause playbook and the PowerPoint template of a department (docassets.go). Optional.
+	DocAssets *docassets.Service
 	// <<< corporate organization model
 	// SoD serves /periods (periods closed by a sign-off and their reopening, periods.go). Optional.
 	SoD *application.SoD
@@ -247,6 +252,10 @@ type Deps struct {
 	ExtAgents *extagents.Service
 	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
 	DocRetention *docretention.Service
+	// Evidence builds the signed audit-evidence package for SOC 2 / ISO 27001 reviews (evidence_status.go). Optional.
+	Evidence EvidenceBuilder
+	// Status serves the public status page data (evidence_status.go). Optional.
+	Status *status.Service
 	// Pilots is the bounded pilot of a corporation: sponsor, named people, criteria, dashboard, decision (pilots.go). Optional.
 	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
@@ -267,8 +276,10 @@ type Deps struct {
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
 	DataGuard *dataguard.Service
 	BYOK      *byok.Manager
-	Holding   *holding.Service
-	Channels  *channels.Service
+	// SIEM serves /settings/siem (siem.go): export of the audit trail to the company's security systems. Optional.
+	SIEM     *siem.Service
+	Holding  *holding.Service
+	Channels *channels.Service
 	// ChannelMailer answers e-mails received by a department address (nil = no reply by e-mail).
 	ChannelMailer mailer.Mailer
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
@@ -461,6 +472,7 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
+		s.mountStatusPublic(r) // public status page: health of the components and the published incidents
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
@@ -470,6 +482,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountTriggersPublic(r)  // event triggers: POST /triggers/{id}/events, authenticated by its HMAC signature
 		s.mountChannelsPublic(r)  // entry points: API token, department e-mail webhook, intranet widget (channels.go)
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
+		s.mountExtDocsPublic(r)   // Microsoft 365 / Google Drive: where the consent screen returns the person
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.pilotGate, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
@@ -524,6 +537,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r)  // corporate organization model
 			s.mountOffices(r)   // E2 offices, agent owners and visibility, team memory
+			s.mountDocAssets(r) // playbooks and PowerPoint templates of a department (docassets.go)
 			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
@@ -541,6 +555,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountEvidence(r)       // signed evidence package for the auditor: compliance or platform function (evidence_status.go)
 			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
 			s.mountPilots(r)         // bounded pilot: named people, criteria, dashboard, decision (pilots.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
@@ -565,6 +580,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r)    // data inboxes: admin routes
+			s.mountSIEM(r)       // audit trail export (OTLP, syslog CEF, signed webhook) with cursor and lag (siem.go)
 			s.mountDataGuard(r)  // zero retention per provider, regions and the company's own key (dataguard.go)
 			s.mountHolding(r)    // several companies under one direction (holding.go)
 			s.mountChannels(r)   // entry points: admin routes (channels.go)

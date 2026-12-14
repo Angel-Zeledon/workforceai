@@ -1,0 +1,98 @@
+{
+  "id": "approvals",
+  "slug": {
+    "es": "aprobaciones",
+    "en": "approvals"
+  },
+  "related": [
+    "agent-traces",
+    "my-department",
+    "approvals-and-security"
+  ],
+  "es": {
+    "title": "Aprobaciones: lo que espera tu decisión",
+    "metaTitle": "Aprobaciones: decide lo que el agente propone",
+    "description": "Dónde ves lo que espera tu aprobación, qué acciones siempre te necesitan y cómo decidir con el costo y la traza a la vista.",
+    "intro": "Un agente prepara, propone y consulta; las acciones que cambian algo fuera de la plataforma esperan a una persona. Esta página explica dónde te llegan esas decisiones y qué mirar antes de aprobar. Para el detalle de riesgos y topes, ver «Aprobaciones y seguridad».",
+    "sections": [
+      {
+        "h": "Dónde te llegan",
+        "paras": [
+          "En el menú lateral, «Te necesitan» reúne lo que espera tu decisión. Si diriges un departamento, también lo ves en «Esperan tu aprobación» de «Mi departamento»; la dirección, en «Para decidir» de «Empresa». Si una aprobación vence su plazo sin respuesta, sube al siguiente nivel según los plazos que fijó la dirección."
+        ]
+      },
+      {
+        "h": "Qué siempre necesita a una persona",
+        "paras": [
+          "Cada herramienta que usa un agente tiene una clase de riesgo: leer, preparar un borrador, escribir o destruir. Leer y preparar borradores pueden ir solos; escribir y destruir esperan a una persona siempre, sin importar cuánta confianza tenga el agente. Solo la función de cumplimiento puede permitir que una capacidad concreta de escritura corra sin aprobar cada vez, para un departamento y con un motivo escrito que queda auditado.",
+          "Nada que llegue de fuera (un correo, un archivo nuevo, un aviso de otro sistema) puede disparar una acción sin que una persona la apruebe."
+        ]
+      },
+      {
+        "h": "Decidir con calma",
+        "steps": [
+          "Abre la aprobación desde «Te necesitan».",
+          "Lee qué quiere hacer el agente, el costo estimado y el riesgo.",
+          "Si dudas, abre la traza para ver qué leyó y por qué lo propone.",
+          "Elige «Aprobar» o «Rechazar». Si apruebas, puedes limitarlo: «Aprobar solo esta vez», «Aprobar para esta sesión» o «Aprobar para este proyecto»."
+        ],
+        "note": "Quien pide una acción no puede aprobarla él mismo, y algunos cambios sensibles pueden exigir una doble aprobación de dos personas distintas."
+      },
+      {
+        "h": "Si pasas el tope de presupuesto",
+        "paras": [
+          "Al llegar al tope de un departamento o agente, el servicio no se corta por defecto: cada tope avisa, pide aprobación del excedente o detiene, según lo que eligió la dirección. Un excedente aprobado sube el tope solo para ese periodo."
+        ]
+      },
+      {
+        "h": "Aprobar desde donde ya trabajas",
+        "paras": [
+          "Si tu empresa conectó Slack, las solicitudes llegan como mensaje con botones Aprobar y Rechazar, y puedes preguntar con «/oficina pendientes». Los sistemas de la empresa (compras, ERP) también pueden decidir una aprobación a nombre de un aprobador válido: se aplican las mismas reglas y queda anotado como «decidido desde sistema externo»."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Approvals: what is waiting for your decision",
+    "metaTitle": "Approvals: decide what the agent proposes",
+    "description": "Where you see what awaits your approval, which actions always need you and how to decide with the cost and the trace in view.",
+    "intro": "An agent prepares, proposes and consults; actions that change something outside the platform wait for a person. This page explains where those decisions reach you and what to look at before approving. For the detail of risks and caps, see \"Approvals and security\".",
+    "sections": [
+      {
+        "h": "Where they reach you",
+        "paras": [
+          "In the side menu, \"Needs you\" gathers what awaits your decision. If you lead a department you also see it under \"Waiting for your approval\" in \"My department\"; management, under \"To decide\" in \"Company\". If an approval passes its deadline without an answer, it goes up to the next level according to the deadlines management set."
+        ]
+      },
+      {
+        "h": "What always needs a person",
+        "paras": [
+          "Every tool an agent uses has a risk class: read, prepare a draft, write or destroy. Reading and preparing drafts can run on their own; writing and destroying always wait for a person, however much trust the agent has. Only the compliance function can let one specific write capability run without approving each time, for one department and with a written reason that is audited.",
+          "Nothing that arrives from outside (an e-mail, a new file, a notice from another system) can trigger an action without a person approving it."
+        ]
+      },
+      {
+        "h": "Decide calmly",
+        "steps": [
+          "Open the approval from \"Needs you\".",
+          "Read what the agent wants to do, the estimated cost and the risk.",
+          "If in doubt, open the trace to see what it read and why it proposes this.",
+          "Choose \"Approve\" or \"Reject\". If you approve you can narrow it: \"Approve once\", \"Approve for this session\" or \"Approve for this project\"."
+        ],
+        "note": "Whoever asks for an action cannot approve it themselves, and some sensitive changes can require a double approval by two different people."
+      },
+      {
+        "h": "If you go over the budget cap",
+        "paras": [
+          "When a department or agent cap is reached the service is not cut off by default: each cap warns, asks for approval of the excess or stops, as management chose. An approved excess raises the cap only for that period."
+        ]
+      },
+      {
+        "h": "Approve where you already work",
+        "paras": [
+          "If your company connected Slack, requests arrive as a message with Approve and Reject buttons, and you can ask with \"/oficina pendientes\". The company's own systems (purchasing, ERP) can also decide an approval on behalf of a valid approver: the same rules apply and it is recorded as decided from an external system."
+        ]
+      }
+    ]
+  }
+}

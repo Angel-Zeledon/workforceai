@@ -57,6 +57,9 @@ type Snapshot struct {
 	Modes  map[string]domain.CapMode // "scope/id"
 	Period domain.BudgetPeriod
 	Extras map[string]float64 // "scope/id/periodStartUnix"
+	// Alerts are the configured alert thresholds of the caps that have a list ("scope/id"); a cap without one keeps the
+	// notice at 80 %.
+	Alerts map[string][]int
 }
 
 func modeKey(scope domain.BudgetScope, id string) string { return string(scope) + "/" + id }
@@ -69,6 +72,11 @@ type Store interface {
 	Load(ctx context.Context, org string) (Snapshot, error)
 	SetMode(ctx context.Context, org string, scope domain.BudgetScope, id string, mode domain.CapMode, by string) error
 	SetPeriod(ctx context.Context, org string, p domain.BudgetPeriod, by string) error
+	// SetAlerts stores the alert thresholds of a cap (empty = back to the default notice).
+	SetAlerts(ctx context.Context, org string, scope domain.BudgetScope, id string, pcts []int, by string) error
+	// ClaimAlert records that a notice is being sent and says whether the caller is the first: of all the instances
+	// that see the same threshold in the same period, exactly one gets true.
+	ClaimAlert(ctx context.Context, org, key string) (bool, error)
 	CreateOverage(ctx context.Context, org string, o Overage) error
 	GetOverage(ctx context.Context, org, id string) (Overage, error)
 	ListOverages(ctx context.Context, org, status string) ([]Overage, error)
@@ -196,6 +204,41 @@ func (s *Service) SetMode(ctx context.Context, org string, scope domain.BudgetSc
 	s.audit(ctx, org, "budget.cap_mode_set", string(scope), id, map[string]any{"mode": mode})
 	s.drop(org)
 	return nil
+}
+
+// Alerts implements application.AlertPolicy: the configured thresholds of a cap (the guard speaks department names).
+// ok=false means nobody configured the cap (the legacy notice applies).
+func (s *Service) Alerts(ctx context.Context, org string, scope domain.BudgetScope, id string) ([]int, bool) {
+	p := s.Snapshot(ctx, org).Alerts[modeKey(scope, s.stable(ctx, org, scope, id))]
+	return p, len(p) > 0
+}
+
+// AlertsOf is the configured list by stored id (nil when none).
+func (s *Service) AlertsOf(ctx context.Context, org string, scope domain.BudgetScope, id string) []int {
+	return s.Snapshot(ctx, org).Alerts[modeKey(scope, id)]
+}
+
+// SetAlerts sets the alert thresholds of a department or agent cap (id: office id or agent id). An empty list goes back
+// to the default notice.
+func (s *Service) SetAlerts(ctx context.Context, org string, scope domain.BudgetScope, id string, pcts []int, by string) ([]int, error) {
+	if (scope != domain.ScopeDepartment && scope != domain.ScopeAgent) || strings.TrimSpace(id) == "" {
+		return nil, fmt.Errorf("%w: choose a department or an agent", ErrInvalid)
+	}
+	norm, err := domain.NormalizeAlertPcts(pcts)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if err := s.Store.SetAlerts(ctx, org, scope, id, norm, by); err != nil {
+		return nil, err
+	}
+	s.audit(ctx, org, "budget.alerts_set", string(scope), id, map[string]any{"pcts": norm})
+	s.drop(org)
+	return norm, nil
+}
+
+// ClaimAlert implements application.AlertLedger: true for the one instance that sends this notice.
+func (s *Service) ClaimAlert(ctx context.Context, org, key string) (bool, error) {
+	return s.Store.ClaimAlert(ctx, org, key)
 }
 
 // SetPeriod changes the budget period of the organization.

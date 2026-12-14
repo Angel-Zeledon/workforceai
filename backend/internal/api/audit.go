@@ -29,6 +29,7 @@ func (s *server) mountAudit(r chi.Router) {
 	if s.OrgConfig != nil {
 		r.With(s.can(auth.PermApprovalsRead)).Get("/policy/rules", s.getPolicyRules)
 		r.With(s.can(auth.PermPolicyManage)).Put("/policy/rules", s.putPolicyRules)
+		r.With(s.requireFunction(auth.FuncCompliance, auth.FuncBusiness)).Post("/policy/explain", s.postPolicyExplain)
 	}
 	s.mountBudgetOwners(r)
 	s.mountPeriods(r)

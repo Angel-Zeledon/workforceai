@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"aiworkforce/backend/internal/officedoc"
 	"archive/zip"
 	"bytes"
 	"context"
@@ -23,9 +24,17 @@ type Preview struct {
 	Kind   string         `json:"kind"`
 	Sheets []PreviewSheet `json:"sheets,omitempty"`
 	Blocks []PreviewBlock `json:"blocks,omitempty"`
+	Slides []PreviewSlide `json:"slides,omitempty"`
 	// Truncated: rows, columns, sheets or blocks were cut at the safety limits.
 	Truncated bool   `json:"truncated"`
 	Note      string `json:"note,omitempty"`
+}
+
+// PreviewSlide is the text of one slide of a presentation.
+type PreviewSlide struct {
+	Title string   `json:"title"`
+	Lines []string `json:"lines"`
+	Notes string   `json:"notes,omitempty"`
 }
 
 // PreviewSheet is one worksheet; Rows[0] is the first row of the sheet.
@@ -78,6 +87,8 @@ func BuildPreview(name string, data []byte) Preview {
 		return previewXLSX(data)
 	case ".docx":
 		return previewDOCX(data)
+	case ".pptx":
+		return previewPPTX(data)
 	}
 	return Preview{Kind: "none", Note: "no preview for this type"}
 }
@@ -332,4 +343,33 @@ func (s *Service) PreviewOf(ctx context.Context, f File, version int) (Preview, 
 		return Preview{}, Version{}, err
 	}
 	return BuildPreview(f.Name, data), v, nil
+}
+
+const previewMaxSlides = 60
+
+func previewPPTX(data []byte) Preview {
+	if len(data) > MaxExtractBytes || !zipOK(data) {
+		return Preview{Kind: "none", Note: "presentation too large or malformed to preview"}
+	}
+	sl, err := officedoc.ExtractPPTX(data)
+	if err != nil {
+		return Preview{Kind: "none", Note: "presentation could not be read safely"}
+	}
+	p := Preview{Kind: "slides"}
+	for i, s := range sl {
+		if i >= previewMaxSlides {
+			p.Truncated = true
+			break
+		}
+		ps := PreviewSlide{Title: previewText(s.Title, 200), Notes: previewText(s.Notes, 1000)}
+		for j, l := range s.Lines {
+			if j >= 40 {
+				p.Truncated = true
+				break
+			}
+			ps.Lines = append(ps.Lines, previewText(l, 300))
+		}
+		p.Slides = append(p.Slides, ps)
+	}
+	return p
 }

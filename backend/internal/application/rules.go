@@ -107,6 +107,9 @@ func (s *OrgConfig) UpdateRules(ctx context.Context, in RulesUpdate) (RulesView,
 	if err := s.Store.PutOrgSettings(ctx, org, st); err != nil {
 		return RulesView{}, err
 	}
+	if s.Policy != nil {
+		s.Policy.InvalidateAccessCache(org) // a new access rule reaches the reads at once, not after the cache expires
+	}
 	d := map[string]any{"approval_amount_usd": r.ApprovalAmountUSD, "always_approve": r.AlwaysApprove}
 	if g := r.Governance; g != nil {
 		d["deny_actions"], d["new_recipient_requires_approval"] = g.DenyActions, g.NewRecipient
@@ -114,6 +117,7 @@ func (s *OrgConfig) UpdateRules(ctx context.Context, in RulesUpdate) (RulesView,
 		d["dual_approval"], d["requester_may_approve"] = g.DualApproval != nil, g.AllowSelfApproval
 		d["currency"], d["deadline_hours"] = g.OrgCurrency(), g.DeadlineHours
 		d["known_domains"], d["known_contacts"] = len(g.KnownDomains), len(g.KnownContacts)
+		d["access_rules"] = len(g.AccessRules)
 	}
 	s.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "system"), Action: "policy.rules_updated", Entity: "org", EntityID: org, Details: d})
 	if nowAllowed := r.Governance != nil && r.Governance.AllowSelfApproval; nowAllowed != wasAllowed {
