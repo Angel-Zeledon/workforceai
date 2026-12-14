@@ -66,6 +66,16 @@ func checkAST(sql string) error {
 		return &connections.ProviderError{Code: CodeSQLMultiple}
 	}
 	top := res.Stmts[0].GetStmt()
+	// EXPLAIN of a SELECT shows the plan without running it, so it is a read; EXPLAIN ANALYZE runs the statement, so it is
+	// refused like anything that is not a plain read.
+	if ex := top.GetExplainStmt(); ex != nil {
+		for _, o := range ex.GetOptions() {
+			if d := o.GetDefElem(); d != nil && strings.EqualFold(d.GetDefname(), "analyze") {
+				return &connections.ProviderError{Code: CodeSQLNotReadOnly}
+			}
+		}
+		top = ex.GetQuery()
+	}
 	if top == nil || top.GetSelectStmt() == nil {
 		return &connections.ProviderError{Code: CodeSQLNotReadOnly}
 	}

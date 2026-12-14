@@ -21,7 +21,9 @@ func TestPGRLSEveryOrgTableIsForced(t *testing.T) {
 		SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
 		       -- a tenant policy on app_current_org(), and every other policy only a SELECT lookup (a token hash, a public certificate)
 		       COALESCE((SELECT bool_or(pg_get_expr(p.polqual, p.polrelid) LIKE '%app_current_org%' AND p.polcmd IN ('*', 'r'))
-		                        AND bool_and(pg_get_expr(p.polqual, p.polrelid) LIKE '%app_current_org%' OR p.polcmd = 'r')
+		                        AND bool_and(pg_get_expr(p.polqual, p.polrelid) LIKE '%app_current_org%' OR p.polcmd = 'r'
+				                              -- consuming a single-use secret by its hash (an OAuth code): only the row whose hash the caller announced
+				                              OR (p.polcmd = 'd' AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_hash%'))
 		                 FROM pg_policy p WHERE p.polrelid = c.oid), false)
 		FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped
 		WHERE c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema()) AND c.relkind IN ('r','p') AND NOT c.relispartition

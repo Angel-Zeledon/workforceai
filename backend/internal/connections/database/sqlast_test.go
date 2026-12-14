@@ -20,7 +20,6 @@ func TestCheckSQLAttacks(t *testing.T) {
 		"SELECT * FROM generate_series(1,2) g, LATERAL pg_read_file('x') f": CodeSQLForbiddenFunc,
 		"SELECT * INTO TEMP x FROM t":                                       CodeSQLNotReadOnly,
 		"SELECT * FROM t FOR UPDATE SKIP LOCKED":                            CodeSQLNotReadOnly,
-		"EXPLAIN SELECT * FROM t":                                           CodeSQLNotReadOnly,
 		"SHOW ALL":                                                          CodeSQLNotReadOnly,
 		"SELECT 1; SELECT 2":                                                CodeSQLMultiple,
 		"CREATE TABLE x AS SELECT 1":                                        CodeSQLNotReadOnly,
@@ -44,6 +43,23 @@ func TestCheckSQLAttacks(t *testing.T) {
 	for _, in := range ok {
 		if _, err := CheckSQL(in); err != nil {
 			t.Errorf("%q refused: %v", in, err)
+		}
+	}
+}
+
+func TestExplainIsAReadButExplainAnalyzeIsNot(t *testing.T) {
+	for q, ok := range map[string]bool{
+		"EXPLAIN SELECT * FROM customers":                                       true,
+		"explain (format json) select 1":                                        true,
+		"EXPLAIN ANALYZE SELECT * FROM customers":                               false,
+		"EXPLAIN (ANALYZE true) SELECT 1":                                       false,
+		"EXPLAIN (analyze) DELETE FROM customers":                               false,
+		"EXPLAIN DELETE FROM customers":                                         false,
+		"EXPLAIN SELECT pg_sleep(10)":                                           false,
+		"EXPLAIN WITH d AS (DELETE FROM customers RETURNING *) SELECT * FROM d": false,
+	} {
+		if _, err := CheckSQL(q); (err == nil) != ok {
+			t.Errorf("%q: err=%v, want ok=%v", q, err, ok)
 		}
 	}
 }

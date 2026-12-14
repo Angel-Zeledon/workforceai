@@ -91,13 +91,14 @@ func TestInvalidValuesFailBoot(t *testing.T) {
 	}
 }
 
-// v1: vendor-specific integrations are off unless VENDOR_INTEGRATIONS turns them on.
+// Owner's decision of 2026-12-13: Slack and Gmail are available by default (each company still installs and enables them
+// per department); the other vendor integrations stay off unless VENDOR_INTEGRATIONS turns them on.
 func TestVendorIntegrationsDefaultOff(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("VENDOR_INTEGRATIONS", "")
 	c := Load()
-	if c.VendorIntegrations.Any() || c.VendorIntegrations.Enabled("google_gmail") || !c.VendorIntegrations.Enabled("custom_api") {
-		t.Fatalf("default must be off for vendors and on for the generic API source: %+v", c.VendorIntegrations.State())
+	if !c.VendorIntegrations.Enabled("google_gmail") || !c.VendorIntegrations.Enabled("slack") || c.VendorIntegrations.Enabled("github") || !c.VendorIntegrations.Enabled("custom_api") {
+		t.Fatalf("default: Slack and Gmail on, other vendors off, the generic API source on: %+v", c.VendorIntegrations.State())
 	}
 	t.Setenv("VENDOR_INTEGRATIONS", "github,unknown_x")
 	c = Load()
