@@ -1,7 +1,7 @@
 """ops-fleet: batch fleet actions, runbooks and the runtime autoscaler policy.
 
 Revision ID: 033c7586aaf7
-Revises: e56a92c1cb12
+Revises: e56a92c1cb12, 18ee2bef8677
 Create Date: 2026-12-14 12:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "033c7586aaf7"
-down_revision = "e56a92c1cb12"
+down_revision = ("e56a92c1cb12", "18ee2bef8677")  # merges the int22 head and pred-to-data
 branch_labels = None
 depends_on = None
 

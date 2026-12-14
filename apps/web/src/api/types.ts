@@ -2408,7 +2408,7 @@ export interface UsageItem {
     | 'fleet_actions_today'
     | 'runbooks'
     | 'breach_workflows'
-    | 'autoscale_policies';
+    | 'autoscale_policies'
     | 'pred_sinks'
     | 'pred_sink_rows_today';
   label: string;
