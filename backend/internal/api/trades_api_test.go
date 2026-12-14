@@ -54,3 +54,19 @@ func TestTradesAPIRefuseWithCodesAndKeepDepartmentsApart(t *testing.T) {
 		t.Fatalf("approving a batch that does not exist = %d", c)
 	}
 }
+
+// The photo of an incident is kept only in the folder of a department that is the person's; a person of another department gets
+// a code, and a body that is not an image is refused before anything is written.
+func TestQualityPhotoIsKeptOnlyInTheOwnDepartment(t *testing.T) {
+	p := newPrivateWork(t, withTrades, func(o *opts) { o.drive = true })
+	e := p.e
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
+	res := e.json("POST", api1+"/quality/photos", p.beto, map[string]any{"office_id": p.dep, "name": "f.png", "data_base64": png}, 403)
+	if res["code"] != "ofi_other_office" {
+		t.Fatalf("a photo into the folder of another department: %v", res)
+	}
+	res = e.json("POST", api1+"/quality/photos", p.ana, map[string]any{"office_id": p.dep, "name": "f.txt", "data_base64": "aG9sYQ=="}, 400)
+	if res["code"] != "qe_photo_not_image" {
+		t.Fatalf("something that is not an image: %v", res)
+	}
+}

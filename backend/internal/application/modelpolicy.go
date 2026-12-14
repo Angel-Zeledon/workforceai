@@ -44,7 +44,7 @@ type ModelPolicy struct {
 	// semantic_cache (off by default). nil = keep what is stored.
 	Gateway   *GatewaySettings `json:"gateway,omitempty"`
 	UpdatedAt *time.Time       `json:"updated_at,omitempty"`
-	UpdatedBy  string            `json:"updated_by,omitempty"`
+	UpdatedBy string           `json:"updated_by,omitempty"`
 }
 
 // RuntimePolicy is the part of the policy sent on every runtime call.

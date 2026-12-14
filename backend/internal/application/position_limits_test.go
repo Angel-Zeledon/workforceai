@@ -33,9 +33,9 @@ func TestStrictestCeilingAndCap(t *testing.T) {
 
 func TestEffectiveCeilingIsTheStrictestOfSpecialtyAndPosition(t *testing.T) {
 	ctx := context.Background()
-	sales := domain.Agent{ID: "sales", Role: "sales"}         // specialty ceiling: rules
-	analyst := domain.Agent{ID: "analyst", Role: "analyst"}   // specialty ceiling: autonomous
-	var none application.PositionLimitsFunc                   // no positions at all
+	sales := domain.Agent{ID: "sales", Role: "sales"}       // specialty ceiling: rules
+	analyst := domain.Agent{ID: "analyst", Role: "analyst"} // specialty ceiling: autonomous
+	var none application.PositionLimitsFunc                 // no positions at all
 	if c, err := none.EffectiveCeiling(ctx, "o", sales); err != nil || c != "rules" {
 		t.Fatalf("no position: %q %v", c, err)
 	}

@@ -17,7 +17,7 @@ import (
 func TestStrictDepartmentForcesApprovalAtAnyLevel(t *testing.T) {
 	strict := map[string]bool{"legal-bot": true}
 	for name, rules := range map[string]catalog.PackRules{
-		"no rules":              {},
+		"no rules":               {},
 		"with the agent's perms": permsFor("legal-bot", policy.AgentPermissions{}),
 	} {
 		h := newHarness(t, toolRuntime(), nil)

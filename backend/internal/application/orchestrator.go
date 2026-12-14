@@ -58,17 +58,18 @@ type Orchestrator struct {
 	chatQ    chatQueue        // per-conversation FIFO of chat turns (chat.go)
 	convCtx  ConvContextStore // /clear and /compact: what the model still sees of a conversation (commands_support.go)
 
-	ctxSrc  ContextSource    // optional: artifact text for project tasks (context_flow.go)
-	citeLoc FileLocator      // optional: the exact place of a file citation (evidence_places.go)
-	citeRes CitationResolver // optional: artifact cells for the evidence chain (evidence.go)
+	ctxSrc     ContextSource                                    // optional: artifact text for project tasks (context_flow.go)
+	docExpired func(ctx context.Context, org, path string) bool // optional: a document past its review date is never cited
+	citeLoc    FileLocator                                      // optional: the exact place of a file citation (evidence_places.go)
+	citeRes    CitationResolver                                 // optional: artifact cells for the evidence chain (evidence.go)
 	// peopleScope (optional) reads the ficha category «decisiones sobre personas» (peopledecision.go).
 	peopleScope PeopleDecisionScope
 	// sensitive (optional) routes a sensitive narrative to the company's own channel before any agent sees it (chat_sensitive.go).
 	sensitive SensitiveGuard
-	wsSrc       WorkspaceSource // optional: the agent's drive folders (workspace_flow.go)
-	files       chatFiles       // files agents wrote per task and the resolver of paths (chat_files.go)
-	skillSrc    SkillSource     // optional: the agent's active skills (skills_flow.go)
-	memSrc      MemorySource    // optional: long-term memory (memory_flow.go)
+	wsSrc     WorkspaceSource // optional: the agent's drive folders (workspace_flow.go)
+	files     chatFiles       // files agents wrote per task and the resolver of paths (chat_files.go)
+	skillSrc  SkillSource     // optional: the agent's active skills (skills_flow.go)
+	memSrc    MemorySource    // optional: long-term memory (memory_flow.go)
 	// officeScope (optional) says where an agent works for the office a request was asked from (office_scope.go).
 	officeScope OfficeScope
 	// practice (optional) marks the requests made with practice files (practice.go).
@@ -274,7 +275,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	rctx = WithWorkPriority(rctx, WorkPriorityFrom(ctx))             // queue priority (orgqueue.go)
 	rctx = WithWorkPeople(WithWorkAgents(rctx, addressed...), asker) // D3: who receives its live events
 	o.track(req.ID)
-	o.acquireJob(ctx, o.org(ctx), req.ID) // shared lease (jobs.go): a new request has no other owner
+	o.acquireJob(ctx, o.org(ctx), req.ID)         // shared lease (jobs.go): a new request has no other owner
 	rctx, stopDone := o.withRunStop(rctx, req.ID) // CancelRequest stops it
 	o.wg.Add(1)
 	go func() {

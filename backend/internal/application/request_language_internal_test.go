@@ -5,7 +5,7 @@ import "testing"
 func TestRequestLanguage(t *testing.T) {
 	for text, want := range map[string]string{
 		"Write a short thank-you note to a customer who just renewed their annual contract.": "en",
-		"Prepara una propuesta comercial para Ferretería López con el precio y el margen":     "es",
+		"Prepara una propuesta comercial para Ferretería López con el precio y el margen":    "es",
 		"Hola":                          "",
 		"Revisa el CRM y el pipeline":   "es",
 		"CRM pipeline Q4 KPI":           "",

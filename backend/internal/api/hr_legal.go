@@ -583,10 +583,10 @@ func (s *server) hlPowerSave(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hlSignCheck(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DocType  string            `json:"doc_type"`
-		Amount   float64           `json:"amount"`
-		Currency string            `json:"currency"`
-		Signers  []hrlegal.Signer  `json:"signers"`
+		DocType  string           `json:"doc_type"`
+		Amount   float64          `json:"amount"`
+		Currency string           `json:"currency"`
+		Signers  []hrlegal.Signer `json:"signers"`
 	}
 	if !s.hlBody(w, r, &in) {
 		return

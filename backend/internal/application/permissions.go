@@ -87,9 +87,9 @@ type PermissionsService struct {
 	// and before the company's, being the more specific.
 	DeptLevel func(ctx context.Context, org, agentID string) string
 	Rec       *Recorder
-	OrgID        string
-	Now          func() time.Time
-	Log          *slog.Logger
+	OrgID     string
+	Now       func() time.Time
+	Log       *slog.Logger
 
 	mu sync.Mutex
 }

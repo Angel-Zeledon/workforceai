@@ -18,7 +18,9 @@ func (p behalfPolicy) Sees(context.Context, string, string, domain.Approval) boo
 func (p behalfPolicy) CanDecide(_ context.Context, _, user string, _ domain.Approval) (bool, error) {
 	return slices.Contains(p.approvers, user), nil
 }
-func (p behalfPolicy) Approvers(context.Context, string, domain.Approval) []string { return p.approvers }
+func (p behalfPolicy) Approvers(context.Context, string, domain.Approval) []string {
+	return p.approvers
+}
 func (p behalfPolicy) OnBehalfOf(_ context.Context, _, user string, _ domain.Approval) (string, []domain.OnBehalf) {
 	if user == "luis" {
 		return "Luis", []domain.OnBehalf{{ID: "ana", Name: "Ana"}}

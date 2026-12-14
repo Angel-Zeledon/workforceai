@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/bizrec"
+	"aiworkforce/backend/internal/offices"
 )
 
 // ---- incidents and near misses ----
@@ -69,6 +70,9 @@ func (s *Service) ReportIncident(ctx context.Context, org string, a bizrec.Actor
 	if a.ID == "" {
 		return inc, bizrec.NotAllowed("ofi_other_office")
 	}
+	if in.SiteOfficeID == "" && m != nil {
+		in.SiteOfficeID = ownOffice(m, a.ID, in.OfficeID) // from the tab nobody types where they are: it is their own department
+	}
 	if m != nil {
 		eo, ok := m.Office(in.OfficeID)
 		if !ok || eo.General {
@@ -125,6 +129,22 @@ func (s *Service) ReportIncident(ctx context.Context, org string, a bizrec.Actor
 	}
 	s.Log(ctx, org, a, "quality.incident_reported", inc.ID, map[string]any{"office": inc.OfficeID, "site": inc.SiteOfficeID, "type": inc.Type, "injured": inc.Injured, "photos": len(inc.Photos)})
 	return inc, nil
+}
+
+// ownOffice is the department of a person: the one they belong to (not the company-wide General), preferring the one that
+// is not the register that receives the report when they belong to several. "" when they belong to none.
+func ownOffice(m *offices.Model, user, receiving string) string {
+	first := ""
+	for _, id := range m.OfficesOf(user) {
+		if o, ok := m.Office(id); !ok || o.General {
+			continue
+		}
+		if id != receiving {
+			return id
+		}
+		first = id
+	}
+	return first
 }
 
 // readsIncident: the department that keeps the register, the person who reported and the leaders of the site.

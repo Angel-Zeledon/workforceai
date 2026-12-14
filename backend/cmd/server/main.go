@@ -18,7 +18,6 @@ import (
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
-	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
@@ -34,6 +33,7 @@ import (
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
+	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/rewards"
@@ -248,7 +248,7 @@ func run(log *slog.Logger) error {
 			orgCfg.Policy = policySvc
 		}
 		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
-		if authStore != nil { // the same person with two accounts is one in the ledger
+		if authStore != nil {                                                                            // the same person with two accounts is one in the ledger
 			sodSvc.Canon = func(ctx context.Context, _, person string) string {
 				u, err := authStore.UserByID(ctx, person)
 				if err != nil || u.Email == "" {
@@ -371,9 +371,9 @@ func run(log *slog.Logger) error {
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
-	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)                                      // agents of other platforms, governed here
-	houseRulesSvc, piiModeSvc, docTemplatesSvc, glossarySvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID)                         // "Cómo trabajamos": before Recover, so resumed work already follows it
-	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID) // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
+	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)                                            // agents of other platforms, governed here
+	houseRulesSvc, piiModeSvc, docTemplatesSvc, glossarySvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID) // "Cómo trabajamos": before Recover, so resumed work already follows it
+	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID)       // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
 	if orgCfg != nil {
@@ -430,10 +430,10 @@ func run(log *slog.Logger) error {
 	deps.Slack = slackSvc
 	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
 	deps.M365, deps.M365Config = m365Svc, m365Cfg
-	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)             // Gmail add-on (internal/gmailaddon)
+	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)          // Gmail add-on (internal/gmailaddon)
 	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.Goals = goalsSvc
-	wireBizWork(&deps, pg, rec, officesSvc, ws.drive) // marketing and direction records (internal/bizrec, contentops, directionops)
+	wireBizWork(&deps, pg, rec, officesSvc, ws.drive)                                                   // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID)                              // F7: comments anchored to a passage of a file
@@ -500,25 +500,25 @@ func run(log *slog.Logger) error {
 		}
 		jobs.start(ctx)
 	}
-	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
-	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
-	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
+	wireEvidence(log, &deps, pg, authStore)                                      // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
+	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData) // pilot reminders and the data handling at the end (internal/pilots)
+	wireChargeback(&deps, pg, store, rec, officesSvc)                            // «Imputación»: allocation by cost centre (migration 1140)
 	wireSales(ctx, log, pg, rec, &deps, policySvc, officesSvc, pushSvc, func(c context.Context) []string {
 		if pg != nil {
 			ids, _ := pg.ListOrgIDs(c)
 			return append(ids, cfg.App.OrgID)
 		}
 		return []string{cfg.App.OrgID}
-	})                                                     // Sales and Customer Service (internal/sdoc, migration 1510)
-	wireXreq(ctx, log, pg, store, orch, &deps)                                             // requests to another department (internal/xreq, migration 978)
-	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
-	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
-	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
+	}) // Sales and Customer Service (internal/sdoc, migration 1510)
+	wireXreq(ctx, log, pg, store, orch, &deps)                                                                                          // requests to another department (internal/xreq, migration 978)
+	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc)                                 // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
+	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                                                              // the sponsor is told by e-mail and push, not only in «Te necesitan»
+	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                                                                    // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireHRLegal(ctx, log, pg, store, rec, &deps, orch, officesSvc, intakeSvc, rehearsalSvc, houseRulesSvc, pushSvc, cw.vault, ws.drive) // RR. HH. and Legal work (internal/hrlegal, migration 1490)
-	wireOpsIT(ctx, log, pg, store, rec, &deps, orch, officesSvc, authStore, pushSvc) // Operations and IT work: capture, forms, procedures, IT window, access, changes (internal/opsit, migration 1540)
-	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
-	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
-	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps, cfg.UIBaseURL) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
+	wireOpsIT(ctx, log, pg, store, rec, &deps, orch, officesSvc, authStore, pushSvc)                                                    // Operations and IT work: capture, forms, procedures, IT window, access, changes (internal/opsit, migration 1540)
+	wireRisk(&deps, pg, rec, cw, officesSvc)                                                                                            // write allowances of compliance, the switch of a department (migrations 1340, 1341)
+	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                                                                         // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
+	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps, cfg.UIBaseURL)                             // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

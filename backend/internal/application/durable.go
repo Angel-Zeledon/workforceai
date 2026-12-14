@@ -59,7 +59,7 @@ type RunMeta struct {
 	ConversationID string `json:"conversation_id"`
 	ReadOnly       bool   `json:"read_only"`
 	// Rehearsal (B9): the request runs as a rehearsal; it stays one after a restart.
-	Rehearsal      bool     `json:"rehearsal,omitempty"`
+	Rehearsal bool `json:"rehearsal,omitempty"`
 	// Env (envpin.go): the environment the request runs in ("" = live traffic); it stays the same after a restart.
 	Env string `json:"env,omitempty"`
 	// Tainted: the request was started by third-party content (an inbox trigger); it stays tainted after a restart.

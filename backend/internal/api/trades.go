@@ -442,6 +442,7 @@ type competenceReq struct {
 
 func (s *server) mountQualityOps(r chi.Router, read, write func(http.Handler) http.Handler) {
 	q := s.QualityOps
+	s.mountQualityPhoto(r, write)
 	r.With(read).Get("/quality/indicators", ep(s, 200, func(c context.Context, o string, a bizrec.Actor, r *http.Request, _ none) (any, error) {
 		return q.Indicators(c, o, a, office(r))
 	}))

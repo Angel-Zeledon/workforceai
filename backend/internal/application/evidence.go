@@ -57,6 +57,9 @@ const (
 	ReasonNoSuchPlace = "no_such_place"
 	// ReasonLocationMismatch: the place exists but the cited figure is not there (a page that does not hold the passage).
 	ReasonLocationMismatch = "location_mismatch"
+	// ReasonExpired: the cited document is a procedure or policy past its review date (or replaced): an agent never cites
+	// it; the figure stays without source and the person is told the document is out of date.
+	ReasonExpired = "document_expired"
 )
 
 // CitationResolver reads one cell of an artifact for the evidence chain. It
@@ -278,12 +281,18 @@ func (v citationCheck) recall(ref, value string) (*domain.CitationSource, bool, 
 // file version the task read and must hold the cited figure, or the citation is not verified.
 func (v citationCheck) file(rest, value string) (*domain.CitationSource, bool, string) {
 	target, anchor, placed := fileplace.SplitRef(rest)
+	if v.o.docExpired != nil && strings.HasPrefix(target, "/") && v.o.docExpired(v.ctx, v.o.org(v.ctx), target) {
+		return nil, false, ReasonExpired
+	}
 	var best *seenItem
 	for i := range v.seen.files {
 		f := v.seen.files[i]
 		if f.src.FileID == target || f.src.Path == target {
 			if best == nil || f.src.Version > best.src.Version {
 				best = &f
+			}
+			if v.o.docExpired != nil && f.src.Path != "" && v.o.docExpired(v.ctx, v.o.org(v.ctx), f.src.Path) { // cited by file id
+				return nil, false, ReasonExpired
 			}
 		}
 	}

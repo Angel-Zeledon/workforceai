@@ -330,7 +330,9 @@ func (s *InitiativeService) TaskFailed(ctx context.Context, t domain.Task, cause
 }
 
 // Work is the task and the request a suggestion is about ("" = none): it follows the office they were asked from.
-func (it Initiative) Work() (taskID, requestID string) { return it.Params["task_id"], it.Params["request_id"] }
+func (it Initiative) Work() (taskID, requestID string) {
+	return it.Params["task_id"], it.Params["request_id"]
+}
 
 // eventPayload of initiative.raised: it names the work it is about, so the event reaches who may see that work only.
 func (it Initiative) eventPayload() map[string]any {

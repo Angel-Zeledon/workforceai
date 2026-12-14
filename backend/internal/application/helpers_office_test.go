@@ -41,7 +41,9 @@ func TestHelpersOfARequestOfAnOfficeStayInThatOffice(t *testing.T) {
 		return res, nil
 	}
 	h := newHarness(t, rt, helperCfg)
-	h.orch.SetHelperLimits(func(context.Context, string) policy.Tier { return policy.Tier{ID: "pro", HelpersParallel: 3, HelperParts: 20} })
+	h.orch.SetHelperLimits(func(context.Context, string) policy.Tier {
+		return policy.Tier{ID: "pro", HelpersParallel: 3, HelperParts: 20}
+	})
 	store := memory.NewMemStore()
 	svc := memory.New(memory.Config{Docs: store, Retriever: &memory.FTS{Docs: store}})
 	scope := scopeFake{} // sales: base Legal, also works for Ventas

@@ -123,7 +123,7 @@ func (o *Orchestrator) chatReassign(ctx context.Context, rs *run, agent string, 
 	// the specialist who took the request in the chat ("Me encargo…") does the part of their area that the planner
 	// gave to the assistant (QA case 30: Rita QA of RRHH said she would write the job offer; the assistant wrote it)
 	if l != nil && agent == assistantID && l.speaker != "" && l.speaker != assistantID {
-		if sp := rs.agents[l.speaker]; sp.ID != "" && topicScores(normText(pt.Title+" "+pt.Description))[sp.Role] > 0 {
+		if sp := rs.agents[l.speaker]; sp.ID != "" && topicScores(normText(pt.Title + " " + pt.Description))[sp.Role] > 0 {
 			o.rec.Audit(ctx, domain.AuditLog{Actor: sp.ID, Action: "chat.task_reassigned", Entity: "request", EntityID: rs.req.ID,
 				Details: map[string]any{"task": pt.Key, "from": assistantID, "to": sp.ID}})
 			return sp.ID, defaultAssignReason(l.loc, sp)

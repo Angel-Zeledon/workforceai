@@ -296,3 +296,26 @@ func TestCompetenceMatrixAndIndicators(t *testing.T) {
 	}
 	_ = now
 }
+
+func TestAnIncidentFromTheTabFillsTheReportersOwnDepartment(t *testing.T) {
+	s, _ := newSvc(t)
+	o := biztest.Org
+	in := IncidentInput{OfficeID: qua, Type: "near_miss", OccurredOn: "2026-12-13", Location: "Muelle 2", Description: "Casi se cae una tarima."}
+	inc, err := s.ReportIncident(ctx, o, o1, in) // the site is empty: it is the department of the person
+	if err != nil || inc.SiteOfficeID != ope {
+		t.Fatalf("site = %q %v, want %q", inc.SiteOfficeID, err, ope)
+	}
+	// somebody of Quality reporting from the tab: their own department is Quality itself
+	if inc, err = s.ReportIncident(ctx, o, q1, in); err != nil || inc.SiteOfficeID != qua {
+		t.Fatalf("site of a quality person = %q %v", inc.SiteOfficeID, err)
+	}
+	// somebody who belongs to no department has no site to fill: refused, never guessed
+	if _, err := s.ReportIncident(ctx, o, bizrec.Actor{ID: "u-nobody"}, in); err == nil {
+		t.Fatal("a person of no department reported an incident")
+	}
+	// an explicit site still wins and is still checked
+	in.SiteOfficeID = fin
+	if _, err := s.ReportIncident(ctx, o, o1, in); !is(err, domain.ErrForbidden, "ofi_other_office") {
+		t.Fatalf("explicit foreign site: %v", err)
+	}
+}
