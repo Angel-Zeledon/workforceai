@@ -3,12 +3,10 @@ package m365
 import (
 	"archive/zip"
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"html"
-	"image"
-	"image/color"
-	"image/png"
 	"net/url"
 	"strings"
 
@@ -79,40 +77,18 @@ func TeamsManifest(c PackageConfig) ([]byte, error) {
 	return json.MarshalIndent(m, "", "  ")
 }
 
-func iconColor() []byte {
-	img := image.NewRGBA(image.Rect(0, 0, 192, 192))
-	blue, white := color.RGBA{0x0A, 0x66, 0xC2, 0xFF}, color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
-	for y := 0; y < 192; y++ {
-		for x := 0; x < 192; x++ {
-			img.Set(x, y, blue)
-		}
-	}
-	for y := 56; y < 136; y++ { // a plain white "W"-like mark: two strokes, no text rendering dependency
-		for x := 48; x < 144; x++ {
-			d := (y - 56)
-			if (x >= 48+d/2 && x < 60+d/2) || (x >= 132-d/2 && x < 144-d/2) || (y > 96 && (x >= 90 && x < 102)) {
-				img.Set(x, y, white)
-			}
-		}
-	}
-	var b bytes.Buffer
-	_ = png.Encode(&b, img)
-	return b.Bytes()
-}
+// The mymlflow icons of the Teams package: color 192x192 (the tile) and outline 32x32 (white on transparent),
+// generated from the brand tile (see icons/). Embedded so the package never depends on a file at run time.
+//
+//go:embed icons/color.png
+var iconColorPNG []byte
 
-func iconOutline() []byte {
-	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
-	white := color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
-	for i := 4; i < 28; i++ {
-		img.Set(i, 4, white)
-		img.Set(i, 27, white)
-		img.Set(4, i, white)
-		img.Set(27, i, white)
-	}
-	var b bytes.Buffer
-	_ = png.Encode(&b, img)
-	return b.Bytes()
-}
+//go:embed icons/outline.png
+var iconOutlinePNG []byte
+
+func iconColor() []byte { return iconColorPNG }
+
+func iconOutline() []byte { return iconOutlinePNG }
 
 func zipFiles(files map[string][]byte, order []string) ([]byte, error) {
 	var b bytes.Buffer

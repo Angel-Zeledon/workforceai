@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AgentMark } from "../brand/AgentMark";
+import { Wordmark } from "../brand/Wordmark";
 import { Icon, type IconName } from "../icons";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -160,8 +160,8 @@ export function PersonSidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label={t("nav.main")} data-testid="sidebar" className="wf-nav flex h-full flex-col border-r border-line bg-panel text-ink">
       <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-        <AgentMark size={30} tone="dark" className="shrink-0" />
-        <span className="truncate text-[14px] font-semibold tracking-tight">{t("brand.name")}</span>
+        <Wordmark variant="lockup" size={26} className="shrink-0" aria-label={t("brand.name")} />
+        <span className="truncate text-[14px] font-semibold tracking-tight">{t("brand.product")}</span>
       </div>
       <div className="shrink-0 space-y-0.5 px-2.5 pb-2">
         <button type="button" data-testid="nav-new-chat" onClick={newChat}

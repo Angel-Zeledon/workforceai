@@ -5,7 +5,7 @@ import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useOfficeView } from "@/lib/officeView";
 import { useRewards } from "@/lib/rewards";
-import { AgentMark } from "../brand/AgentMark";
+import { Wordmark } from "../brand/Wordmark";
 import { CoinIcon } from "../shop/Coin";
 import { Icon } from "../icons";
 import { useTour } from "../tour/store";
@@ -112,7 +112,7 @@ export function WelcomeOverlay() {
             ))}
           </div>
         )}
-        <div className={`relative mx-auto mb-2 w-fit sm:mb-3 ${noMotion ? "" : "wf-wave"}`}><AgentMark size={44} className="sm:hidden" /><AgentMark size={64} className="hidden sm:block" /></div>
+        <div className={`relative mx-auto mb-2 w-fit sm:mb-3 ${noMotion ? "" : "wf-wave"}`}><Wordmark variant="tile" size={44} className="sm:hidden" /><Wordmark variant="tile" size={64} className="hidden sm:block" /></div>
         <h2 className="relative text-[17px] font-semibold leading-snug tracking-tight text-ink sm:text-xl">{plan && team
           ? t(`e1.welcome.${plan.variant}.title`, { name: first || "", org: team.org_name, team: team.team?.name ?? "" })
           : first ? t("welcome.titleName", { name: first }) : t("welcome.title")}</h2>
