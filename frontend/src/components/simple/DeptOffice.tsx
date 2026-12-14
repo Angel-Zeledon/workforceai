@@ -7,7 +7,7 @@ import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { ALL_OFFICES } from "@/lib/currentOfficeLogic";
 import { departmentPath } from "@/lib/navLogic";
 import { Avatar } from "../chat/ChatThread";
-import { AgentMark } from "../brand/AgentMark";
+import { Wordmark } from "../brand/Wordmark";
 
 // The real 3D office of the department, loaded only when this component shows it (never in the first bundle).
 const OfficeScene = dynamic(() => import("../office/OfficeScene"), { ssr: false, loading: () => <div className="h-full w-full bg-panel2" /> });
@@ -57,7 +57,7 @@ export function DeptOffice() {
       {mode === "3d" && <div className="pointer-events-none absolute inset-0" aria-hidden><OfficeScene /></div>}
       {mode !== "3d" && (
         <div data-testid="dept-office-static" className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-          <AgentMark size={36} tone="dark" />
+          <Wordmark variant="tile" size={40} />
           <div className="text-[14px] font-semibold text-ink">{label}</div>
           {agents.length > 0 && (
             <>

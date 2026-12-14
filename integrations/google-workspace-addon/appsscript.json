@@ -14,7 +14,7 @@
   "addOns": {
     "common": {
       "name": "mymlflow Oficinas",
-      "logoUrl": "https://TU-DOMINIO-DE-LA-PLATAFORMA/icon.png",
+      "logoUrl": "https://TU-DOMINIO-DE-LA-PLATAFORMA/icon-192.png",
       "useLocaleFromApp": true
     },
     "gmail": {

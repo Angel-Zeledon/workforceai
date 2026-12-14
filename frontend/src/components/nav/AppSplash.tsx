@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
-import { AgentMark } from "../brand/AgentMark";
+import { Wordmark } from "../brand/Wordmark";
 import { welcomeSeen } from "../onboarding/WelcomeOverlay";
 
 const MIN_MS = 1100;    // long enough to read as a deliberate screen, short enough to never feel like a wait
@@ -41,8 +41,8 @@ export function AppSplash() {
   return (
     <div data-testid="splash" role="status" aria-live="polite" aria-label={t("splash.loading")} data-leaving={leaving ? "1" : "0"} data-reduce={reduce ? "1" : "0"}
       className="wf-splash fixed inset-0 z-[9500] flex flex-col items-center justify-center bg-white text-ink">
-      <div className="wf-splash-mark"><AgentMark size={84} tone="dark" /></div>
-      <div className="mt-5 text-[19px] font-semibold tracking-tight">{t("brand.name")}</div>
+      <div className="wf-splash-mark"><Wordmark variant="tile" size={84} /></div>
+      <div className="mt-5 text-[19px] font-semibold tracking-tight">{t("brand.product")}</div>
       <div className="wf-splash-line mt-1.5 min-h-[20px] text-[13.5px] text-mute">{line}</div>
       <div aria-hidden className="mt-6 h-[3px] w-44 overflow-hidden rounded-full bg-accent-soft"><div className="wf-splash-bar h-full w-1/3 rounded-full bg-accent" /></div>
     </div>
