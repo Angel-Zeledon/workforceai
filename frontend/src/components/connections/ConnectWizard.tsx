@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import { connApi, dbApi, errCode, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
 import { oauthDraftError, oauthErrorKey } from "@/lib/connections/mcpOauth";
 import { DATABASE, draftToDatabase, emptyDbDraft, hasDbErrors, looksLikeConnString, validateDb, type DbDraft } from "@/lib/connections/dbSource";
+import { buildWarehouseSecret, emptyWhDraft, hasWhErrors, isWarehouse, validateWh, type WhCredErrCode, type WhDraft } from "@/lib/connections/whSource";
 import { CUSTOM_API, draftToSource, emptySourceDraft, hasErrors, validateSource, type SourceDraft } from "@/lib/connections/apiSource";
 import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, scopeTools, toolsForCaps, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
 import { useConnections } from "@/lib/connections/store";
@@ -14,6 +15,7 @@ import { Btn } from "../ui";
 import { AuthStyleFields, SourceFields } from "./ApiSourceForm";
 import { DbFields, DbReadOnlyNote, dbErrText, dbTestText } from "./DatabaseForm";
 import { McpFields, ToolPicker } from "./McpForm";
+import { takeWhCreds, useWhCredRefs, WhCredentialFields, WhFields, WhReadOnlyNote, whErrText, whTestText } from "./WarehouseForm";
 import { ErrorLine, errText, Field, inputCls, Modal, useViewer } from "./shared";
 import { OfficeField } from "./OfficeField";
 import { useConnOffices } from "./useConnOffices";
@@ -51,6 +53,11 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
   // database ("Database (read only)"): where it is and what agents may see. Never the password nor the connection string.
   const [db, setDb] = useState<DbDraft>(emptyDbDraft);
   const [dbShowErrors, setDbShowErrors] = useState(false);
+  // snowflake / bigquery / databricks (read only): guided fields. Never the token, the key nor the service account file.
+  const [wh, setWh] = useState<WhDraft>(() => emptyWhDraft("snowflake"));
+  const [whShowErrors, setWhShowErrors] = useState(false);
+  const [whCredErr, setWhCredErr] = useState<WhCredErrCode | null>(null);
+  const whRefs = useWhCredRefs();
   // mcp ("MCP server"): URL, how the key travels and the tools the admin marks. Never holds the key.
   const [mcp, setMcp] = useState<McpDraft>(emptyMcpDraft);
   const [mcpShowErrors, setMcpShowErrors] = useState(false);
@@ -69,25 +76,29 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
   const isDb = prov?.id === DATABASE;
   /** generic read-only sources skip the resource-filter step: 1 -> 2 -> 4 -> 5 */
   const isMcp = prov?.id === MCP;
-  const isGeneric = isCustom || isDb || isMcp;
+  const isWh = isWarehouse(prov?.id);
+  const isGeneric = isCustom || isDb || isMcp || isWh;
   const liveAvailable = prov?.live_available !== false;
   // errors appear after the first attempt and then follow the typing (they vanish once fixed)
   const srcErrors = srcShowErrors ? validateSource(src) : null;
   const dbErrors = dbShowErrors ? validateDb(db) : null;
+  const whErrors = whShowErrors ? validateWh(wh) : null;
   const mcpErrors = mcpShowErrors ? validateMcp(mcp, { needTools: true }) : null;
 
   const visibleCaps = (p: ProviderDef): CapabilityDef[] => p.capabilities.filter((c) => !p.split_read_write || c.profile === profile);
   const chooseProvider = (p: ProviderDef) => {
     setProv(p); setErr(null);
     const prof = "read" as const; setProfile(prof);
-    const custom = p.id === CUSTOM_API || p.id === DATABASE || p.id === MCP;
+    const custom = p.id === CUSTOM_API || p.id === DATABASE || p.id === MCP || isWarehouse(p.id);
     // custom_api is read-only by design: every read capability, nothing to pick (an MCP server picks its own below)
     setCaps(custom ? p.capabilities.filter((c) => !c.side_effects).map((c) => c.id)
       : p.capabilities.filter((c) => c.default && (!p.split_read_write || c.profile === prof)).map((c) => c.id));
     setFilters(Object.fromEntries(p.resource_filters.filter((f) => f.default !== undefined).map((f) => [f.key, String(f.default)])));
-    setLabel(custom ? "" : t(`conn.provider.${p.id}`));
+    setLabel(custom && !isWarehouse(p.id) ? "" : t(`conn.provider.${p.id}`));
     setSrc(emptySourceDraft()); setSrcShowErrors(false); setSimulated(p.live_available === false);
     setDb(emptyDbDraft()); setDbShowErrors(false);
+    if (isWarehouse(p.id)) setWh(emptyWhDraft(p.id));
+    setWhShowErrors(false); setWhCredErr(null);
     setMcp(emptyMcpDraft()); setMcpShowErrors(false); setMcpRead(true); setMcpAct(false);
     setStep(2);
   };
@@ -96,6 +107,10 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
     if (isDb && step === 2) {
       if (hasDbErrors(validateDb(db))) { setDbShowErrors(true); setErr(t("conn.db.fixErrors")); return; }
       if (db.mode === "url") setSimulated(false); // a pasted connection string is always a live database
+      setErr(null); setStep(4); return;
+    }
+    if (isWh && step === 2) {
+      if (hasWhErrors(validateWh(wh))) { setWhShowErrors(true); setErr(t("conn.wh.fixErrors")); return; }
       setErr(null); setStep(4); return;
     }
     if (isCustom && step === 2) {
@@ -213,7 +228,17 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
       if (!simulated && !v) { setErr(t(db.mode === "url" ? "conn.db.urlMissing" : "conn.db.passwordMissing")); return; }
       if (!simulated && db.mode === "url" && !looksLikeConnString(v)) { setErr(t("conn.db.urlInvalid")); return; }
     }
-    setBusy(true); setErr(null);
+    let whSecret = "";
+    if (isWh) {
+      if (hasWhErrors(validateWh(wh))) { setWhShowErrors(true); setErr(t("conn.wh.fixErrors")); setStep(2); return; }
+      if (!simulated) {
+        const { creds, error, wipe } = await takeWhCreds(whRefs, wh);
+        if (error) { setWhCredErr(error); setErr(t("conn.wh.fixErrors")); return; }
+        whSecret = buildWarehouseSecret(wh, creds);
+        wipe(); // the secret leaves the DOM before the request is sent
+      }
+    }
+    setBusy(true); setErr(null); setWhCredErr(null);
     // Read the secret values from the DOM, wipe the inputs, and only then talk to the network.
     const idVal = idRef.current?.value ?? "";
     const secretVal = secretRef.current?.value ?? "";
@@ -222,12 +247,15 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
     if (office) base.office_id = office;
     if (isCustom) { base.source = draftToSource(src); base.mode = simulated ? "simulated" : "live"; }
     if (isDb) { base.database = draftToDatabase(db); base.mode = simulated ? "simulated" : "live"; }
+    if (isWh) base.mode = simulated ? "simulated" : "live";
     try {
       let created: Connection;
       if (isDb) {
         // the password (or the whole connection string) is sent once and never kept: the server splits a string
         // and stores only the password, in the vault
         created = await dbApi.create(simulated ? base : db.mode === "url" ? { ...base, connection_string: secretVal } : { ...base, secret: secretVal });
+      } else if (isWh) {
+        created = await connApi.create(simulated ? base : { ...base, secret: whSecret });
       } else if (wantsOAuth) {
         created = await connApi.create({ ...base, oauth_client_id: idVal.trim(), oauth_client_secret: secretVal });
         const start = await connApi.oauthStart(created.id);
@@ -239,7 +267,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
       }
       await useConnections.getState().loadConnections();
       await finish(created);
-    } catch (e) { setErr(isDb ? dbErrText(e) : errText(e)); }
+    } catch (e) { setErr(isDb ? dbErrText(e) : isWh ? whErrText(e) : errText(e)); }
     finally { setBusy(false); }
   };
 
@@ -338,6 +366,18 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
+        {step === 2 && prov && isWh && (
+          <div data-testid="conn-wh-form" className="space-y-3">
+            <p className="text-xs text-mute">{t(`conn.wh.intro.${wh.kind}`)}</p>
+            <Field label={t("conn.wizard.label")}>
+              <input data-testid="conn-label-input" className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} />
+            </Field>
+            {officeField}
+            <WhFields draft={wh} setDraft={(fn) => setWh(fn)} errors={whErrors} />
+            <WhReadOnlyNote kind={wh.kind} />
+          </div>
+        )}
+
         {step === 2 && prov && !isGeneric && (
           <div className="space-y-3">
             <Field label={t("conn.wizard.label")}>
@@ -413,6 +453,16 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                 )}
                 <Btn data-testid="conn-oauth-start" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.oauth.authorize")}</Btn>
               </>
+            ) : isWh ? (
+              <>
+                <label className="flex items-start gap-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" data-testid="conn-wh-simulated" checked={simulated} disabled={!liveAvailable} onChange={(e) => setSimulated(e.target.checked)} />
+                  <span>{t("conn.wh.simulated")}</span>
+                </label>
+                {!liveAvailable && <p className="text-[11px] text-mute">{t("conn.src.simulatedOnly")}</p>}
+                {!simulated && <WhCredentialFields draft={wh} setDraft={(fn) => setWh(fn)} refs={whRefs} error={whCredErr} />}
+                <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.wh.saveAndTest")}</Btn>
+              </>
             ) : isDb ? (
               <>
                 {db.mode === "fields" && (
@@ -460,7 +510,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
         {step === 5 && conn && prov && (
           <div className="space-y-3">
             <div data-testid="conn-test-result" data-status={test?.status ?? "pending"} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${test?.status === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-red-300 bg-red-50 text-red-700"}`}>
-              {test?.status === "ok" ? t("conn.test.ok", { ms: test.latency_ms, account: test.account_label ?? "—" }) : isDb ? dbTestText(test?.error_code) : t("conn.test.failed")}
+              {test?.status === "ok" ? t("conn.test.ok", { ms: test.latency_ms, account: test.account_label ?? "—" }) : isDb ? dbTestText(test?.error_code) : isWh ? whTestText(test?.error_code) : t("conn.test.failed")}
             </div>
             <div data-testid="conn-granted-caps" className="text-xs">
               <b>{t("conn.test.granted")}: </b>{conn.granted_capabilities.map((c) => t(`conn.capShort.${c}`)).join(", ") || "—"}

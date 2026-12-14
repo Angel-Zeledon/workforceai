@@ -36,6 +36,7 @@ import (
 type bigqueryCfg struct {
 	ProjectID      string `json:"project_id"`
 	Location       string `json:"location"`
+	Dataset        string `json:"dataset"` // optional default dataset: the explorer starts there and unqualified tables resolve to it
 	MaxBytesBilled int64  `json:"max_bytes_billed"`
 	AccessToken    string `json:"access_token"`
 	ServiceAccount struct {
@@ -69,6 +70,9 @@ func newBigQuery(p *Provider, secret []byte) (backend, error) {
 		return nil, bad
 	}
 	if c.Location != "" && !bqLocationRe.MatchString(c.Location) {
+		return nil, bad
+	}
+	if c.Dataset != "" && !identRe.MatchString(c.Dataset) {
 		return nil, bad
 	}
 	if c.MaxBytesBilled <= 0 {
@@ -188,6 +192,9 @@ func (b *bigquery) run(ctx context.Context, sql string) (result, error) {
 	if b.cfg.Location != "" {
 		body["location"] = b.cfg.Location
 	}
+	if b.cfg.Dataset != "" {
+		body["defaultDataset"] = map[string]string{"projectId": b.cfg.ProjectID, "datasetId": b.cfg.Dataset}
+	}
 	status, raw, err := b.p.call(ctx, http.MethodPost, b.base()+"/bigquery/v2/projects/"+url.PathEscape(b.cfg.ProjectID)+"/queries", hdr, body, "")
 	if err != nil {
 		return result{}, err
@@ -248,6 +255,9 @@ func (b *bigquery) cancel(hdr map[string]string, jobID, location string) {
 // schemaSQL: BigQuery lists columns per dataset, so db.schema needs the dataset (argument "schema" or "dataset");
 // without one it lists the datasets of the project's region (needs the location in the secret).
 func (b *bigquery) schemaSQL(schema, table string) (string, error) {
+	if schema == "" {
+		schema = b.cfg.Dataset
+	}
 	if schema == "" {
 		if b.cfg.Location == "" {
 			return "", &connections.ProviderError{Code: connections.CodeInvalidArgs} // name a dataset

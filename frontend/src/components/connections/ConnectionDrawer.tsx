@@ -9,6 +9,8 @@ import { useStore } from "@/lib/store";
 import { Btn } from "../ui";
 import { ApiSourceSection } from "./ApiSourceForm";
 import { DatabaseSection } from "./DatabaseForm";
+import { WarehouseSection } from "./WarehouseForm";
+import { isWarehouse } from "@/lib/connections/whSource";
 import { McpDrawerSection, McpLoginSection } from "./McpForm";
 import { ErpProfileChange } from "./ErpProfile";
 import { DlpScopePanel } from "../rules/DlpScopePanel";
@@ -129,6 +131,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
           </section>
           {c.provider === CUSTOM_API && <ApiSourceSection key={c.id} c={c} canEdit={isAdmin && live} />}
           {c.provider === DATABASE && <DatabaseSection key={c.id} c={c} canEdit={isAdmin && live} />}
+          {isWarehouse(c.provider) && <WarehouseSection key={c.id} c={c} canEdit={isAdmin && live} />}
           {isOAuthMcp(c) && (
             <section data-testid="conn-mcp-login">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpoauth.drawer.title")}</h3>
@@ -156,7 +159,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
               </p>
             ) : <p className="text-mute">{t("conn.cred.none")}</p>}
             <p className="mt-1 text-[11px] text-mute">{t("conn.secretNeverShown")}</p>
-            {c.kind === "api_key" && live && (
+            {c.kind === "api_key" && live && !isWarehouse(c.provider) && (
               <div className="mt-2 flex gap-2">
                 <input ref={rotateRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls}
                   placeholder={c.provider === DATABASE ? t("conn.db.newPassword") : t(c.source?.no_key ? "conn.mcp.addKeyPlaceholder" : "conn.apiKey.newPlaceholder")} />
