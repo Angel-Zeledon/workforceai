@@ -6,7 +6,7 @@ import { go } from "@/lib/navBridge";
 import { Icon } from "../icons";
 import { conceptOf, type Concept } from "./ConceptLegend";
 import { CONCEPT_GUIDE, GUIDE_EN, type ConceptId } from "@/lib/conceptRegistry";
-import { docsUrl } from "@/lib/config";
+import { guideUrl } from "@/lib/config";
 
 const POP_W = 320;
 
@@ -76,7 +76,7 @@ function ConceptTip({ id, className = "" }: { id: ConceptId; className?: string 
     };
   }, [open, place]);
 
-  const guideHref = guide ? docsUrl(locale, `guide/${locale !== "es" && GUIDE_EN[guide] ? GUIDE_EN[guide] : guide}`) || null : null;
+  const guideHref = guide ? guideUrl(locale, GUIDE_EN[guide] ?? "") || null : null;
 
   return (
     <>

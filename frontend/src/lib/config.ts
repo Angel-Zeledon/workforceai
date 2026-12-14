@@ -40,6 +40,40 @@ export function landingUrl(locale = "es"): string {
 export function docsUrl(locale = "es", path = ""): string { return SITE_URL ? `${SITE_URL}${prefix(locale)}/docs/office${path ? `/${path}` : ""}` : ""; }
 /** The lessons of mymlflow Office on learning.mymlflow.com. Empty when the sites are off. */
 export function learningUrl(locale = "es"): string { return LEARNING_URL ? `${LEARNING_URL}${prefix(locale)}/office` : ""; }
+/**
+ * The user guide of mymlflow Office became courses on learning.mymlflow.com: each guide page (English slug, as in
+ * GUIDE_EN of conceptRegistry) is one step. Map kept in step with apps/learn/content/tracks-coverage.md (Office).
+ */
+export const GUIDE_STEP: Record<string, string> = {
+  "getting-started": "office-getting-started/start/getting-started",
+  "first-week": "office-getting-started/start/first-week",
+  "your-chat": "office-getting-started/daily-work/your-chat",
+  "the-office": "office-getting-started/daily-work/the-office",
+  "files-and-chats": "office-getting-started/daily-work/files-and-chats",
+  "projects": "office-getting-started/daily-work/projects",
+  "approvals": "office-getting-started/daily-work/approvals",
+  "work-where-you-are": "office-getting-started/anywhere/work-where-you-are",
+  "field-view": "office-getting-started/anywhere/field-view",
+  "shop-and-coins": "office-getting-started/anywhere/shop-and-coins",
+  "my-department": "office-department-leaders/department/my-department",
+  "departments": "office-department-leaders/department/departments",
+  "practice-mode": "office-department-leaders/department/practice-mode",
+  "my-template": "office-department-leaders/department/my-template",
+  "create-an-agent": "office-department-leaders/agents/create-an-agent",
+  "skills": "office-department-leaders/agents/skills",
+  "capabilities": "office-department-leaders/agents/capabilities",
+  "agent-traces": "office-department-leaders/agents/agent-traces",
+  "company-view": "office-management/company/company-view",
+  "settings": "office-management/company/settings",
+  "approvals-and-security": "office-management/control/approvals-and-security",
+};
+/** The learning step of a guide page (English slug). Empty when the sites are off or the page is unknown. */
+export function guideUrl(locale = "es", enSlug = ""): string {
+  const step = GUIDE_STEP[enSlug];
+  return LEARNING_URL && step ? `${LEARNING_URL}${prefix(locale)}/courses/${step}/` : "";
+}
+/** The trust center of mymlflow Office (security overview page of its documentation). */
+export function trustUrl(locale = "es"): string { return docsUrl(locale, "trust/security-overview"); }
 /** "Switch app": back to the portal, asking to choose again. Empty when there is no portal (on-premise). */
 export const SWITCH_APP_URL = APP_PORTAL_URL ? `${APP_PORTAL_URL}/?choose=1` : "";
 /** For the screens that only need "the landing" (Spanish, the product's default language). */
