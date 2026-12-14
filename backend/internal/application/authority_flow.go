@@ -69,7 +69,7 @@ func (p *PolicyService) saveCommitments(ctx context.Context, org string, st comm
 // applyAuthority adds what the matrix asks: approval by the approver of the band (and a second one when the matrix
 // names a second level). It never lowers a decision. Called with p.mu held.
 func (p *PolicyService) applyAuthority(ctx context.Context, org string, v *PolicyVerdict, g *policy.Governance, in PolicyInput) {
-	if g == nil || g.Authority.IsZero() || v.Denied() || policy.IsReadOnly(in.Action) {
+	if g == nil || g.EffectiveAuthority().IsZero() || v.Denied() || policy.IsReadOnly(in.Action) {
 		return
 	}
 	kind := policy.CommitmentOfCall(in.Tool, in.Action, in.Args)
@@ -80,7 +80,7 @@ func (p *PolicyService) applyAuthority(ctx context.Context, org string, v *Polic
 	if !ok {
 		return // no amount: nothing to compare against the bands (the tiers still judge an unreadable one)
 	}
-	m := g.Authority
+	m := g.EffectiveAuthority()
 	cur := policy.CurrencyOf(in.Args)
 	orgCur := g.OrgCurrency()
 	if cur == "" {
@@ -117,8 +117,8 @@ func (p *PolicyService) applyAuthority(ctx context.Context, org string, v *Polic
 		st.Records = append(st.Records, commitRecord{Kind: kind, Subjects: subjects, Amount: amount, Currency: cur, At: now, Person: in.RequestedBy, Task: in.TaskID})
 		p.saveCommitments(ctx, org, st)
 	}
-	if len(chain.Steps) == 0 {
-		return
+	if len(chain.Steps) == 0 || (chain.Fallback && !g.HasOwnMatrix()) {
+		return // a company with no matrix of its own is only judged where a department added rows
 	}
 	reason := strings.Join(chain.Explanation, " ")
 	if v.Allowed() {
@@ -166,7 +166,7 @@ func (p *PolicyService) WhoApproves(ctx context.Context, org string, commitment 
 	if g == nil {
 		g = &policy.Governance{}
 	}
-	m := g.Authority
+	m := g.EffectiveAuthority()
 	orgCur := g.OrgCurrency()
 	cur := orgCur
 	if strings.TrimSpace(currency) != "" {

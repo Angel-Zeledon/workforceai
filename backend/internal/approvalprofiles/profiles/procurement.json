@@ -50,7 +50,8 @@
           "label": "Dono do orçamento",
           "note": "Quem responde pelo orçamento do centro de custo confirma que há verba."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "procurement",
@@ -71,7 +72,8 @@
           "label": "Compras",
           "note": "O líder de Compras valida fornecedor, preço e condições quando o valor passa do primeiro limite."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "finance",

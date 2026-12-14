@@ -166,7 +166,7 @@ func (s *SoD) exceptionChain(ctx context.Context, res finrules.MatchResult, dept
 	if g == nil {
 		g = &policy.Governance{}
 	}
-	m := g.Authority
+	m := g.EffectiveAuthority()
 	if cur == "" {
 		cur = g.OrgCurrency()
 	}

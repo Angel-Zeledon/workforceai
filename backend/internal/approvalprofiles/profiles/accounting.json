@@ -50,7 +50,8 @@
           "label": "Revisão",
           "note": "Outra pessoa revisa o preparado: quem prepara nunca revisa o próprio trabalho."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "approve",

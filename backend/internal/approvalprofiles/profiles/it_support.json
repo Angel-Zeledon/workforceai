@@ -50,7 +50,8 @@
           "label": "Dono do sistema ou do acesso",
           "note": "Quem responde pelo sistema ou pelo departamento do solicitante autoriza o acesso."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "cab",
@@ -70,7 +71,8 @@
           "label": "Comitê de mudanças (CAB)",
           "note": "As mudanças de risco médio ou alto passam pelo comitê de mudanças; o agente prepara a solicitação, o comitê decide."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "privileged",
@@ -90,7 +92,8 @@
           "label": "Acessos privilegiados e emergências",
           "note": "Os acessos de administrador e as mudanças de emergência são aprovados pela Direção ou por quem tenha essa função e são revisados depois."
         }
-      }
+      },
+      "amount": true
     }
   ]
 }

@@ -51,7 +51,8 @@
           "label": "Revisão do Jurídico",
           "note": "O advogado revisa riscos e cláusulas; o agente marca e propõe redação, não decide."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "signatory",

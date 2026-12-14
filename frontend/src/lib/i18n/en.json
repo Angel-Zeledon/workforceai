@@ -14008,5 +14008,22 @@
   "tr.sum.docs_expired": "Expired documents",
   "tr.sum.docs_expiring": "Documents expiring",
   "tr.sum.training_gaps": "Training gaps",
-  "tr.sum.inspections_failed": "Inspections with failures"
+  "tr.sum.inspections_failed": "Inspections with failures",
+  "depttiers.title": "Approvals by amount",
+  "depttiers.help": "Who approves each level and from what amount, on top of the company matrix. It only adds supervision: if the company asks for a more senior approver, the stricter one wins. It also applies to the sub-departments.",
+  "depttiers.help.leader": "Who approves each level and from what amount. You can add supervision; you cannot leave a level with a lower-ranking approver than the one the company or a department above already asks for.",
+  "depttiers.inherited": "{n} rules from the company and the departments above also apply.",
+  "depttiers.locked": "This department has more detailed amount rules than this screen shows; the direction sets them.",
+  "depttiers.none": "No approvals of its own: only the company matrix applies.",
+  "depttiers.level": "Level {n}",
+  "depttiers.approver": "Approver",
+  "depttiers.from": "From ({cur})",
+  "depttiers.approver.dept_lead": "Department lead",
+  "depttiers.approver.budget_owner": "Budget owner",
+  "depttiers.approver.parent_lead": "Lead of the department above",
+  "depttiers.approver.direction": "Direction",
+  "depttiers.add": "Add a level",
+  "depttiers.remove": "Remove",
+  "depttiers.save": "Save approvals",
+  "depttiers.saved": "Approvals saved."
 }

@@ -50,7 +50,8 @@
           "label": "Gerente de planta ou operações",
           "note": "O líder de Operações aprova mudanças de processo, ajustes de estoque e compromissos de entrega."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "finance",

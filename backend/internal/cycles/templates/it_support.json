@@ -102,9 +102,10 @@
       "id": "it.ventana_parches",
       "countries": [],
       "rule": {
-        "kind": "day_of_month",
-        "day": 14,
-        "roll": "back"
+        "kind": "nth_weekday",
+        "day": 2,
+        "weekday": 2,
+        "roll": "forward"
       },
       "cadence": "monthly",
       "legal": false,
@@ -112,9 +113,9 @@
       "source": "Los fabricantes publican parches en un ciclo mensual; la fecha exacta la anuncia cada fabricante",
       "reviewed": "2026-12-13",
       "confirm": {
-        "es": "Fecha aproximada (segunda semana del mes): confirma la fecha real en el aviso de cada fabricante.",
-        "en": "Approximate date (second week of the month): confirm the real date in each vendor's notice.",
-        "pt": "Data aproximada (segunda semana do mês): confirme a data real no aviso de cada fornecedor."
+        "es": "Es el segundo martes (Patch Tuesday de Microsoft). Otros fabricantes publican en otras fechas: confirma en su aviso.",
+        "en": "It is the second Tuesday (Microsoft Patch Tuesday). Other vendors release on other dates: confirm in their notice.",
+        "pt": "É a segunda terça (Patch Tuesday da Microsoft). Outros fornecedores publicam em outras datas: confirme no aviso deles."
       },
       "i18n": {
         "es": {

@@ -13,6 +13,10 @@ const (
 	KindWeekly      = "weekly"        // every week on a weekday (a holiday moves it, see Roll)
 	KindDaily       = "daily"         // every business day
 	KindAnnual      = "annual"        // one date a year ("30 January")
+	// KindNthWeekday is the n-th weekday of the month ("the second Tuesday", "the last Friday"): Day is n (1 to 5, or -1
+	// for the last), Weekday the day of the week and Months limits it to some months. A fifth weekday that the month
+	// does not have gives no date that month.
+	KindNthWeekday = "nth_weekday"
 )
 
 // Roll says what happens when the date falls on a weekend or a holiday.
@@ -69,6 +73,10 @@ func (r Rule) Validate() error {
 		if r.Day < 1 || r.Day > 31 || len(r.Months) != 1 {
 			return fmt.Errorf("cycles: annual needs one month and a day")
 		}
+	case KindNthWeekday:
+		if (r.Day < 1 || r.Day > 5) && r.Day != -1 || r.Weekday < 0 || r.Weekday > 6 {
+			return fmt.Errorf("cycles: weekday %d number %d", r.Weekday, r.Day)
+		}
 	case KindWeekly:
 		if r.Weekday < 0 || r.Weekday > 6 || r.Every < 0 || r.Every > 52 {
 			return fmt.Errorf("cycles: weekday %d every %d", r.Weekday, r.Every)
@@ -103,6 +111,31 @@ func (r Rule) anchor(c *Calendar, y int, m time.Month) (time.Time, bool) {
 	case KindBusinessDay:
 		d, err := c.NthBusinessDay(y, m, r.Day)
 		return d, err == nil
+	case KindNthWeekday:
+		var d time.Time
+		if r.Day == -1 {
+			d = D(y, m, daysIn(y, m))
+			for int(d.Weekday()) != r.Weekday {
+				d = d.AddDate(0, 0, -1)
+			}
+		} else {
+			d = D(y, m, 1)
+			for int(d.Weekday()) != r.Weekday {
+				d = d.AddDate(0, 0, 1)
+			}
+			d = d.AddDate(0, 0, 7*(r.Day-1))
+			if d.Month() != m {
+				return time.Time{}, false
+			}
+		}
+		switch r.Roll {
+		case RollBack:
+			d = c.RollBack(d)
+		case RollNone:
+		default:
+			d = c.RollForward(d)
+		}
+		return d, true
 	case KindDayOfMonth, KindAnnual:
 		if r.Kind == KindAnnual && time.Month(r.Months[0]) != m {
 			return time.Time{}, false

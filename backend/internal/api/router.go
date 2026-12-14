@@ -134,12 +134,12 @@ import (
 
 // Deps are the collaborators of the HTTP layer.
 type Deps struct {
-	Cfg       application.Config
-	Queries   *application.Queries
-	Orch      *application.Orchestrator
+	Cfg     application.Config
+	Queries *application.Queries
+	Orch    *application.Orchestrator
 	// ReceiptOCR reads photos of receipts for the expense review (nil = the orchestrator's OCR).
 	ReceiptOCR application.OCRRuntime
-	Approvals *application.Approvals
+	Approvals  *application.Approvals
 	// Standing serves "always allow this kind of action in this project" (standing.go). Optional.
 	Standing *application.StandingService
 	// Initiative serves the proactive suggestions and their budget (initiative.go). Optional.
@@ -620,10 +620,11 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
-			s.mountPositions(r)    // positions inside a department: skills and library per position (positions.go)
-			s.mountDeptDefaults(r) // rules of a department: what its positions and agents inherit (dept_defaults.go)
-			s.mountOverrides(r)    // go back to the inherited value of a setting (overrides.go)
-			s.mountAgentConfig(r)  // one screen "Configurar agente": every setting with its origin (agent_config.go)
+			s.mountPositions(r)     // positions inside a department: skills and library per position (positions.go)
+			s.mountDeptAuthority(r) // approval tiers of a department on top of the company's matrix (dept_authority.go)
+			s.mountDeptDefaults(r)  // rules of a department: what its positions and agents inherit (dept_defaults.go)
+			s.mountOverrides(r)     // go back to the inherited value of a setting (overrides.go)
+			s.mountAgentConfig(r)   // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
 			s.mountRewards(r)

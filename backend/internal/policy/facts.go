@@ -14,7 +14,7 @@ import (
 // restrictions: no fact can lower a decision.
 type facts struct {
 	amounts        []float64
-	amountInvalid  bool // an amount-like field was present but unparseable/negative
+	amountInvalid  bool   // an amount-like field was present but unparseable/negative
 	currency       string // ISO code the call declares for its amount ("" = not declared)
 	recipients     []string
 	hasRecipientKy bool

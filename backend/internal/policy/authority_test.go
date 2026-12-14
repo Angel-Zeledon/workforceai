@@ -63,11 +63,11 @@ func TestAuthorityImportFindsGapsOverlapsAndUnknowns(t *testing.T) {
 	sheet := [][]string{
 		{"Tipo", "Departamento", "Desde", "Hasta", "Moneda", "Aprobador"},
 		{"Compra", "", "0", "10000", "MXN", "Jefe"},
-		{"Compra", "", "20000", "50000", "MXN", "Director"}, // gap 10000..20000
+		{"Compra", "", "20000", "50000", "MXN", "Director"},  // gap 10000..20000
 		{"Compra", "", "40000", "90000", "MXN", "Dirección"}, // overlaps the row above
-		{"Pago", "Marte", "0", "10", "MXN", "Dirección"},    // unknown department
-		{"Contrato", "", "0", "10", "MXN", "El mago"},       // unknown approver
-		{"Gasto", "", "100", "10", "MXN", "Dirección"},      // min > max
+		{"Pago", "Marte", "0", "10", "MXN", "Dirección"},     // unknown department
+		{"Contrato", "", "0", "10", "MXN", "El mago"},        // unknown approver
+		{"Gasto", "", "100", "10", "MXN", "Dirección"},       // min > max
 		{"Viaje en cohete", "", "0", "10", "MXN", "Dirección"},
 		{"Gasto", "", "0", "10", "PESOS", "Dirección"},
 	}
