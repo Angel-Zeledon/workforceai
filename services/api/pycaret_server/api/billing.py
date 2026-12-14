@@ -45,6 +45,7 @@ from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import account_limits
 from pycaret_server.costs import limits as cost_limits
+from pycaret_server.semantic import service as semantic_service
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -127,6 +128,8 @@ class PlanLimitsRead(BaseModel):
     max_automl_minutes_per_day: int | None = None
     max_reproductions_per_day: int | None = None
     max_cost_budgets: int | None = None
+    max_semantic_models: int | None = None
+    max_semantic_join_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -650,6 +653,13 @@ def get_billing(
                 label="Cost budgets",
                 current=cost_limits.budget_count(db, ws.id),
                 max=cap("max_cost_budgets"),
+                unit="count",
+            ),
+            UsageItem(
+                key="semantic_models",
+                label="Semantic models",
+                current=semantic_service.model_count(db, ws.id),
+                max=cap("max_semantic_models"),
                 unit="count",
             ),
             UsageItem(
