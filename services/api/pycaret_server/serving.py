@@ -180,6 +180,7 @@ class DeploymentRegistry:
         ``s3://`` URIs through the ObjectStore and falls back to a bare
         filesystem path for pre-Phase-2 DB rows."""
         from pycaret_server.agents.trust import refuse_quarantine
+        from pycaret_server.artifact_integrity import integrity
 
         refuse_quarantine(path)
         try:
@@ -189,15 +190,28 @@ class DeploymentRegistry:
         if "://" in path:
             from pycaret_server.storage import get_object_store
 
+            store = get_object_store()
             try:
-                obj = _loads(cloudpickle, get_object_store().get_bytes(path))
+                blob = store.get_bytes(path)
+            except Exception as exc:  # noqa: BLE001
+                raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
+            try:
+                sidecar = store.get_bytes(path + integrity.SIG_SUFFIX)
+            except Exception:  # noqa: BLE001 - no signature stored (older artifact)
+                sidecar = None
+            integrity.verify(blob, sidecar, name=path)
+            try:
+                obj = _loads(cloudpickle, blob)
             except Exception as exc:  # noqa: BLE001
                 raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
             return self._checked(obj)
         p = Path(path)
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")
-        return self._checked(_loads(cloudpickle, p.read_bytes()))
+        blob = p.read_bytes()
+        sig = Path(str(p) + integrity.SIG_SUFFIX)
+        integrity.verify(blob, sig.read_bytes() if sig.is_file() else None, name=path)
+        return self._checked(_loads(cloudpickle, blob))
 
     @staticmethod
     def _checked(obj: Any) -> Any:
