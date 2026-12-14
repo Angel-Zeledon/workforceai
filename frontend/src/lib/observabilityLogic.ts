@@ -80,6 +80,11 @@ export function stepKey(kind: string): string {
   }
 }
 
+/** Which version of the agent answered a step ("" when the record does not say): shown as «versión n». */
+export function versionNote(v: number | undefined): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+}
+
 /** The key of the sentence that says why somebody can read a trace. */
 export function accessKey(access: string): string {
   return access === "own" || access === "leader" || access === "compliance" ? `trace.access.${access}` : "trace.access.other";

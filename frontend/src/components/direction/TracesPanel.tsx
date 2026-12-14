@@ -5,7 +5,7 @@ import { useT, fmtDateTime } from "@/lib/i18n";
 import { API_URL } from "@/lib/config";
 import { authFetch } from "@/lib/session";
 import { observabilityApi, type SessionRow, type SessionTrace } from "@/lib/observabilityApi";
-import { accessKey, fmtMs, stepKey, usd } from "@/lib/observabilityLogic";
+import { accessKey, fmtMs, stepKey, usd, versionNote } from "@/lib/observabilityLogic";
 import { Btn, Card, Loading } from "../ui";
 import { ErrorNote } from "../ui/ErrorNote";
 
@@ -100,6 +100,7 @@ export function TraceDetail({ sel, onClose, onError }: { sel: { trace: SessionTr
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-ink">{t(stepKey(s.kind))}</span>
                 {s.agent && <span className="text-ink2">{s.agent}</span>}
+                {versionNote(s.agent_version) != null && <span className="text-mute" data-testid="trace-agent-version">{t("trace.agentVersion", { n: versionNote(s.agent_version)! })}</span>}
                 {s.tool && <span className="text-ink2">{s.tool}{s.action ? ` · ${s.action}` : ""}</span>}
                 {s.latency_ms ? <span className="text-mute">{fmtMs(s.latency_ms)}</span> : null}
                 {s.cost_usd ? <span className="text-mute">{usd(s.cost_usd)}</span> : null}

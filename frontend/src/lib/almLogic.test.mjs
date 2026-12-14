@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { errorKey, stage, actions, lastRunBySet, overrideValid, setProblem, splitLines, chainOf, requirementsFor, emptyCase } from "./almLogic.ts";
+import { rollbackTargets, canRollback, errorKey, stage, actions, lastRunBySet, overrideValid, setProblem, splitLines, chainOf, requirementsFor, emptyCase } from "./almLogic.ts";
 
 const env = (o = {}) => ({ draft: { config_hash: "b" }, test: null, production: null, pending: null, can_request: true, can_decide: true, can_override: false, ...o });
 
@@ -71,4 +71,14 @@ test("the sole approver sees the exception only with a pending request", () => {
   assert.equal(actions(env({ sole_approver: true }), "ana").sole, false);
   assert.equal(actions(env({ pending: p }), "ana").sole, false);
   assert.equal(errorKey("sole_reason_required"), "alm.err.soleReason");
+});
+
+test("rollback offers only versions older than production, newest first, and waits for permission and pending requests", () => {
+  assert.deepEqual(rollbackTargets({ production: { version: 5 }, rollback_targets: [2, 4, 3, 7, 4] }), [4, 3, 2]);
+  assert.deepEqual(rollbackTargets({ production: null, rollback_targets: [1, 2] }), []);
+  assert.deepEqual(rollbackTargets({ production: { version: 2 } }), []);
+  assert.equal(canRollback({ can_request: true, pending: null }), true);
+  assert.equal(canRollback({ can_request: false, pending: null }), false);
+  assert.equal(canRollback({ can_request: true, pending: { id: "p" } }), false);
+  assert.equal(errorKey("not_a_rollback_target"), "alm.err.stale");
 });
