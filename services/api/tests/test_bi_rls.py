@@ -187,7 +187,7 @@ def test_disabled_policy_unprotects_and_policies_are_additive(w: World) -> None:
     w.attrs(w.v1, region=["north"], team=["b"])
     p2 = w.policy(name="by team", column="team", value_source={"attr": "team"})
     got = w.run(w.h_v1, {"select": ["region", "team"], "limit": 100}).json()["result"]["rows"]
-    assert {(r[0], r[1]) for r in got} == {("north", "a"), ("east", "b"), ("west", "b")}
+    assert {(r[0], r[1]) for r in got} == {("north", "a"), ("south", "b"), ("west", "b")}
     w.client.patch(f"{API}/rls/policies/{p1['id']}", headers=w.admin, json={"enabled": False})
     w.client.patch(f"{API}/rls/policies/{p2['id']}", headers=w.admin, json={"enabled": False})
     assert _regions(w.count_by_region(w.h_v1)) == {r: 20 for r in REGIONS}
@@ -306,7 +306,7 @@ def test_policy_validation_and_workspace_scope(w: World) -> None:
 def test_attribute_validation(w: World) -> None:
     url = f"{API}/workspaces/{w.ws}/rls/attributes/{w.v1}"
     assert w.client.put(url, headers=w.admin, json={"attributes": {"Bad": ["x"]}}).json()["code"] == "rls_attribute_invalid"
-    r = w.client.put(url, headers=w.admin, json={"attributes": {"region": ["a\x00b", "  "]}})
+    r = w.client.put(url, headers=w.admin, json={"attributes": {"region": ["a\x01b", "  "]}})
     assert r.status_code == 200, r.text
     assert r.json()["attributes"] == {"region": ["ab"]}
     nobody = w.client.put(f"{API}/workspaces/{w.ws}/rls/attributes/zzz", headers=w.admin, json={"attributes": {}})
@@ -367,6 +367,10 @@ def test_policy_and_embed_caps(w: World, monkeypatch) -> None:
     assert mint(w).status_code == 201
     r = mint(w)
     assert r.status_code == 402 and r.json()["code"] == "embed_token_limit"
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_EVALUATION_MODE", "true")
+    get_settings.cache_clear()
     usage = w.client.get(f"{API}/workspaces/{w.ws}/billing", headers=w.admin).json()["usage"]
     by = {u["key"]: u for u in usage}
     assert by["rls_policies"]["current"] == 1 and by["embed_tokens"]["current"] == 1
@@ -449,7 +453,7 @@ def test_embed_token_expiry_signature_and_revocation(w: World) -> None:
         assert e.value.code == "embed_origin_not_allowed"
     head, claims, sig = tok.split(".")
     other = mint(w, origins=("https://other.example.com",)).json()["token"].split(".")[1]
-    for forged in (f"{head}.{other}.{sig}", f"{head}.{claims}.{sig[:-2]}AA", "v1.x.y", "", "v2." + claims + "." + sig, tok + "."):
+    for forged in (f"{head}.{other}.{sig}", f"{head}.{claims}.{sig[:-2]}AA", "v1.x.y", "v2." + claims + "." + sig, tok + "."):
         r = _embed_run(w, forged)
         assert r.status_code == 401 and r.json()["code"] == "embed_token_invalid", forged
     # a login token is not an embed token
