@@ -1,5 +1,6 @@
 /** Pure logic of «Jurídico y RR. HH.» (tests: hrLegalLogic.test.mjs). The server decides who may see and do what
- * (backend/internal/hrlegal); this file only names, orders and warns. */
+ * (backend/internal/hrlegal); this file only orders, classifies and names the i18n key of what to say (the words live in
+ * lib/i18n/{es,en,pt}.json under «hl.*»). */
 
 export interface Contract {
   id: string; dept_id: string; title: string; parties: string[]; start: string; end: string; term_months: number; notice_days: number;
@@ -18,19 +19,19 @@ export interface PackStatus {
 export interface CaseRow { id: string; type: string; title: string; status: string; legal_hold: boolean; owner: string }
 export interface Envelope { id: string; title: string; status: string; provider: string; doc_type: string; signed_path?: string; error?: string }
 
-export const CASE_TYPES: Record<string, string> = { investigation: "Investigación", litigation: "Litigio" };
-export const ENVELOPE_STATUS: Record<string, string> = {
-  draft: "Preparada, falta la aprobación de otra persona", sent: "Enviada al proveedor de firma", signed: "Firmada y archivada",
-  declined: "Rechazada por un firmante", expired: "Caducada", failed: "El proveedor no la aceptó",
-};
-export const FINDING_TITLE: Record<string, string> = {
-  duplicate_employee: "Empleado repetido", shared_account: "Cuenta compartida", bad_account: "Cuenta con formato inválido", no_account: "Sin cuenta bancaria",
-  no_deductions: "Sin deducciones", net_mismatch: "El neto no cuadra", below_minimum: "Bajo el mínimo cargado", salary_change_no_record: "Cambio de salario sin registro",
-  salary_jump: "Cambio grande de salario", bank_change: "Cambio de cuenta bancaria", new_employee: "Empleado nuevo", missing_employee: "Ya no aparece",
-};
-export const RIGHT_KINDS: Record<string, string> = {
-  access: "Acceso", rectification: "Rectificación", erasure: "Cancelación o supresión", objection: "Oposición", portability: "Portabilidad", restriction: "Limitación",
-};
+export interface Msg { key: string; p?: Record<string, string | number> }
+export type Tone = "ok" | "warn" | "bad" | "mute";
+
+const CASE_TYPES = ["investigation", "litigation"];
+export const caseTypes = (): string[] => [...CASE_TYPES];
+export const caseTypeKey = (type: string): string => (CASE_TYPES.includes(type) ? `hl.k.type.${type}` : "hl.k.type.other");
+
+const ENVELOPE = ["draft", "sent", "signed", "declined", "expired", "failed"];
+export const envelopeKey = (e: Pick<Envelope, "status">): string => (ENVELOPE.includes(e.status) ? `hl.s.st.${e.status}` : "hl.s.st.other");
+
+const FINDINGS = ["duplicate_employee", "shared_account", "bad_account", "no_account", "no_deductions", "net_mismatch", "below_minimum",
+  "salary_change_no_record", "salary_jump", "bank_change", "new_employee", "missing_employee"];
+export const findingKey = (code: string): string => (FINDINGS.includes(code) ? `hl.f.${code}` : "hl.f.other");
 
 const SEV_RANK = { alert: 0, warning: 1, info: 2 } as const;
 
@@ -39,23 +40,20 @@ export function orderFindings(fs: Finding[]): Finding[] {
   return [...fs].map((f, i) => ({ f, i })).sort((a, b) => Number(a.f.resolved) - Number(b.f.resolved) || SEV_RANK[a.f.severity] - SEV_RANK[b.f.severity] || a.i - b.i).map((x) => x.f);
 }
 
-export function findingSummary(r: PayReview): string {
+export function findingSummary(r: Pick<PayReview, "findings">): Msg {
   const open = r.findings.filter((f) => !f.resolved);
-  const alerts = open.filter((f) => f.severity === "alert").length;
-  if (open.length === 0) return "Sin excepciones abiertas.";
-  return `${open.length} excepciones abiertas, ${alerts} por revisar primero.`;
+  if (open.length === 0) return { key: "hl.p.sum.none" };
+  return { key: "hl.p.sum.open", p: { n: open.length, alerts: open.filter((f) => f.severity === "alert").length } };
 }
 
-/** «faltan 12 días», «vence hoy», «ya pasó hace 3 días»: the notice deadline in words. */
-export function noticeText(days: number | undefined): string {
-  if (days === undefined) return "Sin fecha límite";
-  if (days === 0) return "La fecha límite de aviso es hoy";
-  if (days > 0) return `Faltan ${days} ${days === 1 ? "día" : "días"} para avisar`;
-  const n = -days;
-  return `La fecha límite pasó hace ${n} ${n === 1 ? "día" : "días"}`;
+/** The notice deadline in words: «faltan 12 días», «es hoy», «pasó hace 3 días». */
+export function noticeMsg(days: number | undefined): Msg {
+  if (days === undefined) return { key: "hl.notice.none" };
+  if (days === 0) return { key: "hl.notice.today" };
+  if (days > 0) return { key: days === 1 ? "hl.notice.left1" : "hl.notice.left", p: { n: days } };
+  return { key: days === -1 ? "hl.notice.past1" : "hl.notice.past", p: { n: -days } };
 }
 
-export type Tone = "ok" | "warn" | "bad" | "mute";
 export function contractTone(c: Pick<Contract, "confirmed" | "days_to_notice" | "status">): Tone {
   if (c.status === "renewed" || c.status === "ended") return "mute";
   if (!c.confirmed) return "warn";
@@ -64,30 +62,40 @@ export function contractTone(c: Pick<Contract, "confirmed" | "days_to_notice" | 
   return c.days_to_notice <= 30 ? "warn" : "ok";
 }
 
-/** What the person still has to fill in after the extraction (nothing is guessed). */
-export const MISSING_LABEL: Record<string, string> = {
-  parties: "las partes", start: "la fecha de inicio", end: "la fecha de vencimiento", notice: "el preaviso", auto_renew: "si se renueva sola",
-};
-export function missingText(x: Pick<Extracted, "missing">): string {
-  const l = x.missing.map((m) => MISSING_LABEL[m] ?? m);
-  return l.length ? `No encontré: ${l.join(", ")}. Complétalo a mano.` : "";
+const MISSING = ["parties", "start", "end", "notice", "auto_renew"];
+/** What the extraction did not find (nothing is guessed): the keys of the items, empty when it found everything. */
+export function missingKeys(x: Pick<Extracted, "missing">): string[] {
+  return x.missing.map((m) => (MISSING.includes(m) ? `hl.missing.${m}` : "hl.missing.other"));
 }
 
-/** A pack that has to be delivered before an agent that affects employment goes live. */
-export function packBadge(p: PackStatus): { text: string; tone: Tone } {
-  if (!p.affects_employment) return { text: "No toca decisiones laborales", tone: "mute" };
-  if (p.delivered && p.stale) return { text: "Cambió después de la entrega: entrégalo de nuevo", tone: "warn" };
-  if (p.delivered) return { text: "Entregado", tone: "ok" };
-  return { text: p.blocks ? "Falta entregarlo: el agente sigue en prueba" : "Falta entregarlo", tone: "bad" };
+/** A pack has to be delivered before an agent that affects employment goes live (when the company asks for it). */
+export function packBadge(p: Pick<PackStatus, "affects_employment" | "delivered" | "stale" | "blocks">): { key: string; tone: Tone } {
+  if (!p.affects_employment) return { key: "hl.pack.none", tone: "mute" };
+  if (p.delivered && p.stale) return { key: "hl.pack.stale", tone: "warn" };
+  if (p.delivered) return { key: "hl.pack.ok", tone: "ok" };
+  return { key: p.blocks ? "hl.pack.blocks" : "hl.pack.missing", tone: "bad" };
 }
 
-export function envelopeText(e: Pick<Envelope, "status">): string {
-  return ENVELOPE_STATUS[e.status] ?? e.status;
+/** What a screen says when the server answered «not yours» (404 hides what the person may not know exists); "" = other. */
+export function deniedKey(status: number): string {
+  return status === 403 || status === 404 ? `hl.denied.${status}` : "";
 }
 
-/** The sentence shown for an error code of these screens (404 hides what the person may not know exists). */
-export function hrErrorText(status: number): string {
-  if (status === 403) return "Esto lo ven y lo cambian otras personas de la empresa.";
-  if (status === 404) return "No existe o no tienes acceso.";
-  return "";
+/** People of the offices, once each, by name: the choices of the owner and the circle pickers. */
+export interface PersonOpt { user_id: string; name: string }
+export function peopleOf(offices: { members: PersonOpt[]; leads: PersonOpt[] }[]): PersonOpt[] {
+  const seen = new Map<string, PersonOpt>();
+  for (const o of offices) for (const p of [...o.leads, ...o.members]) if (!seen.has(p.user_id)) seen.set(p.user_id, p);
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The name of a person, or a neutral word, never the raw id. */
+export function nameOf(people: PersonOpt[], id: string, fallback: string): string {
+  return people.find((p) => p.user_id === id)?.name ?? fallback;
+}
+
+/** The departments that do the work of this page: Legal and RR. HH. («Mi departamento» links to the page from them). */
+const HR_LEGAL = /(^|\s)(legal|jur[ií]dic[oa]?|rr\.?\s?hh\.?|recursos humanos|human resources|hr|people|rh|recursos humanos)(\s|$|[›>])/i;
+export function isHrLegalOffice(name: string): boolean {
+  return HR_LEGAL.test(name.trim());
 }

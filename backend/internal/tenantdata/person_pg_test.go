@@ -97,6 +97,14 @@ func (e *env) populatePerson(t *testing.T, owner, p tenant) {
 	if _, err := dsvc.Write(octx, drive.Human(p.user), drive.WriteInput{Path: "/Shared/de-elena.txt", Data: []byte("contenido de la empresa")}); err != nil {
 		t.Fatal(err)
 	}
+	// RR. HH. and Legal (internal/hrlegal): a contract she owns, a rights request of hers, a confidential case in which she is
+	// the subject and a payroll review that lists her
+	e.exec(t, org, `INSERT INTO hl_docs (org_id, kind, id, dept_id, data, created_by) VALUES ($1, 'contract', 'hlc-p', 'dep-legal', $2::jsonb, $3)`,
+		`{"title":"Proveedor Norte","owner":"`+p.user+`","parties":["`+elenaName+`"]}`, p.user)
+	e.exec(t, org, `INSERT INTO hl_private (org_id, kind, id, case_id, data, created_by) VALUES ($1, 'case', 'hlcase-p', 'hlcase-p', $2::jsonb, $3)`,
+		`{"title":"Investigación interna","subject":"`+p.user+`","note":"entrevista a `+elenaName+` (`+elenaEmail+`)"}`, owner.user)
+	e.exec(t, org, `INSERT INTO hl_private (org_id, kind, id, case_id, data, created_by) VALUES ($1, 'payroll_snapshot', 'hlpay-p', '', $2::jsonb, $3)`,
+		`{"period":"2026-11","rows":[{"employee":"`+p.user+`","gross":1000}]}`, owner.user)
 	// the audit trail: she acts, she is the subject, someone else's entry quotes her
 	must(t, st.AddAudit(ctx, org, domain.AuditLog{Actor: p.user, Action: "login", Entity: "user", EntityID: p.user, Details: map[string]any{"email": elenaEmail, "n": 1}}))
 	must(t, st.AddAudit(ctx, org, domain.AuditLog{Actor: owner.user, Action: "member.role_changed", Entity: "user", EntityID: p.user, Details: map[string]any{"who": elenaName, "to": "member"}}))
@@ -206,6 +214,15 @@ func TestPGPersonAccessAndErasure(t *testing.T) {
 	} {
 		if !strings.Contains(files[want.file], want.text) {
 			t.Errorf("export: %s lacks %q (files: %v)", want.file, want.text, keys(files))
+		}
+	}
+	// her contract is hers to see; the confidential case and the payroll review are other people's records and never go in a download
+	if !strings.Contains(files["mentions_hl_docs_data.jsonl"], "Proveedor Norte") {
+		t.Errorf("export lacks her HR/Legal record (files: %v)", keys(files))
+	}
+	for name, body := range files {
+		if strings.Contains(name, "hl_private") || strings.Contains(body, "Investigación interna") || strings.Contains(body, "hlpay-p") {
+			t.Errorf("the export of a person holds confidential HR/Legal material: %s", name)
 		}
 	}
 	all := strings.Join(values(files), "\n")

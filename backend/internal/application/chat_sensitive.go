@@ -15,15 +15,26 @@ type SensitiveGuard interface {
 // SetSensitiveGuard installs the guard (nil removes it).
 func (o *Orchestrator) SetSensitiveGuard(g SensitiveGuard) { o.sensitive = g }
 
-// chatSensitive stops the turn with the orientation. Only metadata is audited (the guard writes the category).
-func (o *Orchestrator) chatSensitive(ctx context.Context, t *chatTurn) bool {
+// chatDetectSensitive decides, when the message is posted and BEFORE it is stored, whether it is a sensitive narrative. If so
+// the stored message is only a placeholder and the text is dropped from the turn (nothing downstream can see it); only the
+// category is audited by the guard, never the text.
+func (o *Orchestrator) chatDetectSensitive(ctx context.Context, t *chatTurn) {
 	if o.sensitive == nil {
-		return false
+		return
 	}
 	reply, hit := o.sensitive.Route(ctx, o.org(ctx), RequestOfficeFrom(ctx), PersonID(ActorFrom(ctx, "")), t.loc, t.text)
 	if !hit {
+		return
+	}
+	t.sensitive, t.sensitiveReply = true, reply
+	t.text, t.said = "", ""
+}
+
+// chatSensitive stops the turn with the orientation to the company's own channel: no agent, no router, no task, no memory.
+func (o *Orchestrator) chatSensitive(ctx context.Context, t *chatTurn) bool {
+	if !t.sensitive {
 		return false
 	}
-	o.chatSystem(ctx, t, reply)
+	o.chatSystem(ctx, t, t.sensitiveReply)
 	return true
 }
