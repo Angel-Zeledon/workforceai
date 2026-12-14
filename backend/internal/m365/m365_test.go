@@ -237,6 +237,8 @@ func newEnv(t *testing.T) *env {
 	ctx := context.Background()
 	_ = e.st.Put(ctx, Record{OrgID: "orgA", TenantID: tenantA, Enabled: true, Locale: "es", HighRiskInApp: true})
 	_ = e.st.Put(ctx, Record{OrgID: "orgB", TenantID: tenantB, Enabled: true, Locale: "en", HighRiskInApp: true})
+	_ = e.st.Verify(ctx, "orgA", tenantA, "admin-a")
+	_ = e.st.Verify(ctx, "orgB", tenantB, "admin-b")
 	ms.roster["29:ana"] = Roster{ID: "29:ana", Name: "Ana", Email: "ana@corp.com", AADObjectID: "oid-ana"}
 	ms.roster["29:beto"] = Roster{ID: "29:beto", Name: "Beto", UPN: "beto@corp.com", AADObjectID: "oid-beto"}
 	ms.roster["29:eve"] = Roster{ID: "29:eve", Name: "Eve", Email: "eve@corp.com", AADObjectID: "oid-eve"}
@@ -668,6 +670,9 @@ func TestIdentifyBindsTheOrganizationToTheTenant(t *testing.T) {
 	r.Enabled = true
 	_ = e.st.Put(ctx, r)
 	_ = e.st.Put(ctx, Record{OrgID: "orgA", TenantID: "33333333-3333-3333-3333-333333333333", Enabled: true})
+	if r, _, _ := e.st.GetByOrg(ctx, "orgA"); r.Verified {
+		t.Fatal("changing the tenant kept the proof of the old one")
+	}
 	if _, ok, _ := e.st.GetLink(ctx, "orgA", tenantA, "oid-ana"); ok {
 		t.Fatal("a link survived the change of tenant")
 	}

@@ -11831,5 +11831,16 @@
   "person.mine.body": "Baixe um arquivo com tudo o que a empresa guarda sobre você: sua conta, suas conversas, seus pedidos e as entradas de auditoria que citam você.",
   "person.mine.button": "Baixar meus dados",
   "person.mine.limited": "Você baixou seus dados há pouco. Aguarde um pouco e tente de novo.",
-  "person.mine.failed": "Não foi possível preparar o download. Tente novamente em alguns minutos."
+  "person.mine.failed": "Não foi possível preparar o download. Tente novamente em alguns minutos.",
+  "m365.proof.title": "Falta comprovar que este diretório é da sua empresa",
+  "m365.proof.help": "Enquanto não for comprovado, o Teams e os suplementos não respondem. Um administrador do Microsoft Entra desse diretório (global, de funções com privilégios ou de aplicativos) precisa entrar com o botão; só assim fica conectado.",
+  "m365.proof.button": "Comprovar com um administrador da Microsoft",
+  "m365.proof.unavailable": "A comprovação com a Microsoft ainda não está registrada nesta plataforma. Escreva para nós para ativá-la.",
+  "m365.proof.done": "Diretório comprovado por {by}.",
+  "m365.proof.ok": "Pronto: o diretório foi comprovado e conectado.",
+  "m365.proof.notAdmin": "Essa pessoa não é administradora do diretório. Entre com uma conta de administrador do Microsoft Entra.",
+  "m365.proof.wrongTenant": "Você entrou em um diretório diferente do informado. Entre com uma conta do diretório da sua empresa.",
+  "m365.proof.expired": "A comprovação expirou ou já foi usada. Clique no botão novamente.",
+  "m365.proof.failed": "Não foi possível comprovar o diretório. Tente novamente.",
+  "m365.needProof": "Comprove primeiro o diretório com um administrador da Microsoft para baixar os pacotes."
 }

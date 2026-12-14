@@ -34,6 +34,13 @@ func TestM365StoreAndIsolation(t *testing.T) {
 	if err != nil || !ok || got.TenantID != ta || len(got.Offices) != 2 || got.Locale != "pt" || !got.HighRiskInApp {
 		t.Fatalf("round trip = %+v %v %v", got, ok, err)
 	}
+	// a claim is PENDING: it is never served by tenant until an administrator proved it
+	if _, ok, _ := db.ByTenant(ctx, ta); ok {
+		t.Fatal("a pending claim was served")
+	}
+	if err := db.Verify(ctx, "org-a", ta, "root (oid)"); err != nil {
+		t.Fatal(err)
+	}
 	// found by tenant with no organization in the session, in any letter case
 	byT, ok, err := db.ByTenant(ctx, "11111111-1111-1111-1111-111111111111")
 	if err != nil || !ok || byT.OrgID != "org-a" {
@@ -147,5 +154,62 @@ func TestMigration1430DownThenUpAgain(t *testing.T) {
 		if !forced {
 			t.Errorf("RLS not forced on %s after re-applying", tbl)
 		}
+	}
+}
+
+func TestM365ProofOfTheTenant(t *testing.T) {
+	st := testStore(t).Store
+	ctx := context.Background()
+	seedOrg(t, st, "org-p")
+	seedOrg(t, st, "org-q")
+	db := &m365.PG{DB: st}
+	const ta, tb = "aaaaaaaa-0000-0000-0000-000000000001", "bbbbbbbb-0000-0000-0000-000000000002"
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	claim := func(org, tenant string) error {
+		return db.Put(ctx, m365.Record{OrgID: org, TenantID: tenant, Enabled: true, Locale: "es", UpdatedAt: now})
+	}
+	// two pending claims on the same tenant are allowed; neither is served
+	if err := claim("org-p", ta); err != nil {
+		t.Fatal(err)
+	}
+	if err := claim("org-q", ta); err != nil {
+		t.Fatalf("pending claim of a second organization: %v", err)
+	}
+	if _, ok, _ := db.ByTenant(ctx, ta); ok {
+		t.Fatal("pending claims are served")
+	}
+	// a proof for a tenant the organization does not claim is refused
+	if err := db.Verify(ctx, "org-p", tb, "x"); !errors.Is(err, m365.ErrNotFound) {
+		t.Fatalf("proof of an unclaimed tenant: %v", err)
+	}
+	// the first proof wins; the second is refused by the database itself
+	if err := db.Verify(ctx, "org-p", ta, "root (oid)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Verify(ctx, "org-q", ta, "root (oid)"); !errors.Is(err, m365.ErrTenantTaken) {
+		t.Fatalf("second proof: %v", err)
+	}
+	if rec, ok, _ := db.ByTenant(ctx, ta); !ok || rec.OrgID != "org-p" || !rec.Verified || rec.VerifiedBy == "" {
+		t.Fatalf("served = %+v %v", rec, ok)
+	}
+	// editing the settings keeps the proof; a proven tenant cannot be claimed by another organization any more
+	if err := claim("org-p", ta); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _, _ := db.GetByOrg(ctx, "org-p"); !rec.Verified {
+		t.Fatal("saving the settings dropped the proof")
+	}
+	if err := claim("org-q", ta); !errors.Is(err, m365.ErrTenantTaken) {
+		t.Fatalf("claim of a proven tenant: %v", err)
+	}
+	// changing the tenant drops the proof of the old one
+	if err := claim("org-p", tb); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _, _ := db.GetByOrg(ctx, "org-p"); rec.Verified {
+		t.Fatal("the proof followed the organization to another tenant")
+	}
+	if _, ok, _ := db.ByTenant(ctx, ta); ok {
+		t.Fatal("the old tenant is still served")
 	}
 }

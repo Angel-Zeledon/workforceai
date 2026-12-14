@@ -29,6 +29,8 @@ import (
 //	GET  /m365/settings                  platform  the binding, the endpoints and what the owner still has to set up
 //	PUT  /m365/settings                  platform  bind the tenant / change departments, language, high-risk rule (audited)
 //	DELETE /m365/settings                platform  unbind: links and references are removed (audited)
+//	POST /m365/verify/start              platform  the sign-in address an Entra administrator of the claimed tenant uses to PROVE it (see proof.go)
+//	POST /m365/verify/callback           public  Microsoft posts the administrator's id_token here (form_post); the claim becomes proven
 //	GET  /m365/teams-app                 platform  the Teams app package (.zip) of the organization
 //	GET  /m365/addin-manifests           platform  the four Office add-in manifests (.zip) of the organization
 //	/m365/addin/*                        Entra token (Office SSO) or the app's own session: me, ask, turns, drive (see m365_addin.go)
@@ -56,6 +58,7 @@ func (s *server) mountM365Public(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(auth.RateLimit(lim, m365Limit, auth.IPKey("m365", s.TrustedProxies), true))
 		r.Post("/channels/teams/messages", s.teamsMessages)
+		r.Post("/m365/verify/callback", s.m365VerifyCallback)
 	})
 	s.mountAddin(r, lim)
 }
@@ -68,6 +71,7 @@ func (s *server) mountM365(r chi.Router) {
 	r.With(fn).Get("/m365/settings", s.m365Get)
 	r.With(fn).Put("/m365/settings", s.m365Put)
 	r.With(fn).Delete("/m365/settings", s.m365Delete)
+	r.With(fn).Post("/m365/verify/start", s.m365VerifyStart)
 	r.With(fn).Get("/m365/teams-app", s.m365TeamsApp)
 	r.With(fn).Get("/m365/addin-manifests", s.m365AddinManifests)
 }
@@ -94,14 +98,20 @@ type m365View struct {
 	MessagesURL     string `json:"messages_url"`
 	AppURL          string `json:"app_url"`
 	// The binding of this organization.
-	Bound         bool     `json:"bound"`
-	TenantID      string   `json:"tenant_id"`
-	Enabled       bool     `json:"enabled"`
-	Offices       []string `json:"offices"`
-	Locale        string   `json:"locale"`
-	HighRiskInApp bool     `json:"high_risk_in_app"`
-	UpdatedBy     string   `json:"updated_by,omitempty"`
-	UpdatedAt     string   `json:"updated_at,omitempty"`
+	Bound bool `json:"bound"`
+	// Verified: an Entra administrator of the tenant proved it is the company's. Until then the claim is pending and Teams and the
+	// add-ins refuse the tenant. ProofAvailable: this deployment can run the sign-in of the proof.
+	Verified       bool     `json:"verified"`
+	VerifiedBy     string   `json:"verified_by,omitempty"`
+	VerifiedAt     string   `json:"verified_at,omitempty"`
+	ProofAvailable bool     `json:"proof_available"`
+	TenantID       string   `json:"tenant_id"`
+	Enabled        bool     `json:"enabled"`
+	Offices        []string `json:"offices"`
+	Locale         string   `json:"locale"`
+	HighRiskInApp  bool     `json:"high_risk_in_app"`
+	UpdatedBy      string   `json:"updated_by,omitempty"`
+	UpdatedAt      string   `json:"updated_at,omitempty"`
 	// Accounts must be on for anybody to be matched.
 	AccountsAvailable bool `json:"accounts_available"`
 }
@@ -111,11 +121,16 @@ func (s *server) m365ViewOf(rec m365.Record, ok bool) m365View {
 	v := m365View{BotConfigured: c.BotAppID != "" && s.M365.Connector != nil && s.M365.Connector.AppSecret != "", BotAppID: c.BotAppID,
 		AddinConfigured: c.AddinClientID != "" && c.AppURL != "", AddinClientID: c.AddinClientID,
 		MessagesURL: strings.TrimRight(c.PublicURL, "/") + "/api/v1/channels/teams/messages", AppURL: c.AppURL,
-		Offices: []string{}, Locale: "es", HighRiskInApp: true, AccountsAvailable: s.M365.Directory != nil}
+		Offices: []string{}, Locale: "es", HighRiskInApp: true, AccountsAvailable: s.M365.Directory != nil,
+		ProofAvailable: c.AddinClientID != "" && c.PublicURL != "" && len(s.M365.CardKey) > 0}
 	if ok {
 		v.Bound, v.TenantID, v.Enabled, v.Offices, v.Locale, v.HighRiskInApp, v.UpdatedBy =
 			true, rec.TenantID, rec.Enabled, append([]string{}, rec.Offices...), rec.Locale, rec.HighRiskInApp, rec.UpdatedBy
 		v.UpdatedAt = rec.UpdatedAt.Format(time.RFC3339)
+		v.Verified, v.VerifiedBy = rec.Verified, rec.VerifiedBy
+		if rec.Verified && !rec.VerifiedAt.IsZero() {
+			v.VerifiedAt = rec.VerifiedAt.Format(time.RFC3339)
+		}
 	}
 	return v
 }
@@ -200,6 +215,10 @@ func (s *server) m365Put(w http.ResponseWriter, r *http.Request) {
 	rec.UpdatedBy, rec.UpdatedAt = s.actor(r), time.Now().UTC()
 	if err := s.M365.Store.Put(r.Context(), rec); err != nil {
 		if errors.Is(err, m365.ErrTenantTaken) {
+			if s.Rec != nil { // a conflicting claim is refused AND audited
+				s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: "m365.claim_refused", Entity: "m365", EntityID: org,
+					Details: map[string]any{"tenant": rec.TenantID, "reason": "tenant_proven_by_another_organization"}})
+			}
 			codeErr(w, http.StatusConflict, "m365_tenant_taken", "Ese directorio de Microsoft ya está conectado a otra empresa. Si es el de tu empresa, escríbenos para revisarlo.")
 			return
 		}
@@ -208,7 +227,10 @@ func (s *server) m365Put(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Rec != nil {
 		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: "m365.settings", Entity: "m365", EntityID: org,
-			Details: map[string]any{"tenant": rec.TenantID, "enabled": rec.Enabled, "offices": rec.Offices, "high_risk_in_app": rec.HighRiskInApp}})
+			Details: map[string]any{"tenant": rec.TenantID, "pending_proof": !rec.Verified, "enabled": rec.Enabled, "offices": rec.Offices, "high_risk_in_app": rec.HighRiskInApp}})
+	}
+	if saved, ok, err := s.M365.Store.GetByOrg(r.Context(), org); err == nil && ok {
+		rec = saved
 	}
 	writeJSON(w, http.StatusOK, s.m365ViewOf(rec, true))
 }
@@ -233,6 +255,9 @@ func (s *server) m365Package(r *http.Request) (m365.PackageConfig, m365.Record, 
 	}
 	if !ok {
 		return m365.PackageConfig{}, rec, errInvalid("bind the Microsoft tenant first")
+	}
+	if !rec.Verified {
+		return m365.PackageConfig{}, rec, errInvalid("an administrator of the Microsoft tenant has to prove it is yours first")
 	}
 	name := org
 	if s.M365.OrgName != nil {
@@ -471,4 +496,78 @@ func (s *server) m365Ask(r *http.Request, who m365.Member, text, host string, en
 		time.Sleep(500 * time.Millisecond)
 	}
 	return out, nil
+}
+
+// ---------------------------------------------------------------- proof of ownership of the tenant
+
+func (s *server) proofRedirectURI() string {
+	return strings.TrimRight(s.M365Config.PublicURL, "/") + "/api/v1/m365/verify/callback"
+}
+
+// m365VerifyStart answers with the Microsoft sign-in address for the PENDING claim of the organization. The person who follows it has to
+// be an administrator of the claimed tenant; nobody else can make the claim proven.
+func (s *server) m365VerifyStart(w http.ResponseWriter, r *http.Request) {
+	org := s.org(r)
+	rec, ok, err := s.M365.Store.GetByOrg(r.Context(), org)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !ok {
+		s.fail(w, errInvalid("bind the Microsoft tenant first"))
+		return
+	}
+	if rec.Verified {
+		writeJSON(w, http.StatusOK, map[string]any{"verified": true})
+		return
+	}
+	c := s.M365Config
+	if c.AddinClientID == "" || c.PublicURL == "" {
+		codeErr(w, http.StatusServiceUnavailable, "m365_proof_unavailable", "La comprobación con Microsoft todavía no está registrada en esta plataforma. Escríbenos para activarla.")
+		return
+	}
+	u, err := s.M365.ProofStart(org, s.actor(r), rec.TenantID, c.AddinClientID, s.proofRedirectURI())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"url": u})
+}
+
+// m365VerifyCallback is where Microsoft posts the id_token (form_post). It never shows a token or a code: it audits the outcome and
+// sends the browser back to Ajustes with a plain result.
+func (s *server) m365VerifyCallback(w http.ResponseWriter, r *http.Request) {
+	back := func(result string) {
+		http.Redirect(w, r, strings.TrimRight(s.M365Config.AppURL, "/")+"/settings?s=m365&proof="+result, http.StatusSeeOther)
+	}
+	if r.ParseForm() != nil || r.PostForm.Get("id_token") == "" {
+		back("failed")
+		return
+	}
+	state, tok := r.PostForm.Get("state"), r.PostForm.Get("id_token")
+	st, adm, err := s.M365.ProofFinish(r.Context(), state, tok, s.M365Config.AddinClientID)
+	if err == nil {
+		s.auditProof(r, st.Org, st.User, "m365.verified", map[string]any{"tenant": st.Tenant, "by": adm.Name, "oid": adm.OID})
+		back("ok")
+		return
+	}
+	result := "failed"
+	switch {
+	case errors.Is(err, m365.ErrProofAdmin):
+		result = "not_admin"
+	case errors.Is(err, m365.ErrProofTenant):
+		result = "wrong_tenant"
+	case errors.Is(err, m365.ErrTenantTaken):
+		result = "taken"
+	case errors.Is(err, m365.ErrProofState), errors.Is(err, m365.ErrProofReplay), errors.Is(err, m365.ErrExpired):
+		result = "expired"
+	}
+	if st.Org != "" { // a state we signed: the refusal belongs to that organization's audit
+		s.auditProof(r, st.Org, st.User, "m365.proof_refused", map[string]any{"tenant": st.Tenant, "reason": result, "claimed_by": adm.OID, "signed_in_tenant": adm.TenantID})
+	}
+	back(result)
+}
+
+func (s *server) auditProof(r *http.Request, org, user, action string, details map[string]any) {
+	s.M365.AuditEvent(r.Context(), org, domain.AuditLog{Actor: user, Action: action, Entity: "m365", EntityID: org, Details: details})
 }

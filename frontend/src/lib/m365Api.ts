@@ -7,6 +7,8 @@ import type { M365Input, M365View } from "./m365Logic";
 export const m365Api = {
   settings: () => call<M365View>("GET", "/m365/settings"),
   save: (b: M365Input) => call<M365View>("PUT", "/m365/settings", b),
+  /** The Microsoft sign-in address where an administrator of the claimed tenant proves it is the company's. */
+  verifyStart: () => call<{ url?: string; verified?: boolean }>("POST", "/m365/verify/start", {}),
   disconnect: () => call<{ disconnected: boolean }>("DELETE", "/m365/settings"),
   /** The two packages are zips: they are fetched with the session and handed to the browser as a download. */
   download: async (what: "teams-app" | "addin-manifests", filename: string): Promise<void> => {

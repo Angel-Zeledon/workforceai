@@ -85,7 +85,8 @@ func newM365Env(t *testing.T) *m365Env {
 	st := m365.NewMemStore()
 	m := &m365.Service{Store: st, Directory: authDir{svc}, Log: log,
 		Verifier:  &m365.Verifier{Keys: &m365.Keys{}, BotAppID: "bot-app", AddinAudiences: []string{"addin-app"}, EntraKeysURL: ms.URL, BotKeysURL: ms.URL},
-		Connector: &m365.Connector{AppID: "bot-app", AppSecret: "s", AnyServiceHost: true}, CardKey: []byte("k"), AppURL: "https://app.example"}
+		Connector: &m365.Connector{AppID: "bot-app", AppSecret: "s", AnyServiceHost: true}, CardKey: []byte("k"), AppURL: "https://app.example",
+		Audit: func(ctx context.Context, org string, a domain.AuditLog) { rec.Audit(application.WithOrg(ctx, org), a) }}
 	d := api.Deps{Cfg: cfg, Queries: q, Approvals: appr, Store: mem, Runtime: proposalRuntime{}, Hub: hub, Log: log, Rec: rec,
 		AuthEnabled: true, Auth: svc, AuthRoutes: auth.NewHandler(svc, auth.HandlerConfig{}).Routes(),
 		M365: m, M365Config: api.M365Config{PublicURL: "https://api.example", AppURL: "https://app.example", BotAppID: "bot-app", AddinClientID: "addin-app"}}
@@ -138,6 +139,13 @@ func TestM365SettingsAreAPlatformFunctionAndTenantsAreUnique(t *testing.T) {
 		v["messages_url"] != "https://api.example/api/v1/channels/teams/messages" || v["bot_configured"] != true {
 		t.Fatalf("view: %s", raw)
 	}
+	// the claim is PENDING until an administrator proves it: no packages yet
+	if c := e.status("GET", "/api/v1/m365/teams-app", ownerA.AccessToken, nil); c != 400 {
+		t.Fatalf("a package for an unproven tenant = %d", c)
+	}
+	if err := e.store.Verify(context.Background(), ownerA.OrgID, m365TenantA, "root@corp-a.com"); err != nil {
+		t.Fatal(err)
+	}
 	// company B cannot take A's directory, and gets a worded refusal
 	resp, raw := e.do("PUT", "/api/v1/m365/settings", ownerB.AccessToken, map[string]any{"tenant_id": m365TenantA}, nil)
 	if resp.StatusCode != 409 || !strings.Contains(string(raw), "m365_tenant_taken") {
@@ -173,7 +181,7 @@ func TestM365SettingsAreAPlatformFunctionAndTenantsAreUnique(t *testing.T) {
 	for _, a := range e.mem.Audit() {
 		seen[a.Action] = true
 	}
-	if !seen["m365.settings"] || !seen["m365.download"] {
+	if !seen["m365.settings"] || !seen["m365.download"] || !seen["m365.claim_refused"] {
 		t.Fatalf("audit lacks the Microsoft 365 entries: %v", seen)
 	}
 	// disconnect
@@ -196,6 +204,9 @@ func TestAddinAuthentication(t *testing.T) {
 	}{{ownerA, m365TenantA}, {ownerB, m365TenantB}} {
 		if c := e.status("PUT", "/api/v1/m365/settings", p.tok.AccessToken, map[string]any{"tenant_id": p.t}); c != 200 {
 			t.Fatal(c)
+		}
+		if err := e.store.Verify(context.Background(), p.tok.OrgID, p.t, "root"); err != nil {
+			t.Fatal(err)
 		}
 	}
 	get := func(path, bearer string) (int, string) {

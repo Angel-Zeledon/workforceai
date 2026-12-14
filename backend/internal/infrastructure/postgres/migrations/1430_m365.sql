@@ -23,7 +23,16 @@ CREATE TABLE IF NOT EXISTS m365_tenants (
     updated_by TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS m365_tenants_tenant_idx ON m365_tenants (tenant_id);
+-- PROOF of ownership: a claim on a tenant is PENDING until an Entra administrator of that tenant signs in through our OIDC flow
+-- and the token's tid matches (internal/m365/proof.go). Only a proven claim is unique platform-wide (one tenant, one organization)
+-- and only a proven claim is ever served to Teams or the add-ins; several organizations may hold a pending claim on the same
+-- tenant, and the first that is proven wins (so nobody can squat a tenant that is not theirs).
+ALTER TABLE m365_tenants ADD COLUMN IF NOT EXISTS verified    BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE m365_tenants ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
+ALTER TABLE m365_tenants ADD COLUMN IF NOT EXISTS verified_by TEXT NOT NULL DEFAULT '';
+DROP INDEX IF EXISTS m365_tenants_tenant_idx;
+CREATE INDEX IF NOT EXISTS m365_tenants_claim_idx ON m365_tenants (tenant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS m365_tenants_proven_idx ON m365_tenants (tenant_id) WHERE verified;
 
 CREATE TABLE IF NOT EXISTS m365_user_links (
     org_id     TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

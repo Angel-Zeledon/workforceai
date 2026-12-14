@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { cleanOffices, diffInput, isTenantId, setupSteps, toggleOffice, m365ErrorKey } from "./m365Logic.ts";
+import { canDownload, cleanOffices, diffInput, isTenantId, needsProof, proofResultKey, setupSteps, toggleOffice, m365ErrorKey } from "./m365Logic.ts";
 import { addinErrorKey, askBody, pickLayout, rangeToCsv, safeTraceUrl, sheetPlan, slidesPlan, ssoNeedsFallback, taskOf, tasksFor, uniqueSheetName, validate, waitForAnswer } from "./officeAddin/core.ts";
 
-const view = { bot_configured: true, addin_configured: false, messages_url: "", app_url: "", bound: true, tenant_id: "11111111-2222-3333-4444-555555555555", enabled: true, offices: [], locale: "es", high_risk_in_app: true, accounts_available: true };
+const view = { bot_configured: true, addin_configured: false, messages_url: "", app_url: "", bound: true, verified: true, proof_available: true, tenant_id: "11111111-2222-3333-4444-555555555555", enabled: true, offices: [], locale: "es", high_risk_in_app: true, accounts_available: true };
 
 test("tenant ids are GUIDs", () => {
   assert.ok(isTenantId(" 11111111-2222-3333-4444-555555555555 "));
@@ -15,6 +15,22 @@ test("tenant ids are GUIDs", () => {
 test("setup steps say who does each one", () => {
   const s = setupSteps(view);
   assert.deepEqual(s.map((x) => [x.id, x.state, x.owner]), [["bot", "ok", true], ["addin", "todo", true], ["tenant", "ok", false]]);
+});
+test("a claim without proof is pending: not connected, no packages", () => {
+  const pending = { ...view, verified: false };
+  assert.ok(needsProof(pending));
+  assert.ok(!needsProof(view));
+  assert.ok(!canDownload(pending));
+  assert.ok(canDownload(view));
+  assert.equal(setupSteps(pending).find((x) => x.id === "tenant").state, "todo");
+});
+test("the result of the proof is a plain message, never the raw value", () => {
+  assert.equal(proofResultKey("ok"), "m365.proof.ok");
+  assert.equal(proofResultKey("not_admin"), "m365.proof.notAdmin");
+  assert.equal(proofResultKey("wrong_tenant"), "m365.proof.wrongTenant");
+  assert.equal(proofResultKey("taken"), "m365.err.taken");
+  assert.equal(proofResultKey("<script>"), "m365.proof.failed");
+  assert.equal(proofResultKey(null), null);
 });
 test("departments: unknown ids dropped, toggling", () => {
   assert.deepEqual(cleanOffices(["b", "x", "a", "b"], ["a", "b"]), ["a", "b"]);

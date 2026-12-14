@@ -11830,5 +11830,16 @@
   "person.mine.body": "Download a file with everything the company keeps about you: your account, your conversations, your requests and the audit entries that name you.",
   "person.mine.button": "Download my data",
   "person.mine.limited": "You downloaded your data a moment ago. Wait a while and try again.",
-  "person.mine.failed": "The download could not be prepared. Try again in a few minutes."
+  "person.mine.failed": "The download could not be prepared. Try again in a few minutes.",
+  "m365.proof.title": "This directory still has to be proven to be your company's",
+  "m365.proof.help": "Until it is proven, Teams and the add-ins do not answer. A Microsoft Entra administrator of that directory (global, privileged role or application administrator) has to sign in with the button; only then is it connected.",
+  "m365.proof.button": "Prove it with a Microsoft administrator",
+  "m365.proof.unavailable": "The Microsoft check is not registered on this platform yet. Write to us to turn it on.",
+  "m365.proof.done": "Directory proven by {by}.",
+  "m365.proof.ok": "Done: the directory is proven and connected.",
+  "m365.proof.notAdmin": "That person is not an administrator of the directory. Sign in with a Microsoft Entra administrator account.",
+  "m365.proof.wrongTenant": "You signed in to a different directory from the one you entered. Sign in with an account of your company's directory.",
+  "m365.proof.expired": "The check expired or was already used. Press the button again.",
+  "m365.proof.failed": "The directory could not be proven. Try again.",
+  "m365.needProof": "Prove the directory with a Microsoft administrator first to download the packages."
 }

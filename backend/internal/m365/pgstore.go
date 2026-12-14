@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -23,15 +24,20 @@ type PG struct{ DB DB }
 
 var _ Store = (*PG)(nil)
 
-const recCols = `org_id, tenant_id, enabled, offices, locale, high_risk_in_app, updated_by, updated_at`
+const recCols = `org_id, tenant_id, enabled, offices, locale, high_risk_in_app, updated_by, updated_at, verified, verified_at, verified_by`
 
 func scanRec(r pgx.Row) (Record, error) {
 	var rec Record
 	var offices []byte
-	if err := r.Scan(&rec.OrgID, &rec.TenantID, &rec.Enabled, &offices, &rec.Locale, &rec.HighRiskInApp, &rec.UpdatedBy, &rec.UpdatedAt); err != nil {
+	var vat *time.Time
+	if err := r.Scan(&rec.OrgID, &rec.TenantID, &rec.Enabled, &offices, &rec.Locale, &rec.HighRiskInApp, &rec.UpdatedBy, &rec.UpdatedAt,
+		&rec.Verified, &vat, &rec.VerifiedBy); err != nil {
 		return rec, err
 	}
 	rec.UpdatedAt = rec.UpdatedAt.UTC()
+	if vat != nil {
+		rec.VerifiedAt = vat.UTC()
+	}
 	_ = json.Unmarshal(offices, &rec.Offices)
 	if rec.Offices == nil {
 		rec.Offices = []string{}
@@ -65,7 +71,7 @@ func (p *PG) ByTenant(ctx context.Context, tenant string) (Record, bool, error) 
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.m365_tenant', $1, true)`, tenant); err != nil {
 		return Record{}, false, err
 	}
-	rec, err := scanRec(tx.QueryRow(ctx, `SELECT `+recCols+` FROM m365_tenants WHERE tenant_id=$1`, tenant))
+	rec, err := scanRec(tx.QueryRow(ctx, `SELECT `+recCols+` FROM m365_tenants WHERE tenant_id=$1 AND verified`, tenant))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Record{}, false, nil
 	}
@@ -79,6 +85,16 @@ func (p *PG) Put(ctx context.Context, r Record) error {
 		offices = []byte("[]")
 	}
 	err := p.DB.WithOrgTx(ctx, r.OrgID, func(tx pgx.Tx) error {
+		// Is the tenant already PROVEN for another organization? The lookup policy lets this transaction see exactly that row.
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.m365_tenant', $1, true)`, r.TenantID); err != nil {
+			return err
+		}
+		var other string
+		if err := tx.QueryRow(ctx, `SELECT org_id FROM m365_tenants WHERE tenant_id=$1 AND verified AND org_id<>$2 LIMIT 1`, r.TenantID, r.OrgID).Scan(&other); err == nil {
+			return ErrTenantTaken
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		var old string
 		if err := tx.QueryRow(ctx, `SELECT tenant_id FROM m365_tenants WHERE org_id=$1`, r.OrgID).Scan(&old); err == nil && old != r.TenantID {
 			if _, err := tx.Exec(ctx, `DELETE FROM m365_user_links WHERE org_id=$1`, r.OrgID); err != nil {
@@ -87,10 +103,36 @@ func (p *PG) Put(ctx context.Context, r Record) error {
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO m365_tenants (org_id, tenant_id, enabled, offices, locale, high_risk_in_app, updated_by, updated_at)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-			ON CONFLICT (org_id) DO UPDATE SET tenant_id=EXCLUDED.tenant_id, enabled=EXCLUDED.enabled, offices=EXCLUDED.offices,
+			ON CONFLICT (org_id) DO UPDATE SET
+				verified    = CASE WHEN m365_tenants.tenant_id = EXCLUDED.tenant_id THEN m365_tenants.verified ELSE false END,
+				verified_at = CASE WHEN m365_tenants.tenant_id = EXCLUDED.tenant_id THEN m365_tenants.verified_at ELSE NULL END,
+				verified_by = CASE WHEN m365_tenants.tenant_id = EXCLUDED.tenant_id THEN m365_tenants.verified_by ELSE '' END,
+				tenant_id=EXCLUDED.tenant_id, enabled=EXCLUDED.enabled, offices=EXCLUDED.offices,
 				locale=EXCLUDED.locale, high_risk_in_app=EXCLUDED.high_risk_in_app, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
 			r.OrgID, r.TenantID, r.Enabled, offices, r.Locale, r.HighRiskInApp, r.UpdatedBy, r.UpdatedAt.UTC())
 		return err
+	})
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" {
+		return ErrTenantTaken
+	}
+	return err
+}
+
+// Verify records the proof. The partial unique index is the last word: two organizations racing to prove the same tenant cannot
+// both win.
+func (p *PG) Verify(ctx context.Context, org, tenant, by string) error {
+	tenant = strings.ToLower(strings.TrimSpace(tenant))
+	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE m365_tenants SET verified=true, verified_at=now(), verified_by=$3, updated_at=now()
+			WHERE org_id=$1 AND tenant_id=$2`, org, tenant, by)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
 	})
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23505" {

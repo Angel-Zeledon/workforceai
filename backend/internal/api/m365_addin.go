@@ -103,7 +103,7 @@ func (s *server) addinAuth(next http.Handler) http.Handler {
 				s.fail(w, err)
 				return
 			}
-			if !ok || !rec.Enabled {
+			if !ok || !rec.Enabled || !rec.Verified {
 				addinDenied(w, http.StatusForbidden, "m365_not_connected", msgAddinOff)
 				return
 			}

@@ -143,6 +143,11 @@ func (s *Service) spawn(fn func()) {
 	go run()
 }
 
+// AuditEvent writes an audit entry of an organization from outside the package (the public callback of the proof has no session).
+func (s *Service) AuditEvent(ctx context.Context, org string, e domain.AuditLog) {
+	s.audit(ctx, org, e)
+}
+
 func (s *Service) audit(ctx context.Context, org string, e domain.AuditLog) {
 	if s.Audit != nil {
 		s.Audit(ctx, org, e)
@@ -176,7 +181,7 @@ func (s *Service) Identify(ctx context.Context, tenant, oid, email string, roste
 	if err != nil {
 		return Identity{}, err
 	}
-	if !ok || !rec.Enabled || !strings.EqualFold(rec.TenantID, tenant) {
+	if !ok || !rec.Enabled || !rec.Verified || !strings.EqualFold(rec.TenantID, tenant) {
 		return Identity{}, ErrNotBound
 	}
 	if s.Directory == nil {
@@ -611,7 +616,7 @@ func (s *Service) closeCard(ctx context.Context, a Activity, loc, org string, ap
 // conversation to write into). Only people who may see and decide it, never the person who asked when the rule forbids it.
 func (s *Service) NotifyApproval(ctx context.Context, org string, ap domain.Approval) {
 	rec, ok, err := s.Store.GetByOrg(ctx, org)
-	if err != nil || !ok || !rec.Enabled || s.Approvals == nil || s.Directory == nil {
+	if err != nil || !ok || !rec.Enabled || !rec.Verified || s.Approvals == nil || s.Directory == nil {
 		return
 	}
 	p := s.Approvals.Policy()

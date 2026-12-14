@@ -11830,5 +11830,16 @@
   "person.mine.body": "Descarga un archivo con todo lo que la empresa guarda de ti: tu cuenta, tus conversaciones, tus solicitudes y las entradas de auditoría que te nombran.",
   "person.mine.button": "Descargar mis datos",
   "person.mine.limited": "Ya descargaste tus datos hace poco. Espera un rato y vuelve a intentarlo.",
-  "person.mine.failed": "No se pudo preparar la descarga. Inténtalo de nuevo en unos minutos."
+  "person.mine.failed": "No se pudo preparar la descarga. Inténtalo de nuevo en unos minutos.",
+  "m365.proof.title": "Falta comprobar que este directorio es de tu empresa",
+  "m365.proof.help": "Mientras no se compruebe, Teams y los complementos no responden. Un administrador de Microsoft Entra de ese directorio (administrador global, de roles con privilegios o de aplicaciones) tiene que iniciar sesión con el botón; solo así queda conectado.",
+  "m365.proof.button": "Comprobar con un administrador de Microsoft",
+  "m365.proof.unavailable": "La comprobación con Microsoft todavía no está registrada en esta plataforma. Escríbenos para activarla.",
+  "m365.proof.done": "Directorio comprobado por {by}.",
+  "m365.proof.ok": "Listo: el directorio quedó comprobado y conectado.",
+  "m365.proof.notAdmin": "Esa persona no es administradora del directorio. Inicia sesión con una cuenta de administrador de Microsoft Entra.",
+  "m365.proof.wrongTenant": "Iniciaste sesión en otro directorio distinto del que indicaste. Entra con una cuenta del directorio de tu empresa.",
+  "m365.proof.expired": "La comprobación caducó o ya se usó. Vuelve a pulsar el botón.",
+  "m365.proof.failed": "No se pudo comprobar el directorio. Vuelve a intentarlo.",
+  "m365.needProof": "Comprueba primero el directorio con un administrador de Microsoft para descargar los paquetes."
 }

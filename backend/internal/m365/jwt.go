@@ -209,6 +209,15 @@ type Verifier struct {
 	AddinAudiences []string
 	BotKeysURL     string
 	EntraKeysURL   string
+	// AuthorityURL is the sign-in host of Microsoft (tests point it at a fake).
+	AuthorityURL string
+}
+
+func (v *Verifier) authority() string {
+	if v.AuthorityURL != "" {
+		return strings.TrimRight(v.AuthorityURL, "/")
+	}
+	return "https://login.microsoftonline.com"
 }
 
 func (v *Verifier) botKeys() string {

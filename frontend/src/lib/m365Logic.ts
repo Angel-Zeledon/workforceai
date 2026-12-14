@@ -3,7 +3,7 @@
 export interface M365View {
   bot_configured: boolean; bot_app_id?: string; addin_configured: boolean; addin_client_id?: string;
   messages_url: string; app_url: string;
-  bound: boolean; tenant_id: string; enabled: boolean; offices: string[]; locale: "es" | "en" | "pt"; high_risk_in_app: boolean;
+  bound: boolean; verified: boolean; verified_by?: string; verified_at?: string; proof_available: boolean; tenant_id: string; enabled: boolean; offices: string[]; locale: "es" | "en" | "pt"; high_risk_in_app: boolean;
   updated_by?: string; updated_at?: string; accounts_available: boolean;
 }
 
@@ -24,12 +24,28 @@ export function setupSteps(v: M365View): Step[] {
   return [
     { id: "bot", state: v.bot_configured ? "ok" : "todo", owner: true },
     { id: "addin", state: v.addin_configured ? "ok" : "todo", owner: true },
-    { id: "tenant", state: v.bound && v.enabled ? "ok" : "todo", owner: false },
+    { id: "tenant", state: v.bound && v.verified && v.enabled ? "ok" : "todo", owner: false },
   ];
 }
 
 /** Whether the packages can be downloaded: the directory is bound (the manifests are made for the organization). */
-export function canDownload(v: M365View): boolean { return v.bound; }
+export function canDownload(v: M365View): boolean { return v.bound && v.verified; }
+
+/** The claim exists but no Microsoft administrator has proved it: Teams and the add-ins refuse the tenant until then. */
+export function needsProof(v: M365View): boolean { return v.bound && !v.verified; }
+
+/** Result the callback of the proof sends the browser back with -> i18n key (never the raw value). */
+export function proofResultKey(r: string | null): string | null {
+  switch (r) {
+    case "ok": return "m365.proof.ok";
+    case "not_admin": return "m365.proof.notAdmin";
+    case "wrong_tenant": return "m365.proof.wrongTenant";
+    case "taken": return "m365.err.taken";
+    case "expired": return "m365.proof.expired";
+    case null: return null;
+    default: return "m365.proof.failed";
+  }
+}
 
 /** Departments selected as the form keeps them: [] = all. Unknown ids (a department that was deleted) are dropped. */
 export function cleanOffices(selected: string[], known: string[]): string[] {

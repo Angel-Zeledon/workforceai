@@ -31,6 +31,8 @@ var (
 	ErrNotFound    = errors.New("m365: not found")
 	ErrTenantTaken = errors.New("m365: that Microsoft tenant is already bound to another organization")
 	ErrInvalid     = errors.New("m365: invalid input")
+	// ErrNotProven: the tenant is claimed but no administrator of it has signed in to prove it is theirs (see proof.go).
+	ErrNotProven = errors.New("m365: the Microsoft tenant is not proven yet")
 )
 
 // Record is the binding of an organization to its Microsoft tenant.
@@ -44,6 +46,12 @@ type Record struct {
 	HighRiskInApp bool      `json:"high_risk_in_app"`
 	UpdatedBy     string    `json:"updated_by,omitempty"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	// Verified is the PROOF of ownership: an Entra administrator of the tenant signed in through our OIDC flow and the token's tid
+	// matched (proof.go). Until then the claim is pending and the bot and the add-ins refuse the tenant. Only Store.Verify sets it;
+	// Put keeps it while the tenant id is the same and clears it when the tenant changes.
+	Verified   bool      `json:"verified"`
+	VerifiedAt time.Time `json:"verified_at,omitempty"`
+	VerifiedBy string    `json:"verified_by,omitempty"`
 }
 
 // AllowsOffice reports whether the department may use Microsoft 365 (an empty list = all of them).
@@ -60,10 +68,15 @@ type Ref struct {
 // Store is the persistence of the package.
 type Store interface {
 	GetByOrg(ctx context.Context, org string) (Record, bool, error)
-	// ByTenant finds the organization a tenant is bound to (a public call arrives without an organization).
+	// ByTenant finds the organization a tenant is bound to AND proven for (a public call arrives without an organization). A
+	// pending (unproven) claim is never returned.
 	ByTenant(ctx context.Context, tenant string) (Record, bool, error)
-	// Put saves the binding; ErrTenantTaken when another organization already holds the tenant.
+	// Put saves the claim (pending unless this very tenant was already proven for the organization); ErrTenantTaken when another
+	// organization already holds the tenant proven. The Verified fields of r are ignored.
 	Put(ctx context.Context, r Record) error
+	// Verify marks the organization's claim on this tenant as proven by the administrator `by`. ErrNotFound when the organization no
+	// longer claims that tenant; ErrTenantTaken when another organization proved it first.
+	Verify(ctx context.Context, org, tenant, by string) error
 	// Delete removes the binding and everything attached (links, references, dedupe).
 	Delete(ctx context.Context, org string) error
 
@@ -107,7 +120,7 @@ func (m *MemStore) ByTenant(_ context.Context, tenant string) (Record, bool, err
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, r := range m.rec {
-		if strings.EqualFold(r.TenantID, tenant) {
+		if r.Verified && strings.EqualFold(r.TenantID, tenant) {
 			return r, true, nil
 		}
 	}
@@ -118,18 +131,40 @@ func (m *MemStore) Put(_ context.Context, r Record) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for org, o := range m.rec {
-		if org != r.OrgID && strings.EqualFold(o.TenantID, r.TenantID) {
+		if org != r.OrgID && o.Verified && strings.EqualFold(o.TenantID, r.TenantID) {
 			return ErrTenantTaken
 		}
 	}
-	if old, ok := m.rec[r.OrgID]; ok && !strings.EqualFold(old.TenantID, r.TenantID) {
-		for k := range m.links { // another tenant: the old links no longer mean anything
-			if strings.HasPrefix(k, r.OrgID+"\x00") {
-				delete(m.links, k)
+	r.Verified, r.VerifiedAt, r.VerifiedBy = false, time.Time{}, ""
+	if old, ok := m.rec[r.OrgID]; ok {
+		if strings.EqualFold(old.TenantID, r.TenantID) {
+			r.Verified, r.VerifiedAt, r.VerifiedBy = old.Verified, old.VerifiedAt, old.VerifiedBy
+		} else {
+			for k := range m.links { // another tenant: the old links no longer mean anything
+				if strings.HasPrefix(k, r.OrgID+"\x00") {
+					delete(m.links, k)
+				}
 			}
 		}
 	}
 	m.rec[r.OrgID] = r
+	return nil
+}
+
+func (m *MemStore) Verify(_ context.Context, org, tenant, by string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rec[org]
+	if !ok || !strings.EqualFold(r.TenantID, tenant) {
+		return ErrNotFound
+	}
+	for o, x := range m.rec {
+		if o != org && x.Verified && strings.EqualFold(x.TenantID, tenant) {
+			return ErrTenantTaken
+		}
+	}
+	r.Verified, r.VerifiedAt, r.VerifiedBy = true, time.Now().UTC(), by
+	m.rec[org] = r
 	return nil
 }
 

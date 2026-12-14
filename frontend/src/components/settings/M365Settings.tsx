@@ -5,7 +5,7 @@ import { errorText } from "@/lib/errors";
 import { ApiError } from "@/lib/api";
 import { officesApi } from "@/lib/officesApi";
 import { m365Api } from "@/lib/m365Api";
-import { canDownload, cleanOffices, diffInput, isTenantId, m365ErrorKey, setupSteps, toggleOffice, type M365View } from "@/lib/m365Logic";
+import { canDownload, cleanOffices, diffInput, isTenantId, m365ErrorKey, needsProof, proofResultKey, setupSteps, toggleOffice, type M365View } from "@/lib/m365Logic";
 import { btnDanger, btnGhost, btnPrimary, inputCls } from "../org/shared";
 
 /**
@@ -26,6 +26,7 @@ export function M365Settings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [proofMsg, setProofMsg] = useState<string | null>(null);
 
   const apply = useCallback((v: M365View) => {
     setView(v); setTenant(v.tenant_id); setEnabled(v.bound ? v.enabled : true);
@@ -36,6 +37,11 @@ export function M365Settings() {
     officesApi.list().then((r) => setOffices((r.offices ?? []).filter((o) => o.id !== "general").map((o) => ({ id: o.id, name: o.name })))).catch(() => setOffices([]));
   }, [apply]);
   useEffect(load, [load]);
+  // Microsoft sends the browser back here with the result of the proof (?proof=ok|not_admin|wrong_tenant|taken|expired|failed).
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get("proof");
+    setProofMsg(proofResultKey(r));
+  }, []);
 
   const save = async () => {
     setError(null); setSaved(false);
@@ -52,6 +58,13 @@ export function M365Settings() {
     if (!window.confirm(t("m365.disconnect.confirm"))) return;
     setBusy(true);
     try { await m365Api.disconnect(); setTenant(""); load(); } catch (e) { setError(errorText(e, { fallbackKey: "m365.err.save" })); } finally { setBusy(false); }
+  };
+  const prove = async () => {
+    setError(null); setBusy(true);
+    try {
+      const r = await m365Api.verifyStart();
+      if (r.url) window.location.assign(r.url); else load();
+    } catch (e) { setError(errorText(e, { fallbackKey: "m365.proof.failed" })); } finally { setBusy(false); }
   };
   const download = async (what: "teams-app" | "addin-manifests", file: string) => {
     setError(null);
@@ -76,6 +89,17 @@ export function M365Settings() {
           {steps.some((s) => s.owner && s.state === "todo") && <p className="text-[12px] text-mute">{t("m365.status.ownerPart")}</p>}
         </section>
       )}
+
+      {proofMsg && <div role="status" data-testid="m365-proof-result" className={`rounded-lg border px-3 py-2 text-[12.5px] ${proofMsg === "m365.proof.ok" ? "border-green-600/40 text-green-700" : "border-red-400/60 text-red-600"}`}>{t(proofMsg)}</div>}
+      {view && needsProof(view) && (
+        <section className="grid gap-2 rounded-lg border border-amber-500/50 px-3 py-3" data-testid="m365-proof">
+          <h3 className="text-[13px] font-semibold text-ink">{t("m365.proof.title")}</h3>
+          <p className="text-[12.5px] text-mute">{t("m365.proof.help")}</p>
+          <div><button type="button" className={btnPrimary} data-testid="m365-prove" disabled={busy || !view.proof_available} onClick={() => void prove()}>{t("m365.proof.button")}</button></div>
+          {!view.proof_available && <p className="text-[12px] text-mute">{t("m365.proof.unavailable")}</p>}
+        </section>
+      )}
+      {view?.bound && view.verified && <div className="text-[12px] text-mute" data-testid="m365-verified">{t("m365.proof.done", { by: view.verified_by ?? "" })}</div>}
 
       <fieldset className="grid gap-3 rounded-lg border border-line px-3 py-3">
         <label className="grid gap-1 text-[12.5px] text-ink2">{t("m365.tenant.label")}
@@ -126,7 +150,7 @@ export function M365Settings() {
         <h3 className="text-[13px] font-semibold text-ink">{t("m365.addin.title")}</h3>
         <p className="text-[12.5px] text-mute">{t("m365.addin.help")}</p>
         <div><button type="button" className={btnGhost} data-testid="m365-dl-addin" disabled={!view || !canDownload(view)} onClick={() => void download("addin-manifests", "workforce-office-addins.zip")}>{t("m365.addin.download")}</button></div>
-        {view && !canDownload(view) && <p className="text-[12px] text-mute">{t("m365.needTenant")}</p>}
+        {view && !canDownload(view) && <p className="text-[12px] text-mute">{t(view.bound ? "m365.needProof" : "m365.needTenant")}</p>}
       </section>
 
       {error && <div role="alert" className="text-[12.5px] font-semibold text-red-600">{error}</div>}
