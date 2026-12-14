@@ -21,7 +21,7 @@ describe('syncParams', () => {
 });
 
 describe('collectParams', () => {
-  it('types the values and leaves empty ones out', () => {
+  it('sends what was typed (the server checks the type) and leaves empty ones out', () => {
     const out = collectParams(
       [
         { name: 'n', type: 'integer' },
@@ -29,7 +29,7 @@ describe('collectParams', () => {
       ],
       { n: '5', e: '' },
     );
-    expect(out.n).toBe(5);
+    expect(out.n).toBe('5');
     expect('e' in out).toBe(false);
   });
 });
