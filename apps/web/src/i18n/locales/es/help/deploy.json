@@ -989,5 +989,105 @@
   "byoServedAs": {
     "title": "Se sirve como",
     "body": "Qué archivo responde las predicciones una vez desplegado: el modelo ONNX convertido o tu archivo original en su entorno aislado."
+  },
+  "quotaFleetActions": {
+    "title": "Acciones de flota hoy",
+    "body": "Cuántas acciones por lotes (volver atrás, escalar, pausar, reanudar) se iniciaron hoy sobre el máximo diario de las cuentas de evaluación. La cuenta se reinicia a medianoche UTC."
+  },
+  "quotaRunbooks": {
+    "title": "Runbooks",
+    "body": "Cuántos runbooks de guardia puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaBreachWorkflows": {
+    "title": "Flujos por incumplimiento",
+    "body": "Cuántos disparadores de pipeline que reaccionan a una alerta de monitoreo o a un incumplimiento de SLO puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaAutoscalePolicies": {
+    "title": "Runtimes con autoescalado",
+    "body": "Cuántos runtimes de servicio puede manejar a la vez el autoescalador de la plataforma en la evaluación."
+  },
+  "fleetHealth": {
+    "title": "Salud",
+    "body": "Una palabra para saber cómo va un endpoint. Crítico: SLO incumplido o presupuesto de errores agotado. Degradado: alerta abierta, presupuesto gastándose rápido o runtime que no responde. Inactivo: sin llamadas. En pausa: apagado."
+  },
+  "errorBudget": {
+    "title": "Presupuesto de errores",
+    "body": "La parte de solicitudes que un endpoint puede fallar en 30 días, según su SLO de errores. La barra muestra lo que queda. Gastar a 14x o más durante una y seis horas lo agotaría en unos dos días."
+  },
+  "fleetDrift": {
+    "title": "Deriva",
+    "body": "Cuánto se alejó la última ventana cerrada del monitoreo respecto a la referencia: estable bajo 0,1, moderada bajo 0,25, alta por encima. Abre la fila para ver la deriva de texto y embeddings."
+  },
+  "fleetCost": {
+    "title": "Costo, 30 días",
+    "body": "Lo que costó servir este endpoint en los últimos 30 días, con los precios unitarios del espacio de trabajo. Un guion significa que no hay precio definido."
+  },
+  "fleetBatch": {
+    "title": "Acciones por lotes",
+    "body": "Vuelve atrás, escala, pausa o reanuda varios endpoints a la vez. Volver atrás, pausar y cualquier lote de más de un endpoint esperan a otra persona aprobadora; cada paso queda auditado."
+  },
+  "fleetScale": {
+    "title": "Réplicas",
+    "body": "Las copias mínimas y máximas del runtime que pueden correr. Los endpoints que comparten runtime se escalan una vez. Un runtime que puede dormir mantiene un mínimo de 0."
+  },
+  "fleetScaleNow": {
+    "title": "Réplicas ahora",
+    "body": "Fija las copias que corren ahora mismo, dentro del máximo. Déjalo vacío para cambiar solo los límites. Solo los runtimes en un pool de cómputo cambian al instante."
+  },
+  "fleetReason": {
+    "title": "Motivo",
+    "body": "Por qué lo haces. Se guarda con el lote y se muestra a quien aprueba y en el registro de auditoría."
+  },
+  "runbook": {
+    "title": "Runbook",
+    "body": "Una lista corta para quien está de guardia. Aparece en el mensaje de la alerta y junto al endpoint, así los primeros pasos quedan a un clic."
+  },
+  "runbookMatch": {
+    "title": "Se aplica a",
+    "body": "Qué alertas muestran este runbook: slo_breach para un incumplimiento de SLO de latencia o errores, monitor:<métrica> para una métrica del monitoreo, monitor:* para cualquier alerta de monitoreo, o * para todas."
+  },
+  "runbookSteps": {
+    "title": "Pasos",
+    "body": "Qué revisar y hacer, en orden, un paso por línea. Los primeros diez viajan dentro del mensaje de la alerta."
+  },
+  "runbookLink": {
+    "title": "Enlace",
+    "body": "Dirección web opcional del runbook largo, la página de la wiki o el panel. Solo se aceptan enlaces http y https."
+  },
+  "runbookOwner": {
+    "title": "Responsable",
+    "body": "La persona o el equipo que mantiene este runbook al día."
+  },
+  "breachWorkflow": {
+    "title": "Al incumplirse, ejecutar un pipeline",
+    "body": "Inicia un pipeline cuando se incumple un SLO o se abre una alerta de monitoreo, por ejemplo para reentrenar o cambiar el tráfico. El pipeline puede pedir aprobación antes de algo riesgoso."
+  },
+  "breachPipeline": {
+    "title": "Pipeline",
+    "body": "El pipeline de orquestación que se ejecutará. Recibe el id del endpoint y los datos de la alerta como parámetros de la ejecución."
+  },
+  "breachCooldown": {
+    "title": "Espera entre ejecuciones",
+    "body": "El tiempo mínimo entre dos ejecuciones iniciadas por este enlace, para que una tormenta de alertas inicie una ejecución y no cincuenta."
+  },
+  "podLogs": {
+    "title": "Pods y logs",
+    "body": "Las últimas líneas del log de los pods que la plataforma inició para este runtime. Solo administradores pueden leerlas y los tokens y contraseñas se ocultan."
+  },
+  "fleetAutoscaler": {
+    "title": "Autoescalador de la plataforma",
+    "body": "Deja que la plataforma cambie las réplicas de un runtime en un pool de cómputo según el ritmo de solicitudes o la latencia, y lo duerma cuando no se usa. El operador del servidor debe activarlo; los manifiestos HPA / KEDA generados siguen siendo la alternativa."
+  },
+  "fleetIdle": {
+    "title": "Dormir tras",
+    "body": "Cuánto tiempo puede un runtime con escala a cero estar sin solicitudes antes de bajar a 0 réplicas. La siguiente solicitud lo despierta; la primera respuesta espera el arranque en frío."
+  },
+  "fleetCooldown": {
+    "title": "Espera antes de reducir",
+    "body": "La pausa entre reducciones, para que un rato tranquilo no encoja un runtime ocupado. Escalar hacia arriba nunca se retrasa."
+  },
+  "embeddingDrift": {
+    "title": "Deriva de texto y embeddings",
+    "body": "Cómo difieren de la referencia las entradas de texto y embeddings del tráfico reciente: uso de palabras, longitud del texto y palabras nunca vistas para el texto; distancia entre centroides y MMD para embeddings. Las líneas punteadas marcan los niveles de vigilar y alarma."
   }
 }

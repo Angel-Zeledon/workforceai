@@ -115,6 +115,10 @@ const USAGE_LABEL_KEYS = {
   agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
   open_requests: 'usagePlan.usageLabels.openRequests',
   materializations: 'usagePlan.usageLabels.materializations',
+  fleet_actions_today: 'usagePlan.usageLabels.fleetActionsToday',
+  runbooks: 'usagePlan.usageLabels.runbooks',
+  breach_workflows: 'usagePlan.usageLabels.breachWorkflows',
+  autoscale_policies: 'usagePlan.usageLabels.autoscalePolicies',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -169,6 +173,10 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   agent_memory_items: Brain,
   open_requests: Mail,
   materializations: Layers,
+  fleet_actions_today: Zap,
+  runbooks: Mail,
+  breach_workflows: Zap,
+  autoscale_policies: Gauge,
 };
 
 const QUOTA_HELP = {
@@ -223,6 +231,10 @@ const QUOTA_HELP = {
   agent_memory_items: 'workspace.quotaAgentMemory',
   open_requests: 'workspace.quotaOpenRequests',
   materializations: 'workspace.quotaMaterializations',
+  fleet_actions_today: 'deploy.quotaFleetActions',
+  runbooks: 'deploy.quotaRunbooks',
+  breach_workflows: 'deploy.quotaBreachWorkflows',
+  autoscale_policies: 'deploy.quotaAutoscalePolicies',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

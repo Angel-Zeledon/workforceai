@@ -2296,6 +2296,11 @@ export interface PlanLimits {
   max_validation_runs_per_day?: number | null;
   /** w1-de-transforms: SQL models, model runs per day, partitions of one backfill, stored data contracts. */
   max_transform_models?: number | null;
+  max_fleet_actions_per_day?: number | null;
+  max_fleet_action_targets?: number | null;
+  max_runbooks?: number | null;
+  max_breach_workflows?: number | null;
+  max_autoscale_policies?: number | null;
   max_transform_runs_per_day?: number | null;
   max_backfill_partitions?: number | null;
   max_data_contracts?: number | null;
@@ -2395,7 +2400,11 @@ export interface UsageItem {
     | 'agent_publications'
     | 'agent_memory_items'
     | 'open_requests'
-    | 'materializations';
+    | 'materializations'
+    | 'fleet_actions_today'
+    | 'runbooks'
+    | 'breach_workflows'
+    | 'autoscale_policies';
   label: string;
   current: number;
   /** `null` means unlimited. */
@@ -4158,6 +4167,8 @@ export interface ServingRuntime {
   status_detail: string | null;
   checked_at: string | null;
   created_at: string;
+  /** The compute pool the runtime runs on (null: operator-run or local process). */
+  compute_pool_id?: string | null;
   deployments: { id: string; endpoint_slug: string; status: string }[];
 }
 

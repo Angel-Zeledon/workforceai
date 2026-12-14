@@ -989,5 +989,105 @@
   "byoServedAs": {
     "title": "Served as",
     "body": "Which file answers predictions once deployed: the converted ONNX model or your original file running in its sandbox."
+  },
+  "quotaFleetActions": {
+    "title": "Fleet actions today",
+    "body": "How many batch actions (roll back, scale, pause, resume) started today out of the daily maximum for evaluation accounts. The count starts again at midnight UTC."
+  },
+  "quotaRunbooks": {
+    "title": "Runbooks",
+    "body": "How many on-call runbooks this workspace can keep in the evaluation."
+  },
+  "quotaBreachWorkflows": {
+    "title": "Breach workflows",
+    "body": "How many pipeline triggers that react to a monitoring alert or an SLO breach this workspace can keep in the evaluation."
+  },
+  "quotaAutoscalePolicies": {
+    "title": "Autoscaled runtimes",
+    "body": "How many serving runtimes the platform autoscaler may drive at once in the evaluation."
+  },
+  "fleetHealth": {
+    "title": "Health",
+    "body": "One word for how an endpoint is doing. Critical: SLO in breach or error budget spent. Degraded: an open alert, a budget burning fast or a runtime that does not answer. Idle: no calls yet. Paused: switched off."
+  },
+  "errorBudget": {
+    "title": "Error budget",
+    "body": "The share of requests an endpoint may fail over 30 days, from its error-rate SLO. The bar shows what is left. Burning at 14x or more for an hour and six hours would spend it in about two days."
+  },
+  "fleetDrift": {
+    "title": "Drift",
+    "body": "How far the newest closed monitoring window moved from the reference: stable below 0.1, moderate below 0.25, high above. Open the row for text and embedding drift."
+  },
+  "fleetCost": {
+    "title": "Cost, 30 days",
+    "body": "What serving this endpoint cost over the last 30 days, priced with the workspace unit prices. A dash means no price is set."
+  },
+  "fleetBatch": {
+    "title": "Batch actions",
+    "body": "Roll back, scale, pause or resume several endpoints at once. Rollback, pause and any batch of more than one endpoint wait for another approver; every step is audited."
+  },
+  "fleetScale": {
+    "title": "Replicas",
+    "body": "The least and most copies of the runtime that may run. Endpoints sharing a runtime are scaled once. A runtime that may sleep keeps a minimum of 0."
+  },
+  "fleetScaleNow": {
+    "title": "Replicas now",
+    "body": "Set the copies running right now, inside the maximum. Leave it empty to change only the limits. Only runtimes that run on a compute pool change immediately."
+  },
+  "fleetReason": {
+    "title": "Reason",
+    "body": "Why you are doing this. It is saved with the batch and shown to the approver and in the audit log."
+  },
+  "runbook": {
+    "title": "Runbook",
+    "body": "A short checklist for the person on call. It shows up in the alert message and next to the endpoint, so the first steps are one click away."
+  },
+  "runbookMatch": {
+    "title": "Applies to",
+    "body": "Which alerts show this runbook: slo_breach for a latency or error SLO breach, monitor:<metric> for one monitoring metric, monitor:* for any monitoring alert, or * for all."
+  },
+  "runbookSteps": {
+    "title": "Steps",
+    "body": "What to check and do, in order, one step per line. The first ten travel inside the alert message."
+  },
+  "runbookLink": {
+    "title": "Link",
+    "body": "Optional web address of the longer runbook, wiki page or dashboard. Only http and https links are accepted."
+  },
+  "runbookOwner": {
+    "title": "Owner",
+    "body": "The person or team that keeps this runbook current."
+  },
+  "breachWorkflow": {
+    "title": "On breach, run a pipeline",
+    "body": "Starts a pipeline when an SLO breaches or a monitoring alert opens, for example to retrain or to switch traffic. The pipeline can ask for approval before anything risky."
+  },
+  "breachPipeline": {
+    "title": "Pipeline",
+    "body": "The orchestration pipeline to run. It receives the endpoint id and the alert details as run parameters."
+  },
+  "breachCooldown": {
+    "title": "Wait between runs",
+    "body": "The shortest time between two runs started by this link, so an alert storm starts one run, not fifty."
+  },
+  "podLogs": {
+    "title": "Pods and logs",
+    "body": "The last lines of the log of the pods the platform started for this runtime. Only admins can read them, and tokens and passwords are masked."
+  },
+  "fleetAutoscaler": {
+    "title": "Platform autoscaler",
+    "body": "Lets the platform change the replicas of a runtime on a compute pool by request rate or latency, and put it to sleep when idle. The server operator must switch it on; the generated HPA / KEDA manifests stay the alternative."
+  },
+  "fleetIdle": {
+    "title": "Sleep after",
+    "body": "How long a scale-to-zero runtime may see no requests before it goes to 0 replicas. The next request wakes it; the first answer waits for the cold start."
+  },
+  "fleetCooldown": {
+    "title": "Wait before scaling down",
+    "body": "The pause between scaling steps down, so a short quiet spell does not shrink a busy runtime. Scaling up is never delayed."
+  },
+  "embeddingDrift": {
+    "title": "Text and embedding drift",
+    "body": "How the text and embedding inputs of recent traffic differ from the reference: word usage, text length and unseen words for text; centroid distance and MMD for embeddings. Dashed lines mark watch and alarm levels."
   }
 }

@@ -12,7 +12,15 @@ import { usePt } from './usePt';
 // eslint-disable-next-line react-refresh/only-export-components
 export function buildTriggerConfig(
   kind: TriggerKind,
-  f: { cron: string; intervalMinutes: string; dataSourceId: string; deploymentId: string; repoId: string; branches: string },
+  f: {
+    cron: string;
+    intervalMinutes: string;
+    dataSourceId: string;
+    deploymentId: string;
+    repoId: string;
+    branches: string;
+    ruleId?: string;
+  },
 ): Record<string, unknown> {
   switch (kind) {
     case 'schedule': {
@@ -24,6 +32,14 @@ export function buildTriggerConfig(
       return { data_source_id: f.dataSourceId.trim() };
     case 'drift_alert':
       return f.deploymentId.trim() ? { deployment_id: f.deploymentId.trim() } : {};
+    case 'slo_breach':
+      return f.deploymentId.trim() ? { deployment_id: f.deploymentId.trim() } : {};
+    case 'monitor_alert': {
+      const out: Record<string, unknown> = {};
+      if (f.deploymentId.trim()) out.deployment_id = f.deploymentId.trim();
+      if (f.ruleId?.trim()) out.rule_id = f.ruleId.trim();
+      return out;
+    }
     case 'git_push':
       return {
         repo_id: f.repoId.trim(),
@@ -50,7 +66,7 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
   const key = ['orch-triggers', pipelineId];
   const list = useQuery({ queryKey: key, queryFn: () => orchestrationApi.triggers(pipelineId) });
   const [kind, setKind] = useState<TriggerKind>('schedule');
-  const [form, setForm] = useState({ cron: '', intervalMinutes: '60', dataSourceId: '', deploymentId: '', repoId: '', branches: 'main' });
+  const [form, setForm] = useState({ cron: '', intervalMinutes: '60', dataSourceId: '', deploymentId: '', repoId: '', branches: 'main', ruleId: '' });
   const [secret, setSecret] = useState<{ id: string; secret: string; hook_url: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -178,9 +194,18 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
               <input className="input" value={form.dataSourceId} onChange={set('dataSourceId')} />
             </HelpLabel>
           )}
-          {kind === 'drift_alert' && (
+          {(kind === 'drift_alert' || kind === 'monitor_alert' || kind === 'slo_breach') && (
 <HelpLabel help="studio.orchTriggerDeployment" label={<span className="muted small">{t('pipelines.triggers.deploymentIdOptional')}</span>} className="field flex flex-col">
               <input className="input" value={form.deploymentId} onChange={set('deploymentId')} />
+            </HelpLabel>
+          )}
+          {kind === 'monitor_alert' && (
+            <HelpLabel
+              help="studio.orchTriggerRule"
+              label={<span className="muted small">{t('pipelines.triggers.ruleIdOptional')}</span>}
+              className="field flex flex-col"
+            >
+              <input className="input" value={form.ruleId} onChange={set('ruleId')} />
             </HelpLabel>
           )}
           {kind === 'git_push' && (

@@ -131,6 +131,7 @@ def serialise_runtime(db: Session, rt: ServingRuntime) -> dict[str, Any]:
         "status_detail": rt.status_detail,
         "checked_at": _iso(rt.checked_at),
         "created_at": _iso(rt.created_at),
+        "compute_pool_id": rt.compute_pool_id,
         "deployments": _runtime_deployments(db, rt),
     }
 

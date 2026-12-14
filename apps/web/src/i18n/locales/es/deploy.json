@@ -51,7 +51,8 @@
       "label": "Vistas de despliegues",
       "endpoints": "Endpoints",
       "health": "Salud",
-      "recommender": "Recomendador"
+      "recommender": "Recomendador",
+      "fleet": "Flota"
     },
     "breadcrumbWorkspaces": "Espacios de trabajo",
     "title": "Despliegues",
@@ -2073,6 +2074,279 @@
       "cpu": "Núcleos de CPU",
       "memory": "Memoria (MB)",
       "maxModels": "Máximo de modelos cargados"
+    }
+  },
+  "fleet": {
+    "intro": "Todos los endpoints del espacio de trabajo en una pantalla: salud, latencia, presupuesto de errores, deriva, alertas, costo y responsable. Elige filas para actuar sobre varias a la vez.",
+    "summary": {
+      "label": "Totales de la flota",
+      "endpoints": "Endpoints",
+      "requests": "Solicitudes, 30 días",
+      "errors": "Errores, 30 días",
+      "alerts": "Alertas abiertas",
+      "breaches": "Incumplimientos de SLO",
+      "cost": "Costo, 30 días"
+    },
+    "filters": {
+      "search": "Buscar endpoints",
+      "health": "Filtrar por salud",
+      "anyHealth": "Cualquier salud",
+      "mode": "Filtrar por dónde corre",
+      "anyMode": "En cualquier lugar",
+      "alerting": "Solo con alertas abiertas"
+    },
+    "health": {
+      "critical": "Crítico",
+      "degraded": "Degradado",
+      "healthy": "Sano",
+      "idle": "Inactivo",
+      "paused": "En pausa"
+    },
+    "mode": {
+      "in_process": "En la API",
+      "dedicated": "Runtime dedicado"
+    },
+    "drift": {
+      "no_data": "Sin datos",
+      "stable": "Estable",
+      "moderate": "Moderada",
+      "high": "Alta"
+    },
+    "budget": {
+      "no_slo": "Sin meta de errores",
+      "no_data": "Aún sin tráfico",
+      "left": "Queda {{value}}",
+      "remaining": "Presupuesto de errores restante: {{value}}",
+      "burn": "Gastando {{value}}x el presupuesto"
+    },
+    "col": {
+      "endpoint": "Endpoint",
+      "health": "Salud",
+      "p95": "Latencia p95",
+      "budget": "Presupuesto de errores",
+      "drift": "Deriva",
+      "requests": "Solicitudes",
+      "cost": "Costo, 30 días",
+      "owner": "Responsable",
+      "alerts": "Alertas"
+    },
+    "actions": {
+      "rollback": "Volver atrás",
+      "scale": "Escalar",
+      "pause": "Pausar",
+      "resume": "Reanudar"
+    },
+    "bulk": {
+      "label": "Acciones sobre la selección",
+      "selected_one": "{{count}} endpoint seleccionado",
+      "selected_other": "{{count}} endpoints seleccionados",
+      "clear": "Quitar selección"
+    },
+    "selectAll": "Seleccionar todos los endpoints",
+    "selectRow": "Seleccionar {{slug}}",
+    "details": "Detalles de {{slug}}",
+    "tableCaption": "Endpoints del espacio de trabajo",
+    "empty": "Aún no hay endpoints. Despliega un modelo para verlo aquí.",
+    "noMatch": "Ningún endpoint coincide con estos filtros.",
+    "loadError": "No se pudo cargar la flota.",
+    "sloBreach": "SLO incumplido",
+    "target": "meta {{value}}",
+    "never": "sin llamadas aún",
+    "alertsOpen_one": "{{count}} alerta abierta",
+    "alertsOpen_other": "{{count}} alertas abiertas",
+    "runbooksAndWorkflows": "{{runbooks}} runbooks, {{workflows}} flujos",
+    "runtimeZero": "{{name}}: escalado a cero",
+    "runtimeReplicas_one": "{{name}}: {{count}} réplica",
+    "runtimeReplicas_other": "{{name}}: {{count}} réplicas",
+    "runtimeRange": "{{name}}: de {{min}} a {{max}} réplicas",
+    "limits": "Acciones por lotes hoy: {{used}} de {{max}}.",
+    "detail": {
+      "errors": "Errores / solicitudes, 30 días",
+      "allowed": "Errores que permite el presupuesto",
+      "burn1h": "Ritmo de gasto, 1 hora",
+      "burn6h": "Ritmo de gasto, 6 horas",
+      "runtime": "Runtime",
+      "rollout": "Despliegue gradual",
+      "rolloutOn": "En curso",
+      "latestAlert": "Última alerta",
+      "owner": "Responsable",
+      "open": "Abrir endpoint",
+      "showDrift": "Ver deriva de texto y embeddings",
+      "hideDrift": "Ocultar deriva de texto y embeddings",
+      "podsHint": "Pods y logs: Ajustes, Cómputo, Runtimes de servicio."
+    },
+    "dialog": {
+      "title": {
+        "rollback_one": "Volver atrás {{count}} endpoint",
+        "rollback_other": "Volver atrás {{count}} endpoints",
+        "scale_one": "Escalar {{count}} endpoint",
+        "scale_other": "Escalar {{count}} endpoints",
+        "pause_one": "Pausar {{count}} endpoint",
+        "pause_other": "Pausar {{count}} endpoints",
+        "resume_one": "Reanudar {{count}} endpoint",
+        "resume_other": "Reanudar {{count}} endpoints"
+      },
+      "about": {
+        "rollback": "Cada endpoint vuelve al modelo que servía antes del actual. Las predicciones del modelo actual se detienen.",
+        "scale": "Cambia las réplicas del runtime de servicio donde corre cada endpoint. Los endpoints que comparten runtime cuentan una sola vez.",
+        "pause": "Un endpoint en pausa rechaza solicitudes de predicción hasta que lo reanudes. No se borra nada.",
+        "resume": "Los endpoints en pausa vuelven a responder predicciones."
+      },
+      "plan": "Qué va a pasar",
+      "minReplicas": "Réplicas mínimas",
+      "maxReplicas": "Réplicas máximas",
+      "replicasNow": "Réplicas ahora (opcional)",
+      "reason": "Motivo (opcional)",
+      "needsApproval": "Este lote espera a otra persona aprobadora antes de ejecutarse.",
+      "runsNow": "Este lote se ejecuta en cuanto confirmes.",
+      "requestApproval": "Pedir aprobación",
+      "run": "Ejecutar ahora",
+      "cancel": "Cancelar"
+    },
+    "batches": {
+      "title": "Acciones por lotes",
+      "empty": "Aún no hay acciones por lotes.",
+      "targets_one": "{{count}} destino",
+      "targets_other": "{{count}} destinos",
+      "details": "Detalles",
+      "approve": "Aprobar y ejecutar",
+      "reject": "Rechazar",
+      "cancel": "Cancelar lote",
+      "waiting": "Esperando a otra persona aprobadora.",
+      "state": {
+        "pending_approval": "Esperando aprobación",
+        "running": "En ejecución",
+        "done": "Hecho",
+        "partial": "Hecho en parte",
+        "failed": "Falló",
+        "rejected": "Rechazado",
+        "cancelled": "Cancelado"
+      },
+      "ok": "Hecho. {{detail}}",
+      "failed": "Falló: {{reason}}",
+      "skipped": "Omitido: {{reason}}"
+    },
+    "runbooks": {
+      "title": "Runbooks de guardia",
+      "add": "Añadir runbook",
+      "addTitle": "Añadir un runbook",
+      "editTitle": "Editar runbook",
+      "empty": "Aún no hay runbooks. Añade lo que debe hacer quien está de guardia cuando salta una alerta.",
+      "limit": "{{used}} de {{max}} runbooks",
+      "workspaceWide": "todos los endpoints",
+      "owner": "responsable: {{owner}}",
+      "match": {
+        "slo_breach": "Incumplimiento de SLO",
+        "any": "Cualquier alerta",
+        "monitor": "Alerta: {{metric}}"
+      },
+      "edit": "Editar {{title}}",
+      "remove": "Borrar {{title}}",
+      "removeTitle": "¿Borrar este runbook?",
+      "removeBody": "\"{{title}}\" dejará de aparecer cuando salte una alerta.",
+      "removeConfirm": "Borrar",
+      "save": "Guardar",
+      "fieldTitle": "Título",
+      "fieldMatch": "Se aplica a",
+      "fieldSteps": "Pasos (uno por línea)",
+      "fieldUrl": "Enlace al runbook completo",
+      "fieldOwner": "Responsable o equipo"
+    },
+    "workflows": {
+      "title": "Al incumplirse, ejecutar un pipeline",
+      "empty": "Ningún pipeline está conectado a las alertas de este endpoint.",
+      "on": {
+        "slo_breach": "Incumplimiento de SLO",
+        "monitor_alert": "Alerta de monitoreo"
+      },
+      "anyEndpoint": "(cualquier endpoint)",
+      "off": "Apagado",
+      "last": "última: {{status}}, {{date}}",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "remove": "Quitar flujo",
+      "fieldEvent": "Cuándo",
+      "fieldPipeline": "Ejecutar el pipeline",
+      "pickPipeline": "Elige un pipeline",
+      "fieldCooldown": "Espera entre ejecuciones (minutos)",
+      "add": "Añadir flujo"
+    },
+    "autoscale": {
+      "title": "Autoescalador de la plataforma",
+      "active": "Activo",
+      "inactive": "Apagado",
+      "switch": "Dejar que la plataforma escale este runtime",
+      "operatorOff": "El operador del servidor no ha activado el autoescalador de la plataforma, así que aún no se escala nada. Los manifiestos HPA / KEDA generados siguen funcionando.",
+      "needsPool": "Despliega este runtime en un pool de cómputo para que la plataforma lo escale.",
+      "summary": "Meta: {{metric}} {{target}}, de {{min}} a {{max}} réplicas",
+      "cpuNote": "Las metas de CPU las maneja el autoescalador del clúster; la plataforma solo duerme y despierta este runtime.",
+      "idleMinutes": "Dormir tras minutos sin uso",
+      "downMinutes": "Espera antes de reducir (minutos)",
+      "save": "Guardar",
+      "now": "{{count}} réplicas ahora, {{rps}} solicitudes por segundo",
+      "last": "última decisión: {{reason}} ({{date}})",
+      "reconcile": "Ejecutar un paso ahora",
+      "warning": "Guardado, pero no se pudo actualizar el clúster ({{code}}). Se aplicará en el próximo despliegue.",
+      "reason": {
+        "wake": "despertó por una solicitud",
+        "idle": "se durmió (sin uso)",
+        "rps": "siguió el ritmo de solicitudes",
+        "latency_up": "añadió una réplica (lento)",
+        "latency_down": "quitó una réplica (rápido)",
+        "hold": "sin cambios",
+        "cooldown": "esperando el enfriamiento",
+        "unsupported_metric": "CPU a cargo del clúster",
+        "at_bounds": "en el límite de réplicas"
+      }
+    },
+    "pods": {
+      "title": "Pods y logs",
+      "refresh": "Actualizar",
+      "none": "Aún no hay pods para este runtime.",
+      "list": "Pods",
+      "restarts_one": "{{count}} reinicio",
+      "restarts_other": "{{count}} reinicios",
+      "container": "Contenedor",
+      "defaultContainer": "Predeterminado",
+      "lines": "Líneas",
+      "previous": "Ejecución anterior del contenedor",
+      "show": "Ver logs",
+      "loading": "Cargando",
+      "truncated": "El log se recortó al límite de tamaño; se muestra la parte más reciente.",
+      "output": "Log de {{pod}}",
+      "empty": "El log está vacío.",
+      "masked": "Los tokens, contraseñas y credenciales en URLs se ocultan."
+    },
+    "embedding": {
+      "title": "Deriva de texto y embeddings",
+      "sectionTitle": "Deriva de texto y embeddings",
+      "sectionBody": "Para endpoints con columnas de texto o embeddings: cuánto se alejaron las entradas recientes de la referencia, ventana por ventana.",
+      "endpoint": "Endpoint",
+      "noEndpoints": "Aún no hay endpoints.",
+      "range": "Rango de tiempo",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "notConfigured": "Elige las columnas de texto o embeddings en los ajustes del monitor de este endpoint para ver la deriva aquí.",
+      "noWindows": "Aún no hay una ventana terminada. La deriva aparece cuando se cierra la primera ventana con suficientes filas.",
+      "columns": "Columnas de texto: {{text}}. Columnas de embeddings: {{embeddings}}.",
+      "latest": "última ventana {{date}}",
+      "rules": "Reglas de alerta: {{list}}.",
+      "metric": {
+        "embedding_centroid_distance": "Distancia entre centroides",
+        "embedding_mmd": "MMD de embeddings",
+        "text_length_psi": "Cambio en la longitud del texto (PSI)",
+        "text_token_js": "Cambio en el uso de palabras (JS)",
+        "text_oov_rate": "Palabras nunca vistas"
+      },
+      "level": {
+        "no_data": "Sin datos",
+        "stable": "Estable",
+        "watch": "Vigilar",
+        "alarm": "Alarma"
+      }
+    },
+    "runtimeOps": {
+      "toggle": "Escalado y logs"
     }
   }
 }

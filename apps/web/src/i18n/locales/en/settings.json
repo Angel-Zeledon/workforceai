@@ -402,7 +402,11 @@
       "agentPublications": "Published AI agents",
       "agentMemoryItems": "AI agent memory items",
       "openRequests": "Open data-science requests",
-      "materializations": "Materialised datasets"
+      "materializations": "Materialised datasets",
+      "fleetActionsToday": "Fleet actions today",
+      "runbooks": "Runbooks",
+      "breachWorkflows": "Breach workflows",
+      "autoscalePolicies": "Autoscaled runtimes"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

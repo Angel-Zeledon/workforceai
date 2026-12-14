@@ -154,7 +154,14 @@ export interface OrchRun {
   spec?: PipelineDefinition;
 }
 
-export type TriggerKind = 'schedule' | 'data_arrival' | 'drift_alert' | 'webhook' | 'git_push';
+export type TriggerKind =
+  | 'schedule'
+  | 'data_arrival'
+  | 'drift_alert'
+  | 'webhook'
+  | 'git_push'
+  | 'monitor_alert'
+  | 'slo_breach';
 
 export const TRIGGER_KINDS: readonly TriggerKind[] = [
   'schedule',
@@ -162,6 +169,8 @@ export const TRIGGER_KINDS: readonly TriggerKind[] = [
   'drift_alert',
   'webhook',
   'git_push',
+  'monitor_alert',
+  'slo_breach',
 ];
 
 export interface OrchTrigger {

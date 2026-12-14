@@ -402,7 +402,11 @@
       "agentPublications": "Agentes de IA publicados",
       "agentMemoryItems": "Elementos de memoria de agentes",
       "openRequests": "Solicitudes abiertas a ciencia de datos",
-      "materializations": "Conjuntos de datos materializados"
+      "materializations": "Conjuntos de datos materializados",
+      "fleetActionsToday": "Acciones de flota hoy",
+      "runbooks": "Runbooks",
+      "breachWorkflows": "Flujos por incumplimiento",
+      "autoscalePolicies": "Runtimes con autoescalado"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

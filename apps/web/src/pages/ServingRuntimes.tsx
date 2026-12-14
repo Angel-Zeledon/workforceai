@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Download, Pencil, Play, Plus, Server, Square, Stethoscope, Trash2 } from 'lucide-react';
+import { Download, Gauge, Pencil, Play, Plus, Server, Square, Stethoscope, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { servingRuntimesApi } from '@/api/endpoints';
 import type {
@@ -22,6 +22,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog } from '@/components/Dialog';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { StatusChip } from '@/components/deploy/StatusChip';
+import { AutoscaleCard } from '@/components/fleet/AutoscaleCard';
+import { PodLogsPanel } from '@/components/fleet/PodLogsPanel';
 import { HINT, INPUT, LABEL, NUM_INPUT, numOrNull, runtimeTone } from '@/components/serving/servingUi';
 import { Button } from '@/components/ui/Button';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
@@ -159,6 +161,7 @@ function RuntimeRow({
 }) {
   const { t } = useTranslation('deploy');
   const [health, setHealth] = useState<ServingRuntimeHealth | null>(null);
+  const [fleetOpen, setFleetOpen] = useState(false);
   const check = useMutation({ mutationFn: () => servingRuntimesApi.health(r.id), onSuccess: setHealth });
   const power = useMutation({
     mutationFn: (action: 'start' | 'stop') =>
@@ -227,6 +230,9 @@ function RuntimeRow({
         <Button icon={Download} disabled={download.isPending} onClick={() => download.mutate('compose')}>
           {t('serving.runtimes.manifestCompose')}
         </Button>
+        <Button icon={Gauge} aria-expanded={fleetOpen} onClick={() => setFleetOpen(!fleetOpen)}>
+          {t('fleet.runtimeOps.toggle')}
+        </Button>
         {isAdmin && (
           <>
             <Button variant="ghost" icon={Pencil} onClick={onEdit}>
@@ -239,6 +245,12 @@ function RuntimeRow({
         )}
       </div>
       {launcher === 'external' && <p className="text-xs text-ink-500">{t('serving.runtimes.externalHint')}</p>}
+      {fleetOpen && (
+        <div className="space-y-4 border-t border-[#f1f1f3] pt-3 dark:border-ink-800">
+          <AutoscaleCard wsId={wsId} runtimeId={r.id} isAdmin={isAdmin} />
+          {isAdmin && r.compute_pool_id && <PodLogsPanel wsId={wsId} scope="runtime" id={r.id} />}
+        </div>
+      )}
       {err && <PlanLimitNotice error={err} workspaceId={wsId} />}
     </li>
   );

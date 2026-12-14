@@ -446,14 +446,18 @@
       "data_arrival": "Datos nuevos",
       "drift_alert": "Alerta de deriva",
       "webhook": "Webhook",
-      "git_push": "Push de Git"
+      "git_push": "Push de Git",
+      "monitor_alert": "Alerta de monitoreo",
+      "slo_breach": "Incumplimiento de SLO"
     },
     "triggerHelp": {
       "schedule": "Se ejecuta con una expresión cron o cada N minutos, en UTC.",
       "data_arrival": "Se ejecuta cuando una fuente de datos recibe una versión nueva.",
       "drift_alert": "Se ejecuta cuando se abre una alerta de deriva de un despliegue (o de cualquiera).",
       "webhook": "Se ejecuta cuando otro sistema llama a la URL del gancho con el secreto.",
-      "git_push": "Se ejecuta cuando un push llega a las ramas indicadas de un repositorio conectado."
+      "git_push": "Se ejecuta cuando un push llega a las ramas indicadas de un repositorio conectado.",
+      "monitor_alert": "Se ejecuta cuando se abre una alerta de monitoreo de un despliegue (opcionalmente de una regla).",
+      "slo_breach": "Se ejecuta cuando el SLO de latencia o de errores de un despliegue se incumple."
     },
     "triggers": {
       "secretOnce": "Copia este secreto ahora. Solo se muestra una vez.",
@@ -474,7 +478,8 @@
       "repoId": "Id del repositorio",
       "branches": "Ramas (separadas por comas)",
       "secretNote": "Se crea un secreto para este disparador y se muestra una sola vez.",
-      "create": "Añadir disparador"
+      "create": "Añadir disparador",
+      "ruleIdOptional": "Id de la regla de alerta (vacío = cualquiera)"
     },
     "export": {
       "format": "Formato",

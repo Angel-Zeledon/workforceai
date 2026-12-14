@@ -405,5 +405,9 @@
   "rcName": {
     "title": "Recipe name",
     "body": "A name to find this recipe later. It saves your current choices so you can reuse them."
+  },
+  "orchTriggerRule": {
+    "title": "Alert rule (optional)",
+    "body": "Limit the trigger to one alert rule of the monitor settings. Empty means any rule that opens an alert."
   }
 }
