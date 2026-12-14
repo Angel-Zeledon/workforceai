@@ -111,6 +111,7 @@ export type NavSection =
   | 'start'
   | 'queries'
   | 'explore'
+  | 'science'
   | 'dashboards'
   | 'metrics'
   | 'semantic'
@@ -242,6 +243,7 @@ export const ROUTES: readonly RouteDef[] = [
   // until their branches merge: they only swap the element in App.tsx).
   { id: 'workspace.queries', path: `${W}/queries`, level: 'workspace', section: 'queries', title: 'app.pageTitles.queries', crumb: 'queries' },
   { id: 'workspace.explore', path: `${W}/explore`, level: 'workspace', section: 'explore', title: 'app.pageTitles.explore', crumb: 'explore' },
+  { id: 'workspace.science', path: `${W}/science`, level: 'workspace', section: 'science', title: 'app.pageTitles.science', crumb: 'science' },
   { id: 'workspace.dashboards', path: `${W}/dashboards`, level: 'workspace', section: 'dashboards', title: 'app.pageTitles.dashboards', crumb: 'dashboards' },
   { id: 'workspace.dashboard', path: `${W}/dashboards/:dashboardId`, level: 'workspace', section: 'dashboards', title: 'app.pageTitles.dashboard', crumb: 'dashboard', parent: 'workspace.dashboards' },
   { id: 'workspace.metrics', path: `${W}/metrics`, level: 'workspace', section: 'metrics', title: 'app.pageTitles.metrics', crumb: 'metrics' },
@@ -496,6 +498,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
       ws('start', 'start', Lightbulb, 'workspace.start'),
       ws('queries', 'queries', TerminalSquare, 'workspace.queries'),
       ws('explore', 'explore', Compass, 'workspace.explore'),
+      ws('science', 'science', FlaskConical, 'workspace.science'),
       ws('dashboards', 'dashboards', LayoutDashboard, 'workspace.dashboards'),
       ws('metrics', 'metrics', Sigma, 'workspace.metrics'),
       ws('semantic', 'semantic', Network, 'workspace.semantic'),

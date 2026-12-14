@@ -29,6 +29,11 @@ MAX_ARGS = 12
 MAX_INT_DIGITS = 60
 MAX_POWER = 5000
 MAX_FACTORIAL = 2000
+MAX_RESULT_DIGITS = 20_000  # a numeric power may not produce more digits than this
+MAX_SYMBOLIC_POWER = 1000
+MAX_MATRIX_CELLS = 2500
+MAX_MATRIX_POWER = 100
+MAX_DIFF_ORDER = 20
 
 
 def _err(en: str, es: str, **params: Any) -> ToolError:
@@ -39,7 +44,7 @@ _TOKEN = re.compile(
     r"""\s*(?:
     (?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)
    |(?P<id>[^\W\d]\w*)
-   |(?P<op>\*\*|<=|>=|==|!=|[-+*/^(),\[\]!=<>])
+   |(?P<op>\*\*|<=|>=|==|!=|'+|[-+*/^(),\[\]!=<>])
     )""",
     re.VERBOSE | re.UNICODE,
 )
@@ -49,7 +54,7 @@ _FUNCS = {
     "asinh", "acosh", "atanh", "exp", "log", "ln", "log10", "log2", "sqrt", "cbrt", "root", "abs",
     "sign", "floor", "ceil", "ceiling", "factorial", "gamma", "erf", "erfc", "min", "max",
     "heaviside", "binomial", "besselj", "bessely", "sinc", "re", "im", "conjugate", "arg", "mod",
-    "gcd", "lcm", "dirac", "pow",
+    "gcd", "lcm", "dirac", "pow", "diff",
 }
 _CONSTS = {"pi": "pi", "oo": "oo", "inf": "oo", "infinity": "oo"}
 
@@ -65,7 +70,7 @@ def _tokenize(src: str) -> list[_Tok]:
     if len(src) > MAX_CHARS:
         raise _err(f"The formula is longer than {MAX_CHARS} characters.",
                    f"La fórmula supera los {MAX_CHARS} caracteres.", max=MAX_CHARS)
-    src = src.replace("−", "-").replace("×", "*").replace("·", "*").replace("÷", "/").replace("²", "^2").replace("³", "^3")
+    src = src.replace("−", "-").replace("×", "*").replace("·", "*").replace("÷", "/").replace("²", "^2").replace("³", "^3").replace("′", "'")
     out: list[_Tok] = []
     pos = 0
     while pos < len(src):
@@ -91,10 +96,13 @@ def _sp() -> Any:
 
 
 class _Parser:
-    def __init__(self, toks: list[_Tok], *, exact: bool, symbols: dict[str, Any]) -> None:
+    def __init__(self, toks: list[_Tok], *, exact: bool, symbols: dict[str, Any],
+                 functions: frozenset[str] = frozenset(), ivar: str | None = None) -> None:
         self.t, self.i, self.exact, self.syms = toks, 0, exact, symbols
         self.depth = 0
         self.sp = _sp()
+        self.funcs = functions  # names read as undefined functions (``y(x)``, ``y'``)
+        self.ivar = ivar  # independent variable of ``y'`` / bare ``y``
 
     # -- helpers
     def peek(self) -> _Tok | None:
@@ -142,9 +150,17 @@ class _Parser:
         while self.is_op("+", "-"):
             op = self.take().val
             r = self.term()
+            self._no_lists(v, r)
             v = v + r if op == "+" else v - r
         self.leave()
         return v
+
+    @staticmethod
+    def _no_lists(*vals: Any) -> None:
+        """Python lists would repeat / concatenate instead of doing maths (and ``[1]*10**9`` is a memory bomb)."""
+        if any(isinstance(x, list) for x in vals):
+            raise _err("Lists cannot be added or multiplied; write a matrix as [[1, 2], [3, 4]].",
+                       "Las listas no se suman ni se multiplican; escribe una matriz como [[1, 2], [3, 4]].")
 
     def _starts_atom(self) -> bool:
         tk = self.peek()
@@ -158,9 +174,12 @@ class _Parser:
             if self.is_op("*", "/"):
                 op = self.take().val
                 r = self.unary()
+                self._no_lists(v, r)
                 v = v * r if op == "*" else v / r
             elif self._starts_atom():  # implicit multiplication
-                v = v * self.unary()
+                r = self.unary()
+                self._no_lists(v, r)
+                v = v * r
             else:
                 return v
 
@@ -168,12 +187,17 @@ class _Parser:
         if self.is_op("-"):
             self.take()
             self.enter()
-            v = -self.unary()
+            v = self.unary()
+            self._no_lists(v)
+            v = -v
             self.leave()
             return v
         if self.is_op("+"):
             self.take()
-            return self.unary()
+            self.enter()
+            v = self.unary()
+            self.leave()
+            return v
         return self.power()
 
     def power(self) -> Any:
@@ -188,14 +212,23 @@ class _Parser:
 
     def _pow(self, base: Any, exp: Any) -> Any:
         sp = self.sp
-        if getattr(exp, "is_Number", False) and getattr(base, "is_Number", False):
+        self._no_lists(base, exp)
+        too_big = _err("That power is too large to compute.", "Esa potencia es demasiado grande para calcular.")
+        if getattr(base, "is_Matrix", False):
+            if not (getattr(exp, "is_Integer", False) and abs(int(exp)) <= MAX_MATRIX_POWER):
+                raise too_big
+        elif getattr(exp, "is_Number", False) and getattr(base, "is_Number", False):
             try:
                 if exp.is_Integer and abs(int(exp)) > MAX_POWER and abs(base) > 1:
-                    raise _err("That power is too large to compute.", "Esa potencia es demasiado grande para calcular.")
+                    raise too_big
                 if not exp.is_Integer and abs(float(exp)) > 1e6:
-                    raise _err("That power is too large to compute.", "Esa potencia es demasiado grande para calcular.")
-            except OverflowError:
-                raise _err("That power is too large to compute.", "Esa potencia es demasiado grande para calcular.") from None
+                    raise too_big
+                if abs(base) > 1 and base.is_finite and float(exp) * float(sp.log(abs(base), 10).evalf(8)) > MAX_RESULT_DIGITS:
+                    raise too_big
+            except (OverflowError, TypeError):
+                raise too_big from None
+        elif getattr(exp, "is_Integer", False) and abs(int(exp)) > MAX_SYMBOLIC_POWER:
+            raise too_big
         return sp.Pow(base, exp)
 
     def postfix(self) -> Any:
@@ -204,6 +237,7 @@ class _Parser:
             self.take()
             if getattr(v, "is_Number", False) and v > MAX_FACTORIAL:
                 raise _err("That factorial is too large to compute.", "Ese factorial es demasiado grande para calcular.")
+            self._no_lists(v)
             v = self.sp.factorial(v)
         return v
 
@@ -235,6 +269,8 @@ class _Parser:
         if tk.kind == "id":
             self.take()
             name = tk.val
+            if name in self.funcs and name not in self.syms:
+                return self.undefined(name)
             if self.is_op("(") and name in _FUNCS and name not in self.syms:
                 return self.call(name)
             if name in self.syms:
@@ -256,6 +292,48 @@ class _Parser:
             return self.list_()
         raise _err(f"Unexpected '{tk.val}' in the formula.", f"'{tk.val}' inesperado en la fórmula.", token=tk.val)
 
+    def undefined(self, name: str) -> Any:
+        """``y(x)``, ``y'`` (``y(ivar)`` derivative), ``y''(0)`` for a name declared in ``functions``."""
+        sp = self.sp
+        nprime = 0
+        tk = self.peek()
+        if tk is not None and tk.kind == "op" and tk.val.startswith("'"):
+            nprime = len(self.take().val)
+            if nprime > MAX_DIFF_ORDER:
+                raise _err("Too many primes.", "Demasiados apóstrofes.")
+        args: list[Any] = []
+        if self.is_op("("):
+            self.take()
+            self.enter()
+            while True:
+                args.append(self.expr())
+                if len(args) > 3:
+                    raise _err("Too many arguments in a call.", "Demasiados argumentos en una llamada.")
+                if self.is_op(","):
+                    self.take()
+                    continue
+                break
+            self.expect(")")
+            self.leave()
+        fn = sp.Function(name)
+        if nprime == 0:
+            if args:
+                self._no_lists(*args)
+                return fn(*args)
+            if self.ivar is None:
+                raise _err(f"Write {name}(x) with its variable.", f"Escribe {name}(x) con su variable.", name=name)
+            return fn(sp.Symbol(self.ivar))
+        if self.ivar is None:
+            raise _err(f"The variable of {name}' is not known.", f"No se conoce la variable de {name}'.", name=name)
+        iv = sp.Symbol(self.ivar)
+        d = fn(iv).diff(iv, nprime)
+        if args and len(args) == 1:
+            self._no_lists(*args)
+            return d if args[0] == iv else d.subs(iv, args[0])
+        if args:
+            raise _err(f"{name}' takes one argument.", f"{name}' recibe un argumento.", name=name)
+        return d
+
     def list_(self) -> Any:
         self.expect("[")
         items: list[Any] = []
@@ -274,6 +352,8 @@ class _Parser:
         if items and all(isinstance(it, list) for it in items):
             if len({len(it) for it in items}) != 1:
                 raise _err("The matrix rows have different lengths.", "Las filas de la matriz tienen longitudes distintas.")
+            if len(items) * len(items[0]) > MAX_MATRIX_CELLS:
+                raise _err("The matrix is too large.", "La matriz es demasiado grande.", max=MAX_MATRIX_CELLS)
             return self.sp.Matrix(items)
         return items
 
@@ -308,13 +388,38 @@ class _Parser:
             "asin": sp.asin, "acos": sp.acos, "atan": sp.atan, "sinh": sp.sinh, "cosh": sp.cosh,
             "tanh": sp.tanh, "asinh": sp.asinh, "acosh": sp.acosh, "atanh": sp.atanh, "exp": sp.exp,
             "ln": sp.log, "sqrt": sp.sqrt, "abs": sp.Abs, "sign": sp.sign, "floor": sp.floor,
-            "ceil": sp.ceiling, "ceiling": sp.ceiling, "gamma": sp.gamma, "erf": sp.erf, "erfc": sp.erfc,
+            "ceil": sp.ceiling, "ceiling": sp.ceiling, "erf": sp.erf, "erfc": sp.erfc,
             "heaviside": sp.Heaviside, "sinc": sp.sinc, "re": sp.re, "im": sp.im, "conjugate": sp.conjugate,
             "arg": sp.arg, "dirac": sp.DiracDelta,
         }
         if name in one:
             need(1)
             return one[name](a[0])
+        if name == "gamma":
+            need(1)
+            if getattr(a[0], "is_Number", False) and abs(a[0]) > MAX_FACTORIAL:
+                raise _err("That gamma value is too large to compute.", "Ese valor de gamma es demasiado grande para calcular.")
+            return sp.gamma(a[0])
+        if name == "diff":
+            if len(a) < 2 or len(a) > 2 * MAX_ARGS:
+                raise _err("diff(f, x) or diff(f, x, n) is expected.", "Se espera diff(f, x) o diff(f, x, n).")
+            res = a[0]
+            self._no_lists(res)
+            i = 1
+            while i < len(a):
+                var = a[i]
+                if not getattr(var, "is_Symbol", False):
+                    raise _err("diff() needs a variable name as its second argument.",
+                               "diff() necesita el nombre de una variable como segundo argumento.")
+                n = 1
+                if i + 1 < len(a) and getattr(a[i + 1], "is_Integer", False):
+                    n = int(a[i + 1])
+                    i += 1
+                if n < 0 or n > MAX_DIFF_ORDER:
+                    raise _err("The derivative order is out of range.", "El orden de la derivada está fuera de rango.")
+                res = sp.diff(res, var, n)
+                i += 1
+            return res
         if name == "factorial":
             need(1)
             if getattr(a[0], "is_Number", False) and a[0] > MAX_FACTORIAL:
@@ -365,35 +470,79 @@ class _Parser:
         raise _err(f"Unknown function {name!r}.", f"Función desconocida {name!r}.", name=name)
 
 
-def parse(text: str, *, exact: bool = False, symbols: dict[str, Any] | None = None) -> Any:
-    """Read ``text`` as a SymPy expression (or a list / ``Matrix``). Raises ``ToolError`` (``science_expression_invalid``).
-
-    ``exact=True`` reads decimals as exact rationals (``0.1`` becomes ``1/10``); ``symbols`` maps names
-    to ready-made SymPy objects (so ``e`` can be a variable: ``symbols={"e": Symbol("e")}``).
-    """
-    if not isinstance(text, str):
-        raise _err("The formula must be text.", "La fórmula debe ser texto.")
+def _guarded(fn: Callable[[], Any], evaluate: bool) -> Any:
     try:
-        return _Parser(_tokenize(text), exact=exact, symbols=dict(symbols or {})).parse_all()
+        if evaluate:
+            return fn()
+        from sympy.core.parameters import evaluate as _evaluate
+
+        with _evaluate(False):
+            return fn()
     except RecursionError:
         raise _err("The formula is nested too deeply.", "La fórmula está anidada en exceso.") from None
     except ToolError:
         raise
-    except (TypeError, ValueError, ZeroDivisionError, ArithmeticError) as exc:
-        raise _err(f"The formula cannot be evaluated: {exc}", f"La fórmula no se puede evaluar: {exc}") from None
+    except MemoryError:
+        raise _err("The formula is too large to compute.", "La fórmula es demasiado grande para calcular.") from None
+    except (TypeError, ValueError, ZeroDivisionError, ArithmeticError, AttributeError, NotImplementedError) as exc:
+        raise _err(f"The formula cannot be evaluated: {str(exc)[:200]}",
+                   f"La fórmula no se puede evaluar: {str(exc)[:200]}") from None
 
 
-def parse_relation(text: str, *, exact: bool = False, symbols: dict[str, Any] | None = None) -> Any:
+def parse(text: str, *, exact: bool = False, symbols: dict[str, Any] | None = None,
+          functions: Iterable[str] | None = None, ivar: str | None = None, evaluate: bool = True) -> Any:
+    """Read ``text`` as a SymPy expression (or a list / ``Matrix``). Raises ``ToolError`` (``science_expression_invalid``).
+
+    ``exact=True`` reads decimals as exact rationals (``0.1`` becomes ``1/10``); ``symbols`` maps names
+    to ready-made SymPy objects (so ``e`` can be a variable: ``symbols={"e": Symbol("e")}``).
+    ``functions`` names undefined functions (``y(x)``; ``y'`` / ``y''(0)`` are derivatives with respect to
+    ``ivar``, and a bare ``y`` means ``y(ivar)``). ``evaluate=False`` keeps the formula as typed.
+    """
+    if not isinstance(text, str):
+        raise _err("The formula must be text.", "La fórmula debe ser texto.")
+    funcs = frozenset(_checked_names(functions))
+
+    def go() -> Any:
+        return _Parser(_tokenize(text), exact=exact, symbols=dict(symbols or {}), functions=funcs,
+                       ivar=ivar).parse_all()
+
+    return _guarded(go, evaluate)
+
+
+def _checked_names(names: Iterable[str] | None) -> list[str]:
+    out = []
+    for n in names or ():
+        symbol(n)  # validates
+        out.append(n)
+    return out
+
+
+_RELS = ("=", "==", "<", "<=", ">", ">=", "!=")
+
+
+def parse_relation(text: str, *, exact: bool = False, symbols: dict[str, Any] | None = None,
+                   functions: Iterable[str] | None = None, ivar: str | None = None, evaluate: bool = True) -> Any:
     """``lhs = rhs`` (or ``==``) becomes ``Eq``; ``<``, ``<=``, ``>``, ``>=`` the inequality; no relation: the expression itself."""
+    if not isinstance(text, str):
+        raise _err("The formula must be text.", "La fórmula debe ser texto.")
     sp = _sp()
+    funcs = frozenset(_checked_names(functions))
     toks = _tokenize(text)
-    for idx, tk in enumerate(toks):
-        if tk.kind == "op" and tk.val in ("=", "==", "<", "<=", ">", ">=", "!="):
-            left = _Parser(toks[:idx], exact=exact, symbols=dict(symbols or {})).parse_all()
-            right = _Parser(toks[idx + 1:], exact=exact, symbols=dict(symbols or {})).parse_all()
-            rel = {"=": sp.Eq, "==": sp.Eq, "<": sp.Lt, "<=": sp.Le, ">": sp.Gt, ">=": sp.Ge, "!=": sp.Ne}[tk.val]
-            return rel(left, right)
-    return parse(text, exact=exact, symbols=symbols)
+    cut = next((i for i, tk in enumerate(toks) if tk.kind == "op" and tk.val in _RELS), None)
+
+    def go() -> Any:
+        def sub(ts: list[_Tok]) -> Any:
+            return _Parser(ts, exact=exact, symbols=dict(symbols or {}), functions=funcs, ivar=ivar).parse_all()
+
+        if cut is None:
+            return sub(toks)
+        left, right = sub(toks[:cut]), sub(toks[cut + 1:])
+        if isinstance(left, (list,)) or isinstance(right, (list,)):
+            raise _err("Both sides of a relation must be formulas.", "Ambos lados de una relación deben ser fórmulas.")
+        rel = {"=": sp.Eq, "==": sp.Eq, "<": sp.Lt, "<=": sp.Le, ">": sp.Gt, ">=": sp.Ge, "!=": sp.Ne}[toks[cut].val]
+        return rel(left, right)
+
+    return _guarded(go, evaluate)
 
 
 def symbol(name: str) -> Any:

@@ -528,6 +528,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "queries": "analysis.write",
         # analyst-pivot: saving is a write; running is a read (overrides below).
         "pivot": "analysis.write",
+        # science tools: running a tool, saving a sweep or a report is analysis work; reads fall back to workspace.read.
+        "science": "analysis.write",
         # analyst-reports: schedules send mail to others (report.share); preview reads.
         "analyst-reports": "report.share",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,

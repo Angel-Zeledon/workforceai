@@ -19,6 +19,7 @@ from mlflow_es.agents import Agents
 from mlflow_es.queries import Queries
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.requests import Requests
+from mlflow_es.science import Science
 from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
@@ -219,6 +220,8 @@ class Client:
         self.queries = Queries(self._http)
         #: Requests to the data-science team (ask, triage, deliver).
         self.requests = Requests(self._http)
+        #: Science tools: statistics, CAS, numerics, units, DOE, chemistry, signals, fitting, sweeps, reports.
+        self.science = Science(self._http, lambda: self.workspace_id)
 
     # ------------------------------------------------------------ construction
 

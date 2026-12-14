@@ -9,6 +9,7 @@ import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpEntities from '@/i18n/locales/en/help/entities.json';
 import type helpInbox from '@/i18n/locales/en/help/inbox.json';
 import type helpRagops from '@/i18n/locales/en/help/ragops.json';
+import type helpScience from '@/i18n/locales/en/help/science.json';
 import type helpRuns from '@/i18n/locales/en/help/runs.json';
 import type helpStudio from '@/i18n/locales/en/help/studio.json';
 import type helpTerms from '@/i18n/locales/en/help/terms.json';
@@ -24,6 +25,7 @@ export type HelpId =
   | `data.${Extract<keyof typeof helpData, string>}`
   | `studio.${Extract<keyof typeof helpStudio, string>}`
   | `ragops.${Extract<keyof typeof helpRagops, string>}`
+  | `science.${Extract<keyof typeof helpScience, string>}`
   | `runs.${Extract<keyof typeof helpRuns, string>}`
   | `deploy.${Extract<keyof typeof helpDeploy, string>}`
   | `entities.${Extract<keyof typeof helpEntities, string>}`

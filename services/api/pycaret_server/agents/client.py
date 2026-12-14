@@ -75,6 +75,7 @@ def collect_info() -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         pass
     frameworks["scale_v1"] = True  # can score partitions of a large dataset (/agent/scale/*)
+    frameworks["science_v1"] = True  # can run science sweep points (/agent/science/*)
     repro: dict[str, Any] = {}
     try:
         from pycaret_server.repro import fingerprint as fp
@@ -231,6 +232,41 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
         beat.stop()
 
 
+def process_science_task(client: AgentClient, task: dict[str, Any]) -> str:
+    """Run one leased sweep point in the bounded science child and post its metrics."""
+    from pycaret_server.science.errors import ToolError
+    from pycaret_server.science.runner import run_tool
+
+    base = f"/api/v1/agent/science/tasks/{task['task_id']}"
+    stop = threading.Event()
+
+    def beat() -> None:
+        interval = float(task.get("heartbeat_interval_seconds") or 15)
+        while not stop.wait(interval):
+            try:
+                client.call("POST", f"{base}/heartbeat")
+            except Exception:  # noqa: BLE001 - a missed beat is retried at the next tick
+                _log.warning("science heartbeat failed", exc_info=True)
+
+    threading.Thread(target=beat, daemon=True, name="agent-science-heartbeat").start()
+    try:
+        try:
+            res = run_tool(task["tool"], task["params"], seconds=int(task.get("seconds") or 20))
+            client.call("POST", f"{base}/result", json={"metrics": res["metrics"]})
+            return "succeeded"
+        except ToolError as exc:
+            client.call("POST", f"{base}/fail", json={"code": exc.code, "detail": exc.en, "detail_es": exc.es})
+            return "failed"
+        except TokenRejected:
+            raise
+        except Exception as exc:  # noqa: BLE001 - never leave the lease hanging
+            _log.exception("science task crashed")
+            client.call("POST", f"{base}/fail", json={"detail": f"{type(exc).__name__}"[:200], "detail_es": f"{type(exc).__name__}"[:200]})
+            return "failed"
+    finally:
+        stop.set()
+
+
 def process_scale_task(client: AgentClient, task: dict[str, Any]) -> str:
     """Score one leased partition: download rows and model, predict, upload Parquet."""
     from pycaret_server.scale.batch import predict_bytes
@@ -327,6 +363,15 @@ def run_agent(
     last_work = time.monotonic()
     while not stop.is_set():
         try:
+            cr = client.call("POST", "/api/v1/agent/science/claim")
+            if cr.status_code == 200:
+                sci_task = cr.json()
+                _log.info("science point %s of sweep %s", sci_task["index"], sci_task["sweep_id"])
+                _log.info("science point %s", process_science_task(client, sci_task))
+                backoff = 1.0
+                if once:
+                    return EXIT_OK
+                continue
             sr = client.call("POST", "/api/v1/agent/scale/claim")
             if sr.status_code == 200:
                 scale_task = sr.json()
