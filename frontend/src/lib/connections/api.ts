@@ -94,7 +94,13 @@ async function callCode<T>(method: string, path: string, body?: unknown): Promis
 export const dbApi = {
   /** POST /connections for provider "database", keeping the server's code (e.g. a malformed connection string). */
   create: (b: CreateConnectionInput) => callCode<Connection>("POST", "/connections", b),
-  schema: (id: string) => callCode<DbSchema>("GET", `/connections/${id}/database/schema`),
+  /** `schema` narrows the listing to one schema (a BigQuery dataset); the server answers the same for databases and warehouses. */
+  schema: (id: string, f?: { schema?: string; table?: string }) => {
+    const q = new URLSearchParams();
+    if (f?.schema) q.set("schema", f.schema);
+    if (f?.table) q.set("table", f.table);
+    return callCode<DbSchema>("GET", `/connections/${id}/database/schema${q.size ? `?${q}` : ""}`);
+  },
   query: (id: string, sql: string) => callCode<DbResult>("POST", `/connections/${id}/database/query`, { sql }),
 };
 

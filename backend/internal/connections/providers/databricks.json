@@ -3,7 +3,7 @@
   "version": 1,
   "label_key": "conn.provider.databricks",
   "phase": "available",
-  "auth": [{ "method": "api_key", "secret_regex": "^\\s*\\{[\\s\\S]{2,16000}\\}\\s*$" }],
+  "auth": [{ "method": "api_key", "secret_regex": "^\\s*\\{[\\s\\S]{2,}\\}\\s*$" }],
   "capabilities": {
     "db.read": {
       "class": "read",

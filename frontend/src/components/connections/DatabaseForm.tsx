@@ -124,7 +124,7 @@ function Summary({ c }: { c: Connection }) {
   );
 }
 
-function Tables({ schema }: { schema: DbSchema }) {
+export function Tables({ schema }: { schema: DbSchema }) {
   const { t } = useT();
   const [open, setOpen] = useState<string | null>(null);
   if (schema.tables.length === 0) return <p data-testid="conn-db-tables-empty" className="text-mute">{t("conn.db.tablesEmpty")}</p>;
@@ -161,7 +161,7 @@ function Tables({ schema }: { schema: DbSchema }) {
   );
 }
 
-function ResultTable({ res }: { res: DbResult }) {
+export function ResultTable({ res }: { res: DbResult }) {
   const { t } = useT();
   if (res.error) {
     return (

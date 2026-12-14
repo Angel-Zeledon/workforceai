@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, fmtDateTime, trOrKey } from "@/lib/i18n";
 import { useConnections } from "@/lib/connections/store";
 import { DATABASE } from "@/lib/connections/dbSource";
+import { isWarehouse } from "@/lib/connections/whSource";
 import { CONN_PAGE_TABS, accessViewOf, resolveConnTab, type ConnPageTab, type ConnSection, type ConnTarget } from "@/lib/connections/tabs";
 import { isOAuthMcp, loginReturn, reasonKey } from "@/lib/connections/mcpOauth";
 import type { Connection } from "@/lib/connections/types";
@@ -102,8 +103,8 @@ export function ConnectionsView() {
   const scroller = useRef<HTMLDivElement>(null);
   const tab = target.tab;
   const all = Object.values(connections).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
-  const accounts = all.filter((c) => c.provider !== DATABASE);
-  const databases = all.filter((c) => c.provider === DATABASE);
+  const accounts = all.filter((c) => c.provider !== DATABASE && !isWarehouse(c.provider));
+  const databases = all.filter((c) => c.provider === DATABASE || isWarehouse(c.provider));
 
   // the link wins over the remembered tab: /connections?tab=<old or new name>
   useEffect(() => {

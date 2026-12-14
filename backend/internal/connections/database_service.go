@@ -17,7 +17,8 @@ func (s *Service) explorer(ctx context.Context, org, id string) (Connection, Dat
 	if err != nil {
 		return Connection{}, nil, err
 	}
-	if c.Provider != DatabaseProvider || c.Database == nil {
+	warehouse := IsWarehouse(c.Provider)
+	if !warehouse && (c.Provider != DatabaseProvider || c.Database == nil) {
 		return Connection{}, nil, invalid("not a database connection")
 	}
 	if err := s.usable(c); err != nil {
@@ -26,11 +27,28 @@ func (s *Service) explorer(ctx context.Context, org, id string) (Connection, Dat
 	if c.Status != StatusActive {
 		return Connection{}, nil, fmt.Errorf("%w: connection is %s", ErrConflict, c.Status)
 	}
+	if warehouse {
+		wx, ok := s.Providers[c.Provider].(WarehouseExplorer)
+		if !ok {
+			return Connection{}, nil, ErrUnknownProvider
+		}
+		return c, warehouseAdapter{wx}, nil
+	}
 	ex, ok := s.Providers[c.Provider].(DatabaseExplorer)
 	if !ok {
 		return Connection{}, nil, ErrUnknownProvider
 	}
 	return c, ex, nil
+}
+
+// warehouseAdapter lets the cloud warehouses go through the same admin path as the database source.
+type warehouseAdapter struct{ w WarehouseExplorer }
+
+func (a warehouseAdapter) Schema(ctx context.Context, h Handle, f SchemaFilter) (DBSchema, error) {
+	return a.w.ExploreSchema(ctx, h, f)
+}
+func (a warehouseAdapter) Query(ctx context.Context, h Handle, sql string) (DBResult, error) {
+	return a.w.ExploreQuery(ctx, h, sql)
 }
 
 // DatabaseSchema lists the tables and columns the database user may read (Settings > Connections > View tables).

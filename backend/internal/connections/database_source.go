@@ -224,6 +224,13 @@ type DatabaseExplorer interface {
 	Query(ctx context.Context, h Handle, sql string) (DBResult, error)
 }
 
+// WarehouseExplorer is the same pair of admin operations for the cloud warehouses (package warehouse). The method
+// names differ from DatabaseExplorer because that package already exports the agents' Schema/Query with other shapes.
+type WarehouseExplorer interface {
+	ExploreSchema(ctx context.Context, h Handle, f SchemaFilter) (DBSchema, error)
+	ExploreQuery(ctx context.Context, h Handle, sql string) (DBResult, error)
+}
+
 // Cloud data warehouse providers (package warehouse): read-only like the database source, generic (never gated by
 // VENDOR_INTEGRATIONS), and logged in with one secret (a JSON document) lent by the vault for the duration of a call.
 const (

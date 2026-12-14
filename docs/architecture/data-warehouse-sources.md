@@ -29,15 +29,25 @@ Nada llama a servidores nuestros: todo va de la instalación del cliente al alma
 
 ## Credenciales
 
-Un único secreto por conexión, un JSON que pega el administrador (tipo de conexión `api_key`), sellado en la bóveda con el
-cifrado de sobre existente (igual que la contraseña de PostgreSQL), prestado al proveedor solo durante una llamada y
-registrado como sospechoso para que ninguna salida lo contenga. Nunca se muestra ni un fragmento. Si el JSON está incompleto,
-`Probar` responde `wh_not_configured`.
+Un único secreto por conexión: un JSON (tipo de conexión `api_key`) que **ya no se pega a mano**: el formulario de cada
+almacén (`frontend/src/components/connections/WarehouseForm.tsx`, conversión en `frontend/src/lib/connections/whSource.ts`)
+pide campos guiados y arma el JSON al enviar. Se sella en la bóveda con el cifrado de sobre existente (igual que la
+contraseña de PostgreSQL), se presta al proveedor solo durante una llamada y se registra como sospechoso para que ninguna
+salida lo contenga. Nunca se muestra ni un fragmento. El token, la clave privada y el archivo de la cuenta de servicio viven en
+campos sin estado (no pasan por React) y se leen una vez al enviar. Si el JSON está incompleto, `Probar` responde
+`wh_not_configured`.
 
-- **Snowflake**: `{"account","token","token_type":"oauth|pat","warehouse","role","database","schema"}`.
-- **BigQuery**: `{"project_id","location","max_bytes_billed","service_account":{"client_email","private_key"}}` o, para
-  actuar como una persona, `{"project_id","access_token"}`.
-- **Databricks**: `{"host","warehouse_id","token","catalog","schema"}`.
+- **Snowflake**: `{"account","token_type":"keypair|oauth|pat","user","private_key","token","warehouse","role","database","schema"}`.
+  Con `keypair` firmamos un JWT RS256 de una hora (emisor `CUENTA.USUARIO.SHA256:<huella de la clave pública>`) y lo enviamos
+  como `KEYPAIR_JWT`; la clave privada debe ir sin contraseña y no sale de la bóveda.
+- **BigQuery**: `{"project_id","dataset","location","max_bytes_billed","service_account":{"client_email","private_key"}}` o, para
+  actuar como una persona, `{"project_id","access_token"}`. `dataset` (opcional) es el conjunto por defecto: el explorador
+  empieza ahí y las tablas sin calificar se resuelven en él. El formulario solo conserva el correo y la clave del archivo.
+- **Databricks**: `{"host","warehouse_id","token","catalog","schema"}`. El formulario pide la *ruta HTTP* del SQL warehouse
+  (`/sql/1.0/warehouses/<id>`) y extrae el `warehouse_id`.
+
+Los patrones `secret_regex` de los tres manifiestos usan `{2,}` (RE2 no admite repeticiones mayores de 1000: el patrón anterior
+hacía entrar en pánico la creación de cualquier conexión real de estos proveedores).
 
 ### En nombre de la persona
 
@@ -77,12 +87,23 @@ Se reutilizan los del origen PostgreSQL: `sql_empty`, `sql_too_long`, `sql_inval
 pide un secreto nuevo). Nuevos: `wh_not_configured` (secreto incompleto), `wh_unreachable` (no se llegó al almacén o dio
 un error del servidor) y `wh_query_failed` (el almacén rechazó la consulta; el motivo se entrega al agente como texto no
 fiable para que la corrija, la pantalla solo muestra la frase). Textos: `conn.db.err.wh_*` en `frontend/src/lib/i18n`;
-nombres y descripciones del catálogo: `conn.provider.{snowflake,bigquery,databricks}[.desc]`; ayuda de los campos del JSON:
-`conn.wh.secret.*`.
+nombres y descripciones del catálogo: `conn.provider.{snowflake,bigquery,databricks}[.desc]`; textos del formulario: `conn.wh.*`.
+
+## Pantallas de administración
+
+Las tres usan las mismas rutas y los mismos permisos que la base de datos propia (`connections:read` + `connections:manage`;
+las rutas de una conexión de un departamento privado siguen las reglas de oficina): `POST /connections/{id}/test` («Probar
+conexión»), `GET /connections/{id}/database/schema?schema=&table=` (tablas y columnas; para BigQuery el «esquema» es el
+conjunto de datos) y `POST /connections/{id}/database/query` (consulta de prueba, con las reglas de los agentes). El servicio
+(`connections/database_service.go`) acepta también los tres almacenes: los proveedores de `warehouse` implementan
+`WarehouseExplorer` (`ExploreSchema`/`ExploreQuery`, `warehouse/explore.go`), con las mismas formas `DBSchema`/`DBResult`. Cada
+llamada queda en la auditoría (`connection.db_schema_viewed`, `connection.db_test_query`) con huella y longitud del SQL, nunca el
+texto. En el asistente, «Guardar y probar conexión» crea la conexión y prueba; en el panel de la conexión hay «Editar conexión»
+(se escriben de nuevo los datos: el secreto está cifrado y no se puede mostrar), «Probar conexión», el explorador y la consulta.
+Los errores `wh_*`, `reauth_required` y `sql_timeout` tienen texto propio (`conn.wh.err.*`); la ayuda «(?)» de cada campo está en
+el registro de conceptos (`whSf*`, `whBq*`, `whDbx*`) con el permiso mínimo recomendado (rol o token de solo lectura).
 
 ## Pendiente
 
-- Pantallas de administración propias (formulario con los campos en vez de pegar JSON, explorador de esquema y consulta de
-  prueba como `DatabaseForm`): hoy se conecta desde el asistente de conexiones con el campo de clave.
-- Prueba contra cuentas reales de cada almacén (ver arriba).
+- Prueba contra cuentas reales de cada almacén (ver arriba), incluida la firma del JWT de par de claves de Snowflake.
 - Lección en learning.mymlflow.com (apps/learn del repo mlflow) por profesión: data engineer, data scientist y data analyst.

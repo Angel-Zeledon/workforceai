@@ -110,6 +110,20 @@ export const CONCEPT_GUIDE = {
   mcpSwitches: "ajustes",
   voiceMode: "tu-chat",
   uiAssist: "tu-chat",
+  whSfAccount: "ajustes",
+  whSfRole: "aprobaciones-y-seguridad",
+  whSfWarehouse: "ajustes",
+  whSfDatabase: "ajustes",
+  whSfAuth: "aprobaciones-y-seguridad",
+  whSfToken: "aprobaciones-y-seguridad",
+  whBqProject: "ajustes",
+  whBqDataset: "aprobaciones-y-seguridad",
+  whBqLocation: "ajustes",
+  whBqCredential: "aprobaciones-y-seguridad",
+  whDbxHost: "ajustes",
+  whDbxHttpPath: "ajustes",
+  whDbxCatalog: "aprobaciones-y-seguridad",
+  whDbxToken: "aprobaciones-y-seguridad",
 } as const satisfies Record<string, string | null>;
 
 export type ConceptId = keyof typeof CONCEPT_GUIDE;
