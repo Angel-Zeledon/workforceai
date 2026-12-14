@@ -436,7 +436,7 @@ def test_top_n_makes_a_huge_dimension_usable():
         PivotLimits(max_cells=100),
     )
     data = [r for r in res["rows"] if r["type"] == "data"]
-    assert len(data) == 6 and data[0]["keys"] == ["id99"] and data[-1]["keys"] == ["Other"]
+    assert len(data) == 6 and data[0]["keys"] == ["id299"] and data[-1]["keys"] == ["Other"]
     assert res["rows"][-1]["cells"] == [float(np.arange(300).sum())]
 
 

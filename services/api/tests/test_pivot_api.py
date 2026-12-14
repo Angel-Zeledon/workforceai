@@ -302,10 +302,10 @@ def test_saved_pivot_cap_is_evaluation_friendly_and_coded(client, monkeypatch):
 
 
 def test_evaluation_defaults_carry_the_pivot_caps():
-    from pycaret_server.config import evaluation_limits
+    from pycaret_server.config import DEFAULT_PLAN_LIMITS
 
-    lim = evaluation_limits()
-    assert lim.max_pivot_cells == 20_000 and lim.max_saved_pivots == 50 and lim.max_pivot_rows == 200_000
+    lim = DEFAULT_PLAN_LIMITS["evaluation"]
+    assert lim["max_pivot_cells"] == 20_000 and lim["max_saved_pivots"] == 50 and lim["max_pivot_rows"] == 200_000
 
 
 def test_only_the_owner_or_an_admin_edits_and_viewers_only_read(client):
