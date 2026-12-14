@@ -8,12 +8,12 @@ export interface DeptOffice {
 }
 export interface DeptViewer { admin: boolean }
 
-export const DEPT_TABS = ["summary", "calendar", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
+export const DEPT_TABS = ["summary", "calendar", "work", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
 export type DeptTab = (typeof DEPT_TABS)[number];
 
 const ALIAS: Record<string, DeptTab> = {
   resumen: "summary", personas: "people", agentes: "agents", carpetas: "folders", archivos: "folders",
-  reglas: "rules", aprobaciones: "rules", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity", calendario: "calendar", ciclos: "calendar",
+  reglas: "rules", aprobaciones: "rules", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity", calendario: "calendar", ciclos: "calendar", trabajo: "work",
   arranque: "start", "primera-semana": "start",
 };
 
@@ -24,7 +24,7 @@ export function resolveDeptTab(raw: string | null | undefined): DeptTab {
   return ALIAS[k] ?? "summary";
 }
 
-/** The tabs a person sees: a leader of the department sees all nine; somebody who only enters it (not its leader) does not
+/** The tabs a person sees: a leader of the department sees all ten; somebody who only enters it (not its leader) does not
  *  get the ones that change rules, money or the tree. */
 export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: boolean; champion?: boolean }, v: DeptViewer): DeptTab[] {
   // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General

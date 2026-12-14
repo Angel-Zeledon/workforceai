@@ -170,7 +170,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 	if cw.gw != nil {
 		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
 			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
-			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store),
+			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store), AILabel: aiLabel.Deck,
 			Templates: docHook, Terms: docHook}, Suspects: cw.sus, // «Mi plantilla» and the glossary (doc_templates.go)
 			CustomerOf: customerOf(cust), // B12: fs.* of a customer-scoped request stay inside that customer
 			AgentTools: func(actx context.Context, org, agentID string) ([]string, error) {

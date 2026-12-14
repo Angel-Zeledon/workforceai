@@ -420,6 +420,7 @@ func run(log *slog.Logger) error {
 	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
 	deps.M365, deps.M365Config = m365Svc, m365Cfg
 	deps.Goals = goalsSvc
+	wireBizWork(&deps, pg, rec, officesSvc, ws.drive) // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID)                              // F7: comments anchored to a passage of a file
@@ -477,6 +478,14 @@ func run(log *slog.Logger) error {
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
+	}
+	{ // Marketing and Dirección: reminders of agreements and the erasure of board-pack drafts (bizwork_jobs.go)
+		jobs := &bizJobs{log: log, dir: deps.Direction, accts: authStore, nsvc: notifySvc, psvc: pushSvc}
+		jobs.orgs, _ = store.(application.OrgLister)
+		if deps.Governance != nil {
+			jobs.holds = deps.Governance.Holds
+		}
+		jobs.start(ctx)
 	}
 	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
