@@ -205,7 +205,9 @@ def _runtime(db: Session, runtime_id: str) -> ServingRuntime:
 
 
 @router.get(
-    "/serving-runtimes/{runtime_id}/autoscale", summary="Get the autoscaler policy of a runtime"
+    "/serving-runtimes/{runtime_id}/autoscale",
+    tags=["serving"],
+    summary="Get the autoscaler policy of a runtime",
 )
 def get_autoscale(runtime_id: str, user: CurrentUser, db: DbDep) -> dict:
     rt = _runtime(db, runtime_id)
@@ -214,7 +216,9 @@ def get_autoscale(runtime_id: str, user: CurrentUser, db: DbDep) -> dict:
 
 
 @router.put(
-    "/serving-runtimes/{runtime_id}/autoscale", summary="Change the autoscaler policy of a runtime"
+    "/serving-runtimes/{runtime_id}/autoscale",
+    tags=["serving"],
+    summary="Change the autoscaler policy of a runtime",
 )
 def put_autoscale(runtime_id: str, body: AutoscaleBody, user: CurrentUser, db: DbDep) -> dict:
     rt = _runtime(db, runtime_id)
@@ -260,7 +264,9 @@ def put_autoscale(runtime_id: str, body: AutoscaleBody, user: CurrentUser, db: D
 
 
 @router.post(
-    "/serving-runtimes/{runtime_id}/autoscale/reconcile", summary="Run one autoscaler step now"
+    "/serving-runtimes/{runtime_id}/autoscale/reconcile",
+    tags=["serving"],
+    summary="Run one autoscaler step now",
 )
 def reconcile_now(runtime_id: str, user: CurrentUser, db: DbDep) -> dict:
     rt = _runtime(db, runtime_id)

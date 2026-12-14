@@ -966,7 +966,7 @@ def test_serving_tick_runs_every_part(world: World, fake) -> None:
     _deployment(w)
     _runtime(w)
     out = run_tick(sess_mod.session_factory)
-    assert set(out) == {"rollouts", "slo", "async_expired", "async_requeued", "runtimes", "streams"}
+    assert set(out) == {"rollouts", "slo", "autoscale", "async_expired", "async_requeued", "runtimes", "streams"}
     assert "failed" not in out.values()
 
 

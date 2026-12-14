@@ -126,6 +126,10 @@ class UsageItem(BaseModel):
         "agent_memory_items",
         "open_requests",
         "materializations",
+        "fleet_actions_today",
+        "runbooks",
+        "breach_workflows",
+        "autoscale_policies",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).

@@ -523,9 +523,6 @@ def test_autoscaler_scales_to_zero_and_wakes(world: World) -> None:
     cluster, _pool, rt = _cluster_pool_runtime(w)
     kube = _kube(cluster)
     assert kube.get("Deployment", "serving-fraud")["spec"]["replicas"] == 1
-    assert (
-        kube.get("HorizontalPodAutoscaler", "serving-fraud") is not None
-    )  # not controller-managed yet
     dep, _ = _deployment(w, "alpha")
     r = w.client.put(
         f"{API}/deployments/{dep}/serving",
