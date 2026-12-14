@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server import authz
 from pycaret_server.entities import registry, scope
-from pycaret_server.perms import service as perms
+from pycaret_server.perms import service as acl
 
 
 log = logging.getLogger(__name__)
@@ -128,7 +128,7 @@ def search(
         cond = _text_filter(db, plan, q, pg, trgm)
         if cond is None:
             continue
-        hidden = perms.hidden_ids(db, user, workspace_id, spec.kind)
+        hidden = acl.hidden_ids(db, user, workspace_id, spec.kind)
         stmt = plan.select().where(plan.in_workspace(workspace_id, visible, hidden_ids=hidden), cond)
         name_col = spec.column(spec.name_attr)
         stmt = stmt.order_by(func.length(name_col) if name_col is not None else plan.model.id).limit(per_kind * 4)
@@ -179,7 +179,7 @@ def resolve(
         return None
     if spec.permission not in authz.effective_permissions(db, user, workspace_id):
         return None
-    hidden = perms.hidden_ids(db, user, workspace_id, spec.kind)
+    hidden = acl.hidden_ids(db, user, workspace_id, spec.kind)
     row = db.execute(
         plan.select().where(
             plan.in_workspace(workspace_id, visible_project_ids(db, user, workspace_id), listing=False, hidden_ids=hidden),
