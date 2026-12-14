@@ -2,6 +2,13 @@
 
 Léelo junto con `CLAUDE.md` (decisiones del dueño) y `docs/plans/2026-12-14-traspaso-despliegue.md` (cómo desplegar).
 
+## 0. Un solo repositorio
+
+Desde el 2026-12-14 este repo (`Angel-Zeledon/workforceai`) contiene las dos apps: Office en la raíz y el antiguo
+repo mlflow completo, con su historia, en `mlflow/` (`mlflow/apps/web` = Labs, `mlflow/apps/portal`,
+`mlflow/apps/site`, `mlflow/apps/learn`). El repo `Angel-Zeledon/mlflow` queda como histórico; no se sube nada allí.
+Donde este documento dice «repo mlflow», léase la carpeta `mlflow/`.
+
 ## 1. Qué es el producto ahora
 
 **Una sola marca: mymlflow.** Dos productos **independientes** (cada uno con sus cuentas, su instalación y su licencia

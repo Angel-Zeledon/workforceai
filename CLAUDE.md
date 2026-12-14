@@ -4,15 +4,20 @@
 
 ## Marca y dominios (decisión del dueño, 2026-12-14)
 
+**Un solo repositorio (decisión del dueño, 2026-12-14):** este repo (GitHub `Angel-Zeledon/workforceai`) contiene las
+dos apps: Office en la raíz y todo lo que era el repo mlflow (Labs, portal, landing, learning) en `mlflow/`, con su
+historia. El repo `Angel-Zeledon/mlflow` queda solo como histórico: no se sube nada allí. Las reglas de cada parte de
+`mlflow/` están en sus propios `CLAUDE.md`/`AGENTS.md`.
+
 Una sola marca, **mymlflow**, con dos productos **independientes** (cuentas e instalaciones separadas, cada uno con su
 licencia on-premise):
 - **mymlflow Office** (es: «mymlflow Oficinas»): esta app, en **office.mymlflow.com**.
-- **mymlflow Labs** (es: «mymlflow Laboratorio»): la plataforma de ML/datos del repo `Documents/angel/mlflow`
-  (`apps/web`), en **labs.mymlflow.com**.
-- **app.mymlflow.com**: portal de transición para elegir una de las dos apps (`apps/portal` del repo mlflow).
-- Landing y documentación unidas en **mymlflow.com** (`apps/site` del repo mlflow): Office en `/office` y
+- **mymlflow Labs** (es: «mymlflow Laboratorio»): la plataforma de ML/datos, en la carpeta **`mlflow/`** de este
+  repo (`mlflow/apps/web`), en **labs.mymlflow.com**.
+- **app.mymlflow.com**: portal de transición para elegir una de las dos apps (`mlflow/apps/portal`).
+- Landing y documentación unidas en **mymlflow.com** (`mlflow/apps/site`): Office en `/office` y
   `/docs/office`, Labs en `/labs` y las rutas de `/docs` de siempre. La landing vieja de este repo (`landing/`) se eliminó.
-- Aprendizaje unido en **learning.mymlflow.com** (`apps/learn` del repo mlflow), dividido en Oficinas (`/office`) y
+- Aprendizaje unido en **learning.mymlflow.com** (`mlflow/apps/learn`), dividido en Oficinas (`/office`) y
   Laboratorio (`/labs`). Lo que se construye aquí se enseña allí, en cursos `product: office`, por profesión cuando
   aplique (data engineer, data scientist, data analyst) y con «Si vienes de…».
 - **Cómo se presentan (decisión del dueño, 2026-12-14):** Office es el producto principal y completo; una oficina cubre
