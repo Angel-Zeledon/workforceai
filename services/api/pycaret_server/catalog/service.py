@@ -538,9 +538,12 @@ def list_assets(
     db: Session, workspace_id: str, *, ids: list[str] | None = None, tag: str | None = None, owner: str | None = None,
     steward: str | None = None, certification: str | None = None, sensitivity_class: str | None = None,
     term: str | None = None, freshness: str | None = None, sort: str = "name", limit: int = 50, offset: int = 0,
-    q: str | None = None,
+    q: str | None = None, user: Any = None,
 ) -> dict[str, Any]:
-    """One page of the catalog plus facet counts over the matching datasets."""
+    """One page of the catalog plus facet counts over the matching datasets.
+
+    With ``user``, datasets restricted away from them (perm-coherence) are left out, facets included.
+    """
     col_index.ensure_synced(db, workspace_id)
     stmt = select(DataSource).where(DataSource.workspace_id == workspace_id)
     if ids is not None:
@@ -591,6 +594,10 @@ def list_assets(
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(DataSource.name.ilike(like), DataSource.description.ilike(like)))
     sources = list(db.scalars(stmt.order_by(DataSource.name)))
+    if user is not None:
+        from pycaret_server.perms import service as perms
+
+        sources = perms.filter_visible(db, user, workspace_id, "data_source", sources)
     f = facts(db, workspace_id, sources)
     if freshness:
         sources = [s for s in sources if f[s.id]["freshness"]["status"] == freshness]

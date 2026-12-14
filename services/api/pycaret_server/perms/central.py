@@ -75,6 +75,8 @@ RULES: tuple[Rule, ...] = (
     _r(rf"^{_API}/data-sources/\{{data_source_id\}}", "data_source_id", "data_source"),
     _r(rf"^{_API}/data-sources/\{{source_id\}}", "source_id", "data_source"),
     _r(rf"^{_WS}/datasets/\{{data_source_id\}}", "data_source_id", "data_source"),
+    # INT22c: science reads a dataset's columns by id (its run body is checked in science.datasets).
+    _r(rf"^{_WS}/science/datasets/\{{data_source_id\}}", "data_source_id", "data_source"),
 )
 
 

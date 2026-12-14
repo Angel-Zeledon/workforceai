@@ -53,6 +53,9 @@ def load_columns(db: Session, user: Any, workspace_id: str, data_source_id: str,
     ds = ask_data._data_source(db, user, data_source_id)  # noqa: SLF001
     if ds.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    from pycaret_server.perms import service as perms
+
+    perms.require_viewer_of(db, user, "data_source", ds.id)  # a restricted dataset stays out of reach
     viewer = ask_data._viewer(db, user, ds)  # noqa: SLF001
     with ask_data._slot():  # noqa: SLF001
         prepared = ask_data._prepare(ds, user, db, viewer)  # noqa: SLF001
@@ -79,6 +82,9 @@ def dataset_columns(db: Session, user: Any, workspace_id: str, data_source_id: s
     ds = ask_data._data_source(db, user, data_source_id)  # noqa: SLF001
     if ds.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    from pycaret_server.perms import service as perms
+
+    perms.require_viewer_of(db, user, "data_source", ds.id)  # a restricted dataset stays out of reach
     viewer = ask_data._viewer(db, user, ds)  # noqa: SLF001
     with ask_data._slot():  # noqa: SLF001
         prepared = ask_data._prepare(ds, user, db, viewer)

@@ -94,7 +94,7 @@ def list_catalog(
     """Every dataset with its owner, tags, certification, sensitivity, freshness and trust score."""
     _require_access(user, db, workspace_id)
     return service.list_assets(
-        db, workspace_id, q=q, tag=tag, owner=owner, steward=steward, certification=certification,
+        db, workspace_id, user=user, q=q, tag=tag, owner=owner, steward=steward, certification=certification,
         sensitivity_class=sensitivity_class, term=term, freshness=freshness, sort=sort, limit=limit, offset=offset,
     )
 

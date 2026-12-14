@@ -52,7 +52,7 @@ def search(
     """Datasets matching ``q`` (name, description, tag, column, glossary term), with facets applied."""
     q = (q or "").strip()[: entity_search.MAX_QUERY]
     if len(q) < MIN_QUERY:
-        out = service.list_assets(db, workspace_id, sort="name" if sort == "relevance" else sort, limit=limit, offset=offset, **facets)
+        out = service.list_assets(db, workspace_id, user=user, sort="name" if sort == "relevance" else sort, limit=limit, offset=offset, **facets)
         return {"query": q, "terms": [], **out, "too_short": bool(q)}
     col_index.ensure_synced(db, workspace_id)
     res = entity_search.search(db, user, workspace_id, q, kinds=KINDS, limit=HITS, per_kind=HITS // 2)
@@ -108,7 +108,7 @@ def search(
         for tag in tags or []:
             if low in tag:
                 add(asset_id, 60.0, {"type": "tag", "name": tag})
-    out = service.list_assets(db, workspace_id, ids=list(found), sort="name", limit=len(found) + 1, offset=0, **facets)
+    out = service.list_assets(db, workspace_id, user=user, ids=list(found), sort="name", limit=len(found) + 1, offset=0, **facets)
     items = out["items"]
     for it in items:
         it["matched"] = found[it["id"]]["matched"]
