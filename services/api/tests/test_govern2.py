@@ -801,6 +801,7 @@ def test_unity_catalog_sync(env):
     client.put(f"{API}/registered-models/{mid}/aliases/ghost", json={"version": 1}, headers=h)
 
     calls: list[tuple[str, str, dict]] = []
+    made: set[str] = set()  # the catalog remembers what the first run created
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
@@ -809,7 +810,9 @@ def test_unity_catalog_sync(env):
         if request.method == "GET" and request.url.path.endswith("/versions"):
             return httpx.Response(200, json={"model_versions": [{"version": 2}]})
         if request.method == "GET":
-            return httpx.Response(404)
+            return httpx.Response(200, json={}) if made else httpx.Response(404)
+        if request.method == "POST" and request.url.path.endswith("/unity-catalog/models"):
+            made.add(body.get("name", ""))
         return httpx.Response(200, json={})
 
     net.set_test_transport(httpx.MockTransport(handler))
@@ -825,9 +828,11 @@ def test_unity_catalog_sync(env):
     assert posts[0][2]["name"] == "churn_model" and posts[0][2]["catalog_name"] == "main"
     assert "@champion -> v2" in posts[0][2]["comment"]
     # the second run finds the model: PATCH, and the alias is only set where the version exists
+    # (champion -> v2 is in the catalog, ghost -> v1 is not)
     calls.clear()
     r = client.post(f"{API}/catalog-connections/{conn}/sync", headers=h)
-    assert r.json()["summary"] == {"models": 1, "created": 0, "updated": 1, "aliases": 0}
+    assert r.json()["summary"] == {"models": 1, "created": 0, "updated": 1, "aliases": 1}
+    assert [c[1].rsplit("/", 1)[-1] for c in calls if c[0] == "PUT"] == ["champion"]
 
 
 def test_unity_catalog_alias_put_when_catalog_has_the_version(env):
@@ -996,7 +1001,7 @@ def test_sink_failure_keeps_the_cursor_and_retries(env):
     net.set_test_transport(httpx.MockTransport(handler))
     sink = client.post(
         f"{API}/workspaces/{ws}/audit-sinks",
-        json={"kind": "http", "name": "siem", "config": {"url": "https://siem.example.com/in", "style": "splunk_hec"}, "start": "beginning"},
+        json={"kind": "http", "name": "siem", "config": {"url": "https://siem.example.com/in"}, "start": "beginning"},
         headers=h,
     ).json()["id"]
     _own_rows(ws, 2)

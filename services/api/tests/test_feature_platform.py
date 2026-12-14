@@ -341,8 +341,8 @@ def test_expression_and_aggregate_rules_and_quarantine_plan():
 
     df = pd.DataFrame({"a": [1, 2, 3, -4], "b": [10, 20, 30, 40]})
     plan = [
-        {"id": "r1", "type": "expression", "params": {"expr": "a > 0"}},
-        {"id": "r2", "type": "aggregate", "params": {"stat": "mean", "column": "b", "min": 0, "max": 100}},
+        {"id": "r1", "type": "expression", "expr": "a > 0"},
+        {"id": "r2", "type": "aggregate", "stat": "mean", "column": "b", "min": 0, "max": 100},
     ]
     items, total, mask = rules.quarantine_plan(df, plan, limit=10)
     assert total == 1 and mask.tolist() == [False, False, False, True]
