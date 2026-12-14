@@ -22,6 +22,7 @@ import { lineageApi } from '@/api/endpoints';
 import { datavalApi } from '@/api/dataval';
 import { Button } from '@/components/ui/Button';
 import type { LineageEdge } from '@/api/types';
+import { Govern2Lineage } from '@/components/govern2/Govern2Lineage';
 import { Pagination } from '@/components/ui/Pagination';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -397,6 +398,7 @@ export function LineagePanel() {
           />
         </section>
       )}
+      <Govern2Lineage wsId={wsId} />
     </div>
   );
 }

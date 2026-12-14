@@ -1024,6 +1024,9 @@ def delete_deployment(
     event_payload = _deployment_event_payload(d, user)
     # The public form goes with its deployment even where the database does not enforce the cascade.
     db.execute(delete(PublicForm).where(PublicForm.deployment_id == d.id))
+    from pycaret_server.api.comments import delete_comments_for
+
+    delete_comments_for(db, "deployment", d.id)
     db.delete(d)
     db.commit()
     _fire_webhook("deployment.deleted", event_payload)

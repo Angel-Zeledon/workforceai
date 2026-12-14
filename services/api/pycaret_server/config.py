@@ -171,6 +171,12 @@ class PlanLimits(BaseModel):
     max_feature_transforms: int | None = Field(default=None, ge=0)
     max_quarantined_rows: int | None = Field(default=None, ge=0)
 
+    # Governance: audit-log streams, external catalog connections and model versions that
+    # enter the workspace through a copy or a bundle per UTC day. ``None`` = unlimited.
+    max_audit_sinks: int | None = Field(default=None, ge=0)
+    max_catalog_connections: int | None = Field(default=None, ge=0)
+    max_model_transfers_per_day: int | None = Field(default=None, ge=0)
+
     # LLM traces (``genai``): new traces accepted per workspace per UTC day, and the
     # longest time (days) one is kept. ``None`` = the install's settings.
     max_traces_per_day: int | None = Field(default=None, ge=0)
@@ -278,6 +284,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_action_rules": 5,
         "max_action_destinations": 5,
         "max_forecast_series": 20,
+        "max_audit_sinks": 2,
+        "max_catalog_connections": 2,
+        "max_model_transfers_per_day": 10,
         "max_traces_per_day": 1_000,
         "max_trace_retention_days": 14,
         "max_online_evals_per_day": 200,
@@ -1665,6 +1674,16 @@ class Settings(BaseSettings):
     genai_online_interval_seconds: int = Field(120, ge=10)
     genai_max_online_rules: int = Field(20, ge=1)
     genai_max_mask_rules: int = Field(50, ge=1)
+    # --- Registry and governance (govern2) ---
+    #: Largest model bundle (bytes) a workspace may import or export.
+    transfer_max_bytes: int = Field(512 * 1024 * 1024, ge=1024)
+    #: GitHub REST base URL for registry commit statuses (a GitHub Enterprise URL works too).
+    github_api_url: str = "https://api.github.com"
+    #: Seconds between runs of the audit-stream shipper, rows per batch, and the pause
+    #: (seconds) before a row is shipped so late commits keep their order.
+    audit_sink_interval_seconds: int = Field(30, ge=5)
+    audit_sink_batch: int = Field(500, ge=1, le=5000)
+    audit_sink_lag_seconds: int = Field(5, ge=0, le=600)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

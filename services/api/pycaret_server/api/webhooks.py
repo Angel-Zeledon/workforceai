@@ -53,6 +53,13 @@ VALID_EVENT_TYPES = {
     "deployment.rollout_rolled_back",
     "async_prediction.finished",
     "monitor.alert",
+    "registry.version_created",
+    "registry.version_imported",
+    "registry.stage_changed",
+    "registry.alias_moved",
+    "registry.alias_removed",
+    "registry.approval_requested",
+    "registry.approval_decided",
 }
 
 

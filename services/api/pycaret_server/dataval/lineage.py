@@ -47,6 +47,7 @@ KINDS = (
     "deployment",
     "prediction_run",
     "batch_prediction",
+    "external_model_version",
 )
 Node = tuple[str, str]
 
@@ -189,7 +190,28 @@ def build(db: Session, workspace_id: str) -> Graph:
         .order_by(Lineage.created_at.desc()).limit(EDGE_CAP)
     ).all():
         g.edge((e.source_kind, e.source_id), (e.target_kind, e.target_id), e.relation, stored=True)
+    _transfers(db, workspace_id, g)
     return g
+
+
+def _transfers(db: Session, workspace_id: str, g: Graph) -> None:
+    """Versions copied, exported or imported across workspaces and installations (govern2)."""
+    from pycaret_server.govern2.models import ModelTransfer
+
+    rows = db.scalars(
+        select(ModelTransfer).where(ModelTransfer.workspace_id == workspace_id, ModelTransfer.local_version_id.is_not(None))
+        .order_by(ModelTransfer.created_at.desc()).limit(500)
+    ).all()
+    for t in rows:
+        peer_id = t.peer_version_id or t.bundle_sha256 or t.id
+        where = "another workspace" if t.peer_kind == "workspace" else f"installation {t.peer_key_id or ''}".strip()
+        g.node("external_model_version", peer_id, f"{t.peer_model_name or 'model'} v{t.peer_version or '?'} ({where})",
+               peer_workspace_id=t.peer_workspace_id, peer_kind=t.peer_kind)
+        local = ("registered_model_version", t.local_version_id)
+        if t.direction == "import":
+            g.edge(("external_model_version", peer_id), local, "imported_as")
+        else:
+            g.edge(local, ("external_model_version", peer_id), "exported_as")
 
 
 def _serialise(g: Graph, keep: set[Node] | None = None) -> dict[str, Any]:

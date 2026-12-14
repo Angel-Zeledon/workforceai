@@ -1,0 +1,77 @@
+---
+title: "Transmisiones de auditoría: syslog, HTTP y S3 Object Lock"
+description: "Envía el registro de auditoría de un espacio de trabajo a tu SIEM o a un almacenamiento de solo escritura a medida que ocurre."
+status: complete
+updated: "2026-12-09"
+---
+
+Una **transmisión de auditoría** envía el registro de auditoría de un espacio de trabajo a otro sistema cuando aparecen filas nuevas, de modo que tu equipo de seguridad tiene su propia copia que el espacio no puede modificar. Un administrador del espacio gestiona las transmisiones en **Ajustes, Auditoría**.
+
+Cada registro tiene los campos de la exportación de auditoría (hora, usuario, acción, objetivo, estado, dirección, contenido) más los campos de la cadena de hashes del registro (`chain_seq`, `prev_hash`, `entry_hash`), para que el receptor pueda comprobar que no falta ni se alteró nada.
+
+La entrega es **en orden y al menos una vez**. Una transmisión recuerda la última fila entregada. Si el destino está caído, la siguiente ejecución continúa desde el mismo punto, y una fila puede llegar dos veces tras un fallo a mitad de un lote. Las filas más recientes que unos segundos esperan, para que una confirmación tardía conserve su lugar. Al crearla elige **Solo filas nuevas** o **Empezar desde el principio** (envía primero el registro existente).
+
+## Syslog
+
+Los mensajes siguen RFC 5424 (facilidad `local0`, severidad informativa) con el registro JSON como mensaje y la acción como identificador del mensaje.
+
+Ajustes: `host`, `port` (514 por defecto), `protocol` (`udp` o `tcp`), `app_name`.
+
+> UDP es de **mejor esfuerzo**: el servidor no puede saber si un datagrama llegó, así que una transmisión por UDP nunca informa de un error de entrega. Usa `tcp` cuando no puedas perder registros. TCP envía un mensaje por línea.
+
+El host debe ser alcanzable desde el servidor y no ser una dirección privada o interna, salvo que tu operador lo permita.
+
+## HTTP (JSON o Splunk HEC)
+
+Ajustes: `url`, `style` y el token como credencial.
+
+- `json`: un `POST` con `{"source": "mymlflow", "events": [...]}` y `Authorization: Bearer <token>`.
+- `splunk_hec`: eventos de Splunk HTTP Event Collector (`time`, `source`, `sourcetype` `mymlflow:audit`, `event`) con `Authorization: Splunk <token>`.
+
+Cualquier respuesta que no sea 2xx cuenta como fallo y se reintenta en la siguiente ejecución. No se siguen redirecciones.
+
+## S3 con Object Lock
+
+Cada lote se escribe como un objeto NDJSON, `prefix/workspace-id/AAAA/MM/DD/firstid_lastid.ndjson`, con una fecha de retención de **Object Lock**. Hasta que termine, nadie (ni siquiera el propietario de la cuenta en modo de cumplimiento) puede cambiar ni borrar el objeto.
+
+Ajustes: `bucket`, `prefix` (por defecto `audit`), `region`, `endpoint_url` (opcional, para almacenamiento compatible con S3), `lock_mode` (`COMPLIANCE` o `GOVERNANCE`, por defecto `COMPLIANCE`), `retention_days` (365 por defecto). La credencial es un identificador de clave de acceso y su secreto.
+
+> **El bucket debe tener Object Lock activado al crearse.** No se puede activar después en un bucket existente sin ayuda de tu proveedor de nube. Con un bucket sin Object Lock, cada subida falla y la transmisión muestra el error. Usa credenciales limitadas a `s3:PutObject` (y `s3:PutObjectRetention`) en ese prefijo. Nunca se usan credenciales ambientales del servidor.
+
+El destino S3 necesita `boto3` en el servidor (`pip install pycaret-server[s3]`; la imagen estándar lo incluye).
+
+## Crear y comprobar una transmisión
+
+1. **Añadir transmisión**, elige el tipo y completa los ajustes.
+2. Selecciona **Enviar registro de prueba**. Se envía un registro marcador (`audit.stream.test`, no una fila de auditoría) para que veas que llega.
+3. Selecciona **Enviar ahora** para entregar lo pendiente, o espera a la programación.
+
+La lista muestra el estado, las filas enviadas, la hora de la última entrega y el último error.
+
+```bash
+curl -X POST "$MYMLFLOW/api/v1/workspaces/$WS/audit-sinks" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"kind":"s3","name":"vault","start":"now",
+       "config":{"bucket":"acme-audit","region":"eu-west-1","retention_days":730},
+       "secret":{"access_key_id":"AKIA...","secret_access_key":"..."}}'
+```
+
+```python
+sink = c.governance.create_audit_sink(
+    ws, "http", "splunk", {"url": "https://splunk.example.com:8088/services/collector", "style": "splunk_hec"},
+    secret="token-hec",
+)
+print(c.governance.test_audit_sink(sink["id"]))
+print(c.governance.ship_audit_sink(sink["id"]))
+```
+
+## Ajustes y límites
+
+| Nombre | Por defecto | Significado |
+|---|---|---|
+| `PYCARET_AUDIT_SINK_INTERVAL_SECONDS` | 30 | Cada cuánto envía el servidor las filas pendientes |
+| `PYCARET_AUDIT_SINK_BATCH` | 500 | Filas por entrega (de 1 a 5000) |
+| `PYCARET_AUDIT_SINK_LAG_SECONDS` | 5 | Las filas más recientes que esto esperan |
+| `max_audit_sinks` | 2 | Cuentas de evaluación: transmisiones por espacio |
+
+Las transmisiones son independientes del ajuste de **retención** de auditoría del espacio: las filas ya enviadas permanecen en el destino cuando el espacio las borra. Las credenciales se guardan cifradas y nunca se devuelven.

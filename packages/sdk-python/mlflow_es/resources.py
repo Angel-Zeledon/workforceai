@@ -3799,3 +3799,267 @@ class Automl(_Resource):
         if logo_png_b64 is not None:
             body["logo_png_b64"] = logo_png_b64
         return self._http.json("PUT", f"/workspaces/{workspace_id}/autodoc-template", json=body)
+
+
+# ----------------------------------------------------- registry governance
+
+
+class Governance(_Resource):
+    """Aliases, promotion across workspaces and installations, CI status, column lineage,
+    OpenLineage, catalog sync, audit streams and comments on models and deployments."""
+
+    # --- aliases
+    def aliases(self, model_id: str) -> list[dict[str, Any]]:
+        """Aliases (``champion``...) of a registered model and the version each points at."""
+        return list(self._http.json("GET", f"/registered-models/{model_id}/aliases") or [])
+
+    def set_alias(
+        self, model_id: str, alias: str, *, version: int | None = None, version_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Create the alias or move it to ``version`` (number) or ``version_id``."""
+        body = {"version": version, "version_id": version_id}
+        return self._http.json("PUT", f"/registered-models/{model_id}/aliases/{alias}", json=body)
+
+    def delete_alias(self, model_id: str, alias: str) -> list[dict[str, Any]]:
+        return self._http.json("DELETE", f"/registered-models/{model_id}/aliases/{alias}")
+
+    def event_names(self) -> dict[str, Any]:
+        """Registry events a webhook or a CI link can listen to."""
+        return self._http.json("GET", "/registry-events")
+
+    # --- transfers
+    def copy_version(
+        self, model_id: str, version_id: str, workspace_id: str, *, name: str | None = None
+    ) -> dict[str, Any]:
+        """Copy a version into another workspace of this installation (staging there)."""
+        return self._http.json(
+            "POST",
+            f"/registered-models/{model_id}/versions/{version_id}/copy",
+            json={"workspace_id": workspace_id, "name": name},
+        )
+
+    def export_bundle(
+        self, model_id: str, version_id: str, path: str | os.PathLike[str] | None = None
+    ) -> bytes | Path:
+        """The signed bundle of a version: bytes, or saved to ``path`` (returns the path)."""
+        response = self._http.request("GET", f"/registered-models/{model_id}/versions/{version_id}/bundle")
+        if path is None:
+            return response.content
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(response.content)
+        return target
+
+    def inspect_bundle(self, workspace_id: str, source: FileInput) -> dict[str, Any]:
+        """What a bundle holds and whether this workspace would accept it (stores nothing)."""
+        factory, _name = _file_factory(source, "model.mlbundle.zip")
+        return self._http.json("POST", f"/workspaces/{workspace_id}/model-bundles/inspect", files=factory)
+
+    def import_bundle(
+        self, workspace_id: str, source: FileInput, *, name: str | None = None
+    ) -> dict[str, Any]:
+        """Import a signed bundle as a new ``staging`` version (the validator gate applies)."""
+        factory, _name = _file_factory(source, "model.mlbundle.zip")
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/model-bundles", files=factory, params={"name": name}
+        )
+
+    def transfers(self, workspace_id: str, *, model_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        params = {"model_id": model_id, "limit": limit}
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/model-transfers", params=params) or [])
+
+    def transfer_settings(self, workspace_id: str) -> dict[str, Any]:
+        """Whether sources must be validated, this installation's public key, imports today."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/transfer-settings")
+
+    def set_transfer_settings(self, workspace_id: str, *, require_validated_source: bool) -> dict[str, Any]:
+        return self._http.json(
+            "PUT",
+            f"/workspaces/{workspace_id}/transfer-settings",
+            json={"require_validated_source": require_validated_source},
+        )
+
+    def trusted_keys(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/transfer-keys") or [])
+
+    def trust_key(self, workspace_id: str, public_key: str, label: str) -> dict[str, Any]:
+        """Trust the (base64) public key of another installation."""
+        return self._http.json(
+            "POST",
+            f"/workspaces/{workspace_id}/transfer-keys",
+            json={"public_key": public_key, "label": label},
+        )
+
+    def untrust_key(self, workspace_id: str, key_row_id: str) -> None:
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/transfer-keys/{key_row_id}")
+
+    # --- CI commit status
+    def ci_links(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/registry-ci-links") or [])
+
+    def create_ci_link(
+        self,
+        workspace_id: str,
+        git_repository_id: str,
+        *,
+        registered_model_id: str | None = None,
+        context: str = "mymlflow/registry",
+        events: Sequence[str] | None = None,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        body = {
+            "git_repository_id": git_repository_id,
+            "registered_model_id": registered_model_id,
+            "context": context,
+            "events": list(events) if events is not None else None,
+            "enabled": enabled,
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/registry-ci-links", json=body)
+
+    def update_ci_link(self, link_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/registry-ci-links/{link_id}", json=fields)
+
+    def delete_ci_link(self, link_id: str) -> None:
+        self._http.json("DELETE", f"/registry-ci-links/{link_id}")
+
+    def test_ci_link(self, link_id: str, sha: str) -> dict[str, Any]:
+        """Send a ``pending`` commit status on ``sha`` to check the repository and token."""
+        return self._http.json("POST", f"/registry-ci-links/{link_id}/test", json={"sha": sha})
+
+    # --- lineage
+    def version_column_lineage(self, model_id: str, version_id: str) -> dict[str, Any]:
+        """Which source columns reach a model version, through which steps."""
+        return self._http.json("GET", f"/registered-models/{model_id}/versions/{version_id}/column-lineage")
+
+    def spec_column_lineage(self, spec_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/pipeline-specs/{spec_id}/column-lineage")
+
+    def column_impact(self, workspace_id: str, data_source_id: str, column: str) -> dict[str, Any]:
+        """Specs, models and deployments that read a column of a data source."""
+        return self._http.json(
+            "GET",
+            f"/workspaces/{workspace_id}/lineage/column-impact",
+            params={"data_source_id": data_source_id, "column": column},
+        )
+
+    def cross_workspace_lineage(self, workspace_id: str) -> dict[str, Any]:
+        """Copies, exports and imports of this workspace as edges."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/lineage/cross-workspace")
+
+    def openlineage(
+        self,
+        workspace_id: str,
+        *,
+        since: str | None = None,
+        limit: int = 100,
+        version_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """OpenLineage ``COMPLETE`` run events (JSON), one per training run that made a version."""
+        params = {"since": since, "limit": limit, "version_id": version_id}
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/lineage/openlineage", params=params) or [])
+
+    def emit_openlineage(
+        self,
+        workspace_id: str,
+        url: str,
+        *,
+        api_key: str | None = None,
+        version_id: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Have the server post the events to an OpenLineage collector."""
+        body = {"url": url, "api_key": api_key, "version_id": version_id, "limit": limit}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/lineage/openlineage/emit", json=body)
+
+    # --- catalogs
+    def catalogs(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/catalog-connections") or [])
+
+    def create_catalog(
+        self,
+        workspace_id: str,
+        kind: str,
+        name: str,
+        config: Mapping[str, Any],
+        secret: str,
+        *,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """``kind`` is ``unity_catalog`` or ``purview``; ``secret`` is the token / client secret."""
+        body = {"kind": kind, "name": name, "config": dict(config), "secret": secret, "enabled": enabled}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/catalog-connections", json=body)
+
+    def update_catalog(self, conn_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/catalog-connections/{conn_id}", json=fields)
+
+    def delete_catalog(self, conn_id: str) -> None:
+        self._http.json("DELETE", f"/catalog-connections/{conn_id}")
+
+    def test_catalog(self, conn_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/catalog-connections/{conn_id}/test")
+
+    def sync_catalog(self, conn_id: str) -> dict[str, Any]:
+        """Publish models and lineage to the catalog now."""
+        return self._http.json("POST", f"/catalog-connections/{conn_id}/sync")
+
+    # --- audit streams
+    def audit_sinks(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/audit-sinks") or [])
+
+    def create_audit_sink(
+        self,
+        workspace_id: str,
+        kind: str,
+        name: str,
+        config: Mapping[str, Any],
+        *,
+        secret: str | Mapping[str, str] | None = None,
+        start: str = "now",
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """``kind``: ``syslog``, ``http`` or ``s3``; ``start``: ``now`` or ``beginning``."""
+        body = {
+            "kind": kind,
+            "name": name,
+            "config": dict(config),
+            "secret": dict(secret) if isinstance(secret, Mapping) else secret,
+            "start": start,
+            "enabled": enabled,
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/audit-sinks", json=body)
+
+    def update_audit_sink(self, sink_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/audit-sinks/{sink_id}", json=fields)
+
+    def delete_audit_sink(self, sink_id: str) -> None:
+        self._http.json("DELETE", f"/audit-sinks/{sink_id}")
+
+    def test_audit_sink(self, sink_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/audit-sinks/{sink_id}/test")
+
+    def ship_audit_sink(self, sink_id: str) -> dict[str, Any]:
+        """Ship the pending audit rows now."""
+        return self._http.json("POST", f"/audit-sinks/{sink_id}/ship")
+
+    # --- comments on models and deployments
+    def model_comments(self, model_id: str, *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
+        return self._http.json(
+            "GET", f"/registered-models/{model_id}/comments", params={"limit": limit, "offset": offset}
+        )
+
+    def comment_model(self, model_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/registered-models/{model_id}/comments", json={"body": body})
+
+    def deployment_comments(self, deployment_id: str, *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
+        return self._http.json(
+            "GET", f"/deployments/{deployment_id}/comments", params={"limit": limit, "offset": offset}
+        )
+
+    def comment_deployment(self, deployment_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/deployments/{deployment_id}/comments", json={"body": body})
+
+    def edit_comment(self, comment_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/comments/{comment_id}", json={"body": body})
+
+    def delete_comment(self, comment_id: str) -> None:
+        self._http.json("DELETE", f"/comments/{comment_id}")

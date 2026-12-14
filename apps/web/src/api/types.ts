@@ -166,11 +166,18 @@ export interface ProjectMembers {
   items: ProjectMember[];
 }
 
-export type CommentTargetType = 'experiment' | 'pipeline_spec' | 'run';
+export type CommentTargetType =
+  | 'experiment'
+  | 'pipeline_spec'
+  | 'run'
+  | 'registered_model'
+  | 'deployment';
 
 export interface CommentRead {
   id: string;
-  project_id: string;
+  /** Null on workspace-level targets (registered models, deployments). */
+  project_id: string | null;
+  workspace_id?: string;
   target_type: CommentTargetType;
   target_id: string;
   author: { id: string; display_name: string | null; email: string } | null;
@@ -2204,6 +2211,12 @@ export interface PlanLimits {
   max_feature_stream_ingests?: number | null;
   max_feature_transforms?: number | null;
   max_quarantined_rows?: number | null;
+  /** Audit-log streams per workspace. */
+  max_audit_sinks?: number | null;
+  /** External catalog connections per workspace. */
+  max_catalog_connections?: number | null;
+  /** Model versions copied or imported into a workspace per UTC day. */
+  max_model_transfers_per_day?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */

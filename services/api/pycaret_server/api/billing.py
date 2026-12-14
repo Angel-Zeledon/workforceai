@@ -141,6 +141,10 @@ class PlanLimitsRead(BaseModel):
     max_feature_transforms: int | None = None
     max_quarantined_rows: int | None = None
 
+    max_audit_sinks: int | None = None
+    max_catalog_connections: int | None = None
+    max_model_transfers_per_day: int | None = None
+
     # LLM traces accepted per UTC day, and the days one is kept.
     max_traces_per_day: int | None = None
     max_trace_retention_days: int | None = None

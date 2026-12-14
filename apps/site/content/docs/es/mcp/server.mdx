@@ -55,6 +55,17 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
 | `check_model_on_new_data` | Puntúa con un modelo entrenado o un despliegue datos nuevos cuyo resultado real conoces y dice si sigue siendo tan bueno como cuando se entrenó (cifras originales y nuevas, veredicto, vista de negocio, deriva); nunca reentrena ([guía](/docs/monitoring/check-on-new-data/)) | `write` |
 | `get_new_data_check` | Estado y resultado de una comprobación con datos nuevos | `read` |
+| `list_model_aliases` | Alias como champion de un modelo registrado y la versión a la que apunta cada uno ([guía](/docs/guides/models/aliases-and-transfers/)) | `read` |
+| `list_model_transfers` | Versiones de modelo copiadas, exportadas o importadas en un espacio de trabajo, con firma y estado de validación | `read` |
+| `get_column_lineage` | Qué columnas de origen llegan a una versión de modelo y por qué pasos ([guía](/docs/guides/models/lineage-and-catalogs/)) | `read` |
+| `get_column_impact` | Recetas, versiones de modelo y despliegues que leen una columna de una fuente de datos | `read` |
+| `get_cross_workspace_lineage` | Copias, exportaciones e importaciones de un espacio de trabajo como aristas de linaje | `read` |
+| `get_openlineage_events` | Eventos de ejecución OpenLineage de los entrenamientos tras las versiones de modelo, con linaje de columnas | `read` |
+| `list_registry_ci_links` | Enlaces que informan los eventos del registro como estados de commit de GitHub ([guía](/docs/guides/models/registry-events-and-ci/)) | `read` |
+| `list_catalog_connections` | Conexiones a Unity Catalog y Microsoft Purview y su última sincronización (sin credenciales) | `read` |
+| `list_audit_sinks` | Transmisiones de auditoría (syslog, HTTP, S3 Object Lock) con estado y filas enviadas (sin destinos ni credenciales; solo administradores) ([guía](/docs/guides/models/audit-streams/)) | `read` |
+| `list_model_comments` | El hilo de conversación de un modelo registrado | `read` |
+| `list_deployment_comments` | El hilo de conversación de un despliegue | `read` |
 | `list_feature_views` | Lista el catálogo del [almacén de variables](/docs/guides/data/feature-store/): variables, claves de entidad, frescura y variables con deriva | `read` |
 | `get_feature_view` | Describe una vista de variables: variables con su tipo, estadísticas y deriva, frescura, y los conjuntos de entrenamiento, modelos y despliegues que la usan | `read` |
 | `get_online_features` | Lee los últimos valores publicados de hasta 100 entidades | `read` |

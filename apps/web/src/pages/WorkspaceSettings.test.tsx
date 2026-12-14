@@ -17,6 +17,9 @@ vi.mock('@/pages/GitRepositories', () => ({ GitRepositories: () => <h2>Git</h2> 
 vi.mock('@/components/ApprovalSettingsCard', () => ({ ApprovalSettingsCard: () => <h2>Model approvals</h2> }));
 vi.mock('@/components/ValidationSettingsCard', () => ({ ValidationSettingsCard: () => <h2>Independent validation</h2> }));
 vi.mock('@/components/PublicLinksCard', () => ({ PublicLinksCard: () => <h2>Public links</h2> }));
+vi.mock('@/components/govern2/TrustedInstallationsCard', () => ({ TrustedInstallationsCard: () => <h2>Trusted installations</h2> }));
+vi.mock('@/components/govern2/AuditStreamsCard', () => ({ AuditStreamsCard: () => <h2>Audit streams</h2> }));
+vi.mock('@/components/govern2/CatalogConnectionsCard', () => ({ CatalogConnectionsCard: () => <h2>Data catalogs</h2> }));
 vi.mock('@/pages/Schedules', () => ({ Schedules: () => <h2>Schedules</h2> }));
 vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <h2>Experiment templates</h2> }));
 

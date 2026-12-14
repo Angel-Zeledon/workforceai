@@ -201,6 +201,17 @@ TOOL_SCOPES = {
     "get_model_blueprint": "read",
     "get_automl_search_log": "read",
     "get_model_documentation": "read",
+    "list_model_aliases": "read",
+    "list_model_transfers": "read",
+    "get_column_lineage": "read",
+    "get_column_impact": "read",
+    "get_cross_workspace_lineage": "read",
+    "get_openlineage_events": "read",
+    "list_registry_ci_links": "read",
+    "list_catalog_connections": "read",
+    "list_audit_sinks": "read",
+    "list_model_comments": "read",
+    "list_deployment_comments": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -2997,6 +3008,126 @@ def build_server(
         affected if this source changes'."""
         with sdk(ctx) as c:
             return c.data_quality.impact(workspace_id, node_kind, node_id)
+
+    @tool(title="List model aliases", annotations=read_only)
+    def list_model_aliases(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Aliases (such as champion or challenger) of a registered model and the version
+        number each one points at."""
+        with sdk(ctx) as c:
+            return {"model_id": model_id, "aliases": c.governance.aliases(model_id)}
+
+    @tool(title="List model transfers", annotations=read_only)
+    def list_model_transfers(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        model_id: Annotated[
+            str | None, Field(description="Only transfers of this registered model.", pattern=_ID)
+        ] = None,
+    ) -> dict[str, Any]:
+        """Model versions copied to, exported from or imported into a workspace: where they
+        came from, whether the signature checked out and the validation state on arrival."""
+        with sdk(ctx) as c:
+            rows = c.governance.transfers(workspace_id, model_id=model_id, limit=100)
+            return {"transfers": rows}
+
+    @tool(title="Column lineage of a model version", annotations=read_only)
+    def get_column_lineage(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+        version_id: Annotated[str, Field(description="Model version id.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Which source columns reach a model version and through which recipe steps:
+        model inputs, dropped columns, target and notes about what could not be traced."""
+        with sdk(ctx) as c:
+            out = dict(c.governance.version_column_lineage(model_id, version_id))
+            return {
+                "model": out.get("model"),
+                "inputs": out.get("inputs"),
+                "dropped": out.get("dropped"),
+                "target": out.get("target"),
+                "dataset_id": out.get("dataset_id"),
+                "notes": out.get("notes"),
+                "nodes": len(out.get("nodes") or []),
+                "edges": out.get("edges"),
+            }
+
+    @tool(title="Impact of changing a source column", annotations=read_only)
+    def get_column_impact(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        data_source_id: Annotated[str, Field(description="Data source id.", pattern=_ID)],
+        column: Annotated[str, Field(description="Column name.", min_length=1, max_length=256)],
+    ) -> dict[str, Any]:
+        """Recipes, model versions and deployments that read a column of a data source.
+        Answers 'what breaks if this column changes or disappears'."""
+        with sdk(ctx) as c:
+            return c.governance.column_impact(workspace_id, data_source_id, column)
+
+    @tool(title="Cross-workspace lineage", annotations=read_only)
+    def get_cross_workspace_lineage(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Where this workspace's model versions came from and went: copies, exports and
+        imports as edges (a peer workspace is named only when you are a member of it)."""
+        with sdk(ctx) as c:
+            return c.governance.cross_workspace_lineage(workspace_id)
+
+    @tool(title="OpenLineage events", annotations=read_only)
+    def get_openlineage_events(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        version_id: Annotated[
+            str | None, Field(description="Only the run that made this model version.", pattern=_ID)
+        ] = None,
+        limit: Annotated[int, Field(description="Events to return.", ge=1, le=50)] = 10,
+    ) -> dict[str, Any]:
+        """OpenLineage run events (JSON) of training runs that produced model versions, with
+        the input dataset schema and the column lineage of the model output."""
+        with sdk(ctx) as c:
+            events = c.governance.openlineage(workspace_id, limit=limit, version_id=version_id)
+            return {"count": len(events), "events": events}
+
+    @tool(title="List registry CI links", annotations=read_only)
+    def list_registry_ci_links(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Links that report registry events as GitHub commit statuses: repository, model,
+        events and the result of the last status sent."""
+        with sdk(ctx) as c:
+            return {"links": c.governance.ci_links(workspace_id)}
+
+    @tool(title="List catalog connections", annotations=read_only)
+    def list_catalog_connections(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """External catalogs (Unity Catalog, Microsoft Purview) the workspace publishes to and
+        the result of the last sync. Credentials are never returned."""
+        with sdk(ctx) as c:
+            rows = c.governance.catalogs(workspace_id)
+            keep = ("id", "kind", "name", "enabled", "last_sync_at", "last_status", "last_error", "last_summary")
+            return {"connections": [{k: r.get(k) for k in keep} for r in rows]}
+
+    @tool(title="List audit streams", annotations=read_only)
+    def list_audit_sinks(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Audit-log streams (syslog, HTTP, S3 Object Lock) of the workspace: kind, state,
+        rows shipped and the last error. Needs a workspace admin; destinations and
+        credentials are never returned."""
+        with sdk(ctx) as c:
+            rows = c.governance.audit_sinks(workspace_id)
+            keep = ("id", "kind", "name", "enabled", "last_ship_at", "last_status", "last_error", "shipped_total")
+            return {"streams": [{k: r.get(k) for k in keep} for r in rows]}
+
+    @tool(title="List model comments", annotations=read_only)
+    def list_model_comments(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """The discussion thread of a registered model, oldest first."""
+        with sdk(ctx) as c:
+            return c.governance.model_comments(model_id)
+
+    @tool(title="List deployment comments", annotations=read_only)
+    def list_deployment_comments(ctx: Context, deployment_id: DeploymentId) -> dict[str, Any]:
+        """The discussion thread of a deployment, oldest first."""
+        with sdk(ctx) as c:
+            return c.governance.deployment_comments(deployment_id)
 
     @tool(title="Get model monitoring", annotations=read_only)
     def get_model_monitor(ctx: Context, deployment_id: DeploymentId) -> dict[str, Any]:

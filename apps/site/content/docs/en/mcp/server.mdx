@@ -54,6 +54,17 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `analyze_customers` | Customer analytics from an orders table: key numbers, RFM segments, ABC, cohorts and overdue customers (no model is trained; [guide](/docs/guides/data/customers/)) | `read` |
 | `check_model_on_new_data` | Scores new data whose real outcome you know with a trained model or a deployment and says if it is still as good as when it was trained (original and new numbers, verdict, business view, drift); never retrains ([guide](/docs/monitoring/check-on-new-data/)) | `write` |
 | `get_new_data_check` | Status and result of a check on new data | `read` |
+| `list_model_aliases` | Aliases such as champion of a registered model and the version each points at ([guide](/docs/guides/models/aliases-and-transfers/)) | `read` |
+| `list_model_transfers` | Model versions copied, exported or imported in a workspace, with signature and validation state | `read` |
+| `get_column_lineage` | Which source columns reach a model version and through which steps ([guide](/docs/guides/models/lineage-and-catalogs/)) | `read` |
+| `get_column_impact` | Recipes, model versions and deployments that read a column of a data source | `read` |
+| `get_cross_workspace_lineage` | Copies, exports and imports of a workspace as lineage edges | `read` |
+| `get_openlineage_events` | OpenLineage run events of the training runs behind model versions, with column lineage | `read` |
+| `list_registry_ci_links` | Links that report registry events as GitHub commit statuses ([guide](/docs/guides/models/registry-events-and-ci/)) | `read` |
+| `list_catalog_connections` | Unity Catalog and Microsoft Purview connections and their last sync (no credentials) | `read` |
+| `list_audit_sinks` | Audit streams (syslog, HTTP, S3 Object Lock) with state and rows shipped (no destinations or credentials; workspace admins only) ([guide](/docs/guides/models/audit-streams/)) | `read` |
+| `list_model_comments` | The discussion thread of a registered model | `read` |
+| `list_deployment_comments` | The discussion thread of a deployment | `read` |
 | `list_feature_views` | Lists the [feature store](/docs/guides/data/feature-store/) catalogue: features, entity keys, freshness and drifted features | `read` |
 | `get_feature_view` | Describes one feature view: features with types, statistics and drift, freshness, and the training sets, models and deployments that use it | `read` |
 | `get_online_features` | Reads the newest published feature values for up to 100 entities | `read` |

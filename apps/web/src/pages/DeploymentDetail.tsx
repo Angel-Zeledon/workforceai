@@ -67,6 +67,7 @@ import { formatDateTime, formatInteger } from '@/i18n/format';
 import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { CommentsPanel } from '@/components/CommentsPanel';
 
 type DepTab =
   | 'overview'
@@ -431,6 +432,11 @@ export function DeploymentDetail() {
             <ValidationPanel deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
           )}
           {depTab === 'versions' && <DeploymentCostCard deploymentId={d.id} />}
+          {depTab === 'overview' && (
+            <section aria-label={t('detail.discussion')} className="space-y-3">
+              <CommentsPanel target="deployment" targetId={d.id} projectId={null} workspaceId={d.workspace_id} />
+            </section>
+          )}
           {depTab === 'versions' && (
             <DeploymentVersionsCard
               deploymentId={d.id}

@@ -127,6 +127,17 @@ READ_ONLY = {
     "get_notebook_run",
     "get_online_evaluation",
     "describe_large_data",
+    "list_model_aliases",
+    "list_model_transfers",
+    "get_column_lineage",
+    "get_column_impact",
+    "get_cross_workspace_lineage",
+    "get_openlineage_events",
+    "list_registry_ci_links",
+    "list_catalog_connections",
+    "list_audit_sinks",
+    "list_model_comments",
+    "list_deployment_comments",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -2463,3 +2474,62 @@ def test_tracking_dashboard_and_alert_tools():
     ev = payload(call(server, "tracking_list_alert_events", {"workspace_id": "w1", "status": "open"}))
     assert ev["events"][0]["metric"] == "val_loss" and ev["total"] == 1
     assert {c.request.method for c in respx.calls} == {"GET"}
+
+
+@respx.mock
+def test_govern2_tools_are_read_only_gets_and_hide_secrets():
+    server = build_server(CFG)
+    respx.get(f"{API}/registered-models/m1/aliases").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v1", "version": 3}])
+    )
+    out = payload(call(server, "list_model_aliases", {"model_id": "m1"}))
+    assert out["aliases"][0]["version"] == 3
+    respx.get(f"{API}/workspaces/w1/model-transfers").mock(
+        return_value=httpx.Response(200, json=[{"id": "t1", "direction": "import", "validation": "requested"}])
+    )
+    assert payload(call(server, "list_model_transfers", {"workspace_id": "w1"}))["transfers"][0]["id"] == "t1"
+    respx.get(f"{API}/registered-models/m1/versions/v1/column-lineage").mock(
+        return_value=httpx.Response(
+            200,
+            json={"inputs": ["age"], "dropped": ["id"], "target": "y", "nodes": [{}, {}], "edges": [], "notes": []},
+        )
+    )
+    lin = payload(call(server, "get_column_lineage", {"model_id": "m1", "version_id": "v1"}))
+    assert lin["inputs"] == ["age"] and lin["nodes"] == 2
+    respx.get(f"{API}/workspaces/w1/lineage/column-impact").mock(
+        return_value=httpx.Response(200, json={"column": "age", "models": [{"version_id": "v1"}]})
+    )
+    imp = payload(call(server, "get_column_impact", {"workspace_id": "w1", "data_source_id": "d1", "column": "age"}))
+    assert imp["models"][0]["version_id"] == "v1"
+    respx.get(f"{API}/workspaces/w1/lineage/cross-workspace").mock(
+        return_value=httpx.Response(200, json={"workspace_id": "w1", "edges": []})
+    )
+    assert payload(call(server, "get_cross_workspace_lineage", {"workspace_id": "w1"}))["edges"] == []
+    respx.get(f"{API}/workspaces/w1/lineage/openlineage").mock(
+        return_value=httpx.Response(200, json=[{"eventType": "COMPLETE"}])
+    )
+    assert payload(call(server, "get_openlineage_events", {"workspace_id": "w1"}))["count"] == 1
+    respx.get(f"{API}/workspaces/w1/registry-ci-links").mock(return_value=httpx.Response(200, json=[{"id": "l1"}]))
+    assert payload(call(server, "list_registry_ci_links", {"workspace_id": "w1"}))["links"][0]["id"] == "l1"
+    respx.get(f"{API}/workspaces/w1/catalog-connections").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "c1", "kind": "purview", "name": "pv", "config": {"endpoint": "https://x"}, "has_secret": True}]
+        )
+    )
+    cats = payload(call(server, "list_catalog_connections", {"workspace_id": "w1"}))["connections"]
+    assert cats[0]["kind"] == "purview" and "config" not in cats[0] and "has_secret" not in cats[0]
+    respx.get(f"{API}/workspaces/w1/audit-sinks").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "s1", "kind": "http", "name": "siem", "config": {"url": "https://h?token=1"}, "shipped_total": 9}]
+        )
+    )
+    sinks = payload(call(server, "list_audit_sinks", {"workspace_id": "w1"}))["streams"]
+    assert sinks[0]["shipped_total"] == 9 and "config" not in sinks[0]
+    respx.get(f"{API}/registered-models/m1/comments").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "c1", "body": "ok"}], "total": 1})
+    )
+    assert payload(call(server, "list_model_comments", {"model_id": "m1"}))["total"] == 1
+    respx.get(f"{API}/deployments/dep1/comments").mock(
+        return_value=httpx.Response(200, json={"items": [], "total": 0})
+    )
+    assert payload(call(server, "list_deployment_comments", {"deployment_id": "dep1"}))["total"] == 0

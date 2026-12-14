@@ -35,6 +35,9 @@ const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) =>
 const ValidationSettingsCard = lazy(() => import('@/components/ValidationSettingsCard').then((m) => ({ default: m.ValidationSettingsCard })));
 const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCard').then((m) => ({ default: m.ApprovalSettingsCard })));
 const AutodocTemplateCard = lazy(() => import('@/components/automl/AutodocTemplateCard').then((m) => ({ default: m.AutodocTemplateCard })));
+const TrustedInstallationsCard = lazy(() => import('@/components/govern2/TrustedInstallationsCard').then((m) => ({ default: m.TrustedInstallationsCard })));
+const AuditStreamsCard = lazy(() => import('@/components/govern2/AuditStreamsCard').then((m) => ({ default: m.AuditStreamsCard })));
+const CatalogConnectionsCard = lazy(() => import('@/components/govern2/CatalogConnectionsCard').then((m) => ({ default: m.CatalogConnectionsCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
@@ -87,7 +90,14 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
     case 'usage':
       return <UsagePlan />;
     case 'security':
-      return <WorkspaceSecurity />;
+      return (
+        <div className="space-y-10">
+          <WorkspaceSecurity />
+          <Area id="audit-streams">
+            <AuditStreamsCard />
+          </Area>
+        </div>
+      );
     case 'connections':
       return (
         <div className="space-y-10">
@@ -116,6 +126,12 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           </Area>
           <Area id="sharing">
             <PublicLinksCard />
+          </Area>
+          <Area id="transfers">
+            <TrustedInstallationsCard />
+          </Area>
+          <Area id="catalogs">
+            <CatalogConnectionsCard />
           </Area>
         </div>
       );

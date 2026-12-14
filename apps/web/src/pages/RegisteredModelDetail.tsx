@@ -30,6 +30,10 @@ import type {
 import { Rocket, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { CommentsPanel } from '@/components/CommentsPanel';
+import { AliasesCard } from '@/components/govern2/AliasesCard';
+import { TransfersCard } from '@/components/govern2/TransfersCard';
+import { CiLinksCard } from '@/components/govern2/CiLinksCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { modelSummary } from '@/components/deploy/modelIdentity';
@@ -441,6 +445,19 @@ export function RegisteredModelDetail() {
           onClose={() => setPushingVersion(null)}
         />
       )}
+      <AliasesCard modelId={modelId} versions={versions.data ?? []} canWrite={canWrite} />
+      <TransfersCard
+        wsId={wsId}
+        modelId={modelId}
+        modelName={model.data?.name ?? 'model'}
+        versions={versions.data ?? []}
+        canWrite={canWrite}
+      />
+      <CiLinksCard wsId={wsId} modelId={modelId} canAdmin={isAdmin} />
+      <section aria-labelledby="g2-comments" className="space-y-3">
+        <h2 id="g2-comments" className="h-section">{t('govern2.comments.modelTitle')}</h2>
+        <CommentsPanel target="registered_model" targetId={modelId} projectId={null} workspaceId={wsId} />
+      </section>
 
       {deployingVersion && (
         <DeployDialog
