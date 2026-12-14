@@ -1,0 +1,47 @@
+---
+sourceHash: "94adbb1317ea"
+title: "Trazabilidad de predicciones"
+description: "Cada llamada de predicción registra un id de traza, la versión del modelo que respondió y una huella de la entrada, para saber qué modelo produjo un resultado."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/monitoring"
+---
+
+Cuando más tarde se cuestiona una predicción, necesitas saber qué versión del modelo la produjo. Cada llamada al endpoint de predicción de un despliegue escribe un registro de auditoría que lo hace posible.
+
+## Qué se registra
+
+Cada llamada a `POST /api/v1/deployments/{endpoint_slug}/predict` guarda estos campos junto al `request_id`, la latencia y el estado que ya existían:
+
+- `trace_id`: el id de traza de la cabecera `traceparent` de la solicitud (W3C);
+- `model_version_id`: la versión registrada del modelo que respondió;
+- `input_hash`: un hash SHA-256 de las filas de entrada.
+
+La entrada en sí no se guarda. El hash es solo una huella: las mismas filas dan siempre el mismo hash, y el orden de las claves dentro de cada fila no lo cambia.
+
+## Enviar un id de traza
+
+Una cabecera `traceparent` tiene el formato `00-<32 hex>-<16 hex>-<2 hex>`, y su id de traza no puede ser todo ceros. Envíala con tu solicitud:
+
+```bash
+curl -X POST "$BASE/api/v1/deployments/$ENDPOINT_SLUG/predict" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -H "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" \
+  -d '{"rows": [{"age": 42, "segment": "retail"}]}'
+```
+
+La respuesta incluye el `trace_id`, para que quien llama pueda citarlo después:
+
+```json
+{
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "request_id": "3f2b8c1e-5d47-4a9e-8b60-1c2d3e4f5a6b"
+}
+```
+
+Si la cabecera falta o no es válida, se usa el `request_id` como id de traza.
+
+## Saber qué modelo está detrás de un resultado
+
+Los tres valores se guardan juntos en la misma fila del registro de predicciones, así que un id de traza lleva al `model_version_id` que respondió y al `input_hash` de las filas que recibió. Para comprobar si un conjunto de filas es el que tienes registrado, calcula el SHA-256 de su JSON canónico (claves ordenadas, sin espacios) y compara el resultado.

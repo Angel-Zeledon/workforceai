@@ -148,6 +148,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'monitoring/check-on-new-data',
       'monitoring/external-models',
       'monitoring/slos-and-load-tests',
+      'monitoring/prediction-tracing',
     ],
   },
   {
@@ -211,6 +212,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'security/overview',
       'security/trust',
       'security/status',
+      'security/artifact-integrity',
     ],
   },
   {
