@@ -604,5 +604,69 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "semanticModel": {
+    "title": "Modelo semántico",
+    "body": "Una descripción reutilizable de tus tablas, cómo se enlazan y las medidas que reportas. Después cualquiera puede pedir una medida por una columna y las uniones se hacen solas, siempre igual."
+  },
+  "semanticEntity": {
+    "title": "Tabla",
+    "body": "Una tabla de datos (una fuente de datos) que el modelo lee, como pedidos o clientes. Dale una clave corta para referirte a ella y elige la fuente de la que viene."
+  },
+  "semanticKey": {
+    "title": "Clave",
+    "body": "Un nombre corto con minúsculas, dígitos y guiones bajos, que empieza por letra. Otras partes del modelo la usan para apuntar aquí, así que elígela bien antes de que otros dependan de ella."
+  },
+  "semanticRelationship": {
+    "title": "Relación",
+    "body": "Indica que una columna de una tabla apunta a una columna de otra, como el cliente de un pedido. Permite agrupar una medida de pedidos por una columna del cliente sin escribir la unión."
+  },
+  "semanticCardinality": {
+    "title": "Tipo de relación",
+    "body": "Muchos a uno: muchas filas de aquí apuntan a una fila de allí (pedidos a clientes). El lado \"uno\" no puede repetir su clave. Uno a uno: cada fila encaja con como máximo una fila de la otra tabla."
+  },
+  "semanticActive": {
+    "title": "Activa",
+    "body": "Solo una relación activa puede unir dos tablas, así el camino nunca es ambiguo. Deja las demás inactivas; se pueden activar para una sola consulta."
+  },
+  "semanticMeasure": {
+    "title": "Medida",
+    "body": "Una cifra con nombre que reportas, como ingresos o tasa de devolución. La defines una vez aquí y toda consulta usa esa definición. Puede ser un agregado, una métrica gobernada o una fórmula de otras medidas."
+  },
+  "semanticAggregate": {
+    "title": "Cálculo",
+    "body": "Qué calcular sobre las filas de una tabla: una suma, una media, un recuento de filas o de valores distintos. Indica una columna o una fórmula simple como precio * cantidad. Sin SQL."
+  },
+  "semanticMetricRef": {
+    "title": "Métrica gobernada",
+    "body": "La clave de una métrica ya aprobada por un administrador. La medida usa siempre la versión aprobada, así la cifra coincide con Pregunta a tus datos y los factores clave."
+  },
+  "semanticFormula": {
+    "title": "Fórmula",
+    "body": "Combina otras medidas con + - * / y funciones. Ayudas de tiempo: prev_period(x), yoy(x), ytd(x), qtd(x), mtd(x), rolling(x, 3), rolling_avg(x, 3), growth(x), yoy_growth(x)."
+  },
+  "semanticHierarchy": {
+    "title": "Jerarquía",
+    "body": "Un conjunto ordenado de niveles por los que puedes profundizar: año, trimestre, mes, día para una columna de fecha, o columnas como país, región, ciudad. Una consulta elige un nivel."
+  },
+  "semanticLevel": {
+    "title": "Nivel de periodo",
+    "body": "Cómo se agrupan las fechas: por año, trimestre, mes o día. Las ayudas de tiempo, como periodo anterior o acumulado del año, trabajan sobre este nivel y exigen exactamente una agrupación por fecha."
+  },
+  "semanticDimension": {
+    "title": "Agrupar por",
+    "body": "La columna por la que dividir las medidas. Sirve una columna de otra tabla si una relación llega hasta ella; si repetiría las cifras de la medida, se rechaza con un mensaje."
+  },
+  "semanticUnit": {
+    "title": "Unidad",
+    "body": "Cómo se muestra la cifra: dinero, un recuento, un porcentaje (una razón mostrada por 100) o simple. Cambia solo la presentación, nunca el cálculo."
+  },
+  "semanticImport": {
+    "title": "Añadir métricas gobernadas",
+    "body": "Añade una medida por cada métrica gobernada aprobada de las fuentes de datos de las tablas. Si lo repites no duplica nada. Cada medida sigue la versión aprobada."
+  },
+  "semanticPreview": {
+    "title": "Vista previa",
+    "body": "Ejecuta el modelo guardado sobre los datos actuales. Elige medidas y una columna para agrupar. Las cifras usan las mismas definiciones que obtiene todo el mundo."
   }
 }

@@ -23,6 +23,7 @@ export const SETTINGS_SECTIONS = [
   'clients',
   'knowledge',
   'metrics',
+  'semantic',
   'costs',
 ] as const;
 
@@ -43,6 +44,7 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   clients: 'clients',
   knowledge: 'knowledge',
   metrics: 'metrics',
+  semantic: 'semantic',
   costs: 'costs',
 };
 

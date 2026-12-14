@@ -43,6 +43,7 @@ const ServingRuntimes = lazy(() => import('@/pages/ServingRuntimes').then((m) =>
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const MetricDefinitions = lazy(() => import('@/pages/MetricDefinitions').then((m) => ({ default: m.MetricDefinitions })));
+const SemanticModels = lazy(() => import('@/pages/SemanticModels').then((m) => ({ default: m.SemanticModels })));
 const Costs = lazy(() => import('@/pages/Costs').then((m) => ({ default: m.Costs })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
@@ -134,6 +135,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       return <Knowledge />;
     case 'metrics':
       return <MetricDefinitions />;
+    case 'semantic':
+      return <SemanticModels />;
     case 'costs':
       return <Costs />;
   }

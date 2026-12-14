@@ -604,5 +604,69 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "semanticModel": {
+    "title": "Semantic model",
+    "body": "A reusable description of your tables, how they link and the measures you report. Anyone can then ask for a measure by a column and the joins are done for them, the same way every time."
+  },
+  "semanticEntity": {
+    "title": "Table",
+    "body": "One table of data (a data source) the model reads, such as orders or customers. Give it a short key to refer to it, and pick the source it comes from."
+  },
+  "semanticKey": {
+    "title": "Key",
+    "body": "A short name made of lower-case letters, digits and underscores, starting with a letter. Other parts of the model use it to point here, so choose it carefully before others depend on it."
+  },
+  "semanticRelationship": {
+    "title": "Relationship",
+    "body": "Says that a column in one table points at a column in another, such as the customer on an order. It lets a measure of orders be grouped by a customer column without you writing the join."
+  },
+  "semanticCardinality": {
+    "title": "Kind of relationship",
+    "body": "Many to one: many rows here point at one row there (orders to customers). The \"one\" side must not repeat its key. One to one: each row matches at most one row in both tables."
+  },
+  "semanticActive": {
+    "title": "Active",
+    "body": "Only one active relationship may link two tables, so the path is never ambiguous. Keep extra ones inactive; they can be switched on for a single query."
+  },
+  "semanticMeasure": {
+    "title": "Measure",
+    "body": "A named number you report, such as revenue or return rate. Define it once here and every query uses that definition. It can be an aggregate, a governed metric or a formula of other measures."
+  },
+  "semanticAggregate": {
+    "title": "Calculation",
+    "body": "What to compute over the rows of one table: a sum, an average, a count of rows or of distinct values. Give a column or a simple formula such as price * quantity. No SQL."
+  },
+  "semanticMetricRef": {
+    "title": "Governed metric",
+    "body": "The key of a metric already approved by an admin. The measure then always uses the approved version, so the number matches Ask your data and the key drivers."
+  },
+  "semanticFormula": {
+    "title": "Formula",
+    "body": "Combine other measures with + - * / and functions. Time helpers: prev_period(x), yoy(x), ytd(x), qtd(x), mtd(x), rolling(x, 3), rolling_avg(x, 3), growth(x), yoy_growth(x)."
+  },
+  "semanticHierarchy": {
+    "title": "Hierarchy",
+    "body": "An ordered set of levels you can drill through: year, quarter, month, day for a date column, or columns such as country, region, city. A query picks one level."
+  },
+  "semanticLevel": {
+    "title": "Period level",
+    "body": "How dates are grouped: by year, quarter, month or day. Time helpers such as previous period and year to date work on this level and need exactly one date grouping."
+  },
+  "semanticDimension": {
+    "title": "Group by",
+    "body": "The column to split the measures by. A column of another table works when a relationship leads to it; one that would repeat the measure's numbers is refused with a message."
+  },
+  "semanticUnit": {
+    "title": "Unit",
+    "body": "How the number is shown: money, a count, a percent (a ratio shown times 100) or plain. It changes the display only, never the calculation."
+  },
+  "semanticImport": {
+    "title": "Add governed metrics",
+    "body": "Adds one measure for every approved governed metric of the tables' data sources. Running it again adds nothing twice. Each measure keeps following the approved version."
+  },
+  "semanticPreview": {
+    "title": "Preview",
+    "body": "Runs the saved model on the current data. Pick measures and one column to group by. Numbers use the same definitions everyone else gets."
   }
 }

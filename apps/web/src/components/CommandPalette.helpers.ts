@@ -38,6 +38,7 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
   templates: 'templates plantillas',
   costs: 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
   knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
+  semantic: 'semantic model tables relationships measures hierarchy year to date previous period rolling modelo semantico tablas relaciones medidas jerarquia acumulado periodo anterior',
   metrics: 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
 };
 
