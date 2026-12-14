@@ -9,8 +9,37 @@ import type {
   RenderFilters,
 } from '@/api/dashboardTypes';
 
-export const PANEL_KINDS: PanelKind[] = ['kpi', 'table', 'bar', 'line', 'pie', 'text'];
-export const DATA_KINDS: PanelKind[] = ['kpi', 'table', 'bar', 'line', 'pie'];
+export const PANEL_KINDS: PanelKind[] = [
+  'kpi',
+  'gauge',
+  'table',
+  'bar',
+  'line',
+  'area',
+  'stacked_bar',
+  'stacked_area',
+  'combo',
+  'pie',
+  'funnel',
+  'scatter',
+  'heatmap',
+  'retention',
+  'map',
+  'text',
+];
+export const DATA_KINDS: PanelKind[] = PANEL_KINDS.filter((k) => k !== 'text');
+/** Kinds drawn from one label column and numbers (a metric grouped by one column). */
+export const GROUPED_KINDS: PanelKind[] = ['bar', 'line', 'pie', 'area', 'stacked_bar', 'stacked_area', 'combo', 'funnel', 'map'];
+/** One ungrouped value. */
+export const SINGLE_KINDS: PanelKind[] = ['kpi', 'gauge'];
+/** Kinds a deployment's numbers can feed. */
+export const DEPLOYMENT_KINDS: PanelKind[] = ['kpi', 'line', 'bar', 'gauge', 'area'];
+/** Kinds that need a plan or a pivot (a metric cannot give them their shape). */
+export const PLAN_ONLY_KINDS: PanelKind[] = ['scatter', 'heatmap'];
+
+export function isGrouped(kind: PanelKind): boolean {
+  return GROUPED_KINDS.includes(kind);
+}
 export const WIDTHS = [3, 4, 6, 8, 12] as const;
 export const PIE_MAX = 12;
 export const MAX_PANELS = 24;
@@ -48,8 +77,8 @@ export function defaultPanel(kind: PanelKind, id: string, sourceId = ''): Dashbo
     height: 2,
     data_source_id: sourceId,
     metric: '',
-    ...(kind === 'bar' || kind === 'line' || kind === 'pie' ? { group_by: { column: '' } } : {}),
-    limit: kind === 'kpi' ? 1 : kind === 'pie' ? 8 : 12,
+    ...(isGrouped(kind) ? { group_by: { column: '' } } : {}),
+    limit: SINGLE_KINDS.includes(kind) ? 1 : kind === 'pie' ? 8 : 12,
   };
 }
 
@@ -81,7 +110,7 @@ export function parsePlan(text: string): { ok: true; plan: Record<string, unknow
 
 /** What a panel form still lacks before it can be saved; empty when it is complete. */
 /** Where a panel's numbers come from: an approved metric, a saved Ask plan, a saved SQL query or a deployment's numbers. */
-export type PanelMode = 'metric' | 'plan' | 'query' | 'deployment';
+export type PanelMode = 'metric' | 'plan' | 'query' | 'deployment' | 'semantic' | 'pivot';
 
 export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] {
   const out: string[] = [];
@@ -90,14 +119,26 @@ export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] 
     return out;
   }
   if (!p.title.trim()) out.push('title');
+  if (p.kind === 'retention' && mode !== 'pivot') out.push('retentionPivot');
+  if (mode === 'metric' && PLAN_ONLY_KINDS.includes(p.kind)) out.push('planKind');
   if (mode === 'query') {
     if (!p.saved_query_id) out.push('savedQuery');
     if (p.kind === 'pie' && (p.limit ?? 0) > PIE_MAX) out.push('pieLimit');
     return out;
   }
+  if (mode === 'semantic') {
+    if (!p.semantic?.model_id) out.push('semanticModel');
+    else if (!p.semantic.request.measures.length) out.push('semanticMeasures');
+    if (p.kind === 'pie' && (p.limit ?? 0) > PIE_MAX) out.push('pieLimit');
+    return out;
+  }
+  if (mode === 'pivot') {
+    if (!p.pivot_id) out.push('pivot');
+    return out;
+  }
   if (mode === 'deployment') {
     const k = p.kpi_source;
-    if (p.kind !== 'kpi' && p.kind !== 'line' && p.kind !== 'bar') out.push('deploymentKind');
+    if (!DEPLOYMENT_KINDS.includes(p.kind)) out.push('deploymentKind');
     if (!k?.deployment_id) out.push('deployment');
     if (!k?.measure) out.push('measure');
     if (k && (!Number.isInteger(k.days) || k.days < 1 || k.days > 365)) out.push('days');
@@ -106,7 +147,7 @@ export function panelProblems(p: DashboardPanelSpec, mode: PanelMode): string[] 
   if (!p.data_source_id) out.push('source');
   if (mode === 'metric') {
     if (!p.metric) out.push('metric');
-    if (p.kind !== 'kpi' && p.kind !== 'table' && !p.group_by?.column) out.push('group');
+    if (isGrouped(p.kind) && !p.group_by?.column) out.push('group');
   } else if (!p.plan) out.push('plan');
   if (p.kind === 'pie' && (p.limit ?? 0) > PIE_MAX) out.push('pieLimit');
   return out;
