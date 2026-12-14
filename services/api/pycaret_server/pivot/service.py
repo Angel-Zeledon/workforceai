@@ -27,6 +27,12 @@ def cell_cap(db: Session, workspace_id: str) -> int:
     return min(ceiling, cap) if cap else ceiling
 
 
+def row_cap(db: Session, workspace_id: str) -> int | None:
+    """Rows one pivot reads: the account cap (``None`` = the loader's own cap only)."""
+    lim = _limits(db, workspace_id)
+    return getattr(lim, "max_pivot_rows", None) if lim is not None else None
+
+
 def saved_cap(db: Session, workspace_id: str) -> int | None:
     lim = _limits(db, workspace_id)
     return getattr(lim, "max_saved_pivots", None) if lim is not None else None

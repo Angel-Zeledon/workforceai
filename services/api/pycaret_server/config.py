@@ -197,6 +197,8 @@ class PlanLimits(BaseModel):
     # ``None`` = unlimited (the hard ceiling of 200 000 cells still holds).
     max_pivot_cells: int | None = Field(default=None, ge=1)
     max_saved_pivots: int | None = Field(default=None, ge=0)
+    # Rows one pivot reads from a dataset (the rest is left out and the result says so).
+    max_pivot_rows: int | None = Field(default=None, ge=1000)
 
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
@@ -302,6 +304,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_hpo_studies": 20,
         "max_pivot_cells": 20_000,
         "max_saved_pivots": 50,
+        "max_pivot_rows": 200_000,
         "max_serving_runtimes": 1,
         "max_runtime_replicas": 1,
         "max_stream_consumers": 2,

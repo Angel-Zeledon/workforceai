@@ -174,6 +174,22 @@ def test_cell_cap_is_a_coded_error_with_the_numbers(client, monkeypatch):
     assert client.get(PIVOT.format(ws=ws, ds=ds) + "/schema", headers=h).json()["limits"]["max_cells"] == 5
 
 
+def test_row_cap_reads_the_first_rows_and_says_so(client, monkeypatch):
+    from pycaret_server.config import PlanLimits
+    from pycaret_server.pivot import service
+
+    monkeypatch.setattr(service.plans, "_workspace_limits", lambda db, ws: ("evaluation", PlanLimits(max_pivot_rows=50)))
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    r = _run(client, h, ws, ds, {"measures": [{"fn": "count", "as": "n"}]})
+    assert r.status_code == 200, r.text
+    meta = r.json()["result"]["meta"]
+    assert meta["truncated_input"] is True and meta["matched_rows"] == 50
+    assert r.json()["result"]["rows"][-1]["cells"] == [50] or r.json()["result"]["rows"][0]["cells"] == [50]
+    assert client.get(PIVOT.format(ws=ws, ds=ds) + "/schema", headers=h).json()["limits"]["max_rows_read"] == 50
+
+
 def test_a_wide_dimension_is_refused_unless_top_n(client, monkeypatch):
     from pycaret_server.config import PlanLimits
     from pycaret_server.pivot import service
@@ -289,7 +305,7 @@ def test_evaluation_defaults_carry_the_pivot_caps():
     from pycaret_server.config import evaluation_limits
 
     lim = evaluation_limits()
-    assert lim.max_pivot_cells == 20_000 and lim.max_saved_pivots == 50
+    assert lim.max_pivot_cells == 20_000 and lim.max_saved_pivots == 50 and lim.max_pivot_rows == 200_000
 
 
 def test_only_the_owner_or_an_admin_edits_and_viewers_only_read(client):

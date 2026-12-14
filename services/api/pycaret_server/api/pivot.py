@@ -16,6 +16,7 @@ concurrency slot as Ask your data; the spec is checked against the real columns 
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -173,6 +174,10 @@ def _run(db: Session, ds: DataSource, user: Any, raw: dict) -> dict[str, Any]:
     limits = service.run_limits(db, ds.workspace_id)
     with _slot():
         prepared = _prepare(ds, user, db)
+        rows_cap = service.row_cap(db, ds.workspace_id)
+        if rows_cap and len(prepared.df) > rows_cap:
+            # Evaluation volume cap: read the first rows only, and say so in the result.
+            prepared = dataclasses.replace(prepared, df=prepared.df.iloc[:rows_cap], truncated=True)
         try:
             spec = specmod.validate_spec(
                 raw, prepared.columns, {k: v.name for k, v in catalog.items()}
@@ -269,7 +274,7 @@ def pivot_schema(
             "max_top_n": specmod.MAX_TOP_N,
             "max_steps": specmod.MAX_STEPS,
             "max_periods": specmod.MAX_PERIODS,
-            "max_rows_read": facts["max_rows_read"],
+            "max_rows_read": min(facts["max_rows_read"], service.row_cap(db, ds.workspace_id) or facts["max_rows_read"]),
             "max_saved": service.saved_cap(db, ds.workspace_id),
             "saved": service.saved_count(db, ds.workspace_id),
         },
