@@ -133,6 +133,7 @@ def serialise_runtime(db: Session, rt: ServingRuntime) -> dict[str, Any]:
         "engine": rt.engine,
         "engine_config": rt.engine_config,
         "gpu_pool_id": rt.gpu_pool_id,
+        "compute_pool_id": rt.compute_pool_id,
         "status": rt.status,
         "status_detail": rt.status_detail,
         "checked_at": _iso(rt.checked_at),

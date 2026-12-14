@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { errorMessage, localizeCode } from '@/api/errors';
 import { scaleApi, scaleKeys } from '@/api/scale';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
 
 interface SourceRow {
@@ -32,6 +33,7 @@ export function PartitionedBatchCard({
   const qc = useQueryClient();
   const [sourceId, setSourceId] = useState('');
   const [batchId, setBatchId] = useState<string | null>(null);
+  const [outName, setOutName] = useState('');
   const sources = useQuery({
     queryKey: ['scale', 'batch-sources', workspaceId],
     queryFn: () => api.get<SourceRow[] | { items: SourceRow[] }>(`/workspaces/${workspaceId}/data-sources`).then((r) => (Array.isArray(r.data) ? r.data : r.data.items)),
@@ -50,6 +52,9 @@ export function PartitionedBatchCard({
   const resume = useMutation({
     mutationFn: () => scaleApi.resume(batchId!),
     onSuccess: () => void qc.invalidateQueries({ queryKey: scaleKeys.batch(batchId ?? '') }),
+  });
+  const register = useMutation({
+    mutationFn: () => scaleApi.register(progress.data!.output_dataset_id!, outName.trim()),
   });
   if (!canWrite) return null;
   const p = progress.data?.progress;
@@ -108,6 +113,33 @@ export function PartitionedBatchCard({
               <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
                 {t('scaleBatch.resume')}
               </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {progress.data?.output_dataset_id ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {register.data ? (
+              <Link className="text-accent-600 underline" to={`/workspaces/${workspaceId}/datasets/${register.data.id}`}>
+                {t('scaleBatch.openOutput', { name: register.data.name })}
+              </Link>
+            ) : (
+              <>
+                <input
+                  aria-label={t('scaleBatch.outputName')}
+                  className="rounded-lg border border-ink-200 bg-white px-2 py-1 dark:border-ink-700 dark:bg-ink-900"
+                  value={outName}
+                  onChange={(e) => setOutName(e.target.value)}
+                />
+                <HelpTip id="data.scaleRegister" />
+                <Button disabled={!outName.trim() || register.isPending} onClick={() => register.mutate()}>
+                  {t('scaleBatch.register')}
+                </Button>
+              </>
+            )}
+            {register.error ? (
+              <p role="alert" className="text-red-600 dark:text-red-400">
+                {errorMessage(register.error)}
+              </p>
             ) : null}
           </div>
         ) : null}

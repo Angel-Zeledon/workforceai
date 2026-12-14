@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Bell, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Ban, Bell, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { externalDeploymentsApi } from '@/api/endpoints';
+import { restGapsApi } from '@/api/restGaps';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { ExternalDeployment } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
@@ -59,6 +61,8 @@ export function MonitorTab({
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const [toDelete, setToDelete] = useState<ExternalDeployment | null>(null);
   const [toRotate, setToRotate] = useState<ExternalDeployment | null>(null);
+  const [toRevoke, setToRevoke] = useState<ExternalDeployment | null>(null);
+  const { t: tg } = useTranslation('restgaps');
   const [driftFor, setDriftFor] = useState<ExternalDeployment | null>(null);
   const [shown, setShown] = useState<string | null>(null);
 
@@ -108,6 +112,18 @@ export function MonitorTab({
       await qc.invalidateQueries({ queryKey: listKey });
     } catch (err) {
       setError(errorMessage(err));
+    }
+  };
+
+  const confirmRevoke = async () => {
+    if (!toRevoke) return;
+    try {
+      await restGapsApi.revokeExternalKey(toRevoke.id);
+      setToRevoke(null);
+      await qc.invalidateQueries({ queryKey: listKey });
+    } catch (err) {
+      setError(errorMessage(err));
+      setToRevoke(null);
     }
   };
 
@@ -333,6 +349,15 @@ PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
                     >
                       {t('monitorTab.rotateKey')}
                     </Button>
+                    {e.key_active && (
+                      <Button
+                        icon={Ban}
+                        aria-label={tg('key.revokeAria', { name: e.name })}
+                        onClick={() => setToRevoke(e)}
+                      >
+                        {tg('key.revoke')}
+                      </Button>
+                    )}
                     <Button
                       icon={Trash2}
                       aria-label={t('monitorTab.deleteAria', { name: e.name })}
@@ -375,6 +400,15 @@ PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
           {t('monitorTab.rotateBody', { name: toRotate?.name ?? '' })}
         </p>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!toRevoke}
+        title={tg('key.title')}
+        body={tg('key.body', { name: toRevoke?.name ?? '' })}
+        confirmLabel={tg('key.confirm')}
+        onConfirm={() => void confirmRevoke()}
+        onClose={() => setToRevoke(null)}
+      />
 
       <Dialog
         open={!!toDelete}

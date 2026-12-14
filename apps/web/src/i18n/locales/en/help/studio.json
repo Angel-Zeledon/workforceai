@@ -306,6 +306,18 @@
     "title": "Step name",
     "body": "A friendly label shown on the graph. It does not change how the step runs."
   },
+  "orchOutFile": {
+    "title": "Output file",
+    "body": "Path of a file your code logged on its run, as .csv or .parquet. When the job succeeds it is stored as a new version of a dataset. Identical content adds no version."
+  },
+  "orchOutName": {
+    "title": "Dataset name",
+    "body": "Name of the new dataset. Leave empty to use the file name. Ignored when you add to an existing dataset."
+  },
+  "orchOutTarget": {
+    "title": "Existing dataset",
+    "body": "Pick a derived dataset to add a new version to it, or keep a new dataset. Only datasets built by pipelines or transforms can receive an output."
+  },
   "orchStepParam": {
     "title": "Step option",
     "body": "One option of this step. Required options are marked with an asterisk. Pick from the list when one is offered."

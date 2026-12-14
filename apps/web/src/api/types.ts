@@ -4188,6 +4188,8 @@ export interface ServingRuntime {
   cpu: number;
   memory_mb: number;
   max_models: number;
+  /** The compute pool the runtime runs on (null: not placed on a pool). */
+  compute_pool_id?: string | null;
   status: ServingRuntimeStatus;
   status_detail: string | null;
   checked_at: string | null;

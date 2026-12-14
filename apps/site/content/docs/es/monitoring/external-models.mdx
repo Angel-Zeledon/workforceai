@@ -71,6 +71,8 @@ La clave de ingesta es independiente de tus claves de API personales. Empieza co
 
 Si una clave está revocada o es incorrecta, la dirección de ingesta responde `401`.
 
+Para que un sistema deje de enviar registros al instante, pulsa **Revocar clave** en su fila (tras una confirmación). La ingesta se rechaza con `401` hasta que crees una clave nueva con **Rotar clave**. Los registros ya guardados se conservan. La ruta es `DELETE /external-deployments/{id}/key`.
+
 ## Enviar predicciones y resultados reales
 
 Llama a la API REST desde cualquier lenguaje con cualquier cliente HTTP.

@@ -89,6 +89,10 @@ mymlflow registra cada solicitud que cambia algo: crear, actualizar o eliminar. 
 
 Los secretos nunca llegan al registro. Los valores de secretos, contraseñas, tokens, cadenas de conexión y encabezados se sustituyen por un marcador, y las credenciales dentro de las direcciones web se enmascaran. En las rutas que transportan secretos, solo se conservan los nombres de los campos.
 
+### Comprobar que el registro no fue alterado
+
+Cada entrada del registro de auditoría lleva la huella de la anterior, así que el registro es una cadena. En **Ajustes** > **General** > **Registro de auditoría**, propietarios, administradores y validadores pueden pulsar **Comprobar ahora**: se recorre la cadena y la respuesta es que el registro está intacto, que todavía no hay nada que comprobar o que se rompe en la entrada número N (falta una entrada, no apunta a la anterior o su contenido cambió). Las entradas escritas antes de que existiera la cadena se cuentan y no están cubiertas. La misma comprobación es `GET /api/v1/workspaces/{id}/audit-chain/verify`.
+
 ## Otras protecciones que conviene conocer
 
 - **Los archivos de modelo ejecutan código.** Un archivo de modelo es un programa. Carga solo archivos en los que confíes, y prefiere descargar modelos que hayas entrenado aquí. El diálogo de descarga te lo recuerda.

@@ -116,6 +116,10 @@ The pods use `/healthz` as liveness probe and `/readyz` as readiness probe, so a
 
 The runtime settings stored in the app (replicas, autoscaling, GPU) can also be downloaded as ready manifests from **Settings > Serving runtimes > Manifests**, for clusters managed with GitOps instead of the chart.
 
+## Run a runtime on a compute pool
+
+When the workspace has a compute pool meant for serving (**Settings > Compute**), a runtime card in **Settings > Serving runtimes** shows a **Compute pool** picker. **Run on this pool** creates the runtime's deployment, service and autoscaler on that pool; **Remove from the pool** stops them and keeps the runtime. Admins only. The routes are `PUT` and `DELETE /api/v1/workspaces/{id}/compute/serving/{runtime_id}`.
+
 ## Kafka
 
 Stream consumers for Kafka need the optional Kafka connector in the image (the `kafka` extra of the server package, which uses the Apache-2.0 licensed Kafka client). Without it, Kafka consumers cannot be created; Redis Streams consumers work with the Redis the installation already has.

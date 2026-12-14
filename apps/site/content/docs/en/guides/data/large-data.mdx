@@ -54,6 +54,18 @@ On a deployment, open **Test** and use **Score a large dataset**. Pick a data so
 
 Rank is computed within each partition, and a control group is not supported in partitioned batches.
 
+## Look inside, choose what to copy, run recipes
+
+On the **Large data** card of a dataset:
+
+- **Show column statistics** lists, for each column, the missing share, the distinct values, the range and the mean. They are computed piece by piece and stored; **Recompute** reads the partitions again.
+- On a database source, **Choose columns, filters and totals that run in the database** opens a builder. **Preview the SQL and first rows** shows what the database will run and the first rows it returns, and nothing is copied. **Prepare for large data** then copies only that selection.
+- **Draw the training sample** prepares the sample of a very big dataset in the background, so a run can start without waiting.
+
+In **Prepare data**, when every input of a recipe has a large copy, **Run at scale** runs the recipe over the partitions. When it finishes, **Register as a data source** makes the result a dataset you can profile, train on and score. The same button appears under a partitioned scoring job, to register its output.
+
+On a model's **Check on new data** tab, **What this check needs** lists the minimum rows per kind of model, the margin before a result counts as worse and the largest file scored.
+
 ## For administrators
 
 The Parquet storage, statistics, sampling and partitioned scoring need nothing beyond the server. Optional packages add engines. Without one, the feature that needs it answers a clear message instead of failing.

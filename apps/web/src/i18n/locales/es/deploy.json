@@ -1595,6 +1595,9 @@
     }
   },
   "scaleBatch": {
+    "register": "Registrar la salida como fuente de datos",
+    "outputName": "Nombre de la fuente de datos de salida",
+    "openOutput": "Abrir {{name}}",
     "title": "Puntuar un conjunto grande",
     "lead": "Puntúa una fuente de datos preparada para datos grandes. Se divide en particiones que se ejecutan en paralelo y se pueden reanudar.",
     "source": "Fuente de datos",

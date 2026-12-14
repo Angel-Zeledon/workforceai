@@ -1714,5 +1714,49 @@
   "materializeVersions": {
     "title": "Dataset versions",
     "body": "A version never changes once written. A scheduled run whose columns changed is held until a person accepts it, so models do not break silently."
+  },
+  "scaleProfile": {
+    "title": "Column statistics",
+    "body": "Counts, missing values, distinct values, range and mean of each column, computed piece by piece so the table is never loaded whole. The result is stored; Recompute reads it again."
+  },
+  "scaleProfileMissing": {
+    "title": "Missing",
+    "body": "Share of rows where the column is empty."
+  },
+  "scaleProfileDistinct": {
+    "title": "Distinct values",
+    "body": "How many different values the column has. A ~ means an estimate, exact only for small counts."
+  },
+  "scalePushdownColumns": {
+    "title": "Columns to keep",
+    "body": "Comma-separated names. Leave empty to copy every column. Fewer columns means a smaller copy."
+  },
+  "scalePushdownFilters": {
+    "title": "Filters",
+    "body": "Rows that do not match are left out by the database before they are copied. All filters must hold."
+  },
+  "scalePushdownGroup": {
+    "title": "Group by",
+    "body": "Columns whose values define each output row. Needs at least one total."
+  },
+  "scalePushdownAgg": {
+    "title": "Totals",
+    "body": "Count, sum, mean and so on per group, computed by the database. The copy holds one row per group."
+  },
+  "scaleDrawSample": {
+    "title": "Training sample",
+    "body": "For very big tables a training run needs its sample drawn first. It is drawn in the background; when ready, a run can start."
+  },
+  "scalePrepareRecipe": {
+    "title": "Run at scale",
+    "body": "Runs the recipe over the large copies piece by piece, never loading a whole table. Preview the recipe on a sample first."
+  },
+  "scaleRegister": {
+    "title": "Register as a data source",
+    "body": "Makes the large result a data source of this workspace, so it can be profiled, trained on and scored like any other."
+  },
+  "backtestLimits": {
+    "title": "Check limits",
+    "body": "The minimum number of rows the check needs, the margin before a result counts as worse, and the largest file it scores."
   }
 }

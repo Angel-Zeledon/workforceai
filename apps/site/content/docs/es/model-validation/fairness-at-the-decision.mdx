@@ -125,3 +125,8 @@ Cuerpo del POST: `columns`, `custom_groups`, `test_only` (`data_source_id`, `id_
 ## Límites
 
 Los números de equidad pueden señalar un problema; no pueden demostrar que un modelo es justo. Un grupo pequeño o ruidoso no da conclusiones, una columna proxy puede llevar un atributo protegido al modelo y las decisiones pasadas pueden hacer desiguales las etiquetas. Mantén a una persona responsable de la decisión, como espera la Ley de IA de la UE para la calificación crediticia.
+
+## En la app: resumen e historial
+
+- La pestaña Equidad del modelo termina con **Resumen para informes**: el resultado guardado en el formato de arriba (`GET /runs/{run}/trials/{trial}/fairness/summary`), con el estado por atributo, el historial de seguimiento y los límites. **Descargar JSON** lo guarda como archivo.
+- Bajo la comprobación programada, **Comprobaciones pasadas** lista todas las del despliegue, de la más reciente a la más antigua, con su estado y número de alertas (`GET /deployments/{id}/fairness-checks`). **Cargar más** muestra las anteriores.

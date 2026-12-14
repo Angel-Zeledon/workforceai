@@ -403,6 +403,14 @@
     "intro": "Is this model still as good as when it was trained? Pick new data that includes what really happened. Nothing is trained or replaced.",
     "dataset": "New data",
     "pickDataset": "Choose a dataset…",
+    "limits": {
+      "toggle": "What this check needs",
+      "minRows": "At least {{rows}} rows for {{task}}.",
+      "perClass": "A class needs at least {{rows}} rows to be judged.",
+      "margin": "A result counts as worse only when it is more than {{pct}}% below the original.",
+      "maxRows": "At most {{rows}} rows are scored.",
+      "tasks": { "classification": "yes/no and category models", "regression": "number models", "time_series": "forecasts (history points)" }
+    },
     "upload": "Upload a CSV",
     "uploading": "Uploading…",
     "target": "Outcome column",

@@ -126,5 +126,33 @@
   "orchVersionSource": {
     "title": "Version source",
     "body": "Where this version came from, for example saved in the editor or imported. Loading an old version puts it back in the editor without deleting newer ones."
+  },
+  "auditChain": {
+    "title": "Audit log check",
+    "body": "The audit log is a chain: each entry stores a fingerprint of the one before. If an entry is edited, deleted or inserted, the chain breaks at that point and this check shows where."
+  },
+  "validationOverrides": {
+    "title": "Emergency override",
+    "body": "A way to put a model live when the required independent validation is not done yet. It needs a written reason and stays in the audit log, so reviewers can see when and why it was used."
+  },
+  "myRowSecurity": {
+    "title": "Row security",
+    "body": "A rule that shows each person only the rows that match their attributes, for example their region. It applies to tables, queries and dashboards of the protected data sources."
+  },
+  "agentTool": {
+    "title": "Agent tool definition",
+    "body": "A JSON description of this model that agent frameworks load as a tool: its name, what it needs as input, what it returns and how to call it. Calling it still needs a key with the predict scope."
+  },
+  "revokeKey": {
+    "title": "Ingestion key",
+    "body": "The secret an outside system uses to send predictions and real outcomes of an external model. Revoking stops new records at once; rotating gives you a new key."
+  },
+  "servingPool": {
+    "title": "Run on a compute pool",
+    "body": "Places this serving runtime on a pool of your Kubernetes cluster, which creates its deployment, service and autoscaler. Removing it from the pool stops those workloads; the runtime itself stays."
+  },
+  "validationOverview": {
+    "title": "Validation suites",
+    "body": "A suite is a list of rules a dataset must satisfy, such as no empty ids or values in range. Each run ends passing, with warnings or failing, and a failing suite can block training or scoring."
   }
 }

@@ -17,10 +17,11 @@ import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Square, Trash2 } from 'lucide-react';
+import { FileCode, Plus, Square, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { notebooksApi } from '@/api/endpoints';
+import { restGapsApi } from '@/api/restGaps';
 import { Dialog } from '@/components/Dialog';
 import type { Notebook, NotebookSessionStart } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -330,21 +331,34 @@ function NotebookRow({
             >
               {isStarting ? t('notebooks.starting') : t('notebooks.open')}
             </button>
-            {canEdit && (
+            {(canEdit || !lite) && (
             <OverflowMenu
               aria-label={t('notebooks.rowMenu')}
               items={[
-                {
-                  label: t('notebooks.delete'),
-                  icon: Trash2,
-                  destructive: true,
-                  onSelect: onDelete,
-                  confirm: {
-                    title: t('notebooks.deleteTitle'),
-                    body: t('notebooks.deleteBody'),
-                    confirmLabel: t('actions.delete', { ns: 'common' }),
-                  },
-                },
+                ...(lite
+                  ? []
+                  : [
+                      {
+                        label: t('exportScript', { ns: 'restgaps' }),
+                        icon: FileCode,
+                        onSelect: () => void exportScript(notebook),
+                      },
+                    ]),
+                ...(canEdit
+                  ? [
+                      {
+                        label: t('notebooks.delete'),
+                        icon: Trash2,
+                        destructive: true,
+                        onSelect: onDelete,
+                        confirm: {
+                          title: t('notebooks.deleteTitle'),
+                          body: t('notebooks.deleteBody'),
+                          confirmLabel: t('actions.delete', { ns: 'common' }),
+                        },
+                      },
+                    ]
+                  : []),
               ]}
             />
             )}
@@ -353,6 +367,17 @@ function NotebookRow({
       </td>
     </tr>
   );
+}
+
+/** Download the code cells of a notebook as a plain Python script. */
+async function exportScript(nb: Notebook): Promise<void> {
+  const text = await restGapsApi.notebookScript(nb.id);
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nb.name.replace(/\.ipynb$/i, '') || 'notebook'}.py`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function NotebookSessionDialog({

@@ -139,6 +139,12 @@ Si un equipo ya orquesta con otra herramienta, esa herramienta puede iniciar y v
 
 La herramienta externa dispara y espera; los pasos se siguen ejecutando aquí, así que los estados, los registros y el linaje quedan en un solo lugar.
 
+## Guardar la salida de un paso Python como dataset
+
+Un paso **Función Python** puede convertir un archivo que su código registró en un dataset con versiones. En el formulario del paso, en **Guardar la salida como dataset**, escribe la ruta del archivo que el trabajo registra en su ejecución (`.csv` o `.parquet`). Deja **Añadir a un dataset existente** vacío para crear un dataset nuevo, o elige un dataset derivado para añadirle una versión nueva.
+
+Cuando el trabajo termina bien, el archivo se guarda como la siguiente versión del dataset. El mismo contenido dos veces no crea versión; una suite de validación que bloquea deja la versión en espera. La salida del paso incluye un bloque `dataset` (`data_source_id`, `dataset_id`, `version`, `rows`, `status`: `updated`, `unchanged` o `held`) y la vista de la ejecución enlaza al dataset. El linaje une la ejecución con la versión. Se aplican los topes de datasets de la cuenta; un archivo que los supera detiene el paso con un error codificado.
+
 ## Varias copias del servidor
 
 Cuando el servidor corre como varias copias (por ejemplo, dos réplicas), las tareas programadas se protegen con un **bloqueo de líder**: solo una copia ejecuta cada disparo y, si se detiene, otra toma el relevo en cerca de un minuto. Nada se ejecuta dos veces. Los administradores del espacio de trabajo ven el líder actual en la pestaña **Planificador**. El bloqueo está activado por defecto y puede desactivarse en una instalación de un solo servidor.

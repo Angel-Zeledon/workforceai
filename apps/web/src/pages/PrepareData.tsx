@@ -41,6 +41,7 @@ import {
   toPayload,
 } from '@/components/dataprep/recipe.helpers';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ScalePrepareCard } from '@/components/scale/ScalePrepareCard';
 import { formatInteger } from '@/i18n/format';
 
 const FILE_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 'derived']);
@@ -358,6 +359,10 @@ export function PrepareData() {
             </Field>
           </div>
         </Card>
+      )}
+
+      {recipe.steps.length > 0 && (
+        <ScalePrepareCard workspaceId={wsId} recipe={toPayload(recipe)} canWrite={canWrite} complete={complete} />
       )}
 
       {/* ---------------------------------------------------------------- save */}

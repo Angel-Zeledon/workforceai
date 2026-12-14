@@ -841,5 +841,65 @@
   "metricPreview": {
     "title": "Try a metric",
     "body": "Evaluates the expression on the two short lists you type, so you can see its value before saving. Nothing is stored and no data of yours is read."
+  },
+  "ftDeployName": {
+    "title": "Endpoint name",
+    "body": "The name callers use for this model on the gateway. Letters, numbers and dashes. It must be unique in the workspace."
+  },
+  "ftDeployUrl": {
+    "title": "Server address",
+    "body": "The base URL of the OpenAI-compatible server that runs your tuned model (for example a vLLM server). The gateway sends requests there."
+  },
+  "ftDeployKey": {
+    "title": "Server key",
+    "body": "Only needed if your server asks for a key. It is stored encrypted and never shown again."
+  },
+  "ftDeployKind": {
+    "title": "Server type",
+    "body": "Which kind of server answers at that address. It decides small details of how the gateway talks to it. If unsure, pick the OpenAI-compatible option."
+  },
+  "ftEvalBase": {
+    "title": "Base model endpoint",
+    "body": "The gateway endpoint that serves the original model. It is scored on the same rows as the tuned one."
+  },
+  "ftEvalTuned": {
+    "title": "Fine-tuned model endpoint",
+    "body": "The gateway endpoint that serves your tuned model. Deploy the job first if the list does not show it."
+  },
+  "ftEvalCheck": {
+    "title": "How to score",
+    "body": "The rule that decides if an answer is right. Equals the expected text suits short answers; valid JSON suits structured output."
+  },
+  "ftHubLookup": {
+    "title": "Model on the hub",
+    "body": "Type owner/name of a model that is not in the catalog to read its license and whether access must be requested, before you import it."
+  },
+  "agentArtifacts": {
+    "title": "Files from the compute agent",
+    "body": "Files your compute agent uploaded for this model. The model itself stays quarantined; only a verified ONNX graph can be downloaded."
+  },
+  "agentArtifactSha": {
+    "title": "SHA-256",
+    "body": "A fingerprint of the file. If you download or move the file, the same fingerprint proves it is unchanged."
+  },
+  "trialExplain": {
+    "title": "What the model relies on",
+    "body": "Permutation importance: each column is shuffled on held-out rows and the drop in score is measured. A big drop means the model relies on that column."
+  },
+  "trialOverfit": {
+    "title": "Overfitting signal",
+    "body": "Compares the score on training rows with the score on rows the model never saw. A large gap means the model memorised the training data."
+  },
+  "fairnessSummary": {
+    "title": "Summary for reports",
+    "body": "The stored fairness results in a fixed format that reports and evidence packs read. It is screening evidence, not a legal determination."
+  },
+  "fairnessSummaryStatus": {
+    "title": "Overall status",
+    "body": "The most serious result among the group parity, decision-level and monitoring checks. Flag means something needs a person to look at it."
+  },
+  "fairnessChecksHistory": {
+    "title": "Past checks",
+    "body": "Each scheduled or manual check of the recent decisions of the deployment that serves this model, newest first."
   }
 }

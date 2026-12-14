@@ -45,6 +45,8 @@ Las herramientas llaman a la propia API de la plataforma en nombre de la persona
 
 `GET /api/v1/deployments/{endpoint}/tool-manifest` describe un modelo desplegado como una herramienta: `name`, `description`, `risk`, `input_schema` (un esquema JSON de `{"rows": [...]}` con una propiedad por columna de entrada y las categorías como `enum` cuando la columna tiene pocos valores repetidos), `output_schema` e `invoke` (el método, la ruta y el alcance de clave de API para llamarlo). No incluye ninguna fila de los datos de entrenamiento. Una clave con solo el alcance `predict` puede leerlo, así que cualquier framework de agentes puede cargar tus modelos como herramientas.
 
+La página del despliegue muestra la misma definición en la tarjeta **Usar este modelo como herramienta de un agente**, con botón de copiar y descarga en JSON. Solo un despliegue activo la tiene.
+
 ## La definición del agente
 
 ```json

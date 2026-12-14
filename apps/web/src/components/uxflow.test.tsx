@@ -168,6 +168,12 @@ describe('ReviewStage', () => {
     expect(screen.getByRole('button', { name: 'Training…' })).toBeDisabled();
     expect(screen.queryByTestId('train-saves')).toBeNull();
   });
+  it('shows the time and cost estimate before the Train button', () => {
+    render(<ReviewStage {...reviewProps} estimate={<p data-testid="run-estimate">about 2 minutes</p>} />);
+    const est = screen.getByTestId('run-estimate');
+    const train = screen.getByRole('button', { name: /Train 1/ });
+    expect(est.compareDocumentPosition(train) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 const run = (id: string, v: number): Run =>

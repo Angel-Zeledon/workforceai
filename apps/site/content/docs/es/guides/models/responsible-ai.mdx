@@ -177,6 +177,11 @@ La ficha documenta cómo se comporta un modelo; no es asesoría legal ni certifi
 
 Los asistentes conectados mediante el [servidor MCP](/docs/mcp/server/) pueden leer el resumen y la ficha de un modelo.
 
+## En qué se apoya el modelo y archivos del agente de cómputo
+
+- **Pestaña Resumen, "En qué se apoya el modelo".** La importancia por permutación guardada de cada columna en filas apartadas, con su dispersión, y la señal de sobreajuste (puntuación en filas de entrenamiento frente a filas que el modelo nunca vio). Se calcula al terminar el entrenamiento; si falta, la tarjeta lo dice (`GET /trials/{id}/explain`).
+- **Pestaña Artefacto, "Archivos del agente de cómputo".** Los archivos que tu agente subió para un modelo y lo que pasó con cada uno: en cuarentena (nunca se abre en el servidor), verificado, rechazado o sin comprobar. Solo un grafo ONNX verificado tiene botón de descarga (`GET /runs/{run}/trials/{trial}/agent-artifacts`).
+
 <CardGrid>
 <Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Métricas y gráficos de un modelo candidato.</Card>
 <Card title="A quién le sirve" href="/docs/guides/runs/uplift/">Estima qué cambia de verdad una acción.</Card>

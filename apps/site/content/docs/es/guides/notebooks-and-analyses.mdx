@@ -49,6 +49,8 @@ Roles: cualquier miembro del proyecto que pueda editar puede crear, cambiar e in
 Usa un cuaderno para explorar y después pasa a un pipeline lo que funcione. Los pipelines tienen versiones y son repetibles; los cuadernos no. Todo lo que quieras desplegar debe terminar en un pipeline.
 </Tip>
 
+Para llevarte el código de un cuaderno fuera de la plataforma, abre el menú de la fila y elige **Descargar como script de Python**: las celdas de código se convierten en un único archivo `.py` (`GET /notebooks/{id}/export.py`).
+
 ## Análisis
 
 Un **análisis** es un procedimiento estadístico aplicado a una fuente de datos. Responde preguntas como "¿los dos grupos tienen promedios distintos?" o "¿esta variable predice aquella?". mymlflow calcula el estadístico de prueba, el valor p, un tamaño del efecto y un intervalo de confianza, dibuja un gráfico y escribe una interpretación breve.
