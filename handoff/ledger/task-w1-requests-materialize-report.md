@@ -7,6 +7,8 @@ Spec: `handoff/research/personas-gaps-2026-12-13/waves.md` section 4. Brief: `br
 
 Base `feat/studio-v2-int22` at 9e4ec85b9. Merged with `git merge --no-ff`, keeping both sides, in this order: `feat/studio-v2-analyst-sql`, `feat/studio-v2-analyst-pivot`, `feat/studio-v2-bi-rls` (tips at merge time: ac0caa2af, 50c442501, d68947dc6). Conflicts were all append-only blocks (routes, i18n resources, nav, help data, errors, settings, usage caps in `config.py` / `billing.py` / `types.ts` / `UsagePlan.tsx`, openapi tags, demo restrictions, db exports, release notes); resolved by keeping both sides. Re-merge the later commits of those three branches if they moved (see "Still to do").
 
+Re-merged at the end (later commits of the three branches: analyst-sql fbc9796e3, analyst-pivot fcfa21e8a, bi-rls 448821da3), no conflicts except the release notes (kept both).
+
 Merge fixes needed to make the merged tree work (integration work the P0 gate would do anyway):
 - `UsageItem.key` literal and the web union now list `saved_queries` (analyst-sql never added it to the web union; the sync test `test_every_readable_cap_is_in_the_web_type` needs both sides equal). `UsagePlan.tsx` maps got `saved_queries`.
 - `api/pivot.py::_run` called `_prepare(ds, user, db)`; bi-rls made `viewer` a required argument, so every pivot run was a `TypeError` after the merge. It now passes `_viewer(db, user, ds)`.
@@ -80,3 +82,29 @@ None added. No new Python or npm packages.
 - `services/api/tests/test_requests_materialize.py` (26 tests): the full flow, filters and counts, permissions per role, transitions, link verification, context verification, assignee rule, caps, brief and advisory draft, failed materialisation on accept, query and pivot versions (unchanged / new version / parent link), lineage edges, name uniqueness, empty result, caps and truncation, owner rules and take-over, row-security copies and refusal, scheduled tick as owner and after the owner loses access, schedule off and delete, held version on a breaking change, pivot flattening, mentions, route classification.
 - `packages/sdk-python/tests/test_requests_queries.py` (4 tests).
 - Web: `pages/Requests.test.tsx` (9), `components/requests/AskDataScienceButton.test.tsx` (3), `components/requests/MaterializeButton.test.tsx` (5).
+
+## Test runs (Docker rig, labels `w1-requests-materialize-<n>`)
+
+| Label | What | Result |
+|---|---|---|
+| 1 | api: new file + neighbours, `-x` | stopped at the first failure: found `_prepare()` missing `viewer` in `api/pivot.py` (merge break), fixed |
+| 3 | api: `test_requests_materialize`, `test_authz_routes`, `test_error_codes`, `test_int21c_seams`, `test_queries_api`, `test_pivot_api`, `test_bi_rls`, `test_demo`, `test_billing`, sdk `test_requests_queries` | 290 passed, 1 skipped, 17 failed; every test of this package passes; the 17 are outside it (list below) |
+| 4 | api: `test_requests_materialize` + `test_pivot_api` + sdk `test_requests_queries`, after the re-merges | 55 passed, 1 failed (pre-existing pivot viewer test, below) |
+| 2 | web: tsc, eslint, vitest (requests, Explore, Queries, AskDataPanel, UsagePlan, i18n, nav, HelpTip) | tsc clean; 4 failed: 2 mine (es catalogue dropped the `_many` code, duplicate ids in the link picker; fixed), `Explore.test` selector (fixed upstream in analyst-pivot, came with the re-merge), `routeCoverage` (pre-existing) |
+| 5 | web: same set after the fixes and re-merges | 267 passed, 1 failed (`routeCoverage`, pre-existing); eslint: 1 unused import, fixed in the next commit (not re-run) |
+
+Failures that are NOT this package (already present on the merged inputs; the integrator's P0 gate fixes them):
+- `test_authz_routes::test_every_route_is_classified`: the tags `queries`, `pivot` and `bi-security` have no rule, so those routes fall back to `experiment.write`. Consequence for the personas: an `analyst` (no `experiment.write`) cannot run queries or pivots, and a `viewer` cannot run the pivot route; `test_queries_api::test_viewers_cannot_run_on_connections_but_can_on_uploads` and `test_pivot_api::test_only_the_owner_or_an_admin_edits_and_viewers_only_read` fail for that reason. The "Ask data science" flow is only useful to analysts once those tags are classified (`workspace.read` for reads and runs, writer tiers for saves).
+- `test_authz_routes::test_reads_need_read_permissions`: `GET /deployments/{id}/evidence-packs` needs `audit.read` (evidence package).
+- `test_error_codes` (5 tests): `queries/params.py` raises codes through non-literal arguments (17 sites), which the scanner rejects. This hides the placeholder check for every code; I checked the 34 codes of this package offline with the same scanner (all have en and es strings, placeholders match the raise sites, no orphans).
+- `test_int21c_seams::test_every_readable_cap_is_in_the_web_type`: `max_pivot_cells`, `max_pivot_rows`, `max_saved_pivots` are missing from the web `PlanLimits` type (analyst-pivot).
+- `test_queries_api` (3): `SELECT * FROM sqlite_master` and an empty query give `query_failed` / other codes, `pg_sleep` is not refused (analyst-sql expectations).
+- `test_bi_rls` (4): `KeyError 'rls_policies'` in the usage payload, NUL attribute validation, additive policies, embed expiry (bi-rls expectations; its later commits may fix some).
+- `nav/routeCoverage.test`: `App.tsx` still renders `/dashboards` and `/dashboards/:dashId` (trackcompat) that the route registry does not know (the P0 "Dashboards collision").
+
+## Still to do by the integrator
+- Re-run the three merged branches' newest commits once more if they move (last merged: see "Base and merges").
+- Merge migration: this revision already merges the four heads present in this tree; other wave-1 packages add their own revisions off `b3d5f7a9c1e2`, so the integrator's merge migration must list `e56a92c1cb12` too.
+- Classify `queries`, `pivot`, `bi-security` in `authz.py` (see above); route `pivot` / `queries` through `secure_frame` / `secure_sql` (P0 seam). Materialisation already carries the policies of the source dataset onto the copy.
+- Mount `AskDataScienceButton` on the dashboards page when analyst-dash is merged; `service._dashboard_name` picks up `pycaret_server.dashboards.models.Dashboard` by itself.
+- With inbox-activity merged, nothing to change: `request.*` verbs and `materialization.failed` flow through `activity.emit`. Check the notification category names (`request`, `mention`, `failure`) against its catalogue (they match `CATEGORIES` in `activity/catalog.py` of the branch).
