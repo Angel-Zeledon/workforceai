@@ -1,6 +1,6 @@
 /** Small shared pieces of the requests UI: status and priority pills, context links. */
 import { useTranslation } from 'react-i18next';
-import type { DataRequest, RequestPriority, RequestStatus } from '@/api/requests';
+import type { RequestPriority, RequestStatus } from '@/api/requests';
 
 const STATUS_TONE: Record<RequestStatus, string> = {
   open: 'pill-warn',
