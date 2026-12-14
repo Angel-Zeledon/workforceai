@@ -1,6 +1,6 @@
 # Enterprise identity: SSO, verified domains, MFA policy, SCIM
 
-Status: implemented (OIDC, domains, TOTP policy, SCIM). SAML is a documented follow-up (section 9).
+Status: implemented (OIDC, SAML 2.0, domains, TOTP policy, SCIM). SAML is described in section 8b. All of it is tested only with simulated identity providers, not with a customer's real directory.
 Code: `backend/internal/sso`, `backend/internal/scim`, `backend/internal/auth` (`identity.go`, `mfa.go`),
 migrations 700-703, UI in Settings, Single sign-on and identity (`frontend/src/components/settings/Identity*.tsx`) and the login page.
 
@@ -150,11 +150,19 @@ Down migrations: `backend/migrations/down/700..703_*_down.sql`, `780`, `781`. `o
   the verified-email claim". The multi-tenant `common` issuer is not supported (its issuer differs per tenant).
 * Rate limits: discover 30 / start 20 / callback 60 per 15 min per IP, exchange as login, SCIM 1200 / min per IP.
 
+## 8b. SAML 2.0
+
+Code: `backend/internal/sso/saml.go`, `saml_crypto.go` (library `crewjam/saml`, so the XML signature work is not hand-rolled). One service provider per organization.
+
+* The assertion (or the whole response) must be signed by a key in the metadata the administrator supplied; no setting accepts unsigned assertions.
+* An assertion is accepted once (replay), only by the organization it was issued for (audience = its entity id; recipient and destination = its assertion consumer URL) and inside its time window.
+* A login we started (RelayState) must return as the response to our request; an unsolicited response is accepted only when the organization enabled IdP-initiated login.
+* After the assertion the same domain, JIT, gate, exchange-code and policy rules of the OIDC flow apply.
+* Routes: `GET`/`PUT`/`DELETE /sso/saml`, `POST /sso/saml/refresh`, `POST /sso/saml/encryption-key`, `GET /sso/saml/sp-metadata`, `POST /sso/saml/{org}/acs`, `GET /sso/saml/{org}/metadata`.
+
 ## 9. Not done / follow-ups
 
-* **SAML 2.0.** Not implemented: a correct SAML service provider needs XML canonicalization and XML-DSig verification, which
-  the standard library does not provide, and a hand-rolled one is the classic source of signature-wrapping vulnerabilities.
-  Plan: add a vetted library (e.g. `crewjam/saml`) behind the same `Identity` seam (`auth.FederatedIdentity`) so everything after
-  the assertion (domain check, JIT, gate, exchange code, policy) is reused.
+* SAML is not yet validated against a real identity provider (Okta, Entra ID).
+
 * Back-channel logout / session revocation from the IdP, SCIM bulk and sorting, `/Me`.
 * Integration tests against a real Postgres for migrations 700-703 (unit tests use the in-memory stores).

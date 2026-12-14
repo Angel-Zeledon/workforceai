@@ -158,6 +158,11 @@
               "Solo pruebas automáticas propias y escáneres de dependencias en CI."
             ],
             [
+              "Pruebas de ataques automáticas contra los agentes",
+              "Parcial",
+              "Suite propia de 36 ataques en tres idiomas con umbral para pasar a producción. No sustituye una prueba de penetración externa."
+            ],
+            [
               "SSO con SAML",
               "Parcial",
               "Construido y probado con un proveedor de identidad simulado; todavía no con el de un cliente."
@@ -375,6 +380,11 @@
               "External penetration test",
               "Does not exist",
               "Only our own automated tests and dependency scanners in CI."
+            ],
+            [
+              "Automated attack tests against agents",
+              "Partial",
+              "Our own suite of 36 attacks in three languages with a threshold to go to production. It does not replace an external penetration test."
             ],
             [
               "SAML SSO",
