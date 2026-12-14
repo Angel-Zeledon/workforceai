@@ -230,6 +230,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/llm-endpoints/{endpoint_id}/monitor/settings"): _LLM,
     ("DELETE", "/llm-endpoints/{endpoint_id}/monitor/samples"): _LLM,
     ("POST", "/llm-alerts/{alert_id}/acknowledge"): _LLM,
+    ("POST", "/monitor-alerts/{alert_id}/acknowledge"): _NOTIFY,
     ("POST", "/workspaces/{workspace_id}/llm-providers"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/llm-providers/test"): _CONNECT,
     ("PATCH", "/llm-providers/{provider_id}"): _CONNECT,

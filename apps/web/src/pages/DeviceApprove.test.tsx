@@ -18,7 +18,10 @@ function renderPage(url = '/device') {
   );
 }
 
-beforeEach(() => approve.mockReset());
+// Braces: returning the mock from beforeEach would make vitest call it as a cleanup after each test.
+beforeEach(() => {
+  approve.mockReset();
+});
 
 describe('DeviceApprove', () => {
   it('approves the typed code', async () => {

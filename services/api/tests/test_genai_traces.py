@@ -312,9 +312,9 @@ def test_receiver_auth_workspace_and_size_rules(ctx, monkeypatch):
         headers={**ctx.key(["track"]), "Content-Type": "application/json"},
     )
     assert broken.status_code == 400 and broken.json()["code"] == "genai_otlp_invalid"
-    monkeypatch.setenv("PYCARET_GENAI_MAX_REQUEST_BYTES", "200")
+    monkeypatch.setenv("PYCARET_GENAI_MAX_REQUEST_BYTES", "1024")
     get_settings.cache_clear()
-    big = send(ctx, ctx.key(["track"]), jbody([jspan(tid(), sid(), "z" * 300)]))
+    big = send(ctx, ctx.key(["track"]), jbody([jspan(tid(), sid(), "z" * 2000)]))
     assert big.status_code == 413 and big.json()["code"] == "genai_otlp_too_large"
     monkeypatch.setenv("PYCARET_GENAI_MAX_REQUEST_BYTES", "5000000")
     monkeypatch.setenv("PYCARET_GENAI_MAX_SPANS_PER_REQUEST", "1")

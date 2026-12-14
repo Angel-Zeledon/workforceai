@@ -320,7 +320,7 @@ def _truth(db: Session, d, items: dict[str, str]) -> None:
     from pycaret_server.db import MonitorGroundTruth
 
     for pid, v in items.items():
-        db.add(MonitorGroundTruth(workspace_id=d.workspace_id, deployment_id=d.id, prediction_id=pid, value=v))
+        db.add(MonitorGroundTruth(workspace_id=d.workspace_id, deployment_id=d.id, prediction_id=pid, value=v, observed_at=T0))
     db.commit()
 
 

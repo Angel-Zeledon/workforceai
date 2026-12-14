@@ -20,8 +20,6 @@ import jwt
 
 from pycaret_server.config import get_settings
 
-_settings = get_settings()
-
 
 @dataclass(frozen=True)
 class TokenPayload:
@@ -53,7 +51,7 @@ def create_access_token(
     ``token_version`` is the user's current ``User.token_version``; the
     token stops working as soon as that counter moves on.
     """
-    ttl_minutes = ttl_minutes or _settings.access_token_ttl_minutes
+    ttl_minutes = ttl_minutes or get_settings().access_token_ttl_minutes
     now = _now_ts()
     claims: dict[str, Any] = {
         "sub": user_id,
@@ -64,7 +62,7 @@ def create_access_token(
         "iat": now,
         "exp": now + ttl_minutes * 60,
     }
-    return jwt.encode(claims, _settings.jwt_secret, algorithm=_settings.jwt_algorithm)
+    return jwt.encode(claims, get_settings().jwt_secret, algorithm=get_settings().jwt_algorithm)
 
 
 def create_refresh_token() -> tuple[str, str, datetime]:
@@ -75,7 +73,7 @@ def create_refresh_token() -> tuple[str, str, datetime]:
     """
     plaintext = secrets.token_urlsafe(48)
     token_hash = hash_refresh_token(plaintext)
-    expires_at = datetime.now(UTC) + timedelta(days=_settings.refresh_token_ttl_days)
+    expires_at = datetime.now(UTC) + timedelta(days=get_settings().refresh_token_ttl_days)
     return plaintext, token_hash, expires_at
 
 
@@ -88,8 +86,8 @@ def decode_token(token: str) -> TokenPayload:
     """Decode and verify a JWT. Raises jwt.InvalidTokenError on any failure."""
     claims = jwt.decode(
         token,
-        _settings.jwt_secret,
-        algorithms=[_settings.jwt_algorithm],
+        get_settings().jwt_secret,
+        algorithms=[get_settings().jwt_algorithm],
     )
     return TokenPayload(
         sub=claims["sub"],

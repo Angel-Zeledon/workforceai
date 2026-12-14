@@ -11,10 +11,11 @@ import { errorMessage } from '@/api/client';
 import { projectsApi } from '@/api/endpoints';
 import { isImportActive, trackingReportsApi, type ImportJob } from '@/api/trackingReports';
 import { Dialog } from '@/components/Dialog';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 export interface ImportRunsDialogProps {
   open: boolean;
@@ -145,6 +146,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                 if (serverReady && !fromServer.isPending) fromServer.mutate();
               }}
               autoComplete="off"
+              noValidate // an over-large run count is capped on send, not refused by the browser
             >
               <p className="flex items-center gap-1 text-sm text-ink-600 dark:text-ink-300">
                 <WithHelp id="workspace.trkImportServer">{t('import.serverLead')}</WithHelp>
@@ -160,11 +162,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   onChange={(e) => setUrl(e.target.value)}
                 />
               </label>
-              <label className="block text-sm">
-                <span className="inline-flex items-center gap-1">
-                  {t('import.token')}
-                  <HelpTip id="workspace.trkImportToken" />
-                </span>
+              <HelpLabel help="workspace.trkImportToken" label={<span className="inline-flex items-center gap-1">{t('import.token')}</span>} className="block text-sm">
                 <input
                   className="input mt-1 w-full"
                   type="password"
@@ -172,7 +170,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                 />
-              </label>
+              </HelpLabel>
               <label className="block text-sm">
                 {t('import.experiments')}
                 <input

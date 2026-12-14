@@ -38,11 +38,11 @@ def test_runs_nest_under_a_parent_and_show_their_children(w: World) -> None:
     # A loop and a self-parent are refused with a stable reason.
     r = w.c.patch(f"{T}/runs/{parent}", json={"parent_run_id": child}, headers=w.admin)
     assert r.status_code == 422 and _code(r) == "tracking_parent_invalid"
-    assert r.json()["detail"]["params"]["reason"] == "loop"
+    assert r.json()["params"]["reason"] == "loop"
     r = w.c.patch(f"{T}/runs/{child}", json={"parent_run_id": child}, headers=w.admin)
-    assert r.json()["detail"]["params"]["reason"] == "self"
+    assert r.json()["params"]["reason"] == "self"
     r = w.c.patch(f"{T}/runs/{child}", json={"parent_run_id": "nope"}, headers=w.admin)
-    assert r.json()["detail"]["params"]["reason"] == "not_found"
+    assert r.json()["params"]["reason"] == "not_found"
 
     r = w.c.patch(f"{T}/runs/{child}", json={"clear_parent": True, "notes": ""}, headers=w.admin)
     assert r.status_code == 200 and r.json()["parent_run_id"] is None and r.json()["notes"] is None
@@ -53,14 +53,15 @@ def test_nesting_depth_is_capped(make) -> None:
     exp = w.experiment()
     a = w.run(experiment_id=exp)["id"]
     b = w.run(experiment_id=exp, parent_run_id=a)["id"]
-    r = w.c.post(f"{T}/runs", json={"experiment_id": exp, "parent_run_id": b}, headers=w.admin)
-    assert r.status_code == 422 and r.json()["detail"]["params"]["reason"] == "depth"
+    c = w.run(experiment_id=exp, parent_run_id=b)["id"]  # three levels are allowed
+    r = w.c.post(f"{T}/runs", json={"experiment_id": exp, "parent_run_id": c}, headers=w.admin)
+    assert r.status_code == 422 and r.json()["params"]["reason"] == "depth"
 
 
 def test_notes_are_capped(make) -> None:
-    w = World(make(PYCARET_TRACKING_MAX_NOTES_LENGTH="10"))
+    w = World(make(PYCARET_TRACKING_MAX_NOTES_LENGTH="100"))
     rid = w.run()["id"]
-    r = w.c.patch(f"{T}/runs/{rid}", json={"notes": "x" * 11}, headers=w.admin)
+    r = w.c.patch(f"{T}/runs/{rid}", json={"notes": "x" * 101}, headers=w.admin)
     assert r.status_code == 422 and _code(r) == "tracking_notes_too_long"
 
 
@@ -74,7 +75,7 @@ def test_a_parent_in_another_workspace_is_not_found(w: World) -> None:
     r = w.c.post(
         f"{T}/runs", json={"experiment_id": e2.json()["id"], "parent_run_id": rid}, headers=other
     )
-    assert r.status_code == 422 and r.json()["detail"]["params"]["reason"] == "not_found"
+    assert r.status_code == 422 and r.json()["params"]["reason"] == "not_found"
 
 
 # ---------------------------------------------------------------- soft delete
@@ -437,13 +438,15 @@ def test_evaluation_caps_on_runs_and_usage(w: World, monkeypatch) -> None:
     w.run(experiment_id=exp)
     r = w.c.post(f"{T}/runs", json={"experiment_id": exp}, headers=w.admin)
     assert r.status_code == 422 and _code(r) == "tracking_workspace_limit"
-    assert r.json()["detail"]["params"]["max"] == 2
+    assert r.json()["params"]["max"] == 2
     r = _put(w, rid, "big.bin", b"x" * 11)
     assert r.status_code == 413 and _code(r) == "tracking_workspace_bytes_limit"
     assert _put(w, rid, "small.bin", b"x" * 10).status_code == 201
 
 
-def test_usage_page_lists_tracking_items(w: World) -> None:
+def test_usage_page_lists_tracking_items(make) -> None:
+    # The per-feature usage items are part of the billing overview only when billing is on.
+    w = World(make(PYCARET_EVALUATION_MODE="true"))
     w.run()
     r = w.c.get(f"{API}/workspaces/{w.ws}/billing", headers=w.admin)
     assert r.status_code == 200, r.text

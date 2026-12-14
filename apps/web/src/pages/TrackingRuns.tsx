@@ -37,6 +37,7 @@ import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { RunStatusPill } from '@/components/ui/StatusPill';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 const PAGE_SIZE = 50;
 const INCLUDE: TrackingSearchRequest['include'] = ['params', 'tags', 'metrics'];
@@ -172,10 +173,7 @@ export function TrackingRuns() {
       />
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="field">
-          <span className="muted small">
-            <WithHelp id="runs.trackingExperiment">{t('runs.experiment')}</WithHelp>
-          </span>
+        <HelpLabel help="runs.trackingExperiment" label={<span className="muted small">{t('runs.experiment')}</span>} className="field">
           <select
             className="input"
             value={exp}
@@ -193,7 +191,7 @@ export function TrackingRuns() {
               </option>
             ))}
           </select>
-        </label>
+        </HelpLabel>
         <div className="flex items-center gap-2">
           <span className="muted small">
             <WithHelp id="runs.trackingDeleted">{t('runs.view')}</WithHelp>
@@ -226,10 +224,7 @@ export function TrackingRuns() {
           setText(draft);
         }}
       >
-        <label className="field min-w-0 flex-1 basis-64">
-          <span className="muted small">
-            <WithHelp id="runs.trackingFilter">{t('runs.filter')}</WithHelp>
-          </span>
+        <HelpLabel help="runs.trackingFilter" label={<span className="muted small">{t('runs.filter')}</span>} className="field min-w-0 flex-1 basis-64">
           <input
             className="input font-mono"
             value={draft}
@@ -238,7 +233,7 @@ export function TrackingRuns() {
             onChange={(e) => setDraft(e.target.value)}
             aria-invalid={invalid || undefined}
           />
-        </label>
+        </HelpLabel>
         <Button type="submit" variant="primary">
           {t('runs.apply')}
         </Button>
@@ -288,10 +283,7 @@ export function TrackingRuns() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <ColumnChooser columns={columns} keys={keys} onChange={setColumns} label={colLabel} />
-          <label className="field">
-            <span className="muted small">
-              <WithHelp id="runs.trackingGroupBy">{t('runs.groupBy')}</WithHelp>
-            </span>
+          <HelpLabel help="runs.trackingGroupBy" label={<span className="muted small">{t('runs.groupBy')}</span>} className="field">
             <select
               className="input"
               value={groupBy}
@@ -312,7 +304,7 @@ export function TrackingRuns() {
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {picked.length > 0 && <span className="text-sm text-ink-500">{t('runs.selected', { count: picked.length })}</span>}

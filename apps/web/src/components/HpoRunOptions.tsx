@@ -44,10 +44,12 @@ export function HpoRunOptions({
             checked={trainBest}
             onChange={(e) => onTrainBest(e.target.checked)}
           />
-          <label htmlFor={id} className="inline-flex flex-wrap items-center gap-1">
-            {t('run.trainBest')}
+          <div className="flex items-center gap-1">
+            <label htmlFor={id} className="inline-flex flex-wrap items-center gap-1">
+              {t('run.trainBest')}
+            </label>
             <HelpTip id="runs.hpoTrainBest" />
-          </label>
+          </div>
         </div>
       ) : null}
     </div>

@@ -36,6 +36,7 @@ var MLFLOW_TEXT = {
     server: 'The server failed (%s). Try again in a moment.',
     timeout: 'Out of time (30 s limit): recalculate to finish; done rows are cached.',
     network: 'Could not reach the server.',
+    optOutColumn: 'Not scored: this workspace has an opt-out list and none of the columns holds an email or customer id. Add one, or map the column in mymlflow > Compliance.',
     rejected: 'The model could not score these rows (HTTP %s). Check that the headers and values match the model columns.',
     tooBig: 'Too much data in one call: use a smaller range.',
     otherHost: 'This address is not the one this script came from. Do not paste a key for a server you do not trust.',
@@ -58,6 +59,7 @@ var MLFLOW_TEXT = {
     server: 'El servidor falló (%s). Reintenta en un momento.',
     timeout: 'Se acabó el tiempo (límite de 30 s): recalcula para terminar; las filas hechas están en caché.',
     network: 'No se pudo conectar con el servidor.',
+    optOutColumn: 'Sin puntuar: este espacio tiene una lista de oposición y ninguna columna contiene un correo o un id de cliente. Añade una, o indica la columna en mymlflow > Cumplimiento.',
     rejected: 'El modelo no pudo puntuar estas filas (HTTP %s). Revisa que las cabeceras y los valores coincidan con las columnas del modelo.',
     tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
     otherHost: 'Esta dirección no es la de la que viene este script. No pegues una clave de un servidor en el que no confíes.',
@@ -220,6 +222,11 @@ function mlflowHttpError_(res, hadKey) {
     return new MlflowError_('rate', wait);
   }
   if (code >= 500) return new MlflowError_('server', code);
+  if (code === 422) {
+    try {
+      if (JSON.parse(res.getContentText()).code === 'opt_out_no_identity_column') return new MlflowError_('optOutColumn');
+    } catch (e) { /* fall through to the generic message */ }
+  }
   return new MlflowError_('rejected', code);
 }
 

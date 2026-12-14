@@ -328,8 +328,11 @@ def _enable_sklearn() -> None:
         warnings.simplefilter("ignore")
         classes.extend(cls for _, cls in all_estimators())
     for extra in (Pipeline, GridSearchCV, RandomizedSearchCV):
-        if extra not in classes:
-            classes.append(extra)
+        # Newer scikit-learn defines ``fit`` on a base class (``BaseSearchCV``), not on
+        # the public class; patch the class that owns it or the folds each log a run.
+        owner = next((c for c in extra.__mro__ if "fit" in vars(c)), extra)
+        if owner not in classes:
+            classes.append(owner)
     factory = _fit_wrapper(_sk_before, _sk_after)
     for cls in classes:
         if isinstance(cls, type) and issubclass(cls, BaseEstimator) and "fit" in vars(cls):

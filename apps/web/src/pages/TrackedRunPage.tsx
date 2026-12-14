@@ -38,6 +38,7 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 type TabId = 'metrics' | 'params' | 'inputs' | 'models' | 'files' | 'notes' | 'howto';
 
@@ -348,10 +349,7 @@ function RegisterDialog({ run, file, onClose }: { run: TrackingRunV2; file: { na
             <span className="muted small">{t('tracking.modelName')}</span>
             <input className="input" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
           </label>
-          <label className="field">
-            <span className="muted small">
-              <WithHelp id="runs.trackingColumns">{t('tracking.inputColumns')}</WithHelp>
-            </span>
+          <HelpLabel help="runs.trackingColumns" label={<span className="muted small">{t('tracking.inputColumns')}</span>} className="field">
             <input
               className="input"
               value={columns}
@@ -359,7 +357,7 @@ function RegisterDialog({ run, file, onClose }: { run: TrackingRunV2; file: { na
               onChange={(e) => setColumns(e.target.value)}
             />
             <span className="hint">{t('tracking.inputColumnsHint')}</span>
-          </label>
+          </HelpLabel>
           {m.isError && (
             <p role="alert" className="text-sm text-danger-600 dark:text-danger-400">
               {errorMessage(m.error)}
