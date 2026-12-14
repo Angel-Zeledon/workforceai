@@ -296,6 +296,9 @@ func (h *Handler) trial(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decode(w, r, &in) {
 		return
 	}
+	if in.Locale == "" { // no language in the request: the one the browser asks for
+		in.Locale = r.Header.Get("Accept-Language")
+	}
 	acct, err := h.svc.CreateTrialConsented(r.Context(), in.Locale, in.AcceptTerms, in.LegalVersion)
 	if err != nil {
 		writeServiceError(w, err)

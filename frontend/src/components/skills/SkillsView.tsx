@@ -111,7 +111,7 @@ export function SkillsView() {
                   {s.office_id && <span data-testid="skill-office-chip" className="rounded-full border border-line px-2 py-0.5 text-ink2">{t("skills.office.chip", { name: s.office_name || "" })}</span>}
                   <span className="font-mono">v{s.current_version}</span>
                   {s.active_version > 0 && s.active_version !== s.current_version && <span className="text-warn">{t("skills.activeVersion", { v: s.active_version })}</span>}
-                  {!!s.agents && <span>{t("skills.agentsCount", { n: s.agents })}</span>}
+                  {!!s.agents && <span>{t("skills.agentsCount", { count: s.agents })}</span>}
                   <span className="ml-auto">{relativeAge(s.updated_at, locale)}</span>
                 </div>
               </button>

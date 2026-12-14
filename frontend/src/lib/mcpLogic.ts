@@ -47,15 +47,23 @@ export function levelOf(scopes: string[]): "read" | "draft" | "write" | null {
 
 export interface McpSnippets { claudeDesktop: string; cursor: string; own: string }
 
-/** Configuration to paste in each client. «TU_CLAVE» and the e-mail are placeholders the administrator replaces. */
-export function snippets(endpoint: string): McpSnippets {
+/** The key and e-mail placeholders the administrator replaces, in the language of the screen (they are shown, so they are text). */
+export const SNIPPET_PLACEHOLDERS: Record<string, { key: string; email: string }> = {
+  es: { key: "TU_CLAVE", email: "persona@tuempresa.com" },
+  en: { key: "YOUR_KEY", email: "person@yourcompany.com" },
+  pt: { key: "SUA_CHAVE", email: "pessoa@suaempresa.com" },
+};
+
+/** Configuration to paste in each client, with the placeholders of the language. */
+export function snippets(endpoint: string, locale = "es"): McpSnippets {
+  const ph = SNIPPET_PLACEHOLDERS[locale.slice(0, 2).toLowerCase()] ?? SNIPPET_PLACEHOLDERS.es;
   return {
     claudeDesktop: JSON.stringify({ mcpServers: { "mymlflow-office": { command: "npx", args: ["-y", "mcp-remote", endpoint] } } }, null, 2),
-    cursor: JSON.stringify({ mcpServers: { "mymlflow-office": { url: endpoint, headers: { Authorization: "Bearer TU_CLAVE", "X-On-Behalf-Of": "persona@tuempresa.com" } } } }, null, 2),
+    cursor: JSON.stringify({ mcpServers: { "mymlflow-office": { url: endpoint, headers: { Authorization: `Bearer ${ph.key}`, "X-On-Behalf-Of": ph.email } } } }, null, 2),
     own: [
       `curl -s ${endpoint} \\`,
-      `  -H "Authorization: Bearer TU_CLAVE" \\`,
-      `  -H "X-On-Behalf-Of: persona@tuempresa.com" \\`,
+      `  -H "Authorization: Bearer ${ph.key}" \\`,
+      `  -H "X-On-Behalf-Of: ${ph.email}" \\`,
       `  -H "Content-Type: application/json" -H "Accept: application/json" \\`,
       `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
     ].join("\n"),

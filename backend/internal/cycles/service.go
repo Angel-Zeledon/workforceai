@@ -477,8 +477,8 @@ func (s *Service) View(ctx context.Context, org, office, lang string) (View, err
 			it.Confirm = e.Confirm.For(loc)
 		}
 		if e.Task != nil {
-			T := c.Calendar.AddBusinessDays(E, e.Task.OffsetBDays)
-			t := &TaskItem{Text: Render(e.Task.I18n[loc].Text, T, loc), AgentRole: e.Task.AgentRole, Audience: e.Task.Audience, Folder: e.Task.Folder,
+			T := nextTaskDate(c.Calendar, e, E, today)
+			t := &TaskItem{Text: Render(e.Task.I18n[loc].Text, T, loc), AgentRole: e.Task.AgentRole, Audience: e.Task.Audience, Folder: FolderName(e.Task.Folder, loc),
 				Hour: e.Task.Hour, Offset: e.Task.OffsetBDays, Date: Fmt(T)}
 			if a, ok := byEvent[e.ID]; ok {
 				t.Active = s.activeState(ctx, org, office, a, c, today)
@@ -510,6 +510,20 @@ func (s *Service) View(ctx context.Context, org, office, lang string) (View, err
 		}
 	}
 	return v, nil
+}
+
+// nextTaskDate is the day the task of an event next runs: the task falls some business days before or after the event,
+// so for the coming event that day can already be past (a Monday committee whose task runs the Friday before, seen on
+// the Monday itself); then the next run is the one the schedule will really fire, the first on or after today.
+func nextTaskDate(cal *Calendar, e EventDef, event, today time.Time) time.Time {
+	T := cal.AddBusinessDays(event, e.Task.OffsetBDays)
+	if !T.Before(today) {
+		return T
+	}
+	if d, ok := e.TaskRule().Next(cal, today); ok {
+		return d
+	}
+	return T
 }
 
 func (s *Service) agentState(ctx context.Context, org, office, agentID string) string {
@@ -566,6 +580,7 @@ type ActivateInput struct {
 }
 
 func footer(loc, folder string, e EventDef) string {
+	folder = FolderName(folder, loc)
 	var b strings.Builder
 	switch loc {
 	case "en":

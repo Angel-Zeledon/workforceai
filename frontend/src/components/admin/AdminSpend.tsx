@@ -71,7 +71,7 @@ export function DepartmentBudgetTable({ departments, editable, caps, onModeChang
                     <button type="button" aria-expanded={isOpen} data-testid="adm-dept-toggle" onClick={() => setOpen(isOpen ? null : d.id)} className="text-left font-semibold text-ink hover:text-accent">
                       <span aria-hidden className="mr-1 inline-block w-3 text-mute">{isOpen ? "▾" : "▸"}</span>{d.name}
                     </button>
-                    <span className="block pl-4 text-[11px] text-mute">{t("adm.spend.agentsN", { n: d.agents })}</span>
+                    <span className="block pl-4 text-[11px] text-mute">{t("adm.spend.agentsN", { count: d.agents })}</span>
                   </td>
                   <td className={`${tdCls} whitespace-nowrap`}>{usd(d.month_spend_usd)}</td>
                   <td className={tdCls}>

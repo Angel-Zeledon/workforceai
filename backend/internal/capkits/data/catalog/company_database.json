@@ -26,14 +26,17 @@
  ],
  "i18n": {
   "es": {
+   "name": "Base de datos de la empresa",
    "what": "Lectura de una base de datos de la empresa (réplica de solo lectura, esquemas permitidos).",
    "data": "Los esquemas que el administrador permita"
   },
   "en": {
+   "name": "Company database",
    "what": "Reading of a company database (read-only replica, allowed schemas).",
    "data": "The schemas the administrator allows"
   },
   "pt": {
+   "name": "Banco de dados da empresa",
    "what": "Leitura de um banco de dados da empresa (réplica somente leitura, esquemas permitidos).",
    "data": "Os esquemas que o administrador permitir"
   }

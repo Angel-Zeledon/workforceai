@@ -62,6 +62,18 @@ func trialPassword() (string, error) {
 	return sb.String(), nil
 }
 
+// TrialNames are the names of the sample company and of its guest in the language the trial was asked for (es, en, pt);
+// everything the trial creates afterwards (departments, folders, files) follows the same language.
+func TrialNames(locale string) (company, guest string) {
+	switch normLocaleTeams(locale) {
+	case "en":
+		return "Sample company", "Guest"
+	case "pt":
+		return "Empresa de teste", "Convidado"
+	}
+	return "Empresa de prueba", "Invitado"
+}
+
 // CreateTrial mints a trial account with its own organization.
 func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount, error) {
 	return s.createTrial(ctx, locale, "", false)
@@ -101,13 +113,7 @@ func (s *Service) createTrial(ctx context.Context, locale, version string, conse
 	}
 	now := s.now()
 	exp := now.Add(s.cfg.TrialTTL)
-	orgName, userName := "Empresa de prueba", "Invitado"
-	switch normLocale(locale) {
-	case "en":
-		orgName, userName = "Sample company", "Guest"
-	case "pt":
-		orgName, userName = "Empresa de teste", "Convidado"
-	}
+	orgName, userName := TrialNames(locale)
 	for attempt := 0; ; attempt++ {
 		email := "prueba-" + randomHex(4) + "@" + s.cfg.TrialEmailDomain
 		u := User{ID: uuid.NewString(), Email: email, Name: userName, PasswordHash: hash, CreatedAt: now, VerifiedAt: now, TrialExpiresAt: exp}
