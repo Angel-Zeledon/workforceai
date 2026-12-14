@@ -604,5 +604,26 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "dashboardBuilder": {
+    "title": "Panel de control",
+    "body": "Una página de paneles (cifras, tablas, gráficos, notas) sobre tus métricas aprobadas y preguntas guardadas. Cada guardado crea una versión que puedes restaurar. Las cifras se calculan en el servidor con los datos al abrirlo."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "Una cifra, tabla o gráfico. Básalo en una métrica aprobada, para que todos vean la misma definición, o en una pregunta guardada de Pregunta a tus datos. Los gráficos necesitan una columna para agrupar, como mes o región."
+  },
+  "dashboardFilters": {
+    "title": "Filtros del panel de control",
+    "body": "Un rango de fechas o una lista de categorías que se aplica a cada panel que tenga esa columna. Un panel sin la columna ignora el filtro y lo indica. Los valores por defecto se guardan; quien lo ve puede cambiarlos.",
+    "example": "Ejemplo: Región = norte, sur"
+  },
+  "dashboardPlan": {
+    "title": "Pregunta guardada",
+    "body": "El plan de consulta que Pregunta a tus datos muestra en \"Cómo se calculó\". Pégalo para reutilizar aquí esa misma pregunta. Nuestro propio código lo ejecuta sobre los datos guardados: sin SQL ni scripts."
+  },
+  "dashboardShare": {
+    "title": "Enlace de solo lectura",
+    "body": "Un enlace secreto a una instantánea congelada de este panel de control con los filtros puestos ahora. Quien lo tenga ve las cifras sin iniciar sesión, hasta que caduque o lo desactives. Nunca abre tus orígenes de datos."
   }
 }

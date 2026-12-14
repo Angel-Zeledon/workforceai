@@ -161,6 +161,16 @@ export const ROUTES: readonly RouteDef[] = [
   // Workspace-wide lists across every project (the sidebar lands here when no project can be picked for the user).
   { id: 'workspace.pipelines', path: `${W}/pipelines`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
   { id: 'workspace.reports', path: `${W}/reports`, level: 'workspace', section: 'reports', title: 'app.pageTitles.reports', crumb: 'reports' },
+  { id: 'workspace.dashboards', path: `${W}/dashboards`, level: 'workspace', section: 'reports', title: 'app.pageTitles.dashboards', crumb: 'dashboards' },
+  {
+    id: 'workspace.dashboard',
+    path: `${W}/dashboards/:dashboardId`,
+    level: 'workspace',
+    section: 'reports',
+    title: 'app.pageTitles.dashboard',
+    crumb: 'dashboard',
+    parent: 'workspace.dashboards',
+  },
   { id: 'workspace.report', path: `${W}/reports/:reportId`, level: 'workspace', section: 'reports', title: 'app.pageTitles.report', crumb: 'report', parent: 'workspace.reports' },
   { id: 'workspace.orchestration', path: `${W}/orchestration`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.orchestration', crumb: 'orchestration', parent: 'workspace.pipelines' },
   { id: 'workspace.orchestrationDetail', path: `${W}/orchestration/:pipelineId`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.orchestrationDetail', crumb: 'orchestrationDetail', parent: 'workspace.orchestration' },
@@ -348,7 +358,14 @@ export const MAIN_NAV: readonly NavItemDef[] = [
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },
   { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },
   { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments', scope: 'either' },
-  { section: 'reports', label: 'reports', icon: FileBarChart, routeId: 'workspace.reports', scope: 'workspace' },
+  {
+    section: 'reports',
+    label: 'reports',
+    icon: FileBarChart,
+    routeId: 'workspace.reports',
+    scope: 'workspace',
+    children: [{ key: 'dashboards', label: 'dashboards', icon: LayoutDashboard, routeId: 'workspace.dashboards' }],
+  },
 ];
 
 /** Mobile bottom tab bar: fixed set (the rest goes under More). */

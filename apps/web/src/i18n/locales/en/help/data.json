@@ -604,5 +604,26 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "dashboardBuilder": {
+    "title": "Dashboard",
+    "body": "A page of panels (numbers, tables, charts, notes) over your approved metrics and saved questions. Every save makes a new version you can restore. Numbers are computed on the server from the data when you open it."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "One number, table or chart. Base it on an approved metric, so everyone sees the same definition, or on a saved question from Ask your data. Charts need a column to group by, such as month or region."
+  },
+  "dashboardFilters": {
+    "title": "Dashboard filters",
+    "body": "A date range or a category list that applies to every panel that has that column. A panel without the column ignores the filter and says so. Defaults are saved with the dashboard; viewers can change them.",
+    "example": "Example: Region = north, south"
+  },
+  "dashboardPlan": {
+    "title": "Saved question",
+    "body": "The query plan Ask your data shows under \"How this was computed\". Paste it to reuse that exact question here. Our own code runs it on the stored data: no SQL, no scripts."
+  },
+  "dashboardShare": {
+    "title": "Read-only link",
+    "body": "A secret link to a frozen snapshot of this dashboard with the filters set now. Anyone with it can see the numbers shown, without signing in, until it expires or you turn it off. It never opens your data sources."
   }
 }

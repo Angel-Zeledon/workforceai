@@ -17,6 +17,7 @@ import enAuth from '@/i18n/locales/en/auth.json';
 import enAutomation from '@/i18n/locales/en/automation.json';
 import enAutoml from '@/i18n/locales/en/automl.json';
 import enCommon from '@/i18n/locales/en/common.json';
+import enDashboards from '@/i18n/locales/en/dashboards.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
 import enErrors from '@/i18n/locales/en/errors.json';
@@ -55,6 +56,7 @@ import esAuth from '@/i18n/locales/es/auth.json';
 import esAutomation from '@/i18n/locales/es/automation.json';
 import esAutoml from '@/i18n/locales/es/automl.json';
 import esCommon from '@/i18n/locales/es/common.json';
+import esDashboards from '@/i18n/locales/es/dashboards.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
 import esErrors from '@/i18n/locales/es/errors.json';
@@ -97,6 +99,7 @@ export const en = {
   account: enAccount,
   workspaces: enWorkspaces,
   data: enData,
+  dashboards: enDashboards,
   images: enImages,
   text: enText,
   studio: enStudio,
@@ -142,6 +145,7 @@ export const es: Record<Namespace, ResourceKey> = {
   account: esAccount,
   workspaces: esWorkspaces,
   data: esData,
+  dashboards: esDashboards,
   images: esImages,
   text: esText,
   studio: esStudio,
