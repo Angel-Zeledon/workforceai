@@ -13,7 +13,10 @@ export const NS = 'pycaret-notebook';
 export const VERSION = 2;
 
 /** Request types the notebook page accepts from the app. */
-export const REQUESTS = ['hello', 'load', 'export', 'add-file'];
+export const REQUESTS = ['hello', 'load', 'export', 'add-file', 'cells-read', 'cells-apply', 'cells-watch', 'cells-mark'];
+
+/** Messages the notebook page sends on its own (live co-editing): changes and the cursor. */
+export const EVENTS = ['cells-changed', 'cursor'];
 
 /** Largest request id the notebook page will echo back. */
 export const MAX_ID_LEN = 64;

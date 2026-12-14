@@ -37,6 +37,7 @@ vi.mock('@/api/endpoints', () => ({
     dataSample: h.dataSample,
   },
   dataSourcesApi: { list: h.dsList },
+  collabApi: { status: () => Promise.resolve({ enabled: false, limits: { autosave_seconds: 60 } }) },
 }));
 vi.mock('@/hooks/useProjectAccess', () => ({
   useProjectAccess: () => ({ canEdit: h.canEdit.value, canManage: false, access: undefined }),

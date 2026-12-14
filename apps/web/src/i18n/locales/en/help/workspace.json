@@ -1488,5 +1488,46 @@
   "quotaDashboards": {
     "title": "Dashboards",
     "body": "Dashboards this workspace keeps (archived ones do not count)."
+  },
+  "collabLive": {
+    "title": "Live co-editing",
+    "body": "Several people edit the same notebook at once and see each other's cursors. Edits merge by themselves, with no conflicts to resolve. It needs an administrator to switch it on.",
+    "example": "Example: you and a colleague fix the same pipeline notebook together."
+  },
+  "collabPresence": {
+    "title": "Who is here",
+    "body": "The coloured circles are the people with this notebook open right now. A coloured tag on a cell shows who is working in it. Your own cursor is shared the same way."
+  },
+  "collabRole": {
+    "title": "Can edit or read only",
+    "body": "Your access to the notebook decides it: editors change cells, read-only people follow along and can read comments. It is checked all the time, so a change of access applies within a minute."
+  },
+  "collabSnapshot": {
+    "title": "Save a version",
+    "body": "Stores what is on screen as a notebook version you can compare and restore later. The notebook is also saved on its own now and then. Saving twice with no changes does nothing."
+  },
+  "collabVersions": {
+    "title": "Versions",
+    "body": "Every saved state of the notebook. Restoring one makes it the shared notebook for everyone in it and restarts the live editing from there; nothing is deleted."
+  },
+  "collabComments": {
+    "title": "Comments on cells",
+    "body": "Talk about a specific cell without changing it. A comment stays with its cell when the cell moves. People you @mention get a notice in their inbox."
+  },
+  "collabResolve": {
+    "title": "Resolve a thread",
+    "body": "Mark a discussion as done so it leaves the open list. You can reopen it any time. Replies follow the first comment of the thread."
+  },
+  "collabMention": {
+    "title": "Mention someone",
+    "body": "Type @ and a name or the start of an email, for example @ana. Only members who can read this notebook are notified."
+  },
+  "collabConnection": {
+    "title": "Connection",
+    "body": "Live means your edits reach everyone at once. Offline means you lost the connection: keep working, your changes are kept and merge when it returns."
+  },
+  "collabCellType": {
+    "title": "Cell type",
+    "body": "Code runs, text shows formatted notes, raw is left as typed. Everyone sees the change at once."
   }
 }

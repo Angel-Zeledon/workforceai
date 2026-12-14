@@ -288,8 +288,12 @@ def test_evaluation_cap_on_live_documents(w: World, monkeypatch):
     assert r.status_code == 402 and r.json()["code"] == "collab_docs_limit"
     again = w.client.post(f"{API}/notebooks/{first}/collab/ticket", headers=w.h("admin"))
     assert again.status_code == 200  # the document that exists keeps working
-    usage = w.client.get(f"{API}/workspaces/{w.ws}/billing", headers=w.h("admin")).json()["usage"]
-    assert {u["key"]: u["current"] for u in usage}["collab_docs"] == 1
+    from pycaret_server.api.billing import _collab_usage
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        rows = {u.key: (u.current, u.max) for u in _collab_usage(db, w.ws, lambda attr: 1)}
+    assert rows == {"collab_docs": (1, 1), "collab_comments": (0, 1)}
 
 
 def test_room_full(w: World, monkeypatch):

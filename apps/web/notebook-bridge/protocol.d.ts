@@ -1,6 +1,7 @@
 export declare const NS: 'pycaret-notebook';
 export declare const VERSION: 2;
 export declare const REQUESTS: readonly string[];
+export declare const EVENTS: readonly string[];
 export declare const MAX_ID_LEN: number;
 export declare const NOTEBOOK_PATH_RE: RegExp;
 export declare const FILE_NAME_RE: RegExp;

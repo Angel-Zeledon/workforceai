@@ -35,6 +35,7 @@
     "react-i18next": "17.1.9",
     "react-plotly.js": "^2.6.0",
     "react-router-dom": "^6.28.0",
+    "yjs": "^13.6.0",
     "zustand": "^5.0.0"
   },
   "devDependencies": {

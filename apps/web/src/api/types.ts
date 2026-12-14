@@ -63,6 +63,8 @@ export interface AuthConfig {
   notebook_sample_max_bytes?: number;
   /** False where registering ONNX models from code is switched off (hosted service). */
   tracking_onnx_enabled?: boolean;
+  /** Live co-editing of notebooks is on (WebSocket service). */
+  collab_enabled?: boolean;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */
@@ -4991,4 +4993,42 @@ export interface ComputeUsage {
   projects: ComputeProjectUsage[];
   nodes_active: number;
   max_pool_nodes: number | null;
+}
+
+// ---- collab-notebooks: live co-editing -------------------------------------
+
+export interface CollabStatus {
+  enabled: boolean;
+  role: 'editor' | 'viewer';
+  peers: { conn: string; user: { id: string; name: string }; color: string; role: 'editor' | 'viewer' }[];
+  epoch: number;
+  head: number;
+  limits: { max_editors: number; max_peers: number; max_doc_bytes: number; autosave_seconds: number };
+  server: { rooms: number; peers: number };
+}
+
+export interface CollabTicket {
+  ticket: string;
+  expires_in: number;
+  ws_path: string;
+  role: 'editor' | 'viewer';
+}
+
+export interface CollabComment {
+  id: string;
+  notebook_id: string;
+  cell_id: string;
+  parent_id: string | null;
+  body: string;
+  quote: string | null;
+  author: { id: string; display_name: string | null; email: string } | null;
+  mentions: { user_id: string; display_name: string | null; handle: string }[];
+  created_at: string | null;
+  edited_at: string | null;
+  resolved: boolean;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  can_edit: boolean;
+  can_resolve: boolean;
+  can_delete: boolean;
 }

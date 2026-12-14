@@ -29,6 +29,7 @@ import type {
   PredSinkRows,
   PredWriteBack,
 } from './predSinkTypes';
+import type { CollabComment, CollabStatus, CollabTicket } from './types';
 import type {
   ComputeCluster,
   ComputeClusterCheck,
@@ -4282,4 +4283,40 @@ export const predSinkApi = {
     api
       .put<PredWriteBack>(`/workspaces/${workspace_id}/connections/${connection_id}/write-back`, body)
       .then((r) => r.data),
+};
+
+/** Live co-editing of a notebook (collab-notebooks). */
+export const collabApi = {
+  status: (notebook_id: string) =>
+    api.get<CollabStatus>(`/notebooks/${notebook_id}/collab/status`).then((r) => r.data),
+  ticket: (notebook_id: string) =>
+    api.post<CollabTicket>(`/notebooks/${notebook_id}/collab/ticket`).then((r) => r.data),
+  snapshot: (notebook_id: string, content: Record<string, unknown>, message?: string) =>
+    api
+      .post<{ version: number | null; changed: boolean }>(`/notebooks/${notebook_id}/collab/snapshot`, {
+        content,
+        message,
+      })
+      .then((r) => r.data),
+  restore: (notebook_id: string, version: number) =>
+    api
+      .post<{ restored_from: number; epoch: number; version: number | null }>(
+        `/notebooks/${notebook_id}/collab/restore`,
+        { version },
+      )
+      .then((r) => r.data),
+  comments: (notebook_id: string, params?: { cell_id?: string; resolved?: boolean }) =>
+    api
+      .get<{ items: CollabComment[]; total: number }>(`/notebooks/${notebook_id}/collab/comments`, { params })
+      .then((r) => r.data),
+  comment: (
+    notebook_id: string,
+    body: { cell_id: string; body: string; parent_id?: string | null; quote?: string | null },
+  ) => api.post<CollabComment>(`/notebooks/${notebook_id}/collab/comments`, body).then((r) => r.data),
+  editComment: (notebook_id: string, comment_id: string, body: { body?: string; resolved?: boolean }) =>
+    api
+      .patch<CollabComment>(`/notebooks/${notebook_id}/collab/comments/${comment_id}`, body)
+      .then((r) => r.data),
+  deleteComment: (notebook_id: string, comment_id: string) =>
+    api.delete<void>(`/notebooks/${notebook_id}/collab/comments/${comment_id}`).then(() => undefined),
 };

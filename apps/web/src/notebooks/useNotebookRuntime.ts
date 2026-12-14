@@ -16,6 +16,7 @@ export function useNotebookRuntime() {
   const origin = cfg.data?.notebook_origin ?? null;
   return {
     loading: cfg.isLoading,
+    collab: cfg.data?.collab_enabled === true,
     lite: cfg.data?.notebook_backend === 'lite' && !!origin,
     origin,
     maxNotebookBytes: cfg.data?.notebook_max_bytes || 7 * 1024 * 1024,

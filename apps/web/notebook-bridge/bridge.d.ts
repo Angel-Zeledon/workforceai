@@ -13,7 +13,13 @@ export interface HostBridgeOptions {
   discardDocuments?: () => unknown;
   needsKernelWrite?: () => boolean;
   writeKernelFile?: (name: string, base64: string) => Promise<unknown>;
+  collab?: {
+    read: (file: string) => unknown[] | null;
+    apply: (file: string, ops: unknown) => { applied: number; skipped: number; failed: number[] } | null;
+    watch: (file: string, on: boolean) => boolean;
+    mark: (file: string, marks: unknown) => boolean;
+  };
   maxNotebookBytes?: number;
   maxFileBytes?: number;
 }
-export declare function createHostBridge(opts: HostBridgeOptions): { start: () => void; stop: () => void };
+export declare function createHostBridge(opts: HostBridgeOptions): { start: () => void; stop: () => void; emit: (type: string, fields: object) => void };

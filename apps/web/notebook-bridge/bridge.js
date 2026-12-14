@@ -16,6 +16,7 @@
  */
 
 import {
+  EVENTS,
   FILE_NAME_RE,
   MAX_ID_LEN,
   NOTEBOOK_PATH_RE,
@@ -61,9 +62,12 @@ export function bytesToBase64(bytes) {
  * @param {(path: string) => unknown} [opts.readNotebook]
  *   Returns the notebook JSON of the open document (its in-memory model), or
  *   null when it is not open. Preferred by `export`: no save, no dialog.
+ * @param {object} [opts.collab]
+ *   Live co-editing adapter (`collab.js`): `read`, `apply`, `watch`, `mark`. Without it the
+ *   `cells-*` requests answer `collab_unavailable`.
  * @param {number} [opts.maxNotebookBytes]
  * @param {number} [opts.maxFileBytes]
- * @returns {{ start: () => void, stop: () => void }}
+ * @returns {{ start: () => void, stop: () => void, emit: (type: string, fields: object) => void }}
  */
 export function createHostBridge(opts) {
   const { win, parent, appOrigin, contents, runCommand } = opts;
@@ -84,6 +88,8 @@ export function createHostBridge(opts) {
       await contents.delete(item.path);
     }
   }
+
+  const goodFile = (req) => typeof req.file === 'string' && NOTEBOOK_PATH_RE.test(req.file);
 
   const handlers = {
     async hello() {
@@ -158,6 +164,28 @@ export function createHostBridge(opts) {
       return { content: text };
     },
 
+    async 'cells-read'(req) {
+      if (!goodFile(req) || !opts.collab) return { error: opts.collab ? 'bad_path' : 'collab_unavailable' };
+      const cells = opts.collab.read(req.file);
+      return cells ? { cells } : { error: 'bad_notebook' };
+    },
+
+    async 'cells-apply'(req) {
+      if (!goodFile(req) || !opts.collab) return { error: opts.collab ? 'bad_path' : 'collab_unavailable' };
+      const out = opts.collab.apply(req.file, req.ops);
+      return out ? out : { error: 'bad_notebook' };
+    },
+
+    async 'cells-watch'(req) {
+      if (!goodFile(req) || !opts.collab) return { error: opts.collab ? 'bad_path' : 'collab_unavailable' };
+      return opts.collab.watch(req.file, req.on === true) ? {} : { error: 'collab_unavailable' };
+    },
+
+    async 'cells-mark'(req) {
+      if (!goodFile(req) || !opts.collab) return { error: opts.collab ? 'bad_path' : 'collab_unavailable' };
+      return opts.collab.mark(req.file, req.marks) ? {} : { error: 'bad_notebook' };
+    },
+
     async 'add-file'(req) {
       if (typeof req.name !== 'string' || !FILE_NAME_RE.test(req.name) || req.name.includes('..')) {
         return { error: 'bad_name' };
@@ -197,6 +225,10 @@ export function createHostBridge(opts) {
   }
 
   return {
+    /** Send an event of the live co-editing adapter (`cells-changed`, `cursor`) to the app. */
+    emit(type, fields) {
+      if (EVENTS.includes(type)) reply(makeMessage(type, fields));
+    },
     start() {
       win.addEventListener('message', onMessage);
       reply(makeMessage('ready'));
