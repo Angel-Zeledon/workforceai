@@ -1617,6 +1617,10 @@ export interface PredictResponse {
   }>;
   latency_ms: number;
   request_id: string;
+  /** Trace id of the call (W3C `traceparent` when sent, else the request id). */
+  trace_id?: string;
+  /** Input columns the model was not trained on (dropped, not an error). */
+  ignored_columns?: string[];
   /** The model that answered (additive; absent on old servers). */
   model?: ModelIdentity | null;
   explanation_info?: ExplanationInfo;
@@ -1705,6 +1709,10 @@ export const deploymentsApi = {
           request_sample: Array<Record<string, unknown>> | null;
           response_sample: Array<{ index: number; prediction: unknown }> | null;
           user_id: string | null;
+          /** Audit trail: the trace (W3C `traceparent` or the request id), the registered version that answered, and a hash of the input rows. */
+          trace_id?: string | null;
+          model_version_id?: string | null;
+          input_hash?: string | null;
         }>;
       }>(`/deployments/${deployment_id}/prediction-logs`, { params: opts })
       .then((r) => r.data),

@@ -151,6 +151,20 @@
         "non_negative_input": "Este algoritmo solo acepta valores de cero o más, así que Automática desplaza las columnas hacia arriba.",
         "not_assessed": "No hemos estudiado este algoritmo, así que Automática mantiene los pasos de la base."
       }
+    },
+    "breadth": {
+      "title": "Más modelos y métricas",
+      "lead": "Opcional: añade redes neuronales, ordena por tu propia métrica o trae tu propio estimador.",
+      "neural": "Incluir redes neuronales",
+      "neuralAbsent": "Las redes neuronales no están instaladas en este servidor.",
+      "neuralCpu": "Sin imagen con GPU: las redes neuronales se entrenarán en CPU y tardarán más.",
+      "metrics": "Métricas propias",
+      "noMetrics": "Aún no hay métricas propias para esta tarea.",
+      "estimators": "Tus propios estimadores",
+      "noEstimators": "Aún no hay estimadores propios para esta tarea.",
+      "define": "Defínelos en Ajustes",
+      "pythonMetric": "Métrica en Python: necesita un agente de cómputo.",
+      "needsAgent": "Tu propio código solo se ejecuta en un agente de cómputo. Elige uno en el paso Entrenar antes de empezar."
     }
   },
   "forecast": {

@@ -556,5 +556,29 @@
   "monitorEmbed": {
     "title": "Deriva de texto y embeddings",
     "body": "Marca una entrada como texto para seguir su longitud, vocabulario y proporción de palabras nuevas, o como embedding (lista de números) para ver cuánto se mueven el centroide y la distribución. La base es el periodo de referencia o el primer tráfico."
+  },
+  "dryRun": {
+    "title": "Prueba en seco",
+    "body": "Envía un contenido por la ruta real de predicción sin registrar nada: ni fila de registro, ni conteo, ni métrica, ni copia a challenger. Úsala para revisar una entrada nueva antes del tráfico real."
+  },
+  "payloadContract": {
+    "title": "Contrato del envío",
+    "body": "Las columnas que lee este modelo y sus tipos. Las columnas de más se descartan, las que faltan son un error y la columna objetivo nunca se envía."
+  },
+  "dryRunBody": {
+    "title": "Contenido",
+    "body": "Filas como lista de objetos, o columns más values al estilo de una hoja de cálculo. También se acepta un solo objeto de fila."
+  },
+  "artifactIntegrity": {
+    "title": "Integridad de artefactos",
+    "body": "Los archivos de modelo guardados llevan una firma que se comprueba antes de cargarlos. Si falla, el archivo cambió después de guardarse y no se carga."
+  },
+  "ignoredColumns": {
+    "title": "Columnas ignoradas",
+    "body": "Columnas de entrada con las que el modelo no se entrenó. Se descartan en vez de rechazarse y se listan para detectar fácil un error de nombre."
+  },
+  "traceAudit": {
+    "title": "Traza y auditoría",
+    "body": "El ID de traza une la llamada con tu propia trazabilidad (W3C traceparent, o si no el ID de solicitud). La versión del modelo y una huella de la entrada permiten demostrar qué modelo respondió a qué entrada."
   }
 }

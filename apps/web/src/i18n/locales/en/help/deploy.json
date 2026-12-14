@@ -556,5 +556,29 @@
   "monitorEmbed": {
     "title": "Text and embedding drift",
     "body": "Mark an input as text to track its length, vocabulary and share of unseen words, or as embedding (a list of numbers) to track how far the centroid and distribution move. The baseline is the reference period, or the first traffic."
+  },
+  "dryRun": {
+    "title": "Dry run",
+    "body": "Sends a payload through the real prediction route but records nothing: no log row, count, metric or challenger copy. Use it to check a new input before sending real traffic."
+  },
+  "payloadContract": {
+    "title": "Payload contract",
+    "body": "The columns this model reads and their types. Extra columns are dropped, missing ones are an error, and the target column is never sent."
+  },
+  "dryRunBody": {
+    "title": "Payload",
+    "body": "Rows as a list of objects, or a spreadsheet-style columns plus values. A single row object is accepted too."
+  },
+  "artifactIntegrity": {
+    "title": "Artifact integrity",
+    "body": "Saved model files carry a signature that is checked before they are loaded. If the check fails the file was changed after saving, so it is not loaded."
+  },
+  "ignoredColumns": {
+    "title": "Ignored columns",
+    "body": "Input columns the model was not trained on. They are dropped rather than rejected, and listed so a typo in a name is easy to spot."
+  },
+  "traceAudit": {
+    "title": "Trace and audit",
+    "body": "Trace id ties the call to your own tracing (W3C traceparent, else the request id). The model version and an input fingerprint let you prove which model answered which input."
   }
 }

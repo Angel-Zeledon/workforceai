@@ -144,5 +144,17 @@
   "imageRegistry": {
     "title": "Image registry",
     "body": "A container registry your team owns. Agents push each environment image they build and other agents pull it by digest, so an environment is built once. The password is stored encrypted and only goes to agents running your jobs."
+  },
+  "estimate": {
+    "title": "Most this job can use",
+    "body": "Nodes times GPUs or cores times the time limit: the most the job can use if it runs to the limit. Real use is usually lower."
+  },
+  "estimateCost": {
+    "title": "Cost ceiling",
+    "body": "That maximum priced with the unit prices of this workspace. A job that finishes early or is cancelled costs less."
+  },
+  "nodeLogs": {
+    "title": "Node logs",
+    "body": "A job with several nodes writes one log. Pick a node to see only its lines; each node is one machine or pod, named by the agent that runs it."
   }
 }

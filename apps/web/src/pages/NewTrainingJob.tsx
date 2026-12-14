@@ -16,6 +16,7 @@ import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { TrainingJobEstimate } from '@/components/estimate/TrainingJobEstimate';
 import { AgentStatus } from '@/pages/ComputeAgents';
 import { KeyValueRows } from '@/components/training/KeyValueRows';
 import {
@@ -665,6 +666,15 @@ export function NewTrainingJob() {
             'training.registerAs',
           )}
         </section>
+
+        <TrainingJobEstimate
+          workspaceId={wsId}
+          nodes={form.distribution === 'none' ? '1' : form.nodes}
+          gpuCount={form.gpuCount}
+          cpu={form.cpu}
+          memoryGb={form.memoryGb}
+          timeoutMinutes={form.timeoutMinutes}
+        />
 
         {tried && invalid ? (
           <p role="alert" className="error">

@@ -30,6 +30,7 @@ import {
 } from './AlgorithmsStep.helpers';
 import { Button } from '@/components/ui/Button';
 import { AutoMLSettings } from './automl/AutoMLSettings';
+import { AlgorithmBreadthOptions } from './AlgorithmsStep.breadth';
 import { ForecastSettings } from './ForecastSettings';
 import { resolveForecast } from './ForecastSettings.helpers';
 import {
@@ -193,6 +194,13 @@ export function AlgorithmsStep({
             disabled={disabled}
           />
         )}
+        <AlgorithmBreadthOptions
+          task={task}
+          workspaceId={workspaceId}
+          selection={modelSelection}
+          onChange={onChange}
+          disabled={disabled}
+        />
         {isForecast && (
           <ForecastSettings
             value={forecast}

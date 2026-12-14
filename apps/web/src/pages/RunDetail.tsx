@@ -3,6 +3,7 @@
  *
  *   Leaderboard  best model, ranked trials, Blend / Stack / Compare picks
  *   Compare      two trials side by side (`&a=<trial>&b=<trial>`)
+ *   Diff         what changed against another run of the experiment (`?tab=diff`)
  *   Training     (`?tab=log`) how it was trained, live progress, worker load,
  *                event log, failure diagnosis and the frozen request snapshot
  *   Comments     discussion thread
@@ -51,6 +52,7 @@ import { RunLeaderboard } from './RunResults';
 import { TrackedRunPage } from './TrackedRunPage';
 import { TrialComparePanel } from './TrialCompare';
 import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
+import { RunDiffPanel } from '@/components/rundiff/RunDiffPanel';
 import {
   defaultRunTab,
   forecastSummary,
@@ -135,6 +137,7 @@ export function RunPage() {
   const tabItems: TabItem<RunTabId>[] = [
     { value: 'leaderboard', label: t('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: t('runPage.tabs.compare') },
+    { value: 'diff', label: t('runPage.tabs.diff') },
     { value: 'charts', label: t('runPage.tabs.charts') },
     ...(isImageRun ? [{ value: 'images' as const, label: t('runPage.tabs.images') }] : []),
     ...(isTextRun ? [{ value: 'text' as const, label: t('runPage.tabs.text') }] : []),
@@ -388,6 +391,7 @@ export function RunPage() {
           </>
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'diff' && <RunDiffPanel runId={runId} experimentId={r.experiment_id} />}
         {tab.value === 'charts' && <RunChartsPanel data={data} />}
         {tab.value === 'images' && isImageRun && (
           <ImageResultsPanel
