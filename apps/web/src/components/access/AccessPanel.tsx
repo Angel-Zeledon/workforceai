@@ -18,7 +18,9 @@ import { Dialog } from '@/components/Dialog';
 
 const ROLES: AccessRole[] = ['viewer', 'editor', 'owner'];
 
-function sourceLabel(t: (k: string, o?: Record<string, unknown>) => string, source: string): string {
+type LooseT = (k: string, o?: Record<string, unknown>) => string;
+
+function sourceLabel(t: LooseT, source: string): string {
   if (source.startsWith('group:')) return t('via.group', { name: source.slice(6) });
   if (source.startsWith('idp_group:')) return t('via.idpGroup', { name: source.slice(10) });
   return t(`via.${source}`, { defaultValue: source });
@@ -34,6 +36,8 @@ export interface AccessPanelProps {
 
 export function AccessPanel({ wsId, kind, resourceId, open, onClose }: AccessPanelProps) {
   const { t } = useTranslation('access');
+  // Built keys (`via.<source>`): a loose signature, and passing the typed `t` straight in crashes tsc 5.x.
+  const tLoose = t as unknown as LooseT;
   const qc = useQueryClient();
   const key = ['access', wsId, kind, resourceId];
   const report = useQuery({ queryKey: key, queryFn: () => accessApi.get(wsId, kind, resourceId), enabled: open });
@@ -248,7 +252,7 @@ export function AccessPanel({ wsId, kind, resourceId, open, onClose }: AccessPan
                             {p.name} <span className="text-ink-500">{p.email}</span>
                           </td>
                           <td className="py-1 pr-2">{t(`roles.${p.level}`)}</td>
-                          <td className="py-1 pr-2 text-ink-500">{p.via.map((v) => sourceLabel(t, v.source)).join(', ')}</td>
+                          <td className="py-1 pr-2 text-ink-500">{p.via.map((v) => sourceLabel(tLoose, v.source)).join(', ')}</td>
                           {manage ? (
                             <td className="py-1 text-right">
                               {r.owner?.user_id !== p.user_id && p.level !== 'viewer' ? (
