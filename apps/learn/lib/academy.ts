@@ -13,11 +13,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { EXAM_FACTS } from '@/lib/course-links';
 import type { Locale } from '@/lib/i18n';
-import { APP_URL } from '@/lib/urls';
+import { LABS_URL } from '@/lib/urls';
 
 const trim = (s: string) => s.replace(/\/+$/, '');
 
-export const ACADEMY_API = trim(process.env.NEXT_PUBLIC_ACADEMY_API ?? `${APP_URL}/api/v1/academy`);
+export const ACADEMY_API = trim(process.env.NEXT_PUBLIC_ACADEMY_API ?? `${LABS_URL}/api/v1/academy`);
 
 const SESSION_KEY = 'mlflow-learn:academy:v1';
 const PROGRESS_KEY = 'mlflow-learn:academy-progress:v1';

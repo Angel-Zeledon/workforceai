@@ -259,13 +259,15 @@ export function CourseSidebar({ course, currentKey, locale }: { course: CourseVi
         <Link href={course.href} className="block text-sm font-semibold text-ink-900 hover:text-accent-700">
           {course.title}
         </Link>
-        <Link
-          href={examHref(locale, course.id)}
-          className="mt-2 flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50/60 px-2.5 py-2 text-[13px] font-medium text-accent-700 hover:border-accent-300"
-        >
-          <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
-          {a.goToExam}
-        </Link>
+        {course.product === 'labs' && (
+          <Link
+            href={examHref(locale, course.id)}
+            className="mt-2 flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50/60 px-2.5 py-2 text-[13px] font-medium text-accent-700 hover:border-accent-300"
+          >
+            <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
+            {a.goToExam}
+          </Link>
+        )}
       </div>
       {course.modules.map((m) => (
         <div key={m.id}>

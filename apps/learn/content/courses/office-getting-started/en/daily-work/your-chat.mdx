@@ -1,0 +1,52 @@
+---
+title: "Your chat: ask for work in one place"
+description: "Type your request, see which agent answered and with which sources, pin an agent if you want and open the trace of what was done."
+kind: app
+app:
+  product: office
+  path: "/asistente"
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should be able to send a request from the chat, say which agent answered and pin an agent when you want one in particular."
+---
+
+If you are an employee, your home screen is a chat similar to ChatGPT or Claude. There is a single entry point: you write what you need and the system sends it to the right agent in your department. You do not need to know which agents exist or where they are.
+
+## Write your request
+
+The chat greets you by name and shows your department's office with the agents working in it. Every conversation is kept in the side menu, grouped as Today, This week and Earlier, so you can pick it up again.
+
+<Steps>
+
+1. Open the assistant from the side menu or when you sign in.
+2. Type your request in the box ("Write your request; I send it to the right agent"). You can attach files.
+3. Wait for the answer. If your confirmation or someone else's is needed, the chat says so.
+
+</Steps>
+
+## Who answered and with which sources
+
+Under each answer you see a line such as "Answered by Nadia · Accounting": the agent and the department it belongs to. That way you know who replied.
+
+If the answer used files, data from a connection, memory or earlier reports, a "Sources" block lists what was consulted. An underlined figure opens to show the cell, file or task it came from. If the agent quoted a figure the system could not check, it is marked as a figure without a verifiable source: check it by hand.
+
+<Warning>
+A finance-type deliverable that read no file or data shows "No sources". Check the figures before using it.
+</Warning>
+
+## Pin an agent
+
+By default the mode is "Automatic": your request goes to the right agent. If you would rather always talk to one, use "Pin" next to its name. While pinned you see "Pinned to" and the name; press "Remove" to go back to automatic.
+
+## See what was done: the trace
+
+On each answer, "View trace" opens "What was done, step by step, to answer you": the request, who it was assigned to, the calls to the model, the tools it used, the approvals and the deliverable. Personal data appears hidden.
+
+<Tip>
+Here you only see your own conversation; your leader and compliance can see more, always with a note saying under which access.
+</Tip>
+
+## What you do not see here
+
+As an employee you do not see metrics or other departments' work: that belongs to leaders and management. If something is waiting for your approval, you find it under "Needs you" in the side menu.

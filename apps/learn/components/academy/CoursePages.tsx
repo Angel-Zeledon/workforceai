@@ -49,6 +49,7 @@ import {
   certificationHref,
   courseHref,
   examHref,
+  productHref,
   signinHref,
   stepHref,
   verifyHref,
@@ -62,10 +63,11 @@ import {
   hasStepTranslation,
   stepPosition,
 } from '@/lib/courses';
-import { getLesson, getModules, homeHref, lessonHref } from '@/lib/curriculum';
+import { getLesson, getModules, labsHref, lessonHref } from '@/lib/curriculum';
 import docsCatalog from '@/lib/docs-catalog.json';
+import type { CourseView } from '@/lib/course-links';
 import { LOCALES, OG_LOCALE, fmt, localePrefix, localizeHref, t, type Locale } from '@/lib/i18n';
-import { appLink, DEMO_URL, LEARN_URL, SITE_URL } from '@/lib/urls';
+import { appLink, DEMO_URL, LEARN_URL, OFFICE_URL, officeLink, SITE_URL } from '@/lib/urls';
 
 type DocsCatalog = Record<string, { title: { en: string; es?: string } }>;
 const DOCS = docsCatalog as DocsCatalog;
@@ -99,6 +101,50 @@ export function catalogMetadata(locale: Locale): Metadata {
   };
 }
 
+export function CourseCard({ c, locale }: { c: CourseView; locale: Locale }) {
+  const a = ta(locale);
+  const d = t(locale);
+  const labs = c.product === 'labs';
+  return (
+    <li className={`${card} flex flex-col p-5`}>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+        <span className="rounded-md bg-accent-50 px-1.5 py-px font-medium text-accent-700">
+          {labs ? d.productLabsFull : d.productOfficeFull}
+        </span>
+        <span className="rounded-md border border-line px-1.5 py-px">{d.level[c.level] ?? c.level}</span>
+        <span className="inline-flex items-center gap-1">
+          <Clock className="h-3 w-3" aria-hidden />
+          {fmt(a.hours, { n: c.hours })}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Layers className="h-3 w-3" aria-hidden />
+          {fmt(a.modulesCount, { n: c.modules.length })}
+        </span>
+        <span>{fmt(a.stepsCount, { n: c.stepCount })}</span>
+      </div>
+      <h2 className="mt-2 text-lg font-semibold text-ink-900">
+        <Link href={c.href} className="hover:text-accent-700">
+          {c.title}
+        </Link>
+      </h2>
+      <p className="mt-1.5 line-clamp-4 flex-1 text-sm leading-6 text-ink-600">{c.summary}</p>
+      <CatalogProgress course={c} locale={locale} />
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <CourseCta course={c} locale={locale} />
+        {labs && (
+          <Link href={examHref(locale, c.id)} className={secondaryBtn}>
+            <GraduationCap className="h-4 w-4" aria-hidden />
+            {a.goToExam}
+          </Link>
+        )}
+        <Link href={c.href} className="text-sm text-accent-700 hover:underline">
+          {a.viewCourse}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
 export function CatalogPage({ locale }: { locale: Locale }) {
   const a = ta(locale);
   const d = t(locale);
@@ -107,44 +153,14 @@ export function CatalogPage({ locale }: { locale: Locale }) {
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <section className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl">{a.coursesTitle}</h1>
-        <p className="mt-4 text-[17px] leading-7 text-ink-600">{a.coursesLead}</p>
+        <p className="mt-4 text-[17px] leading-7 text-ink-600">{d.allCoursesLead}</p>
       </section>
 
       <CertificationBand locale={locale} className="mt-8" />
 
       <ul className="mt-8 grid gap-4 md:grid-cols-2">
         {courses.map((c) => (
-          <li key={c.id} className={`${card} flex flex-col p-5`}>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-              <span className="rounded-md border border-line px-1.5 py-px">{d.level[c.level] ?? c.level}</span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" aria-hidden />
-                {fmt(a.hours, { n: c.hours })}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Layers className="h-3 w-3" aria-hidden />
-                {fmt(a.modulesCount, { n: c.modules.length })}
-              </span>
-              <span>{fmt(a.stepsCount, { n: c.stepCount })}</span>
-            </div>
-            <h2 className="mt-2 text-lg font-semibold text-ink-900">
-              <Link href={c.href} className="hover:text-accent-700">
-                {c.title}
-              </Link>
-            </h2>
-            <p className="mt-1.5 line-clamp-4 flex-1 text-sm leading-6 text-ink-600">{c.summary}</p>
-            <CatalogProgress course={c} locale={locale} />
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <CourseCta course={c} locale={locale} />
-              <Link href={examHref(locale, c.id)} className={secondaryBtn}>
-                <GraduationCap className="h-4 w-4" aria-hidden />
-                {a.goToExam}
-              </Link>
-              <Link href={c.href} className="text-sm text-accent-700 hover:underline">
-                {a.viewCourse}
-              </Link>
-            </div>
-          </li>
+          <CourseCard key={c.id} c={c} locale={locale} />
         ))}
       </ul>
 
@@ -152,7 +168,7 @@ export function CatalogPage({ locale }: { locale: Locale }) {
         <Library className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" aria-hidden />
         <span>
           {a.theoryNoteBefore}
-          <Link href={homeHref(locale)} className="font-medium text-accent-700 hover:underline">
+          <Link href={labsHref(locale)} className="font-medium text-accent-700 hover:underline">
             {a.theoryNoteLink}
           </Link>
           {a.theoryNoteAfter}
@@ -197,9 +213,15 @@ export function CoursePage({ locale, id }: { locale: Locale; id: string }) {
   if (!c) notFound();
   const a = ta(locale);
   const d = t(locale);
+  const labs = c.product === 'labs';
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <Breadcrumbs items={[{ href: catalogHref(locale), label: a.courses }]} />
+      <Breadcrumbs
+        items={[
+          { href: productHref(locale, c.product), label: labs ? d.productLabsFull : d.productOfficeFull },
+          { href: catalogHref(locale), label: a.courses },
+        ]}
+      />
       <section className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-ink-900 sm:text-[2rem]">{c.title}</h1>
         <p className="mt-3 text-[17px] leading-7 text-ink-600">{c.summary}</p>
@@ -214,21 +236,30 @@ export function CoursePage({ locale, id }: { locale: Locale; id: string }) {
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <CourseCta course={c} locale={locale} />
-          <Link href={examHref(locale, c.id)} className={secondaryBtn}>
-            <GraduationCap className="h-4 w-4" aria-hidden />
-            {a.goToExam}
-          </Link>
-          <a href={DEMO_URL} className={secondaryBtn}>
-            <PlayCircle className="h-4 w-4" aria-hidden />
-            {a.tryDemo}
-          </a>
+          {labs ? (
+            <>
+              <Link href={examHref(locale, c.id)} className={secondaryBtn}>
+                <GraduationCap className="h-4 w-4" aria-hidden />
+                {a.goToExam}
+              </Link>
+              <a href={DEMO_URL} className={secondaryBtn}>
+                <PlayCircle className="h-4 w-4" aria-hidden />
+                {a.tryDemo}
+              </a>
+            </>
+          ) : (
+            <a href={OFFICE_URL} className={secondaryBtn}>
+              <ExternalLink className="h-4 w-4" aria-hidden />
+              {d.openOffice}
+            </a>
+          )}
         </div>
-        <p className="mt-2 text-xs text-ink-500">{a.demoNote}</p>
+        {labs ? <p className="mt-2 text-xs text-ink-500">{a.demoNote}</p> : <p className="mt-2 text-xs text-ink-500">{d.officeNoCertificate}</p>}
       </section>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside className="space-y-4 lg:order-2">
-          <ExamCards course={c} locale={locale} />
+          {labs && <ExamCards course={c} locale={locale} />}
           <CourseProgressCard course={c} locale={locale} />
           <SignInPrompt locale={locale} />
         </aside>
@@ -316,7 +347,7 @@ export function StepPage({ locale, course, stepKey }: { locale: Locale; course: 
       <article className="min-w-0 max-w-3xl flex-1 py-8 lg:py-10">
         <Breadcrumbs
           items={[
-            { href: catalogHref(locale), label: a.courses },
+            { href: productHref(locale, c.product), label: c.product === 'labs' ? t(locale).productLabsFull : t(locale).productOfficeFull },
             { href: c.href, label: c.title },
           ]}
         />
@@ -344,11 +375,14 @@ export function StepPage({ locale, course, stepKey }: { locale: Locale; course: 
 
         {fm.kind === 'app' && fm.app && (
           <div className="mt-5 flex flex-wrap gap-2">
-            <a href={appLink(fm.app.section)} className={primaryBtn}>
-              {a.openInApp}
+            <a
+              href={fm.app.product === 'office' ? officeLink(fm.app.path ?? '/') : appLink(fm.app.section ?? 'overview')}
+              className={primaryBtn}
+            >
+              {fm.app.product === 'office' ? t(locale).openOffice : a.openInApp}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
-            {fm.app.demo && (
+            {fm.app.demo && fm.app.product !== 'office' && (
               <a href={DEMO_URL} className={secondaryBtn}>
                 <PlayCircle className="h-4 w-4" aria-hidden />
                 {a.tryDemo}

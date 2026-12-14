@@ -1,0 +1,181 @@
+---
+sourceHash: "e1f846b19bf3"
+title: "Pendientes y seguridad: tú mantienes el control"
+description: "Decide tus pendientes, elige qué puede hacer cada agente sin preguntarte, pon topes de gasto, limita conexiones y detén toda la actividad si hace falta."
+kind: concept
+minutes: 20
+theory: []
+docs: []
+checkpoint: "Deberías poder decidir pendientes, elegir qué acciones piden aprobación y leer qué protegen las opciones de seguridad."
+---
+
+Tus agentes de IA preparan y proponen, pero las decisiones delicadas son tuyas. Aquí aprendes a decidir tus pendientes, a elegir cuánto te pregunta cada agente, a revisar costos antes de ejecutar, a fijar topes y permisos y a detener toda la actividad con un clic.
+
+## Entiende qué es un pendiente
+
+Un pendiente es algo que espera tu decisión: una aprobación, cuando un agente quiere hacer algo que necesita tu visto bueno, o una pregunta, cuando necesita un dato tuyo. Cada tarjeta dice quién lo pide, qué es, el detalle y el riesgo («Riesgo bajo», «Riesgo medio» o «Riesgo alto»). Un agente puede pedir aprobación, pero nunca darla.
+
+Cuánto te pregunta cada agente depende de su nivel. Lo eliges en su panel, pestaña «Qué puede hacer», en «Permisos»; el de los agentes nuevos, en Ajustes, «Aprobaciones».
+
+| Nivel | Qué hace el agente |
+|---|---|
+| Me pregunta todo | Pide tu aprobación antes de cada acción que no sea leer o buscar |
+| Solo lo importante | Hace solo lo interno (leer, buscar, borradores, archivos internos, análisis) y pregunta antes de lo que sale de la empresa o no tiene vuelta |
+| Trabaja solo | No pregunta nada salvo el piso de seguridad |
+| Solo sugiere (avanzado) | No hace nada por su cuenta: propone y una persona decide |
+
+<Note>
+El piso de seguridad siempre pregunta, también en «Trabaja solo»: pagos, contratos y propuestas, y borrar. Las reglas de tu organización y los topes de gasto valen en cualquier nivel.
+</Note>
+
+## Decide en Pendientes
+
+«Pendientes», en el menú lateral, reúne las preguntas de tus agentes y las aprobaciones de todos tus proyectos, una tarjeta a la vez. Es la misma tarjeta que ves en la bandeja de la oficina y en la vista lista.
+
+<Steps>
+
+1. Abre «Pendientes». El número junto al nombre dice cuántos te esperan.
+2. Si quieres, filtra con «Todas», «Las que pedí yo» o «Las que puedo decidir», y en «Mostrar:» elige «Todo» o «Correos para aprobar».
+3. Lee la tarjeta: quién lo pide, qué quiere hacer, el detalle y el riesgo.
+4. Pulsa «Aprobar» o «Rechazar». Si es una pregunta, escribe tu respuesta y pulsa «Responder».
+5. Si te equivocaste, pulsa «Deshacer» mientras la decisión no se ha enviado: tarda unos segundos y después es definitiva.
+
+</Steps>
+
+<Note>
+Decidir requiere el rol de Administrador o Dueño. Si tu rol solo puede ver la aprobación, la tarjeta te lo dice y no muestra los botones.
+</Note>
+
+<Tip>
+Con el teclado: A aprueba, R rechaza y J/K pasan a la siguiente o a la anterior; «Ver como lista» las muestra todas juntas.
+</Tip>
+
+## Decide desde el móvil
+
+<Steps>
+
+1. Abre la dirección del mymlflow Oficinas de tu empresa seguida de /approvals en el navegador del móvil e inicia sesión: verás «Pendientes: aprobaciones».
+2. Pulsa «Activar notificaciones» para enterarte cuando algo espere tu decisión.
+3. Abre la aprobación y decide con «Aprobar» o «Rechazar», o desliza a la derecha para aprobar y a la izquierda para rechazar.
+
+</Steps>
+
+<Note>
+La notificación solo muestra el título y el riesgo; la decisión siempre se toma dentro de la app, con tu sesión. En iPhone, primero añade la app a la pantalla de inicio.
+</Note>
+
+<Tip>
+Si una aprobación necesita a dos personas distintas, la tarjeta lo indica y muestra cuántas aprobaciones van.
+</Tip>
+
+## Deja de aprobar lo repetitivo
+
+Si apruebas lo mismo una y otra vez, la tarjeta te ofrece no volver a preguntar. Se crea una excepción que puedes deshacer; el piso de seguridad y las reglas de la empresa siguen preguntando.
+
+<Steps>
+
+1. Pulsa «Aprobar y no volver a preguntar».
+2. Elige a quién vale: al agente en todo su trabajo, al agente solo en este proyecto o, si el pedido viene de un lote, a todos en todos los proyectos de ese lote.
+3. Pulsa «Aprobar y recordar». Arriba de Pendientes verás lo que se creó, con «Deshacer».
+4. Para revisar o quitar excepciones más tarde, abre Ajustes, «Aprobaciones», y mira «Excepciones activas».
+
+</Steps>
+
+<Note>
+En acciones internas de un proyecto que se pueden deshacer, la tarjeta ofrece además «No volver a preguntar por esta clase de acción», por «Esta sesión (unas 8 horas)» o «Este proyecto», con «Aprobar para esta sesión» o «Aprobar para este proyecto». Se revocan en la pestaña «Permisos» del proyecto, en «Siempre permitido en este proyecto». Enviar, publicar, pagar, borrar y ejecutar código siempre piden aprobación.
+</Note>
+
+## Revisa el costo antes de ejecutar
+
+Antes de ejecutar un pedido que pueda tocar conexiones con escritura, la oficina te pide revisar su plan en la pantalla «Seguridad y control», en «Revisión de plan».
+
+<Steps>
+
+1. Abre «Ajustes» y entra en «Seguridad y límites».
+2. En «Revisión de plan», lee el costo estimado (con su máximo probable), el tiempo aproximado, las «Conexiones que podría tocar» y las aprobaciones que se esperan.
+3. Quita las tareas que no quieras con «Quitar».
+4. Pulsa «Aprobar y ejecutar» o «Rechazar».
+
+</Steps>
+
+<Note>
+Es una estimación, no una factura. Si el costo máximo estimado de un pedido supera el umbral de confirmación, la oficina también espera tu confirmación antes de empezar.
+</Note>
+
+## Pon topes de gasto
+
+<Steps>
+
+1. Para un tope por agente, abre la «Vista lista» de la Oficina, entra en «Costos y errores» y escribe su «Tope mensual (USD)» en «Límites de presupuesto». Pulsa «Guardar»; dejarlo vacío quita el tope.
+2. Para ver todos los topes, abre «Ajustes», entra en «Seguridad y límites» y baja hasta «Topes de gasto»: cada fila muestra el ámbito, el periodo, lo usado, el tope y qué pasa «Al llegar» («Avisar», «Pausar y preguntar» o «Bloquear»).
+3. Para limitar una conexión, abre «Conexiones», entra en la pestaña «Uso y límites», ajusta en «Límites» los «Usos por día», las «Escrituras por día» y el «Presupuesto mensual (USD)», y pulsa «Guardar límites».
+
+</Steps>
+
+<Tip>
+Un agente que llega a su tope aparece «En pausa» en «Límites de presupuesto».
+</Tip>
+
+## Decide qué conexiones puede usar cada agente
+
+Conectar una cuenta no es conceder acceso: cada permiso se asigna por separado, siguiendo el mínimo privilegio. «Conexiones», en el grupo Enseñar y conectar del menú, tiene tres pestañas: «Conexiones», «Quién puede usar qué» y «Uso y límites».
+
+<Steps>
+
+1. Abre «Conexiones» y pulsa «Conectar».
+2. Sigue el asistente «Conectar una cuenta»: elige «Otra plataforma (API)» o «Base de datos (solo lectura)», escribe el «Nombre de la conexión», sus datos y su clave y, si quieres, usa «Asignar a agentes (opcional)».
+3. Abre la pestaña «Quién puede usar qué». En «Permisos por agente», haz clic en una celda (agente y conexión) para ver o cambiar sus permisos; «Qué puede hacer cada agente» lo resume por agente.
+4. Consulta el «Registro de uso», en la pestaña «Uso y límites», para ver qué ocurrió.
+
+</Steps>
+
+<Note>
+En esta versión las conexiones son genéricas y de solo lectura: un sistema con API y clave, una base de datos PostgreSQL, un buzón de datos o un enlace que devuelva datos. Las integraciones con productos concretos, como correo, calendario o chat, no están disponibles.
+</Note>
+
+## Protege tus claves
+
+Las claves y secretos de tus conexiones se envían una sola vez y se guardan cifrados en el servidor. La pantalla nunca vuelve a mostrarlos: para cambiar uno, se rota.
+
+El modelo de IA tampoco los ve, porque las herramientas las ejecuta el servidor y no el modelo. Con un modelo real, el texto de las tareas sí viaja al proveedor de modelo configurado, así que revisa sus condiciones antes de usar datos sensibles.
+
+<Note>
+mymlflow Oficinas no cuenta hoy con certificaciones de seguridad.
+</Note>
+
+## Usa el centro de seguridad
+
+La pantalla «Seguridad y control» (Ajustes, «Seguridad y límites») reúne los frenos de la oficina. Nada de lo que hagas aquí borra datos.
+
+| Control | Qué hace |
+|---|---|
+| Modo solo lectura global | Los agentes siguen leyendo y proponiendo, pero no envían ni modifican nada |
+| Pausar agentes | Un agente en pausa no empieza tareas nuevas ni usa conexiones, y se reanuda donde se quedó |
+| Detener por herramienta | Apaga una herramienta para todos; cualquier administrador la detiene y solo el Dueño la reactiva |
+| Horario de operación | Fuera del horario, el trabajo nuevo espera a la vista; las aprobaciones y el freno de emergencia siguen funcionando |
+| Alertas de actividad inusual | Avisan ante un gasto disparado, ráfagas de herramientas, muchas aprobaciones rechazadas o destinatarios nuevos; no bloquean por sí solas |
+
+<Tip>
+Las alertas pueden congelar la oficina automáticamente, pero esa opción viene apagada.
+</Tip>
+
+## Detén todo en una emergencia
+
+«Detener todo» está en Ajustes, en el menú de tu avatar y en el centro de seguridad. Cualquier administrador puede detener, pero solo el Dueño puede levantar el bloqueo. Nada se borra. Hay dos niveles:
+
+<Steps>
+
+1. Pulsa «Detener todo» y elige el nivel.
+2. Escribe un motivo si quieres y confirma con «Sí, detener todo».
+3. Para reanudar, el Dueño abre «Seguridad y límites», escribe el «Motivo para reanudar» y pulsa «Levantar bloqueo».
+
+</Steps>
+
+| Nivel | Qué hace |
+|---|---|
+| Todo detenido | No se inicia nada nuevo y se bloquea el uso de las conexiones; las cuentas siguen conectadas |
+| Bloqueo total | Además suspende todas las conexiones y cancela los envíos en espera |
+
+<Note>
+Al reanudar, las acciones que estaban en espera vuelven a pedir aprobación.
+</Note>

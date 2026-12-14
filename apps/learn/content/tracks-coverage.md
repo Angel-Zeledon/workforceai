@@ -98,12 +98,48 @@ No placeholders remain: every feature in the tracks has a lesson. A new placehol
 | Traces, sessions and MLflow-protocol clients | `agentic-engineer` | `observe/traces-and-mlflow-clients` |
 | Costs, budgets and caps | `agentic-engineer` | `observe/costs-and-caps` |
 
-## AI agents for data teams (`ai-agents-for-data-teams`)
+## Office (`product: office`)
 
-A fourth, cross-profession course for the agents side of the product (the former WorkforceAI app, now part of
-mymlflow). Every step has a "For your role" section with data engineers, data scientists and data analysts, and an
-"If you come from..." section. Steps are `kind: concept` without an `app` block until the merged app's routes for
-these screens exist in `APP_SECTIONS`; then add the block.
+Every `course.json` carries `"product": "office" | "labs"`. The Labs product (mymlflow Labs, "Laboratorio" in
+Spanish) owns every course above and the theory lessons. The Office product (mymlflow Office, "Oficinas" in Spanish,
+at office.mymlflow.com) owns the four courses below. Office courses have no exam: each step ends with a checkpoint.
+An Office step links to its screen with `app: { product: office, path: "/asistente" }` in the frontmatter (the
+link is `OFFICE_URL + path`); a step that spans several screens stays `kind: concept`.
+
+Office courses: `ai-agents-for-data-teams` (cross-profession, below) and three taken from the user guide of the
+Office app (`landing/guide-src` in the workforceai repo, 21 pages; the English file is the source and the Spanish
+one carries `sourceHash`): `office-getting-started` (employees), `office-department-leaders` and `office-management`.
+
+| Guide page (slug) | Course | Step |
+|---|---|---|
+| getting-started | `office-getting-started` | `start/getting-started` |
+| first-week | `office-getting-started` | `start/first-week` |
+| your-chat | `office-getting-started` | `daily-work/your-chat` |
+| the-office | `office-getting-started` | `daily-work/the-office` |
+| files-and-chats | `office-getting-started` | `daily-work/files-and-chats` |
+| projects | `office-getting-started` | `daily-work/projects` |
+| approvals | `office-getting-started` | `daily-work/approvals` |
+| work-where-you-are | `office-getting-started` | `anywhere/work-where-you-are` |
+| field-view | `office-getting-started` | `anywhere/field-view` |
+| shop-and-coins | `office-getting-started` | `anywhere/shop-and-coins` |
+| my-department | `office-department-leaders` | `department/my-department` |
+| departments | `office-department-leaders` | `department/departments` |
+| practice-mode | `office-department-leaders` | `department/practice-mode` |
+| my-template | `office-department-leaders` | `department/my-template` |
+| create-an-agent | `office-department-leaders` | `agents/create-an-agent` |
+| skills | `office-department-leaders` | `agents/skills` |
+| capabilities | `office-department-leaders` | `agents/capabilities` |
+| agent-traces | `office-department-leaders` | `agents/agent-traces` |
+| company-view | `office-management` | `company/company-view` |
+| settings | `office-management` | `company/settings` |
+| approvals-and-security | `office-management` | `control/approvals-and-security` |
+
+### AI agents for data teams (`ai-agents-for-data-teams`)
+
+A cross-profession course for the agents side of the product. Every step has a "For your role" section with data
+engineers, data scientists and data analysts, and an "If you come from..." section. Steps with a single main
+screen carry the `app` block with the Office route (`/asistente`, `/connections`, `/empresa`, `/crear-agente`);
+the rest span several screens and stay `kind: concept`.
 
 | Feature | Step |
 |---|---|

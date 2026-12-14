@@ -18,6 +18,7 @@ import matter from 'gray-matter';
 import courseIndex from '@/content/courses/index.json';
 import { courseHref, stepHref, type CourseModuleView, type CourseView, type StepKind, type StepRef } from '@/lib/course-links';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
+import { PRODUCTS, type Product } from '@/lib/urls';
 
 const ROOT = path.join(process.cwd(), 'content', 'courses');
 
@@ -35,6 +36,8 @@ export interface CourseModuleDef {
 
 export interface CourseDef {
   id: string;
+  /** Which product the course teaches: mymlflow Office or mymlflow Labs. */
+  product: Product;
   level: string;
   hours: number;
   title: Localized<string>;
@@ -48,7 +51,8 @@ export interface StepFrontmatter {
   description: string;
   kind: StepKind;
   minutes: number;
-  app?: { section: string; demo: boolean };
+  /** Labs: `section` (resolved by the app). Office: `product: office` and `path` (a screen of mymlflow Office). */
+  app?: { product: Product; section?: string; path?: string; demo: boolean };
   /** Theory lesson slugs (`module/lesson`). */
   theory: string[];
   /** Product docs slugs on mymlflow.com. */
@@ -84,6 +88,7 @@ export function getCourseDef(id: string): CourseDef | null {
   }
   if (RESERVED_IDS.has(id)) throw new Error(`course id "${id}" is reserved by a static route under /courses/`);
   const def = JSON.parse(fs.readFileSync(file, 'utf8')) as CourseDef;
+  if (!PRODUCTS.includes(def.product)) throw new Error(`content/courses/${id}/course.json needs "product": "office" | "labs"`);
   if (def.id !== id) throw new Error(`content/courses/${id}/course.json has id "${def.id}"`);
   for (const m of def.modules) {
     if (m.id === 'exam') throw new Error(`course "${id}": module id "exam" is reserved by /courses/<course>/exam/`);
@@ -113,7 +118,8 @@ function readStep(locale: Locale, course: string, key: string): CourseStep | nul
   const parsed = matter(fs.readFileSync(file, 'utf8'));
   const fm = parsed.data as Record<string, unknown>;
   const [module, step] = key.split('/');
-  const app = fm.app as { section?: unknown; demo?: unknown } | undefined;
+  const app = fm.app as { product?: unknown; section?: unknown; path?: unknown; demo?: unknown } | undefined;
+  const appProduct: Product = app?.product === 'office' ? 'office' : 'labs';
   const out: CourseStep = {
     course,
     module,
@@ -126,7 +132,15 @@ function readStep(locale: Locale, course: string, key: string): CourseStep | nul
       description: String(fm.description ?? ''),
       kind: fm.kind === 'app' ? 'app' : 'concept',
       minutes: Number(fm.minutes ?? 0),
-      app: app && app.section ? { section: String(app.section), demo: app.demo === true } : undefined,
+      app:
+        app && (app.section || app.path)
+          ? {
+              product: appProduct,
+              section: app.section ? String(app.section) : undefined,
+              path: app.path ? String(app.path) : undefined,
+              demo: app.demo === true,
+            }
+          : undefined,
       theory: asStrings(fm.theory),
       docs: asStrings(fm.docs),
       checkpoint: fm.checkpoint ? String(fm.checkpoint) : undefined,
@@ -201,6 +215,7 @@ export function getCourseView(locale: Locale, id: string): CourseView | null {
   }));
   return {
     id,
+    product: def.product,
     href: courseHref(locale, id),
     title: def.title[locale] ?? def.title.en,
     summary: def.summary[locale] ?? def.summary.en,
@@ -212,8 +227,13 @@ export function getCourseView(locale: Locale, id: string): CourseView | null {
   };
 }
 
-export function getCourseViews(locale: Locale): CourseView[] {
-  return COURSE_IDS.map((id) => getCourseView(locale, id)).filter((c): c is CourseView => c !== null);
+export function getCourseViews(locale: Locale, product?: Product): CourseView[] {
+  return COURSE_IDS.map((id) => getCourseView(locale, id)).filter((c): c is CourseView => c !== null && (!product || c.product === product));
+}
+
+/** Ids of the Office courses (the header uses them to know which product a course page belongs to). */
+export function officeCourseIds(): string[] {
+  return COURSE_IDS.filter((id) => getCourseDef(id)?.product === 'office');
 }
 
 export interface StepPosition {

@@ -10,13 +10,14 @@ import 'katex/dist/katex.min.css';
 import './globals.css';
 
 import { LearnFooter, LearnHeader } from '@/components/LearnChrome';
+import { officeCourseIds } from '@/lib/courses';
 import { LEARN_URL } from '@/lib/urls';
 
 export const metadata: Metadata = {
   metadataBase: new URL(LEARN_URL),
   title: { default: 'Mymlflow Learning: Machine learning, explained', template: '%s · Mymlflow Learning' },
   description:
-    'Lessons on machine learning theory and the craft of data science: data, features, algorithms, evaluation, tuning, time series and MLOps, each linked to the screen in mymlflow where you can practise it.',
+    'Learn mymlflow: Office (AI agents for companies with departments) and Labs (machine learning and data), with courses by role, theory lessons and a certification exam.',
   applicationName: 'Mymlflow Learning',
   openGraph: { type: 'website', siteName: 'Mymlflow Learning', url: LEARN_URL, locale: 'en_US' },
   twitter: { card: 'summary_large_image' },
@@ -45,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="flex min-h-screen flex-col bg-surface text-ink-800 antialiased">
-        <LearnHeader />
+        <LearnHeader officeCourses={officeCourseIds()} />
         <main className="flex-1">{children}</main>
         <LearnFooter />
       </body>
