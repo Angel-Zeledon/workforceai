@@ -1512,5 +1512,13 @@
   "accessSharedResults": {
     "title": "Compartir comparte resultados",
     "body": "Quienes reciben el elemento ven sus resultados aunque no puedan abrir su dataset, pero siempre con sus propias reglas de filas, nunca las tuyas. Solo quien puede leer los datos puede compartir el elemento."
+  },
+  "quotaAccessGroups": {
+    "title": "Grupos de acceso",
+    "body": "Conjuntos con nombre de miembros con los que puedes compartir paneles, consultas y otros elementos. Este espacio puede tener este número. Elimina uno que no uses para liberar espacio."
+  },
+  "quotaResourceGrants": {
+    "title": "Permisos de acceso",
+    "body": "Cada persona o grupo con acceso a un elemento cuenta como un permiso. Este espacio puede tener este número. Quita un permiso que no necesites para liberar espacio."
   }
 }

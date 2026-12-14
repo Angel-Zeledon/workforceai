@@ -1512,5 +1512,13 @@
   "accessSharedResults": {
     "title": "Sharing shares results",
     "body": "People you share with see the item's results even if they cannot open its dataset, but always under their own row-level rules, never yours. Only someone who can read the data can share the item."
+  },
+  "quotaAccessGroups": {
+    "title": "Access groups",
+    "body": "Named sets of members you can share dashboards, queries and other items with. This workspace may keep this many. Delete one you no longer use to free a slot."
+  },
+  "quotaResourceGrants": {
+    "title": "Access grants",
+    "body": "Each person or group given access to one item counts as one grant. This workspace may keep this many. Remove a grant you no longer need to free a slot."
   }
 }

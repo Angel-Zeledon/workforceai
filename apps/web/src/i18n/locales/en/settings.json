@@ -404,7 +404,9 @@
       "openRequests": "Open data-science requests",
       "materializations": "Materialised datasets",
       "predSinks": "Prediction tables",
-      "predSinkRows": "Prediction rows kept today"
+      "predSinkRows": "Prediction rows kept today",
+      "accessGroups": "Access groups",
+      "resourceGrants": "Access grants"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

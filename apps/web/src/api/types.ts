@@ -2403,7 +2403,9 @@ export interface UsageItem {
     | 'open_requests'
     | 'materializations'
     | 'pred_sinks'
-    | 'pred_sink_rows_today';
+    | 'pred_sink_rows_today'
+    | 'access_groups'
+    | 'resource_grants';
   label: string;
   current: number;
   /** `null` means unlimited. */

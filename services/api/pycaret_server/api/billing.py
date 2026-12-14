@@ -128,6 +128,9 @@ class UsageItem(BaseModel):
         "agent_runs_today",
         "agent_triggers",
         "agent_publications",
+        # perm-coherence
+        "access_groups",
+        "resource_grants",
         "agent_memory_items",
         "open_requests",
         "materializations",

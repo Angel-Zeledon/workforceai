@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 from test_bi_rls import API, World
-from test_bi_rls import client as _client_fixture  # noqa: F401
+from test_bi_rls import client as _client_fixture
 from test_security_datasources import _user
 
+client = _client_fixture
 SPEC = {"rows": [{"column": "region"}], "measures": [{"fn": "sum", "column": "units", "as": "units"}]}
 
 
@@ -28,7 +29,7 @@ def _restrict(w: World, kind: str, rid: str) -> None:
 
 
 @pytest.fixture
-def w(client) -> World:  # noqa: F811
+def w(client) -> World:
     return World(client)
 
 

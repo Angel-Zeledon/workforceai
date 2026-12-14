@@ -404,7 +404,9 @@
       "openRequests": "Solicitudes abiertas a ciencia de datos",
       "materializations": "Conjuntos de datos materializados",
       "predSinks": "Tablas de predicciones",
-      "predSinkRows": "Filas de predicciones guardadas hoy"
+      "predSinkRows": "Filas de predicciones guardadas hoy",
+      "accessGroups": "Grupos de acceso",
+      "resourceGrants": "Permisos de acceso"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
