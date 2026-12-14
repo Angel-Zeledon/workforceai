@@ -214,6 +214,10 @@ TAGS: list[dict[str, str]] = [
         "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
     },
     {
+        "name": "queries",
+        "description": "SQL editor for analysts: run read-only queries on a connection or an uploaded file, design them visually, browse the schema, and save them with typed parameters and versions.",
+    },
+    {
         "name": "ask-data",
         "description": "Plain-language questions about a data source, answered by validated query plans.",
     },
