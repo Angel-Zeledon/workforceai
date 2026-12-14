@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN_NAV, MOBILE_TAB_SECTIONS, navItemsFor, routeById } from '@/nav/routes';
+import { MAIN_NAV, NAV_GROUPS, navItemsFor, routeById } from '@/nav/routes';
 import { resolveNavTarget } from '@/nav/stableNav';
 
 const item = (s: string) => MAIN_NAV.find((i) => i.section === s)!;
 
 describe('stable nav', () => {
-  // "Start with a question" first (WAVE8-ONBOARD) and "Reports" last (WAVE12-TRACKSRV): 9 items.
-  it('is the same 9 items in the same order at every level', () => {
-    const order = ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments', 'reports'];
-    expect(MAIN_NAV.map((i) => i.section)).toEqual(order);
+  // nav-personas (U§5): seven groups; every item a registered route, the same list at every level.
+  it('is the same grouped items at every level', () => {
+    expect(NAV_GROUPS.map((g) => g.id)).toEqual(['home', 'data', 'analyze', 'build', 'ai', 'ship', 'automate']);
+    expect(MAIN_NAV).toEqual(NAV_GROUPS.flatMap((g) => g.items));
     expect(navItemsFor('project')).toBe(navItemsFor('workspace'));
     for (const i of MAIN_NAV) routeById(i.routeId);
-    expect(MOBILE_TAB_SECTIONS).toEqual(['data', 'pipelines', 'runs', 'deployments']);
+    // Every former top-level item is still in the nav.
+    for (const s of ['start', 'projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments', 'reports']) {
+      expect(MAIN_NAV.some((i) => i.section === s), s).toBe(true);
+    }
+  });
+
+  it('places the AI tools in their own group, out of Models', () => {
+    const ai = NAV_GROUPS.find((g) => g.id === 'ai')!.items.map((i) => i.routeId);
+    expect(ai).toEqual(
+      expect.arrayContaining(['workspace.llmEndpoints', 'workspace.prompts', 'workspace.traces', 'workspace.finetune', 'workspace.agents']),
+    );
   });
 
   it('inside a project links to the project sections', () => {
@@ -19,7 +29,8 @@ describe('stable nav', () => {
     expect(resolveNavTarget(item('overview'), ctx).to).toBe('/workspaces/w1/projects/p1');
     expect(resolveNavTarget(item('runs'), ctx).to).toBe('/workspaces/w1/projects/p1/runs');
     expect(resolveNavTarget(item('models'), ctx).to).toBe('/workspaces/w1/models?project=p1');
-    expect(resolveNavTarget(item('projects'), ctx).to).toBe('/workspaces/w1');
+    expect(resolveNavTarget(item('projects'), ctx).to).toBe('/workspaces/w1/projects');
+    expect(resolveNavTarget(item('home'), ctx).to).toBe('/workspaces/w1');
     expect(resolveNavTarget(item('start'), ctx).to).toBe('/workspaces/w1/start');
   });
 
@@ -31,7 +42,7 @@ describe('stable nav', () => {
 
   it('never asks: no project and several projects goes to the workspace-wide page', () => {
     const ctx = { wsId: 'w1', projectIds: ['p1', 'p2'] };
-    expect(resolveNavTarget(item('overview'), ctx)).toEqual({ to: '/workspaces/w1' });
+    expect(resolveNavTarget(item('overview'), ctx)).toEqual({ to: '/workspaces/w1/projects' });
     expect(resolveNavTarget(item('pipelines'), ctx)).toEqual({ to: '/workspaces/w1/pipelines' });
     expect(resolveNavTarget(item('runs'), ctx)).toEqual({ to: '/workspaces/w1/runs' });
     expect(resolveNavTarget(item('data'), ctx).to).toBe('/workspaces/w1/datasets');

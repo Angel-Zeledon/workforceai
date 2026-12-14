@@ -17,6 +17,18 @@ export const GO_SECTIONS = [
   'use-cases',
   'settings',
   'account',
+  // nav-personas: Home, Projects and the pages that left Settings / Models.
+  'home',
+  'projects',
+  'knowledge',
+  'metrics',
+  'costs',
+  'schedules',
+  'templates',
+  'llm-endpoints',
+  'prompts',
+  'traces',
+  'workflows',
 ] as const;
 export type GoSection = (typeof GO_SECTIONS)[number];
 
@@ -28,7 +40,12 @@ const ALIASES: Record<string, string> = {
   approvals: 'models?tab=approvals',
   lineage: 'models?tab=lineage',
   'api-keys': 'account?tab=api-keys',
+  llms: 'llm-endpoints',
+  orchestration: 'workflows',
 };
+
+/** Workspace pages addressed by the same slug as their URL. */
+const WORKSPACE_PAGES = new Set(['projects', 'knowledge', 'metrics', 'costs', 'schedules', 'templates', 'llm-endpoints', 'prompts', 'traces']);
 
 export function goPath(userId: string | null | undefined, rawSection: string | undefined): string {
   const mem = readNavMemory(userId);
@@ -43,7 +60,12 @@ export function goPath(userId: string | null | undefined, rawSection: string | u
   const projectId = mem.last?.wsId === wsId ? mem.last.projectId : mem.byWorkspace[wsId];
   const project = projectId ? `${ws}/projects/${encodeURIComponent(projectId)}` : undefined;
 
+  if (WORKSPACE_PAGES.has(section)) return `${ws}/${section}${suffix}`;
   switch (section) {
+    case 'home':
+      return ws;
+    case 'workflows':
+      return `${ws}/orchestration`;
     case 'data':
       return `${ws}/datasets${suffix}`;
     case 'models':

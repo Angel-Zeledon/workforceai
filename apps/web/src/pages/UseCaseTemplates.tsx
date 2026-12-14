@@ -203,7 +203,7 @@ export function UseCaseTemplates() {
           icon={Lightbulb}
           title={t('useCases.emptyTitle')}
           description={t('useCases.emptyBody')}
-          nextStep={{ label: t('useCases.emptyNextStep'), to: `/workspaces/${wsId}?new=project` }}
+          nextStep={{ label: t('useCases.emptyNextStep'), to: `/workspaces/${wsId}/projects?new=project` }}
         />
       ) : selected ? (
         <UseCaseDetail

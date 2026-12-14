@@ -112,6 +112,7 @@ from pycaret_server.api import (
     drivers,
     prediction_schedules,
     project_state,
+    ui_state,
     projects,
     public_contact,
     public_status,
@@ -688,6 +689,8 @@ def create_app() -> FastAPI:
         recommendations.router,
         # Where each person left each pipeline, and their drafts.
         project_state.router,
+        # nav-personas: the caller's persona preset, recents, pins and nav groups.
+        ui_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
         # Gains / lift / calibration of a classifier, in plain words.

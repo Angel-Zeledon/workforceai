@@ -7,15 +7,15 @@
     "apply": "Apply"
   },
   "tabs": {
-    "dashboards": "Dashboards",
+    "dashboards": "Run charts",
     "alerts": "Alerts",
-    "aria": "Dashboards and alerts"
+    "aria": "Run charts and alerts"
   },
   "list": {
-    "title": "Dashboards",
+    "title": "Run charts",
     "subtitle": "Boards of charts over the runs and metrics of a project. Every panel reads live data.",
-    "new": "New dashboard",
-    "newTitle": "New dashboard",
+    "new": "New run chart",
+    "newTitle": "New run chart",
     "nameField": "Name",
     "projectField": "Project",
     "pickProject": "Pick a project",

@@ -39,7 +39,8 @@ describe('titleKeyFor', () => {
   it.each([
     ['/', 'app.pageTitles.workspaces'],
     ['/login', 'app.pageTitles.signIn'],
-    ['/workspaces/w1', 'app.pageTitles.workspace'],
+    ['/workspaces/w1', 'app.pageTitles.home'],
+    ['/workspaces/w1/projects', 'app.pageTitles.projects'],
     ['/workspaces/w1/settings', 'app.pageTitles.settings'],
     ['/workspaces/w1/settings/integrations', 'app.pageTitles.settings'],
     ['/workspaces/w1/projects/p1/experiments/new', 'app.pageTitles.newExperiment'],

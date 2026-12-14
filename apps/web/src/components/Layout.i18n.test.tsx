@@ -29,6 +29,7 @@ function Providers({ children }: { children: ReactNode }) {
   qc.setQueryData(['workspaces', 'w1'], { id: 'w1', name: 'Acme Lab' });
   qc.setQueryData(['projects', 'w1', 'p1'], { id: 'p1', name: 'Juice', workspace_id: 'w1' });
   qc.setQueryData(['projects', 'w1'], [{ id: 'p1', name: 'Juice', workspace_id: 'w1' }]);
+  qc.setQueryData(['me', 'ui-state'], {});
   return (
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/workspaces/w1/projects/p1/pipeline-studio']}>
@@ -68,7 +69,8 @@ describe('<Layout> i18n', () => {
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es');
     expect(document.documentElement.lang).toBe('es');
     const nav = within(screen.getByRole('navigation', { name: 'Principal' }));
-    expect(nav.getByRole('link', { name: 'Datos' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Conjuntos de datos' })).toBeInTheDocument();
+    expect(nav.getByRole('button', { name: 'Analizar' })).toBeInTheDocument();
     expect(nav.getByRole('link', { name: 'Ejecuciones' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Ruta de navegación' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Cerrar sesión' }).length).toBeGreaterThan(0);

@@ -201,7 +201,8 @@ function SpanDetail({ span }: { span: TraceSpan }) {
             </dt>
             <dd>
               <Link
-                to={{ search: `?tab=prompts&prompt=${encodeURIComponent(span.prompt.prompt_id)}` }}
+                to={{ pathname: `../prompts`, search: `?prompt=${encodeURIComponent(span.prompt.prompt_id)}` }}
+                relative="path"
                 className="inline-flex items-center gap-1 font-mono text-accent-700 hover:underline dark:text-accent-300"
                 aria-label={t('trace.openPrompt', { name: `${span.prompt.name}@${span.prompt.version}` })}
               >

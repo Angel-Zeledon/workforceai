@@ -139,7 +139,7 @@ export function WorkspaceRuns() {
         <div className="rounded-xl border border-dashed border-ink-300 p-10 text-center dark:border-ink-700">
           <h2 className="text-base font-semibold">{t('workspaceRuns.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">{t('workspaceRuns.emptyBody')}</p>
-          <Link className="btn-primary mt-5 inline-flex" to={`/workspaces/${wsId}`}>
+          <Link className="btn-primary mt-5 inline-flex" to={`/workspaces/${wsId}/projects`}>
             {t('workspaceRuns.emptyCta')}
           </Link>
         </div>

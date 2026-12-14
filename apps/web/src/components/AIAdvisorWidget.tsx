@@ -209,7 +209,7 @@ function AdvisorPanel({
                     components={{
                       newExperiment: (
                         <Link
-                          to={`/workspaces/${workspaceId}`}
+                          to={`/workspaces/${workspaceId}/projects`}
                           onClick={onClose}
                           className="text-accent-700 underline dark:text-accent-400"
                         />
@@ -256,7 +256,7 @@ function AdvisorPanel({
               <ul className="space-y-1 text-sm">
                 <li>
                   <Link
-                    to={`/workspaces/${workspaceId}`}
+                    to={`/workspaces/${workspaceId}/projects`}
                     onClick={onClose}
                     className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
                   >

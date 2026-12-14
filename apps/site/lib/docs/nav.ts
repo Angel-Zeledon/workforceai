@@ -20,6 +20,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'getting-started/what-is-mlflow',
       'getting-started/sign-in',
       'getting-started/tour',
+      'getting-started/menu-and-home',
       'getting-started/quickstart',
       'getting-started/start-from-a-question',
     ],
