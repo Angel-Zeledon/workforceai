@@ -187,7 +187,7 @@ def test_disabled_policy_unprotects_and_policies_are_additive(w: World) -> None:
     w.attrs(w.v1, region=["north"], team=["b"])
     p2 = w.policy(name="by team", column="team", value_source={"attr": "team"})
     got = w.run(w.h_v1, {"select": ["region", "team"], "limit": 100}).json()["result"]["rows"]
-    assert {(r[0], r[1]) for r in got} == {(r, t) for r in REGIONS for t in "ab" if r == "north" or t == "b"}
+    assert {(r[0], r[1]) for r in got} == {("north", "a"), ("east", "b"), ("west", "b")}
     w.client.patch(f"{API}/rls/policies/{p1['id']}", headers=w.admin, json={"enabled": False})
     w.client.patch(f"{API}/rls/policies/{p2['id']}", headers=w.admin, json={"enabled": False})
     assert _regions(w.count_by_region(w.h_v1)) == {r: 20 for r in REGIONS}
@@ -307,6 +307,7 @@ def test_attribute_validation(w: World) -> None:
     url = f"{API}/workspaces/{w.ws}/rls/attributes/{w.v1}"
     assert w.client.put(url, headers=w.admin, json={"attributes": {"Bad": ["x"]}}).json()["code"] == "rls_attribute_invalid"
     r = w.client.put(url, headers=w.admin, json={"attributes": {"region": ["a\x00b", "  "]}})
+    assert r.status_code == 200, r.text
     assert r.json()["attributes"] == {"region": ["ab"]}
     nobody = w.client.put(f"{API}/workspaces/{w.ws}/rls/attributes/zzz", headers=w.admin, json={"attributes": {}})
     assert nobody.status_code == 404 and nobody.json()["code"] == "rls_user_not_member"

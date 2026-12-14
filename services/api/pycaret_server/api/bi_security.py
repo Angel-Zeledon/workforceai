@@ -34,6 +34,7 @@ from types import SimpleNamespace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -387,7 +388,9 @@ def create_embed_token(
         label=body.label,
     )
     return JSONResponse(
-        {**_token_row(row), "token": token, "frame_ancestors": embed.frame_ancestors(row.origins)},
+        jsonable_encoder(
+            {**_token_row(row), "token": token, "frame_ancestors": embed.frame_ancestors(row.origins)}
+        ),
         status_code=201,
         headers={"Cache-Control": "no-store"},
     )
@@ -471,7 +474,7 @@ def _creator_active(db: Session, row: EmbedToken) -> bool:
 
 
 def _json(body: Any, claims: embed.EmbedClaims) -> JSONResponse:
-    return JSONResponse(body, headers=embed.embed_headers(claims.origins))
+    return JSONResponse(jsonable_encoder(body), headers=embed.embed_headers(claims.origins))
 
 
 @public_router.get("/public/embed/{token}/check")
