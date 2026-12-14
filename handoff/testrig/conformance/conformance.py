@@ -568,7 +568,7 @@ def _prompts_manage() -> None:
     mlflow.genai.set_prompt_alias(n, "staging", 2)
     must(mlflow.genai.load_prompt(f"prompts:/{n}@staging").version == 2, "alias moves")
     mlflow.genai.delete_prompt_alias(n, "staging")
-    mlflow.genai.delete_prompt_version(n, 2)
+    client.delete_prompt_version(n, 2)
     must(mlflow.genai.load_prompt(f"prompts:/{n}/1").version == 1, "v1 remains")
     mlflow.genai.delete_prompt(n)
     must(not mlflow.genai.search_prompts(filter_string=f"name = '{n}'"), "deleted")
