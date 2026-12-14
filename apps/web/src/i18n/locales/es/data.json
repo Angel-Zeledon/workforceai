@@ -1061,7 +1061,8 @@
       "usingNoApprover": "Usando la definición: {{name}} (v{{version}})",
       "adhoc": "No se usó ninguna definición aprobada: esta cifra se calculó directamente con las columnas. Compruébala antes de compartirla.",
       "adhocMissed": "Existe una definición para esta palabra pero la respuesta no la usó, así que esta cifra se calculó de forma ad hoc. Vuelve a preguntar o compruébala antes de compartirla."
-    }
+    },
+    "throughModel": "Preguntar a través de un modelo semántico:"
   },
   "prepare": {
     "loading": "Cargando…",

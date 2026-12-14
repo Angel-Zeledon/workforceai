@@ -1061,7 +1061,8 @@
       "usingNoApprover": "Using definition: {{name}} (v{{version}})",
       "adhoc": "No approved definition was used: this number was computed directly from the columns. Check it before you share it.",
       "adhocMissed": "A definition exists for this word but the answer did not use it, so this number was computed ad hoc. Ask again or check it before you share it."
-    }
+    },
+    "throughModel": "Ask through a semantic model:"
   },
   "prepare": {
     "loading": "Loading…",
