@@ -8,6 +8,7 @@
  */
 
 import { createHostBridge } from './bridge.js';
+import { createCollabAdapter } from './collab.js';
 
 const appOrigin = globalThis.__PYCARET_APP_ORIGIN__;
 
@@ -21,7 +22,21 @@ if (window.parent !== window && appOrigin) {
     }
     clearInterval(timer);
     await app.restored;
-    createHostBridge({
+    let bridge = null;
+    // Live co-editing: the open notebook's shared model, found by its drive path.
+    const collab = createCollabAdapter({
+      open: (path) => {
+        for (const w of app.shell.widgets('main')) {
+          if (w.context && w.context.path === path && w.context.model && w.context.model.sharedModel) {
+            return { model: w.context.model.sharedModel, widget: w };
+          }
+        }
+        return null;
+      },
+      emit: (type, fields) => bridge && bridge.emit(type, fields),
+    });
+    bridge = createHostBridge({
+      collab,
       win: window,
       parent: window.parent,
       appOrigin,
@@ -66,6 +81,7 @@ if (window.parent !== window && appOrigin) {
         }
         return null;
       },
-    }).start();
+    });
+    bridge.start();
   }, 250);
 }

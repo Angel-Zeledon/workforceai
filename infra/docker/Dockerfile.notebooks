@@ -75,9 +75,9 @@ RUN python /tmp/prune_pyodide.py /lite/_output/static/pyodide ${NOTEBOOK_PYODIDE
     && grep -q '"pyodideUrl"' /lite/_output/jupyter-lite.json \
     && ! grep -Eq 'https?://[^"]*pyodide' /lite/_output/jupyter-lite.json
 
-# The bridge: three small ES modules, loaded by lab/index.html. config.js is
+# The bridge: four small ES modules, loaded by lab/index.html. config.js is
 # generated at container start from APP_ORIGIN (see nginx template).
-COPY apps/web/notebook-bridge/protocol.js apps/web/notebook-bridge/bridge.js apps/web/notebook-bridge/boot.js /lite/_output/bridge/
+COPY apps/web/notebook-bridge/protocol.js apps/web/notebook-bridge/bridge.js apps/web/notebook-bridge/collab.js apps/web/notebook-bridge/boot.js /lite/_output/bridge/
 COPY infra/notebooks/inject_bridge.py /tmp/inject_bridge.py
 RUN python /tmp/inject_bridge.py /lite/_output/lab/index.html
 

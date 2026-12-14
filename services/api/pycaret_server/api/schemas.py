@@ -111,6 +111,8 @@ class AuthConfigResponse(BaseModel):
     notebook_sample_max_bytes: int = 0
     # False where registering ONNX models from code is switched off (the hosted service).
     tracking_onnx_enabled: bool = True
+    # Live co-editing of notebooks is switched on (``PYCARET_COLLAB_ENABLED``).
+    collab_enabled: bool = False
 
 
 class DemoRequest(BaseModel):

@@ -111,6 +111,7 @@ def auth_config(db: Annotated[Session, Depends(get_db)]) -> AuthConfigResponse:
         notebook_max_bytes=settings.notebook_max_bytes,
         notebook_sample_max_bytes=settings.notebook_sample_max_bytes,
         tracking_onnx_enabled=settings.tracking_onnx_allowed,
+        collab_enabled=settings.collab_enabled,
     )
 
 

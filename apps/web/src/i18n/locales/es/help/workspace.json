@@ -1560,5 +1560,46 @@
   "quotaGatewayCache": {
     "title": "Entradas de caché del gateway",
     "body": "Respuestas guardadas por las cachés de endpoint de este espacio de trabajo. Se descartan las más antiguas al llegar al límite."
+  },
+  "collabLive": {
+    "title": "Edición conjunta en vivo",
+    "body": "Varias personas editan el mismo cuaderno a la vez y ven los cursores de las demás. Los cambios se combinan solos, sin conflictos que resolver. Requiere que un administrador la active.",
+    "example": "Ejemplo: tú y una colega arreglan juntas el cuaderno de un pipeline."
+  },
+  "collabPresence": {
+    "title": "Quién está aquí",
+    "body": "Los círculos de color son las personas que tienen este cuaderno abierto ahora. Una etiqueta de color en una celda indica quién trabaja en ella. Tu cursor se comparte del mismo modo."
+  },
+  "collabRole": {
+    "title": "Puede editar o solo leer",
+    "body": "Lo decide tu acceso al cuaderno: quien edita cambia celdas; quien solo lee sigue lo que pasa y puede leer comentarios. Se comprueba continuamente, así que un cambio de acceso se aplica en menos de un minuto."
+  },
+  "collabSnapshot": {
+    "title": "Guardar una versión",
+    "body": "Guarda lo que ves como una versión del cuaderno que luego puedes comparar y restaurar. El cuaderno también se guarda solo de vez en cuando. Guardar dos veces sin cambios no hace nada."
+  },
+  "collabVersions": {
+    "title": "Versiones",
+    "body": "Cada estado guardado del cuaderno. Restaurar una lo convierte en el cuaderno compartido para todos y reinicia desde ahí la edición en vivo; no se borra nada."
+  },
+  "collabComments": {
+    "title": "Comentarios en celdas",
+    "body": "Habla de una celda concreta sin tocarla. El comentario sigue a su celda si esta se mueve. Quien mencionas con @ recibe un aviso en su bandeja."
+  },
+  "collabResolve": {
+    "title": "Resolver un hilo",
+    "body": "Marca una conversación como terminada para que salga de la lista de abiertos. Puedes reabrirla cuando quieras. Las respuestas siguen al primer comentario del hilo."
+  },
+  "collabMention": {
+    "title": "Mencionar a alguien",
+    "body": "Escribe @ y un nombre o el inicio de un correo, por ejemplo @ana. Solo se avisa a miembros que pueden leer este cuaderno."
+  },
+  "collabConnection": {
+    "title": "Conexión",
+    "body": "En vivo significa que tus cambios llegan a todos al instante. Sin conexión significa que se perdió: sigue trabajando, tus cambios se guardan y se combinan al volver."
+  },
+  "collabCellType": {
+    "title": "Tipo de celda",
+    "body": "Código se ejecuta, texto muestra notas con formato, sin formato se deja tal cual. Todos ven el cambio al instante."
   }
 }

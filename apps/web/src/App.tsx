@@ -88,6 +88,7 @@ const PublicAgentChat = lazy(() => import('@/pages/PublicAgentChat').then((m) =>
 const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
 const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
+const NotebookCollab = lazy(() => import('@/pages/NotebookCollab').then((m) => ({ default: m.NotebookCollab })));
 const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => ({ default: m.NotebookEditor })));
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
@@ -345,6 +346,11 @@ function AppRoutes() {
         <Route
           path="/workspaces/:wsId/projects/:projectId/notebooks/:notebookId"
           element={<NotebookEditor />}
+        />
+        {/* collab-notebooks: the live, shared view of a notebook. */}
+        <Route
+          path="/workspaces/:wsId/projects/:projectId/notebooks/:notebookId/live"
+          element={<NotebookCollab />}
         />
         {/* Phase 11 — statistical analyses. */}
         <Route

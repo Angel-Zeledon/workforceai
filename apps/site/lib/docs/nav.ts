@@ -124,6 +124,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/science/instrument-files',
       'guides/science/reports-sweeps',
       'guides/notebooks-and-analyses',
+      'guides/live-notebook-editing',
       'guides/ai-advisor',
       'guides/inbox-and-activity',
       'guides/guided-start',

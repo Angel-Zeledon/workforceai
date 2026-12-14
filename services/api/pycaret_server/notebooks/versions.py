@@ -17,7 +17,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.notebooks import content as nbc
 from pycaret_server.storage import get_object_store
 
-SOURCES = ("save", "git", "restore", "upload")
+SOURCES = ("save", "git", "restore", "upload", "collab")
 
 
 def retention(db: Session, workspace_id: str) -> int:

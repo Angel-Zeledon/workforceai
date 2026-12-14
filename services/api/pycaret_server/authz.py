@@ -553,6 +553,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "model-uploads": "model.register",
         "neural-networks": "experiment.write",
         "notebook-management": "experiment.write",
+        "notebook-collab": "experiment.write",
         "notebook-servers": "experiment.write",
         "optimization": "experiment.write",
         "orchestration": "experiment.write",

@@ -15,12 +15,15 @@ export function VersionsDrawer({
   canEdit,
   onClose,
   onRestored,
+  restoreFn,
 }: {
   notebookId: string;
   open: boolean;
   canEdit: boolean;
   onClose: () => void;
   onRestored?: () => void;
+  /** Replaces the plain restore (live co-editing restarts the shared document too). */
+  restoreFn?: (version: number) => Promise<unknown>;
 }) {
   const { t } = useTranslation('nbservers');
   const qc = useQueryClient();
@@ -38,7 +41,7 @@ export function VersionsDrawer({
     enabled: open && diffTo != null && latest != null,
   });
   const restore = useMutation({
-    mutationFn: (v: number) => notebookMgmtApi.restore(notebookId, v),
+    mutationFn: (v: number) => (restoreFn ? restoreFn(v) : notebookMgmtApi.restore(notebookId, v)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['notebook-versions', notebookId] });
       onRestored?.();

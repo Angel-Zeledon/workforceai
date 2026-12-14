@@ -197,6 +197,7 @@ export function Notebooks() {
                     notebook={n}
                     canEdit={canEdit}
                     lite={lite}
+                    onLive={runtime.collab ? () => navigate(`/workspaces/${wsId}/projects/${projectId}/notebooks/${n.id}/live`) : undefined}
                     isStarting={startSession.isPending && startSession.variables === n.id}
                     onLaunch={() => (lite ? openEditor(n.id) : startSession.mutate(n.id))}
                     onDelete={() => remove.mutate(n.id)}
@@ -297,6 +298,7 @@ function NotebookRow({
   notebook,
   canEdit,
   lite,
+  onLive,
   isStarting,
   onLaunch,
   onDelete,
@@ -304,6 +306,8 @@ function NotebookRow({
   notebook: Notebook;
   canEdit: boolean;
   lite: boolean;
+  /** Set when live co-editing is on: opens the shared view. */
+  onLive?: () => void;
   isStarting: boolean;
   onLaunch: () => void;
   onDelete: () => void;
@@ -331,6 +335,11 @@ function NotebookRow({
             >
               {isStarting ? t('notebooks.starting') : t('notebooks.open')}
             </button>
+            {onLive && (
+              <button type="button" className="btn-secondary" onClick={onLive}>
+                {t('notebooks.collab.open')}
+              </button>
+            )}
             {(canEdit || !lite) && (
             <OverflowMenu
               aria-label={t('notebooks.rowMenu')}

@@ -288,6 +288,12 @@ class PlanLimits(BaseModel):
     max_agent_publications: int | None = Field(default=None, ge=0)
     max_agent_memory_items: int | None = Field(default=None, ge=0)
     max_agent_eval_cases: int | None = Field(default=None, ge=1)
+    # collab-notebooks: editors in one live notebook at a time, notebooks with a live document,
+    # cell comments per workspace and the stored size of one live document. ``None`` = unlimited.
+    max_collab_editors: int | None = Field(default=None, ge=1)
+    max_collab_docs: int | None = Field(default=None, ge=0)
+    max_collab_comments: int | None = Field(default=None, ge=0)
+    max_collab_doc_bytes: int | None = Field(default=None, ge=1024)
     # AutoML run caps: most algorithms one run may try, and the longest wall-clock
     # budget (minutes) of one run. A run that asks for more (or for no budget)
     # is cut to these and the run says so. ``None`` = no plan cap.
@@ -472,6 +478,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_agent_publications": 3,
         "max_agent_memory_items": 500,
         "max_agent_eval_cases": 20,
+        "max_collab_editors": 3,
+        "max_collab_docs": 5,
+        "max_collab_comments": 200,
+        "max_collab_doc_bytes": 2 * _MB,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
         "max_compute_clusters": 1,
@@ -1565,6 +1575,21 @@ class Settings(BaseSettings):
     notebook_job_max_output_bytes: int = Field(50 * 1024 * 1024, ge=1024)
     notebook_job_max_parameters_bytes: int = Field(64 * 1024, ge=64)
     notebook_versions_max: int = Field(200, ge=1)
+    # --- Live co-editing of notebooks (collab-notebooks) ---
+    # Off by default: it adds a WebSocket service, kept out of the 4-core VPS until switched on
+    # (PYCARET_COLLAB_ENABLED=true). Rooms live in this process: run ONE API worker when it is on.
+    collab_enabled: bool = False
+    collab_max_peers_per_room: int = Field(8, ge=1, le=100)
+    collab_max_rooms: int = Field(50, ge=1, le=10_000)
+    collab_max_frame_bytes: int = Field(1024 * 1024, ge=1024)
+    collab_max_doc_bytes: int = Field(32 * 1024 * 1024, ge=1024)
+    # Compact the stored update log into one snapshot once it holds this many updates.
+    collab_compact_after: int = Field(200, ge=10)
+    collab_ticket_ttl_seconds: int = Field(60, ge=10, le=600)
+    # Re-check each connection's access (revoked / downgraded) this often.
+    collab_recheck_seconds: int = Field(30, ge=5)
+    # Save the live document as a notebook version this long after the last edit (0 = never).
+    collab_autosave_seconds: int = Field(60, ge=0)
     notebook_lite_key_ttl_seconds: int = Field(8 * 3600, ge=300, le=86_400)
     # CLI sign-in (device flow).
     device_code_ttl_seconds: int = Field(600, ge=60, le=3600)

@@ -133,6 +133,8 @@ class UsageItem(BaseModel):
         "agent_triggers",
         "agent_publications",
         "agent_memory_items",
+        "collab_docs",
+        "collab_comments",
         "open_requests",
         "materializations",
         "rag_sources",
@@ -315,6 +317,11 @@ class PlanLimitsRead(BaseModel):
     max_agent_publications: int | None = None
     max_agent_memory_items: int | None = None
     max_agent_eval_cases: int | None = None
+    # collab-notebooks
+    max_collab_editors: int | None = None
+    max_collab_docs: int | None = None
+    max_collab_comments: int | None = None
+    max_collab_doc_bytes: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -688,6 +695,19 @@ def _agent_usage(db: Session, workspace_id: str, cap: Any) -> list[UsageItem]:
         for key, label, attr, period in rows
     ]
 
+def _collab_usage(db: Session, workspace_id: str, cap: Any) -> list[UsageItem]:
+    """collab-notebooks: notebooks with a live document, and cell comments."""
+    from pycaret_server.collab.limits import usage_counts
+
+    n = usage_counts(db, workspace_id)
+    return [
+        UsageItem(key="collab_docs", label="Live notebook documents", current=n["collab_docs"],
+                  max=cap("max_collab_docs"), unit="count"),
+        UsageItem(key="collab_comments", label="Notebook cell comments", current=n["collab_comments"],
+                  max=cap("max_collab_comments"), unit="count"),
+    ]
+
+
 @router.get("/workspaces/{workspace_id}/billing", response_model=BillingOverview)
 def get_billing(
     workspace_id: str,
@@ -993,6 +1013,7 @@ def get_billing(
                 period="day",
             ),
             *_agent_usage(db, ws.id, cap),
+            *_collab_usage(db, ws.id, cap),
             UsageItem(
                 key="dashboards",
                 label="Dashboards",

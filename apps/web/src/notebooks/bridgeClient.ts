@@ -18,6 +18,7 @@ export type BridgeErrorCode =
   | 'bad_notebook'
   | 'too_large'
   | 'kernel_unavailable'
+  | 'collab_unavailable'
   | 'failed';
 
 export class NotebookBridgeError extends Error {
@@ -63,10 +64,37 @@ const KNOWN_ERRORS: readonly BridgeErrorCode[] = [
   'bad_notebook',
   'too_large',
   'kernel_unavailable',
+  'collab_unavailable',
   'failed',
 ];
 
+/** A cell as the notebook page reports it (live co-editing). */
+export interface BridgeCell {
+  id: string;
+  type: 'code' | 'markdown' | 'raw';
+  source: string;
+}
+
+/** One change for the notebook page to make; `splice` is skipped when the cell no longer reads `from`. */
+export type CellOp =
+  | { op: 'delete'; id: string }
+  | { op: 'move'; id: string; index: number }
+  | { op: 'type'; id: string; type: BridgeCell['type'] }
+  | { op: 'insert'; index: number; cell: BridgeCell }
+  | { op: 'splice'; id: string; from: string; start: number; end: number; text: string };
+
+export type BridgeEvent =
+  | { type: 'cells-changed'; file: string; cells: BridgeCell[] }
+  | { type: 'cursor'; file: string; cursor: { cell: string; anchor?: number; head?: number } | null };
+
 export interface BridgeClient {
+  /** Notebook cells (live co-editing). */
+  cellsRead: (file: string) => Promise<BridgeCell[]>;
+  cellsApply: (file: string, ops: CellOp[]) => Promise<{ applied: number; skipped: number; failed: number[] }>;
+  /** Start / stop the page's reports of changes and cursor. */
+  cellsWatch: (file: string, on: boolean) => Promise<void>;
+  cellsMark: (file: string, marks: { cell: string; color: string; name: string }[]) => Promise<void>;
+  onEvent: (fn: (e: BridgeEvent) => void) => () => void;
   hello: () => Promise<void>;
   load: (path: string, content: string) => Promise<void>;
   /** The notebook as JSON text; rejects when the page returns anything but an ipynb. */
@@ -79,6 +107,7 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
   const listenOn: Listener = opts.listenOn ?? window;
   const timeoutMs = opts.timeoutMs ?? 30_000;
   const pending = new Map<string, Pending>();
+  const eventListeners = new Set<(e: BridgeEvent) => void>();
   let counter = 0;
   let disposed = false;
 
@@ -89,6 +118,19 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
     if (!isEnvelope(data)) return;
     if (data.type === 'ready') {
       opts.onReady?.();
+      return;
+    }
+    if (data.type === 'cells-changed' || data.type === 'cursor') {
+      if (typeof data.file !== 'string') return;
+      let ev: BridgeEvent;
+      if (data.type === 'cells-changed') {
+        const cells = validCells(data.cells);
+        if (!cells) return;
+        ev = { type: 'cells-changed', file: data.file, cells };
+      } else {
+        ev = { type: 'cursor', file: data.file, cursor: validCursor(data.cursor) };
+      }
+      for (const fn of eventListeners) fn(ev);
       return;
     }
     if (data.type !== 'result' || typeof data.id !== 'string') return;
@@ -123,6 +165,30 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
   }
 
   return {
+    cellsRead: async (file) => {
+      const res = await request('cells-read', { file });
+      const cells = validCells(res.cells);
+      if (!cells) throw new NotebookBridgeError('bad_notebook');
+      return cells;
+    },
+    cellsApply: async (file, ops) => {
+      const res = await request('cells-apply', { file, ops });
+      return {
+        applied: typeof res.applied === 'number' ? res.applied : 0,
+        skipped: typeof res.skipped === 'number' ? res.skipped : 0,
+        failed: Array.isArray(res.failed) ? res.failed.filter((n): n is number => Number.isInteger(n)) : [],
+      };
+    },
+    cellsWatch: async (file, on) => {
+      await request('cells-watch', { file, on });
+    },
+    cellsMark: async (file, marks) => {
+      await request('cells-mark', { file, marks });
+    },
+    onEvent: (fn) => {
+      eventListeners.add(fn);
+      return () => eventListeners.delete(fn);
+    },
     hello: async () => {
       await request('hello');
     },
@@ -153,6 +219,7 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
     dispose: () => {
       disposed = true;
       listenOn.removeEventListener('message', onMessage);
+      eventListeners.clear();
       for (const p of pending.values()) {
         clearTimeout(p.timer);
         p.reject(new NotebookBridgeError('disposed'));
@@ -160,4 +227,29 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
       pending.clear();
     },
   };
+}
+
+const MAX_PAGE_CELLS = 5000;
+
+/** Cells from the page, validated: a hostile notebook page must not be able to hand us anything else. */
+function validCells(v: unknown): BridgeCell[] | null {
+  if (!Array.isArray(v) || v.length > MAX_PAGE_CELLS) return null;
+  const out: BridgeCell[] = [];
+  const seen = new Set<string>();
+  for (const c of v) {
+    const o = c as Partial<BridgeCell> | null;
+    if (!o || typeof o.id !== 'string' || !o.id || o.id.length > 64 || seen.has(o.id)) return null;
+    if (o.type !== 'code' && o.type !== 'markdown' && o.type !== 'raw') return null;
+    if (typeof o.source !== 'string') return null;
+    seen.add(o.id);
+    out.push({ id: o.id, type: o.type, source: o.source });
+  }
+  return out;
+}
+
+function validCursor(v: unknown): { cell: string; anchor?: number; head?: number } | null {
+  const o = v as { cell?: unknown; anchor?: unknown; head?: unknown } | null;
+  if (!o || typeof o.cell !== 'string' || o.cell.length > 64) return null;
+  const int = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < 10_000_000 ? x : undefined);
+  return { cell: o.cell, anchor: int(o.anchor), head: int(o.head) };
 }

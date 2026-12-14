@@ -13,7 +13,7 @@ import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Database, Download, Save } from 'lucide-react';
+import { ArrowLeft, Database, Download, Radio, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -21,9 +21,11 @@ import { dataSourcesApi, notebooksApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { DesktopHint } from '@/components/ui/DesktopHint';
 import { Button } from '@/components/ui/Button';
+import { LiveNotebookSession } from '@/components/collab/LiveNotebookSession';
+import { useCollabStatus } from '@/collab/useCollab';
 import { LiteLimitsBanner } from '@/components/notebooks/LiteLimitsBanner';
 import { NotebookActions } from '@/components/notebooks/NotebookActions';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { formatDateTime } from '@/i18n/format';
@@ -118,6 +120,11 @@ export function NotebookEditor() {
   const [conflictSha, setConflictSha] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
+  // Live co-editing: while on, the shared document is the source of truth and saves are versions of it.
+  const [live, setLive] = useState(false);
+  const liveRef = useRef(false);
+  liveRef.current = live;
+  const collabStatus = useCollabStatus(notebookId, runtime.collab);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const clientRef = useRef<BridgeClient | null>(null);
@@ -219,7 +226,7 @@ export function NotebookEditor() {
   const save = useCallback(
     async (manual: boolean, overwriteSha?: string | null): Promise<boolean> => {
       const client = clientRef.current;
-      if (!canEdit || !client || phaseRef.current !== 'ready' || busy.current) return true;
+      if (!canEdit || !client || phaseRef.current !== 'ready' || busy.current || liveRef.current) return true;
       if (saveState === 'conflict' && overwriteSha === undefined) return false;
       busy.current = true;
       try {
@@ -382,7 +389,21 @@ export function NotebookEditor() {
         <Button icon={Download} onClick={() => void download()} disabled={phase !== 'ready'}>
           {t('notebooks.lite.download')}
         </Button>
-        {canEdit && (
+        {collabStatus.data?.enabled && (
+          <span className="inline-flex items-center gap-1">
+            <Button
+              icon={Radio}
+              variant={live ? 'primary' : 'secondary'}
+              aria-pressed={live}
+              disabled={phase !== 'ready'}
+              onClick={() => setLive((v) => !v)}
+            >
+              {t('notebooks.collab.toggle')}
+            </Button>
+            <HelpTip id="workspace.collabLive" />
+          </span>
+        )}
+        {canEdit && !live && (
           <Button
             variant="primary"
             icon={Save}
@@ -394,6 +415,14 @@ export function NotebookEditor() {
         )}
       </div>
 
+      {live && clientRef.current && phase === 'ready' && (
+        <LiveNotebookSession
+          notebookId={notebookId}
+          client={clientRef.current}
+          file={() => pathRef.current}
+          autosaveSeconds={collabStatus.data?.limits.autosave_seconds}
+        />
+      )}
       <p className="text-xs text-ink-500 dark:text-ink-400">
         <WithHelp id="data.notebook">{t('notebooks.lite.privacyNote')}</WithHelp>
       </p>
