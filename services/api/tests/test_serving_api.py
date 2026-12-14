@@ -966,7 +966,8 @@ def test_serving_tick_runs_every_part(world: World, fake) -> None:
     _deployment(w)
     _runtime(w)
     out = run_tick(sess_mod.session_factory)
-    assert set(out) == {"rollouts", "slo", "autoscale", "async_expired", "async_requeued", "runtimes", "streams"}
+    # deploy_targets: status sync of models deployed to customer platforms (deploytargets)
+    assert set(out) == {"rollouts", "slo", "autoscale", "async_expired", "async_requeued", "runtimes", "streams", "deploy_targets"}
     assert "failed" not in out.values()
 
 
@@ -1001,4 +1002,5 @@ def test_openapi_has_the_serving_tag(client) -> None:  # noqa: F811
         for op in item.values()
         if isinstance(op, dict)
     ]
-    assert ops and all(op.get("summary") and "serving" in op.get("tags", []) for op in ops)
+    # /serving-runtimes/{id}/apply-to-target belongs to the deploy-targets tag (deploytargets)
+    assert ops and all(op.get("summary") and {"serving", "deploy-targets"} & set(op.get("tags", [])) for op in ops)
