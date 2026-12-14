@@ -41,6 +41,7 @@ import { useAwayHeartbeat } from "../away/AwayHost";
 import { TrialBanner } from "./TrialBanner";
 import { ActivationChecklist } from "./ActivationChecklist";
 import { OfficeSelect } from "./OfficeSelect";
+import { LicenseBanner } from "./LicenseBanner";
 import { useCurrentOffice, useCurrentOfficeBoot } from "@/lib/currentOffice";
 
 const NEW_TITLES: Partial<Record<string, string>> = { mydept: "nav.myDept", company: "nav.company", assistant: "nav.newChat" };
@@ -121,6 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
+          <LicenseBanner />
           <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 md:hidden">
             <button type="button" data-testid="nav-open" aria-label={t("nav.open")} title={t("nav.open")} onClick={() => setDrawer(true)} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ink2 transition hover:bg-panel2"><Icon name="menu" size={20} /></button>
             <span className="truncate text-[14px] font-semibold tracking-tight">{t("nav.newChat")}</span>
@@ -146,6 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
+        <LicenseBanner />
         <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[90] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent focus:shadow-float">{t("a11y.skip")}</a>
         <header className="relative z-[55] flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -37,7 +37,7 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
     setBusy(true); onError("");
     try { const v = await fn(); if (v) onChange(v); } catch (e) { fail(e); } finally { setBusy(false); }
   };
-  const canTest = !!key.trim() || p.configured;
+  const canTest = !!key.trim() || p.configured || (!!p.key_optional && !!base.trim());
 
   return (
     <div data-testid={`llm-card-${p.id}`} data-active={active} data-configured={p.configured}
@@ -46,6 +46,7 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
         <span className="rounded-md bg-panel2 px-2 py-[2px] text-[11px] font-bold uppercase tracking-wide text-ink2">{p.id}</span>
         <span className="text-[14px] font-semibold">{p.label}</span>
         {active && <span data-testid={`llm-active-${p.id}`} className="rounded bg-accent px-1.5 py-[2px] text-[10px] font-semibold uppercase text-white">{t("llm.inUse")}</span>}
+        {p.local && <span data-testid={`llm-local-${p.id}`} className="rounded bg-emerald-500/15 px-1.5 py-[2px] text-[10px] font-semibold uppercase text-emerald-800">{t("llm.localBadge")}</span>}
         {p.platform && !p.configured && <span data-testid="llm-badge-default" className="rounded bg-emerald-500/15 px-1.5 py-[2px] text-[10px] font-semibold uppercase text-emerald-800">{t("llm.included")}</span>}
         {p.configured && <span className="rounded bg-info/15 px-1.5 py-[2px] text-[10px] font-semibold text-info" data-testid={`llm-saved-${p.id}`}>{t("llm.keySaved", { last4: p.key_last4 || "····" })}</span>}
       </div>
@@ -60,7 +61,7 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
 
       {open && (
         <div className="mt-3 grid gap-2 border-t border-line pt-3">
-          <label className="grid gap-1 text-[12px] font-semibold">{t("llm.key")}
+          <label className="grid gap-1 text-[12px] font-semibold">{p.key_optional ? t("llm.keyOptional") : t("llm.key")}
             <span className="flex gap-2">
               <input data-testid={`llm-key-${p.id}`} name={`llm-key-${p.id}`} type={show ? "text" : "password"} autoComplete="off" spellCheck={false}
                 value={key} onChange={(e) => { setKey(e.target.value); setRes(null); }}
