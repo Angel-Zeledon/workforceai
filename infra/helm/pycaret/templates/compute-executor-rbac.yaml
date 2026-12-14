@@ -1,7 +1,7 @@
 {{- /*
 Managed compute (services/api/pycaret_server/compute): a ServiceAccount, Role and RoleBinding
 in the namespace where compute pools launch their nodes. Off unless
-`computeExecutor.enabled=true`; no values.yaml change is needed (defaults below).
+`computeExecutor.enabled=true` (see values.yaml):
 
   computeExecutor:
     enabled: true

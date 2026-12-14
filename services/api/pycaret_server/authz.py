@@ -305,9 +305,10 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
         # can hold; ``check_independent`` in the handler is the gate.
         (_W, r"^/api/v1/validations/\{[a-z_]+\}/(findings|decision)$|^/api/v1/validation-findings/\{[a-z_]+\}/(recheck|respond)$", "workspace.read"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/validation-settings$", "settings.manage"),
-        # EVIDENCE (int21): admin roles only, reads included.
-        (_W, r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
-        (frozenset({"GET"}), r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
+        # EVIDENCE (int21): membership here; the handlers' EVIDENCE_ROLES gate
+        # (admin roles + the "validator" role, 403 evidence_role_required) decides.
+        # INT22: audit.read here refused the validator role and hid that code.
+        (_W, r"/evidence-packs(/|$)|/audit-chain/verify$", "workspace.read"),
         # platform administration of the workspace (this branch)
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),

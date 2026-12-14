@@ -153,8 +153,9 @@ def test_new_roles_are_narrow():
         ("POST", f"{API}/validation-findings/{{finding_id}}/recheck", "workspace.read"),
         ("POST", f"{API}/validation-findings/{{finding_id}}/respond", "workspace.read"),
         ("PUT", f"{API}/workspaces/{{workspace_id}}/validation-settings", "settings.manage"),
-        ("GET", f"{API}/deployments/{{deployment_id}}/evidence-packs", "audit.read"),
-        ("POST", f"{API}/workspaces/{{workspace_id}}/audit-chain/verify", "audit.read"),
+        # Evidence: membership; the handler's EVIDENCE_ROLES (admins + validator) is the gate.
+        ("GET", f"{API}/deployments/{{deployment_id}}/evidence-packs", "workspace.read"),
+        ("POST", f"{API}/workspaces/{{workspace_id}}/audit-chain/verify", "workspace.read"),
         # Platform administration.
         ("PUT", f"{API}/workspaces/{{workspace_id}}/saml", "settings.manage"),
         ("POST", f"{API}/workspaces/{{workspace_id}}/scim-tokens", "member.manage"),
