@@ -279,7 +279,14 @@ func (s *Service) CalendarOf(ctx context.Context, org, office, id string) Calend
 
 // OpenInput opens a case.
 type OpenInput struct {
-	Channel, Customer, ContactRef, Subject, Category, Priority, Message, ExternalID string
+	Channel    string `json:"channel"`
+	Customer   string `json:"customer"`
+	ContactRef string `json:"contact_ref"`
+	Subject    string `json:"subject"`
+	Category   string `json:"category"`
+	Priority   string `json:"priority"`
+	Message    string `json:"message"`
+	ExternalID string `json:"external_id"`
 }
 
 func (s *Service) number(ctx context.Context, org string, now time.Time) string {

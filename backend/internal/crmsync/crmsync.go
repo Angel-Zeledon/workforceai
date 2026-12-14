@@ -125,9 +125,17 @@ func (s *Service) GetSettings(ctx context.Context, org, office string) Settings 
 
 // ProposeInput is what an agent (or a person) proposes.
 type ProposeInput struct {
-	Profile, Object, RecordID, RecordName, OwnerID string
-	Field, OldValue, NewValue, Reason, Source     string
-	BatchID                                       string
+	Profile    string `json:"profile"`
+	Object     string `json:"object"`
+	RecordID   string `json:"record_id"`
+	RecordName string `json:"record_name"`
+	OwnerID    string `json:"owner_id"`
+	Field      string `json:"field"`
+	OldValue   string `json:"old_value"`
+	NewValue   string `json:"new_value"`
+	Reason     string `json:"reason"`
+	Source     string `json:"-"` // always the caller: nobody proposes in another's name
+	BatchID    string `json:"-"`
 }
 
 // Propose records a proposed change. It never touches the CRM.

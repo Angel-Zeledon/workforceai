@@ -105,11 +105,17 @@ func (s *Service) audit(ctx context.Context, org, actor, action, id string, d ma
 
 // RegisterInput registers a notification.
 type RegisterInput struct {
-	File, Authority, Customer, Claim, NotifiedOn, CaseID string
-	Claimed                                              float64
-	Hearing, ReportDue                                   string // dates copied from the notification ("" = not given)
-	ReportDays                                           int    // when the report date is not given: business days after the notification (0 = do not compute)
-	Evidence                                             []string
+	File       string   `json:"file"`
+	Authority  string   `json:"authority"`
+	Customer   string   `json:"customer"`
+	Claim      string   `json:"claim"`
+	NotifiedOn string   `json:"notified_on"`
+	CaseID     string   `json:"case_id"`
+	Claimed    float64  `json:"claimed_amount"`
+	Hearing    string   `json:"hearing"` // dates copied from the notification ("" = not given)
+	ReportDue  string   `json:"report_due"`
+	ReportDays int      `json:"report_days"` // when the report date is not given: business days after the notification (0 = do not compute)
+	Evidence   []string `json:"evidence"`
 }
 
 // Register opens the file of a complaint and its fatal dates.

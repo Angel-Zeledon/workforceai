@@ -47,6 +47,9 @@ type PolicyService struct {
 	// that is not internal work, whatever the agent's level (internal/deptdefaults). An error means "unknown": the
 	// action goes to a human.
 	NothingLeaves func(ctx context.Context, org, agentID string) (bool, error)
+	// SalesGuard (optional) refuses the lines of a quote whose price the price list does not back: expired, unknown or
+	// below the floor (internal/pricelist, ventas-y-servicio.md C2). It only denies; it never allows.
+	SalesGuard func(ctx context.Context, org, office string, in PolicyInput) (deny bool, rule, reason string)
 
 	mu   sync.Mutex
 	orgs map[string]*orgPolicy
@@ -329,8 +332,21 @@ func callOf(in PolicyInput) policy.ToolCall {
 	return policy.ToolCall{Tool: in.Tool, Action: in.Action, Args: in.Args, Risk: in.Risk}
 }
 
-// Decide returns the verdict for one tool request.
+// Decide returns the verdict for one tool request. A price that the company's price list refuses (expired, unknown,
+// below the floor) is denied whatever else the rules said (salesguard.go).
 func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdict {
+	v := p.decide(ctx, in)
+	if p.SalesGuard != nil && !v.Denied() && !policy.IsReadOnly(in.Action) {
+		org := OrgFrom(ctx, p.Cfg.OrgID)
+		if deny, rule, why := p.SalesGuard(ctx, org, RequestOfficeFrom(ctx), in); deny {
+			v.Effect, v.RuleID, v.Reason = string(policy.EffectDeny), rule, why
+			v.Trace = append(v.Trace, rule)
+		}
+	}
+	return v
+}
+
+func (p *PolicyService) decide(ctx context.Context, in PolicyInput) PolicyVerdict {
 	org := OrgFrom(ctx, p.Cfg.OrgID)
 	v := PolicyVerdict{Effect: string(policy.EffectAllow), RequiredApprovals: 1, Source: "baseline", Autonomy: in.Agent.Autonomy}
 	id, call := identityOf(org, in), callOf(in)
