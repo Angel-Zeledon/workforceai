@@ -501,10 +501,22 @@ def execute(run_id: str, owner: str | None = None) -> str:
                     return _finish(db, run, "failed", code=stop)
         finally:
             try:
-                db.refresh(run)
-                run.elapsed_s = float(run.elapsed_s) + (time.monotonic() - slice_start)
-                if run.status == "running":
-                    run.lease_until = None  # crashed mid-loop: resumable right away
+                spent = time.monotonic() - slice_start
+                # Only this slice's owner touches the row (an approval may already have
+                # queued the run and another worker claimed it).
+                db.execute(
+                    update(AgentRtRun)
+                    .where(AgentRtRun.id == run_id)
+                    .values(elapsed_s=AgentRtRun.elapsed_s + spent)
+                    .execution_options(synchronize_session=False)
+                )
+                db.execute(
+                    update(AgentRtRun)
+                    .where(AgentRtRun.id == run_id, AgentRtRun.status == "running",
+                           AgentRtRun.lease_owner == owner)
+                    .values(lease_until=None)  # stopped mid-loop: resumable right away
+                    .execution_options(synchronize_session=False)
+                )  # fmt: skip
                 db.commit()
             except Exception:  # noqa: BLE001
                 db.rollback()
