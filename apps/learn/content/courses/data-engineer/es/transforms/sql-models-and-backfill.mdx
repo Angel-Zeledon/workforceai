@@ -1,0 +1,47 @@
+---
+sourceHash: "441b221b8cad"
+title: "Crea tablas con modelos SQL y recalcula un rango de fechas"
+description: "Escribe modelos SELECT de solo lectura que se leen entre sí, elige cómo se guarda cada resultado, prueba antes de guardar y reconstruye particiones antiguas con un recálculo."
+kind: app
+minutes: 11
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/sql-models"]
+checkpoint: "Deberías ver una cadena de dos modelos en Transformaciones, donde el modelo que depende de otro se ejecuta después, un resultado guardado con una versión del conjunto de datos y un recálculo que reconstruye un rango de fechas."
+---
+
+En este paso construirás una tabla con SQL que otras personas pueden leer como cualquier conjunto de datos. Importa porque una cadena de modelos SQL es donde se va la mayor parte del trabajo de datos, y la plataforma guarda cada resultado, su orden y su historial.
+
+## La idea
+
+Un **modelo** es un `SELECT` de solo lectura con nombre. Lee conjuntos de datos, tablas de una conexión, otros modelos y algunas variables de ejecución, escritas entre dobles corchetes: `[[data:nombre]]`, `[[table:conexión/esquema.tabla]]`, `[[model:nombre]]` y `[[var:start]]`. La plataforma calcula el orden a partir de esas referencias y rechaza un ciclo. Solo se acepta un `SELECT` (opcionalmente empezando por `WITH`); los comentarios, los punto y coma y cualquier cosa que escriba se rechazan.
+
+Cada modelo se guarda de una de tres formas. Una **vista** nunca se guarda y se comprueba sobre una vista previa. Una **tabla** se reconstruye en cada ejecución, y solo se crea una versión nueva del conjunto de datos cuando el contenido cambia. Un modelo **incremental** une las filas nuevas a la tabla guardada, usando una clave única, una columna incremental o ambas.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Preparar datos** y luego **Transformaciones**, y crea un modelo. Dale un nombre en minúsculas con letras, dígitos y `_`, como `pedidos_limpios`.
+2. Escribe el `SELECT`. Lee el origen con `[[data:...]]` o una tabla de una conexión con `[[table:...]]`. Lee un modelo anterior con `[[model:pedidos_limpios]]`, lo que también indica a la plataforma que ejecute ese modelo primero.
+3. Elige **Materializar**: `view`, `table` o `incremental`. En un modelo incremental indica la **clave única** (las filas con una clave conocida se reemplazan) o la **columna incremental** (solo se leen las filas por encima del máximo guardado).
+4. Añade pruebas y ejecuta el modelo. Aparece una versión nueva en la lista de conjuntos de datos, y el resultado se comprueba contra cualquier contrato que lo cubra.
+5. Para reconstruir datos antiguos, lanza un **recálculo** sobre un rango de fechas. La plataforma divide el rango en particiones y ejecuta el modelo una vez por partición, con `start`, `end` y `key` fijados para cada una.
+6. Abre el historial del modelo para comparar versiones, o la ejecución para ver qué modelos se ejecutaron y en qué orden.
+
+</Steps>
+
+## Errores comunes
+
+- Usar una función no determinista y esperar las mismas filas en cada reconstrucción.
+- Leer un origen sin filtro de fecha en un recálculo. Cada partición lee entonces la tabla entera.
+- Elegir `incremental` sin clave ni columna creciente. Sin ellas, las filas se añaden otra vez en cada ejecución.
+- Escribir un modelo que se lee a sí mismo. La cadena se rechaza como ciclo.
+
+## Si vienes de…
+
+- **dbt.** Los modelos, las referencias y las materializaciones son las mismas ideas. Aquí la referencia usa el token `[[model:...]]`, y cada resultado guardado es un conjunto de datos con versiones.
+- **Airflow.** Airflow programa tareas que tú escribes; aquí el orden sigue las referencias, así que no declaras las dependencias a mano.
+- **Spark.** Un trabajo de Spark es código que se ejecuta en un clúster. Un modelo aquí es un único `SELECT`, que se envía a la base de datos cuando todas sus entradas están en una misma conexión.

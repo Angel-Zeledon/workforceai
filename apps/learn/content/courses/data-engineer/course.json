@@ -41,7 +41,8 @@
       },
       "steps": [
         "connect-a-source",
-        "import-and-versions"
+        "import-and-versions",
+        "connectors-and-incremental-sync"
       ]
     },
     {
@@ -60,6 +61,20 @@
       ]
     },
     {
+      "id": "transforms",
+      "title": {
+        "en": "SQL transformations",
+        "es": "Transformaciones SQL"
+      },
+      "description": {
+        "en": "Build tables from SQL models that read each other, store them as views, tables or incremental results, and backfill old dates.",
+        "es": "Crea tablas con modelos SQL que se leen entre sí, guárdalas como vistas, tablas o resultados incrementales, y recalcula fechas antiguas."
+      },
+      "steps": [
+        "sql-models-and-backfill"
+      ]
+    },
+    {
       "id": "freshness",
       "title": {
         "en": "Keep data fresh",
@@ -70,7 +85,8 @@
         "es": "Actualiza con un calendario y decide qué pasa cuando cambian las columnas."
       },
       "steps": [
-        "keep-data-fresh"
+        "keep-data-fresh",
+        "data-contracts"
       ]
     },
     {
@@ -127,7 +143,9 @@
       },
       "steps": [
         "lineage-and-contracts",
-        "monitor-data-health"
+        "monitor-data-health",
+        "catalog-and-glossary",
+        "search-lineage-and-inbox"
       ]
     },
     {
@@ -142,21 +160,6 @@
       },
       "steps": [
         "hand-data-to-ds-and-da"
-      ]
-    },
-    {
-      "id": "coming-soon",
-      "title": {
-        "en": "Coming soon",
-        "es": "Próximamente"
-      },
-      "description": {
-        "en": "Placeholders for features still being finished: SQL transforms, more connectors, graph lineage, search and the inbox.",
-        "es": "Marcadores para funciones que aún se terminan: transformaciones SQL, más conectores, linaje en grafo, búsqueda y bandeja."
-      },
-      "steps": [
-        "sql-transforms",
-        "connectors-graph-and-inbox"
       ]
     }
   ]

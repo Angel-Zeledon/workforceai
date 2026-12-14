@@ -1,0 +1,45 @@
+---
+sourceHash: "6c0fd8d13e5b"
+title: "Encuentra cualquier cosa, rastrea de dónde viene y trabaja desde la bandeja"
+description: "Busca cada elemento del espacio de trabajo con Ctrl+K, lee el linaje de un conjunto de datos o de un modelo, enlaza elementos a mano y sigue aprobaciones y fallos desde la bandeja."
+kind: app
+minutes: 9
+app:
+  section: overview
+  demo: false
+theory: []
+docs: ["guides/data/lineage-and-search", "guides/inbox-and-activity"]
+checkpoint: "Deberías ver un resultado de búsqueda de un conjunto de datos abierto desde Ctrl+K, un panel lateral de linaje con Viene de, Usado por y Si esto cambia, un enlace manual que añadiste y un elemento de la bandeja que marcaste como leído."
+---
+
+En este paso encontrarás cosas rápido, verás qué depende de un conjunto de datos antes de cambiarlo y atenderás lo que te necesita desde un solo lugar. Importa porque un cambio en una tabla puede romper un panel, un modelo y un agente que nunca abriste.
+
+## La idea
+
+Todo lo que hay en un espacio de trabajo es un elemento: orígenes de datos, versiones de datos, vistas de variables, ejecuciones, modelos, despliegues, cuadernos, prompts, índices RAG, paneles y agentes. La plataforma los conecta en un **grafo de linaje** y los encuentra con una sola **búsqueda**. El grafo se lee de izquierda a derecha: los orígenes a la izquierda y lo que depende de ellos a la derecha. El panel **Linaje** de una página de detalle muestra **Viene de**, **Usado por** y **Si esto cambia**, el recuento de ejecuciones, modelos, despliegues, paneles, informes y agentes que dependen del elemento. Algunas conexiones no se ven automáticamente, como un cuaderno que lee una tabla, así que puedes enlazar elementos a mano con una relación como `lee` o `alimenta`.
+
+La **Bandeja** reúne lo que te necesita: menciones, aprobaciones que esperan tu decisión, fallos de lo que posees o sigues y respuestas a tus solicitudes. La campana muestra cuántos elementos no has leído.
+
+## Paso a paso
+
+<Steps>
+
+1. Pulsa `Ctrl+K` (`Cmd+K` en un Mac) y escribe al menos dos letras. Los elementos aparecen agrupados por tipo; solo ves los de los proyectos que puedes leer.
+2. Abre un conjunto de datos y pulsa **Linaje**. Lee **Viene de** para saber de qué se construyó, y **Si esto cambia** antes de modificarlo.
+3. Bajo **Enlazarlo con algo**, añade un enlace a un cuaderno que lea el conjunto, con la relación `lee` y una nota breve. Solo se pueden quitar los enlaces que añadiste tú.
+4. Abre la campana para leer los elementos más recientes, o abre **Bandeja**. Usa la pestaña **Aprobaciones** para decidir lo que espera por ti; usa **Solo lo que puedo decidir** para ocultar el resto.
+5. Pulsa **Seguir** en un conjunto de datos que poseas. Elige **Todo**, **Solo fallos y avisos** o **Nada (silenciar)**, y revisa tu correo en la pestaña **Ajustes** de la bandeja.
+
+</Steps>
+
+## Errores comunes
+
+- Leer el grafo como prueba de causa. Los enlaces son el registro de lo que sabe la plataforma, y los enlaces manuales valen lo que valga quien los añadió.
+- Seguirlo todo. Para conjuntos compartidos, elige fallos y avisos, o la bandeja se llena de ruido.
+- Aprobar desde la bandeja sin leer el motivo. Un rechazo pide un motivo que verá quien lo pidió.
+
+## Si vienes de…
+
+- **dbt.** dbt construye un grafo de linaje a partir de los modelos que ejecuta. Aquí el grafo incluye también ejecuciones, modelos, paneles y agentes, y los enlaces que añades a mano.
+- **Airflow.** Airflow muestra dependencias entre tareas en un DAG. Aquí el grafo sigue a los datos, así que ves qué alimenta una tabla, no solo el orden de los trabajos.
+- **Alertas en Slack o correo.** Envían un mensaje por evento. La bandeja mantiene una sola lista que puedes filtrar, marcar como leída y decidir desde ella.

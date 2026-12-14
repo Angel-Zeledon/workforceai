@@ -1,0 +1,43 @@
+---
+title: "Make datasets findable with owners, tags, sensitivity and certification"
+description: "Give every dataset an owner, a steward and a description, classify its columns by sensitivity, define glossary terms and certify a dataset only when it is ready to rely on."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/data-catalog"]
+checkpoint: "You should see a dataset catalog entry with an owner, tags and a description, a column marked with a sensitivity class, a glossary term linked to the dataset and a certified status with its note."
+---
+
+In this step you will add the facts people need before they trust a dataset: who owns it, what a column means and how sensitive it is. It matters because a table without an owner is rarely fixed, and a column of emails shared by accident is a real incident.
+
+## The idea
+
+The **data catalog** adds no copy of your data. It reads the datasets, versions and columns the platform already holds, and keeps what people say about them: a description, an owner and a steward (both must be members of the workspace), short lowercase tags, and notes for each column. Each column has a **sensitivity class**, from the least to the most protected: `public`, `internal`, `confidential`, `pii`, `phi`, `financial` and `credential`. A dataset shows the highest class among its columns. A **glossary** holds the business terms, so the same word means the same thing in every dataset. A **trust score** combines the parts you maintain with freshness and the data contract.
+
+## Step by step
+
+<Steps>
+
+1. Open a dataset in **Data catalog** and select **Edit**. Write a description of one line, such as "One row per order, updated hourly."
+2. Choose an **owner** and a **steward**, and add tags such as `finance` and `daily`.
+3. Open the columns. Add a note to each column that needs one, and set its sensitivity, for example `pii` for an email.
+4. Select **Suggest by rules**. The platform proposes classes from column names and a few sample values, and some may use the workspace's language model, which sees names and types, never values. Nothing is applied until you accept each proposal.
+5. Link the glossary terms the dataset uses, such as "active customer", so a reader can open the definition.
+6. Select **Certify** when the dataset is ready. Certification needs a description and an owner or steward; the page lists what is missing. Use **Deprecate** to point readers to a replacement dataset.
+
+</Steps>
+
+## Common mistakes
+
+- Certifying a dataset that has no owner. The platform will not allow it, and the list shows what is missing.
+- Trusting a sensitivity suggestion without reading it. Rules read names such as `email` or `iban`, so they can miss a column called `contact`.
+- Adding tags for every idea. Keep a short set everyone uses.
+
+## If you come from…
+
+- **Dataplex or Purview.** Both keep owners, tags and classifications for data assets. Here the catalog is inside the same workspace as the data, and nothing is copied out.
+- **DataHub or Atlan.** These catalogs connect many systems. Here the catalog covers the datasets of this workspace, with the lineage and contract already attached.
+- **Excel.** A data dictionary sheet is the same idea, kept by hand. Here the notes sit next to the dataset and each column keeps its history.

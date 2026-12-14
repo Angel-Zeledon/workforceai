@@ -1,0 +1,46 @@
+---
+title: "Build tables with SQL models and backfill a date range"
+description: "Write read-only SELECT models that read each other, choose how each result is stored, test before storing and rebuild old partitions with a backfill."
+kind: app
+minutes: 11
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["api/sql-models"]
+checkpoint: "You should see a chain of two models in Transformations, where the downstream model runs after the one it reads, a stored result with a dataset version, and a backfill that rebuilds one date range."
+---
+
+In this step you will build a table from SQL that other people can read like any dataset. It matters because a chain of SQL models is where most data work goes, and the platform keeps every result, its order and its history.
+
+## The idea
+
+A **model** is one read-only `SELECT` with a name. It reads datasets, tables of a connection, other models, and a few run variables, written in double brackets: `[[data:name]]`, `[[table:connection/schema.table]]`, `[[model:name]]` and `[[var:start]]`. The platform works out the order from those references, and refuses a circle. Only one `SELECT` (optionally starting with `WITH`) is accepted; comments, semicolons and anything that writes are rejected.
+
+Each model is stored in one of three ways. A **view** is never stored and is checked on a preview. A **table** is rebuilt on every run, and a new dataset version is created only when the content changed. An **incremental** model merges new rows into the stored table, using a unique key, an incremental column, or both.
+
+## Step by step
+
+<Steps>
+
+1. Open **Prepare data**, then **Transformations**, and create a model. Give it a lowercase name with letters, digits and `_`, such as `orders_clean`.
+2. Write the `SELECT`. Read the source with `[[data:...]]` or a table of a connection with `[[table:...]]`. Read a previous model with `[[model:orders_clean]]`, which also tells the platform to run that model first.
+3. Choose **Materialize**: `view`, `table` or `incremental`. For an incremental model set the **unique key** (rows with a known key are replaced) or the **incremental column** (only rows above the stored maximum are read).
+4. Add tests and run the model. A new version appears in the dataset list, and the result is checked against any contract that covers it.
+5. For a rebuild of old data, start a **backfill** over a date range. The platform splits the range into partitions and runs the model once per partition, with `start`, `end` and `key` set for each one.
+6. Open the model's history to compare versions, or the run to see which models ran and in what order.
+
+</Steps>
+
+## Common mistakes
+
+- Using a non-deterministic function and expecting the same rows on every rebuild.
+- Reading a source with no date filter in a backfill. Each partition then reads the whole table.
+- Choosing `incremental` without a key or an increasing column. Without one, rows are added again on each run.
+- Writing a model that reads itself. The chain is refused as a cycle.
+
+## If you come from…
+
+- **dbt.** Models, refs and materializations are the same ideas. Here a reference uses the `[[model:...]]` token, and every stored result is a dataset with versions.
+- **Airflow.** Airflow schedules tasks you write; here the order follows the references, so you do not declare dependencies by hand.
+- **Spark.** A Spark job is code you run on a cluster. A model here is one `SELECT`, pushed down to the database when all its inputs are on one connection.

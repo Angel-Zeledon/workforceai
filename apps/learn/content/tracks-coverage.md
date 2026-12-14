@@ -48,6 +48,11 @@ the `app` block, and moving it into the module where it belongs.
 | Start with a question | | | `questions/start-with-a-question` |
 | Ask your data and builder | | | `questions/ask-your-data` |
 | My customers (segments, best customers, cohorts, overdue) | | | `know-your-data/my-customers` |
+| SQL models, references, materialisation and backfill | `transforms/sql-models-and-backfill` | | |
+| Connectors and incremental sync (cursor and keys) | `sources/connectors-and-incremental-sync` | | |
+| Stored data contracts, freshness and breach alerts | `freshness/data-contracts` | | |
+| Catalog, owners, sensitivity, glossary and certification | `governance/catalog-and-glossary` | | |
+| Global search, lineage side panel, manual links and inbox | `governance/search-lineage-and-inbox` | | |
 | Metric definitions | `handoff/hand-data-to-ds-and-da` (suggest drafts) | | `governed-metrics/governed-metrics` |
 | Why it changed, recurring summaries | | | `governed-metrics/why-it-changed` |
 | Chart types, public read-only share links | | | `share/charts-and-shared-results` |
@@ -67,8 +72,6 @@ the `app` block, and moving it into the module where it belongs.
 
 | Feature (in flight) | Placeholder | Where to add the real lesson |
 |---|---|---|
-| SQL transforms (models, refs, materialisation, backfill) | `data-engineer`: `coming-soon/sql-transforms` | `data-engineer` module `freshness` or a new module after `quality`; also mention in `handoff/hand-data-to-ds-and-da` |
-| Connector gallery and incremental sync, entity-graph lineage, global search, inbox, persona homes | `data-engineer`: `coming-soon/connectors-graph-and-inbox` | `sources/connect-a-source` (gallery), `governance/lineage-and-contracts` (graph), plus a short lesson for inbox and search; add the same links to the DS and DA tracks |
 | Model upload (joblib, pickle, boosters, ONNX), run diff, cost and time estimate, agents runtime and model-as-tool, persona home | `data-scientist`: `coming-soon/upload-run-diff-and-agents` | `handoff` (upload), `tracking/compare-and-report` (run diff), `reproducibility/reproduce-and-cost` (estimate) |
 
 When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the

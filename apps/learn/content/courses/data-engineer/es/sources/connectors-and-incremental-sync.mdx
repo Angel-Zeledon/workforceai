@@ -1,0 +1,46 @@
+---
+sourceHash: "d55ad2807cb9"
+title: "Elige un conector y actualiza solo las filas nuevas"
+description: "Encuentra el origen adecuado entre archivos, bases de datos, almacenes en la nube, NoSQL, almacenes de datos y APIs, y sincroniza una tabla que crece de forma incremental con una columna de cursor."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/connectors/index", "guides/data/connectors/using-connections"]
+checkpoint: "Deberías ver una conexión con una prueba correcta, una vista previa del esquema de una tabla y una sincronización en modo incremental con una columna de cursor y una clave, además de la opción de reinicio que olvida la posición guardada."
+---
+
+En este paso conectarás un origen, leerás su esquema y copiarás una tabla grande sin volver a copiarla entera cada día. Importa porque la mayoría de los orígenes son de solo lectura y crecen, y copiarlos completos en cada actualización es lento y caro.
+
+## La idea
+
+Cada conector es de **solo lectura**: la plataforma lee un archivo, una base de datos, un bucket, un almacén NoSQL, un almacén de datos o una API, y lo copia en el espacio de trabajo como un origen de datos versionado. La lista de conectores indica qué puede hacer cada origen: explorar sus tablas o archivos, mostrar un esquema antes de importar, ejecutar un `SELECT` de solo lectura y sincronizar de forma incremental. La sincronización incremental se aplica a orígenes SQL como PostgreSQL, MySQL, SQL Server, Oracle, Redshift, Snowflake, BigQuery y Databricks. Recuerda el último valor de una **columna de cursor** que solo crece (un `updated_at` o un id autoincremental) y pide a la base de datos solo las filas más nuevas. Las filas con una **clave** conocida reemplazan las guardadas; el resto se añade.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Conjuntos de datos** e inicia una conexión nueva. Elige el tipo en la lista de conectores, y luego rellena sus ajustes y secretos. Los secretos se guardan cifrados y no se vuelven a mostrar.
+2. Pulsa **Probar** para comprobar la conexión y luego explora las tablas o colecciones que puede ver.
+3. Abre una tabla para ver su esquema antes de importarla. En los almacenes NoSQL el esquema se infiere de una muestra, así que los campos que no están en la muestra no aparecen.
+4. Importa la tabla. Después abre los ajustes de sincronización y elige **Incremental**.
+5. Fija la **columna de cursor** (debe crecer solo) y las **claves** que identifican una fila, por ejemplo `id`.
+6. Actualiza. La primera actualización tras un cambio lee todo. Las siguientes leen solo las filas por encima del cursor guardado.
+7. Haz de vez en cuando una actualización **completa**, y usa **Reiniciar** cuando necesites olvidar la posición guardada.
+
+</Steps>
+
+## Errores comunes
+
+- Elegir una columna de cursor que puede bajar o editarse sin cambiar. Las filas cambiadas así nunca se ven.
+- Esperar que se vean los borrados. La sincronización ve las filas que existen; una fila borrada sigue en la copia hasta una actualización completa.
+- Usar el modo `append` en una tabla cuyas filas antiguas cambian. Append solo añade filas al final.
+- Olvidar que el conector necesita su librería cliente en el servidor. Si falta, la prueba falla con `driver_unavailable`.
+
+## Si vienes de…
+
+- **Fivetran.** Los conectores gestionados hacen el trabajo de esquema y sincronización por ti. Aquí eliges tú el cursor y la clave, lo que mantiene la regla visible y bajo tu control.
+- **Airflow.** Airflow tiene hooks y operadores que escribes para mover datos. Aquí el conector y la sincronización son ajustes, no código.
+- **Spark.** Spark puede leer una tabla con un filtro sobre una columna, que es la misma idea que un cursor. Aquí la plataforma guarda la posición entre actualizaciones.
