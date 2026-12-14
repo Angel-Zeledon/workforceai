@@ -321,3 +321,16 @@ Seams:
 - `CHANGED` **Image registry retention** also keeps digests referenced by tracking runs created in the protection window.
 - `FIXED` **Usage page**: featstore2's three usage items were missing from the `UsageItem` literal (pydantic error on `/billing/usage`).
 - `INTERNAL` Duplicate OpenAPI tag `integrations` merged into one entry; llmbase's empty merge migration dropped (linear chain).
+## agentcore (branch feat/studio-v2-agentcore)
+
+- `ADDED` **AI agents (agent runtime, first slice).** `pycaret_server/agent_runtime/`: versioned immutable agent specs (instructions, tools, limits, approval rules, deny patterns, optional output schema), a tool registry with JSON schemas and risk classes (`read` / `write` / `destructive`), a deterministic policy before every call, and a durable step loop (one committed row per step, lease + compare-and-set claim, step / tool-call / write-call / token / wall-clock caps, deterministic idempotency key per call, a write never repeated after a crash: `agent_tool_outcome_unknown`). The model only returns one JSON decision per step through the workspace LLM provider (`LLMRouter`); tools call the platform's REST routes in-process as the run's initiator (5-minute token), so authorization is the REST authorization.
+- `ADDED` **Human approval of agent actions.** Write calls wait for an approver unless the spec says `auto`; destructive calls always wait (or are refused). Approvers = model approvers (admins + designated), never on their own run unless nobody else could; idempotent decisions; a rejection is shown to the model. Webhook event `agent.approval_requested`.
+- `ADDED` **Routes** `/workspaces/{ws}/agents` (+ versions, runs), `/agent-runs` (+ steps with `after_seq`, trace, cancel), `/agent-approvals` (+ decision), `/agent-catalog`; OpenAPI tag `agent-runtime`; RBAC map `agent_runtime/permissions.py`; demo accounts read only.
+- `ADDED` **`GET /deployments/{slug}/tool-manifest`**: a deployed model as one JSON-schema tool (input schema from its columns, output schema, risk, how to invoke); `read` or `predict` key. Agents use it as `deployment:<slug>` tools.
+- `ADDED` **Agent runs are traces.** `agent` root span, `llm` and `tool` child spans; finished runs are written to GenAI traces (source `agent`, session = run id) when LLM tracing is on; `tracing.register_trace_sink` seam.
+- `ADDED` **Models > Agents tab** (list, create, run with a task, steps, cancel, approval inbox) with (?) help tips, en+es; docs page `api/ai-agents` en+es.
+- `ADDED` **Evaluation caps** `max_agents` 5, `max_agent_runs_per_day` 50, `max_agent_steps` 12 (`PlanLimits`, `PlanLimitsRead`, web type); plan-limit keys `ai_agents`, `agent_runs_per_day`.
+- `ADDED` **Settings** `PYCARET_AGENTRT_WORKERS` (2), `PYCARET_AGENTRT_TOOL_OUTPUT_CHARS` (8000), `PYCARET_AGENTRT_MAX_STEPS` (50), `PYCARET_AGENTRT_MAX_TIMEOUT_SECONDS` (1800).
+- `ADDED` **Migration `d3a7c1e5b9f2`** (down `a8c2e4f6b1d3`): `agentrt_agents`, `agentrt_versions`, `agentrt_runs`, `agentrt_steps`, `agentrt_approvals`. Worker job kind `agent_run`.
+- `ADDED` 32 coded errors `agent_*` with en+es strings (14 stored-only codes registered in `tests/_error_codes.py` EXTRA; `AgentError` added to the scanned helpers).
+- `TESTS` `services/api/tests/test_agent_runtime.py`, `apps/web/src/components/agentrt/AgentsPanel.test.tsx`.

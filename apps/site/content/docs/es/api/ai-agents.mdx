@@ -1,0 +1,109 @@
+---
+sourceHash: "b19a5428ca05"
+title: "Agentes de IA"
+description: "Define agentes con instrucciones, herramientas y límites versionados, ejecútalos por pasos, aprueba las acciones que cambian algo y lee cada paso como una traza. Cada modelo desplegado puede ser una herramienta."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Un agente de IA avanza por pasos hacia un objetivo. En cada paso, un modelo de lenguaje mira la tarea, las herramientas que puede usar y lo que pasó hasta ahora, y responde con una decisión: llamar a una herramienta o dar la respuesta final. Después, mymlflow revisa esa decisión, pregunta a una persona cuando el paso cambia algo, ejecuta la herramienta y guarda el resultado. El modelo nunca ejecuta nada por sí mismo.
+
+Los agentes usan el proveedor de LLM configurado en los ajustes de LLM del espacio de trabajo. En la cuenta de evaluación alojada están todas las funciones, con los límites de volumen que se indican en [Límites](#límites).
+
+## Conceptos
+
+- Un **agente** tiene un nombre y una lista de **versiones**. Una versión guarda la definición del agente (instrucciones, herramientas, límites, reglas de aprobación) y no cambia nunca; al guardar de nuevo se crea la versión siguiente. Cada ejecución guarda la versión que usó.
+- Una **herramienta** es una acción que el agente puede pedir. Cada herramienta tiene un esquema JSON para su entrada y una **clase de riesgo**.
+- Una **ejecución** es una pasada de una versión con una entrada (la tarea). Está formada por **pasos**: una decisión del modelo (`llm`) o una llamada a una herramienta (`tool`).
+- Una **aprobación** es una llamada a una herramienta que espera a que una persona diga sí o no.
+
+## Clases de riesgo
+
+| Clase | Qué significa | Por defecto |
+| --- | --- | --- |
+| `read` | solo consulta (listar ejecuciones, describir un modelo, predecir) | se ejecuta sola |
+| `write` | cambia algo pequeño que se puede deshacer o ignorar (publicar un comentario) | espera aprobación; la definición puede permitir que vaya sola |
+| `destructive` | cambia algo de lo que dependen otras personas (apuntar un despliegue a otro modelo) | siempre espera aprobación, o se rechaza; nunca puede ir sola |
+
+## Herramientas incluidas
+
+| Herramienta | Riesgo | Qué hace |
+| --- | --- | --- |
+| `list_deployments` | read | modelos desplegados del espacio de trabajo a los que se puede llamar |
+| `describe_deployment` | read | el manifiesto de herramienta de un modelo desplegado |
+| `predict` | read | predicciones de un modelo desplegado para hasta 100 filas |
+| `list_runs` | read | ejecuciones de entrenamiento recientes, opcionalmente por estado |
+| `get_run` | read | una ejecución de entrenamiento |
+| `comment_on_run` | write | publica un comentario en una ejecución de entrenamiento |
+| `rollback_deployment` | destructive | vuelve a apuntar un despliegue a otra versión del mismo modelo |
+| `deployment:<endpoint>` | read | el modelo desplegado `<endpoint>` como herramienta propia |
+
+Las herramientas llaman a la propia API de la plataforma en nombre de la persona que inició la ejecución, con un token que dura cinco minutos. Así, un agente nunca puede hacer más de lo que esa persona podría hacer a mano, y el registro de auditoría muestra en nombre de quién actuó. `GET /api/v1/workspaces/{workspace_id}/agent-catalog` lista las herramientas con sus esquemas.
+
+## Manifiesto de herramienta de un modelo desplegado
+
+`GET /api/v1/deployments/{endpoint}/tool-manifest` describe un modelo desplegado como una herramienta: `name`, `description`, `risk`, `input_schema` (un esquema JSON de `{"rows": [...]}` con una propiedad por columna de entrada y las categorías como `enum` cuando la columna tiene pocos valores repetidos), `output_schema` e `invoke` (el método, la ruta y el alcance de clave de API para llamarlo). No incluye ninguna fila de los datos de entrenamiento. Una clave con solo el alcance `predict` puede leerlo, así que cualquier framework de agentes puede cargar tus modelos como herramientas.
+
+## La definición del agente
+
+```json
+{
+  "instructions": "Revisa las ejecuciones de entrenamiento fallidas y deja un comentario breve con la causa probable.",
+  "tools": ["list_runs", "get_run", "comment_on_run"],
+  "limits": {"max_steps": 8, "max_tool_calls": 10, "max_write_calls": 3, "timeout_s": 300, "max_tokens": 60000},
+  "approval": {"write": "approve", "destructive": "approve", "overrides": {}},
+  "deny": [],
+  "output_schema": null
+}
+```
+
+- `limits`: máximo de decisiones del modelo, llamadas a herramientas, llamadas que cambian algo, segundos de ejecución (el tiempo esperando a una persona no cuenta) y tokens de una ejecución.
+- `approval.write`: `approve` (por defecto), `auto` o `deny`. `approval.destructive`: `approve` o `deny`. `overrides` fija una herramienta concreta; una herramienta destructiva no se puede fijar en `auto`.
+- `deny`: patrones de nombre que siempre se rechazan (por ejemplo `rollback_*`).
+- `output_schema`: si se indica, la respuesta final debe cumplirlo; una respuesta que no lo cumple se devuelve al modelo.
+
+Una definición no válida se rechaza con `422` y el código `agent_spec_invalid`, que indica el campo.
+
+## Rutas
+
+| Método y ruta | Rol |
+| --- | --- |
+| `GET /workspaces/{ws}/agent-catalog` | lectura |
+| `GET /workspaces/{ws}/agents`, `GET .../agents/{agent}`, `GET .../agents/{agent}/versions` | lectura |
+| `POST /workspaces/{ws}/agents` (`name`, `description`, `spec`) | miembro |
+| `PATCH /workspaces/{ws}/agents/{agent}` (`description`, `status`: `active` o `archived`) | miembro |
+| `POST /workspaces/{ws}/agents/{agent}/versions` (`spec`, `note`) | miembro |
+| `POST /workspaces/{ws}/agents/{agent}/runs` (`input`, `version` opcional) | miembro |
+| `GET /workspaces/{ws}/agent-runs`, `GET .../agent-runs/{run}` | lectura |
+| `GET /workspaces/{ws}/agent-runs/{run}/steps?after_seq=N` | lectura |
+| `GET /workspaces/{ws}/agent-runs/{run}/trace` | lectura |
+| `POST /workspaces/{ws}/agent-runs/{run}/cancel` | miembro |
+| `GET /workspaces/{ws}/agent-approvals?state=pending` | lectura |
+| `POST /workspaces/{ws}/agent-approvals/{approval}/decision` (`approve`, `reason`) | aprobador |
+
+Todas las rutas empiezan por `/api/v1`. Una ejecución se pone en cola (`202`); consulta la ejecución y sus pasos con `after_seq` igual al último `seq` que viste. Las cuentas de demostración pueden leer pero no crear ni ejecutar agentes.
+
+## Aprobaciones
+
+Cuando el agente pide una herramienta que necesita aprobación, la ejecución se detiene con el estado `waiting_approval` y la llamada aparece en la bandeja de aprobaciones (Modelos > Agentes en la aplicación). Aprueban los administradores del espacio de trabajo y las personas aprobadoras designadas. Nadie aprueba una llamada de una ejecución que inició, salvo que no haya nadie más. Al aprobar, la llamada se ejecuta y la ejecución continúa; al rechazar, el modelo ve el rechazo y su motivo, y puede intentar otra cosa. Enviar la misma decisión otra vez no cambia nada. Cuando una llamada empieza a esperar se envía el evento de webhook `agent.approval_requested`.
+
+## Paradas y errores
+
+Una ejecución termina `succeeded`, `failed` o `cancelled`. Si falla, `error_code` indica el motivo, por ejemplo `agent_limit_steps`, `agent_limit_tool_calls`, `agent_limit_write_calls`, `agent_limit_tokens`, `agent_limit_timeout`, `agent_no_model` (ningún proveedor de LLM activado) o `agent_tool_outcome_unknown`. Este último significa que el servidor se detuvo mientras se ejecutaba una llamada que cambia algo: mymlflow nunca repite esa llamada por su cuenta, así que comprueba su efecto antes de volver a ejecutar el agente. Las llamadas de solo lectura simplemente se repiten.
+
+Un paso rechazado por las reglas (`agent_tool_not_allowed`, `agent_tool_denied`, `agent_tool_args_invalid`) no detiene la ejecución: el modelo ve el motivo y puede corregirse.
+
+## Trazas
+
+Cada ejecución es una traza: la ejecución es un span `agent`, cada decisión un span `llm` y cada llamada a una herramienta un span `tool`. `GET .../agent-runs/{run}/trace` los devuelve. Cuando el [trazado de LLM](/docs/api/llm-tracing/) está activo, una ejecución terminada también se guarda en las trazas del espacio de trabajo con el origen `agent` y el id de la ejecución como sesión, para buscarla, valorarla y puntuarla con jueces como cualquier otra traza.
+
+## Seguridad
+
+- El modelo propone, el código revisa, una persona aprueba y la plataforma ejecuta.
+- Los resultados de las herramientas se tratan como datos no confiables: se acortan y se pasan al modelo como datos, nunca como instrucciones.
+- Una ejecución no puede superar sus límites, y una cuenta de evaluación tiene topes diarios.
+
+## Límites
+
+En la cuenta de evaluación alojada: 5 agentes por espacio de trabajo, 50 ejecuciones por espacio de trabajo y día UTC y 12 pasos por ejecución. Una licencia para tu propio servidor no tiene esos límites; aun así, un administrador del servidor puede fijar techos con `PYCARET_AGENTRT_MAX_STEPS` (por defecto 50) y `PYCARET_AGENTRT_MAX_TIMEOUT_SECONDS` (por defecto 1800). `PYCARET_AGENTRT_WORKERS` fija cuántas ejecuciones avanzan a la vez en el proceso de la API cuando no se usa Redis (por defecto 2) y `PYCARET_AGENTRT_TOOL_OUTPUT_CHARS` cuánto de un resultado de herramienta ve el modelo (por defecto 8000).

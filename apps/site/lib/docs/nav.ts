@@ -191,6 +191,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/rag-pipelines',
       'api/guardrails',
       'api/agent-evaluation',
+      'api/ai-agents',
       'api/track-experiments',
       'api/mlflow-protocol',
     ],

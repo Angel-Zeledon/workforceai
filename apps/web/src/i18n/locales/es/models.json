@@ -137,7 +137,8 @@
     "llms": "LLMs",
     "finetune": "Ajuste fino",
     "prompts": "Prompts",
-    "traces": "Trazas"
+    "traces": "Trazas",
+    "agents": "Agentes"
   },
   "hubPush": {
     "title": "Subir {{name}} v{{version}} a Hugging Face",

@@ -81,6 +81,7 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Which models an agent holding a predict-only key may call, and how.
     ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/deployments/{endpoint_slug}/tool-manifest"): frozenset({"read", "predict"}),
     # Reports of tracked runs: editing needs ``write`` (a logging-only ``track`` key cannot);
     # reading accepts ``read``.
     ("PUT", "/api/v1/tracking/reports/{report_id}"): frozenset({"write"}),
