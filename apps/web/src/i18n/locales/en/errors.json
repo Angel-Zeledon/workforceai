@@ -1686,6 +1686,7 @@
     "scale_batch_input_required": "Choose either a large dataset or a data source.",
     "scale_batch_not_partitioned": "This batch prediction was not scored in partitions.",
     "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
+    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
     "scale_batch_target_invalid": "The output target must be a dataset or a Spark table of this workspace.",
     "scale_batch_too_many_rows": "This dataset has {{rows}} rows; a partitioned batch here scores at most {{max_rows}}.",
     "scale_cache_too_small": "This dataset is larger than the local disk cache for large data. Ask an administrator to raise it.",

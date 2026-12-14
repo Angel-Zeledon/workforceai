@@ -175,11 +175,9 @@ class PredictResponse(BaseModel):
         description="Only for a `columns` + `values` request: each header that was matched "
         "to a model column (`{header: model column}`).",
     )
-    dry_run: bool | None = Field(
-        default=None,
-        description="`true` only on a dry run (`?dry_run=true` or `\"dry_run\": true`): the input "
-        "was validated and scored, but nothing was recorded.",
-    )
+    # A dry run (``?dry_run=true`` or ``"dry_run": true``) also answers ``dry_run: true``:
+    # the input was validated and scored, but nothing was recorded. Absent on a normal
+    # prediction (``extra="allow"``), so the key never appears as ``null``.
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",

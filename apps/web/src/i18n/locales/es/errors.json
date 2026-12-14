@@ -1686,6 +1686,7 @@
     "scale_batch_input_required": "Elige un conjunto de datos grande o una fuente de datos, pero no ambos.",
     "scale_batch_not_partitioned": "Esta predicción por lotes no se calculó por particiones.",
     "scale_batch_partitions_failed": "Fallaron algunas particiones. Reanuda el lote para reintentarlas.",
+    "scale_dataset_too_large_for_memory": "Este conjunto de datos es demasiado grande para cargarlo en memoria. Usa una muestra o pasos fuera de memoria.",
     "scale_batch_target_invalid": "El destino de salida debe ser un conjunto de datos o una tabla Spark de este espacio de trabajo.",
     "scale_batch_too_many_rows": "Este conjunto tiene {{rows}} filas; aquí un lote por particiones puntúa como máximo {{max_rows}}.",
     "scale_cache_too_small": "Este conjunto es más grande que la caché de disco local para datos grandes. Pide a un administrador que la aumente.",
