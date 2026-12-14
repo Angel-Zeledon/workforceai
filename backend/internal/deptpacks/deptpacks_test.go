@@ -7,6 +7,7 @@ import (
 
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/roles"
+	"aiworkforce/backend/internal/skills"
 )
 
 // The standard departments of a company each have a pack (education and the generic department do not).
@@ -103,8 +104,8 @@ func TestPackSkillsCoverWhatTheDepartmentNeeds(t *testing.T) {
 		got := p.DefaultSkills()
 		for _, role := range p.Agents() {
 			have := got[role]
-			if len(have) == 0 || len(have) > 12 {
-				t.Fatalf("%s/%s: %d default skills (an agent sees at most 12 per run)", k, role, len(have))
+			if len(have) == 0 || len(have) > skills.MaxRunSkills {
+				t.Fatalf("%s/%s: %d default skills (an agent sees at most %d per run)", k, role, len(have), skills.MaxRunSkills)
 			}
 			if len(slices.Compact(slices.Sorted(slices.Values(have)))) != len(have) {
 				t.Fatalf("%s/%s: repeated skills %v", k, role, have)

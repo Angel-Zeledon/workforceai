@@ -705,6 +705,14 @@ func TestARestartMidwayDoesNotRepeatWhatFinished(t *testing.T) {
 		return len(finished) == 2 && running == 1
 	})
 	p1.stop() // the process dies with one part in flight
+	// The first process kept working between the check above and its stop: read what really finished before it died.
+	finished = nil
+	parts, _ := w1.helperTasks()
+	for _, p := range parts {
+		if p.Status == domain.TaskDone {
+			finished = append(finished, p.Title)
+		}
+	}
 
 	rt2 := &restartRuntime{helperRuntime: newHelperRuntime()}
 	rt2.plan = onePlan(helperOwner)
@@ -723,7 +731,7 @@ func TestARestartMidwayDoesNotRepeatWhatFinished(t *testing.T) {
 			t.Fatalf("%q finished before the restart and ran again", title)
 		}
 	}
-	if rt2.callsOf("Ayudante") != 2 || rt2.callsOf("Juntar") != 1 {
+	if rt2.callsOf("Ayudante") != 4-len(finished) || rt2.callsOf("Juntar") != 1 {
 		t.Fatalf("calls after the restart: %v", rt2.calls)
 	}
 	got, _ := p2.orch.HelperProgress(context.Background(), reqID)
