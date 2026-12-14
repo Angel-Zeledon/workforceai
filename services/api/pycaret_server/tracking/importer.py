@@ -69,7 +69,7 @@ _MLFLOW_STATUS = {"FINISHED": "succeeded", "FAILED": "failed", "KILLED": "cancel
 _sleep = time.sleep
 
 
-class SourceError(Exception):
+class ImportSourceError(Exception):
     """The source server could not be read. The text is ours (never the server's)."""
 
     def __init__(self, message: str, status_code: int | None = None) -> None:
@@ -185,53 +185,53 @@ class Source:
         last = 0
         for attempt in range(attempts):
             if time.monotonic() > self.deadline:
-                raise SourceError("the import ran out of time")
+                raise ImportSourceError("the import ran out of time")
             try:
                 cm = self.http.stream(
                     method, url, params=params, json=body if method != "GET" else None, headers=self.headers
                 )
                 r = cm.__enter__()
             except EgressBlockedError as exc:
-                raise SourceError("the server is not allowed to connect to that address") from exc
+                raise ImportSourceError("the server is not allowed to connect to that address") from exc
             except httpx.HTTPError as exc:
-                raise SourceError(f"the source server could not be reached ({type(exc).__name__})") from exc
+                raise ImportSourceError(f"the source server could not be reached ({type(exc).__name__})") from exc
             if r.status_code in _RETRY and attempt < attempts - 1:
                 last = r.status_code
                 cm.__exit__(None, None, None)
                 _sleep(0.2 * (attempt + 1))
                 continue
             return cm, r
-        raise SourceError(f"the source server answered {last}", last)
+        raise ImportSourceError(f"the source server answered {last}", last)
 
     def _json(self, method: str, path: str, params: dict[str, Any] | None = None, body: Any = None) -> dict[str, Any]:
         cm, r = self._open(method, self.api + path, params, body)
         try:
             if 300 <= r.status_code < 400:
-                raise SourceError("the source server redirected the request, which is not followed", r.status_code)
+                raise ImportSourceError("the source server redirected the request, which is not followed", r.status_code)
             if r.status_code == 401 or r.status_code == 403:
-                raise SourceError("the source server refused the credentials", r.status_code)
+                raise ImportSourceError("the source server refused the credentials", r.status_code)
             if r.status_code >= 400:
-                raise SourceError(f"the source server answered {r.status_code}", r.status_code)
+                raise ImportSourceError(f"the source server answered {r.status_code}", r.status_code)
             declared = r.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > MAX_JSON_BYTES:
-                raise SourceError("an answer of the source server is too large")
+                raise ImportSourceError("an answer of the source server is too large")
             chunks: list[bytes] = []
             size = 0
             for chunk in r.iter_bytes():
                 size += len(chunk)
                 if size > MAX_JSON_BYTES:
-                    raise SourceError("an answer of the source server is too large")
+                    raise ImportSourceError("an answer of the source server is too large")
                 chunks.append(chunk)
         except httpx.HTTPError as exc:
-            raise SourceError(f"the source server could not be read ({type(exc).__name__})") from exc
+            raise ImportSourceError(f"the source server could not be read ({type(exc).__name__})") from exc
         finally:
             cm.__exit__(None, None, None)
         try:
             data = json.loads(b"".join(chunks) or b"{}")
         except ValueError as exc:
-            raise SourceError("the address did not answer like a tracking server") from exc
+            raise ImportSourceError("the address did not answer like a tracking server") from exc
         if not isinstance(data, dict):
-            raise SourceError("the address did not answer like a tracking server")
+            raise ImportSourceError("the address did not answer like a tracking server")
         return data
 
     def _pages(self, method: str, path: str, key: str, params: dict[str, Any], body_mode: bool = False) -> Iterator[dict[str, Any]]:
@@ -247,7 +247,7 @@ class Source:
             )
             items = data.get(key) or []
             if not isinstance(items, list):
-                raise SourceError("the address did not answer like a tracking server")
+                raise ImportSourceError("the address did not answer like a tracking server")
             for item in items:
                 if isinstance(item, dict):
                     yield item
@@ -260,7 +260,7 @@ class Source:
     def experiments(self) -> Iterator[dict[str, Any]]:
         try:
             yield from self._pages("POST", "/experiments/search", "experiments", {"max_results": 1000, "view_type": "ACTIVE_ONLY"}, body_mode=True)
-        except SourceError as exc:
+        except ImportSourceError as exc:
             if exc.status_code not in (404, 405):
                 raise
             yield from self._json("GET", "/experiments/list", params={"view_type": "ACTIVE_ONLY"}).get("experiments") or []
@@ -311,13 +311,13 @@ class Source:
         if artifact_uri and artifact_uri.startswith("mlflow-artifacts:/"):
             rel = artifact_uri[len("mlflow-artifacts:/") :].strip("/")
             urls.append((f"{self.base}/api/2.0/mlflow-artifacts/artifacts/{rel}/{path}", None))
-        last: SourceError | None = None
+        last: ImportSourceError | None = None
         for url, params in urls:
             cm, r = self._open("GET", url, params, None)
             tmp = tempfile.TemporaryFile()
             try:
                 if r.status_code >= 300:
-                    last = SourceError(f"the source server answered {r.status_code}", r.status_code)
+                    last = ImportSourceError(f"the source server answered {r.status_code}", r.status_code)
                     tmp.close()
                     continue
                 declared = r.headers.get("content-length", "")
@@ -337,13 +337,13 @@ class Source:
                 return tmp, size, sha.hexdigest()
             except httpx.HTTPError as exc:
                 tmp.close()
-                last = SourceError(f"a file could not be downloaded ({type(exc).__name__})")
+                last = ImportSourceError(f"a file could not be downloaded ({type(exc).__name__})")
             except BaseException:
                 tmp.close()
                 raise
             finally:
                 cm.__exit__(None, None, None)
-        raise last or SourceError("a file could not be downloaded")
+        raise last or ImportSourceError("a file could not be downloaded")
 
 
 # --------------------------------------------------------------- job helpers
@@ -580,7 +580,7 @@ def _import_artifacts(j: _Job, src: Source, source_run: dict[str, Any], tr: Trac
     try:
         files: list[tuple[str, int | None]] = []
         _walk(src, run_id, "", 0, files, j.s.tracking_max_files_per_run + 200)
-    except SourceError:
+    except ImportSourceError:
         j.counts["skipped"] += 1
         return
     cap = svc.file_cap(j.db, j.workspace_id)
@@ -593,7 +593,7 @@ def _import_artifacts(j: _Job, src: Source, source_run: dict[str, Any], tr: Trac
             continue
         try:
             got = src.download(run_id, path, uri, cap)
-        except SourceError:
+        except ImportSourceError:
             j.counts["skipped"] += 1
             continue
         if got is None:
@@ -646,7 +646,7 @@ def _import_one_run(j: _Job, src: Source, exp: Experiment, sr: dict[str, Any], o
         pts: list[dict[str, Any]] = []
         try:
             pts = src.history(src_id, key, max(1, room - len(metrics)))
-        except SourceError:
+        except ImportSourceError:
             pts = []
         if not pts:
             pts = [item]
@@ -833,7 +833,7 @@ def _run_mlflow(j: _Job, secret: dict[str, Any]) -> None:
                         done += 1
                     except _Stop:
                         raise
-                    except SourceError:
+                    except ImportSourceError:
                         raise
                     except Exception as err:  # noqa: BLE001 - one bad run never stops the job
                         j.db.rollback()
@@ -868,7 +868,7 @@ def _run_mlflow(j: _Job, secret: dict[str, Any]) -> None:
 
             try:
                 _import_models(j, src, fb, bool(wanted))
-            except SourceError as err:
+            except ImportSourceError as err:
                 if err.status_code not in (404, 405, 501):
                     raise
     finally:
@@ -948,7 +948,7 @@ def run_job(job_id: str, secret: dict[str, Any]) -> None:
             job.status = outcome
             if j.truncated:
                 job.error = j.truncated[:1000].capitalize() + "."
-        except SourceError as err:
+        except ImportSourceError as err:
             db.rollback()
             job.status = "partial" if j.counts["runs"] else "failed"
             job.error = str(err)[:1000]

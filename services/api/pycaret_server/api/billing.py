@@ -139,6 +139,9 @@ class UsageItem(BaseModel):
         "agent_memory_items",
         "collab_docs",
         "collab_comments",
+        # bi-depth
+        "dashboard_templates",
+        "dashboard_exports",
         "open_requests",
         "materializations",
         "rag_sources",

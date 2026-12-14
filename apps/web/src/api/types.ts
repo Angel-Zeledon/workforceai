@@ -2343,6 +2343,10 @@ export interface PlanLimits {
   max_semantic_models?: number | null;
   max_access_groups?: number | null;
   max_resource_grants?: number | null;
+  max_collab_editors?: number | null;
+  max_collab_docs?: number | null;
+  max_collab_comments?: number | null;
+  max_collab_doc_bytes?: number | null;
   max_semantic_join_rows?: number | null;
   max_saved_queries?: number | null;
   max_query_rows?: number | null;
@@ -2454,7 +2458,9 @@ export interface UsageItem {
     | 'pred_sinks'
     | 'pred_sink_rows_today'
     | 'access_groups'
-    | 'resource_grants';
+    | 'resource_grants'
+    | 'collab_docs'
+    | 'collab_comments';
   label: string;
   current: number;
   /** `null` means unlimited. */

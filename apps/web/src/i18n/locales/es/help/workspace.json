@@ -1633,5 +1633,13 @@
   "quotaResourceGrants": {
     "title": "Permisos de acceso",
     "body": "Cada persona o grupo con acceso a un elemento cuenta como un permiso. Este espacio puede tener este número. Quita un permiso que no necesites para liberar espacio."
+  },
+  "quotaCollabDocs": {
+    "title": "Documentos de notebook en vivo",
+    "body": "Notebooks que guardan un documento compartido para editar a la vez. Cada uno cuenta una vez, lo abra quien lo abra."
+  },
+  "quotaCollabComments": {
+    "title": "Comentarios en celdas de notebook",
+    "body": "Comentarios dejados en celdas de notebooks, incluidos los resueltos. Borra hilos antiguos para liberar espacio."
   }
 }

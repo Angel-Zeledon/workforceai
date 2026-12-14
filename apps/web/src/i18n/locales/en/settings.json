@@ -445,7 +445,9 @@
       "ragSources": "RAG document sources",
       "gatewayCacheEntries": "Gateway cache entries",
       "accessGroups": "Access groups",
-      "resourceGrants": "Access grants"
+      "resourceGrants": "Access grants",
+      "collabDocs": "Live notebook documents",
+      "collabComments": "Notebook cell comments"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

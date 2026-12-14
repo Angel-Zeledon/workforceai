@@ -131,6 +131,8 @@ const USAGE_LABEL_KEYS = {
   pred_sink_rows_today: 'usagePlan.usageLabels.predSinkRows',
   access_groups: 'usagePlan.usageLabels.accessGroups',
   resource_grants: 'usagePlan.usageLabels.resourceGrants',
+  collab_docs: 'usagePlan.usageLabels.collabDocs',
+  collab_comments: 'usagePlan.usageLabels.collabComments',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -198,6 +200,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   pred_sink_rows_today: Database,
   access_groups: KeyRound,
   resource_grants: KeyRound,
+  collab_docs: Users,
+  collab_comments: Users,
 };
 
 const QUOTA_HELP = {
@@ -265,6 +269,8 @@ const QUOTA_HELP = {
   pred_sink_rows_today: 'workspace.quotaPredSinkRows',
   access_groups: 'workspace.quotaAccessGroups',
   resource_grants: 'workspace.quotaResourceGrants',
+  collab_docs: 'workspace.quotaCollabDocs',
+  collab_comments: 'workspace.quotaCollabComments',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

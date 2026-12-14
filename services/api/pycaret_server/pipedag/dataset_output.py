@@ -44,10 +44,6 @@ def spec_of(params: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _err(code: str, message: str, **params: Any) -> StepError:
-    return StepError(code, message, retryable=False, **params)
-
-
 def _read_frame(db: Session, tracking_run_id: str, file: str) -> Any:
     import pandas as pd
 
@@ -58,12 +54,12 @@ def _read_frame(db: Session, tracking_run_id: str, file: str) -> Any:
     try:
         row = tsvc.run_file(db, tracking_run_id, file)
     except ApiError as exc:
-        raise _err("pipeline_output_file_missing", "the job did not log that file", file=file[:200]) from exc
+        raise StepError("pipeline_output_file_missing", "the job did not log that file", file=file[:200], retryable=False) from exc
     low = file.lower()
     if not low.endswith((".csv", ".parquet")):
-        raise _err("pipeline_output_format_unsupported", "only .csv and .parquet files can become a dataset", file=file[:200])
+        raise StepError("pipeline_output_format_unsupported", "only .csv and .parquet files can become a dataset", file=file[:200], retryable=False)
     if int(row.size_bytes or 0) > MAX_FILE_BYTES:
-        raise _err("pipeline_output_over_limit", "the file is too large", file=file[:200])
+        raise StepError("pipeline_output_over_limit", "the file is too large", file=file[:200], retryable=False)
     fp = get_object_store().open(row.uri)
     try:
         data = fp.read()
@@ -74,7 +70,7 @@ def _read_frame(db: Session, tracking_run_id: str, file: str) -> Any:
     try:
         return pd.read_parquet(io.BytesIO(data)) if low.endswith(".parquet") else pd.read_csv(io.BytesIO(data))
     except Exception as exc:  # noqa: BLE001 - any parser error is the file's fault
-        raise _err("pipeline_output_format_unsupported", "the file could not be read", file=file[:200]) from exc
+        raise StepError("pipeline_output_format_unsupported", "the file could not be read", file=file[:200], retryable=False) from exc
 
 
 def _source(db: Session, ctx: StepContext, spec: dict[str, Any], name: str) -> DataSource:
@@ -83,14 +79,14 @@ def _source(db: Session, ctx: StepContext, spec: dict[str, Any], name: str) -> D
         if ds is None or ds.workspace_id != ctx.workspace_id:
             raise StepError("pipeline_resource_not_found", "data source not found", retryable=False, kind="data source", id=spec["data_source_id"])
         if ds.kind != "derived":
-            raise _err("pipeline_output_target_invalid", "only a derived dataset can receive the output", id=ds.id)
+            raise StepError("pipeline_output_target_invalid", "only a derived dataset can receive the output", id=ds.id, retryable=False)
         return ds
     try:
         from pycaret_server.billing.plans import check_dataset_count
 
         check_dataset_count(db, ctx.workspace_id)
     except Exception as exc:  # noqa: BLE001
-        raise _err("pipeline_output_over_limit", "this workspace reached its limit of datasets", reason=type(exc).__name__) from exc
+        raise StepError("pipeline_output_over_limit", "this workspace reached its limit of datasets", reason=type(exc).__name__, retryable=False) from exc
     taken = {n for (n,) in db.execute(select(DataSource.name).where(DataSource.workspace_id == ctx.workspace_id))}
     final, k = name, 2
     while final in taken:
@@ -116,14 +112,14 @@ def register(ctx: StepContext, tracking_run_id: str | None, spec: dict[str, Any]
 
     db = ctx.db
     if not tracking_run_id:
-        raise _err("pipeline_output_file_missing", "the job has no tracking run to read the file from", file=spec["file"][:200])
+        raise StepError("pipeline_output_file_missing", "the job has no tracking run to read the file from", file=spec["file"][:200], retryable=False)
     frame = _read_frame(db, tracking_run_id, spec["file"])
     names = [str(c) for c in frame.columns]
     if not names or len(frame) == 0:
-        raise _err("pipeline_output_columns_invalid", "the file has no rows or no columns", file=spec["file"][:200])
+        raise StepError("pipeline_output_columns_invalid", "the file has no rows or no columns", file=spec["file"][:200], retryable=False)
     if len(set(names)) != len(names):
         dup = next(n for n in names if names.count(n) > 1)
-        raise _err("pipeline_output_columns_invalid", "the file has the same column twice", file=spec["file"][:200], column=dup[:80])
+        raise StepError("pipeline_output_columns_invalid", "the file has the same column twice", file=spec["file"][:200], column=dup[:80], retryable=False)
     frame = frame.copy()
     frame.columns = names
 
@@ -148,7 +144,7 @@ def register(ctx: StepContext, tracking_run_id: str | None, spec: dict[str, Any]
             dr._check_limits(db, ds, size=size, rows=rows, columns=len(cols_names))  # noqa: SLF001
         except Exception as exc:  # noqa: BLE001
             db.rollback()
-            raise _err("pipeline_output_over_limit", "the result is over a limit of this account", reason=type(exc).__name__) from exc
+            raise StepError("pipeline_output_over_limit", "the result is over a limit of this account", reason=type(exc).__name__, retryable=False) from exc
         columns, sample = dr._describe(target, rows)  # noqa: SLF001
         uri = _store_upload(upload_key(ds.workspace_id, str(uuid.uuid4()), ".csv"), target)
     changes = dr.diff_schemas((prior.schema_json or {}).get("columns") if prior else None, columns)

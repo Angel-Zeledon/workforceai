@@ -460,8 +460,9 @@ def _read_excel(data: bytes, opts: FileOptions) -> Any:
     try:
         xls = pd.ExcelFile(io.BytesIO(data), engine=engine)
     except Exception as exc:  # noqa: BLE001
-        code = "xls_unreadable" if legacy else "excel_corrupt"
-        raise NormalizeError(code, "the file is not a readable Excel workbook") from exc
+        if legacy:
+            raise NormalizeError("xls_unreadable", "the file is not a readable Excel workbook") from exc
+        raise NormalizeError("excel_corrupt", "the file is not a readable Excel workbook") from exc
     with xls:
         names = [str(n) for n in xls.sheet_names]
         sheet = opts.sheet_name or names[0]

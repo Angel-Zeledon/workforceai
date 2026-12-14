@@ -45,7 +45,7 @@ def test_formula_parser():
     assert cf.parse_formula("Ca(OH)2")[0] == {"Ca": 1, "O": 2, "H": 2}
     assert cf.hill_formula({"C": 2, "H": 6, "O": 1}) == "C2H6O"
     for bad in ("", "Xx2", "H2(O", "SO42-", "h2o"):
-        with pytest.raises(cf.FormulaError):
+        with pytest.raises(cf.ChemFormulaError):
             cf.parse_formula(bad)
 
 
@@ -61,7 +61,7 @@ def test_balance_and_equation():
     assert cf.balance(*cf.parse_equation("CH4 + O2 -> CO2 + H2O")) == [1, 2, 1, 2]
     assert cf.balance(*cf.parse_equation("Fe + O2 -> Fe2O3")) == [4, 3, 2]
     assert cf.balance(*cf.parse_equation("KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2")) == [2, 16, 2, 2, 8, 5]
-    with pytest.raises(cf.FormulaError):
+    with pytest.raises(cf.ChemFormulaError):
         cf.balance(*cf.parse_equation("H2 -> O2"))
 
 
@@ -77,7 +77,7 @@ def test_smiles_estimator():
     assert mass("c1ccoc1")[0] == "C4H4O"
     assert mass("c1cc[nH]c1")[0] == "C4H5N"
     for bad in ("C1CC", "CC(", "C(C)(C)(C)(C)C", "Q"):
-        with pytest.raises(cf.FormulaError):
+        with pytest.raises(cf.ChemFormulaError):
             cf.smiles_composition(bad)
 
 

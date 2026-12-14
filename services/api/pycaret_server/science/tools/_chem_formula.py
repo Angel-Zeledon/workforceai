@@ -138,7 +138,7 @@ ISOTOPES: dict[str, list[tuple[float, float]]] = {
 MAX_ATOMS = 200_000
 
 
-class FormulaError(ValueError):
+class ChemFormulaError(ValueError):
     """A formula / equation / SMILES that cannot be read. ``en`` and ``es`` are full sentences."""
 
     def __init__(self, en: str, es: str) -> None:
@@ -171,7 +171,7 @@ def _split_charge(s: str) -> tuple[str, int]:
     if m:
         body = s[: m.start()]
         if body and body[-1].isdigit():
-            raise FormulaError(
+            raise ChemFormulaError(
                 "Write a charge with a caret, for example SO4^2- or Fe^3+.",
                 "Escribe la carga con un acento circunflejo, por ejemplo SO4^2- o Fe^3+.",
             )
@@ -199,7 +199,7 @@ def _parse_group(s: str) -> dict[str, int]:
             i += 1
         elif c in ")]}":
             if len(stack) < 2:
-                raise FormulaError("Unbalanced parentheses in the formula.", "Paréntesis sin pareja en la fórmula.")
+                raise ChemFormulaError("Unbalanced parentheses in the formula.", "Paréntesis sin pareja en la fórmula.")
             mult, i, _ = _read_int(s, i + 1)
             grp = stack.pop()
             for el, k in grp.items():
@@ -209,27 +209,27 @@ def _parse_group(s: str) -> dict[str, int]:
             if i + 1 < n and s[i + 1].islower() and (c + s[i + 1]) in ELEMENTS:
                 sym = c + s[i + 1]
             if sym not in ELEMENTS:
-                raise FormulaError(f"Unknown element symbol {sym!r}.", f"Símbolo de elemento desconocido: {sym!r}.")
+                raise ChemFormulaError(f"Unknown element symbol {sym!r}.", f"Símbolo de elemento desconocido: {sym!r}.")
             cnt, i, _ = _read_int(s, i + len(sym))
             stack[-1][sym] = stack[-1].get(sym, 0) + cnt
         elif c.isspace():
             i += 1
         else:
-            raise FormulaError(f"Unexpected character {c!r} in the formula (element symbols are capitalised, e.g. Co vs CO).",
+            raise ChemFormulaError(f"Unexpected character {c!r} in the formula (element symbols are capitalised, e.g. Co vs CO).",
                                f"Carácter inesperado {c!r} en la fórmula (los símbolos van con mayúscula inicial, por ejemplo Co frente a CO).")
         if sum(stack[-1].values()) > MAX_ATOMS:
-            raise FormulaError("The formula has too many atoms.", "La fórmula tiene demasiados átomos.")
+            raise ChemFormulaError("The formula has too many atoms.", "La fórmula tiene demasiados átomos.")
     if len(stack) != 1:
-        raise FormulaError("Unbalanced parentheses in the formula.", "Paréntesis sin pareja en la fórmula.")
+        raise ChemFormulaError("Unbalanced parentheses in the formula.", "Paréntesis sin pareja en la fórmula.")
     return stack[0]
 
 
 def parse_formula(text: str) -> tuple[dict[str, int], int]:
     """Parse ``"CuSO4.5H2O"``, ``"Ca(OH)2"``, ``"SO4^2-"``. Returns ``(counts, charge)``."""
     if not text or not text.strip():
-        raise FormulaError("The formula is empty.", "La fórmula está vacía.")
+        raise ChemFormulaError("The formula is empty.", "La fórmula está vacía.")
     if len(text) > 400:
-        raise FormulaError("The formula is too long.", "La fórmula es demasiado larga.")
+        raise ChemFormulaError("The formula is too long.", "La fórmula es demasiado larga.")
     body, charge = _split_charge(_normalize(text))
     parts: list[str] = []
     depth, cur = 0, ""
@@ -248,14 +248,14 @@ def parse_formula(text: str) -> tuple[dict[str, int], int]:
     for part in parts:
         part = part.strip()
         if not part:
-            raise FormulaError("Empty part in the formula.", "Parte vacía en la fórmula.")
+            raise ChemFormulaError("Empty part in the formula.", "Parte vacía en la fórmula.")
         mult, j, _ = _read_int(part, 0)
         for el, k in _parse_group(part[j:]).items():
             total[el] = total.get(el, 0) + k * mult
     if not total:
-        raise FormulaError("The formula has no atoms.", "La fórmula no tiene átomos.")
+        raise ChemFormulaError("The formula has no atoms.", "La fórmula no tiene átomos.")
     if sum(total.values()) > MAX_ATOMS:
-        raise FormulaError("The formula has too many atoms.", "La fórmula tiene demasiados átomos.")
+        raise ChemFormulaError("The formula has too many atoms.", "La fórmula tiene demasiados átomos.")
     return total, charge
 
 
@@ -345,7 +345,7 @@ def _species(side: str) -> list[str]:
     for raw in _PLUS.split(side.strip()):
         s = raw.strip()
         if not s:
-            raise FormulaError("An empty term in the equation.", "Hay un término vacío en la ecuación.")
+            raise ChemFormulaError("An empty term in the equation.", "Hay un término vacío en la ecuación.")
         m = re.match(r"^(\d+)\s*(?=[A-Z(\[])", s)
         out.append(s[m.end():] if m else s)
     return out
@@ -353,14 +353,14 @@ def _species(side: str) -> list[str]:
 
 def parse_equation(eq: str) -> tuple[list[str], list[str]]:
     if len(eq) > 600:
-        raise FormulaError("The equation is too long.", "La ecuación es demasiado larga.")
+        raise ChemFormulaError("The equation is too long.", "La ecuación es demasiado larga.")
     sides = _ARROW.split(eq.strip())
     if len(sides) != 2:
-        raise FormulaError("Write the equation with one arrow, for example CH4 + O2 -> CO2 + H2O.",
+        raise ChemFormulaError("Write the equation with one arrow, for example CH4 + O2 -> CO2 + H2O.",
                            "Escribe la ecuación con una flecha, por ejemplo CH4 + O2 -> CO2 + H2O.")
     left, right = _species(sides[0]), _species(sides[1])
     if len(left) + len(right) > 24:
-        raise FormulaError("Too many species (24 at most).", "Demasiadas especies (24 como máximo).")
+        raise ChemFormulaError("Too many species (24 at most).", "Demasiadas especies (24 como máximo).")
     return left, right
 
 
@@ -394,10 +394,10 @@ def balance(left: list[str], right: list[str]) -> list[int]:
             break
     free = [c for c in range(ncol) if c not in pivots]
     if not free:
-        raise FormulaError("This equation cannot be balanced: no positive combination of the species conserves every element.",
+        raise ChemFormulaError("This equation cannot be balanced: no positive combination of the species conserves every element.",
                            "No se puede balancear esta ecuación: ninguna combinación positiva de las especies conserva todos los elementos.")
     if len(free) > 1:
-        raise FormulaError("The equation has several independent balances (it mixes more than one reaction). Split it into separate reactions.",
+        raise ChemFormulaError("The equation has several independent balances (it mixes more than one reaction). Split it into separate reactions.",
                            "La ecuación tiene varios balances independientes (mezcla más de una reacción). Sepárala en reacciones distintas.")
     f = free[0]
     sol = [Fraction(0)] * ncol
@@ -415,7 +415,7 @@ def balance(left: list[str], right: list[str]) -> list[int]:
     if all(v <= 0 for v in ints):
         ints = [-v for v in ints]
     if any(v <= 0 for v in ints):
-        raise FormulaError("This equation cannot be balanced with positive coefficients (check the species on each side).",
+        raise ChemFormulaError("This equation cannot be balanced with positive coefficients (check the species on each side).",
                            "No se puede balancear con coeficientes positivos (revisa las especies de cada lado).")
     return ints
 
@@ -432,13 +432,13 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
     """Atom counts (with implicit hydrogens) and net charge of a SMILES string, no RDKit.
 
     Covers B C N O P S F Cl Br I, aromatic lowercase, bracket atoms, branches, ring closures and
-    dot-separated parts. Raises :class:`FormulaError` on anything it cannot read.
+    dot-separated parts. Raises :class:`ChemFormulaError` on anything it cannot read.
     """
     s = smiles.strip()
     if not s:
-        raise FormulaError("Empty SMILES.", "SMILES vacío.")
+        raise ChemFormulaError("Empty SMILES.", "SMILES vacío.")
     if len(s) > 500:
-        raise FormulaError("SMILES longer than 500 characters.", "SMILES de más de 500 caracteres.")
+        raise ChemFormulaError("SMILES longer than 500 characters.", "SMILES de más de 500 caracteres.")
     atoms: list[dict] = []
     prev: int | None = None
     stack: list[int | None] = []
@@ -463,16 +463,16 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
         if c == "[":
             m = _BRACKET.match(s, i)
             if not m:
-                raise FormulaError(f"Cannot read the bracket atom at position {i + 1}.", f"No se puede leer el átomo entre corchetes en la posición {i + 1}.")
+                raise ChemFormulaError(f"Cannot read the bracket atom at position {i + 1}.", f"No se puede leer el átomo entre corchetes en la posición {i + 1}.")
             sym = m.group(2)
             if sym == "*":
-                raise FormulaError("Wildcard atoms (*) are not supported.", "Los átomos comodín (*) no están soportados.")
+                raise ChemFormulaError("Wildcard atoms (*) are not supported.", "Los átomos comodín (*) no están soportados.")
             arom = sym[0].islower()
             el = sym[0].upper() + sym[1:]
             if el == "H" and m.group(1) == "2":
                 el = "D"
             if el not in ELEMENTS:
-                raise FormulaError(f"Unknown element {sym!r}.", f"Elemento desconocido {sym!r}.")
+                raise ChemFormulaError(f"Unknown element {sym!r}.", f"Elemento desconocido {sym!r}.")
             hc = 0
             if "H" in s[m.start(): m.end()] and m.group(4) is not None:
                 hc = int(m.group(4)) if m.group(4) else 1
@@ -491,7 +491,7 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
             elif c in "bcnops":
                 el, i = c.upper(), i + 1
             else:
-                raise FormulaError(f"Unexpected character {c!r} at position {i + 1} (use brackets for other elements, e.g. [Na+]).",
+                raise ChemFormulaError(f"Unexpected character {c!r} at position {i + 1} (use brackets for other elements, e.g. [Na+]).",
                                    f"Carácter inesperado {c!r} en la posición {i + 1} (usa corchetes para otros elementos, por ejemplo [Na+]).")
             add({"el": el, "arom": c.islower(), "br": False, "h": 0, "q": 0, "val": 0})
         elif c in _BONDS:
@@ -499,12 +499,12 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
             i += 1
         elif c == "(":
             if prev is None:
-                raise FormulaError("A branch needs an atom before it.", "Una rama necesita un átomo antes.")
+                raise ChemFormulaError("A branch needs an atom before it.", "Una rama necesita un átomo antes.")
             stack.append(prev)
             i += 1
         elif c == ")":
             if not stack:
-                raise FormulaError("Unbalanced parentheses.", "Paréntesis sin pareja.")
+                raise ChemFormulaError("Unbalanced parentheses.", "Paréntesis sin pareja.")
             prev = stack.pop()
             i += 1
         elif c == ".":
@@ -513,28 +513,28 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
         elif c.isdigit() or c == "%":
             if c == "%":
                 if not s[i + 1: i + 3].isdigit():
-                    raise FormulaError("Bad ring number after %.", "Número de anillo no válido tras %.")
+                    raise ChemFormulaError("Bad ring number after %.", "Número de anillo no válido tras %.")
                 key, i = int(s[i + 1: i + 3]), i + 3
             else:
                 key, i = int(c), i + 1
             if prev is None:
-                raise FormulaError("A ring closure needs an atom before it.", "Un cierre de anillo necesita un átomo antes.")
+                raise ChemFormulaError("A ring closure needs an atom before it.", "Un cierre de anillo necesita un átomo antes.")
             if key in rings:
                 a, o1 = rings.pop(key)
                 if a == prev:
-                    raise FormulaError("A ring closes on the same atom.", "Un anillo se cierra sobre el mismo átomo.")
+                    raise ChemFormulaError("A ring closes on the same atom.", "Un anillo se cierra sobre el mismo átomo.")
                 link(a, prev, pending or o1 or 1)
             else:
                 rings[key] = (prev, pending)
             pending = 0
         else:
-            raise FormulaError(f"Unexpected character {c!r} at position {i + 1}.", f"Carácter inesperado {c!r} en la posición {i + 1}.")
+            raise ChemFormulaError(f"Unexpected character {c!r} at position {i + 1}.", f"Carácter inesperado {c!r} en la posición {i + 1}.")
     if stack:
-        raise FormulaError("Unbalanced parentheses.", "Paréntesis sin pareja.")
+        raise ChemFormulaError("Unbalanced parentheses.", "Paréntesis sin pareja.")
     if rings:
-        raise FormulaError(f"Ring closure {sorted(rings)[0]} is never closed.", f"El cierre de anillo {sorted(rings)[0]} nunca se cierra.")
+        raise ChemFormulaError(f"Ring closure {sorted(rings)[0]} is never closed.", f"El cierre de anillo {sorted(rings)[0]} nunca se cierra.")
     if not atoms:
-        raise FormulaError("No atoms found.", "No se encontraron átomos.")
+        raise ChemFormulaError("No atoms found.", "No se encontraron átomos.")
     counts: dict[str, int] = {}
     charge = 0
     for a in atoms:
@@ -547,7 +547,7 @@ def smiles_composition(smiles: str) -> tuple[dict[str, int], int]:
             else:
                 ok = [v for v in vs if v >= val]
                 if not ok:
-                    raise FormulaError(f"Valence exceeded on a {a['el']} atom.", f"Valencia excedida en un átomo de {a['el']}.")
+                    raise ChemFormulaError(f"Valence exceeded on a {a['el']} atom.", f"Valencia excedida en un átomo de {a['el']}.")
                 h = ok[0] - val
         counts[a["el"]] = counts.get(a["el"], 0) + 1
         if h:

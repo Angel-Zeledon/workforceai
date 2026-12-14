@@ -68,7 +68,7 @@ def read_smiles(p: dict[str, Any], name: str = "smiles", *, max_n: int = MAX_SMI
 def _parse_error(smi: str) -> str:
     try:
         cf.smiles_composition(smi)
-    except cf.FormulaError as exc:
+    except cf.ChemFormulaError as exc:
         return f"{exc.en}{BOTH}{exc.es}"
     return f"valence or aromaticity problem{BOTH}problema de valencia o aromaticidad"
 
@@ -111,7 +111,7 @@ def _formula_mass(p: dict[str, Any]) -> dict[str, Any]:
     npeaks = prm.integer(p, "isotope_peaks", 8, lo=0, hi=30) or 0
     try:
         counts, charge = cf.parse_formula(f)
-    except cf.FormulaError as exc:
+    except cf.ChemFormulaError as exc:
         raise bad_input(exc.en, exc.es) from None
     mm, mono = cf.molar_mass(counts), cf.mono_mass(counts, charge)
     rows = [[e, k, w, part, pct] for e, k, w, part, pct in cf.composition(counts)]
@@ -159,7 +159,7 @@ def _stoichiometry(p: dict[str, Any]) -> dict[str, Any]:
         left, right = cf.parse_equation(eq)
         coef = cf.balance(left, right)
         masses = [cf.molar_mass(cf.parse_formula(s)[0]) for s in left + right]
-    except cf.FormulaError as exc:
+    except cf.ChemFormulaError as exc:
         raise ToolError("science_numeric_failure" if ("cannot be balanced" in exc.en or "independent balances" in exc.en) else "science_bad_input", exc.en, exc.es) from None
     nl = len(left)
 
@@ -282,7 +282,7 @@ def _validate(p: dict[str, Any]) -> dict[str, Any]:
         else:
             try:
                 counts, charge = cf.smiles_composition(s)
-            except cf.FormulaError as exc:
+            except cf.ChemFormulaError as exc:
                 rows.append([i + 1, s, False, "", "", None, None, f"{exc.en}{BOTH}{exc.es}"])
                 continue
             nvalid += 1

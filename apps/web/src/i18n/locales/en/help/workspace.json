@@ -1633,5 +1633,13 @@
   "quotaResourceGrants": {
     "title": "Access grants",
     "body": "Each person or group given access to one item counts as one grant. This workspace may keep this many. Remove a grant you no longer need to free a slot."
+  },
+  "quotaCollabDocs": {
+    "title": "Live notebook documents",
+    "body": "Notebooks that keep a shared live document for co-editing. Each one counts once, however many people open it."
+  },
+  "quotaCollabComments": {
+    "title": "Notebook cell comments",
+    "body": "Comments left on notebook cells, resolved ones included. Delete old threads to free room."
   }
 }
