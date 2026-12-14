@@ -446,7 +446,7 @@ func TestPLDDeadlineIsNeverMissedInSilence(t *testing.T) {
 		t.Fatalf("%+v", ns[0])
 	}
 	last := (*notes)[len(*notes)-1]
-	if !strings.Contains(last.Body, "pld_missed") || len(last.To) < 2 || last.To[0] != "cco" {
+	if last.Title != "pld_missed" || len(last.To) < 2 || last.To[0] != "cco" {
 		t.Fatalf("the missed notice did not reach the owners: %+v", last)
 	}
 	// filing late is recorded as late, not hidden

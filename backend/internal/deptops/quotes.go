@@ -207,7 +207,7 @@ func (s *Service) viewComparison(ctx context.Context, org string, c Comparison, 
 		out.Eligible[i], out.Issues[i] = true, []string{}
 		if q.SupplierID != "" {
 			if r, err := s.Store.Get(ctx, org, q.SupplierID); err == nil && r.Kind == KindSupplier {
-				ev := s.Evaluate(ctx, supplierOf(r), td)
+				ev := s.evaluate(ctx, org, supplierOf(r), td)
 				if ev.Blocked {
 					out.Issues[i] = append(out.Issues[i], "supplier_blocked")
 				}

@@ -5,7 +5,7 @@ import { deptopsApi, type PldRule } from "@/lib/deptopsApi";
 import { bandTone, nomCountsOk, NOM_CATEGORIES, NOM_LEVELS, NOM_MIN_GROUP, noticeTone, repseTone } from "@/lib/deptopsLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
 import { Loading } from "../ui";
-import { Card, Empty, Field, inputCls, PanelHead, Pill, useAction, useLoad } from "../bizwork/shared";
+import { Card, Empty, Field, inputCls, PanelHead, Pill, useAction, useLoad, usePeople } from "../bizwork/shared";
 import { AdviserNote, DopsError, sel } from "./shared";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -215,6 +215,40 @@ export function RepsePanel() {
               </div>
             </Card></li>))}</ul>
         </>
+      )}
+    </div>
+  );
+}
+
+/** «Quién ve las bandas»: the HR people who read the salary bands and the NOM-035 results, besides the payroll owners.
+ *  Only the direction or compliance can change it (the server refuses anybody else); every change is audited. */
+export function HrAccessPanel() {
+  const { t } = useT();
+  const people = usePeople();
+  const { data, err, reload } = useLoad(() => deptopsApi.hrConfidential(), []);
+  const act = useAction();
+  const [sel2, setSel] = useState<string[] | null>(null);
+  const cur = sel2 ?? data?.hr_confidential ?? [];
+  const toggle = (id: string) => setSel(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  return (
+    <div className="grid gap-5" data-testid="dops-hraccess">
+      <PanelHead title={t("dops.hra.title")} hint={t("dops.hra.hint")} />
+      <DopsError err={err} onRetry={reload} />
+      {!data && !err && <Loading rows={2} />}
+      {data && (
+        <Card className="grid gap-2.5" testid="dops-hra-form">
+          {people.length === 0 && <Empty>{t("dops.hra.noPeople")}</Empty>}
+          <ul className="grid gap-1 sm:grid-cols-2">
+            {people.map((p) => (
+              <li key={p.id}><label className="flex min-h-9 items-center gap-2 text-[13px] text-ink2"><input type="checkbox" checked={cur.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}</label></li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-2">
+            <button type="button" className={btnPrimary} disabled={act.busy || sel2 === null} data-testid="dops-hra-save" onClick={() => act.run(async () => { await deptopsApi.setHrConfidential(cur); setSel(null); reload(); })}>{t("dops.save")}</button>
+            <span className="text-[12px] text-mute">{t("dops.hra.count", { n: cur.length })}</span>
+          </div>
+          <DopsError err={act.err} />
+        </Card>
       )}
     </div>
   );

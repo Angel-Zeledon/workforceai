@@ -18,9 +18,9 @@ export interface FpaReport {
   office_id: string; year: number; month: number; currency?: string; threshold_pct: number; lines: FpaLine[];
   total: { budget: number; actual: number; variance: number; variance_pct: number }; unexplained: number; hidden?: number;
 }
-export interface SupplierDoc { id: string; type: string; number?: string; issued?: string; expires?: string; ref?: string; status?: string; days_left?: number }
+export interface SupplierDoc { id: string; type: string; number?: string; issued?: string; expires?: string; ref?: string; status?: string; days_left?: number; inherited?: boolean }
 export interface Supplier {
-  id: string; office_id: string; name: string; country?: string; tax_id: string; services: boolean; need_insurance: boolean; need_contract: boolean;
+  id: string; office_id: string; org_supplier_id?: string; name: string; country?: string; tax_id: string; services: boolean; need_insurance: boolean; need_contract: boolean;
   blocked: boolean; blocked_reason?: string; docs: SupplierDoc[]; tax_id_check?: { status: string; valid: boolean; problems?: string[] };
   missing?: string[]; expired?: string[]; expiring?: string[]; usable: boolean;
 }
@@ -74,6 +74,9 @@ export const deptopsApi = {
   putActuals: (office_id: string, year: number, month: number, lines: { category: string; amount: number; source: Source }[]) => call("POST", "/deptops/fpa/actuals", { office_id, year, month, lines }),
   explain: (office_id: string, year: number, month: number, category: string, text: string, sources: Source[]) => call("POST", "/deptops/fpa/explain", { office_id, year, month, category, text, sources }),
   suppliers: (office = "") => call<{ suppliers: Supplier[] }>("GET", `/deptops/suppliers${q({ office })}`),
+  orgSuppliers: () => call<{ suppliers: Supplier[] }>("GET", "/deptops/suppliers/org"),
+  /** Reuses the company-wide file in a department: name, country and tax id come from it. */
+  linkSupplier: (office_id: string, org_supplier_id: string) => call<Supplier>("POST", "/deptops/suppliers", { office_id, org_supplier_id }),
   saveSupplier: (s: Record<string, unknown>) => call<Supplier>("POST", "/deptops/suppliers", s),
   addDoc: (id: string, d: { type: string; number?: string; issued?: string; expires?: string; ref?: string }) => call<Supplier>("POST", `/deptops/suppliers/${id}/docs`, d),
   removeDoc: (id: string, doc: string) => call<Supplier>("DELETE", `/deptops/suppliers/${id}/docs/${doc}`),
@@ -97,6 +100,8 @@ export const deptopsApi = {
   spend: (office: string, year: number) => call<SpendReport>("GET", `/deptops/spend${q({ office, year })}`),
   putSpendBudget: (b: { office_id: string; dept_id: string; category: string; year: number; amount: number; currency: string }) => call("PUT", "/deptops/spend/budget", b),
 
+  hrConfidential: () => call<{ hr_confidential?: string[] }>("GET", "/hr-legal/settings"),
+  setHrConfidential: (people: string[]) => call<{ people: string[] }>("PUT", "/hr-legal/settings/hr-confidential", { people }),
   bands: () => call<{ bands: Band[] }>("GET", "/hr-legal/bands"),
   saveBand: (b: Band) => call<Band>("POST", "/hr-legal/bands", b),
   checkBand: (b: { position: string; level?: string; country: string; currency: string; period: string; gross: number }) => call<{ found: boolean; status?: string; compa?: number }>("POST", "/hr-legal/bands/check", b),

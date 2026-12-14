@@ -61,6 +61,7 @@ test("each kind of department gets its own tools", () => {
   assert.deepEqual(workSections("Finanzas", false), ["close", "fpa", "agreements", "okr", "budget"]);
   assert.ok(workSections("Compras", false).includes("contracts"));
   assert.ok(workSections("RR. HH.", false).includes("bands"));
+  assert.ok(workSections("RR. HH.", false).includes("hraccess"));
   assert.ok(workSections("Legal", false).includes("pld"));
   assert.deepEqual(workSections("Ventas", false), ["agreements", "okr", "budget"]);
   assert.ok(!workSections("Finanzas", false).includes("claims"));

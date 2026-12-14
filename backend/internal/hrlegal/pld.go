@@ -517,7 +517,7 @@ func (s *Service) ScanPLD(ctx context.Context, org string) (int, error) {
 			if n.LastMissed != todayS { // every day until it is filed
 				n.LastMissed, changed = todayS, true
 				if s.Notify != nil && len(who) > 0 {
-					s.Notify(ctx, org, Notice{To: who, Title: "Aviso PLD vencido: " + n.Activity + " " + n.Month, Body: "pld_missed|" + n.Due, URL: "/departamento?tab=work"})
+					s.Notify(ctx, org, Notice{To: who, Title: "pld_missed", Body: n.Activity + "|" + n.Month + "|" + n.Due, URL: "/departamento?tab=work"})
 					sent++
 				}
 			}
@@ -531,7 +531,7 @@ func (s *Service) ScanPLD(ctx context.Context, org string) (int, error) {
 				}
 			}
 			if fresh && s.Notify != nil && len(who) > 0 {
-				s.Notify(ctx, org, Notice{To: who, Title: "Aviso PLD por vencer: " + n.Activity + " " + n.Month, Body: "pld_due|" + n.Due, URL: "/departamento?tab=work"})
+				s.Notify(ctx, org, Notice{To: who, Title: "pld_due", Body: n.Activity + "|" + n.Month + "|" + n.Due, URL: "/departamento?tab=work"})
 				sent++
 			}
 		}

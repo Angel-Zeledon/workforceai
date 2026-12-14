@@ -15,6 +15,7 @@ import (
 // /hr-legal (the service decides who may read: bands and NOM-035 only the people HR names; PLD and REPSE the legal
 // contacts). The refusal to an outsider is the same «not found» as for any other private record.
 func (s *server) mountHRLegalOps(r chi.Router) {
+	r.Put("/settings/hr-confidential", s.hlHRConfidential)
 	r.Get("/bands", s.hlBands)
 	r.Post("/bands", s.hlBandSave)
 	r.Post("/bands/import", s.hlBandImport)
@@ -203,4 +204,16 @@ func (s *server) hlRepseVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.HRLegal.VerifyRepse(r.Context(), s.org(r), s.hlActor(r), chi.URLParam(r, "id"), in.Evidence, in.On)
 	s.hlOut(w, 200, "", v, err)
+}
+
+// hlHRConfidential sets who may read the salary bands and the NOM-035 aggregates. Direction or compliance only.
+func (s *server) hlHRConfidential(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		People []string `json:"people"`
+	}
+	if !s.hlBody(w, r, &in) {
+		return
+	}
+	st, err := s.HRLegal.SetHRConfidential(r.Context(), s.org(r), s.hlActor(r), in.People)
+	s.hlOut(w, 200, "", map[string]any{"people": st.HRConfidential}, err)
 }

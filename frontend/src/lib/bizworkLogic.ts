@@ -59,7 +59,7 @@ export function escalationKey(e: string | undefined): string | null { return e =
 // ---- which sections a department sees ----
 
 export type WorkSection = "claims" | "voice" | "editorial" | "ai" | "comments" | "agreements" | "okr" | "portfolio" | "board" | "budget"
-  | "close" | "fpa" | "suppliers" | "contracts" | "quotes" | "spend" | "bands" | "nom035" | "pld" | "repse";
+  | "close" | "fpa" | "suppliers" | "contracts" | "quotes" | "spend" | "bands" | "nom035" | "hraccess" | "pld" | "repse";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const MARKETING = ["marketing", "mercadotecnia", "comunicacion", "comunicaciones", "prensa", "relaciones publicas", "brand", "marca", "communications", "comunicacao"];
@@ -84,7 +84,7 @@ export function workSections(officeName: string, general: boolean): WorkSection[
   switch (deptKind(officeName, general)) {
     case "finance": return ["close", "fpa", "agreements", "okr", "budget"];
     case "procurement": return ["suppliers", "contracts", "quotes", "spend", "agreements", "okr", "budget"];
-    case "hr": return ["bands", "nom035", "agreements", "okr", "budget"];
+    case "hr": return ["bands", "nom035", "hraccess", "agreements", "okr", "budget"];
     case "legal": return ["pld", "repse", "agreements", "okr", "budget"];
   }
   if (!general && MARKETING.some((w) => n.includes(w))) return ["editorial", "claims", "voice", "ai", "comments", "agreements", "okr", "budget"];

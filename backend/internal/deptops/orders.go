@@ -308,7 +308,7 @@ func (s *Service) check(ctx context.Context, org string, a bizrec.Actor, in *Ord
 		}
 		on = d
 	}
-	ev := s.Evaluate(ctx, sp, on)
+	ev := s.evaluate(ctx, org, sp, on)
 	if ev.Blocked {
 		blk("supplier_blocked")
 	}
@@ -481,8 +481,28 @@ func (s *Service) PlaceOrder(ctx context.Context, org string, a bizrec.Actor, in
 			return OrderResult{}, invalid("dept_unknown")
 		}
 	}
-	s.mu.Lock() // the ceiling is checked and consumed in one step
+	// the ceiling is checked and consumed in one step, under the lock of the supplier (across server instances)
+	var res OrderResult
+	err := s.locked(ctx, org, in.SupplierID, func() error {
+		var e error
+		res, e = s.placeLocked(ctx, org, a, in)
+		return e
+	})
+	return res, err
+}
+
+// locked runs fn holding the lock of a supplier: a row lock in the database when the store offers it (so two server
+// instances cannot both spend the last of a ceiling), the in-process mutex otherwise.
+func (s *Service) locked(ctx context.Context, org, supplierID string, fn func() error) error {
+	if l, ok := s.Store.(bizrec.RowLocker); ok && supplierID != "" {
+		return l.WithRowLock(ctx, org, supplierID, func(context.Context) error { return fn() })
+	}
+	s.mu.Lock()
 	defer s.mu.Unlock()
+	return fn()
+}
+
+func (s *Service) placeLocked(ctx context.Context, org string, a bizrec.Actor, in OrderInput) (OrderResult, error) {
 	orders, err := s.ordersOf(ctx, org)
 	if err != nil {
 		return OrderResult{}, err
@@ -556,10 +576,10 @@ func (s *Service) CancelOrder(ctx context.Context, org string, a bizrec.Actor, i
 	if o.By != a.ID && !s.View(ctx, org).Lead(a, o.OfficeID) {
 		return Order{}, forbidden("leaders_only")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	o.Status = "cancelled"
-	if err := s.putRec(ctx, org, bizrec.Record{ID: o.ID, Kind: KindOrder, OfficeID: o.OfficeID, Status: "cancelled", ParentID: o.FrameworkID, CreatedBy: o.By, CreatedAt: r.CreatedAt, UpdatedAt: s.Clock()}, o); err != nil {
+	if err := s.locked(ctx, org, o.SupplierID, func() error {
+		return s.putRec(ctx, org, bizrec.Record{ID: o.ID, Kind: KindOrder, OfficeID: o.OfficeID, Status: "cancelled", ParentID: o.FrameworkID, CreatedBy: o.By, CreatedAt: r.CreatedAt, UpdatedAt: s.Clock()}, o)
+	}); err != nil {
 		return Order{}, err
 	}
 	s.Log(ctx, org, a, "deptops.order.cancel", o.ID, nil)

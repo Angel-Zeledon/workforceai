@@ -14954,5 +14954,22 @@
   "concept.agentIdentity.title": "Identidad del agente",
   "concept.agentIdentity.body": "Es la «credencial» con la que el agente se presenta ante herramientas y otros sistemas. Así queda claro qué agente hizo cada cosa y se le puede quitar el acceso sin afectar a los demás.",
   "concept.capabilities.title": "Capacidades",
-  "concept.capabilities.body": "Todo lo que el agente puede usar: sus habilidades (el cómo), sus herramientas y sus conexiones. Si algo no está aquí, el agente no puede hacerlo."
+  "concept.capabilities.body": "Todo lo que el agente puede usar: sus habilidades (el cómo), sus herramientas y sus conexiones. Si algo no está aquí, el agente no puede hacerlo.",
+  "bz.sec.hraccess": "Quién ve las bandas",
+  "dops.hra.title": "Quién ve las bandas salariales",
+  "dops.hra.hint": "Las personas de RR. HH. que leen las bandas y los resultados de NOM-035, además de los responsables de nómina. Solo la dirección o cumplimiento lo cambia, y cada cambio queda en la auditoría.",
+  "dops.hra.noPeople": "No pude cargar a las personas de la empresa.",
+  "dops.hra.count": "{n} personas con acceso",
+  "dops.org.title": "Expediente de la empresa",
+  "dops.org.hint": "Proveedores que toda la empresa comparte. Al usar uno en tu departamento, sus documentos valen aquí y tú puedes agregar los tuyos.",
+  "dops.org.empty": "Todavía no hay proveedores en el expediente de la empresa.",
+  "dops.org.use": "Usar en este departamento",
+  "dops.org.linked": "Ya se usa aquí",
+  "dops.org.keep": "Agregar al expediente de la empresa",
+  "dops.org.keepHint": "Solo lo hacen quienes llevan el expediente (líderes de Compras y Finanzas y administradores).",
+  "dops.org.add": "Agregar",
+  "dops.org.inherited": "de la empresa",
+  "dops.err.org_file_only": "Solo quienes llevan el expediente de proveedores de la empresa pueden hacerlo.",
+  "dops.err.supplier_linked": "Este proveedor de la empresa ya se usa en tu departamento.",
+  "dops.err.hr_confidential_too_many": "Son demasiadas personas para este acceso."
 }

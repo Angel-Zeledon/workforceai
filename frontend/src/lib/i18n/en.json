@@ -14954,5 +14954,22 @@
   "concept.agentIdentity.title": "Agent identity",
   "concept.agentIdentity.body": "The “badge” the agent shows to tools and other systems. It makes clear which agent did what, and lets you withdraw its access without affecting the others.",
   "concept.capabilities.title": "Capabilities",
-  "concept.capabilities.body": "Everything the agent can use: its skills (the how), its tools and its connections. If something is not listed here, the agent cannot do it."
+  "concept.capabilities.body": "Everything the agent can use: its skills (the how), its tools and its connections. If something is not listed here, the agent cannot do it.",
+  "bz.sec.hraccess": "Who sees the bands",
+  "dops.hra.title": "Who sees the salary bands",
+  "dops.hra.hint": "The HR people who read the bands and the NOM-035 results, besides the payroll owners. Only the direction or compliance can change it, and every change is audited.",
+  "dops.hra.noPeople": "I could not load the people of the company.",
+  "dops.hra.count": "{n} people with access",
+  "dops.org.title": "Company supplier file",
+  "dops.org.hint": "Suppliers the whole company shares. When you use one in your department, its documents count here and you can add your own.",
+  "dops.org.empty": "No suppliers in the company file yet.",
+  "dops.org.use": "Use in this department",
+  "dops.org.linked": "Already used here",
+  "dops.org.keep": "Add to the company file",
+  "dops.org.keepHint": "Only the people who keep the file can do this (leaders of Procurement and Finance, and administrators).",
+  "dops.org.add": "Add",
+  "dops.org.inherited": "from the company",
+  "dops.err.org_file_only": "Only the people who keep the company supplier file can do this.",
+  "dops.err.supplier_linked": "This company supplier is already used in your department.",
+  "dops.err.hr_confidential_too_many": "That is too many people for this access."
 }

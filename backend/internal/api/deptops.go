@@ -50,6 +50,7 @@ func (s *server) mountDeptOps(r chi.Router) {
 		r.With(write).Post("/fpa/explain", s.dopsExplain)
 
 		r.With(read).Get("/suppliers", s.dopsSuppliers)
+		r.With(read).Get("/suppliers/org", s.dopsOrgSuppliers)
 		r.With(write).Post("/suppliers", s.dopsSupplierSave)
 		r.With(write).Post("/suppliers/{id}/docs", s.dopsDocAdd)
 		r.With(write).Delete("/suppliers/{id}/docs/{doc}", s.dopsDocRemove)
@@ -222,6 +223,11 @@ func (s *server) dopsExplain(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) dopsSuppliers(w http.ResponseWriter, r *http.Request) {
 	l, err := s.DeptOps.Suppliers(r.Context(), s.org(r), s.bizActor(r), r.URL.Query().Get("office"))
+	s.dopsDo(w, 200, "suppliers", list(l), err)
+}
+
+func (s *server) dopsOrgSuppliers(w http.ResponseWriter, r *http.Request) {
+	l, err := s.DeptOps.OrgSuppliers(r.Context(), s.org(r), s.bizActor(r))
 	s.dopsDo(w, 200, "suppliers", list(l), err)
 }
 

@@ -213,7 +213,11 @@ func (s *Service) ScanRepse(ctx context.Context, org string) (int, error) {
 			}
 		}
 		if s.Notify != nil && len(who) > 0 {
-			s.Notify(ctx, org, Notice{To: who, Title: "REPSE: " + c.Provider, Body: "repse|" + c.ValidUntil, URL: "/departamento?tab=work"})
+			code := "repse_expiring"
+			if v.Status == RepseExpired {
+				code = "repse_expired"
+			}
+			s.Notify(ctx, org, Notice{To: who, Title: code, Body: c.Provider + "|" + c.ValidUntil, URL: "/departamento?tab=work"})
 			sent++
 		}
 		if err := s.put(ctx, org, KindRepse, c.ID, "", "", "system", c); err != nil {
