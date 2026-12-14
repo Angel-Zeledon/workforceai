@@ -145,7 +145,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 		dstore = &postgres.DriveStore{S: pg}
 	}
 	svc := drive.New(drive.Config{Store: dstore, Objects: sealedObjects(objects), OrgID: cfg.App.OrgID, Limits: driveLimits(objects), Log: log, PlanLimits: planLimits,
-		SpoolDir: os.Getenv("DRIVE_SPOOL_DIR"),
+		SpoolDir:  os.Getenv("DRIVE_SPOOL_DIR"),
 		WriteGate: driveReadOnlyGate(cw.ctl),
 		Audit: func(actx context.Context, org string, e drive.AuditEntry) {
 			d := map[string]any{"actor_kind": e.Actor.Kind}
@@ -161,7 +161,8 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 	if cw.gw != nil {
 		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
 			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
-			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store)}, Suspects: cw.sus,
+			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store),
+			Templates: docHook, Terms: docHook}, Suspects: cw.sus, // «Mi plantilla» and the glossary (doc_templates.go)
 			CustomerOf: customerOf(cust), // B12: fs.* of a customer-scoped request stay inside that customer
 			AgentTools: func(actx context.Context, org, agentID string) ([]string, error) {
 				a, err := store.GetAgent(application.WithOrg(actx, org), org, agentID)

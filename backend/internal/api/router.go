@@ -69,6 +69,8 @@ import (
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/goals"
+	"aiworkforce/backend/internal/doctemplate"
+	"aiworkforce/backend/internal/glossary"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
@@ -274,6 +276,9 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// DocTemplates and Glossary serve /doc-templates and /glossary (doc_templates.go): «Mi plantilla» and the words of each department. Optional.
+	DocTemplates *doctemplate.Service
+	Glossary     *glossary.Service
 	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
 	DataGuard *dataguard.Service
@@ -583,6 +588,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAway(r)
 			s.mountAbsences(r)
 			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountDocTemplates(r) // «Mi plantilla» and the glossary of each department (doc_templates.go)
 			s.mountPIIMode(r)
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)

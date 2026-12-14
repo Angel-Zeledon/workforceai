@@ -82,3 +82,17 @@ def test_chat_reply_follows_the_same_rules():
     assert COMPANY in p and VENTAS in p and p.index(COMPANY) < p.index(VENTAS)
     assert LEGAL not in p and INSTRUCTIONS_REMINDER in p
     assert build_chat_system_prompt(req.agent, "es", "neutral") == build_chat_system_prompt(req.agent, "es", "neutral", None)
+
+
+def test_glossary_and_templates_reach_the_prompt_even_without_instructions():
+    house = {"glossary": "- finiquito: pago al terminar la relacion. No usar: liquidacion total", "templates": "- Conciliacion (xlsx): sirve para conciliacion"}
+    sales = task("sales", house)
+    p = build_system_prompt(sales.agent, sales.locale, sales.tone, sales.house_rules)
+    assert HOUSE_RULES_HEADER in p
+    assert "GLOSARIO DE TU DEPARTAMENTO" in p and "finiquito" in p and "No usar: liquidacion total" in p
+    assert "PLANTILLAS DE TU DEPARTAMENTO" in p and "fs.fill_template" in p and "Conciliacion (xlsx)" in p
+    chat = ChatReplyRequest(agent={"id": "sales", "role": "sales", "title": "Ventas", "name": "V"}, text="hola", house_rules=house)
+    assert "finiquito" in build_chat_system_prompt(chat.agent, "es", "neutral", chat.house_rules)
+    # nothing at all: no block
+    empty = task("sales", {"glossary": "  ", "templates": ""})
+    assert HOUSE_RULES_HEADER not in build_system_prompt(empty.agent, empty.locale, empty.tone, empty.house_rules)
