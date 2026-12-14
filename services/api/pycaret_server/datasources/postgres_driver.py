@@ -22,6 +22,7 @@ from pycaret_server.datasources._sql_common import (
     checked_ssl_mode,
     make_engine,
 )
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -106,7 +107,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return incremental.wrap_query(_resolve_query_base(config), config, "postgres", _quote_ident)
 
 
-class PostgresDriver(ProbedConnection, DatasourceDriver):
+class PostgresDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "postgres"
 
     # Overridden by ``RedshiftDriver`` (5439) — Redshift is wire-compatible

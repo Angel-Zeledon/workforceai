@@ -19,6 +19,17 @@ import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
 import type {
+  DeploymentHealth,
+  PredDestinationBody,
+  PredSink,
+  PredSinkBody,
+  PredSinkDestination,
+  PredSinkListItem,
+  PredSinkLimits,
+  PredSinkRows,
+  PredWriteBack,
+} from './predSinkTypes';
+import type {
   ComputeCluster,
   ComputeClusterCheck,
   ComputeClusterCreate,
@@ -2989,7 +3000,8 @@ export type ReportSource =
     }
   | { kind: 'query_plan'; data_source_id?: string; plan?: unknown; turn_id?: string }
   | { kind: 'saved_query'; query_id: string }
-  | { kind: 'dashboard'; dashboard_id: string };
+  | { kind: 'dashboard'; dashboard_id: string }
+  | { kind: 'deployment_kpi'; deployment_id: string; measure: string; days?: number };
 
 export interface ReportTimetable {
   frequency: ReportFrequency | 'cron';
@@ -4219,4 +4231,67 @@ export const queriesApi = {
         })
         .then((r) => r.data),
   },
+};
+
+// ───────────────────────────── predictions and model health as data (pred-to-data)
+
+export const predSinkApi = {
+  get: (deployment_id: string) =>
+    api.get<PredSink>(`/deployments/${deployment_id}/prediction-sink`).then((r) => r.data),
+  put: (deployment_id: string, body: PredSinkBody) =>
+    api.put<PredSink>(`/deployments/${deployment_id}/prediction-sink`, body).then((r) => r.data),
+  disable: (deployment_id: string) =>
+    api.delete<PredSink>(`/deployments/${deployment_id}/prediction-sink`).then((r) => r.data),
+  sync: (deployment_id: string) =>
+    api
+      .post<PredSink & { result: Record<string, unknown> }>(`/deployments/${deployment_id}/prediction-sink/sync`)
+      .then((r) => r.data),
+  rows: (deployment_id: string, limit = 20) =>
+    api
+      .get<PredSinkRows>(`/deployments/${deployment_id}/prediction-sink/rows`, { params: { limit } })
+      .then((r) => r.data),
+  health: (deployment_id: string, days = 30) =>
+    api.get<DeploymentHealth>(`/deployments/${deployment_id}/health`, { params: { days } }).then((r) => r.data),
+  dashboard: (deployment_id: string, language: 'en' | 'es') =>
+    api
+      .post<{ dashboard_id: string; title: string }>(
+        `/deployments/${deployment_id}/prediction-sink/dashboard`,
+        undefined,
+        { params: { language } },
+      )
+      .then((r) => r.data),
+  destinations: (deployment_id: string) =>
+    api
+      .get<{ items: PredSinkDestination[]; kinds: string[] }>(`/deployments/${deployment_id}/prediction-sink/destinations`)
+      .then((r) => r.data),
+  addDestination: (deployment_id: string, body: PredDestinationBody) =>
+    api
+      .post<PredSinkDestination>(`/deployments/${deployment_id}/prediction-sink/destinations`, body)
+      .then((r) => r.data),
+  patchDestination: (id: string, body: Partial<PredDestinationBody>) =>
+    api.patch<PredSinkDestination>(`/prediction-sink-destinations/${id}`, body).then((r) => r.data),
+  removeDestination: (id: string) =>
+    api.delete<void>(`/prediction-sink-destinations/${id}`).then((r) => r.data),
+  push: (id: string) =>
+    api
+      .post<{ result: Record<string, unknown>; destination: PredSinkDestination }>(
+        `/prediction-sink-destinations/${id}/push`,
+      )
+      .then((r) => r.data),
+  workspace: (workspace_id: string) =>
+    api
+      .get<{ items: PredSinkListItem[]; limits: PredSinkLimits }>(`/workspaces/${workspace_id}/prediction-sinks`)
+      .then((r) => r.data),
+  writeBack: (workspace_id: string, connection_id: string) =>
+    api
+      .get<PredWriteBack>(`/workspaces/${workspace_id}/connections/${connection_id}/write-back`)
+      .then((r) => r.data),
+  setWriteBack: (
+    workspace_id: string,
+    connection_id: string,
+    body: { enabled: boolean; allowed_schema?: string | null },
+  ) =>
+    api
+      .put<PredWriteBack>(`/workspaces/${workspace_id}/connections/${connection_id}/write-back`, body)
+      .then((r) => r.data),
 };

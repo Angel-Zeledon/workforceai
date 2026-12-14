@@ -338,7 +338,9 @@
       "costs": "Costes",
       "projects": "Proyectos",
       "agent": "Agente de IA",
-      "agentChat": "Chat"
+      "agentChat": "Chat",
+      "runBoards": "Gráficos de ejecuciones",
+      "runBoard": "Gráfico de ejecuciones"
     }
   },
   "access": {

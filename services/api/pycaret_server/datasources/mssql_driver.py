@@ -35,6 +35,7 @@ from pycaret_server.datasources._sql_common import (
     make_engine,
     sample_rows_from_dataframe,
 )
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -104,7 +105,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return incremental.wrap_query(_resolve_query_base(config), config, "sqlserver", _quote_ident)
 
 
-class SqlServerDriver(ProbedConnection, DatasourceDriver):
+class SqlServerDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "sqlserver"
 
     def _url(self, config: dict[str, Any], secret_value: str | None) -> Any:

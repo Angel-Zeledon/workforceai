@@ -31,6 +31,7 @@ from pycaret_server.datasources._sql_common import (
     make_engine,
     sample_rows_from_dataframe,
 )
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -116,7 +117,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return incremental.wrap_query(_resolve_query_base(config), config, "mysql", _quote_ident)
 
 
-class MySQLDriver(ProbedConnection, DatasourceDriver):
+class MySQLDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "mysql"
     #: SQL dialect passed to ``sql_guard`` (the MariaDB subclass sets ``"mariadb"``).
     dialect = "mysql"

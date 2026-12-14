@@ -33,6 +33,7 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -180,7 +181,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return incremental.wrap_query(_resolve_query_base(config), config, "snowflake", _quote_ident)
 
 
-class SnowflakeDriver(ProbedConnection, DatasourceDriver):
+class SnowflakeDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "snowflake"
 
     def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:

@@ -1,0 +1,67 @@
+---
+sourceHash: "491fff9b375e"
+title: "Elige el modelo en el que trabajan tus agentes"
+description: "Conecta las claves propias de tu empresa o un modelo local, lee la política de modelos y decide qué pasa cuando un departamento llega a su presupuesto."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "Deberías poder decir qué modelo responde a tus agentes, si usa claves propias o corre dentro de tu red, y qué pasa cuando un departamento llega al tope de su presupuesto."
+---
+
+En este paso verás cómo decide tu empresa qué modelo de IA hay detrás de cada agente. Importa porque el modelo decide qué datos salen del edificio, cuánto cuesta cada respuesta y si la plataforma sigue funcionando sin internet.
+
+## La idea
+
+La plataforma se instala en la infraestructura de tu empresa, así que no trae un modelo que debas usar. La empresa elige entre dos caminos, y puede mezclarlos:
+
+- **Un proveedor externo con tus propias claves.** OpenAI, Anthropic (Claude), Gemini, DeepSeek, Kimi o Azure OpenAI. La clave es de la empresa, se guarda cifrada y nunca se vuelve a mostrar, y el proveedor cobra directamente a la empresa.
+- **Un modelo en tus propios servidores.** vLLM, Ollama, LM Studio o Hugging Face TGI, o cualquier servicio que hable el formato de OpenAI. Solo necesita su dirección y el nombre del modelo, y ninguna clave salvo que tu servidor la pida. Junto con la instalación sin conexión, nada necesita salir de la red.
+
+Alrededor de esa elección hay tres controles que la empresa fija una vez y que siguen todos los agentes:
+
+- **Orden y alternativas.** Los administradores ordenan los proveedores por preferencia. Si el primero falla o no está disponible, responde el siguiente, y se puede consultar primero a un modelo local. Una lista de proveedores permitidos hace de techo: nada fuera de ella se usa nunca.
+- **Ruteo por complejidad y coste.** No toda llamada necesita el modelo más grande. Enrutar, clasificar, resumir y dividir un pedido pueden usar un modelo pequeño; planificar y razonar con dificultad, uno grande; el resto usa el modelo normal del proveedor. El nivel solo cambia qué modelo de un proveedor ya permitido responde, nunca qué proveedor.
+- **Presupuestos por departamento.** Cada departamento tiene un presupuesto mensual (o por año fiscal), y cada tope elige qué pasa al llegar a él: avisar y seguir, pedir aprobación del excedente (lo normal) o detener. Un modelo local cuenta cero en el presupuesto de IA, porque su coste es tu propio equipo.
+
+<Note>
+Los niveles, el orden de los proveedores y la lista de permitidos los deciden tus administradores al instalar o configurar la plataforma. En estas pantallas ves su efecto; como usuario normal no los fijas.
+</Note>
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Tu empresa**, y busca la sección **Modelo de IA**. Cada proveedor tiene su tarjeta: Gemini (Google), OpenAI, Claude (Anthropic), Kimi (Moonshot), DeepSeek, Azure OpenAI, **OpenAI-compatible** y los locales (vLLM, Ollama, LM Studio, Hugging Face TGI) marcados como locales. Solo ven esta sección los propietarios y los administradores.
+2. Para un proveedor externo, pulsa **Configurar** en su tarjeta (o **Usar mi propia clave**), pega la **Clave de API**, elige el **Modelo** o escribe otro nombre, y abre **Opciones avanzadas** si tu proveedor necesita una **URL base (opcional)**. Pulsa **Probar conexión**: la respuesta dice si funciona, si rechazaron la clave, si la cuenta no tiene saldo o si el modelo no existe.
+3. Para un modelo local, configura la tarjeta de tu servidor. Escribe su dirección como URL base y el nombre del modelo; la **Clave de API (opcional)** puede quedar vacía. Pulsa **Probar conexión** y luego **Guardar**.
+4. Pulsa **Usar este modelo** en la tarjeta que quieres activa. La tarjeta mostrará **En uso**. Para retirar una clave, usa **Quitar clave**.
+5. Abre la **Consola de administración**, luego **Políticas**, y lee **Política de modelos**. Muestra lo que rige hoy en tu empresa: qué proveedores están permitidos y en qué orden. Si dice **Sin configurar (valores por defecto)**, no se restringió nada.
+6. Abre **Gasto y límites**. En la tabla de departamentos, lee **Presupuesto del periodo (USD)** y la columna **Al llegar al tope**. Elige para cada departamento **Avisar y seguir**, **Pedir aprobación del excedente** o **Detener (para pruebas y experimentos)**. La nota bajo la tabla dice que se avisa a los responsables y a la dirección al llegar al 80 %.
+7. Cuando se llega a un tope con la aprobación elegida, aparece una solicitud en **Te necesitan** como **Extra de presupuesto**. Quien aprueba escribe **Extra para este periodo (USD)** y pulsa **Aprobar el extra** o **Ahora no**. El extra sube el tope solo en ese periodo; en el siguiente vuelve el presupuesto de siempre, y el trabajo que ya está en marcha nunca se corta.
+
+</Steps>
+
+<Note>
+Sigue el paso con una empresa de prueba, no con la de producción. Una clave o un nombre de modelo equivocados solo muestran un mensaje claro en la prueba, y nada se envía a tus usuarios.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** Serás quien suela conectar el modelo: un servidor local dentro de la red, o una clave de proveedor guardada en tu proceso de secretos. Revisa la política de modelos después de cualquier cambio y, si trabajas sin internet, confirma en la comprobación **Modo sin conexión** de la pantalla de licencia que no hay ningún destino fuera de tu red.
+- **Científicos de datos.** El modelo es parte de cada resultado, así que anota cuál respondió cuando compares salidas o ejecutes una evaluación; otro modelo u otro nivel es otro experimento. Un modelo local es también la forma natural de probar un modelo más pequeño o ajustado con datos de la empresa sin enviarlos fuera.
+- **Analistas de datos.** No eliges el modelo, pero notas el presupuesto. Si tu departamento llega a su tope y la política es pedir aprobación, tus pedidos no se pierden: esperan a que se apruebe el extra. Si dice detener, pregunta a tu responsable.
+
+## Errores comunes
+
+- Creer que un modelo local no requiere preparación. Necesita un servidor al que tus agentes lleguen, equipo suficiente y una prueba honesta: el resultado de **Probar conexión** es la primera prueba, no la última.
+- Permitir un solo proveedor y olvidar una alternativa. Si cae o su clave se queda sin saldo, los agentes no tienen a quién recurrir.
+- Poner detener al llegar al tope en un departamento de producción. Detener es para pruebas y experimentos; lo normal es pedir aprobación del excedente.
+- Leer el presupuesto como la factura del proveedor. El presupuesto de la plataforma cuenta el gasto de los agentes; la factura del proveedor es otro documento, y un modelo local cuenta cero.
+
+## Si vienes de…
+
+- **Azure OpenAI.** Allí despliegas un modelo en tu propio recurso de Azure y lo llamas con su clave y su endpoint. Ese mismo recurso puede ser una tarjeta aquí, idealmente con endpoint privado, junto a otros proveedores y con los mismos presupuestos y la misma auditoría.
+- **AWS Bedrock.** Bedrock te da un catálogo de modelos detrás de una cuenta de nube. Aquí la empresa elige el proveedor y puede poner un modelo de sus propios servidores en la misma lista, de modo que una sola política cubre ambos.
+- **ChatGPT Enterprise o Claude for Work.** Son puestos de la suscripción del proveedor y de su modelo. Aquí la empresa tiene las claves o el modelo, así que cambiar el modelo de todos los agentes es un ajuste, no un contrato nuevo.
+- **vLLM u Ollama autoalojados.** Ya manejas el servidor; este paso es solo la tarjeta que apunta a los agentes hacia él, con una prueba de conexión y las mismas reglas de aprobación y auditoría que cualquier otro modelo.

@@ -45,6 +45,8 @@ HELPERS = {
     "RefError",
     "InteropError",
     "AgentError",
+    "sink_error",
+    "WriteFrameError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -110,6 +112,9 @@ EXTRA = {
     # agents-ship: stored on an evaluation step / evaluation run, never raised as an ApiError.
     "agent_eval_simulated": "Evaluation run: this action was recorded but not executed.",
     "agent_eval_failed": "The evaluation could not be scored because of an unexpected error.",
+    # Prediction sink: stored on the sink / destination row (``pred_sink.hooks`` / ``writeback``), never raised.
+    "pred_sink_ingest_failed": "The latest predictions could not be added to the published table.",
+    "pred_sink_write_failed": "The predictions could not be written to the database.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.

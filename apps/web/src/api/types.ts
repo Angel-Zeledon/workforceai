@@ -2313,6 +2313,10 @@ export interface PlanLimits {
   max_open_requests?: number | null;
   max_materializations?: number | null;
   max_materialize_rows?: number | null;
+  max_pred_sinks?: number | null;
+  max_pred_sink_rows_per_day?: number | null;
+  max_pred_sink_retention_days?: number | null;
+  max_pred_sink_destinations?: number | null;
   /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
   max_projects?: number | null;
   max_dataset_rows?: number | null;
@@ -2399,7 +2403,9 @@ export interface UsageItem {
     | 'agent_publications'
     | 'agent_memory_items'
     | 'open_requests'
-    | 'materializations';
+    | 'materializations'
+    | 'pred_sinks'
+    | 'pred_sink_rows_today';
   label: string;
   current: number;
   /** `null` means unlimited. */
