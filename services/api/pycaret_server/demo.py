@@ -244,6 +244,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/llm-eval/runs/{run_id}"): _LLM,
     ("PUT", "/llm-endpoints/{endpoint_id}/monitor/settings"): _LLM,
     ("DELETE", "/llm-endpoints/{endpoint_id}/monitor/samples"): _LLM,
+    # ragops guardrails attached to a gateway endpoint (INT22b: base failure fixed).
+    ("PUT", "/llm-endpoints/{endpoint_id}/guardrails"): _LLM,
+    ("DELETE", "/llm-endpoints/{endpoint_id}/guardrails"): _LLM,
     ("POST", "/llm-alerts/{alert_id}/acknowledge"): _LLM,
     ("POST", "/monitor-alerts/{alert_id}/acknowledge"): _NOTIFY,
     ("POST", "/workspaces/{workspace_id}/llm-providers"): _CONNECT,
