@@ -1,0 +1,56 @@
+---
+sourceHash: "45d500c7d082"
+title: "Contratos de datos y frescura"
+description: "Guarda un contrato por dataset (columnas, límites de filas, un límite de frescura), compruébalo tras cada actualización y con una programación, y recibe un webhook, un correo y un evento de actividad cuando se incumple y otra vez cuando se recupera."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Un **contrato de datos** es lo que un dataset promete a quienes lo consumen. `POST /data-contracts/check` compara un dataset con un contrato una vez y no guarda nada. Un **contrato guardado** mantiene la promesa junto al dataset: se comprueba solo, cada comprobación queda registrada y un incumplimiento se convierte en una alerta.
+
+## El contrato
+
+```
+PUT /api/v1/data-sources/{data_source_id}/contract
+{"spec": {
+   "columns": [{"name": "id", "dtype": "int", "nullable": false},
+               {"name": "importe", "dtype": "float", "min": 0}],
+   "min_rows": 1000, "max_rows": 5000000, "max_row_change_pct": 30,
+   "freshness_sla_hours": 6,
+   "max_age_hours": 24, "date_column": "creado_en"},
+ "check_on_refresh": true,
+ "alerts": {"webhook": true, "email": true}}
+```
+
+| Clave | Código de incumplimiento | Significado |
+| --- | --- | --- |
+| `columns` | `contract_column_missing`, `contract_type_mismatch`, `contract_null_not_allowed`, `contract_out_of_range`, `contract_unexpected_value`, `contract_dates_unparseable` | el esquema y los valores de cada columna (`dtype` es `int`, `float`, `str`, `bool` o `datetime`) |
+| `min_rows`, `max_rows` | `contract_too_few_rows`, `contract_too_many_rows` | límites de volumen |
+| `max_row_change_pct` | `contract_volume_change` (aviso) | lo máximo que puede moverse el número de filas entre dos comprobaciones |
+| `freshness_sla_hours` | `contract_sla_missed` | horas desde que los datos se **actualizaron** por última vez (última actualización, ejecución de modelo o carga correcta) |
+| `max_age_hours` + `date_column` | `contract_stale_data` (aviso) | qué antigüedad puede tener el valor más reciente **dentro de los datos** |
+
+Los errores dejan el contrato en `breached`; los avisos solo aparecen en la lista. `POST .../contract/suggest` propone un contrato a partir de los datos actuales; no se guarda nada hasta que lo envías con `PUT`. `DELETE` quita el contrato y su historial.
+
+## Cuándo se comprueba
+
+- tras cada actualización del dataset y tras cada ejecución de un [modelo SQL](/docs/api/sql-models/) que lo produce (`check_on_refresh`, activo por defecto);
+- con una programación: `PUT .../contract/schedule {"frequency": "hourly" | "daily" | "weekly" | "off"}`. Esto detecta una fuente que se paró en silencio: nada la actualiza, así que se agota el límite de frescura;
+- a demanda: `POST .../contract/check`.
+
+`GET .../contract/checks` lista las últimas 50 comprobaciones con sus incumplimientos (cada uno con `code` estable, `severity`, `count` y un mensaje en inglés y en español). `GET /workspaces/{id}/data-freshness` devuelve, para cada dataset, su antigüedad, su límite y su estado (`fresh`, `stale`, `no_sla` o `unknown`); la aplicación web lo muestra como una insignia en la lista de datasets.
+
+## Alertas
+
+Un incumplimiento se avisa **una sola vez**, cuando empieza o cuando cambia su conjunto de errores, y otra vez cuando el contrato se cumple de nuevo. No se envía nada por cada comprobación que falla.
+
+| Canal | Evento | Notas |
+| --- | --- | --- |
+| webhook | `data_contract.breached`, `data_contract.recovered` | el payload trae `workspace_id`, `data_source_id`, `name`, `contract_id`, `violations` (hasta 10) y `breach_since`; suscríbete como a cualquier otro [webhook](/docs/api/webhooks/) |
+| correo | el autor del contrato | sigue `alerts.email` |
+| feed de actividad | `data_contract.breached` / `recovered` | cuando el módulo de actividad está instalado |
+
+## Límites
+
+La cuenta de evaluación alojada permite un número limitado de contratos guardados (se ve en Uso y límites); por encima, `contract_limit_reached`.

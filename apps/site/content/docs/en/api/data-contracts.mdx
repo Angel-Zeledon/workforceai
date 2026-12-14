@@ -1,0 +1,55 @@
+---
+title: "Data contracts and freshness"
+description: "Store a contract per dataset (columns, row bounds, a freshness limit), check it after every refresh and on a schedule, and get one webhook, email and activity event when it is breached and again when it recovers."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+A **data contract** is what a dataset promises its consumers. `POST /data-contracts/check` compares a dataset with a contract once and stores nothing. A **stored contract** keeps the promise with the dataset: it is checked automatically, every check is recorded, and a breach becomes an alert.
+
+## The contract
+
+```
+PUT /api/v1/data-sources/{data_source_id}/contract
+{"spec": {
+   "columns": [{"name": "id", "dtype": "int", "nullable": false},
+               {"name": "amount", "dtype": "float", "min": 0}],
+   "min_rows": 1000, "max_rows": 5000000, "max_row_change_pct": 30,
+   "freshness_sla_hours": 6,
+   "max_age_hours": 24, "date_column": "created_at"},
+ "check_on_refresh": true,
+ "alerts": {"webhook": true, "email": true}}
+```
+
+| Key | Breach code | Meaning |
+| --- | --- | --- |
+| `columns` | `contract_column_missing`, `contract_type_mismatch`, `contract_null_not_allowed`, `contract_out_of_range`, `contract_unexpected_value`, `contract_dates_unparseable` | the schema and the values of each column (`dtype` is `int`, `float`, `str`, `bool` or `datetime`) |
+| `min_rows`, `max_rows` | `contract_too_few_rows`, `contract_too_many_rows` | volume bounds |
+| `max_row_change_pct` | `contract_volume_change` (warning) | the biggest move of the row count between two checks |
+| `freshness_sla_hours` | `contract_sla_missed` | hours since the data was last **brought up to date** (last good refresh, model run or upload) |
+| `max_age_hours` + `date_column` | `contract_stale_data` (warning) | how old the newest value **in the data** may be |
+
+Errors make the contract `breached`; warnings only appear in the list. `POST .../contract/suggest` proposes a contract from the data as it is now; nothing is stored until you `PUT` it. `DELETE` removes the contract and its history.
+
+## When it is checked
+
+- after every refresh of the dataset and after every run of a [SQL model](/docs/api/sql-models/) that produces it (`check_on_refresh`, on by default);
+- on a schedule: `PUT .../contract/schedule {"frequency": "hourly" | "daily" | "weekly" | "off"}`. This is what catches a source that silently stopped: nothing refreshes, so the freshness limit runs out;
+- on demand: `POST .../contract/check`.
+
+`GET .../contract/checks` lists the last 50 checks with their violations (each has a stable `code`, `severity`, `count` and a message in English and Spanish). `GET /workspaces/{id}/data-freshness` returns, for every dataset, its age, its limit and its status (`fresh`, `stale`, `no_sla` or `unknown`); the web app shows it as a badge on the datasets list.
+
+## Alerts
+
+A breach is announced **once**, when it starts or when its set of errors changes, and again when the contract is met. Nothing is sent for each failing check.
+
+| Channel | Event | Notes |
+| --- | --- | --- |
+| webhook | `data_contract.breached`, `data_contract.recovered` | payload has `workspace_id`, `data_source_id`, `name`, `contract_id`, `violations` (up to 10) and `breach_since`; subscribe like any other [webhook](/docs/api/webhooks/) |
+| email | the author of the contract | follows `alerts.email` |
+| activity feed | `data_contract.breached` / `recovered` | when the activity module is installed |
+
+## Limits
+
+The hosted evaluation account allows a limited number of stored contracts (shown under Usage and limits); above it, `contract_limit_reached`.

@@ -150,10 +150,12 @@
     "notebookServers": "Servidores de notebooks",
     "deviceSignIn": "Inicio de sesión de la CLI",
     "roles": "Roles y permisos",
-    "identity": "SSO y aprovisionamiento"
+    "identity": "SSO y aprovisionamiento",
+    "transforms": "Modelos SQL"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
-    "featureStore": "Almacén de variables"
+    "featureStore": "Almacén de variables",
+    "transforms": "Modelos SQL"
   }
 }

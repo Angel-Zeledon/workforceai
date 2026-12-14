@@ -2273,6 +2273,11 @@ export interface PlanLimits {
   max_labeling_items?: number | null;
   max_validation_suites?: number | null;
   max_validation_runs_per_day?: number | null;
+  /** w1-de-transforms: SQL models, model runs per day, partitions of one backfill, stored data contracts. */
+  max_transform_models?: number | null;
+  max_transform_runs_per_day?: number | null;
+  max_backfill_partitions?: number | null;
+  max_data_contracts?: number | null;
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
@@ -2316,6 +2321,9 @@ export interface UsageItem {
     | 'feature_stream_ingests'
     | 'feature_transforms'
     | 'quarantined_rows'
+    | 'transform_models'
+    | 'transform_runs_today'
+    | 'data_contracts'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'

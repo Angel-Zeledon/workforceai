@@ -26,6 +26,8 @@ import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enText from '@/i18n/locales/en/text.json';
 import enTraining from '@/i18n/locales/en/training.json';
+import enTransforms from '@/i18n/locales/en/transforms.json';
+import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
@@ -67,6 +69,8 @@ import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esText from '@/i18n/locales/es/text.json';
 import esTraining from '@/i18n/locales/es/training.json';
+import esTransforms from '@/i18n/locales/es/transforms.json';
+import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
@@ -126,6 +130,7 @@ export const en = {
   admin: enAdmin,
   valreport: enValreport,
   training: enTraining,
+  transforms: enTransforms,
   help: {
     automl: enHelpAutoml,
     data: enHelpData,
@@ -136,6 +141,7 @@ export const en = {
     terms: enHelpTerms,
     valreport: enHelpValreport,
     training: enHelpTraining,
+    transforms: enHelpTransforms,
     workspace: enHelpWorkspace,
   },
 } as const;
@@ -174,6 +180,7 @@ export const es: Record<Namespace, ResourceKey> = {
   admin: esAdmin,
   valreport: esValreport,
   training: esTraining,
+  transforms: esTransforms,
   help: {
     automl: esHelpAutoml,
     data: esHelpData,
@@ -184,6 +191,7 @@ export const es: Record<Namespace, ResourceKey> = {
     terms: esHelpTerms,
     valreport: esHelpValreport,
     training: esHelpTraining,
+    transforms: esHelpTransforms,
     workspace: esHelpWorkspace,
   },
 };

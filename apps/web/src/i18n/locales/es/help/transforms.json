@@ -1,0 +1,142 @@
+{
+  "model": {
+    "title": "Modelo SQL",
+    "body": "Una sentencia SELECT con nombre. Puede leer datasets, tablas de una conexión y otros modelos. Cada ejecución guarda su resultado como una versión de dataset, así lo que va después siempre tiene una tabla que leer."
+  },
+  "reference": {
+    "title": "Referencias",
+    "body": "Escribe [[model:nombre]] para otro modelo, [[data:Nombre]] para un dataset, [[table:Conexión/esquema.tabla]] para una tabla leída donde vive, y [[var:start]] para un valor de la ejecución, como una fecha de relleno."
+  },
+  "materialize": {
+    "title": "Se guarda como",
+    "body": "Vista: no se guarda, otros modelos la incluyen. Tabla: se reconstruye en cada ejecución. Incremental: solo se leen las filas más nuevas que el máximo guardado y se combinan con la tabla, mucho más barato con datos grandes que crecen."
+  },
+  "uniqueKey": {
+    "title": "Clave única",
+    "body": "Las columnas que identifican una fila. Si una fila nueva tiene la misma clave que una guardada, la reemplaza; las filas con claves nuevas se añaden. Sin clave, las filas nuevas solo se añaden."
+  },
+  "incrementalColumn": {
+    "title": "Columna incremental",
+    "body": "Una columna que solo crece, como updated_at o un id. Cada ejecución lee solo las filas por encima del mayor valor ya guardado. Déjala vacía para leer todo y combinar por clave."
+  },
+  "engine": {
+    "title": "Motor",
+    "body": "Automático se ejecuta en el origen cuando todo lo que lee el modelo está en una conexión, así trabaja la base de datos; si no, se ejecuta localmente con DuckDB sobre los datos cargados. Elige uno para forzarlo."
+  },
+  "freshness": {
+    "title": "Frescura",
+    "body": "Hace cuánto se actualizaron los datos por última vez. Con un límite definido, se marca como desactualizado al superarlo, y un contrato de datos lo convierte en una alerta."
+  },
+  "tests": {
+    "title": "Pruebas",
+    "body": "Comprobaciones sobre el resultado antes de guardarlo: sin vacíos, únicos, rangos, valores permitidos y relaciones con otro modelo. Si una prueba falla se conserva la versión anterior; un aviso solo informa."
+  },
+  "docs": {
+    "title": "Documentación",
+    "body": "Las descripciones y notas de columnas que escribes aquí aparecen en la referencia generada, junto a las columnas, las pruebas y los modelos que leen este."
+  },
+  "description": {
+    "title": "Descripción",
+    "body": "Una o dos frases sobre para qué sirve esta tabla y quién la usa."
+  },
+  "columnNotes": {
+    "title": "Notas de columnas",
+    "body": "Qué significa cada columna. Una línea por columna con la forma columna: nota."
+  },
+  "tags": {
+    "title": "Etiquetas",
+    "body": "Marcas para agrupar modelos. Una ejecución puede elegir modelos por etiqueta."
+  },
+  "name": {
+    "title": "Nombre del modelo",
+    "body": "Minúsculas, dígitos y guiones bajos, empezando por una letra. Otros modelos lo citan con [[model:nombre]]."
+  },
+  "writeTo": {
+    "title": "Escribir en una tabla",
+    "body": "Además del dataset, copia el resultado en una tabla de una conexión, añadiendo filas o combinando por la clave. La conexión necesita permiso de escritura."
+  },
+  "versions": {
+    "title": "Versiones",
+    "body": "Cada cambio del SQL o de cómo se ejecuta el modelo se guarda como una versión nueva. Usa un SQL anterior para volver atrás y guarda."
+  },
+  "dag": {
+    "title": "DAG",
+    "body": "Un grafo de qué lee a qué. Un modelo se ejecuta después de todo lo que lee, y un círculo de referencias se rechaza."
+  },
+  "run": {
+    "title": "Ejecutar modelos",
+    "body": "Los modelos se ejecutan en orden de dependencia. Un fallo omite solo los modelos que dependen de él. Se crean versiones de dataset solo cuando el contenido cambió."
+  },
+  "opt_upstream": {
+    "title": "Y lo que leen",
+    "body": "Añade los modelos que leen los elegidos, para reconstruir un cambio desde sus fuentes."
+  },
+  "opt_downstream": {
+    "title": "Y lo que los lee",
+    "body": "Añade los modelos que leen a los elegidos, para actualizar también a sus consumidores."
+  },
+  "opt_full_refresh": {
+    "title": "Reconstruir los incrementales",
+    "body": "Ignora el máximo guardado y reconstruye los modelos incrementales desde cero."
+  },
+  "opt_tests": {
+    "title": "Ejecutar pruebas",
+    "body": "Comprueba cada modelo antes de guardar su resultado. Desactívalo solo para investigar."
+  },
+  "backfillRange": {
+    "title": "Rango de fechas",
+    "body": "Ambos días se incluyen. Cada partición es un día, hora, semana o mes, y el SQL lee sus límites como [[var:start]] y [[var:end]]."
+  },
+  "partition": {
+    "title": "Partición",
+    "body": "El tramo de tiempo que atiende una ejecución. Los tramos pequeños se reintentan barato y corren en paralelo; los grandes necesitan menos ejecuciones."
+  },
+  "concurrency": {
+    "title": "A la vez",
+    "body": "Cuántas particiones corren juntas. Mantenlo bajo en servidores compartidos."
+  },
+  "retries": {
+    "title": "Reintentos",
+    "body": "Cuántas veces se reintenta una partición fallida antes de darla por fallida."
+  },
+  "contract": {
+    "title": "Contrato de datos",
+    "body": "Una promesa guardada sobre un dataset: columnas y tipos, límites de filas y qué tan reciente debe ser. Se comprueba tras cada actualización y con una programación, y un incumplimiento envía una alerta."
+  },
+  "contractRows": {
+    "title": "Límites de filas",
+    "body": "Las filas mínimas y máximas que puede tener el dataset. Una tabla de pronto vacía o duplicada suele indicar una carga rota."
+  },
+  "contractChange": {
+    "title": "Mayor cambio de filas",
+    "body": "El mayor porcentaje que puede variar el número de filas entre dos comprobaciones. Un salto mayor se avisa como advertencia."
+  },
+  "contractAge": {
+    "title": "Valor más reciente",
+    "body": "Qué antigüedad puede tener el valor más reciente de la columna de fecha. Mira los datos en sí, a diferencia del límite de frescura, que mira cuándo los actualizamos por última vez."
+  },
+  "contractColumns": {
+    "title": "Columnas",
+    "body": "Las columnas que debe conservar el dataset, con tipo, si pueden estar vacías, rangos, valores permitidos o un patrón. Una columna que falta o cambia de tipo es un incumplimiento."
+  },
+  "contractAlerts": {
+    "title": "Alertas",
+    "body": "Un incumplimiento se avisa una vez, al empezar, y otra al resolverse. Los webhooks van a tus suscripciones; el correo va al autor del contrato."
+  },
+  "contractSchedule": {
+    "title": "Comprobación programada",
+    "body": "Comprueba el contrato aunque nada lo actualice, para detectar por su límite de frescura una fuente que se paró en silencio."
+  },
+  "sync": {
+    "title": "Sincronización incremental",
+    "body": "En vez de copiar toda la tabla en cada actualización, lee solo las filas posteriores a un cursor y las combina con la copia guardada. Mucho más ligero con tablas grandes."
+  },
+  "syncMode": {
+    "title": "Modo de sincronización",
+    "body": "Leer todo: toda la tabla cada vez. Filas nuevas combinadas por clave: las filas cambiadas reemplazan a las suyas. Filas nuevas añadidas: para registros que no cambian."
+  },
+  "cursor": {
+    "title": "Columna cursor",
+    "body": "Una columna que solo crece, como updated_at o un id autoincremental. La siguiente actualización pide a la base solo las filas con un valor mayor."
+  }
+}

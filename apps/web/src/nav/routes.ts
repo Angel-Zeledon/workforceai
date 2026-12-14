@@ -181,6 +181,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.customers', path: `${W}/customers`, level: 'auto', section: 'data', title: 'app.pageTitles.customers', crumb: 'customers', parent: 'workspace.data' },
   { id: 'workspace.labeling', path: `${W}/labeling`, level: 'auto', section: 'data', title: 'app.pageTitles.labeling', crumb: 'labeling', parent: 'workspace.data' },
   { id: 'workspace.labelingProject', path: `${W}/labeling/:projectId`, level: 'auto', section: 'data', title: 'app.pageTitles.labelingProject', crumb: 'labelingProject', parent: 'workspace.labeling' },
+  { id: 'workspace.transforms', path: `${W}/transforms`, level: 'auto', section: 'data', title: 'app.pageTitles.transforms', crumb: 'transforms', parent: 'workspace.data' },
   { id: 'workspace.featureStore', path: `${W}/feature-store`, level: 'auto', section: 'data', title: 'app.pageTitles.featureStore', crumb: 'featureStore', parent: 'workspace.data' },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
@@ -344,7 +345,10 @@ export const MAIN_NAV: readonly NavItemDef[] = [
     icon: Database,
     routeId: 'workspace.data',
     scope: 'either',
-    children: [{ key: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore' }],
+    children: [
+      { key: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore' },
+      { key: 'transforms', label: 'transforms', icon: Workflow, routeId: 'workspace.transforms' },
+    ],
   },
   { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project', workspaceRouteId: 'workspace.pipelines' },
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },

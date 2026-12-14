@@ -1,0 +1,142 @@
+{
+  "model": {
+    "title": "SQL model",
+    "body": "A SELECT statement with a name. It can read datasets, connection tables and other models. Each run keeps its result as a dataset version, so downstream work always has a table to read."
+  },
+  "reference": {
+    "title": "References",
+    "body": "Write [[model:name]] for another model, [[data:Name]] for a dataset, [[table:Connection/schema.table]] for a table read where it lives, and [[var:start]] for a value of the run, such as a backfill date."
+  },
+  "materialize": {
+    "title": "Kept as",
+    "body": "View: never stored, other models inline it. Table: rebuilt every run. Incremental: only rows newer than the stored maximum are read and merged into the table, which is far cheaper for big, growing data."
+  },
+  "uniqueKey": {
+    "title": "Unique key",
+    "body": "The columns that identify one row. When a new row has the same key as a stored one, it replaces it; rows with new keys are added. Without a key, new rows are only added."
+  },
+  "incrementalColumn": {
+    "title": "Incremental column",
+    "body": "A column that only grows, such as updated_at or an id. Each run reads only rows above the largest value already stored. Leave it empty to read everything and merge by key."
+  },
+  "engine": {
+    "title": "Engine",
+    "body": "Automatic runs on the source when everything the model reads lives on one connection, so the database does the work; otherwise it runs locally on DuckDB over the data it loads. Choose one to force it."
+  },
+  "freshness": {
+    "title": "Freshness",
+    "body": "How long ago the data was last brought up to date. With a limit set, it shows as stale once it is older than the limit, and a data contract turns that into an alert."
+  },
+  "tests": {
+    "title": "Tests",
+    "body": "Checks run on the result before it is stored: not empty, unique, ranges, allowed values, and relationships to another model. A failing test keeps the previous version in place; a warning only reports."
+  },
+  "docs": {
+    "title": "Documentation",
+    "body": "Descriptions and column notes you write here are shown in the generated reference, next to the columns, tests and the models that read this one."
+  },
+  "description": {
+    "title": "Description",
+    "body": "One or two sentences on what this table is for and who uses it."
+  },
+  "columnNotes": {
+    "title": "Column notes",
+    "body": "What each column means. One line per column in the form column: note."
+  },
+  "tags": {
+    "title": "Tags",
+    "body": "Labels to group models. A run can select models by tag."
+  },
+  "name": {
+    "title": "Model name",
+    "body": "Lowercase letters, digits and underscores, starting with a letter. Other models refer to it with [[model:name]]."
+  },
+  "writeTo": {
+    "title": "Write to a table",
+    "body": "Besides the dataset, copy the result into a table of a connection, either appending rows or merging on the key. The connection needs write permission."
+  },
+  "versions": {
+    "title": "Versions",
+    "body": "Every change to the SQL or to how the model runs is saved as a new version. Use an older SQL to go back, then save."
+  },
+  "dag": {
+    "title": "DAG",
+    "body": "A graph of what reads what. A model runs after everything it reads, and a circle of references is refused."
+  },
+  "run": {
+    "title": "Running models",
+    "body": "Models run in dependency order. A failure skips only the models that depend on it. Dataset versions are created only when the content changed."
+  },
+  "opt_upstream": {
+    "title": "Also what they read",
+    "body": "Adds the models the chosen ones read, so a change is rebuilt from its sources."
+  },
+  "opt_downstream": {
+    "title": "Also what reads them",
+    "body": "Adds the models that read the chosen ones, so their consumers are refreshed too."
+  },
+  "opt_full_refresh": {
+    "title": "Rebuild incremental models",
+    "body": "Ignores the stored maximum and rebuilds incremental models from scratch."
+  },
+  "opt_tests": {
+    "title": "Run tests",
+    "body": "Checks each model before its output is stored. Turn off only to investigate."
+  },
+  "backfillRange": {
+    "title": "Date range",
+    "body": "Both days are included. Each partition is one day, hour, week or month, and the SQL reads its bounds as [[var:start]] and [[var:end]]."
+  },
+  "partition": {
+    "title": "Partition",
+    "body": "The slice of time one run handles. Smaller slices retry cheaply and run in parallel, larger ones need fewer runs."
+  },
+  "concurrency": {
+    "title": "At the same time",
+    "body": "How many partitions run together. Keep it low on shared servers."
+  },
+  "retries": {
+    "title": "Retries",
+    "body": "How many times a failed partition is tried again before it is marked failed."
+  },
+  "contract": {
+    "title": "Data contract",
+    "body": "A stored promise about a dataset: columns and types, row bounds, and how recent it must be. It is checked after each refresh and on a schedule, and a breach sends one alert."
+  },
+  "contractRows": {
+    "title": "Row bounds",
+    "body": "The fewest and most rows the dataset may have. A sudden empty or doubled table usually means a broken load."
+  },
+  "contractChange": {
+    "title": "Largest row change",
+    "body": "The biggest percentage the row count may move between two checks. A bigger jump is reported as a warning."
+  },
+  "contractAge": {
+    "title": "Newest value",
+    "body": "How old the most recent value of the date column may be. It looks at the data itself, unlike the freshness limit, which looks at when we last updated it."
+  },
+  "contractColumns": {
+    "title": "Columns",
+    "body": "The columns the dataset must keep, with type, whether they may be empty, ranges, allowed values or a pattern. A missing or retyped column is a breach."
+  },
+  "contractAlerts": {
+    "title": "Alerts",
+    "body": "A breach is announced once, when it starts, and again when it is fixed. Webhooks go to your subscriptions; the email goes to the author of the contract."
+  },
+  "contractSchedule": {
+    "title": "Scheduled check",
+    "body": "Check the contract even when nothing refreshes it, so a source that silently stopped is caught by its freshness limit."
+  },
+  "sync": {
+    "title": "Incremental sync",
+    "body": "Instead of copying the whole table on every refresh, read only rows past a cursor and merge them into the stored copy. Much lighter on big tables."
+  },
+  "syncMode": {
+    "title": "Sync mode",
+    "body": "Read everything: the whole table each time. New rows merged by key: changed rows replace theirs. New rows added: for logs that never change."
+  },
+  "cursor": {
+    "title": "Cursor column",
+    "body": "A column that only grows, like updated_at or an auto-increment id. The next refresh asks the database only for rows with a larger value."
+  }
+}

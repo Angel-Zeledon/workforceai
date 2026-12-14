@@ -382,7 +382,10 @@
       "poolNodes": "Nodos de pools en marcha",
       "featureStreams": "Flujos de variables",
       "featureTransforms": "Conjuntos de transformaciones",
-      "quarantinedRows": "Filas en cuarentena"
+      "quarantinedRows": "Filas en cuarentena",
+      "transformModels": "Modelos SQL",
+      "transformRunsToday": "Ejecuciones de modelos hoy",
+      "dataContracts": "Contratos de datos"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

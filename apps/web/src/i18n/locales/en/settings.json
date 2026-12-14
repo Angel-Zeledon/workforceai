@@ -382,7 +382,10 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "transformModels": "SQL models",
+      "transformRunsToday": "Model runs today",
+      "dataContracts": "Data contracts"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

@@ -1,0 +1,38 @@
+---
+title: "Incremental sync"
+description: "Read only new rows from a database or warehouse source on each refresh: a cursor column, merge on a key, and a mode per source."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+By default a refresh copies the whole table. For a large, growing table that is wasteful. An **incremental sync** remembers how far the last refresh got and asks the database only for what is newer.
+
+It applies to sources read with SQL: Postgres, MySQL, SQL Server, Oracle, Redshift, Snowflake, BigQuery and Databricks. Other kinds answer `sync_unsupported_source`.
+
+## Modes
+
+| Mode | Reads | Result |
+| --- | --- | --- |
+| `full` | the whole table (the default) | the table as it is |
+| `incremental` | rows whose cursor value is above the last one | rows with a known `keys` value replace the stored ones; the rest are added |
+| `append` | rows above the cursor | added at the end (for logs that never change) |
+
+```
+PUT /api/v1/data-sources/{data_source_id}/sync
+{"mode": "incremental", "cursor_column": "updated_at", "keys": ["id"]}
+```
+
+The cursor column must only grow (`updated_at`, an auto-increment id). The delta is asked of the database as a read-only query, `WHERE cursor_column > last_value`, under the same row cap, time limit and read-only guard as any source query. The merged table becomes the next dataset version, so everything downstream (validation suites, contracts, pipelines, models) sees a normal version, and an unchanged table creates no version.
+
+## State
+
+`GET .../sync` shows the settings and the position reached (`cursor`, how many rows the last read returned, and whether it was a full read). The first refresh after changing the settings reads everything. A version held back by a validation suite or a breaking schema change does not move the position: the next sync starts again from the stored copy.
+
+- `POST .../sync/reset` forgets the position; the next refresh reads everything.
+- `POST /data-sources/{id}/refresh?full=true` refreshes now, ignoring the cursor.
+- The `sync_source` [pipeline step](/docs/api/sql-models/#pipeline-steps) runs a sync inside a DAG, with `full: true` to ignore the cursor.
+
+## What it does not do
+
+Deleted rows are not noticed (the cursor only sees rows that exist), and a row whose cursor does not change is not re-read. When either matters, run a periodic `full` refresh. Change data capture from a log is a different feature.
