@@ -163,7 +163,10 @@ def run_plan(
     s = get_settings()
     df = pred_runner.read_fresh_source(db, ds, user_id)
     if viewer is not None:
-        df = bi_security.secure_frame(db, viewer, "data_source", ds.id, df)
+        try:
+            df = bi_security.secure_frame(db, viewer, "data_source", ds.id, df)
+        except ApiError as exc:
+            raise RunError("row security refused this data", code="report_rls_denied", reason=exc.code) from exc
     cut = len(df) > s.ask_max_rows
     if cut:
         df = df.head(s.ask_max_rows).copy()
