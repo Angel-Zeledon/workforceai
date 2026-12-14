@@ -257,6 +257,8 @@ func (b mcpBackend) Do(ctx context.Context, a mcpserver.Actor, method, path stri
 	rctx := pr.Context()
 	prin, _ := auth.PrincipalFrom(rctx)
 	rctx = context.WithValue(rctx, mcpTrustKey{}, prin)
+	// the outer request ("POST /mcp") carries chi's routing state: a fresh one makes the router route THIS call
+	rctx = context.WithValue(rctx, chi.RouteCtxKey, (*chi.Context)(nil))
 	u := "/api/v1" + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
