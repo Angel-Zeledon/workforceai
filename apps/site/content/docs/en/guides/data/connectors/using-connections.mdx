@@ -1,0 +1,153 @@
+---
+title: "Using connections"
+description: "Test a connection and read its error code, browse schemas, set import options, sync incrementally, and use a connection from SQL, Ask your data, notebooks and pipelines."
+status: complete
+updated: "2026-12-13"
+---
+
+This page covers what is common to every source in [All sources](/docs/guides/data/connectors/): how to test a connection, what each error means, how to browse and import, and how the data is used afterwards.
+
+## Test connection and error codes
+
+Select **Test connection** (or **Test** in **Settings, Connections & secrets**). You see **Connection works**, or **Connection failed** with a message. The message is written by mymlflow, never copied from the vendor's driver, because driver messages can contain hosts, users and request ids. Every failure has a stable **code**, which is also returned by the API and the SDK.
+
+| Code | Message | What to do |
+|---|---|---|
+| `auth_failed` | Authentication failed. Check the user name and the password or key. | Re-enter the credentials; replace the secret if it changed. |
+| `host_unreachable` | Could not reach the database server. Check the host and port, and that this server is allowed to connect to it. | Check the host, the port and the firewall of the source. |
+| `timeout` | The connection timed out. Check the host and port, and any firewall between this server and the database. | Same as above; also check that the service is running. |
+| `database_not_found` | The database was not found. Check the database name. | Correct the database name. |
+| `permission_denied` | Signed in, but this user is not allowed to use the database. | Give the user read rights on what you want to import. |
+| `invalid_config` | A specific message that names the field to fix, for example *Enter the MongoDB host.* | Correct the named field. |
+| `ssl_failed` | The secure (SSL/TLS) connection failed. Check that the database accepts encrypted connections, or change the SSL setting. | Change **SSL mode** or **TLS**, or enable encryption on the source. |
+| `host_blocked` | This address is not allowed. This service connects only to public addresses. | Use a public address. On a self-hosted install the operator can allow private ones. |
+| `driver_unavailable` | This database type is not installed on this server. | Use another type, or ask the operator to install the extra (see [All sources](/docs/guides/data/connectors/)). |
+| `collection_not_found` | The table, collection, index or sheet was not found. Check its name and that this user can see it. | Check the name, and refresh the list. |
+| `invalid_filter` | The filter is not valid JSON, or it uses an operator that is not allowed (server-side scripts and writes are refused). | Fix the JSON, or remove the blocked operator. |
+| `iam_auth_failed` | The cloud sign-in (IAM, Microsoft Entra or a service account) failed. Check the role or identity, the region and that the token has not expired. | Check the identity, the region and the key. |
+| `api_not_enabled` | The service's API is not enabled for this project or account. Enable it in the cloud console and try again. | Enable the API, then test again. |
+| `quota_exceeded` | The service refused the request because a quota or rate limit was reached. Wait a moment and try again. | Wait, or read less data. |
+| `sheet_not_shared` | The spreadsheet is not shared with this service account. Share it (viewer is enough) with the e-mail address inside the key file. | Share the sheet with the key's `client_email`. |
+| `odbc_driver_missing` | The ODBC driver named in the connection is not installed on this server. Install it, or choose one of the installed drivers. | Install the driver, or use an installed one. |
+| `token_expired` | The access token has expired. Create a new token and update the secret. | Create a new token and replace the secret. |
+| `file_format_unreadable` | The file could not be read in the chosen format. Check the format, the delimiter, the encoding and the header row. | Change those settings in the inspect step. |
+| `row_limit_reached` | The import was stopped at the row limit of this account. Add a filter or a smaller range, or import in pieces. | Filter, limit, or import incrementally. |
+
+Other codes you may meet are specific to storage and apps: `bucket_not_found`, `object_not_found`, `credentials_missing`, `ambient_credentials_disabled`, `warehouse_unavailable` and the Shopify ones. Their messages say what to fix.
+
+A failed test does not delete the connection. A successful one records the time; the list shows `ok` or `error`.
+
+## Browse the schema
+
+After a connection works, open its table list. **Browse** lists the tables, collections, indexes, sheets or key patterns it can see. Select one to see its columns: name, type, whether it can be empty.
+
+- For SQL sources the columns come from the database's catalogue (no data is read).
+- For NoSQL sources, columns are **inferred from a sample** of documents, so rare fields may be missing.
+- For sources that cannot describe a table, you see a small preview instead.
+
+## Import options
+
+When you import, a table or a collection can have per-import options. They are stored with the data source, so every refresh uses them.
+
+| Option | Sources | Effect |
+|---|---|---|
+| Table or **SQL query** | SQL sources | One table, or one read-only `SELECT`. |
+| **Filter** | MongoDB, Elasticsearch, OpenSearch, Firestore | Reads only matching documents. |
+| **Projection** | MongoDB, Elasticsearch, OpenSearch, DynamoDB | Reads only the listed fields. |
+| **Limit** | Most sources | A smaller import on purpose. |
+| **Sample size** | NoSQL | Documents used to infer the schema (200 by default). |
+| Format options | Files and buckets | Delimiter, encoding, sheet, header row. See [Files](/docs/guides/data/connectors/files/). |
+| **Incremental key** | Sources marked Incremental | See below. |
+
+## Incremental sync
+
+A first import copies everything. For large tables you can make later refreshes bring only new rows.
+
+1. On the data source, set an **Incremental key**: a column that only grows, such as an id or an `updated_at` timestamp.
+2. Optionally set a **Unique key** (for example the primary key).
+3. **Refresh**. mymlflow finds the largest key value in the previous version, reads only rows with a larger key, and adds them to the previous rows as a new version.
+
+Rules and limits:
+
+- The **first import is always a full read**, and so is a refresh when there is no previous version or the key column is missing from it. You can also force a full read.
+- With a **Unique key**, a changed row replaces its older copy (an update). Without one, rows are only appended, so an updated row appears twice.
+- **Deleted rows stay.** The key only goes up, so a row deleted at the source remains in your copy. Do a full read to drop it.
+- Rows are only seen if their key is **greater** than the largest seen. A change that does not raise the key is not picked up.
+- A new column at the source is added, empty for older rows.
+- The key must be a number, a date or a timestamp, or text that sorts correctly. A boolean cannot be a key.
+- Cassandra needs an indexed key (or **Allow filtering**). Redis and Bigtable have no incremental key. Files, APIs and buckets do not support it.
+
+## Evaluation limits
+
+<Note title="Evaluation accounts only">
+These are limits of the **hosted evaluation**, not of the product. A **licensed install has no limit** on connections or on rows per import, apart from the server's own safety limits.
+</Note>
+
+On an evaluation account:
+
+- A workspace can keep **15 connections**. The Usage page shows how many you use. Creating one more fails with a message that tells you to delete one you no longer use.
+- Each import is limited to **250,000 rows**. An import that would be larger stops with `row_limit_reached` and nothing is saved. Add a filter, lower the limit, or use an incremental key to bring data in pieces.
+
+The evaluation is for testing with sample or non-sensitive data: what you import is stored on our server.
+
+Every account is also held to the server's own safety limits: queries run for at most 120 seconds and return at most 1,000,000 rows by default, and a self-hosted operator can change both.
+
+## Use a connection from SQL
+
+Connections that support **SQL** accept one read-only `SELECT`. Use it to filter, join or choose columns before the data reaches mymlflow:
+
+```sql
+SELECT order_id, customer_id, total, created_at
+FROM sales.orders
+WHERE created_at >= '2026-01-01'
+```
+
+- **Preview rows** shows up to 50 rows without saving anything.
+- **Add data source** runs the query and saves the result as version 1 of a data source. **Refresh now** runs it again and saves a new version.
+- Statements that change data or the database, several statements, and comments are rejected. Queries are limited to 20,000 characters.
+- Sources without SQL (files, NoSQL, APIs) use filters and projections instead.
+
+## Ask your data
+
+**Ask your data** works on a data source, which is a copy. Import the table first. After the first copy, open the data source and ask your question in plain language; the answer comes from the copy, not from a live query to the source. After a refresh, ask again to get the new numbers. See [Metric definitions](/docs/guides/data/metric-definitions/) for how agreed definitions are applied.
+
+## Notebooks and the SDK
+
+In a notebook or script, `client.connectors` does the same as the app. The credential is stored as a secret and never comes back in a response.
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+ws = client.workspaces.list()[0].id
+
+secret = client.connectors.create_secret(ws, name="orders-db-pw", value="...")
+conn = client.connectors.create(
+    ws, name="orders-db", kind="postgres",
+    config={"host": "db.example.com", "database": "shop", "user": "reader"},
+    secret_id=secret["id"],
+)
+
+client.connectors.test(ws, conn["id"])              # {"ok": True, ...} or {"ok": False, "error_code": ...}
+client.connectors.tables(ws, conn["id"])            # ["public.customers", "public.orders"]
+df = client.connectors.read(ws, conn["id"], table="public.orders", limit=1000)
+
+ds = client.connectors.import_table(
+    ws, conn["id"], table="public.orders",
+    options={"incremental_key": "updated_at", "incremental_unique_key": "order_id"},
+)
+client.connectors.refresh(ds.id)                    # later: only new rows
+```
+
+`client.connectors.catalog()` lists every source with its fields, and `client.connectors.kinds("nosql")` lists the kinds of one group.
+
+## Pipelines
+
+A pipeline takes a **data source** as its dataset. Import the table first (the pipeline reads the copy and records which version it used), then pick the data source in the pipeline's **Dataset** step. To retrain on new rows, refresh the data source (by hand or on a schedule) and run the pipeline again. See [Pipeline studio](/docs/guides/pipelines/pipeline-studio/) and [Orchestration](/docs/guides/pipelines/orchestration/).
+
+## Security
+
+- Passwords and keys are stored encrypted as secrets and are never shown again.
+- mymlflow connects from the server and, by default, only to public addresses.
+- Reading is read-only everywhere; filters that run code or write are refused.
+- Only members who can write to the workspace can test, browse, preview or import.

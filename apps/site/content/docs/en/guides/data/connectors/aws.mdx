@@ -1,0 +1,74 @@
+---
+title: "AWS sources"
+description: "Connect Redshift, RDS and Aurora, Athena, DynamoDB and S3: access keys, IAM sign-in, assumed roles, test errors and what each source reads."
+status: complete
+updated: "2026-12-13"
+---
+
+All AWS sources are read-only. The first four read through SQL; DynamoDB reads items; S3 reads files.
+
+## Signing in
+
+The **secret** of an AWS connection holds the credentials. Two shapes are accepted:
+
+- JSON with `access_key_id`, `secret_access_key` and, optionally, `session_token`, or
+- the short form `ACCESS_KEY_ID:SECRET_ACCESS_KEY`.
+
+Options you can combine with it:
+
+- **Role ARN** (`role_arn`): mymlflow assumes this role with the keys and works with the temporary credentials it gets back (valid one hour). Use it for cross-account access.
+- **Server identity**: with no secret, the server's own AWS identity is used, **only if the operator allowed it** (`PYCARET_OBJECT_ALLOW_AMBIENT_CREDENTIALS`, optionally limited to some scopes). Otherwise the test fails with *Using the server's own cloud identity is turned off*.
+- **Region**: must look like `us-east-1` or `eu-west-2`.
+
+Give the identity the least access it needs: read on the tables or items, nothing else.
+
+## Amazon RDS and Aurora (PostgreSQL, MySQL)
+
+Fill in host, port, database, user and, as usual, the password as a secret. Aurora works the same way as RDS.
+
+**IAM sign-in.** Turn on **IAM authentication** and set the **Region**. mymlflow then makes a short-lived database token with the AWS keys (or the server identity, when allowed) and uses it instead of a password; TLS is required. This needs the `aws` extra and a database user that is enabled for IAM. Notes:
+
+- For PostgreSQL, IAM sign-in uses the standard RDS token.
+- For MySQL, IAM sign-in is **partial**: it depends on the MySQL cleartext plugin over TLS, and has not been verified against a live instance.
+
+Set **SSL mode** to `require` or `verify` for password sign-in when the instance demands TLS.
+
+## Amazon Redshift
+
+Fill in host, port, database and user with a password secret. For **IAM sign-in** add the region and either the **cluster identifier** and **database user** (provisioned cluster) or the **workgroup** (Redshift Serverless). The secret then holds the AWS keys.
+
+## Amazon Athena
+
+Athena runs SQL over data in S3. Fill in:
+
+- **Region** (required) and, optionally, the **workgroup** (for example `primary`).
+- **S3 staging directory**: an `s3://bucket/path/` where Athena writes query results, unless the workgroup sets one.
+- **Catalog** and **schema**, optional.
+
+The secret holds AWS keys, or stays empty to use the server identity when allowed. Athena bills by data scanned, and a query can scan a lot: set a **bytes-scanned cutoff** on the workgroup.
+
+## Amazon DynamoDB
+
+A table becomes one flat table. mymlflow reads with `Scan`, so it reads the whole table (up to the row limit); the **schema is inferred from a sample** of items. Options: a comma-separated **projection** of attribute names to read, and an **endpoint URL** for a local or private DynamoDB. Nested maps become `a.b` columns and lists stay as JSON text. An incremental key works if the attribute exists on the items. See [NoSQL](/docs/guides/data/connectors/nosql/).
+
+## Amazon S3 and S3-compatible storage
+
+Read files and folders from S3, MinIO, R2 or Wasabi, and browse them. Setup, formats (CSV, Parquet, JSON, JSON Lines, Excel, Avro, ORC, XML, ODS and Delta Lake folders) and write-back are described in [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/).
+
+## Test connection errors
+
+| Code | Typical cause here | What to do |
+|---|---|---|
+| `iam_auth_failed` | Unrecognised or invalid keys, a role that cannot be assumed, a wrong region | Check the keys, the role ARN and its trust policy, and the region. |
+| `token_expired` | Session keys or an assumed-role token expired | Create new keys and update the secret. |
+| `permission_denied` | The identity may sign in but not read the resource | Grant read access to the table, workgroup or bucket. |
+| `quota_exceeded` | Throttling (for example DynamoDB provisioned throughput) | Wait and try again, or read less. |
+| `collection_not_found` | The table or resource does not exist in that region | Check the name and the region. |
+| `ambient_credentials_disabled` | No secret, and the server identity is not allowed | Link a secret, or ask the operator. |
+| `driver_unavailable` | The client library is not installed | Ask the operator to install the extra. |
+
+The full list of codes is in [Using connections](/docs/guides/data/connectors/using-connections/#test-connection-and-error-codes).
+
+<Note title="What is verified">
+The AWS connectors are built against the vendors' documented interfaces and tested with simulated clients. They have not been run against a live AWS account, so try them on non-critical data first.
+</Note>

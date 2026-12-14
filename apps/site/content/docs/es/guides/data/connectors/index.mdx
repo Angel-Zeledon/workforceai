@@ -1,0 +1,142 @@
+---
+sourceHash: "120915c2976d"
+title: "Todas las fuentes"
+description: "Todos los formatos de archivo, bases de datos, servicios en la nube, almacenes NoSQL, warehouses y APIs que mymlflow puede leer, y qué puedes hacer con cada uno."
+status: complete
+updated: "2026-12-13"
+---
+
+mymlflow lee datos de archivos, bases de datos, servicios en la nube, almacenes NoSQL, warehouses y APIs, y los copia al espacio de trabajo como una fuente de datos con versiones. Esta página lista todas las fuentes. Las siguientes explican cada grupo; [Usar conexiones](/docs/guides/data/connectors/using-connections/) cubre las pruebas, el explorador de esquemas, la sincronización incremental y los límites.
+
+Todos los conectores son de **solo lectura**: mymlflow nunca escribe en una base de datos ni en una API de la que lee. La única excepción son las conexiones a buckets, que pueden escribir archivos de vuelta si lo activas.
+
+## Qué significan las columnas
+
+- **Explorar**: la app lista las tablas, colecciones, índices, hojas o archivos que la conexión puede ver.
+- **Esquema**: la app muestra las columnas de una tabla antes de importarla. En los almacenes NoSQL el esquema se infiere de una muestra de documentos, así que los campos que no están en la muestra no aparecen.
+- **SQL**: puedes escribir un `SELECT` de solo lectura contra la fuente.
+- **Incremental**: las actualizaciones posteriores pueden traer solo las filas más nuevas que la última copia, usando una columna clave. Consulta la [sincronización incremental](/docs/guides/data/connectors/using-connections/#sincronización-incremental).
+- **Paquete / extra**: algunas fuentes necesitan una librería cliente opcional en el servidor. En una instalación con licencia, el operador la instala con el extra indicado (por ejemplo `pip install pycaret-server[mongodb]`). Si el cliente no está instalado, la prueba falla con el código `driver_unavailable`. "Ninguno" significa que no hace falta nada extra.
+
+## Archivos
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| CSV, TSV | sí | vista previa | no | no | ninguno |
+| Excel (.xlsx, .xlsm, .xls) | sí | vista previa | no | no | solo `.xls`: xlrd (`excel-legacy`), BSD-3-Clause |
+| OpenDocument (.ods) | sí | vista previa | no | no | ninguno |
+| JSON, JSON Lines | sí | vista previa | no | no | ninguno |
+| Parquet, ORC | sí | vista previa | no | no | ninguno |
+| Avro | sí | vista previa | no | no | fastavro (`avro`), MIT |
+| XML (tablas simples) | sí | vista previa | no | no | ninguno |
+| Enlace (HTTPS) | sí | vista previa | no | no | ninguno |
+| Bucket (S3, GCS, Azure) | sí | vista previa | no | no | consulta [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/) y [Google](/docs/guides/data/connectors/google/) |
+
+Consulta [Archivos](/docs/guides/data/connectors/files/).
+
+## Bases de datos
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| PostgreSQL | sí | sí | sí | sí | psycopg (`postgres`), LGPL-3.0 |
+| MySQL | sí | sí | sí | sí | pymysql (`mysql`), MIT |
+| MariaDB | sí | sí | sí | sí | pymysql (`mariadb`), MIT |
+| SQL Server | sí | sí | sí | sí | pyodbc (`sqlserver`), MIT; ODBC Driver 18 en el servidor |
+| Oracle Database | sí | sí | sí | sí | oracledb (`oracle`), Apache-2.0 / UPL-1.0 |
+| SQLite (archivo subido) | sí | sí | sí | sí | ninguno |
+| DuckDB (archivo subido) | sí | sí | sí | sí | duckdb (`duckdb`), MIT |
+| ClickHouse | sí | sí | sí | sí | clickhouse-connect (`clickhouse`), Apache-2.0 |
+| Trino | sí | sí | sí | sí | trino (`trino`), Apache-2.0 |
+| Presto | sí | sí | sí | sí | presto-python-client (`presto`), Apache-2.0 |
+| ODBC genérico (incluye Db2) | sí | sí | sí | sí | pyodbc (`odbc`), MIT; el driver ODBC del fabricante en el servidor |
+
+Consulta [Bases de datos](/docs/guides/data/connectors/databases/).
+
+## AWS
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| Amazon Redshift | sí | sí | sí | sí | psycopg (`postgres`), LGPL-3.0 |
+| Amazon RDS / Aurora PostgreSQL | sí | sí | sí | sí | psycopg (`postgres`), LGPL-3.0 |
+| Amazon RDS / Aurora MySQL | sí | sí | sí | sí | pymysql (`mysql`), MIT |
+| Amazon Athena | sí | sí | sí | sí | pyathena (`athena`), MIT |
+| Amazon DynamoDB | sí | muestra | no | sí | boto3 (`aws`), Apache-2.0 |
+| Amazon S3 / compatible con S3 | sí | vista previa | no | no | boto3 (`s3`), Apache-2.0 |
+
+El inicio de sesión IAM en RDS y Redshift también necesita el extra `aws`. Consulta [AWS](/docs/guides/data/connectors/aws/).
+
+## Azure
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| Azure SQL Database / Managed Instance | sí | sí | sí | sí | pyodbc (`sqlserver`), MIT |
+| Azure Synapse Analytics | sí | sí | sí | sí | pyodbc (`sqlserver`), MIT |
+| Azure Database for PostgreSQL | sí | sí | sí | sí | psycopg (`postgres`), LGPL-3.0 |
+| Azure Database for MySQL | sí | sí | sí | sí | pymysql (`mysql`), MIT |
+| Azure Cosmos DB (API NoSQL) | sí | muestra | no | sí | azure-cosmos (`cosmos`), MIT |
+| Azure Blob Storage | sí | vista previa | no | no | azure-storage-blob (`azure`), MIT |
+| Azure Data Lake Storage Gen2 | sí | vista previa | no | no | azure-storage-blob (`azure`), MIT |
+
+El inicio de sesión con Microsoft Entra también necesita el extra `azure`. Consulta [Azure](/docs/guides/data/connectors/azure/).
+
+## Google Cloud
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| BigQuery | sí | sí | sí | sí | google-cloud-bigquery (`bigquery`), Apache-2.0 |
+| Cloud SQL for PostgreSQL | sí | sí | sí | sí | psycopg (`postgres`), LGPL-3.0 |
+| Cloud SQL for MySQL | sí | sí | sí | sí | pymysql (`mysql`), MIT |
+| Cloud SQL for SQL Server | sí | sí | sí | sí | pyodbc (`sqlserver`), MIT |
+| Cloud Spanner | sí | sí | sí | sí | google-cloud-spanner (`spanner`), Apache-2.0 |
+| Firestore | sí | muestra | no | sí | google-cloud-firestore (`firestore`), Apache-2.0 |
+| Cloud Bigtable | sí | muestra | no | no | google-cloud-bigtable (`bigtable`), Apache-2.0 |
+| Google Sheets | sí | sí | no | no | google-auth (`sheets`), Apache-2.0 |
+| Cloud Storage (GCS) | sí | vista previa | no | no | google-cloud-storage (`gcs`), Apache-2.0 |
+
+El **modo conector** de Cloud SQL no está verificado contra el servicio real. Consulta [Google](/docs/guides/data/connectors/google/).
+
+## NoSQL
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| MongoDB | sí | muestra | no (filtro JSON) | sí | pymongo (`mongodb`), Apache-2.0 |
+| Apache Cassandra | sí | muestra | no | sí | cassandra-driver (`cassandra`), Apache-2.0 |
+| Elasticsearch | sí | muestra | no (filtro JSON) | sí | ninguno |
+| OpenSearch | sí | muestra | no (filtro JSON) | sí | ninguno |
+| Redis | sí | muestra | no | no | redis (`redis`), MIT |
+| Amazon DynamoDB, Azure Cosmos DB, Firestore, Bigtable | listados arriba, en su nube | | | | |
+
+Consulta [NoSQL](/docs/guides/data/connectors/nosql/).
+
+## Warehouses
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| Snowflake | sí | sí | sí | sí | snowflake-connector-python (`snowflake`), Apache-2.0 |
+| Databricks SQL | sí | sí | sí | sí | databricks-sql-connector (`databricks`), Apache-2.0 |
+| Spark Connect | sí | sí | sí | sí | pyspark (`spark`), Apache-2.0 |
+
+Las tablas Delta Lake se leen a través de las conexiones a buckets. Consulta [Warehouses](/docs/guides/data/connectors/warehouses/).
+
+## APIs y aplicaciones
+
+| Fuente | Explorar | Esquema | SQL | Incremental | Paquete (extra) y licencia |
+|---|---|---|---|---|---|
+| API REST / JSON | sí | vista previa | no | no | ninguno |
+| Shopify, WooCommerce, HubSpot, Klaviyo, Holded | sí | vista previa | no | no | ninguno |
+| Google Sheets | sí | sí | no | no | consulta Google Cloud arriba |
+
+Consulta [APIs y aplicaciones](/docs/guides/data/connectors/apis/).
+
+## Fuentes que no se ofrecen, y por qué
+
+Faltan dos fuentes a propósito, porque los únicos clientes disponibles tienen licencias que mymlflow no distribuye.
+
+| Fuente | Motivo | Qué hacer en su lugar |
+|---|---|---|
+| SFTP | Los clientes SFTP de Python tienen licencia LGPL, EPL o GPL. | Copia el archivo a un bucket (S3, GCS, Azure) o a un enlace HTTPS, o súbelo. |
+| IBM Db2 (nativo) | El cliente `ibm_db` instala el driver propietario de IBM y no existe un cliente totalmente permisivo. | Usa el conector ODBC genérico con el driver ODBC de IBM Db2 que instales en el servidor. |
+
+<Note title="Evaluación e instalaciones con licencia">
+En la evaluación alojada, un espacio de trabajo puede tener un número limitado de conexiones y cada importación tiene un límite de filas. Una instalación con licencia no tiene esos límites. Los detalles están en [Usar conexiones](/docs/guides/data/connectors/using-connections/#límites-de-la-evaluación).
+</Note>

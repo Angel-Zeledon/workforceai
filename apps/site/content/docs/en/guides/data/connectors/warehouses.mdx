@@ -1,0 +1,40 @@
+---
+title: "Warehouses"
+description: "Connect Snowflake, Databricks SQL and Spark Connect, read Delta Lake tables from buckets, and where to find BigQuery."
+status: complete
+updated: "2026-12-13"
+---
+
+Warehouses are read with a connection and a secret, then a table or a read-only `SELECT`. They support browsing, the schema browser, SQL and incremental sync, like the databases.
+
+<Tip title="Use a least-privilege identity">
+Snowflake, Databricks and Spark cannot be forced into a read-only session. mymlflow rejects statements that change data, but the safe setup is an identity that can only read the tables you need.
+</Tip>
+
+## Snowflake
+
+Fields: **Account**, **User**, and optionally **Warehouse**, **Database**, **Schema** and **Role**. The secret is the password, or a **key pair**: JSON with `private_key` (PEM) and an optional `passphrase`. mymlflow only ever connects to `<account>.snowflakecomputing.com`. Needs the `snowflake` extra. See also [Connect Snowflake and BigQuery](/docs/guides/data/connect-snowflake-bigquery/).
+
+## Databricks SQL
+
+Fields: **Server hostname** and **HTTP path** of a SQL warehouse, and optionally a **catalog** and **schema**. The secret is a personal access token. A warehouse that is stopped or unreachable gives `warehouse_unavailable`. Needs the `databricks` extra. See [Connect Databricks](/docs/guides/data/connect-databricks/).
+
+## Spark Connect
+
+Fields: **Host**, **Port** (Spark Connect's default), **Use SSL** (on by default) and, for Databricks clusters, a **Cluster ID**. The secret is a token. Spark has no read-only session, so use a least-privilege token. Needs the `spark` extra (`pyspark[connect]`). Queries are validated with the Spark SQL dialect (backticks; no `$` substitution; no `reflect` or `java_method`).
+
+## Delta Lake
+
+There is no separate Delta connector. Read a Delta Lake table **folder** through a bucket connection (S3, GCS, Azure Blob or Data Lake Storage Gen2) with the format set to `delta`; you can pick a table **version**. Files such as `_delta_log` are handled for you. See [Connect S3, GCS and Azure Blob](/docs/guides/data/connect-buckets/).
+
+## BigQuery
+
+BigQuery is a Google Cloud source and is documented with the other Google services: [Google Cloud sources](/docs/guides/data/connectors/google/#bigquery).
+
+## Amazon Redshift, Athena and others
+
+Redshift and Athena are on the [AWS](/docs/guides/data/connectors/aws/) page. Trino, Presto and ClickHouse are on the [Databases](/docs/guides/data/connectors/databases/) page.
+
+<Note title="What is verified">
+Snowflake, Databricks and Spark connectors are built against the vendors' documented interfaces. They are not exercised against live accounts in the automated tests, so check a first import against numbers you know.
+</Note>

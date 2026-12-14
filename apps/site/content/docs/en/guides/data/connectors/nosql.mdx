@@ -1,0 +1,65 @@
+---
+title: "NoSQL sources"
+description: "Read MongoDB, Cassandra, Elasticsearch, OpenSearch, Redis, DynamoDB, Firestore, Cosmos DB and Bigtable as flat tables, with filters and a sample-based schema."
+status: complete
+updated: "2026-12-13"
+---
+
+A NoSQL source has no fixed columns, so mymlflow turns one **collection** (or index, table, container or key pattern) into one flat table:
+
+- Nested objects become columns named `a.b.c`, up to four levels deep. Lists stay as JSON text.
+- The **schema is inferred from a sample** of documents (**Sample size**, default 200, at most 5,000). A field that never appears in the sample is not in the preview or the schema browser. The import reads every document up to the row limit, and its columns are the union of what it read.
+- Columns appear in the order they are first seen. Values that tables cannot hold (dates, decimals, binary, object ids) are written as text or numbers.
+- Everything is read-only, and the reader's own **Limit** can make an import smaller on purpose.
+
+Sources that are NoSQL services of a cloud are also described on the [AWS](/docs/guides/data/connectors/aws/), [Azure](/docs/guides/data/connectors/azure/) and [Google](/docs/guides/data/connectors/google/) pages.
+
+## MongoDB
+
+Fields: **Host** (a comma-separated list for a replica set), **Port** (27017), **Database**, **User**, **Auth source** (default `admin`), **TLS** and **SRV** (for `mongodb+srv`, which takes exactly one host name). The password is the secret. The client is built from these parts, never from a pasted URI, so a connection cannot add options or other hosts.
+
+Per import you can set:
+
+- **Filter**: a JSON object in MongoDB query syntax, for example `{"status": "paid", "total": {"$gt": 100}}`.
+- **Projection**: the field names to read, as a JSON list or comma-separated.
+
+<Warning title="Blocked operators">
+A filter may not run code on the server or write. These operators are refused anywhere in the filter: `$where`, `$function`, `$accumulator`, `$out`, `$merge`, `$eval`. A filter that is not valid JSON, or uses one of them, fails with `invalid_filter`.
+</Warning>
+
+## Apache Cassandra
+
+Fields: host, port (9042), **Keyspace**, user, **Local datacenter**, and **Allow filtering**. A table is read whole with a fixed `SELECT`; there is no free-form filter, because CQL has no safe way to accept one. An incremental key must be an indexed column, or you must turn on **Allow filtering** (which can be slow on large tables).
+
+## Elasticsearch and OpenSearch
+
+Both are read over HTTPS with no extra package. Fields: host, port, **Scheme**, **Verify TLS**, **Include hidden** (hidden indexes), sample size. The secret is an **API key** (base64 `id:key`) or `user:password` for Elasticsearch, and `user:password` or a bearer token for OpenSearch. Per import you can give a **Filter** (a query in the Query DSL as JSON, default match all) and a **Projection**. Only read endpoints are used, and queries that run scripts (`script`, `script_fields`, `runtime_mappings`, `script_score` and similar) are refused with `invalid_filter`. Large results are paged with a scroll.
+
+## Redis
+
+Fields: host, port (6379), **database number**, user, **TLS**. The secret is the password. The **Key pattern** (default `*`) selects keys with `SCAN`, never `KEYS`, so the server is not blocked. Each key becomes a row: a string is `{key, type, value}`, a hash puts its fields into columns, and lists, sets, sorted sets and streams put their content in `value` as JSON. Redis has **no incremental key**.
+
+## Amazon DynamoDB, Azure Cosmos DB, Firestore and Bigtable
+
+| Source | A table is | Per-import options | Incremental |
+|---|---|---|---|
+| DynamoDB | A table (read with Scan) | Projection | Yes |
+| Cosmos DB (NoSQL API) | A container | none | Yes |
+| Firestore | A collection | Filter (JSON list of `field`, `op`, `value`) | Yes |
+| Bigtable | A table, one column per `family:qualifier` | Row prefix, start and end key, families | No |
+
+## Limits you should know
+
+- The schema describes the sample, not every document. If documents vary a lot, raise **Sample size**, or use a projection to choose the fields you need.
+- There is no SQL on NoSQL sources. Use the filter and projection.
+- A read stops with a clear error, never a silent cut, if it would exceed the row limit (`row_limit_reached`). See [Using connections](/docs/guides/data/connectors/using-connections/).
+
+## Test connection errors
+
+| Code | Typical cause here | What to do |
+|---|---|---|
+| `auth_failed` | Wrong user, password or key, or the wrong **Auth source** | Check them. |
+| `host_unreachable` | The server is not reachable (a replica set that cannot be selected, a Cassandra host that is down) | Check host, port and firewall. |
+| `collection_not_found` | The collection, index, keyspace table or key does not exist | Check the name. |
+| `invalid_filter` | The filter is not valid JSON, or it uses a blocked operator | Fix the JSON, remove the operator. |
+| `permission_denied` | The user may sign in but not read | Grant read access. |
