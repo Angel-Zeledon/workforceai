@@ -190,6 +190,10 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/ragops/traces/{{trace_id}}/tool-check"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/compile"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/saved/{{query_id}}/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
@@ -393,6 +397,11 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "plots": "experiment.write",
         "prediction-schedules": "schedule.manage",
         "prediction-sink": "schedule.manage",
+        # analyst / BI branches merged into this one (routes classified here, not by a fallback)
+        "dashboards": "analysis.write",
+        "queries": "analysis.write",
+        "analyst-reports": "analysis.write",
+        "bi-security": "settings.manage",
         "project-members": "experiment.write",
         "project-state": "comment.write",
         "projects": "experiment.write",

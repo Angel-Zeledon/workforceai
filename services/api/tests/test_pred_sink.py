@@ -254,7 +254,7 @@ def test_row_security_filters_the_preview_and_the_sql_editor(client):
     w, dep = _world(client)
     out = _enable(client, w, dep)
     _run(dep)
-    uid, h = add_user(w.ws, "analyst-n@example.com", "member")
+    uid, h = add_user(w.ws, "analyst-n@example.com", "viewer")
     with sess_mod.session_factory() as db:
         db.add(RlsPolicy(workspace_id=w.ws, name="region", target_kind="data_source", target_id=out["data_source_id"],
                          column="attr_region", op="eq", value_source={"literal": ["n"]},
@@ -323,7 +323,7 @@ def test_report_kind_deployment_kpi(client):
     w, dep = _world(client)
     body = {
         "name": "Volume", "source": {"kind": "deployment_kpi", "deployment_id": dep, "measure": "volume", "days": 7},
-        "timetable": {"frequency": "daily", "hour": 8, "minute": 0}, "delivery": {"email": {"enabled": False, "user_ids": []}, "webhook": {"enabled": False}},
+        "timetable": {"frequency": "daily", "hour": 8, "minute": 0}, "delivery": {"email": {"enabled": True, "user_ids": [w.ids["admin"]]}, "webhook": {"enabled": False}},
     }
     r = client.post(f"{API}/workspaces/{w.ws}/report-schedules", json=body, headers=w.h("admin"))
     assert r.status_code == 201, r.text

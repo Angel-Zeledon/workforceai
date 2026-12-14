@@ -252,7 +252,7 @@ def test_create_lists_and_describes_a_metric_report(world):
     assert r["next_run_at"] and r["last_run"] is None and r["source_info"]["data_source_name"] == "orders"
     lst = world.client.get(f"{API}/workspaces/{world.ws}/report-schedules", headers=world.h("wsviewer")).json()
     assert [i["id"] for i in lst["items"]] == [r["id"]]
-    assert lst["limits"]["kinds"] == ["metric", "query_plan"]
+    assert lst["limits"]["kinds"] == ["deployment_kpi", "metric", "query_plan"]
     assert world.client.get(f"{API}/report-schedules/{r['id']}", headers=world.h("outsider")).status_code == 403
 
 

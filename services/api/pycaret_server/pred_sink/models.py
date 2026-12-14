@@ -73,6 +73,7 @@ class PredSinkRow(UUIDMixin, Base):
     workspace_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     row_key: Mapped[str] = mapped_column(String(64), nullable=False)
     flush_no: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     source: Mapped[str] = mapped_column(String(16), nullable=False)

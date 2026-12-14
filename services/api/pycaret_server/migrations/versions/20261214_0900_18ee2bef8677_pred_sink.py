@@ -70,6 +70,7 @@ def upgrade() -> None:
         sa.Column("workspace_id", sa.String(36), nullable=False),
         sa.Column("row_key", sa.String(64), nullable=False),
         sa.Column("flush_no", sa.Integer(), nullable=False),
+        sa.Column("seq", sa.Integer(), nullable=False),
         sa.Column("day", sa.Date(), nullable=False),
         sa.Column("scored_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("source", sa.String(16), nullable=False),

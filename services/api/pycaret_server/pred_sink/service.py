@@ -336,6 +336,7 @@ def add_rows(
                 "workspace_id": sink.workspace_id,
                 "row_key": keys[i],
                 "flush_no": sink.flush_no,
+                "seq": i,
                 "day": when.date(),
                 "scored_at": when,
                 "source": source,
@@ -459,7 +460,7 @@ def rows_frame(db: Session, sink: PredSink, *, limit: int | None = None) -> Any:
 
     cap = limit or get_settings().pred_sink_snapshot_rows
     rows = db.scalars(
-        select(PredSinkRow).where(PredSinkRow.sink_id == sink.id).order_by(PredSinkRow.scored_at.desc(), PredSinkRow.id).limit(cap)
+        select(PredSinkRow).where(PredSinkRow.sink_id == sink.id).order_by(PredSinkRow.scored_at.desc(), PredSinkRow.seq.desc()).limit(cap)
     ).all()
     rows.reverse()
     cols = predictions_columns(sink)

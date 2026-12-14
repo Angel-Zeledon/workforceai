@@ -87,7 +87,7 @@ def pending_frame(db: Session, sink: PredSink, dest: PredSinkDestination) -> tup
     if not take:
         return pd.DataFrame(columns=service.predictions_columns(sink)), dest.pushed_flush
     rows = db.scalars(
-        select(PredSinkRow).where(PredSinkRow.sink_id == sink.id, PredSinkRow.flush_no.in_(take)).order_by(PredSinkRow.flush_no, PredSinkRow.scored_at)
+        select(PredSinkRow).where(PredSinkRow.sink_id == sink.id, PredSinkRow.flush_no.in_(take)).order_by(PredSinkRow.flush_no, PredSinkRow.scored_at, PredSinkRow.seq)
     ).all()
     frame = service_rows_to_frame(sink, rows)
     return frame, max(take)
