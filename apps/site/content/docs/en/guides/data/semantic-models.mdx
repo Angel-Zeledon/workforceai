@@ -55,6 +55,20 @@ A hierarchy is an ordered set of levels to drill through: year, quarter, month, 
 
 After saving, pick measures and one column to group by and select **Run**. Saving always makes a new version; the last 30 are kept and an older one can be queried by number.
 
+## Ask in words
+
+Instead of picking measures and columns, type a question such as "revenue by region last quarter". The AI model sees only the model's vocabulary (tables, visible columns with their roles, measures with units and descriptions, hierarchies), never rows. It answers with a **request**: measures, dimensions, filters, order and limit. You see the proposed request first; it is advisory and nothing is saved. Our own code validates and runs it with the model's joins and your row-level security, and if the first request is refused it gets the reason once to correct it. A short sentence then words the result.
+
+If the question cannot be answered with the model, the answer says so (`ask_unanswerable`) instead of guessing. Questions are limited in length (the limit is returned with the model's vocabulary), and a question uses the workspace's AI budget; without an AI model configured, the guided builder keeps working.
+
+## From code and from assistants
+
+- **Python SDK**: `client.semantic.list(ws)`, `.get(ws, model_id)`, `.vocabulary(ws, model_id)`, `.query(ws, model_id, measures=[...], dimensions=[...], filters=[...], order=[...], limit=...)`, `.frame(...)` (the same as `query` but returns a pandas DataFrame) and `.ask(ws, model_id, "question")`.
+- **MCP** ([MCP server](/docs/mcp/server/)): `list_semantic_models`, `describe_semantic_model`, `query_semantic_model` and `ask_semantic_model`. The first three need the `read` scope; asking needs `llm` or `write`.
+- **API**: `GET /api/v1/workspaces/{id}/semantic-models/{model_id}/ask/schema` for the vocabulary and `POST /api/v1/llm/workspaces/{id}/semantic-models/{model_id}/ask` with `{"question": "..."}`.
+
+A dashboard panel can read a model too: see [Dashboards in depth](/docs/modeling/dashboards-in-depth/).
+
 ## Limits and safety
 
 A model holds up to 12 tables, 24 relationships, 60 measures and 12 hierarchies. Queries have caps on the rows they load and touch, on groups and periods and on time. Evaluation accounts can keep up to 5 models and touch 5,000,000 rows per query; both numbers are on the **Usage** page. Everything runs on the stored data of the sources, which you must be able to read, with the same row and memory caps as Ask your data.

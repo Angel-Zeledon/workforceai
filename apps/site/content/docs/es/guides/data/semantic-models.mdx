@@ -1,4 +1,5 @@
 ---
+sourceHash: "5beeb3f15096"
 title: "Modelos semánticos"
 description: "Describe una vez tus tablas, cómo se relacionan y las medidas que reportas, y pide cualquier medida por cualquier columna, incluido este periodo frente al anterior."
 status: complete
@@ -54,6 +55,20 @@ Una jerarquía es un conjunto ordenado de niveles por los que profundizar: año,
 ## Vista previa
 
 Tras guardar, elige medidas y una columna para agrupar y pulsa **Ejecutar**. Guardar siempre crea una versión nueva; se conservan las últimas 30 y se puede consultar una anterior por su número.
+
+## Preguntar con palabras
+
+En lugar de elegir medidas y columnas, escribe una pregunta como "ingresos por región el último trimestre". El modelo de IA solo ve el vocabulario del modelo (tablas, columnas visibles con su rol, medidas con unidades y descripciones, jerarquías), nunca filas. Responde con una **petición**: medidas, dimensiones, filtros, orden y límite. Ves primero la petición propuesta; es orientativa y no se guarda nada. Nuestro propio código la valida y la ejecuta con las uniones del modelo y tu seguridad por filas, y si la primera petición se rechaza recibe el motivo una vez para corregirla. Una frase corta describe después el resultado.
+
+Si la pregunta no se puede responder con el modelo, la respuesta lo dice (`ask_unanswerable`) en lugar de adivinar. Las preguntas tienen un límite de longitud (se devuelve junto al vocabulario del modelo) y consumen el presupuesto de IA del espacio de trabajo; sin un modelo de IA configurado, el constructor guiado sigue funcionando.
+
+## Desde código y desde asistentes
+
+- **SDK de Python**: `client.semantic.list(ws)`, `.get(ws, model_id)`, `.vocabulary(ws, model_id)`, `.query(ws, model_id, measures=[...], dimensions=[...], filters=[...], order=[...], limit=...)`, `.frame(...)` (igual que `query` pero devuelve un DataFrame de pandas) y `.ask(ws, model_id, "pregunta")`.
+- **MCP** ([servidor MCP](/docs/mcp/server/)): `list_semantic_models`, `describe_semantic_model`, `query_semantic_model` y `ask_semantic_model`. Las tres primeras necesitan el permiso `read`; preguntar necesita `llm` o `write`.
+- **API**: `GET /api/v1/workspaces/{id}/semantic-models/{model_id}/ask/schema` para el vocabulario y `POST /api/v1/llm/workspaces/{id}/semantic-models/{model_id}/ask` con `{"question": "..."}`.
+
+Un panel también puede leer un modelo: consulta [Paneles de control en profundidad](/docs/modeling/dashboards-in-depth/).
 
 ## Límites y seguridad
 
