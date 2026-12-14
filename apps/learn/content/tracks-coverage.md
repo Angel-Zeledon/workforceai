@@ -53,6 +53,10 @@ the `app` block, and moving it into the module where it belongs.
 | Stored data contracts, freshness and breach alerts | `freshness/data-contracts` | | |
 | Catalog, owners, sensitivity, glossary and certification | `governance/catalog-and-glossary` | | |
 | Global search, lineage side panel, manual links and inbox | `governance/search-lineage-and-inbox` | | |
+| Model upload (joblib, pickle, boosters, ONNX) and sandbox check | | `handoff/upload-a-trained-model` | |
+| Run diff, what probably moved a metric | | `tracking/compare-two-runs` | |
+| Time and cost estimate before a run, training job ceiling | | `reproducibility/estimate-before-you-train` | |
+| Deployed models as agent tools (read risk, trace) | | `agents/models-as-agent-tools` | |
 | Metric definitions | `handoff/hand-data-to-ds-and-da` (suggest drafts) | | `governed-metrics/governed-metrics` |
 | Why it changed, recurring summaries | | | `governed-metrics/why-it-changed` |
 | Chart types, public read-only share links | | | `share/charts-and-shared-results` |
@@ -72,7 +76,6 @@ the `app` block, and moving it into the module where it belongs.
 
 | Feature (in flight) | Placeholder | Where to add the real lesson |
 |---|---|---|
-| Model upload (joblib, pickle, boosters, ONNX), run diff, cost and time estimate, agents runtime and model-as-tool, persona home | `data-scientist`: `coming-soon/upload-run-diff-and-agents` | `handoff` (upload), `tracking/compare-and-report` (run diff), `reproducibility/reproduce-and-cost` (estimate) |
 
 When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
 tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.

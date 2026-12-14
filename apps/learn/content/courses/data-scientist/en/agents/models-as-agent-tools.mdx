@@ -1,0 +1,45 @@
+---
+title: "Let an agent call your deployed model as a tool"
+description: "Every deployed model can become a tool an agent uses to answer questions. Read its manifest, check its risk and run a test before you trust its answers."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/ai-agents", "api/agent-operations"]
+checkpoint: "You should see a deployed model listed as an agent tool with its input schema and read risk class, and a test run of an agent that asked the model for predictions and reported the answer with its run trace."
+---
+
+In this step you will let an agent ask one of your models for predictions, and you will keep the boundaries of that permission in view. It matters because a model that answers a question is useful, but only if the agent cannot change anything the model is part of.
+
+## The idea
+
+An **agent** works toward a goal in steps. At each step a language model chooses one tool or the final answer, the platform checks the choice, asks a person when the step changes something, runs the tool and records it. The model never runs anything by itself. Each deployed model can be exposed as a tool of its own, named `deployment:<endpoint>`. Its **tool manifest** describes its name, its input schema (rows with one property per input column, categories listed when the column has few values), and its risk class. Calling `predict` is a **read** step, so it runs without approval; anything that changes a deployment is a **destructive** step and always waits for an approver.
+
+Tools run as the person who started the run, unless the agent has its own identity. Every step appears in the run's trace.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models** and choose **Agents**. Create an agent with clear instructions and add the tool for your deployed model, the `deployment:` entry that matches its endpoint.
+2. Check the manifest of the tool: the input columns, their types and the **read** risk class.
+3. Save the agent. Each save creates a new version, and a run records the version it used.
+4. Start a test run with a task that needs a prediction, for example "score this customer and explain the result using the rows you received".
+5. Open the run's steps. Check that the agent sent rows with the right columns, read the prediction, and see the final answer.
+6. Keep only the read tools on an agent that answers questions. Add a write or destructive tool only with an approval step.
+
+</Steps>
+
+## Common mistakes
+
+- Sending the agent rows with different column names. The tool rejects rows that do not match the schema, and the step shows the error.
+- Giving the agent a tool it does not need. Fewer tools mean fewer ways to go wrong.
+- Trusting the model's answer without its inputs. Open the trace and check the rows that were sent.
+
+## If you come from…
+
+- **Amazon Bedrock Agents.** Action groups and their schemas play the role of tools. Here the tool comes from a deployed model's manifest, and the risk class decides whether a person must approve a step.
+- **LangChain.** A tool is a Python function the agent calls. Here the tools are declared in the platform, with schemas and risk classes, and calls run through its API.
+- **OpenAI function calling.** The model picks a function with arguments, as here. The difference is that the platform checks each call before it runs.

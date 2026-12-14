@@ -1,0 +1,44 @@
+---
+title: "Estimate the time and cost of a run before you start it"
+description: "Read the estimate card above Create and run, understand where its range comes from, and check the ceiling of a training job before you press start."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/compare-runs", "guides/settings/costs"]
+checkpoint: "You should see the estimate card above Create and run with a time range, a cost range if prices are set, and a note saying whether it is based on finished runs or a rough guess, plus the ceiling shown for a training job."
+---
+
+In this step you will see how long and how much a run will probably take before you start it. It matters because a large run that you start by mistake can hold your compute for hours, and a budget that stops new runs is only useful when you can see the cost coming.
+
+## The idea
+
+When you create an experiment, a card above **Create and run** shows a time range and, when your administrator has set prices, a cost range. The range comes from this workspace's finished runs of the same task. With fewer than three finished runs, it falls back to a rough guess and says so. The estimate never blocks the start. The same calculation is available to code at `POST /api/v1/runs/estimate`, with the rows, columns and model kinds you plan to train.
+
+A training job shows a different number: the most it can use, nodes times GPUs or cores times the time limit. It is a ceiling, because a job that finishes early costs less. Prices come from **Settings**, then **Costs**, where each target (the server, your compute agents, notebooks and deployments) has its own unit price per CPU-hour, GPU-hour and GB-hour.
+
+## Step by step
+
+<Steps>
+
+1. Open the experiment form and set the data, the target and the models you want to try.
+2. Read the estimate card before you select **Create and run**. Note whether the time comes from finished runs or from a guess.
+3. If the cost is higher than you expected, reduce the models, the cross-validation folds or the data, and read the card again.
+4. For a training job, check the ceiling in the form. Set the time limit to what the job needs, because the limit is part of the ceiling.
+5. Open **Settings**, then **Costs**, to see what this month's runs cost and whether a budget is close to its limit.
+
+</Steps>
+
+## Common mistakes
+
+- Treating the estimate as a promise. It is a range from past runs, and a new dataset can change it.
+- Reading the ceiling as the expected cost. A job that ends sooner costs less.
+- Forgetting that a budget with **Pause new runs when used up** refuses new runs until next month, including reproductions.
+
+## If you come from…
+
+- **SageMaker.** Training jobs there bill for the instance time you request. Here the ceiling and the estimate are shown before you start, using your own unit prices.
+- **Vertex AI.** Custom training shows machine-hour costs in its console. Here the same numbers come from your own price list, so they are yours to set.
+- **Weights & Biases.** Its runs show time and resource use after they run. Here the estimate is available before the first step.

@@ -55,7 +55,8 @@
       },
       "steps": [
         "track-with-your-mlflow-client",
-        "compare-and-report"
+        "compare-and-report",
+        "compare-two-runs"
       ]
     },
     {
@@ -127,7 +128,22 @@
         "es": "Reproduce una ejecución con exactitud y vigila lo que cuesta el cómputo."
       },
       "steps": [
-        "reproduce-and-cost"
+        "reproduce-and-cost",
+        "estimate-before-you-train"
+      ]
+    },
+    {
+      "id": "agents",
+      "title": {
+        "en": "Agents",
+        "es": "Agentes"
+      },
+      "description": {
+        "en": "Let an agent use your deployed models as tools, with read-only access and a trace of every step.",
+        "es": "Deja que un agente use tus modelos desplegados como herramientas, con acceso de solo lectura y una traza de cada paso."
+      },
+      "steps": [
+        "models-as-agent-tools"
       ]
     },
     {
@@ -141,22 +157,9 @@
         "es": "Registra un modelo para el ingeniero de ML y evalúa aplicaciones con LLM."
       },
       "steps": [
+        "upload-a-trained-model",
         "register-and-hand-off",
         "genai-evaluation-basics"
-      ]
-    },
-    {
-      "id": "coming-soon",
-      "title": {
-        "en": "Coming soon",
-        "es": "Próximamente"
-      },
-      "description": {
-        "en": "Placeholder for model upload, run diff, cost estimates and agents.",
-        "es": "Marcador para subida de modelos, comparación de ejecuciones, estimación de costes y agentes."
-      },
-      "steps": [
-        "upload-run-diff-and-agents"
       ]
     }
   ]
