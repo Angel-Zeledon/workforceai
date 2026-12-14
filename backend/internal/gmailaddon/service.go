@@ -56,11 +56,6 @@ type Deliverables interface {
 	Read(ctx context.Context, org, userID, id string) (Deliverable, error)
 }
 
-// Inbound lists the department addresses the person may forward e-mails to (the per-department inbound channels).
-type Inbound interface {
-	Addresses(ctx context.Context, org, userID, personEmail string, officeIDs []string) ([]InboundAddress, error)
-}
-
 // InboundAddress is a department's inbound e-mail address.
 type InboundAddress struct {
 	OfficeID string `json:"office_id"`
@@ -91,7 +86,6 @@ type Service struct {
 	Ask       entryask.Asker
 	Requests  entryask.Requester
 	Files     Deliverables // optional
-	Inbound   Inbound      // optional
 	// Controls returns the kill-switch level ("" / "none" = off).
 	Controls func(ctx context.Context, org string) (kill string, readOnly bool)
 	Audit    func(ctx context.Context, org string, e domain.AuditLog)
@@ -329,29 +323,29 @@ func (s *Service) Attach(ctx context.Context, id Identity, deliverableID string)
 	return AttachedFile(d), nil
 }
 
-// Addresses lists the inbound addresses of the enabled departments the person may forward to.
-func (s *Service) Addresses(ctx context.Context, id Identity) ([]InboundAddress, error) {
-	if s.Inbound == nil {
-		return []InboundAddress{}, nil
+// Addresses lists the inbound addresses of the departments enabled for Gmail.
+func (s *Service) Addresses(_ context.Context, id Identity) ([]InboundAddress, error) {
+	out := []InboundAddress{}
+	for _, o := range id.Record.OfficeIDs {
+		if a := id.Record.Inbound[o]; a != "" {
+			out = append(out, InboundAddress{OfficeID: o, Address: a})
+		}
 	}
-	out, err := s.Inbound.Addresses(ctx, id.Record.OrgID, id.Member.UserID, id.Member.Email, id.Record.OfficeIDs)
-	if out == nil {
-		out = []InboundAddress{}
-	}
-	return out, err
+	return out, nil
 }
 
 // ---- settings ----
 
 // View is what the settings API returns.
 type View struct {
-	Enabled         bool     `json:"enabled"`
-	Configured      bool     `json:"configured"`
-	WorkspaceDomain string   `json:"workspace_domain"`
-	ClientID        string   `json:"client_id"`
-	OfficeIDs       []string `json:"office_ids"`
-	Locale          string   `json:"locale"`
-	UpdatedBy       string   `json:"updated_by,omitempty"`
+	Enabled         bool              `json:"enabled"`
+	Configured      bool              `json:"configured"`
+	WorkspaceDomain string            `json:"workspace_domain"`
+	ClientID        string            `json:"client_id"`
+	OfficeIDs       []string          `json:"office_ids"`
+	Locale          string            `json:"locale"`
+	Inbound         map[string]string `json:"inbound"`
+	UpdatedBy       string            `json:"updated_by,omitempty"`
 	// EndpointBase is where the add-on's script sends its calls.
 	EndpointBase string   `json:"endpoint_base"`
 	Scopes       []string `json:"scopes"`
@@ -364,6 +358,8 @@ type Input struct {
 	ClientID        *string   `json:"client_id"`
 	OfficeIDs       *[]string `json:"office_ids"`
 	Locale          *string   `json:"locale"`
+	// Inbound: department id -> its inbound e-mail address (replaces the map).
+	Inbound *map[string]string `json:"inbound"`
 }
 
 // ManifestScopes are the only scopes the add-on asks Google for. There is no send scope on purpose.
@@ -392,8 +388,17 @@ func (s *Service) view(r Record) View {
 		ids = []string{}
 	}
 	return View{Enabled: r.Enabled, Configured: r.WorkspaceDomain != "" && r.ClientID != "", WorkspaceDomain: r.WorkspaceDomain, ClientID: r.ClientID,
-		OfficeIDs: ids, Locale: loc, UpdatedBy: r.UpdatedBy, EndpointBase: base, Scopes: ManifestScopes}
+		OfficeIDs: ids, Locale: loc, Inbound: inboundView(r.Inbound), UpdatedBy: r.UpdatedBy, EndpointBase: base, Scopes: ManifestScopes}
 }
+
+func inboundView(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
+}
+
+var reAddr = regexp.MustCompile(`^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,200}\.[a-z]{2,}$`)
 
 // Settings returns the view.
 func (s *Service) Settings(ctx context.Context, org string) (View, error) {
@@ -447,6 +452,21 @@ func (s *Service) Save(ctx context.Context, org, actor string, in Input) (View, 
 		}
 		r.OfficeIDs = ids
 		changed = append(changed, "office_ids")
+	}
+	if in.Inbound != nil {
+		m := map[string]string{}
+		for o, a := range *in.Inbound {
+			a = strings.ToLower(strings.TrimSpace(a))
+			if a == "" {
+				continue
+			}
+			if !reAddr.MatchString(a) || len(m) >= 200 {
+				return View{}, fmt.Errorf("%w: invalid inbound address", domain.ErrInvalid)
+			}
+			m[strings.TrimSpace(o)] = a
+		}
+		r.Inbound = m
+		changed = append(changed, "inbound")
 	}
 	if in.Locale != nil {
 		v := strings.ToLower(strings.TrimSpace(*in.Locale))

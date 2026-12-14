@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS gmail_addon_settings (
     workspace_domain TEXT NOT NULL DEFAULT '',
     client_id        TEXT NOT NULL DEFAULT '',
     office_ids       TEXT[] NOT NULL DEFAULT '{}',
+    inbound          JSONB NOT NULL DEFAULT '{}',
     locale           TEXT NOT NULL DEFAULT 'es' CHECK (locale IN ('es', 'en', 'pt')),
     updated_by       TEXT NOT NULL DEFAULT '',
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()

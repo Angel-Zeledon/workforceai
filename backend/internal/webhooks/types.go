@@ -15,24 +15,39 @@ const (
 	EventRequestDone       = "request.done"
 	EventApprovalRequested = "approval.requested"
 	EventReportCreated     = "report.created"
+	// EventApprovalDecided: an approval was approved or rejected (data carries the approval and its status).
+	EventApprovalDecided = "approval.decided"
+	// EventDeliverableReady: a deliverable (the report of a request) is ready to read or download.
+	EventDeliverableReady = "deliverable.ready"
 	// EventPing is only sent by "send test event"; it cannot be subscribed to.
 	EventPing = "webhook.ping"
 )
 
 // AllEvents are the subscribable events.
-var AllEvents = []string{EventRequestDone, EventApprovalRequested, EventReportCreated}
+var AllEvents = []string{EventRequestDone, EventApprovalRequested, EventApprovalDecided, EventReportCreated, EventDeliverableReady}
 
 // MapEvent translates an internal event type (WebSocket contract) to the public event name.
 func MapEvent(internal string) (string, bool) {
-	switch internal {
-	case "request.completed":
-		return EventRequestDone, true
-	case "approval.requested":
-		return EventApprovalRequested, true
-	case "report.created":
-		return EventReportCreated, true
+	if n := MapEvents(internal); len(n) > 0 {
+		return n[0], true
 	}
 	return "", false
+}
+
+// MapEvents translates an internal event type to every public event it produces (a finished report is both
+// report.created and deliverable.ready).
+func MapEvents(internal string) []string {
+	switch internal {
+	case "request.completed":
+		return []string{EventRequestDone}
+	case "approval.requested":
+		return []string{EventApprovalRequested}
+	case "approval.resolved":
+		return []string{EventApprovalDecided}
+	case "report.created":
+		return []string{EventReportCreated, EventDeliverableReady}
+	}
+	return nil
 }
 
 // Delivery states.

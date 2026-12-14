@@ -410,6 +410,8 @@ func run(log *slog.Logger) error {
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
+	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)             // Gmail add-on (internal/gmailaddon)
+	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)

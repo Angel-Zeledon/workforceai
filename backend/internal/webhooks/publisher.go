@@ -11,8 +11,8 @@ type Inner interface {
 	Publish(ctx context.Context, e domain.Event) error
 }
 
-// Publisher forwards every event to Inner and, for the three public ones (request.done, approval.requested,
-// report.created), also hands it to the webhook outbox. It never fails or slows the inner publisher.
+// Publisher forwards every event to Inner and, for the public ones (request.done, approval.requested, approval.decided,
+// report.created, deliverable.ready), also hands it to the webhook outbox. It never fails or slows the inner publisher.
 type Publisher struct {
 	Inner Inner
 	Svc   *Service
@@ -25,7 +25,7 @@ func (p Publisher) Publish(ctx context.Context, e domain.Event) error {
 		err = p.Inner.Publish(ctx, e)
 	}
 	if p.Svc != nil && e.OrgID != "" {
-		if name, ok := MapEvent(e.Type); ok {
+		for _, name := range MapEvents(e.Type) {
 			p.Svc.EnqueueAsync(e.OrgID, name, e.Payload)
 		}
 	}

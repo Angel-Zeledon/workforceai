@@ -36,6 +36,9 @@ type Question struct {
 	// OfficeIDs are the departments the channel is enabled for; only agents of these (and of the ones below) may answer.
 	// Empty = nobody is answered.
 	OfficeIDs []string
+	// AnyOffice lifts the department list: every agent the person may use can answer (the public API of an app with no
+	// department limit). Never set by a channel the administrator restricts per department.
+	AnyOffice bool
 	// Key makes a retried delivery post once.
 	Key         string
 	Attachments []Attachment

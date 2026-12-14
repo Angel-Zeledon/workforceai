@@ -21,8 +21,11 @@ type Record struct {
 	ClientID        string   // aud claim: the OAuth client of the add-on's Google Cloud project
 	OfficeIDs       []string // departments enabled in Gmail; none listed = nobody is answered
 	Locale          string   // es | en | pt
-	UpdatedBy       string
-	UpdatedAt       time.Time
+	// Inbound maps a department to its inbound e-mail address (the entry channel of kind e-mail): the panel offers
+	// «reenviar a tu agente» with it. Only departments enabled for Gmail are offered.
+	Inbound   map[string]string
+	UpdatedBy string
+	UpdatedAt time.Time
 }
 
 // Store persists the add-on settings and the dedupe of actions that create something.
@@ -42,7 +45,9 @@ type MemStore struct {
 	actions map[string]string
 }
 
-func NewMemStore() *MemStore { return &MemStore{recs: map[string]Record{}, actions: map[string]string{}} }
+func NewMemStore() *MemStore {
+	return &MemStore{recs: map[string]Record{}, actions: map[string]string{}}
+}
 
 func (m *MemStore) Get(_ context.Context, org string) (Record, bool, error) {
 	m.mu.Lock()
@@ -102,9 +107,9 @@ func (p *PG) Get(ctx context.Context, org string) (Record, bool, error) {
 	r := Record{OrgID: org}
 	found := false
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT enabled, workspace_domain, client_id, office_ids, locale, updated_by, updated_at
+		err := tx.QueryRow(ctx, `SELECT enabled, workspace_domain, client_id, office_ids, locale, updated_by, updated_at, inbound
 			FROM gmail_addon_settings WHERE org_id = $1`, org).
-			Scan(&r.Enabled, &r.WorkspaceDomain, &r.ClientID, &r.OfficeIDs, &r.Locale, &r.UpdatedBy, &r.UpdatedAt)
+			Scan(&r.Enabled, &r.WorkspaceDomain, &r.ClientID, &r.OfficeIDs, &r.Locale, &r.UpdatedBy, &r.UpdatedAt, &r.Inbound)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -119,12 +124,16 @@ func (p *PG) Put(ctx context.Context, r Record) error {
 	if ids == nil {
 		ids = []string{}
 	}
+	inb := r.Inbound
+	if inb == nil {
+		inb = map[string]string{}
+	}
 	return p.DB.WithOrgTx(ctx, r.OrgID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO gmail_addon_settings (org_id, enabled, workspace_domain, client_id, office_ids, locale, updated_by, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+		_, err := tx.Exec(ctx, `INSERT INTO gmail_addon_settings (org_id, enabled, workspace_domain, client_id, office_ids, locale, updated_by, updated_at, inbound)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 			ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, workspace_domain=EXCLUDED.workspace_domain, client_id=EXCLUDED.client_id,
-				office_ids=EXCLUDED.office_ids, locale=EXCLUDED.locale, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
-			r.OrgID, r.Enabled, r.WorkspaceDomain, r.ClientID, ids, r.Locale, r.UpdatedBy, r.UpdatedAt.UTC())
+				office_ids=EXCLUDED.office_ids, locale=EXCLUDED.locale, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at, inbound=EXCLUDED.inbound`,
+			r.OrgID, r.Enabled, r.WorkspaceDomain, r.ClientID, ids, r.Locale, r.UpdatedBy, r.UpdatedAt.UTC(), inb)
 		return err
 	})
 }
