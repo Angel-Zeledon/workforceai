@@ -375,7 +375,7 @@ def test_action_validation_skips_and_audit(world: World) -> None:
     w = world
     a, _ = _deployment(w, "alpha")
     assert _act(w, "editor", action="explode", targets=[a]).json()["code"] == "fleet_action_invalid"
-    assert _act(w, "viewer", action="pause", targets=[a]).status_code == 403
+    assert _act(w, "wsviewer", action="pause", targets=[a]).status_code == 403
     assert (
         _act(w, "editor", action="pause", targets=["nope"]).json()["code"] == "deployment_not_found"
     )
@@ -796,7 +796,7 @@ def test_runbooks_crud_matching_and_quota(world: World, monkeypatch) -> None:
         ).json()["code"]
         == "runbook_invalid"
     )
-    assert w.client.post(url, json={"title": "x"}, headers=w.h("viewer")).status_code == 403
+    assert w.client.post(url, json={"title": "x"}, headers=w.h("wsviewer")).status_code == 403
     slo = w.client.get(
         url, params={"deployment_id": a, "event": "slo_breach"}, headers=w.h("viewer")
     ).json()["items"]
