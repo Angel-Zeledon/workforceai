@@ -26,3 +26,10 @@ Branch `feat/w1-inbox-activity` (worktree `.worktrees/w1-inbox-activity`), base 
 
 ## Tests
 Written: `services/api/tests/test_inbox_activity.py`, vitest `components/inbox/inbox.helpers.test.ts`, `inbox.components.test.tsx`, `pages/Inbox.test.tsx`, `actions.helpers.test.ts` (kinds), `test_actions.py` (kinds). Docker run labels: see end of this file.
+
+## Docker runs (labels `w1-inbox-activity-<n>`)
+- 1 (python): 70 passed, then stopped at `test_error_codes` on `scale_dataset_too_large_for_memory` (not mine: no en string for another branch's code). All of `test_inbox_activity.py` and `test_actions.py` passed.
+- 2 (web: tsc + eslint + vitest): 307 passed, 4 failed. 3 not mine (`es/errors` count, `es/boards` placeholder, `routeCoverage` for `/dashboards`: P0 Dashboards collision). 1 mine, fixed (mutation passed React Query context to the API function).
+- 3 (python, rest of the list, no `-x`): 119 passed, 4 failed, all outside this package (`workspace-ownership` routes unclassified, `evidence-packs` GET tier, two annotator checks). None of the inbox routes appears in them.
+- 4 (web, inbox files after the fix): 29 passed.
+Not run: `test_error_codes` after the first stop (its only failure is the foreign code above; my 10 codes have en+es strings).
