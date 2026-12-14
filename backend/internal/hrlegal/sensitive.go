@@ -20,6 +20,7 @@ const (
 	SensDiscrimination = "discrimination"
 	SensHealth         = "health"
 	SensReport         = "report"
+	SensNom035         = "nom035_misuse"
 )
 
 var sensitiveTerms = []struct {
@@ -103,6 +104,10 @@ func ChannelFor(st Settings, country string) (Channel, bool) {
 // RouteSensitive decides what to do with a message. hit is true when the message must NOT go to an agent: the turn stops
 // with Reply and nothing is stored. office is where it was written ("" = the single entry), country the person's country.
 func (s *Service) RouteSensitive(ctx context.Context, org, office, country, locale, text string) (SensitiveReply, bool) {
+	if DetectNom035Misuse(text) { // the NOM-035 results are not a tool to evaluate people: declined in any office, nothing stored
+		s.audit(ctx, org, "system", "hrlegal.nom035.misuse_declined", "chat", "", nil)
+		return SensitiveReply{Category: SensNom035, Text: Nom035Refusal(locale)}, true
+	}
 	cat := DetectSensitive(text)
 	if cat == "" {
 		return SensitiveReply{}, false

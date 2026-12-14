@@ -78,6 +78,8 @@ type Nomina struct {
 	TotalDeducciones  int64
 	TotalOtrosPagos   int64
 	NumEmpleado       string
+	Curp              string // receiver of the complement (nomina12:Receptor)
+	CuentaBancaria    string
 	Puesto            string
 }
 
@@ -184,6 +186,7 @@ func Parse(source string, data []byte) (Invoice, error) {
 				inv.ReceptorRegimen, inv.ReceptorCP, inv.UsoCFDI = a["RegimenFiscalReceptor"], a["DomicilioFiscalReceptor"], a["UsoCFDI"]
 			} else if parent == "Nomina" && inv.Nomina != nil {
 				inv.Nomina.NumEmpleado, inv.Nomina.Puesto = a["NumEmpleado"], a["Puesto"]
+				inv.Nomina.Curp, inv.Nomina.CuentaBancaria = up(a["Curp"]), strings.ReplaceAll(a["CuentaBancaria"], " ", "")
 			}
 		case "Concepto":
 			if parent == "Conceptos" {

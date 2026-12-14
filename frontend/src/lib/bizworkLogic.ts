@@ -58,16 +58,35 @@ export function escalationKey(e: string | undefined): string | null { return e =
 
 // ---- which sections a department sees ----
 
-export type WorkSection = "claims" | "voice" | "editorial" | "ai" | "comments" | "agreements" | "okr" | "portfolio" | "board" | "budget";
+export type WorkSection = "claims" | "voice" | "editorial" | "ai" | "comments" | "agreements" | "okr" | "portfolio" | "board" | "budget"
+  | "close" | "fpa" | "suppliers" | "contracts" | "quotes" | "spend" | "bands" | "nom035" | "pld" | "repse";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const MARKETING = ["marketing", "mercadotecnia", "comunicacion", "comunicaciones", "prensa", "relaciones publicas", "brand", "marca", "communications", "comunicacao"];
 const DIRECTION = ["direccion", "direction", "pmo", "proyectos", "estrategia", "strategy", "gerencia general", "direcao", "diretoria"];
 
+export type DeptKind = "finance" | "procurement" | "hr" | "legal";
+/** Which of the specialised departments an office is, from its name (the server decides what each person may read). */
+export function deptKind(name: string, general: boolean): DeptKind | null {
+  if (general) return null;
+  const n = fold(name);
+  if (/(compras|procurement|abastecimiento|purchasing|suprimentos|adquisiciones)/.test(n)) return "procurement";
+  if (/(finanzas|finance|contabilidad|accounting|financas|contabilidade|tesoreria|fp&a)/.test(n)) return "finance";
+  if (/(\brr\.?\s?hh\.?|recursos humanos|human resources|\bhr\b|\bpeople\b|\brh\b|talento|talent)/.test(n)) return "hr";
+  if (/(legal|juridic|cumplimiento|compliance|juridico)/.test(n)) return "legal";
+  return null;
+}
+
 /** What a department's «Trabajo» tab offers: Marketing/Comunicación gets the content tools, Dirección/PMO the management
  *  ones, the rest of the departments agreements, objectives and the budget capture. The server still decides what is read. */
 export function workSections(officeName: string, general: boolean): WorkSection[] {
   const n = fold(officeName);
+  switch (deptKind(officeName, general)) {
+    case "finance": return ["close", "fpa", "agreements", "okr", "budget"];
+    case "procurement": return ["suppliers", "contracts", "quotes", "spend", "agreements", "okr", "budget"];
+    case "hr": return ["bands", "nom035", "agreements", "okr", "budget"];
+    case "legal": return ["pld", "repse", "agreements", "okr", "budget"];
+  }
   if (!general && MARKETING.some((w) => n.includes(w))) return ["editorial", "claims", "voice", "ai", "comments", "agreements", "okr", "budget"];
   if (general || DIRECTION.some((w) => n.includes(w))) return ["okr", "portfolio", "agreements", "board", "budget"];
   return ["agreements", "okr", "budget"];

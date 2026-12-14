@@ -56,7 +56,8 @@ const (
 	KindPayrollSnap = "payroll_snapshot"
 )
 
-var privateKinds = map[string]bool{KindCase: true, KindCaseNote: true, KindCaseAccess: true, KindPayrollRun: true, KindPayrollSnap: true}
+var privateKinds = map[string]bool{KindCase: true, KindCaseNote: true, KindCaseAccess: true, KindPayrollRun: true, KindPayrollSnap: true,
+	KindBand: true, KindNom035: true}
 
 // IsPrivate reports whether a kind lives in hl_private.
 func IsPrivate(kind string) bool { return privateKinds[kind] }
@@ -139,7 +140,9 @@ type Actor struct {
 func (a Actor) leads(dept string) bool { return dept != "" && a.Led[dept] }
 func (a Actor) manages() bool          { return a.Business || a.Compliance }
 
-func invalid(f string, a ...any) error { return fmt.Errorf("%w: %s", domain.ErrInvalid, fmt.Sprintf(f, a...)) }
+func invalid(f string, a ...any) error {
+	return fmt.Errorf("%w: %s", domain.ErrInvalid, fmt.Sprintf(f, a...))
+}
 func forbidden(f string, a ...any) error {
 	return fmt.Errorf("%w: %s", domain.ErrForbidden, fmt.Sprintf(f, a...))
 }
@@ -257,13 +260,16 @@ type Provider struct {
 
 // Settings are the choices of the company for these areas. Only Dirección de negocio and cumplimiento change them.
 type Settings struct {
-	LegalContacts      []string            `json:"legal_contacts"` // receive the contract reminders
-	PayrollOwners      []string            `json:"payroll_owners"` // the only people who run and read payroll reviews
-	CaseOpeners        []string            `json:"case_openers"`   // may open a confidential case (besides compliance)
-	DPOs               []string            `json:"dpos"`           // sign records and DPIAs
-	HROffices          []string            `json:"hr_offices"`     // departments where the sensitive-narrative rule applies
-	Signatories        []string            `json:"signatories"`    // who may approve the hand-off to e-signature (besides legal contacts)
-	RequirePack        bool                `json:"require_pack"`   // an agent that affects employment waits for its pack to be delivered
+	LegalContacts []string `json:"legal_contacts"` // receive the contract reminders
+	PayrollOwners []string `json:"payroll_owners"` // the only people who run and read payroll reviews
+	// HRConfidential: the HR people who read the compensation bands and the NOM-035 aggregates (with the payroll owners).
+	// Not the leader of a department, not the administration of the platform, not the direction.
+	HRConfidential     []string            `json:"hr_confidential"`
+	CaseOpeners        []string            `json:"case_openers"` // may open a confidential case (besides compliance)
+	DPOs               []string            `json:"dpos"`         // sign records and DPIAs
+	HROffices          []string            `json:"hr_offices"`   // departments where the sensitive-narrative rule applies
+	Signatories        []string            `json:"signatories"`  // who may approve the hand-off to e-signature (besides legal contacts)
+	RequirePack        bool                `json:"require_pack"` // an agent that affects employment waits for its pack to be delivered
 	Channels           []Channel           `json:"channels"`
 	MinWages           []MinWage           `json:"min_wages"`
 	SalaryJumpPct      float64             `json:"salary_jump_pct"` // change vs last period that always gets flagged (0 = 15)
@@ -336,6 +342,7 @@ func (s *Service) PutSettings(ctx context.Context, org string, a Actor, in Setti
 		in.Providers[k] = p
 	}
 	in.LegalContacts, in.PayrollOwners, in.CaseOpeners = uniq(in.LegalContacts), uniq(in.PayrollOwners), uniq(in.CaseOpeners)
+	in.HRConfidential = uniq(in.HRConfidential)
 	in.DPOs, in.HROffices, in.Signatories = uniq(in.DPOs), uniq(in.HROffices), uniq(in.Signatories)
 	if err := s.put(ctx, org, KindSettings, "main", "", "", a.ID, in); err != nil {
 		return Settings{}, err

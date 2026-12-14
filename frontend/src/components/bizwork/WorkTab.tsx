@@ -15,6 +15,9 @@ import { EditorialPanel } from "./EditorialPanel";
 import { OkrPanel } from "./OkrPanel";
 import { PortfolioPanel } from "./PortfolioPanel";
 import { VoicePanel } from "./VoicePanel";
+import { ClosePanel, FpaPanel } from "../deptops/FinancePanels";
+import { ContractsPanel, QuotesPanel, SpendPanel, SuppliersPanel } from "../deptops/ProcurementPanels";
+import { BandsPanel, Nom035Panel, PldPanel, RepsePanel } from "../deptops/HrLegalOpsPanels";
 
 interface Props { office: { id: string; name: string; general: boolean }; branch: { id: string; name: string }[]; admin: boolean; canManage: boolean }
 
@@ -52,6 +55,16 @@ function Section({ section, office, branch, admin, canManage }: Props & { sectio
     case "okr": return <OkrPanel officeId={id} company={office.general} />;
     case "portfolio": return <PortfolioPanel />;
     case "board": return <BoardPackPanel />;
+    case "close": return <ClosePanel officeId={office.id} />;
+    case "fpa": return <FpaPanel officeId={office.id} />;
+    case "suppliers": return <SuppliersPanel officeId={office.id} />;
+    case "contracts": return <ContractsPanel officeId={office.id} />;
+    case "quotes": return <QuotesPanel officeId={office.id} />;
+    case "spend": return <SpendPanel officeId={office.id} />;
+    case "bands": return <BandsPanel />;
+    case "nom035": return <Nom035Panel />;
+    case "pld": return <PldPanel />;
+    case "repse": return <RepsePanel />;
     case "budget": return <BudgetPanel officeId={office.id} officeName={office.name} branch={branch} consolidate={canManage && branch.length > 1} />;
   }
 }

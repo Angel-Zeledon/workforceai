@@ -44,6 +44,7 @@ func (s *server) mountHRLegal(r chi.Router) {
 		r.Get("/settings", s.hlSettingsGet)
 		r.Put("/settings", s.hlSettingsPut)
 		r.Get("/report-channel", s.hlChannel)
+		s.mountHRLegalOps(r)
 
 		r.Get("/contracts", s.hlContracts)
 		r.Post("/contracts", s.hlContractSave)
@@ -119,6 +120,10 @@ func (s *server) hlActor(r *http.Request) hrlegal.Actor {
 
 // hlFail writes a sentence a person can read: the text after the domain prefix.
 func (s *server) hlFail(w http.ResponseWriter, err error) {
+	if _, ok := domain.AsCoded(err); ok { // a refusal that is already a code the screen translates
+		s.fail(w, err)
+		return
+	}
 	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrInvalid) || errors.Is(err, domain.ErrForbidden) {
 		status := http.StatusBadRequest
 		code := "invalid"
@@ -583,10 +588,10 @@ func (s *server) hlPowerSave(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hlSignCheck(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DocType  string            `json:"doc_type"`
-		Amount   float64           `json:"amount"`
-		Currency string            `json:"currency"`
-		Signers  []hrlegal.Signer  `json:"signers"`
+		DocType  string           `json:"doc_type"`
+		Amount   float64          `json:"amount"`
+		Currency string           `json:"currency"`
+		Signers  []hrlegal.Signer `json:"signers"`
 	}
 	if !s.hlBody(w, r, &in) {
 		return

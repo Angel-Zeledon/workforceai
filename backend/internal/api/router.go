@@ -7,8 +7,10 @@ import (
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/contentops"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/deptops"
 	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/docassets"
+	"aiworkforce/backend/internal/finrules"
 	"aiworkforce/backend/internal/grcops"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
@@ -83,7 +85,6 @@ import (
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/hrlegal"
-	"aiworkforce/backend/internal/opsit"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
@@ -96,6 +97,7 @@ import (
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/officetemplates"
+	"aiworkforce/backend/internal/opsit"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/overrides"
@@ -346,6 +348,10 @@ type Deps struct {
 	Treasury   *treasuryops.Service
 	Compliance *grcops.Service
 	QualityOps *qehsops.Service
+	// DeptOps serves /deptops/* and /fin/tax-id/validate (deptops.go): month close, FP&A, supplier file, frameworks,
+	// orders, quotation table and spend. VIES is the optional EU VAT checker (without it, «sin verificar»). Optional.
+	DeptOps *deptops.Service
+	VIES    finrules.VIESChecker
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
 	Goals *goals.Service
 	// FileComments serves the comments anchored to a passage of a file and the request "change this passage" (F7, drive_comments.go). Optional.
@@ -602,6 +608,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountContentOps(r)
 			s.mountDirectionOps(r)
 			s.mountTrades(r)
+			s.mountDeptOps(r)
 			s.mountProjectInputs(r)
 			s.mountStanding(r)
 			s.mountInitiative(r)
@@ -760,6 +767,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 	}
 	if status == http.StatusInternalServerError {
 		s.internalFail(w, err)
+		return
+	}
+	if ce, ok := domain.AsCoded(err); ok { // a refusal that is a code: the screen writes the sentence in the person's language
+		writeJSON(w, status, map[string]any{"error": ce.Code, "code": ce.Code, "params": ce.Params})
 		return
 	}
 	var notInWave *rollout.NotInWaveError

@@ -6,18 +6,20 @@ import (
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/xuri/excelize/v2"
 	"golang.org/x/text/unicode/norm"
+
+	"aiworkforce/backend/internal/cfdi"
+	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/fincents"
+	"aiworkforce/backend/internal/finrules"
 )
 
 // Pre-review of the payroll file (C-04). It reads the file of the period (Excel, CSV, or the CFDI de nómina XML of Mexico),
@@ -38,6 +40,18 @@ type PayRow struct {
 	HasGross  bool
 	HasDeduct bool
 	HasNet    bool
+	// Position is the job title when the file carries it (column «Puesto», or the CFDI): it lets the review compare the
+	// salary with the compensation band of the position.
+	Position string
+	// UUID and PayMonth come from a CFDI de nómina (folio fiscal and the month it pays); Flags are what the receipt shows.
+	UUID     string
+	PayMonth string
+	Flags    []payFlag
+}
+
+type payFlag struct {
+	Code, Severity, Message string
+	NeedsOther              bool
 }
 
 // PayFile is an uploaded file.
@@ -61,12 +75,13 @@ func normHeader(s string) string {
 }
 
 var headerAliases = map[string][]string{
-	"id":      {"id", "idempleado", "numempleado", "numeroempleado", "noempleado", "empleado", "codigo", "codempleado", "employeeid", "employee", "dni", "nif", "nie", "curp", "rfc", "nss", "matricula"},
-	"name":    {"nombre", "nombreempleado", "name", "employeename", "apellidosynombre", "trabajador"},
-	"gross":   {"salariobruto", "bruto", "sueldobruto", "totalpercepciones", "percepciones", "gross", "grosspay", "devengado", "totaldevengado", "salario", "sueldo", "salary", "brutototal"},
-	"deduct":  {"deducciones", "totaldeducciones", "retenciones", "deductions", "totaldeductions", "descuentos", "totalaDeducir"},
-	"net":     {"neto", "salarioneto", "netopagar", "netpay", "net", "liquido", "liquidoapercibir", "totalapagar", "importeneto"},
-	"account": {"clabe", "cuenta", "cuentabancaria", "iban", "account", "bankaccount", "numcuenta", "ccc"},
+	"id":       {"id", "idempleado", "numempleado", "numeroempleado", "noempleado", "empleado", "codigo", "codempleado", "employeeid", "employee", "dni", "nif", "nie", "curp", "rfc", "nss", "matricula"},
+	"name":     {"nombre", "nombreempleado", "name", "employeename", "apellidosynombre", "trabajador"},
+	"gross":    {"salariobruto", "bruto", "sueldobruto", "totalpercepciones", "percepciones", "gross", "grosspay", "devengado", "totaldevengado", "salario", "sueldo", "salary", "brutototal"},
+	"deduct":   {"deducciones", "totaldeducciones", "retenciones", "deductions", "totaldeductions", "descuentos", "totalaDeducir"},
+	"net":      {"neto", "salarioneto", "netopagar", "netpay", "net", "liquido", "liquidoapercibir", "totalapagar", "importeneto"},
+	"position": {"puesto", "cargo", "position", "jobtitle", "puestodetrabajo", "categoria"},
+	"account":  {"clabe", "cuenta", "cuentabancaria", "iban", "account", "bankaccount", "numcuenta", "ccc"},
 }
 
 func headerKey(h string) string {
@@ -180,7 +195,7 @@ func rowsFromGrid(grid [][]string) ([]PayRow, error) {
 		if id == "" || strings.EqualFold(id, "total") || strings.EqualFold(id, "totales") {
 			continue
 		}
-		r := PayRow{ID: strings.ToUpper(id), Name: get(row, "name"), Account: strings.ToUpper(strings.ReplaceAll(get(row, "account"), " ", ""))}
+		r := PayRow{ID: strings.ToUpper(id), Name: get(row, "name"), Position: get(row, "position"), Account: strings.ToUpper(strings.ReplaceAll(get(row, "account"), " ", ""))}
 		r.Gross, r.HasGross = parseMoney(get(row, "gross"))
 		r.Deduct, r.HasDeduct = parseMoney(get(row, "deduct"))
 		r.Net, r.HasNet = parseMoney(get(row, "net"))
@@ -194,59 +209,48 @@ func rowsFromGrid(grid [][]string) ([]PayRow, error) {
 
 func hasKey(m map[string]int, k string) bool { _, ok := m[k]; return ok }
 
-// parseCFDI reads a CFDI de nómina (complemento nomina12): one employee per comprobante.
+// parseCFDI reads a CFDI de nómina (complemento nomina12): one employee per comprobante. It uses the reader of the
+// invoice register (internal/cfdi: no DOCTYPE or entities, bounded size) and keeps what the review checks: the stamp, the
+// version, the RFC of the receiver, the period of payment and whether the total explains itself.
 func parseCFDI(data []byte) ([]PayRow, error) {
-	dec := xml.NewDecoder(bytes.NewReader(data))
-	var row PayRow
-	var rfc, curp, num string
-	var perc, ded, otros float64
-	var got bool
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, invalid("el XML no se puede leer: revisa que sea un CFDI de nómina completo")
-		}
-		se, ok := tok.(xml.StartElement)
-		if !ok {
-			continue
-		}
-		at := map[string]string{}
-		for _, a := range se.Attr {
-			at[a.Name.Local] = a.Value
-		}
-		switch se.Name.Local {
-		case "Receptor":
-			if v := at["Rfc"]; v != "" {
-				rfc = v
-				row.Name = firstNonEmpty(at["Nombre"], row.Name)
-			}
-			if v := at["Curp"]; v != "" {
-				curp = v
-			}
-			if v := at["NumEmpleado"]; v != "" {
-				num = v
-			}
-			if v := at["CuentaBancaria"]; v != "" {
-				row.Account = v
-			}
-		case "Nomina":
-			got = true
-			perc, _ = strconv.ParseFloat(at["TotalPercepciones"], 64)
-			ded, _ = strconv.ParseFloat(at["TotalDeducciones"], 64)
-			otros, _ = strconv.ParseFloat(at["TotalOtrosPagos"], 64)
-			row.HasGross, row.HasDeduct = at["TotalPercepciones"] != "", at["TotalDeducciones"] != ""
+	inv, err := cfdi.Parse("nomina.xml", data)
+	if err != nil || inv.Nomina == nil {
+		return nil, invalid("el XML no es un CFDI de nómina (falta el complemento de nómina): revisa que sea el comprobante completo")
+	}
+	n := inv.Nomina
+	row := PayRow{Name: inv.ReceptorNombre, Account: n.CuentaBancaria, UUID: inv.UUID, Position: n.Puesto, HasGross: true, HasDeduct: true, HasNet: true}
+	row.ID = strings.ToUpper(firstNonEmpty(n.NumEmpleado, n.Curp, inv.ReceptorRFC))
+	row.Gross = fincents.Float(n.TotalPercepciones + n.TotalOtrosPagos)
+	row.Deduct = fincents.Float(n.TotalDeducciones)
+	row.Net = row.Gross - row.Deduct
+	// what a payroll receipt must have to count: the stamp, the current version, a receiver RFC with a valid shape, a
+	// total that matches its parts and the period it pays. Each is a finding with a code the screen writes.
+	if inv.UUID == "" {
+		row.Flags = append(row.Flags, payFlag{"cfdi_no_stamp", "alert", "El CFDI de nómina no trae timbre fiscal (UUID): sin timbrado la nómina no es válida ni deducible. Pide el XML timbrado a quien lo emitió y revisa con tu asesor.", false})
+	}
+	if inv.Version != "" && inv.Version != "4.0" {
+		row.Flags = append(row.Flags, payFlag{"cfdi_version", "warning", "El CFDI es de una versión que no es la 4.0: revisa con tu asesor si es válido para este periodo.", false})
+	}
+	if rfc := finrules.CheckTaxID(context.Background(), nil, "MX", inv.ReceptorRFC); !rfc.Valid {
+		row.Flags = append(row.Flags, payFlag{"cfdi_rfc_invalid", "alert", "El RFC del empleado en el CFDI no tiene un formato válido (formato solamente: no se consulta al SAT).", false})
+	}
+	if inv.Total != 0 || n.TotalPercepciones != 0 {
+		if fincents.Abs(inv.Total-(n.TotalPercepciones+n.TotalOtrosPagos-n.TotalDeducciones)) > 1 {
+			row.Flags = append(row.Flags, payFlag{"cfdi_total_mismatch", "warning", "El total del comprobante no coincide con percepciones, otros pagos y deducciones del complemento.", false})
 		}
 	}
-	if !got {
-		return nil, invalid("el XML no es un CFDI de nómina (falta el complemento de nómina)")
+	row.PayMonth = firstNonEmpty(monthOf(n.FechaPago), monthOf(n.FechaFinal))
+	if inv.UUID != "" {
+		row.Flags = append(row.Flags, payFlag{"cfdi_cancel_unverified", "info", "Sin verificar si el CFDI está cancelado: no hay conexión con el SAT.", false})
 	}
-	row.ID = strings.ToUpper(firstNonEmpty(num, curp, rfc))
-	row.Gross, row.Deduct = perc+otros, ded
-	row.Net, row.HasNet = row.Gross-row.Deduct, true
 	return []PayRow{row}, nil
+}
+
+func monthOf(day string) string {
+	if len(day) >= 7 && day[4] == '-' {
+		return day[:7]
+	}
+	return ""
 }
 
 // ---- checks ----
@@ -383,6 +387,9 @@ func (s *Service) RecordSalaryChange(ctx context.Context, org string, a Actor, e
 	if employee == "" || period == "" {
 		return SalaryChange{}, invalid("indica el empleado y el periodo")
 	}
+	if DetectNom035Misuse(note) { // the NOM-035 results are never the basis of a salary decision
+		return SalaryChange{}, coded(domain.ErrInvalid, "nom035_not_for_evaluation")
+	}
 	c := SalaryChange{ID: newID("sal"), Employee: employee, Period: period, Note: note, By: a.ID}
 	if err := s.put(ctx, org, KindSalaryRec, c.ID, "", "", a.ID, c); err != nil {
 		return c, err
@@ -441,6 +448,8 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 	}
 	seen := map[string]int{}
 	acctOwner := map[string]string{}
+	uuidOwner := map[string]string{}
+	bands := s.bandIndex(ctx, org)
 	jump := st.SalaryJumpPct
 	if jump <= 0 {
 		jump = 15
@@ -460,6 +469,18 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 		seen[r.ID]++
 		if seen[r.ID] == 2 {
 			add("duplicate_employee", "alert", r.ID, "El empleado aparece más de una vez en el archivo.", false)
+		}
+		for _, f := range r.Flags { // what the CFDI de nómina itself shows (stamp, RFC, total, version)
+			add(f.Code, f.Severity, r.ID, f.Message, f.NeedsOther)
+		}
+		if r.UUID != "" {
+			if prevID, dup := uuidOwner[r.UUID]; dup {
+				add("cfdi_duplicate_uuid", "alert", r.ID, fmt.Sprintf("El mismo CFDI (folio fiscal) aparece también para el empleado %s: es un comprobante repetido.", prevID), false, prevID)
+			}
+			uuidOwner[r.UUID] = r.ID
+		}
+		if r.PayMonth != "" && len(period) >= 7 && period[:7] != r.PayMonth {
+			add("cfdi_period_mismatch", "warning", r.ID, fmt.Sprintf("El CFDI paga el mes %s y la revisión es del periodo %s.", r.PayMonth, period), false, r.PayMonth, period)
 		}
 		if r.Account != "" {
 			if other, dup := acctOwner[r.Account]; dup && other != r.ID {
@@ -490,6 +511,19 @@ func (s *Service) RunPayroll(ctx context.Context, org string, a Actor, period, c
 				if floor.Period == "daily" {
 					rev.Findings[len(rev.Findings)-1].Key = "below_minimum_daily"
 				}
+			}
+		}
+		if len(bands) > 0 && r.HasGross && r.Gross > 0 && r.Position != "" && !strings.Contains(period, "Q") && !strings.Contains(period, "W") {
+			// compensation band of the position (confidential to HR: the finding says «out of band», never the range)
+			if b, ok := findBand(bands, r.Position, "", country, ""); ok {
+				switch compare(b, r.Gross, "monthly").Status {
+				case "below":
+					add("below_band", "warning", r.ID, "El salario está por debajo de la banda de compensación de su puesto. Solo RR. HH. ve la banda.", false)
+				case "above":
+					add("above_band", "warning", r.ID, "El salario está por encima de la banda de compensación de su puesto. Solo RR. HH. ve la banda.", false)
+				}
+			} else {
+				add("band_not_found", "info", r.ID, "No hay una banda de compensación cargada para este puesto.", false)
 			}
 		}
 		if prev.Rows != nil {
