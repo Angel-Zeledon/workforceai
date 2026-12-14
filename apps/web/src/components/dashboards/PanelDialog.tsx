@@ -7,7 +7,7 @@ import { metricsApi } from '@/api/metrics';
 import type { DashboardPanelSpec, DatePart, PanelKind, PanelSort } from '@/api/dashboardTypes';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { Select } from '@/components/ui/Select';
 import {
   PANEL_KINDS,
@@ -20,7 +20,6 @@ import {
 
 const PARTS: DatePart[] = ['year', 'quarter', 'month', 'day', 'weekday', 'hour'];
 const SORTS: PanelSort[] = ['value_desc', 'value_asc', 'label_asc'];
-const FIELD = 'block text-sm font-medium text-ink-700 dark:text-ink-200';
 const INPUT =
   'mt-1 w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm dark:border-ink-600 dark:bg-ink-900';
 
@@ -150,9 +149,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="dp-kind" className={FIELD}>
-              {t('panel.kind')} <HelpTip id="data.dashboardPanel" />
-            </label>
+            <HelpLabel htmlFor="dp-kind" help="data.dashboardPanelKind">
+{t('panel.kind')}
+</HelpLabel>
             <Select
               id="dp-kind"
               value={panel.kind}
@@ -161,9 +160,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
             />
           </div>
           <div>
-            <label htmlFor="dp-width" className={FIELD}>
-              {t('panel.width')}
-            </label>
+            <HelpLabel htmlFor="dp-width" help="data.dashboardWidth">
+{t('panel.width')}
+</HelpLabel>
             <Select
               id="dp-width"
               value={String(panel.width)}
@@ -175,24 +174,24 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
 
         {isText ? (
           <div>
-            <label htmlFor="dp-text" className={FIELD}>
-              {t('panel.text')}
-            </label>
+            <HelpLabel htmlFor="dp-text" help="data.dashboardText">
+{t('panel.text')}
+</HelpLabel>
             <textarea id="dp-text" rows={5} maxLength={2000} className={INPUT} value={panel.text ?? ''} onChange={(e) => set({ text: e.target.value })} />
             <p className="mt-1 text-xs text-ink-500">{t('panel.textHint')}</p>
           </div>
         ) : (
           <>
             <div>
-              <label htmlFor="dp-title" className={FIELD}>
-                {t('panel.title')}
-              </label>
+              <HelpLabel htmlFor="dp-title" help="data.dashboardPanelTitle">
+{t('panel.title')}
+</HelpLabel>
               <input id="dp-title" maxLength={120} className={INPUT} value={panel.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
             <div>
-              <label htmlFor="dp-source" className={FIELD}>
-                {t('panel.source')}
-              </label>
+              <HelpLabel htmlFor="dp-source" help="data.dashboardSource">
+{t('panel.source')}
+</HelpLabel>
               <Select
                 id="dp-source"
                 value={dsId}
@@ -201,9 +200,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               />
             </div>
             <div>
-              <label htmlFor="dp-mode" className={FIELD}>
-                {t('panel.mode')}
-              </label>
+              <HelpLabel htmlFor="dp-mode" help="data.dashboardMode">
+{t('panel.mode')}
+</HelpLabel>
               <Select
                 id="dp-mode"
                 value={mode}
@@ -218,9 +217,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
             {mode === 'metric' ? (
               <>
                 <div>
-                  <label htmlFor="dp-metric" className={FIELD}>
-                    {t('panel.metric')}
-                  </label>
+                  <HelpLabel htmlFor="dp-metric" help="data.dashboardMetric">
+{t('panel.metric')}
+</HelpLabel>
                   <Select
                     id="dp-metric"
                     value={panel.metric ?? ''}
@@ -234,9 +233,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 {grouped || panel.kind === 'table' ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="dp-group" className={FIELD}>
-                        {t('panel.groupBy')}
-                      </label>
+                      <HelpLabel htmlFor="dp-group" help="data.dashboardGroup">
+{t('panel.groupBy')}
+</HelpLabel>
                       <Select
                         id="dp-group"
                         value={panel.group_by?.column ?? ''}
@@ -246,9 +245,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                     </div>
                     {groupCol?.kind === 'datetime' ? (
                       <div>
-                        <label htmlFor="dp-part" className={FIELD}>
-                          {t('panel.part')}
-                        </label>
+                        <HelpLabel htmlFor="dp-part" help="data.dashboardDatePart">
+{t('panel.part')}
+</HelpLabel>
                         <Select
                           id="dp-part"
                           value={panel.group_by?.part ?? ''}
@@ -261,9 +260,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
                 ) : null}
                 {panel.kind !== 'kpi' ? (
                   <div>
-                    <label htmlFor="dp-sort" className={FIELD}>
-                      {t('panel.sort')}
-                    </label>
+                    <HelpLabel htmlFor="dp-sort" help="data.dashboardSort">
+{t('panel.sort')}
+</HelpLabel>
                     <Select
                       id="dp-sort"
                       value={panel.sort ?? 'value_desc'}
@@ -278,9 +277,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
               </>
             ) : (
               <div>
-                <label htmlFor="dp-plan" className={FIELD}>
-                  {t('panel.plan')} <HelpTip id="data.dashboardPlan" />
-                </label>
+                <HelpLabel htmlFor="dp-plan" help="data.dashboardPlan">
+{t('panel.plan')}
+</HelpLabel>
                 <textarea
                   id="dp-plan"
                   rows={8}
@@ -303,9 +302,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
 
             {panel.kind !== 'kpi' ? (
               <div>
-                <label htmlFor="dp-limit" className={FIELD}>
-                  {t('panel.limit')}
-                </label>
+                <HelpLabel htmlFor="dp-limit" help="data.dashboardRows">
+{t('panel.limit')}
+</HelpLabel>
                 <input
                   id="dp-limit"
                   type="number"
@@ -319,9 +318,9 @@ export function PanelDialog({ open, workspaceId, initial, takenIds, onSave, onCl
             ) : null}
             {dateColumns.length > 0 ? (
               <div>
-                <label htmlFor="dp-date" className={FIELD}>
-                  {t('panel.dateColumn')}
-                </label>
+                <HelpLabel htmlFor="dp-date" help="data.dashboardDateColumn">
+{t('panel.dateColumn')}
+</HelpLabel>
                 <Select
                   id="dp-date"
                   value={panel.date_column ?? ''}

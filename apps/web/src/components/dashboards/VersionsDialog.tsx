@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { dashboardsApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { Button } from '@/components/ui/Button';
 import { formatDateTime } from '@/i18n/format';
 
@@ -35,7 +36,7 @@ export function VersionsDialog({
     },
   });
   return (
-    <Dialog open={open} onClose={onClose} title={t('versions')} size="md">
+    <Dialog open={open} onClose={onClose} title={<span className="inline-flex items-center gap-1.5">{t('versions')} <HelpTip id="data.dashboardVersions" /></span>} size="md">
       {restore.isError ? (
         <p role="alert" className="mb-2 text-sm text-danger-700 dark:text-danger-400">
           {errorMessage(restore.error)}

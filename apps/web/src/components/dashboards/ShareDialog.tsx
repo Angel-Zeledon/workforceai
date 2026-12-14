@@ -8,6 +8,7 @@ import type { DashboardShareCreated, RenderFilters } from '@/api/dashboardTypes'
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime } from '@/i18n/format';
 
@@ -68,9 +69,9 @@ export function ShareDialog({
         <p className="text-sm text-ink-600 dark:text-ink-300">{t('shareDialog.intro')}</p>
         {disabled ? <p role="alert" className="text-sm text-warn-700 dark:text-warn-400">{t('shareDialog.disabled')}</p> : null}
         <div>
-          <label htmlFor="ds-expiry" className="block text-sm font-medium">
+          <HelpLabel htmlFor="ds-expiry" help="data.dashboardExpiry">
             {t('shareDialog.expiry')}
-          </label>
+          </HelpLabel>
           <Select
             id="ds-expiry"
             value={expiry}
@@ -96,7 +97,9 @@ export function ShareDialog({
           </div>
         ) : null}
         <div>
-          <h3 className="text-sm font-medium">{t('shareDialog.active')}</h3>
+          <h3 className="inline-flex items-center gap-1 text-sm font-medium">
+            {t('shareDialog.active')} <HelpTip id="data.dashboardLinks" />
+          </h3>
           {list.data && list.data.items.length === 0 ? <p className="mt-1 text-sm text-ink-500">{t('shareDialog.none')}</p> : null}
           <ul className="mt-1 divide-y divide-ink-100 dark:divide-ink-800">
             {(list.data?.items ?? []).map((s) => (

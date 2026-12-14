@@ -15,6 +15,7 @@ import { emptySpec } from '@/components/dashboards/dashboards.helpers';
 import { Dialog } from '@/components/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -61,7 +62,9 @@ export function Dashboards() {
         meta={
           <span className="inline-flex flex-wrap items-center gap-x-3">
             <WithHelp id="data.dashboardBuilder">{t('meta')}</WithHelp>
-            {max !== null ? <span className="text-ink-500">{t('limit', { used: items.length, max })}</span> : null}
+            {max !== null ? <WithHelp id="data.dashboardUsage">
+                <span className="text-ink-500">{t('limit', { used: items.length, max })}</span>
+              </WithHelp> : null}
           </span>
         }
         actions={
@@ -92,7 +95,9 @@ export function Dashboards() {
               <Link to={`/workspaces/${wsId}/dashboards/${d.id}`} className="font-medium text-accent-700 hover:underline dark:text-accent-400">
                 {d.name}
               </Link>
-              <p className="text-sm text-ink-500">{t('panelsCount', { count: d.panel_count })}</p>
+              <p className="text-sm text-ink-500">
+                <WithHelp id="data.dashboardPanels">{t('panelsCount', { count: d.panel_count })}</WithHelp>
+              </p>
               <p className="text-xs text-ink-500">{t('updated', { date: formatDateTime(d.updated_at) })}</p>
               {writable ? (
                 <div className="mt-auto flex justify-end">
@@ -129,10 +134,12 @@ export function Dashboards() {
             if (name.trim() && !create.isPending) create.mutate();
           }}
         >
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t('nameLabel')}</span>
-            <input className="input w-full" value={name} maxLength={120} placeholder={t('namePlaceholder')} onChange={(e) => setName(e.target.value)} />
-          </label>
+          <div>
+            <HelpLabel htmlFor="dash-name" help="data.dashboardName">
+              {t('nameLabel')}
+            </HelpLabel>
+            <input id="dash-name" className="input w-full" value={name} maxLength={120} placeholder={t('namePlaceholder')} onChange={(e) => setName(e.target.value)} />
+          </div>
           {create.isError ? (
             <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
               {errorMessage(create.error)}

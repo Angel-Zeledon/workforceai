@@ -15,7 +15,8 @@ import { PanelView } from '@/components/dashboards/PanelView';
 import { ShareDialog } from '@/components/dashboards/ShareDialog';
 import { VersionsDialog } from '@/components/dashboards/VersionsDialog';
 import { buildFilters, MAX_PANELS, movePanel, slugId } from '@/components/dashboards/dashboards.helpers';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -119,12 +120,18 @@ export function DashboardPage() {
             <button type="button" className="btn-secondary" onClick={() => void render.refetch()}>
               {t('refresh')}
             </button>
-            <button type="button" className="btn-secondary" onClick={() => setVersionsOpen(true)}>
-              {t('versions')}
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => setShareOpen(true)}>
-              {t('share')}
-            </button>
+            <span className="inline-flex items-center gap-1">
+              <button type="button" className="btn-secondary" onClick={() => setVersionsOpen(true)}>
+                {t('versions')}
+              </button>
+              <HelpTip id="data.dashboardVersions" />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <button type="button" className="btn-secondary" onClick={() => setShareOpen(true)}>
+                {t('share')}
+              </button>
+              <HelpTip id="data.dashboardShare" />
+            </span>
             {writable ? (
               <button type="button" className="btn-secondary inline-flex items-center gap-1.5" onClick={() => setEditMode(!editing)}>
                 <Pencil className="h-4 w-4" aria-hidden />
@@ -149,29 +156,38 @@ export function DashboardPage() {
           {defs.map((f) =>
             f.type === 'date_range' ? (
               <fieldset key={f.id} className="flex flex-wrap items-end gap-2">
-                <legend className="mb-1 text-sm font-medium">{f.label || t('filterDate')}</legend>
-                <label className="text-sm">
-                  <span className="mb-1 block text-ink-500">{t('filterLastDays')}</span>
-                  <input className="input w-24" inputMode="numeric" value={state.lastDays} onChange={(e) => setState({ ...state, lastDays: e.target.value })} />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-ink-500">{t('filterFrom')}</span>
-                  <input type="date" className="input" value={state.from} onChange={(e) => setState({ ...state, from: e.target.value, lastDays: '' })} />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-ink-500">{t('filterTo')}</span>
-                  <input type="date" className="input" value={state.to} onChange={(e) => setState({ ...state, to: e.target.value, lastDays: '' })} />
-                </label>
+                <legend className="mb-1 inline-flex items-center gap-1 text-sm font-medium">{f.label || t('filterDate')}</legend>
+                <div className="text-sm">
+                  <HelpLabel htmlFor={`f-days-${f.id}`} help="data.dashboardLastDays">
+                    {t('filterLastDays')}
+                  </HelpLabel>
+                  <input id={`f-days-${f.id}`} className="input w-24" inputMode="numeric" value={state.lastDays} onChange={(e) => setState({ ...state, lastDays: e.target.value })} />
+                </div>
+                <div className="text-sm">
+                  <HelpLabel htmlFor={`f-from-${f.id}`} help="data.dashboardFrom">
+                    {t('filterFrom')}
+                  </HelpLabel>
+                  <input id={`f-from-${f.id}`} type="date" className="input" value={state.from} onChange={(e) => setState({ ...state, from: e.target.value, lastDays: '' })} />
+                </div>
+                <div className="text-sm">
+                  <HelpLabel htmlFor={`f-to-${f.id}`} help="data.dashboardTo">
+                    {t('filterTo')}
+                  </HelpLabel>
+                  <input id={`f-to-${f.id}`} type="date" className="input" value={state.to} onChange={(e) => setState({ ...state, to: e.target.value, lastDays: '' })} />
+                </div>
               </fieldset>
             ) : (
-              <label key={f.id} className="text-sm">
-                <span className="mb-1 block font-medium">{t('filterValues', { label: f.label })}</span>
+              <div key={f.id} className="text-sm">
+                <HelpLabel htmlFor={`f-cat-${f.id}`} help="data.dashboardCategoryFilter">
+                  {t('filterValues', { label: f.label })}
+                </HelpLabel>
                 <input
+                  id={`f-cat-${f.id}`}
                   className="input w-56"
                   value={state.values[f.id] ?? ''}
                   onChange={(e) => setState({ ...state, values: { ...state.values, [f.id]: e.target.value } })}
                 />
-              </label>
+              </div>
             ),
           )}
           <button type="submit" className="btn-primary">
@@ -196,31 +212,43 @@ export function DashboardPage() {
       {showEditor ? (
         <div className="card space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">{t('titleLabel')}</span>
-              <input className={INPUT} maxLength={120} value={spec.title} onChange={(e) => change({ title: e.target.value })} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">{t('descriptionLabel')}</span>
-              <input className={INPUT} maxLength={300} value={spec.description ?? ''} onChange={(e) => change({ description: e.target.value || null })} />
-            </label>
+            <div className="text-sm">
+              <HelpLabel htmlFor="dash-title" help="data.dashboardName">
+                {t('titleLabel')}
+              </HelpLabel>
+              <input id="dash-title" className={INPUT} maxLength={120} value={spec.title} onChange={(e) => change({ title: e.target.value })} />
+            </div>
+            <div className="text-sm">
+              <HelpLabel htmlFor="dash-desc" help="data.dashboardDescription">
+                {t('descriptionLabel')}
+              </HelpLabel>
+              <input id="dash-desc" className={INPUT} maxLength={300} value={spec.description ?? ''} onChange={(e) => change({ description: e.target.value || null })} />
+            </div>
           </div>
           <div className="space-y-2">
-            <h2 className="text-sm font-medium">{t('filterDefs')}</h2>
+            <h2 className="text-sm font-medium">
+              <WithHelp id="data.dashboardFilterDefs">{t('filterDefs')}</WithHelp>
+            </h2>
             {spec.filters.map((f, i) => (
               <div key={f.id} className="flex flex-wrap items-end gap-2">
-                <label className="text-sm">
-                  <span className="mb-1 block text-ink-500">{t('filterLabel')}</span>
+                <div className="text-sm">
+                  <HelpLabel htmlFor={`fd-label-${f.id}`} help="data.dashboardFilterLabel">
+                    {t('filterLabel')}
+                  </HelpLabel>
                   <input
+                    id={`fd-label-${f.id}`}
                     className="input w-48"
                     maxLength={60}
                     value={f.label}
                     onChange={(e) => setFilters(spec.filters.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
                   />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-ink-500">{t('filterColumn')}</span>
+                </div>
+                <div className="text-sm">
+                  <HelpLabel htmlFor={`fd-col-${f.id}`} help="data.dashboardFilterColumn">
+                    {t('filterColumn')}
+                  </HelpLabel>
                   <input
+                    id={`fd-col-${f.id}`}
                     className="input w-48"
                     value={f.column ?? ''}
                     placeholder={f.type === 'date_range' ? t('filterColumnAuto') : ''}
@@ -228,7 +256,7 @@ export function DashboardPage() {
                       setFilters(spec.filters.map((x, k) => (k === i ? { ...x, column: e.target.value || undefined } : x)))
                     }
                   />
-                </label>
+                </div>
                 <button type="button" className="btn-secondary" aria-label={`${t('filterRemove')}: ${f.label}`} onClick={() => setFilters(spec.filters.filter((_, k) => k !== i))}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
