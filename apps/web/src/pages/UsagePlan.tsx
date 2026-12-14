@@ -221,7 +221,6 @@ const QUOTA_HELP = {
   agent_triggers: 'workspace.quotaAgentTriggers',
   agent_publications: 'workspace.quotaAgentPublications',
   agent_memory_items: 'workspace.quotaAgentMemory',
-  saved_queries: 'workspace.quotaSavedQueries',
   open_requests: 'workspace.quotaOpenRequests',
   materializations: 'workspace.quotaMaterializations',
 } as const satisfies Record<UsageItem['key'], HelpId>;
