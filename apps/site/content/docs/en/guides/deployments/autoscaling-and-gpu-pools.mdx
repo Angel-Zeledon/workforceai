@@ -1,0 +1,65 @@
+---
+title: "Autoscaling and GPU pools"
+description: "Set replicas and scaling rules that mymlflow applies to your deploy targets, and share a fixed number of GPUs between deployments."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Autoscaling on a [deploy target](/docs/guides/deployments/deploy-targets/) is **platform-applied**: you set the rules in mymlflow and it writes them to Kubernetes, SageMaker, Azure ML, Vertex AI or Cloud Run. The platform does the scaling; mymlflow does not watch load and add replicas itself.
+
+## Settings
+
+| Setting | Meaning |
+|---|---|
+| `min_replicas`, `max_replicas` | Bounds of the scaling. |
+| `metric` | What triggers scaling (see the table). `none` keeps a fixed size. |
+| `target` | The value of the metric to hold, for example 70 for CPU percent. |
+| `scale_to_zero` | Allow zero replicas when idle (Cloud Run and KServe only). |
+| `resources` | `cpu`, `memory_mb`, `gpu_count`, `gpu_type`, `instance_type`. |
+
+| Kind | Metrics | Notes |
+|---|---|---|
+| Kubernetes | `cpu`, `none` | KServe also `rps` and `concurrency`. |
+| SageMaker | `rps`, `cpu`, `none` | |
+| Azure ML | `cpu`, `none` | |
+| Vertex AI | `cpu`, `gpu`, `none` | Minimum replicas must be at least 1. |
+| Cloud Run | `concurrency`, `none` | |
+
+An unsupported metric for the kind answers `target_autoscale_unsupported`. Change the settings of a live deployment with `PATCH /target-deployments/{id}/scaling` or **Scaling** in the app (workspace admins).
+
+## GPU pools
+
+A **GPU pool** is a named amount of GPUs you declare for a workspace, for example two A100. Deployments that use the pool draw from it, so nobody can allocate more than you meant to. It does not create machines.
+
+<Steps>
+
+### Create the pool
+
+In **Settings > GPU pools** select **New pool**: a name, the accelerator, the GPU capacity and optionally a node selector (Kubernetes labels that place the pods on GPU nodes).
+
+### Use it
+
+When you deploy, or when you change scaling, choose the pool and set `gpu_count` and `gpu_type`. The pool shows `gpus_used` and `gpus_free`.
+
+</Steps>
+
+When the pool has not enough free GPUs, the deploy answers `gpu_pool_exhausted`.
+
+## Evaluation caps
+
+An evaluation account has all the features and clear volume caps:
+
+| Cap | Value | Error |
+|---|---|---|
+| Deploy targets | 1 | `deploy_target_limit_reached` |
+| Target deployments | 2 | `target_deployment_limit_reached` |
+| Replicas per deployment | 2 | `target_replicas_limit` |
+| GPUs per pool | 2 | `gpu_pool_limit_reached` |
+
+`GET /workspaces/{id}/deploy-targets` returns the caps of your workspace in `limits`.
+
+<CardGrid>
+<Card title="LLMs with vLLM" href="/docs/guides/deployments/llms-with-vllm/">Serve a language model on a GPU pool.</Card>
+<Card title="Deploy targets" href="/docs/guides/deployments/deploy-targets/">Connect a platform.</Card>
+</CardGrid>

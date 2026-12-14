@@ -47,6 +47,7 @@ from mlflow_es.resources import (
     TrainingRegistry,
     TrainingJobs,
     Serving,
+    DeployTargets,
     Scale,
     Workspaces,
 )
@@ -208,6 +209,7 @@ class Client:
         self.vision_finetuning = VisionFinetuning(self._http)
         self.bias_mitigation = BiasMitigation(self._http)
         self.serving = Serving(self._http)
+        self.deploy_targets = DeployTargets(self._http)
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)

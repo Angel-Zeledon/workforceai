@@ -51,6 +51,14 @@ class ServingRuntime(UUIDMixin, TimestampMixin, Base):
     cpu: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     memory_mb: Mapped[int] = mapped_column(Integer, default=1024, nullable=False)
     max_models: Mapped[int] = mapped_column(Integer, default=20, nullable=False)
+    # ``standard`` (the platform's multi-model runtime) | ``vllm`` (an LLM served by vLLM, GPU).
+    engine: Mapped[str] = mapped_column(String(8), default="standard", nullable=False)
+    # vLLM settings: model, max_model_len, dtype, quantization, tensor_parallel_size, ...
+    engine_config: Mapped[dict | None] = mapped_column(JSON)
+    # GPU pool (``deploytargets``) the runtime draws its GPUs from.
+    gpu_pool_id: Mapped[str | None] = mapped_column(
+        ForeignKey("gpu_pools.id", ondelete="SET NULL"), index=True
+    )
     # Last probe: unknown | ready | starting | unreachable | stopped.
     status: Mapped[str] = mapped_column(String(16), default="unknown", nullable=False)
     status_detail: Mapped[str | None] = mapped_column(String(300))

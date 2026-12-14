@@ -415,7 +415,9 @@
       "materializations": "Materialised datasets",
       "predSinks": "Prediction tables",
       "predSinkRows": "Prediction rows kept today",
-      "connections": "Connections"
+      "connections": "Connections",
+      "deployTargets": "Deploy targets",
+      "targetDeployments": "Models on deploy targets"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

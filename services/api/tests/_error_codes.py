@@ -41,6 +41,8 @@ HELPERS = {
     "FormulaError",
     "MetricExprError",
     "StepError",
+    "TargetError",
+    "EdgeError",
     "TransformError",
     "RefError",
     "InteropError",

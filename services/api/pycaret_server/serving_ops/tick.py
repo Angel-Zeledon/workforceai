@@ -6,7 +6,8 @@ Every ``serving_tick_seconds`` (API scheduler):
 2. SLOs: evaluate, alert on a change of state;
 3. async predictions: forget expired answers, re-queue requests whose job was lost;
 4. serving runtimes: refresh the shown status (readiness probe);
-5. stream consumers: a consumer whose lease ran out is shown as stopped.
+5. stream consumers: a consumer whose lease ran out is shown as stopped;
+6. deploy targets: status sync of the models deployed to customer platforms.
 
 Each part is isolated: one failing never stops the others.
 """
@@ -79,6 +80,13 @@ def run_tick(session_factory: Callable[[], Session], *, probe_runtimes: bool = T
         return int(n or 0)
 
     step("streams", streams)
+
+    def targets(_db: Session) -> Any:
+        from pycaret_server.deploytargets import service as target_service
+
+        return target_service.sync_all(session_factory)
+
+    step("deploy_targets", targets)
     return out
 
 

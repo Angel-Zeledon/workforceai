@@ -244,6 +244,18 @@ _Drafted at INT21b from the branch report._
 ### INTERNAL
 - `pycaret_server/seams.py` installs the integration defaults once (never over an explicit `set_*`); dltrain exposes log/finish listener hooks.
 
+## WAVE14 deploytargets (branch feat/studio-v2-deploytargets)
+
+- `ADDED` **Deploy targets.** Connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Google Cloud Run; the platform applies a customer-built deployment-kit image, syncs status, moves traffic between at most two live revisions (canary / blue-green), and rolls back to a stored spec. Credentials are Fernet-sealed; server ambient credentials are off by default. Webhooks `deploy_target.deployed|failed|rolled_back`.
+- `ADDED` **Gates.** Every deploy, revision, traffic increase and rollback calls `validation.require_validated` (emergency override supported); approvals (`target_model_not_approved`) apply when workspace approvals are on, rollbacks exempt.
+- `ADDED` **Autoscaling and GPU pools.** Platform-applied autoscale settings per kind (capability matrix refused with `target_autoscale_unsupported`), GPU pools with used/free accounting, vLLM engine for deploy targets and serving runtimes (manifests, node selector, gateway provider via `GET /serving-runtimes/{id}/llm`, apply-to-target).
+- `ADDED` **External deployments by model reference** (`model_ref`, platforms azure-ml and gcp-vertex) without a platform trial.
+- `ADDED` **Edge export** `GET /runs/{run}/trials/{trial}/edge-export[/preview]`: dynamic int8 ONNX quantization, parity check (`edge_quantization_mismatch`), optional ORT format.
+- `ADDED` **Caps** (evaluation) `max_deploy_targets` 1, `max_target_deployments` 2, `max_target_replicas` 2, `max_gpu_pool_gpus` 2. Settings `PYCARET_DEPLOY_TARGET_AMBIENT_CREDENTIALS`, `_RUN_INLINE`, `_SYNC_SECONDS`, `_SYNC_BATCH`, `PYCARET_DEPLOY_VLLM_IMAGE`.
+- `DEPS` optional extras deploy-k8s, deploy-aws, deploy-azure, deploy-gcp (see report for licenses).
+- `INTERNAL` Migration `b715b3d3e5b2` (down `n1b3d5f7a9c2`). Tick step `deploy_targets`.
+- `DOCS` five pages en+es (deploy-targets, autoscaling-and-gpu-pools, llms-with-vllm, edge-export, self-hosting/deploy-targets); 52 error codes and 24 help entries en+es.
+- `TESTS` `test_deploy_targets_api.py` (+ `_fake_target.py`), SDK and MCP tests, vitest for DeployTargets, EdgeExportCard, MonitorTab model-ref, ServingRuntimes.
 ## INT21c (integration work, branch feat/studio-v2-int21)
 
 Merged here. The full release-note text of each branch is in its `task-<name>-report.md`:

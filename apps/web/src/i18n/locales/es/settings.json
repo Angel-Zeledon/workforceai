@@ -415,7 +415,9 @@
       "materializations": "Conjuntos de datos materializados",
       "predSinks": "Tablas de predicciones",
       "predSinkRows": "Filas de predicciones guardadas hoy",
-      "connections": "Conexiones"
+      "connections": "Conexiones",
+      "deployTargets": "Destinos de despliegue",
+      "targetDeployments": "Modelos en destinos de despliegue"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

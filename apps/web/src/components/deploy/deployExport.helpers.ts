@@ -68,8 +68,23 @@ export const KIT_TARGETS: KitInfo[] = [
 export function platformOptions(otherLabel: string) {
   return [
     ...KIT_TARGETS.map((k) => ({ value: k.target as string, label: k.label })),
+    { value: 'azure-ml', label: 'Azure ML' },
+    { value: 'gcp-vertex', label: 'Google Vertex AI' },
     { value: 'other', label: otherLabel },
   ];
+}
+
+/** "age:int" lines -> columns; `null` when a line is not `name:dtype`. */
+export function parseColumns(text: string): Array<{ name: string; dtype: string }> | null {
+  const out: Array<{ name: string; dtype: string }> = [];
+  for (const line of text.split('\n')) {
+    const l = line.trim();
+    if (!l) continue;
+    const i = l.lastIndexOf(':');
+    if (i < 1 || i === l.length - 1) return null;
+    out.push({ name: l.slice(0, i).trim(), dtype: l.slice(i + 1).trim() });
+  }
+  return out;
 }
 
 /** Python snippet that posts a prediction to the monitor URL over plain HTTP. */

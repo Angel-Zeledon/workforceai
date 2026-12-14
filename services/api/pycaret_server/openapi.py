@@ -475,6 +475,7 @@ TAGS: list[dict[str, str]] = [
         "LLM traces received over OpenTelemetry OTLP/HTTP and from the platform's own AI calls, "
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
+    {"name": "deploy-targets", "description": "Deploy where the customer runs: connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Cloud Run, apply the deployment kit or a vLLM model, sync status, move traffic between revisions (canary, blue/green), roll back, set autoscaling and GPU pools, and export quantized ONNX bundles for the edge."},
     {
         "name": "rag-pipelines",
         "description": "RAG pipeline builder: chunking and embedding policies, a vector index (pgvector when PostgreSQL has it, else hnswlib or an exact scan), retrieval evaluation (recall@k, MRR, nDCG, judged groundedness) and deployment of a pipeline as a model on the LLM gateway.",

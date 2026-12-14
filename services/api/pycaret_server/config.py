@@ -244,6 +244,13 @@ class PlanLimits(BaseModel):
     max_async_pending: int | None = Field(default=None, ge=0)
     max_load_test_requests: int | None = Field(default=None, ge=1)
 
+    # Deploy targets (``deploytargets``): connections a workspace keeps, models deployed to them,
+    # replicas one target deployment may ask for, and GPUs one GPU pool may hold. ``None`` = unlimited.
+    max_deploy_targets: int | None = Field(default=None, ge=0)
+    max_target_deployments: int | None = Field(default=None, ge=0)
+    max_target_replicas: int | None = Field(default=None, ge=1)
+    max_gpu_pool_gpus: int | None = Field(default=None, ge=0)
+
     # Rows explained per UTC day (``explain=true`` on predictions, sampled production
     # explanations, the explain routes). ``None`` = unlimited.
     max_explained_rows_per_day: int | None = Field(default=None, ge=0)
@@ -412,6 +419,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_stream_consumers": 2,
         "max_async_pending": 20,
         "max_load_test_requests": 200,
+        "max_deploy_targets": 1,
+        "max_target_deployments": 2,
+        "max_target_replicas": 2,
+        "max_gpu_pool_gpus": 2,
         "max_explained_rows_per_day": 2_000,
         "max_pipelines": 5,
         "max_pipeline_steps": 20,
@@ -1128,6 +1139,19 @@ class Settings(BaseSettings):
     serving_metrics_open: bool = False
     # How often rollouts advance, SLOs are evaluated and runtimes are probed.
     serving_tick_seconds: int = Field(30, ge=5)
+    # --- Deploy targets (deploytargets) ---
+    # A target connection without stored credentials may use the server's own cloud identity
+    # (instance profile, workload identity, in-cluster service account) only when this is on.
+    deploy_target_ambient_credentials: bool = False
+    # Run the apply / teardown of a target deployment in the request instead of a worker thread
+    # (tests, single-process development).
+    deploy_target_run_inline: bool = False
+    # Minimum seconds between two status syncs of one target deployment.
+    deploy_target_sync_seconds: int = Field(60, ge=5)
+    # Target deployments synced per serving tick.
+    deploy_target_sync_batch: int = Field(25, ge=1)
+    # Container image of the vLLM engine (Apache-2.0); pin a tag in production.
+    deploy_vllm_image: str = "vllm/vllm-openai:latest"
     # Async predictions: rows per request, how long a result is kept, and the
     # self-hosted ceiling of requests waiting per workspace.
     async_predict_max_rows: int = Field(10_000, ge=1)

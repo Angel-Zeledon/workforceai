@@ -62,6 +62,7 @@ from pycaret_server.api import (
     automl_forecast,
     challengers as challengers_api,
     serving as serving_api,
+    deploy_targets as deploy_targets_api,
     model_approvals as model_approvals_api,
     model_validation as model_validation_api,
     deployments,
@@ -460,6 +461,9 @@ async def _lifespan(app: FastAPI):
 
             _stream_supervisor.stop_in_api()
             _serving_launcher.reset_launcher()
+            from pycaret_server.deploytargets import service as _target_service
+
+            _target_service.shutdown()
             _serving_gateway.reset_client()
         except Exception:  # noqa: BLE001
             import logging
@@ -643,6 +647,8 @@ def create_app() -> FastAPI:
         challengers_api.router,
         # Model serving: dedicated runtimes, rollouts, SLOs, async + streaming inference.
         serving_api.router,
+        # Deploy where the customer runs: target connections, revisions, GPU pools, edge export.
+        deploy_targets_api.router,
         # AutoML: leaderboard insights, search log, blueprint, compare, quick challenger, forecast backtest.
         automl_api.router,
         automl_forecast.router,

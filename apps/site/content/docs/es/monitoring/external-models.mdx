@@ -1,5 +1,5 @@
 ---
-sourceHash: "0633ea8e08e6"
+sourceHash: "bb6c7b83fedf"
 title: "Monitorear modelos desplegados en otro lugar"
 description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mymlflow y monitoréalo aquí."
 status: complete
@@ -35,6 +35,27 @@ Escribe un **Nombre** para el despliegue, elige la **Plataforma** en la que se e
 La tarjeta **Copia esta clave ahora: no volverás a verla.** muestra la **Clave de ingesta**, la **URL de monitoreo**, las **Variables de entorno** y un **fragmento de Python**. Copia lo que necesites y después selecciona **Ya guardé la clave**.
 
 </Steps>
+
+### O registra por referencia de modelo
+
+No necesitas un entrenamiento en mymlflow. Registra el modelo por referencia y no hace falta nada más en la plataforma:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{id}/external-deployments" />
+
+```json
+{
+  "name": "churn-prod",
+  "platform": "azure-ml",
+  "url": "https://churn.example.com/score",
+  "model_ref": {
+    "name": "churn", "version": "3", "framework": "sklearn", "task": "classification",
+    "target": "churned",
+    "columns": [{"name": "tenure", "dtype": "int"}, {"name": "plan", "dtype": "str"}]
+  }
+}
+```
+
+Envía `trial_id` o `model_ref`, no ambos. La respuesta trae `source` (`trial` o `reference`) y la clave de ingesta una sola vez. Las plataformas incluyen `azure-ml` y `gcp-vertex`. Con una referencia, el drift compara tus registros recientes con los primeros recibidos, ya que no hay datos de entrenamiento.
 
 <Screenshot src="/docs/img/external-models-register.png" alt="La pestaña Monitorearlo con la clave de ingesta de un solo uso, la URL de monitoreo y el fragmento de Python" />
 

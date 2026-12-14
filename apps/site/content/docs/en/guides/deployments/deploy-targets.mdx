@@ -1,0 +1,110 @@
+---
+title: "Deploy targets"
+description: "Connect your Kubernetes, SageMaker, Azure ML, Vertex AI or Cloud Run, and let mymlflow deploy, sync, split traffic and roll back there."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+A **deploy target** is a connection to a platform you run: a Kubernetes cluster, AWS SageMaker, Azure Machine Learning, Google Vertex AI or Google Cloud Run. Once connected, mymlflow applies a container to it, reads its status back, moves traffic between revisions and rolls back. The model still runs in your account; mymlflow only drives the platform.
+
+You build the container with the [deployment kit](/docs/deploy/overview/) and give its image to the target. Deploy targets do not build images for you.
+
+## Connect a target
+
+Workspace admins open **Settings > Deploy targets** and select **Connect target**. Pick the kind and fill in its settings. Credentials are sealed: mymlflow stores them encrypted, never shows them again and never returns them from the API. Select **Test** to call the platform with them and see the identity they resolve to.
+
+| Kind | Settings | Credentials | Kit target |
+|---|---|---|---|
+| Kubernetes (plain or KServe) | `api_server` (https), `namespace`, `mode` (`deployment` or `kserve`), `ca_cert` | Service account `token` | `kubernetes` |
+| AWS SageMaker | `region`, `execution_role_arn`, `instance_type` | `access_key_id`, `secret_access_key`, optional `session_token` | `aws-sagemaker` |
+| Azure ML | `subscription_id`, `resource_group`, `workspace_name`, `instance_type` | `tenant_id`, `client_id`, `client_secret` | `docker` |
+| Google Vertex AI | `project`, `region`, `machine_type` | `service_account_json` | `docker` |
+| Google Cloud Run | `project`, `region` | `service_account_json` | `gcp-cloudrun` |
+
+Kubernetes takes a service account token and the API server address, not a kubeconfig file. The address must be https and reachable from the server. If your operator allowed it, you can send `"credentials": "ambient"` to use the identity of the server itself (see [Deploy targets for operators](/docs/self-hosting/deploy-targets/)).
+
+<Note title="Evaluation accounts">
+An evaluation account has volume caps, not missing features: 1 target and 2 target deployments, with at most 2 replicas each. See [Autoscaling and GPU pools](/docs/guides/deployments/autoscaling-and-gpu-pools/).
+</Note>
+
+## Deploy an image
+
+<Steps>
+
+### Build the image
+
+Download the kit for the matching target (the last column above) and build and push the image to a registry the platform can read.
+
+### Deploy
+
+On the target, select **Deploy**, name the deployment and enter the `image`. Choose the engine: `image` (your container), `kit` (a kit built from a registered model version or a trial) or `vllm` (see [LLMs with vLLM](/docs/guides/deployments/llms-with-vllm/)). Set resources and [autoscaling](/docs/guides/deployments/autoscaling-and-gpu-pools/) if you need them.
+
+### Follow it
+
+The deployment moves through the states below. When it is `ready` it shows the endpoint URL.
+
+</Steps>
+
+| State | Meaning |
+|---|---|
+| `pending` | Accepted, not applied yet. |
+| `deploying` | The platform is creating or updating the endpoint. |
+| `ready` | Serving the wanted revisions. |
+| `degraded` | Running, but the platform reports fewer healthy replicas than wanted. |
+| `failed` | The platform rejected it or it cannot start. The detail says why. |
+| `deleting` | Being removed from the platform. |
+
+mymlflow syncs the status regularly. Select **Sync** to read it now.
+
+## Revisions, canary and blue/green
+
+Each change of image creates a **revision**. At most two revisions are live at once, and the traffic percentages add up to 100.
+
+- **Add revision** with 100% replaces the live one (blue/green).
+- **Add revision** with less than 100% is a canary: the new revision gets that share and the rest stays on the old one. Move the share with **Traffic** until it reaches 100.
+- **Roll back** returns to the previous revision, or to one you choose. It re-applies that revision's stored settings.
+
+| Capability | Kubernetes plain | Kubernetes KServe | SageMaker | Azure ML | Vertex AI | Cloud Run |
+|---|---|---|---|---|---|---|
+| Partial traffic split | No (blue/green only) | Yes | Yes | Yes | Yes | Yes |
+| Scale to zero | No | Yes | No | No | No | Yes |
+| Autoscale metrics | `cpu` | `cpu`, `rps`, `concurrency` | `rps`, `cpu` | `cpu` | `cpu`, `gpu` | `concurrency` |
+
+Asking a plain Kubernetes target for a partial split answers `deploy_target_split_unsupported`; use KServe if you need canaries there.
+
+## The validator gate
+
+Every deploy, new revision and traffic increase passes the same gate as the rest of the workspace: if the workspace requires validation, the model must be validated (`validation_required`), and if it requires [model approvals](/docs/guides/deployments/model-approvals/), the model version must be approved (`target_model_not_approved`). Roll back is exempt from the approval check, so you can always return to a previous revision.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET /workspaces/{id}/deploy-targets` | Targets, caps and the kinds with their kit target and autoscale metrics. |
+| `POST /workspaces/{id}/deploy-targets` | Connect: `{"name", "kind", "config", "credentials"}`. |
+| `POST /deploy-targets/{id}/test` | Check the credentials: `{"ok", "detail", "identity"}`. |
+| `POST /deploy-targets/{id}/deployments` | Deploy: `{"name", "engine", "image", "env", "resources", "autoscale", "gpu_pool_id", "monitor"}`. |
+| `GET /target-deployments/{id}` | State, revisions, traffic. `POST .../sync` reads it from the platform. |
+| `POST /target-deployments/{id}/revisions` | New revision: `{"image", "traffic_percent": 10}`. |
+| `PUT /target-deployments/{id}/traffic` | `{"traffic": {"<revision_id>": 90, "<revision_id>": 10}}`. |
+| `POST /target-deployments/{id}/rollback` | Optional `{"to_revision_id"}`. |
+| `DELETE /target-deployments/{id}` | Remove from the platform; `?forget=true` only drops the record. |
+
+Pass `"monitor": true` when you deploy and the answer includes an ingestion key, so the model is monitored like [models deployed elsewhere](/docs/monitoring/external-models/).
+
+[Webhooks](/docs/api/webhooks/) `deploy_target.deployed`, `deploy_target.failed` and `deploy_target.rolled_back` tell your other systems.
+
+## Who can do what
+
+| Action | Role |
+|---|---|
+| Connect, edit or delete a target; deploy; change traffic or scaling; delete a deployment | Workspace admin |
+| Sync and roll back | Workspace writer |
+| See targets and deployments | Any member |
+
+<CardGrid>
+<Card title="Autoscaling and GPU pools" href="/docs/guides/deployments/autoscaling-and-gpu-pools/">Scale what runs on the target.</Card>
+<Card title="Deploy targets for operators" href="/docs/self-hosting/deploy-targets/">Extras, settings and minimal permissions.</Card>
+<Card title="Deploy anywhere" href="/docs/deploy/overview/">Get the kit image.</Card>
+</CardGrid>

@@ -1,0 +1,43 @@
+---
+title: "Edge export"
+description: "Export a trained model as a small quantized ONNX bundle for devices and servers without Python training stack."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Edge export turns a trained trial into a bundle you can run with ONNX Runtime on a device, a gateway or a small server. TFLite, CoreML and TensorRT are not supported.
+
+## Quantization
+
+Quantization stores the weights as 8-bit integers to make the file smaller. mymlflow uses ONNX Runtime dynamic quantization: `dynamic_int8` or `dynamic_uint8` (or `none`). Tree models and classical ML operators have nothing to quantize, so the answer says `effect: none` and the size stays the same.
+
+Before you download, **Preview** shows the size before and after, the ratio and a **parity check** that runs both models on your data:
+
+| Task | Accepted when |
+|---|---|
+| Classifier | At least 98% of the labels agree |
+| Regression | The normalised error is at most 0.05 |
+
+If the check fails, the export stops with `edge_quantization_mismatch`. You can export anyway with `accept_mismatch`, knowing the model will answer differently.
+
+## Download the bundle
+
+<Endpoint method="GET" path="/api/v1/runs/{run}/trials/{trial}/edge-export?quantization=dynamic_int8&ort_format=true" />
+
+The zip comes with the headers `X-Edge-Size-Before` and `X-Edge-Size-After`. Preview first with `GET .../edge-export/preview?quantization=...`.
+
+| File | What it is |
+|---|---|
+| `model.onnx` | The (quantized) model. |
+| `model.ort` | The ORT format, smaller to load; only with `ort_format=true`. |
+| `edge_manifest.json` | Inputs, outputs and settings. |
+| `edge_report.json` | Sizes and the parity check. |
+| `run_edge.py` | Example that loads the model and scores `sample.json`. |
+| `requirements.txt` | What `run_edge.py` needs. |
+| `sample.json` | A sample input. |
+| `README.md` | How to use the bundle. |
+
+<CardGrid>
+<Card title="Deploy anywhere" href="/docs/deploy/overview/">Containers for servers and clouds.</Card>
+</CardGrid>

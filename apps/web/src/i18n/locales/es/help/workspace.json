@@ -1492,5 +1492,13 @@
   "quotaConnections": {
     "title": "Conexiones",
     "body": "Cuántas conexiones a bases de datos, servicios en la nube, almacenes NoSQL y APIs puede tener este espacio de trabajo en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "quotaDeployTargets": {
+    "title": "Destinos de despliegue",
+    "body": "Cuántos clústeres o cuentas cloud puede conectar este espacio de trabajo en la evaluación."
+  },
+  "quotaTargetDeployments": {
+    "title": "Modelos en destinos de despliegue",
+    "body": "Cuántos modelos puede ejecutar este espacio de trabajo en sus destinos de despliegue en la evaluación y cuántas réplicas puede usar cada uno."
   }
 }

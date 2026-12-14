@@ -19,6 +19,26 @@ import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
 import type { AskSchema, AskTurn } from './askTypes';
 import type {
+  ApplyToTargetResult,
+  DeployTarget,
+  DeployTargetCreateBody,
+  DeployTargetList,
+  DeployTargetTestResult,
+  EdgeExportPreview,
+  EdgeQuantization,
+  ExternalModelRef,
+  GpuPool,
+  GpuPoolBody,
+  GpuPoolList,
+  ServingRuntimeLlm,
+  TargetDeployBody,
+  TargetDeployment,
+  TargetDeploymentCreated,
+  TargetDeploymentList,
+  TargetRevisionBody,
+  TargetScalingBody,
+} from './types';
+import type {
   DeploymentHealth,
   PredDestinationBody,
   PredSink,
@@ -580,6 +600,9 @@ export const trialExportPath = (
  * Fetch `path` through axios (so the bearer interceptor applies — a plain
  * `<a href download>` would skip it) and hand the blob to a click-once anchor.
  */
+const edgeExportPath = (run_id: string, trial_id: string): string =>
+  `/runs/${encodeURIComponent(run_id)}/trials/${encodeURIComponent(trial_id)}/edge-export`;
+
 async function downloadBlob(path: string, filename: string): Promise<void> {
   const r = await api.get<Blob>(path, { responseType: 'blob' });
   const blob = r.data instanceof Blob ? r.data : new Blob([r.data]);
@@ -758,6 +781,21 @@ export const runsApi = {
     target: KitTarget,
     filename: string,
   ): Promise<void> => downloadBlob(trialKitPath(run_id, trial_id, target), filename),
+  /** Size and agreement of a quantized ONNX bundle, nothing is downloaded. */
+  edgeExportPreview: (run_id: string, trial_id: string, quantization: EdgeQuantization) =>
+    api
+      .get<EdgeExportPreview>(`${edgeExportPath(run_id, trial_id)}/preview`, { params: { quantization } })
+      .then((r) => r.data),
+  edgeExport: (
+    run_id: string,
+    trial_id: string,
+    opts: { quantization: EdgeQuantization; ort_format: boolean; accept_mismatch: boolean },
+    filename: string,
+  ): Promise<void> =>
+    downloadBlob(
+      `${edgeExportPath(run_id, trial_id)}?quantization=${opts.quantization}&ort_format=${opts.ort_format}&accept_mismatch=${opts.accept_mismatch}`,
+      filename,
+    ),
   trialPlot: (run_id: string, trial_id: string, kind: string) =>
     api
       .get<PlotEnvelope>(
@@ -1680,7 +1718,14 @@ export const externalDeploymentsApi = {
   /** The response carries the ingestion key once; never cache it. */
   create: (
     workspace_id: string,
-    body: { name: string; trial_id: string; platform: string; url?: string | null },
+    body: {
+      name: string;
+      platform: string;
+      url?: string | null;
+      /** Exactly one of `trial_id` / `model_ref`. */
+      trial_id?: string;
+      model_ref?: ExternalModelRef;
+    },
   ) =>
     api
       .post<ExternalDeploymentWithKey>(`/workspaces/${workspace_id}/external-deployments`, body)
@@ -3909,6 +3954,9 @@ export const servingRuntimesApi = {
   start: (id: string) =>
     api.post<ServingRuntime>(`/serving-runtimes/${id}/start`).then((r) => r.data),
   stop: (id: string) => api.post<ServingRuntime>(`/serving-runtimes/${id}/stop`).then((r) => r.data),
+  applyToTarget: (id: string, body: { target_id: string; image?: string }) =>
+    api.post<ApplyToTargetResult>(`/serving-runtimes/${id}/apply-to-target`, body).then((r) => r.data),
+  llm: (id: string) => api.get<ServingRuntimeLlm>(`/serving-runtimes/${id}/llm`).then((r) => r.data),
   /** Saves the rendered Kubernetes / compose manifest as a file. */
   downloadManifests: (id: string, name: string, format: ManifestFormat) =>
     downloadBlob(
@@ -4049,6 +4097,43 @@ export const orchestrationApi = {
 };
 // ───────────────────────────── Wave 13: notebook servers, versions, jobs, device sign-in
 export { deviceAuthApi, notebookMgmtApi, notebookServersApi } from '@/api/notebookServers';
+
+
+/** Deploy targets: clusters and clouds where the customer runs the model. */
+export const deployTargetsApi = {
+  list: (ws: string) => api.get<DeployTargetList>(`/workspaces/${ws}/deploy-targets`).then((r) => r.data),
+  create: (ws: string, body: DeployTargetCreateBody) =>
+    api.post<DeployTarget>(`/workspaces/${ws}/deploy-targets`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/deploy-targets/${id}`).then((r) => r.data),
+  test: (id: string) => api.post<DeployTargetTestResult>(`/deploy-targets/${id}/test`).then((r) => r.data),
+  deployments: (id: string) =>
+    api.get<TargetDeploymentList>(`/deploy-targets/${id}/deployments`).then((r) => r.data),
+  deploy: (id: string, body: TargetDeployBody) =>
+    api.post<TargetDeploymentCreated>(`/deploy-targets/${id}/deployments`, body).then((r) => r.data),
+  getDeployment: (id: string) => api.get<TargetDeployment>(`/target-deployments/${id}`).then((r) => r.data),
+  removeDeployment: (id: string, forget: boolean) =>
+    api.delete<void>(`/target-deployments/${id}`, { params: forget ? { forget: true } : undefined }).then((r) => r.data),
+  sync: (id: string) => api.post<TargetDeployment>(`/target-deployments/${id}/sync`).then((r) => r.data),
+  addRevision: (id: string, body: TargetRevisionBody) =>
+    api.post<TargetDeployment>(`/target-deployments/${id}/revisions`, body).then((r) => r.data),
+  setTraffic: (id: string, traffic: Record<string, number>) =>
+    api.put<TargetDeployment>(`/target-deployments/${id}/traffic`, { traffic }).then((r) => r.data),
+  rollback: (id: string, to_revision_id?: string) =>
+    api
+      .post<TargetDeployment>(`/target-deployments/${id}/rollback`, to_revision_id ? { to_revision_id } : {})
+      .then((r) => r.data),
+  scaling: (id: string, body: TargetScalingBody) =>
+    api.patch<TargetDeployment>(`/target-deployments/${id}/scaling`, body).then((r) => r.data),
+};
+
+/** GPU pools: a named capacity of accelerators that LLM runtimes and target deployments draw from. */
+export const gpuPoolsApi = {
+  list: (ws: string) => api.get<GpuPoolList>(`/workspaces/${ws}/gpu-pools`).then((r) => r.data),
+  create: (ws: string, body: GpuPoolBody & { name: string; accelerator: string; gpu_capacity: number }) =>
+    api.post<GpuPool>(`/workspaces/${ws}/gpu-pools`, body).then((r) => r.data),
+  update: (id: string, body: GpuPoolBody) => api.patch<GpuPool>(`/gpu-pools/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/gpu-pools/${id}`).then((r) => r.data),
+};
 
 // ───────────────────────────── two-factor authentication
 

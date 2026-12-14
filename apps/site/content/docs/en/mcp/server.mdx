@@ -83,6 +83,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_model_packages` | Lists the [model packages](/docs/training/model-packages/) of a workspace: flavor, origin, serving status and registry version | `read` |
 | `list_training_environments` | Lists the [environments](/docs/training/environments/) of a workspace and their versions: kind, Python version, GPU and whether they are archived | `read` |
 | `get_serving_status` | Shows where an endpoint runs (in-process or a [serving runtime](/docs/guides/deployments/serving-runtimes/)), the runtime health, the SLO state and the active rollout | `read` |
+| `list_deploy_targets`, `list_target_deployments`, `get_target_deployment`, `list_gpu_pools` | Read the [deploy targets](/docs/guides/deployments/deploy-targets/) you connected, the models deployed to them (state, revisions, traffic) and the GPU pools. Credentials are never returned | `read` |
 | `list_stream_consumers` | Lists the [stream consumers](/docs/guides/deployments/async-and-streaming/) of an endpoint with their counters | `read` |
 | `get_async_prediction` | Shows the status and, when finished, the result of an async prediction | `read` |
 | `list_rag_pipelines` | Lists the [RAG pipelines](/docs/api/rag-pipelines/) of a workspace: status, index backend, documents and whether they are served on the gateway | `read` |

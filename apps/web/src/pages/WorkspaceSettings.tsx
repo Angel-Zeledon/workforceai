@@ -51,6 +51,7 @@ const ComputePools = lazy(() => import('@/pages/ComputePools').then((m) => ({ de
 const TrainingEnvironments = lazy(() =>
   import('@/pages/TrainingEnvironments').then((m) => ({ default: m.TrainingEnvironments })),
 );
+const DeployTargets = lazy(() => import('@/pages/DeployTargets').then((m) => ({ default: m.DeployTargets })));
 const ServingRuntimes = lazy(() => import('@/pages/ServingRuntimes').then((m) => ({ default: m.ServingRuntimes })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
@@ -147,6 +148,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           </Area>
           <Area id="serving">
             <ServingRuntimes />
+          </Area>
+          <Area id="targets">
+            <DeployTargets />
           </Area>
         </div>
       );

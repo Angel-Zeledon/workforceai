@@ -97,6 +97,8 @@ class UsageItem(BaseModel):
         "model_uploads",
         "serving_runtimes",
         "stream_consumers",
+        "deploy_targets",
+        "target_deployments",
         "online_evals",
         "dashboards",
         "saved_queries",
@@ -224,6 +226,12 @@ class PlanLimitsRead(BaseModel):
     max_stream_consumers: int | None = None
     max_async_pending: int | None = None
     max_load_test_requests: int | None = None
+
+    # Deploy targets (deploytargets).
+    max_deploy_targets: int | None = None
+    max_target_deployments: int | None = None
+    max_target_replicas: int | None = None
+    max_gpu_pool_gpus: int | None = None
 
     # INT21b: every evaluation cap is readable (labeling, data validation, pipelines, notebooks,
     # tracking imports, explanations, and the older ones the page did not list yet).
@@ -570,6 +578,18 @@ def _serving_count(db: Session, workspace_id: str, what: str) -> int:
     )
 
 
+def _target_count(db: Session, workspace_id: str, what: str) -> int:
+    """Deploy targets or models deployed to them (usage page)."""
+    from sqlalchemy import func
+
+    from pycaret_server.deploytargets.models import DeployTarget, TargetDeployment
+
+    model = DeployTarget if what == "targets" else TargetDeployment
+    return int(
+        db.scalar(select(func.count()).select_from(model).where(model.workspace_id == workspace_id)) or 0
+    )
+
+
 def _price_label(plan: str) -> str | None:
     s = get_settings()
     return {"pro": s.plan_price_label_pro, "team": s.plan_price_label_team}.get(plan)
@@ -894,6 +914,20 @@ def get_billing(
                 label="Stream consumers",
                 current=_serving_count(db, ws.id, "consumers"),
                 max=cap("max_stream_consumers"),
+                unit="count",
+            ),
+            UsageItem(
+                key="deploy_targets",
+                label="Deploy targets",
+                current=_target_count(db, ws.id, "targets"),
+                max=cap("max_deploy_targets"),
+                unit="count",
+            ),
+            UsageItem(
+                key="target_deployments",
+                label="Models on deploy targets",
+                current=_target_count(db, ws.id, "deployments"),
+                max=cap("max_target_deployments"),
                 unit="count",
             ),
             UsageItem(
