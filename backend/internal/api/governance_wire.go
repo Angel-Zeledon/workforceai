@@ -14,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/webhooks"
@@ -158,6 +159,7 @@ func (s *server) mountPublicAPI(r chi.Router) {
 		return
 	}
 	r.Mount("/api/public/v1", s.governanceHandler().PublicRouter(publicBackend{s}))
+	r.Handle("/api/public/openapi.json", publicapi.SpecHandler()) // the OpenAPI 3.1 description (public: it holds no data)
 	s.mountPublicOAuth(r) // the token endpoint of the OAuth flow of the apps (public)
 }
 
