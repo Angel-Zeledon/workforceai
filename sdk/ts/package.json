@@ -1,0 +1,14 @@
+{
+  "name": "@aiworkforce/sdk",
+  "version": "1.0.0",
+  "description": "Thin typed client for the AI Workforce OS public API",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test test/client.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "license": "UNLICENSED"
+}

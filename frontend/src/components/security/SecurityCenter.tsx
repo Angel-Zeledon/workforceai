@@ -17,6 +17,7 @@ import { NotifySettingsCard } from "../approvals/NotifySettingsCard";
 import { AbsenceCard } from "../approvals/AbsenceCard";
 import { AbsenceTeamCard } from "../approvals/AbsenceTeamCard";
 import { SlackChannelCard } from "../approvals/SlackChannelCard";
+import { GmailAddonCard } from "../settings/GmailAddonCard";
 import { InitiativeBudgetCard } from "../initiative/InitiativePanel";
 import { DocSearchCard } from "./DocSearchCard";
 import { ShieldLogCard } from "./ShieldLogCard";
@@ -235,6 +236,7 @@ export function SecurityCenter() {
         <AbsenceCard />
         <AbsenceTeamCard />
         <SlackChannelCard />
+        <GmailAddonCard />
         <InitiativeBudgetCard />
         <DocSearchCard />
         <SimulationCard />
