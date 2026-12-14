@@ -40,6 +40,7 @@ export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetun
 export function RegisteredModels() {
   const { t } = useTranslation('models');
   const { t: tt } = useTranslation('training');
+  const { t: rag } = useTranslation('ragops');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const nav = useNavContext();
@@ -120,7 +121,10 @@ export function RegisteredModels() {
             ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }
             : undefined
         }
-        secondary={[{ label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` }]}
+        secondary={[
+          { label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` },
+          { label: rag('page.title'), icon: Boxes, to: `/workspaces/${wsId}/rag` },
+        ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
 

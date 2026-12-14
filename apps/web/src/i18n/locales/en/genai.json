@@ -315,6 +315,7 @@
     "model": "Model",
     "statusMessage": "Message",
     "prompt": "Prompt",
+    "openPlayground": "Open in playground",
     "openPrompt": "Open prompt {{name}}",
     "input": "Input",
     "output": "Output",

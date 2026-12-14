@@ -69,6 +69,16 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `get_serving_status` | Shows where an endpoint runs (in-process or a [serving runtime](/docs/guides/deployments/serving-runtimes/)), the runtime health, the SLO state and the active rollout | `read` |
 | `list_stream_consumers` | Lists the [stream consumers](/docs/guides/deployments/async-and-streaming/) of an endpoint with their counters | `read` |
 | `get_async_prediction` | Shows the status and, when finished, the result of an async prediction | `read` |
+| `list_rag_pipelines` | Lists the [RAG pipelines](/docs/api/rag-pipelines/) of a workspace: status, index backend, documents and whether they are served on the gateway | `read` |
+| `get_rag_pipeline` | Shows one RAG pipeline: its policies, index state, documents and the metrics of its latest evaluations | `read` |
+| `query_rag_pipeline` | Retrieval only: the best passages of a pipeline for a query, with score and index used; no model is called | `read` |
+| `list_rag_runs` | Lists retrieval evaluations, session judge runs and simulations with status, spend and metrics | `read` |
+| `get_rag_run` | Shows one run with its metrics and per-item results (judge scores are advisory) | `read` |
+| `get_guardrails` | Lists the endpoints with [guardrails](/docs/api/guardrails/), or shows the rules of one endpoint | `read` |
+| `list_guardrail_events` | Lists the calls where a guardrail fired: rule, action, direction and score (never the text) | `read` |
+| `list_sessions` | Lists the conversations found in traces with their latest judge scores ([guide](/docs/api/agent-evaluation/)) | `read` |
+| `get_session` | Shows one conversation: its turns (cut), judge scores with reasons and the tools called | `read` |
+| `get_tool_metrics` | Per tool called by agents: calls, error rate and p50 / p95 latency | `read` |
 
 There are no tools that delete anything.
 

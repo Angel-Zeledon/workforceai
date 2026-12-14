@@ -125,6 +125,8 @@ Every response has `x-request-id`; non-streaming responses also have `x-mlflow-c
 
 Errors have `error.message` (OpenAI style) and the usual `detail`, `code` and `params`.
 
+An endpoint can have [guardrails](/docs/api/guardrails/) (personal data, toxicity, jailbreaks, JSON-schema output), and a [RAG pipeline](/docs/api/rag-pipelines/) can be served on the gateway as a model name that retrieves from your documents before answering through one of your endpoints.
+
 ## Privacy
 
 Only metadata is kept for each call: time, endpoint, model, token counts, cost, latency and status. Prompts and answers are not stored or logged. If the provider does not report token counts, they are estimated and marked as such.

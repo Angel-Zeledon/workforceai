@@ -308,6 +308,7 @@
       "trainingJobs": "Trabajos de entrenamiento",
       "newTrainingJob": "Nuevo trabajo de entrenamiento",
       "trainingJob": "Trabajo de entrenamiento",
+      "ragOps": "RAG y agentes",
       "modelPackages": "Paquetes de modelo",
       "modelPackage": "Paquete de modelo",
       "optimization": "Optimización",

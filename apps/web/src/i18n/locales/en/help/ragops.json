@@ -1,0 +1,51 @@
+{
+  "pipeline": {
+    "title": "RAG pipeline",
+    "body": "Retrieval-augmented generation: your documents are cut into passages and indexed, the best passages for a question are found, and a model answers from them. Answers cite their sources and are advisory."
+  },
+  "chunking": {
+    "title": "Cutting",
+    "body": "How a document is split into passages. Smaller passages are more precise, larger ones keep more context. Overlap repeats the end of one passage at the start of the next so ideas are not cut in half."
+  },
+  "embedding": {
+    "title": "Embeddings",
+    "body": "Numbers that represent a passage so similar ones sit close together. The built-in hashing version only matches shared words. A model or gateway endpoint matches meaning, and sends passages to that model."
+  },
+  "index": {
+    "title": "Vector index",
+    "body": "Where embeddings are searched. pgvector runs inside PostgreSQL when the server has it, hnswlib is a fast approximate search in memory, and the exact scan compares everything. Automatic picks the best available.",
+    "example": "Small pipelines are fine with the exact scan."
+  },
+  "evalSet": {
+    "title": "Evaluation set",
+    "body": "Questions with where each answer should be found. Running one scores how often the pipeline retrieves the right passage, so you can compare policies before you deploy."
+  },
+  "retrievalMetrics": {
+    "title": "Retrieval metrics",
+    "body": "Recall@k: how often a right passage is among the top k. Hit rate: at least one right passage in the top k. MRR: how high the first right passage ranks. nDCG@k rewards right passages near the top."
+  },
+  "judges": {
+    "title": "Judges",
+    "body": "A model reads each answer and scores it: groundedness (supported by the passages), relevance (answers the question) and correctness (matches the reference). Scores are advisory and the calls cost money."
+  },
+  "deploy": {
+    "title": "Deploying a pipeline",
+    "body": "A deployed pipeline answers chat requests sent to the LLM gateway with model set to its name. The endpoint that writes the answers keeps its own budget, limits and guardrails."
+  },
+  "guardrails": {
+    "title": "Guardrails",
+    "body": "Rules on what enters and leaves a gateway endpoint: personal data, toxicity, jailbreak attempts and answer format. They are heuristics, a first line of defence that misses things and can flag harmless text."
+  },
+  "sessionJudges": {
+    "title": "Conversation judges",
+    "body": "A model reads a whole conversation, not one answer, and scores it on a rubric such as resolution, coherence or tone. Scores are advisory and each run costs what the judge endpoint charges."
+  },
+  "toolMetrics": {
+    "title": "Tool-call metrics",
+    "body": "Counts, error rate and latency of the tool steps your agents record in traces. They show which tools fail or slow a conversation down, not whether the right tool was chosen."
+  },
+  "playground": {
+    "title": "Playground",
+    "body": "Send one message to up to three setups, each an endpoint with an optional registry prompt, and compare the answers. Every run is a gateway call and is saved as a trace."
+  }
+}

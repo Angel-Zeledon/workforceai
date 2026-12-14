@@ -29,6 +29,7 @@ import enTraining from '@/i18n/locales/en/training.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
+import enHelpRagops from '@/i18n/locales/en/help/ragops.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
 import enHelpTerms from '@/i18n/locales/en/help/terms.json';
@@ -42,6 +43,7 @@ import enModelmonitor from '@/i18n/locales/en/modelmonitor.json';
 import enNbservers from '@/i18n/locales/en/nbservers.json';
 import enNav from '@/i18n/locales/en/nav.json';
 import enReports from '@/i18n/locales/en/reports.json';
+import enRagops from '@/i18n/locales/en/ragops.json';
 import enRai from '@/i18n/locales/en/rai.json';
 import enRuns from '@/i18n/locales/en/runs.json';
 import enSettings from '@/i18n/locales/en/settings.json';
@@ -67,6 +69,7 @@ import esTraining from '@/i18n/locales/es/training.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
+import esHelpRagops from '@/i18n/locales/es/help/ragops.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
 import esHelpTerms from '@/i18n/locales/es/help/terms.json';
@@ -80,6 +83,7 @@ import esModelmonitor from '@/i18n/locales/es/modelmonitor.json';
 import esNbservers from '@/i18n/locales/es/nbservers.json';
 import esNav from '@/i18n/locales/es/nav.json';
 import esReports from '@/i18n/locales/es/reports.json';
+import esRagops from '@/i18n/locales/es/ragops.json';
 import esRai from '@/i18n/locales/es/rai.json';
 import esRuns from '@/i18n/locales/es/runs.json';
 import esSettings from '@/i18n/locales/es/settings.json';
@@ -112,6 +116,7 @@ export const en = {
   monitoring: enMonitoring,
   modelmonitor: enModelmonitor,
   rai: enRai,
+  ragops: enRagops,
   automation: enAutomation,
   automl: enAutoml,
   settings: enSettings,
@@ -122,6 +127,7 @@ export const en = {
     automl: enHelpAutoml,
     data: enHelpData,
     deploy: enHelpDeploy,
+    ragops: enHelpRagops,
     runs: enHelpRuns,
     studio: enHelpStudio,
     terms: enHelpTerms,
@@ -157,6 +163,7 @@ export const es: Record<Namespace, ResourceKey> = {
   monitoring: esMonitoring,
   modelmonitor: esModelmonitor,
   rai: esRai,
+  ragops: esRagops,
   automation: esAutomation,
   automl: esAutoml,
   settings: esSettings,
@@ -167,6 +174,7 @@ export const es: Record<Namespace, ResourceKey> = {
     automl: esHelpAutoml,
     data: esHelpData,
     deploy: esHelpDeploy,
+    ragops: esHelpRagops,
     runs: esHelpRuns,
     studio: esHelpStudio,
     terms: esHelpTerms,

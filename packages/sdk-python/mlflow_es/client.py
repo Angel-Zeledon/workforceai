@@ -14,6 +14,7 @@ from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
 from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
+from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
@@ -177,6 +178,9 @@ class Client:
         self.feature_store = FeatureStore(self._http)
         self.prompts = Prompts(self._http)
         self.traces = Traces(self._http)
+        self.ragops = RagOps(self._http)
+        self.guardrails = Guardrails(self._http)
+        self.agent_eval = AgentEval(self._http, self.ragops)
         self.training_environments = TrainingEnvironments(self._http)
         self.training_jobs = TrainingJobs(self._http)
         self.model_packages = ModelPackages(self._http)

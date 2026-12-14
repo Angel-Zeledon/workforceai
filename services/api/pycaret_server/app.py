@@ -820,6 +820,14 @@ def create_app() -> FastAPI:
     app.include_router(genai_prompts_api.router, prefix="/api/v1")
     app.include_router(genai_traces_api.router, prefix="/api/v1")
     app.include_router(genai_settings_api.router, prefix="/api/v1")
+    # RAG pipeline builder, gateway guardrails, session / tool evaluation and the playground.
+    from pycaret_server.api import ragops as ragops_api
+    from pycaret_server.api import ragops_agents as ragops_agents_api
+    from pycaret_server.api import ragops_guard as ragops_guard_api
+
+    app.include_router(ragops_api.router, prefix="/api/v1")
+    app.include_router(ragops_guard_api.router, prefix="/api/v1")
+    app.include_router(ragops_agents_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

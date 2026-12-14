@@ -532,6 +532,8 @@ Errors use the body described in [Errors and rate limits](/docs/api/errors-and-r
 | `404` | `genai_mask_rule_not_found` | the masking rule does not exist |
 | `429` | | too many requests; wait for the `Retry-After` delay |
 
+Conversations in traces can be judged as a whole, tool calls measured and users simulated: see [Agents and conversations](/docs/api/agent-evaluation/). Calls through the gateway can be checked by [guardrails](/docs/api/guardrails/), which flag the trace of a request they caught.
+
 ## Related
 
 <CardGrid>
