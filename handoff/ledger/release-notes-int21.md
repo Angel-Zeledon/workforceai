@@ -267,3 +267,8 @@ Seams:
 - `FIXED` **The `finetune_jobs` usage item can be built again.** Its key was missing from the `UsageItem` literal.
 - `BUILD` **`uv.lock` regenerated** (integrations extras, confluent-kafka, moto). Licenses are in `deps-int21.md`.
 - `TESTS` **`services/api/tests/test_int21c_seams.py`**, plus updates to `test_serving_api.py`, `test_tracking_fluent.py`, `test_tracking_client.py`, `Layout.test.tsx` (375px More sheet) and the migration chain tests.
+
+## analyst-sql (ANALYST): SQL editor (`feat/studio-v2-analyst-sql`)
+- ADDED: read-only SQL editor and visual query builder over connections and uploaded files, schema explorer, typed bound parameters, saved queries with versions, CSV download; routes under `/workspaces/{id}/queries`; `run_saved_query()` seam for dashboards and reports.
+- ADDED: migration `e7b3d9f1a5c8` (saved queries), caps `max_saved_queries` / `max_query_rows` on evaluation accounts, demo accounts cannot save.
+- DOCS: guide "SQL editor" (en+es).
