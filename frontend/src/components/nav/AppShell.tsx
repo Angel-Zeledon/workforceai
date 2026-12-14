@@ -42,6 +42,7 @@ import { TrialBanner } from "./TrialBanner";
 import { ActivationChecklist } from "./ActivationChecklist";
 import { OfficeSelect } from "./OfficeSelect";
 import { LicenseBanner } from "./LicenseBanner";
+import { useBrandSounds } from "@/lib/useBrandSounds";
 import { useCurrentOffice, useCurrentOfficeBoot } from "@/lib/currentOffice";
 
 const NEW_TITLES: Partial<Record<string, string>> = { mydept: "nav.myDept", company: "nav.company", assistant: "nav.newChat", createAgent: "builder.title" };
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => { setNavigator((href) => router.push(href)); return () => setNavigator(null); }, [router]);
   useEffect(() => startRealtime(), []);
+  useBrandSounds(); // brand sounds: welcome, success, "Te necesitan" (settings in Ajustes)
   useAwayHeartbeat(); // last seen, for "while you were away" (B3)
   useDepartmentLanding(pathname); // D2: a company account enters at its department's Drive (once per tab)
   useEffect(() => { hydratePrefs(); }, [hydratePrefs]);
