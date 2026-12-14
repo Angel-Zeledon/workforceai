@@ -22,6 +22,24 @@ import pandas as pd
 _log = logging.getLogger("pycaret.serving")
 
 
+def _loads(pickler: Any, blob: bytes) -> Any:
+    """Unpickle a pipeline stored with cloudpickle (training) or ``joblib.dump`` (imports, exports).
+
+    joblib's numpy framing is not plain pickle, so a joblib file is read by joblib.
+    """
+    try:
+        return pickler.loads(blob)
+    except Exception as first:  # noqa: BLE001
+        try:
+            import io
+
+            import joblib
+
+            return joblib.load(io.BytesIO(blob))
+        except Exception:  # noqa: BLE001
+            raise first from None
+
+
 class DeploymentRegistry:
     """Slug → loaded pipeline. All operations are thread-safe; prediction is
     hot-path so we trade a little lock contention for correctness."""
@@ -156,14 +174,14 @@ class DeploymentRegistry:
             from pycaret_server.storage import get_object_store
 
             try:
-                obj = cloudpickle.loads(get_object_store().get_bytes(path))
+                obj = _loads(cloudpickle, get_object_store().get_bytes(path))
             except Exception as exc:  # noqa: BLE001
                 raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
             return self._checked(obj)
         p = Path(path)
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")
-        return self._checked(cloudpickle.loads(p.read_bytes()))
+        return self._checked(_loads(cloudpickle, p.read_bytes()))
 
     @staticmethod
     def _checked(obj: Any) -> Any:
