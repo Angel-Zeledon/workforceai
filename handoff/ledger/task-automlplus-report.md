@@ -137,3 +137,9 @@ Marked non-exportable with a reason, following the existing pattern: `ONNX_SUPPO
 
 ### Update: daily AutoML caps count per workspace (coordinator decision)
 The 5 runs and 120 minutes per day are now shared by the whole workspace, so inviting members never multiplies them. `claim_automl_day` / `automl_used_today(db, workspace_id)` in `billing/account_limits.py` keep the same `UserDailyUsage` ledger, held by the workspace owner with bucket names `ar:<workspace tag>` and `am:<workspace tag>` (no schema change). Error texts (en+es), Usage page labels ("whole workspace"), docs en+es and tests (`test_daily_budget_is_shared_by_the_whole_workspace`) updated. AutoDoc stays synchronous. Still not run: pytest, vitest, tsc.
+
+## Branch tests (Docker) 2026-12-09
+- automlplus-sdk1 (sdk-python + mcp-server tests): 136 passed.
+- automlplus-eng2 (test_steps_autofe_plus + test_autofe): 80 passed.
+- automlplus-py1 (api automl/autodoc/error_codes/public_api): 1191 passed, 6 failed, all in test_error_codes.py; fixed in commit "make error codes scannable" (modes.py `_bad` renamed `_invalid`; te_plus_* errors inlined as StepValidationError with literal codes).
+- Branch runs cancelled (py2 re-verify, web ci1); covered by campaign c1. No pre-existing failures identified.

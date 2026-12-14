@@ -67,3 +67,6 @@ Branch feat/studio-v2-repro in .worktrees/sv2-repro (base 098fc095, now 10 small
 - **Tests**: `test_cost_alert_email.py` (recipients, switch, bilingual text, one mail per level and month, SMTP failure, user scope), counters and UsageItem keys in `test_repro_costs_api.py`, migration test checks the new column; vitest in `UsagePlan.test.tsx` and `AccountSettings.test.tsx`.
 - `api/notebooks.py` wiring stays with the integrator (seam unchanged).
 - **Docker rule**: from this point nothing runs on the host. The only check run was an ast.parse / JSON / control-byte pass inside `python:3.13-slim`; earlier in the session, before the rule arrived, host `python3` was used for the same static checks and a few scripted edits. Nothing was executed in Docker beyond that: pytest, vitest, tsc and ruff are still pending for the final campaign.
+
+## Branch tests (Docker) 2026-12-09
+Branch runs cancelled; covered by campaign c1. No fixes made. repro-py2 (sdk reproducibility + mcp tests) finished: 46 passed. repro-py1 and repro-ci1 were cancelled before completion.

@@ -119,3 +119,6 @@ Commits `c3f7ebd1d` plus a fix and a docs commit. Checks now run in Docker per t
 - Strings en+es (`hpo.json`, `experiments.json`), help tips `hpoLogScale`, `hpoTrainBest`, `hpoRanges` (<= 320 chars), docs en+es.
 - Tests written (not run): `hpoSpace.test.ts`, `HpoSpaceEditor.test.tsx`, `AlgorithmTuning.test.tsx` (ranges), `AlgorithmsStep.space.test.ts`, `TrialActionDialog.test.tsx` (ranges + agent + train payload, invalid blocks, no option for several goals).
 - Open: `hpo_space` for models without registry space is `[]` so no ranges block shows; `ComputeTargetPicker` copy ("Where to train") is reused as is; no migration, no new dependency.
+
+## Branch tests (Docker) 2026-12-09
+Branch runs cancelled; covered by campaign c1. (hpo-ci1 was OOM-killed, exit 137; hpo-py1 never started; no fixes made.)

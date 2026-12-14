@@ -46,3 +46,6 @@ Built (branch feat/studio-v2-notebooks):
 New env vars: `PYCARET_NOTEBOOK_TUNNEL_BROKER` (auto|memory|redis, default auto), `PYCARET_NOTEBOOK_TUNNEL_OWNER_TTL_SECONDS` (default 30, 6-600). No new deps (redis>=5 already in the `redis`/`prod` extra), no migration.
 NOT DONE / notes: real Redis path untested (no Redis in static session); if the owner replica dies mid-stream, in-flight relayed streams end by timeout (60 s); agent-lost does not publish a close. Streams opened before an owner move are not migrated. Ingress still needs WebSocket + long read timeout for the notebook origin.
 Seam: repro/costs should call `stop_idle_notebooks` from its scheduler tick.
+
+## Branch tests (Docker) 2026-12-09
+Branch runs cancelled; covered by campaign c1.

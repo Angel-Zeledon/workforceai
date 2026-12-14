@@ -22,4 +22,6 @@ Earlier, 2026-11-23: the owner said "no lo toques" after a read-only SSRF findin
 
 If a WorkforceAI request lands here, say it belongs to the WorkforceAI session and do nothing.
 
+Update, 2026-12-13: the owner says WorkforceAI and mymlflow.com become one product under the mymlflow brand ([[brand-merge-workforce]]). This brand decision does not by itself assign WorkforceAI code work to this session; keep hands-off on its repo and servers unless the owner explicitly asks here.
+
 Related: [[prod-mlflow-es]], [[owner-preferences]]

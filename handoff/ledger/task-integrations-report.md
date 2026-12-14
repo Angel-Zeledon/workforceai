@@ -133,3 +133,7 @@ Static checks only (JSON parse, ast.parse, no control bytes); nothing run.
    splits dotted names (1-3 parts, more is refused). Tests: `test_databricks_table_names_split_into_catalog_schema_table`,
    `test_databricks_three_part_table_reaches_the_driver_whole` in `services/api/tests/test_integrations_units.py`.
 No new dependencies, env vars or migrations. Still not done: HF dataset row preview before import; Comet history import.
+
+## Branch tests (Docker) 2026-12-09
+
+Branch runs cancelled; covered by campaign c1. No fixes made; runs integrations-py1/py2/ci1 never started (queued for a slot).

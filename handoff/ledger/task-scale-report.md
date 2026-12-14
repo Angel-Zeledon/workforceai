@@ -248,3 +248,8 @@ NOT done / remaining:
 - Dask full-fit still scatters transformed partitions from the server (bandwidth-limited); documented limitation.
 - `uv.lock` unchanged this round (no new deps); transitive licenses of dask/ray/pyspark not audited.
 - Earlier host-side python/uv runs happened before the Docker-only rule.
+
+## Branch tests (Docker) 2026-12-09
+- scale-py1 (scale tests + error_codes + public_api + mcp/sdk tests): 9 failed, 1243 passed. Fixed in code/tests: ScaleError pass-through code in recipes.py, 2 scale codes stored in dicts added to tests/_error_codes.py EXTRA, orphan string scale_dataset_too_large_for_memory removed (en/es), stale pushdown test expectation, as-of test table/view name clash.
+- scale-ci1: eslint `.` fails only on pre-existing plain JS (notebook-bridge, public/theme-init.js), not this branch. scale-ci2: 2 web test failures (ambiguous button query, racy select) fixed. scale-ci3 (tsc, eslint src, vitest): 19/19 passed.
+- scale-py2 (rerun of the fixes) was cancelled while queued: branch runs cancelled; covered by campaign c1. The py fixes are committed but not verified in Docker.

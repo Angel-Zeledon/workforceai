@@ -155,5 +155,5 @@ All are optional or isolated. The API server gets no new required dependency.
 
 ## Final state
 
-- HEAD: see the summary line at the end of the worktree copy. The report commit is the last one on `feat/studio-v2-int21`.
+- HEAD of `feat/studio-v2-int21`: **8e3bde602**. That is the commit of this report; the copy in the worktree says the same apart from this line.
 - Alembic head: **n1b3d5f7a9c2**.

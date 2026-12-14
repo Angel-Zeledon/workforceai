@@ -153,3 +153,9 @@ Server entry point for everything below is `pycaret_server.dltrain.jobs.submit(d
 
 ### Decisions for the owner
 - Archived environments stay visible but unselectable in the picker; serving a package whose own environment is archived needs a different version picked (the server refuses archived ones).
+
+## Branch tests (Docker) 2026-12-09
+- dltrain-py1 (test_dltrain*, test_error_codes, test_public_api, sdk test_training, mcp test_tools): 22 failed, 1250 passed, 4 skipped. All 22 had one root cause: `HelloBody` in api/agent_protocol.py dropped `capabilities` and `advertise_addr`, so agents never reported custom_train/pkg_serve. Fixed (committed on feat/studio-v2-dltrain: "dltrain: accept capabilities and advertise_addr in the agent hello body").
+- dltrain-ci1 (web tsc/eslint/vitest): killed by OOM (exit 137), not a test failure.
+- Reruns dltrain-py2 / dltrain-ci2 never ran (rig queue); cancelled per coordinator: branch runs cancelled; covered by campaign c1. The fix is therefore unverified in Docker.
+- No pre-existing failures identified.

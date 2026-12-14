@@ -224,3 +224,6 @@ None. PlanLimits field is JSON-configured (`PYCARET_PLAN_LIMITS`), no migration.
 
 ### Release-note text
 - `ADDED` Evaluation cap `max_tracking_imports_per_day` (5) on imports, shown on the usage page as `tracking_imports`.
+
+## Branch tests (Docker) 2026-12-09
+Branch runs cancelled; covered by campaign c1.
