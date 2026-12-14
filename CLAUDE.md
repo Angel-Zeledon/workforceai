@@ -1,14 +1,20 @@
 # AI Workforce OS — guía para Claude
 
-## Marca y unión con mymlflow (decisión del dueño, 2026-12-14)
+## Marca y dominios (decisión del dueño, 2026-12-14)
 
-workforceai.es y mymlflow pasan a ser **un solo producto con la marca «mymlflow»** (mymlflow.com). La marca
-«AI Workforce OS» / workforceai desaparece. El mymlflow original (la plataforma de ML/datos) queda bajo el subdominio
-**labs.** del mismo dominio. Los dos repositorios (`Documents/angel/workforceai` y `Documents/angel/mlflow`) se subirán a
-su rama principal cuando estén listos. Lo que se construye aquí se documenta también como lecciones en
-learning.mymlflow.com (`apps/learn` del repo mlflow), por profesión: data engineer, data scientist y data analyst
-(cómo usar la app en su trabajo y similitudes con otros programas que ya conocen). Renombrar la marca en pantallas,
-landing y documentación es un trabajo pendiente y coordinado entre los dos repos: no se hace a medias.
+Una sola marca, **mymlflow**, con dos productos **independientes** (cuentas e instalaciones separadas, cada uno con su
+licencia on-premise):
+- **mymlflow Office** (es: «mymlflow Oficinas»): esta app, en **office.mymlflow.com**.
+- **mymlflow Labs** (es: «mymlflow Laboratorio»): la plataforma de ML/datos del repo `Documents/angel/mlflow`
+  (`apps/web`), en **labs.mymlflow.com**.
+- **app.mymlflow.com**: portal de transición para elegir una de las dos apps (`apps/portal` del repo mlflow).
+- Landing y documentación unidas en **mymlflow.com** (`apps/site` del repo mlflow): Office en `/office` y
+  `/docs/office`, Labs en `/labs` y las rutas de `/docs` de siempre. La carpeta `landing/` de este repo queda retirada.
+- Aprendizaje unido en **learning.mymlflow.com** (`apps/learn` del repo mlflow), dividido en Oficinas (`/office`) y
+  Laboratorio (`/labs`). Lo que se construye aquí se enseña allí, en cursos `product: office`, por profesión cuando
+  aplique (data engineer, data scientist, data analyst) y con «Si vienes de…».
+- La marca «AI Workforce OS» / WorkforceAI desaparece de lo que se ve; el módulo Go `aiworkforce/backend` y los
+  nombres internos no cambian.
 
 ## Modelo de negocio (decisión del dueño, 2026-12-13)
 
