@@ -20,7 +20,7 @@ class Out(BaseModel):
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     for k in ("ALLOWED_PROVIDERS", "LLM_ZERO_RETENTION", "MODEL_PROVIDER_ORDER", "SEMANTIC_CACHE", "PROMPT_CACHE",
-              "LLM_DIRECT_CALL") + tuple(f"MODEL_TIER_{t}_{p}" for t in ("SMALL", "LARGE")
+              "LLM_DIRECT_CALL", "ADAPTIVE_ROUTING", "ADAPTIVE_SMALL_TOKENS") + tuple(f"MODEL_TIER_{t}_{p}" for t in ("SMALL", "LARGE")
                                          for p in ("OPENAI", "ANTHROPIC", "DEEPSEEK", "CUSTOM", "GEMINI")) + tuple(
             f"PROVIDER_REGION_{p}" for p in ("OPENAI", "ANTHROPIC", "DEEPSEEK", "CUSTOM", "GEMINI", "KIMI")):
         monkeypatch.delenv(k, raising=False)
@@ -173,6 +173,61 @@ def test_operator_env_tiers_serve_platform_keys_not_the_orgs_own_endpoint(monkey
     assert apply_tier(mine, "small", g).model == "openai/my-ft"
     # but the org's own table does apply to its own key
     assert apply_tier(mine, "small", gw(tiers={"small": {"openai": "my-small"}})).model == "openai/my-small"
+
+
+def test_org_adaptive_value_replaces_the_installations_and_without_one_the_installation_decides(monkeypatch):
+    # nothing from the org: the installation's default (off unless ADAPTIVE_ROUTING)
+    assert tier_for("chat", 100, gw()) == "standard"
+    monkeypatch.setenv("ADAPTIVE_ROUTING", "1")
+    assert tier_for("chat", 100, gw()) == "small"
+    # the org says off: it wins over the installation
+    assert tier_for("chat", 100, gw(adaptive={"enabled": False})) == "standard"
+    # the org says on while the installation is off
+    monkeypatch.setenv("ADAPTIVE_ROUTING", "0")
+    assert tier_for("chat", 100, gw(adaptive={"enabled": True})) == "small"
+    monkeypatch.setenv("ADAPTIVE_SMALL_TOKENS", "50")
+    assert gw(adaptive={"enabled": True}).adaptive_small_tokens == 100  # clamped to the floor
+    assert gw(adaptive={"enabled": True, "small_max_tokens": 700}).adaptive_small_tokens == 700
+
+
+def test_department_ceiling_lowers_the_tier_and_never_raises_it():
+    g = gw(max_tier="standard")
+    assert tier_for("plan", 10, g) == "standard"      # large capped
+    assert tier_for("route", 10, g) == "small"        # already below
+    assert tier_for("run_task", 10, g) == "standard"
+    s = gw(max_tier="small")
+    assert tier_for("plan", 10, s) == "small" and tier_for("run_task", 10, s) == "small"
+    assert tier_for("plan", 10, gw(max_tier="large")) == "large"
+    assert tier_for("plan", 10, gw(max_tier="nonsense")) == "large"  # a malformed ceiling is ignored
+
+
+def test_the_ceiling_reaches_the_model_actually_called():
+    eng = Fake([A])
+    call(eng, "plan", ProviderPolicy(gateway=gw(max_tier="standard")))
+    assert eng.calls[-1][1] == "anthropic/claude-sonnet-5-5"  # not the large model
+    call(eng, "plan", ProviderPolicy(gateway=gw()))
+    assert eng.calls[-1][1] == "anthropic/claude-opus-5-5"
+
+
+def test_the_org_can_choose_the_model_of_the_standard_tier():
+    g = gw(tiers={"standard": {"anthropic": "claude-sonnet-4-5"}})
+    assert apply_tier(A, "standard", g).model == "anthropic/claude-sonnet-4-5"
+    assert apply_tier(O, "standard", g) is O  # no choice for that provider: its normal model
+    eng = Fake([A])
+    call(eng, "run_task", ProviderPolicy(gateway=g))
+    assert eng.calls[-1][1] == "anthropic/claude-sonnet-4-5"
+
+
+def test_the_installations_routing_is_reported_for_the_screen_never_with_keys(monkeypatch, client):
+    monkeypatch.setenv("MODEL_TIER_SMALL_OLLAMA", "llama3.2:3b")
+    monkeypatch.setenv("MODEL_TIER_LARGE_OPENAI", "gpt-5")
+    monkeypatch.setenv("MODEL_PROVIDER_ORDER", "ollama,openai")
+    monkeypatch.setenv("ADAPTIVE_ROUTING", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-should-never-show")
+    r = client.get("/healthz").json()["routing"]
+    assert r["tiers"] == {"small": {"ollama": "llama3.2:3b"}, "large": {"openai": "gpt-5"}}
+    assert r["order"][:2] == ["ollama", "openai"] and r["adaptive"] is True and r["adaptive_small"] == 1200
+    assert "sk-secret" not in str(client.get("/healthz").json())
 
 
 def test_malformed_tier_tables_are_ignored():

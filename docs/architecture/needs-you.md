@@ -30,6 +30,10 @@ responderla: es de esa persona (los avisos `help.notice` van igual). La sigue vi
 **D4 (compartir entre departamentos):** todavía no existe estado "pendiente de compartir"; cuando exista será una
 fuente más.
 
+### Confirmar herramienta (`mcp_confirm`)
+
+Una herramienta de la propia persona (una aplicación MCP, p. ej. Claude Desktop) pidió algo destructivo: «Tu herramienta X quiere detener el departamento Y». **Solo quien hizo la llamada** la ve y la decide, sea quien sea; botones **Confirmar** y **Rechazar** en la propia lista (`POST /mcp-confirmations/{id}/confirm|reject`). Ver `mcp-server.md`. Caduca a los 10 minutos.
+
 ## Orden y urgencia
 
 Urgencia `high` > `normal` > `low`, y dentro de cada una **la más antigua primero**:

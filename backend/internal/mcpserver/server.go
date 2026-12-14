@@ -39,9 +39,11 @@ type Server struct {
 	Rules   RuleStore
 	// Confirms keeps the second-confirmation codes of the destructive tools (hashed, short TTL, single use).
 	Confirms ConfirmStore
-	Now      func() time.Time
-	Name     string
-	Version  string
+	// Pending keeps the confirmations the person sees on screen («Te necesitan») next to the code (pending.go).
+	Pending PendingStore
+	Now     func() time.Time
+	Name    string
+	Version string
 
 	mu   sync.Mutex
 	hits map[string][]time.Time
@@ -54,6 +56,7 @@ func New(b Backend, rules RuleStore) *Server {
 	}
 	srv := &Server{Backend: b, Rules: rules, Name: "mymlflow-office", Version: "1.0.0", hits: map[string][]time.Time{}}
 	srv.Confirms = NewMemConfirms(srv.now)
+	srv.Pending = NewMemPending()
 	return srv
 }
 

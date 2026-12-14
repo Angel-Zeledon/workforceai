@@ -61,6 +61,7 @@ class GatewayConfig:
     tier_by_kind: dict[str, str] = field(default_factory=dict)
     adaptive: bool = False
     adaptive_small_tokens: int = DEFAULT_ADAPTIVE_SMALL_TOKENS
+    max_tier: str = ""  # ceiling of the caller's department (the strictest of its branch); "" = no ceiling
     prompt_cache: bool = True  # Anthropic cache_control breakpoints on the stable prefix (OpenAI caches by itself)
     semantic: SemanticConfig = field(default_factory=SemanticConfig)
 
@@ -71,7 +72,7 @@ def gateway_from_request(req: object) -> GatewayConfig:
     raw_tiers = getattr(req, "model_tiers", None)
     if isinstance(raw_tiers, dict):
         for t, models in raw_tiers.items():
-            if t in TIERS and t != STANDARD:
+            if t in TIERS:
                 m = _clean_models(models)
                 if m:
                     tiers[t] = m
@@ -81,10 +82,14 @@ def gateway_from_request(req: object) -> GatewayConfig:
         if isinstance(g.get("tier_by_kind"), dict) else {}
     ad = g.get("adaptive")
     ad = ad if isinstance(ad, dict) else {}
+    # The organization's value (on or off) replaces the installation's; without one the installation's decides.
+    adaptive_on = ad["enabled"] if isinstance(ad.get("enabled"), bool) else adaptive_default_from_env()
     try:
-        small = int(ad.get("small_max_tokens") or DEFAULT_ADAPTIVE_SMALL_TOKENS)
+        small = int(ad.get("small_max_tokens") or adaptive_small_default_from_env())
     except (TypeError, ValueError):
         small = DEFAULT_ADAPTIVE_SMALL_TOKENS
+    max_tier = str(g.get("max_tier") or "").strip().lower()
+    max_tier = max_tier if max_tier in TIERS else ""
     sc = g.get("semantic_cache")
     sc = sc if isinstance(sc, dict) else {}
     try:
@@ -100,10 +105,22 @@ def gateway_from_request(req: object) -> GatewayConfig:
         enabled=sc.get("enabled") is True and semantic_allowed_by_operator(),  # off unless the org asks, and the operator allows
         threshold=min(1.0, max(0.90, thr)), ttl_s=min(86400, max(10, ttl)),
         kinds=tuple(str(k).strip().lower() for k in kinds) if isinstance(kinds, list) else ())
-    return GatewayConfig(tiers=tiers, tier_by_kind=by_kind, adaptive=ad.get("enabled") is True,
+    return GatewayConfig(tiers=tiers, tier_by_kind=by_kind, adaptive=adaptive_on, max_tier=max_tier,
                          adaptive_small_tokens=min(8000, max(100, small)),
                          prompt_cache=g.get("prompt_cache", True) is not False and prompt_cache_allowed_by_operator(),
                          semantic=semantic)
+
+
+def adaptive_default_from_env() -> bool:
+    """ADAPTIVE_ROUTING: the installation's default for adaptive routing when the organization has not chosen (off)."""
+    return os.getenv("ADAPTIVE_ROUTING", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def adaptive_small_default_from_env() -> int:
+    try:
+        return int(os.getenv("ADAPTIVE_SMALL_TOKENS", "") or DEFAULT_ADAPTIVE_SMALL_TOKENS)
+    except ValueError:
+        return DEFAULT_ADAPTIVE_SMALL_TOKENS
 
 
 def prompt_cache_allowed_by_operator() -> bool:
@@ -121,7 +138,17 @@ def tier_for(kind: str, prompt_tokens: int, gw: GatewayConfig | None) -> str:
     tier = (gw.tier_by_kind.get(kind) if gw else None) or DEFAULT_TIER_BY_KIND.get(kind, STANDARD)
     if tier == STANDARD and gw is not None and gw.adaptive and kind in ADAPTIVE_KINDS \
             and prompt_tokens <= gw.adaptive_small_tokens:
-        return SMALL
+        tier = SMALL
+    return cap_tier(tier, gw.max_tier if gw else "")
+
+
+_RANK = {SMALL: 0, STANDARD: 1, LARGE: 2}
+
+
+def cap_tier(tier: str, ceiling: str) -> str:
+    """The tier lowered to the department's ceiling (the strictest of its branch wins); never raised."""
+    if ceiling in _RANK and _RANK.get(tier, 1) > _RANK[ceiling]:
+        return ceiling
     return tier
 
 
@@ -130,13 +157,25 @@ def _env_model(tier: str, provider: str) -> str:
     return raw if _MODEL_NAME.match(raw) else ""
 
 
+def install_routing() -> dict[str, Any]:
+    """What the installation sets (the environment), shown to the platform administration as the default an
+    organization's own choice replaces: the model per tier and provider, the provider order, adaptive routing."""
+    from .providers import KNOWN_PROVIDERS, global_order
+    tiers: dict[str, dict[str, str]] = {}
+    for tier in (SMALL, STANDARD, LARGE):
+        for p in KNOWN_PROVIDERS:
+            name = _env_model(tier, p)
+            if name:
+                tiers.setdefault(tier, {})[p] = name
+    return {"tiers": tiers, "order": list(global_order()), "adaptive": adaptive_default_from_env(),
+            "adaptive_small": adaptive_small_default_from_env()}
+
+
 def tier_model(cfg: ProviderConfig, tier: str, gw: GatewayConfig | None) -> str:
     """The model of ``cfg``'s provider for the tier ("" = keep cfg's own). The organization's table wins; the operator's
     environment (MODEL_TIER_<TIER>_<PROVIDER>) only serves the platform's own keys, never an organization's own
     endpoint (its model names are its own business)."""
-    if tier == STANDARD:
-        return ""
-    name = ((gw.tiers.get(tier) or {}).get(cfg.id) if gw else None) or ("" if cfg.byo else _env_model(tier, cfg.id))
+    name =((gw.tiers.get(tier) or {}).get(cfg.id) if gw else None) or ("" if cfg.byo else _env_model(tier, cfg.id))
     return name or ""
 
 

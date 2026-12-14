@@ -194,11 +194,22 @@ func (s *server) mcpPost(w http.ResponseWriter, r *http.Request) {
 
 // mcpActor builds who the call runs as: the person, with the role and functions they hold NOW.
 func (s *server) mcpActor(ctx context.Context, p publicapi.Principal, userID string) (mcpserver.Actor, error) {
-	pr, err := s.personRequest(ctx, p.Org, userID)
+	a, err := s.mcpPerson(ctx, p.Org, userID)
 	if err != nil {
 		return mcpserver.Actor{}, err
 	}
-	a := mcpserver.Actor{Org: p.Org, UserID: userID, AppID: p.App.ID, AppName: p.App.Name, TokenID: p.TokenID, Scopes: p.Scopes, AppOffices: p.App.OfficeIDs, RPM: p.App.RPM}
+	a.AppID, a.AppName, a.TokenID, a.Scopes, a.AppOffices, a.RPM = p.App.ID, p.App.Name, p.TokenID, p.Scopes, p.App.OfficeIDs, p.App.RPM
+	return a, nil
+}
+
+// mcpPerson is the person as the MCP server needs them (role, functions, departments today), without any app: a call
+// from an app adds the app's scopes (mcpActor); a decision on screen keeps what the app had when it called.
+func (s *server) mcpPerson(ctx context.Context, org, userID string) (mcpserver.Actor, error) {
+	pr, err := s.personRequest(ctx, org, userID)
+	if err != nil {
+		return mcpserver.Actor{}, err
+	}
+	a := mcpserver.Actor{Org: org, UserID: userID}
 	if s.AuthEnabled {
 		prin, _ := auth.PrincipalFrom(pr.Context())
 		a.Can = func(perm string) bool { return prin.Can(auth.Permission(perm)) }
@@ -208,7 +219,7 @@ func (s *server) mcpActor(ctx context.Context, p publicapi.Principal, userID str
 		a.HasFunction = func(string) bool { return true }
 	}
 	if s.Offices != nil {
-		if m, err := s.Offices.Model(ctx, p.Org); err == nil {
+		if m, err := s.Offices.Model(ctx, org); err == nil {
 			a.Offices = m.OfficesOf(userID)
 			for _, o := range a.Offices {
 				if o != offices.GeneralID && m.IsLead(userID, o) {

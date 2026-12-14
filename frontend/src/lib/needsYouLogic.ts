@@ -3,7 +3,7 @@
  * The server decides what each person sees and may resolve; this file only shows it.
  */
 
-export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "overage" | "agent_change" | "desk" | "connection" | "xreq" | "exceptional";
+export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "overage" | "agent_change" | "desk" | "connection" | "xreq" | "exceptional" | "mcp_confirm";
 
 export interface NeedsYouItem {
   /** approval | question | suggestion | trust, or a newer kind (shown with a generic label and its link). */
@@ -43,7 +43,7 @@ export interface NeedsYouResult {
   unavailable?: string[];
 }
 
-export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "overage", "agent_change", "desk", "connection", "xreq", "exceptional"];
+export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "overage", "agent_change", "desk", "connection", "xreq", "exceptional", "mcp_confirm"];
 
 const EXPIRY_TITLE: Record<string, string> = {
   expired: "evidence.needs.expired", proposed: "evidence.needs.proposed", renewal: "evidence.needs.renewal", expiring: "evidence.needs.expiring",
@@ -68,6 +68,18 @@ export function actionsOf(it: Pick<NeedsYouItem, "kind" | "direct">): NeedsYouAc
   if (it.kind === "approval") return it.direct ? ["approve", "reject"] : ["reject"];
   if (it.kind === "suggestion" && it.direct) return ["accept", "dismiss"];
   return [];
+}
+
+/** «Tu herramienta X quiere detener el departamento Y»: the words of a destructive MCP call that waits for its person. The
+ * action is an i18n key per tool (a tool without its own sentence gets the generic one with the tool's title). */
+export function mcpConfirmRef(it: Pick<NeedsYouItem, "office_name" | "params">): { app: string; actionKey: string; actionVars: Record<string, string> } {
+  const tool = it.params?.tool ?? "";
+  const known = ["stop_department", "kill_switch"].includes(tool);
+  return {
+    app: it.params?.app || "",
+    actionKey: known ? `mcpconf.act.${tool}` : "mcpconf.act.other",
+    actionVars: { office: it.office_name || it.params?.office_name || "", tool: it.params?.tool_title || tool },
+  };
 }
 
 export type TitleRef = { text: string } | { key: string; vars: Record<string, string> };
@@ -112,3 +124,10 @@ export function withoutItem(r: NeedsYouResult, kind: string, id: string): NeedsY
 }
 
 export const badgeText = (n: number) => (n <= 0 ? "" : n > 99 ? "99+" : String(n));
+
+/** What a failed confirmation on screen says (an i18n key), by what the server answered: it expired (410), it was already
+ * decided (409) or it is not there / not the person's (404). Anything else: "" (the generic error text is used). */
+export function mcpConfirmErrorKey(err: unknown): string {
+  const status = err !== null && typeof err === "object" && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 0;
+  return status === 410 ? "mcpconf.expired" : status === 409 ? "mcpconf.decided" : status === 404 ? "mcpconf.gone" : "";
+}

@@ -63,6 +63,20 @@ Para otros módulos (por ejemplo la planificación por voz de `internal/uiassist
 
 Tabla `mcp_tool_rules` (migración 1630, con aislamiento por empresa). La empresa enciende o apaga cada herramienta; un departamento solo puede **apagar** para su gente; baja por el árbol y gana la más estricta. Las destructivas empiezan apagadas. Cambios auditados como `mcp.tool_switch`. Se administran en Ajustes › Entradas/API › «Conectar por MCP».
 
+## Confirmación de herramientas destructivas: por código o en pantalla
+
+La primera llamada de una herramienta destructiva no la ejecuta: devuelve un código (2 minutos, un solo uso, atado a la persona, la aplicación, la herramienta y los argumentos; migración 1631) que el cliente MCP repite. Eso **sigue igual**.
+
+Además deja una confirmación pendiente (tabla `mcp_pending_confirmations`, migración 1661, con aislamiento por empresa; vive 10 minutos) que la persona ve en **«Te necesitan»** como «Tu herramienta X quiere detener el departamento Y», con **Confirmar** y **Rechazar** (`internal/mcpserver/pending.go` y `resolve.go`; rutas `GET /mcp-confirmations`, `POST /mcp-confirmations/{id}/confirm|reject`, `internal/api/mcp_confirm.go`).
+
+- **Confirmar** ejecuta la herramienta al momento, como esa persona y con lo que la aplicación tenía al llamar (alcances, límite de departamentos), repitiendo todas las comprobaciones de una llamada normal (permisos de hoy, interruptores de la empresa y del departamento, DLP). No hay que repetir la llamada. Quema el código.
+- **Rechazar** no ejecuta nada y quema el código.
+- **Caducar**: pasados 10 minutos no se puede confirmar (se avisa que caducó; no se hizo nada).
+- **Solo quien hizo la llamada** decide: para cualquier otra persona (aunque sea dirección o administradora) la confirmación «no existe».
+- **Una sola vez**: lo que llegue primero (la pantalla o la repetición con el código) gana; el otro camino queda cerrado. La misma llamada hecha de nuevo reemplaza la confirmación anterior.
+- Auditoría: `mcp.confirmation_issued` (con `on_screen`), `mcp.confirmation_confirmed`, `mcp.confirmation_rejected`, `mcp.confirmation_expired`, `mcp.confirmation_denied` (intento de otra persona), más la línea `mcp.tool_call` normal si se ejecutó.
+- La tabla está en la guarda de `tenantdata`: se borra con la empresa, se borra con la persona (`PersonOwned`) y no se exporta (código de un solo uso y argumentos de una llamada que no corrió; lo ocurrido queda en la auditoría).
+
 ## Salida segura
 
 1. DLP de salida (`dlp.DirOut`) sobre todo el texto devuelto.

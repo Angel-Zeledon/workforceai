@@ -16,6 +16,7 @@ from .engine import AgentEngine, _truthy, select_engine
 from .estimate import EstimateRequest, EstimateResponse
 from .models import SplitRequest, SplitResponse
 from .split import finalize_split
+from .gateway import install_routing
 from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, offline_mode, external_endpoints, scrub)
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
@@ -217,7 +218,8 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
                               provider=getattr(eng(), "provider", "simulation"), warning=reason,
                               configured_providers=[c.id for c in configured_providers()],
                               default_provider=default_provider(),
-                              offline_mode=offline_mode(), external_endpoints=external_endpoints())
+                              offline_mode=offline_mode(), external_endpoints=external_endpoints(),
+                              routing=install_routing())
 
     @app.get("/v1/gateway-stats")
     async def gateway_stats():

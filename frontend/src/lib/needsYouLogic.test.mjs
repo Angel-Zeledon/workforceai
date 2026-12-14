@@ -1,7 +1,7 @@
 // Unit tests of "Te necesitan" (run: npm run test:unit). Contract: backend/internal/api/needs_you.go.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionsOf, badgeText, filterKind, isNeedsYouFrame, kindKey, kindTabs, titleRef, withoutItem } from "./needsYouLogic.ts";
+import { actionsOf, badgeText, filterKind, isNeedsYouFrame, kindKey, kindTabs, mcpConfirmErrorKey, mcpConfirmRef, titleRef, withoutItem } from "./needsYouLogic.ts";
 
 const res = (items) => ({ items, total: items.length, counts: items.reduce((c, it) => ({ ...c, [it.kind]: (c[it.kind] || 0) + 1 }), {}) });
 
@@ -77,4 +77,24 @@ test("a change request for an agent is a kind of its own: its own tab, label and
   assert.deepEqual(kindTabs(res([it])).map((x) => x.kind), ["", "agent_change"]);
   assert.deepEqual(actionsOf(it), []);
   assert.equal(withoutItem(res([it]), "agent_change", "ac1").total, 0);
+});
+
+test("a destructive call of the person's own tool: words, no technical text, and a clear answer when it expired or was decided", () => {
+  const it = { kind: "mcp_confirm", office_name: "Ventas", params: { app: "Claude Desktop", tool: "stop_department", tool_title: "Detener un departamento" } };
+  assert.deepEqual(mcpConfirmRef(it), { app: "Claude Desktop", actionKey: "mcpconf.act.stop_department", actionVars: { office: "Ventas", tool: "Detener un departamento" } });
+  assert.equal(mcpConfirmRef({ params: { app: "X", tool: "kill_switch" } }).actionKey, "mcpconf.act.kill_switch");
+  // a tool without its own sentence gets the generic one, with the tool's title
+  const other = mcpConfirmRef({ params: { app: "X", tool: "some_new_tool", tool_title: "Hacer algo" } });
+  assert.deepEqual([other.actionKey, other.actionVars.tool], ["mcpconf.act.other", "Hacer algo"]);
+  // the confirmation is its own kind, listed and counted like the rest, and offers only its own buttons (not the generic ones)
+  assert.equal(kindKey("mcp_confirm"), "needsYou.kind.mcp_confirm");
+  assert.deepEqual(actionsOf({ kind: "mcp_confirm", direct: false }), []);
+  assert.deepEqual(kindTabs({ total: 2, counts: { mcp_confirm: 1, approval: 1 } }).map((x) => x.kind), ["", "approval", "mcp_confirm"]);
+  // what the person reads when the server refuses
+  assert.equal(mcpConfirmErrorKey({ status: 410 }), "mcpconf.expired");
+  assert.equal(mcpConfirmErrorKey({ status: 409 }), "mcpconf.decided");
+  assert.equal(mcpConfirmErrorKey({ status: 404 }), "mcpconf.gone");
+  assert.equal(mcpConfirmErrorKey({ status: 500 }), "");
+  assert.equal(mcpConfirmErrorKey(new Error("x")), "");
+  assert.equal(mcpConfirmErrorKey(null), "");
 });

@@ -8,7 +8,8 @@ import { signalText } from "@/lib/initiativeLogic";
 import { go, openInOffice } from "@/lib/navBridge";
 import { useStore } from "@/lib/store";
 import { useNeedsYou } from "@/lib/needsYou";
-import { actionsOf, filterKind, kindKey, kindTabs, titleRef, type NeedsYouAction, type NeedsYouItem } from "@/lib/needsYouLogic";
+import { actionsOf, filterKind, kindKey, kindTabs, mcpConfirmRef, titleRef, type NeedsYouAction, type NeedsYouItem } from "@/lib/needsYouLogic";
+import { McpConfirmDecision } from "./McpConfirmDecision";
 import { QuotaDecision } from "../admin/AdminQuota";
 import { OverageDecision } from "../admin/BudgetCapsParts";
 import { ExceptionalDecision } from "../admin/ExceptionalDecision";
@@ -115,6 +116,11 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
     }
     // a connection whose login or key stopped working: said in plain words, with the name of the connection
     if (it.kind === "connection") return t(it.signal === "oauth" ? "mcpoauth.needs.titleLogin" : "mcpoauth.needs.titleKey", { name: it.title });
+    // a destructive call of one of the person's own tools: «Tu herramienta X quiere detener el departamento Y»
+    if (it.kind === "mcp_confirm") {
+      const r = mcpConfirmRef(it);
+      return t("mcpconf.title", { app: r.app, action: t(r.actionKey, { ...r.actionVars, office: r.actionVars.office || t("mcpconf.thisDept") }) });
+    }
     const r = titleRef(it);
     if ("text" in r) return r.text;
     return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "", category: r.vars.category ? t(r.vars.category) : "" });
@@ -143,12 +149,13 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
         {it.kind === "quota" && <QuotaDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "overage" && <OverageDecision id={it.id} suggested={Number(it.params?.suggested) || 0} currency={it.params?.currency || undefined} onAnswered={() => { useNeedsYou.getState().drop("overage", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {it.kind === "exceptional" && (it.params?.state ?? "decide") === "decide" && <ExceptionalDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("exceptional", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind === "mcp_confirm" && <McpConfirmDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("mcp_confirm", it.id); void useNeedsYou.getState().load(); }} />}
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}
         {it.kind === "agent_change" && it.agent_id && <AgentChangeDecision id={it.id} agentId={it.agent_id} onOpenAgent={(a) => go(`/agents/${encodeURIComponent(a)}`)}
           onAnswered={() => { useNeedsYou.getState().drop("agent_change", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
-        {it.kind !== "quota" && it.kind !== "overage" && it.kind !== "exceptional" && it.kind !== "agent_change" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{it.kind === "connection" ? t("mcpoauth.needs.open") : t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
+        {it.kind !== "quota" && it.kind !== "overage" && it.kind !== "exceptional" && it.kind !== "agent_change" && it.kind !== "mcp_confirm" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{it.kind === "connection" ? t("mcpoauth.needs.open") : t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
       </div>
     </li>
   );

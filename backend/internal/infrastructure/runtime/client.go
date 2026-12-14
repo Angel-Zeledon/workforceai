@@ -386,6 +386,18 @@ func (c *Client) Providers(ctx context.Context) (configured []string, def string
 	return h.Configured, h.Default, nil
 }
 
+// InstallRouting reports what the installation (the runtime's environment) sets for model routing: the model per tier and
+// provider, the provider order and the adaptive-routing default. It is the value an organization's own choice replaces.
+func (c *Client) InstallRouting(ctx context.Context) (application.InstallRouting, error) {
+	var h struct {
+		Routing application.InstallRouting `json:"routing"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/healthz", nil, &h); err != nil {
+		return application.InstallRouting{}, err
+	}
+	return h.Routing, nil
+}
+
 // TestProvider implements application.LLMTester (POST /v1/provider-test): one tiny real call with the
 // organization's key. The key travels only on this internal hop and is never logged.
 func (c *Client) TestProvider(ctx context.Context, cred application.RuntimeCredential) (application.LLMTestResult, error) {

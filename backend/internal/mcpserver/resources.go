@@ -97,7 +97,7 @@ func (s *Server) readResource(ctx context.Context, a Actor, uri string) (m, bool
 	if !ok || !t.offered(a) {
 		return nil, false
 	}
-	res := s.run(ctx, a, t, args, true)
+	res := s.run(ctx, a, t, args, true, false)
 	if res.IsError {
 		return nil, false
 	}
@@ -171,7 +171,7 @@ func (s *Server) getPrompt(ctx context.Context, a Actor, name string, args map[s
 	for k, v := range args {
 		ans[k] = v
 	}
-	res := s.run(ctx, a, t, map[string]any{"guided_id": strings.TrimPrefix(name, "guided_"), "answers": ans}, true)
+	res := s.run(ctx, a, t, map[string]any{"guided_id": strings.TrimPrefix(name, "guided_"), "answers": ans}, true, false)
 	if res.IsError {
 		return nil, false
 	}

@@ -66,7 +66,10 @@ type RuntimePolicy struct {
 // GatewaySettings are the switches of the AI gateway of one organization.
 type GatewaySettings struct {
 	TierByKind    map[string]string `json:"tier_by_kind,omitempty"`   // kind of call -> small | standard | large
-	Adaptive      bool              `json:"adaptive,omitempty"`       // short chat/consult/review calls may use the small tier
+	Adaptive      bool              `json:"adaptive,omitempty"`       // short chat/consult/review calls may use the small tier (older stored form: true = on)
+	// AdaptiveEnabled is the organization's explicit choice: true / false replace the installation's ADAPTIVE_ROUTING;
+	// nil = the installation decides.
+	AdaptiveEnabled *bool             `json:"adaptive_enabled,omitempty"`
 	AdaptiveSmall int               `json:"adaptive_small,omitempty"` // prompt tokens up to which a call counts as short
 	NoPromptCache bool              `json:"no_prompt_cache,omitempty"`
 	SemanticCache *SemanticSettings `json:"semantic_cache,omitempty"`
@@ -89,7 +92,14 @@ func (g *GatewaySettings) runtimeMap() map[string]any {
 	if len(g.TierByKind) > 0 {
 		m["tier_by_kind"] = g.TierByKind
 	}
-	if g.Adaptive {
+	switch {
+	case g.AdaptiveEnabled != nil:
+		ad := map[string]any{"enabled": *g.AdaptiveEnabled}
+		if g.AdaptiveSmall > 0 {
+			ad["small_max_tokens"] = g.AdaptiveSmall
+		}
+		m["adaptive"] = ad
+	case g.Adaptive:
 		m["adaptive"] = map[string]any{"enabled": true, "small_max_tokens": g.AdaptiveSmall}
 	}
 	if g.NoPromptCache {
@@ -150,9 +160,17 @@ type ModelPolicyService struct {
 	TTL     time.Duration // cache of the runtime payload per org (default 10s)
 	// Providers (optional) asks the runtime which providers have keys and which is the default.
 	Providers func(ctx context.Context) (configured []string, def string, err error)
+	// OwnProviders (optional) are the providers the organization has its own key for.
+	OwnProviders func(ctx context.Context) []string
+	// InstallRouting (optional) asks the runtime for the installation's tiers, order and adaptive default.
+	InstallRouting func(ctx context.Context) (InstallRouting, error)
+	// Caps (optional) keeps the tier ceilings per department; OfficeTree gives the departments and who is above whom.
+	Caps       DeptTierCapStore
+	OfficeTree func(ctx context.Context, org string) []OfficeNode
 
-	mu    sync.Mutex
-	cache map[string]cachedPolicy
+	mu       sync.Mutex
+	cache    map[string]cachedPolicy
+	capCache map[string]cachedCaps
 }
 
 type cachedPolicy struct {
@@ -364,8 +382,8 @@ var semanticKinds = []string{"summarize", "route", "review", "split"}
 
 func validateGateway(p ModelPolicy) error {
 	for tier, models := range p.ModelTiers {
-		if tier != "small" && tier != "large" {
-			return fmt.Errorf("%w: model_tiers: the tier %q does not exist (small or large)", domain.ErrInvalid, tier)
+		if !ValidTier(tier) {
+			return fmt.Errorf("%w: model_tiers: the tier %q does not exist (small, standard or large)", domain.ErrInvalid, tier)
 		}
 		for prov, name := range models {
 			if !slices.Contains(KnownProviders, prov) {
@@ -418,13 +436,13 @@ func (s *ModelPolicyService) Runtime(ctx context.Context) RuntimePolicy {
 	s.mu.Lock()
 	if c, ok := s.cache[org]; ok && time.Since(c.at) < ttl {
 		s.mu.Unlock()
-		return c.p
+		return s.withDeptCap(ctx, org, c.p)
 	}
 	s.mu.Unlock()
 	p, err := s.Store.GetModelPolicy(ctx, org)
 	if err != nil {
 		slog.Warn("model policy unavailable: applying the server ceiling only", "org", org, "err", err)
-		return s.runtimeOf(ModelPolicy{})
+		return s.withDeptCap(ctx, org, s.runtimeOf(ModelPolicy{}))
 	}
 	rp := s.runtimeOf(normalizePolicy(p))
 	s.mu.Lock()
@@ -433,7 +451,7 @@ func (s *ModelPolicyService) Runtime(ctx context.Context) RuntimePolicy {
 	}
 	s.cache[org] = cachedPolicy{p: rp, at: time.Now()}
 	s.mu.Unlock()
-	return rp
+	return s.withDeptCap(ctx, org, rp)
 }
 
 func (s *ModelPolicyService) runtimeOf(p ModelPolicy) RuntimePolicy {

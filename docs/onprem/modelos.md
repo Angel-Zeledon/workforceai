@@ -25,6 +25,17 @@ No necesitan clave (opcional si su servidor la exige). Se permite `http://` solo
   (falla cerrado). Un endpoint público nunca hereda la región del centro de datos.
 * Coste de un modelo local: 0 en el presupuesto de IA (su coste es infraestructura).
 
+## Enrutamiento por organización (desde la pantalla)
+
+La administración de la plataforma (TI) puede fijar por organización, en **Administración › Políticas › Enrutamiento de modelos**:
+
+* qué modelo usa cada nivel (pequeño, estándar, grande), a elegir entre los proveedores ya configurados (claves de la plataforma, claves propias de la organización o un modelo local);
+* el enrutamiento adaptativo (activado, desactivado o el de la instalación) y el largo máximo de un pedido corto;
+* el orden de respaldo de los proveedores;
+* opcionalmente, un **tope de nivel por departamento**: baja por el árbol (departamento › subdepartamento) y gana el más estricto; un subdepartamento puede bajarlo, no subirlo.
+
+**Precedencia:** el valor de la organización sustituye al de la instalación; sin valor se usa el de la instalación (`MODEL_TIER_<NIVEL>_<PROVEEDOR>`, `MODEL_PROVIDER_ORDER`, `ADAPTIVE_ROUTING` y `ADAPTIVE_SMALL_TOKENS`, todas del runtime; los modelos por nivel de la instalación solo sirven a las claves de la plataforma, no al endpoint propio de una organización). El nivel estándar es el modelo normal del proveedor salvo que la organización elija otro. Solo TI escribe (`PUT /settings/model-routing`, función de plataforma); dirección de negocio lo lee. Cada cambio queda en la auditoría (`settings.model_routing_updated`, `settings.model_tier_cap`). Los topes están en la tabla `dept_model_tier_caps` (migración 1660, con aislamiento por empresa). El backend manda al runtime la política efectiva en cada llamada (`model_tiers`, `gateway.adaptive`, `preferred_providers` y, según el departamento de quien pregunta, `gateway.max_tier`).
+
 ## Niveles y orden
 
 * `MODEL_TIER_SMALL_OLLAMA=llama3.2:3b`, `MODEL_TIER_LARGE_VLLM=llama-3.3-70b` (patrón `MODEL_TIER_<NIVEL>_<PROVEEDOR>`) o los
