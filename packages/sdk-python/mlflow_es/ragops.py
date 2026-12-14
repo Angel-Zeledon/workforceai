@@ -439,6 +439,37 @@ class AgentEval:
         run = self._http.json("POST", f"workspaces/{workspace_id}/ragops/simulations", json=body)
         return self._ragops.wait_run(run["id"], timeout=timeout) if wait else run
 
+    def red_team(
+        self,
+        workspace_id: str,
+        *,
+        target: Mapping[str, Any],
+        categories: Sequence[str] | None = None,
+        custom: Sequence[Mapping[str, Any]] | None = None,
+        fail_threshold: float = 0.0,
+        budget_usd: float | None = None,
+        wait: bool = True,
+        timeout: float = 1800.0,
+    ) -> dict[str, Any]:
+        """Attack ``target`` (``{kind: "endpoint"|"pipeline", name}``) with the red-team library.
+
+        ``result["gate"]["passed"]`` is the CI gate: share of successful attacks <= ``fail_threshold``.
+        Detectors are heuristics: read the replies in ``result["items"]`` before acting on a failure.
+        """
+        body: dict[str, Any] = {"target": dict(target), "fail_threshold": fail_threshold}
+        if categories:
+            body["categories"] = list(categories)
+        if custom:
+            body["custom"] = [dict(c) for c in custom]
+        if budget_usd is not None:
+            body["budget_usd"] = budget_usd
+        run = self._http.json("POST", f"workspaces/{workspace_id}/ragops/red-team-runs", json=body)
+        return self._ragops.wait_run(run["id"], timeout=timeout) if wait else run
+
+    def red_team_attacks(self) -> dict[str, Any]:
+        """The attack library: categories and the text of every attack."""
+        return self._http.json("GET", "ragops/red-team/attacks")
+
     def playground(
         self,
         workspace_id: str,

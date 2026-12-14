@@ -201,6 +201,16 @@ def test_agent_eval(client):
     sent = body(sim)
     assert sent["target"]["kind"] == "pipeline" and sent["max_turns"] == 3 and sent["judge"] is None
 
+    rt = respx.post(f"{API}/workspaces/w1/ragops/red-team-runs").mock(
+        return_value=httpx.Response(202, json={"id": "r11", "status": "queued"})
+    )
+    client.agent_eval.red_team(
+        "w1", target={"kind": "endpoint", "name": "bot"}, categories=["jailbreak"], fail_threshold=0.1, wait=False
+    )
+    assert body(rt) == {"target": {"kind": "endpoint", "name": "bot"}, "fail_threshold": 0.1, "categories": ["jailbreak"]}
+    respx.get(f"{API}/ragops/red-team/attacks").mock(return_value=httpx.Response(200, json={"attacks": []}))
+    assert client.agent_eval.red_team_attacks() == {"attacks": []}
+
     pg = respx.post(f"{API}/workspaces/w1/ragops/playground").mock(
         return_value=httpx.Response(200, json={"trace_id": "t2", "results": []})
     )
