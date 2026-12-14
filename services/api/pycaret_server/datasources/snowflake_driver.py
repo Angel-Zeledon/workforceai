@@ -241,8 +241,10 @@ class SnowflakeDriver(ProbedConnection, DatasourceDriver):
                         )
                         df = _fetch_frame(cur)
                         _rollback(conn)
-                        _run_user_sql(cur, sql_guard.counted_select("snowflake", query))
-                        count_row = cur.fetchone()
+                        count_row = None
+                        if not config.get("_no_count"):
+                            _run_user_sql(cur, sql_guard.counted_select("snowflake", query))
+                            count_row = cur.fetchone()
                     finally:
                         _rollback(conn)
                     return SchemaDescription(

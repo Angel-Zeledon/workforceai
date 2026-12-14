@@ -321,3 +321,8 @@ Seams:
 - `CHANGED` **Image registry retention** also keeps digests referenced by tracking runs created in the protection window.
 - `FIXED` **Usage page**: featstore2's three usage items were missing from the `UsageItem` literal (pydantic error on `/billing/usage`).
 - `INTERNAL` Duplicate OpenAPI tag `integrations` merged into one entry; llmbase's empty merge migration dropped (linear chain).
+
+## analyst-sql (ANALYST): SQL editor (`feat/studio-v2-analyst-sql`)
+- ADDED: read-only SQL editor and visual query builder over connections and uploaded files, schema explorer, typed bound parameters, saved queries with versions, CSV download; routes under `/workspaces/{id}/queries`; `run_saved_query()` seam for dashboards and reports.
+- ADDED: migration `e7b3d9f1a5c8` (saved queries), caps `max_saved_queries` / `max_query_rows` on evaluation accounts, demo accounts cannot save.
+- DOCS: guide "SQL editor" (en+es).

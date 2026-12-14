@@ -134,6 +134,8 @@ class PlanLimitsRead(BaseModel):
     max_reproductions_per_day: int | None = None
     max_cost_budgets: int | None = None
     max_dashboards: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -388,6 +390,12 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _saved_queries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.queries.limits import saved_query_count
+
+    return saved_query_count(db, workspace_id)
 
 
 def _integration_connections(db: Session, workspace_id: str) -> int:
@@ -730,6 +738,13 @@ def get_billing(
                 label="Pool nodes running",
                 current=_compute_count(db, ws.id, "nodes"),
                 max=cap("max_pool_nodes"),
+                unit="count",
+            ),
+            UsageItem(
+                key="saved_queries",
+                label="Saved queries",
+                current=_saved_queries(db, ws.id),
+                max=cap("max_saved_queries"),
                 unit="count",
             ),
         ]

@@ -152,11 +152,13 @@
     "notebookServers": "Servidores de notebooks",
     "deviceSignIn": "Inicio de sesión de la CLI",
     "roles": "Roles y permisos",
-    "identity": "SSO y aprovisionamiento"
+    "identity": "SSO y aprovisionamiento",
+    "queries": "Editor SQL"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
     "featureStore": "Almacén de variables",
-    "dashboards": "Paneles de control"
+    "dashboards": "Paneles de control",
+    "queries": "Editor SQL"
   }
 }
