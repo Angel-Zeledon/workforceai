@@ -147,10 +147,12 @@
     "orchestration": "Pipelines en DAG",
     "orchestrationDetail": "Pipeline en DAG",
     "notebookServers": "Servidores de notebooks",
-    "deviceSignIn": "Inicio de sesión de la CLI"
+    "deviceSignIn": "Inicio de sesión de la CLI",
+    "queries": "Editor SQL"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
-    "featureStore": "Almacén de variables"
+    "featureStore": "Almacén de variables",
+    "queries": "Editor SQL"
   }
 }

@@ -604,5 +604,23 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "queryReadOnly": {
+    "title": "Read-only queries",
+    "body": "The editor runs one SELECT or WITH statement at a time. Anything that writes, changes or deletes data is refused before it reaches your database, and the session is read-only with a time and row limit.",
+    "example": "Example: SELECT region, COUNT(*) FROM orders GROUP BY region"
+  },
+  "queryParams": {
+    "title": "Query parameters",
+    "body": "Write :name where a value goes, for example WHERE day >= :from. Each parameter has a type and an optional default. The value you type is checked against its type and never pasted into the SQL as text.",
+    "example": "Example: WHERE region IN (:regions) with a list of text."
+  },
+  "queryVisual": {
+    "title": "Visual builder",
+    "body": "Pick a table, columns, totals, filters, grouping and sorting without writing SQL. The design is turned into SQL for your database and checked like any other query. Use Edit as SQL to continue by hand."
+  },
+  "querySaved": {
+    "title": "Saved queries",
+    "body": "A saved query keeps its text or design, parameters and source. Every change to the query itself creates a new version you can load or run again. Anyone in the workspace can read and run it; its owner or an admin edits it."
   }
 }

@@ -147,10 +147,12 @@
     "orchestration": "DAG pipelines",
     "orchestrationDetail": "DAG pipeline",
     "notebookServers": "Notebook servers",
-    "deviceSignIn": "CLI sign-in"
+    "deviceSignIn": "CLI sign-in",
+    "queries": "SQL editor"
   },
   "serviceStatus": "Service status",
   "subItems": {
-    "featureStore": "Feature store"
+    "featureStore": "Feature store",
+    "queries": "SQL editor"
   }
 }

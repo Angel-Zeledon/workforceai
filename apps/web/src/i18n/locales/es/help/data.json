@@ -604,5 +604,23 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "queryReadOnly": {
+    "title": "Consultas de solo lectura",
+    "body": "El editor ejecuta una sola sentencia SELECT o WITH a la vez. Todo lo que escriba, cambie o borre datos se rechaza antes de llegar a tu base de datos, y la sesión es de solo lectura con límite de tiempo y de filas.",
+    "example": "Ejemplo: SELECT region, COUNT(*) FROM orders GROUP BY region"
+  },
+  "queryParams": {
+    "title": "Parámetros de la consulta",
+    "body": "Escribe :nombre donde va un valor, por ejemplo WHERE dia >= :desde. Cada parámetro tiene un tipo y un valor por defecto opcional. El valor que escribes se comprueba según su tipo y nunca se pega en el SQL como texto.",
+    "example": "Ejemplo: WHERE region IN (:regiones) con una lista de textos."
+  },
+  "queryVisual": {
+    "title": "Constructor visual",
+    "body": "Elige una tabla, columnas, totales, filtros, agrupación y orden sin escribir SQL. El diseño se convierte en SQL para tu base de datos y se comprueba como cualquier otra consulta. Usa Editar como SQL para seguir a mano."
+  },
+  "querySaved": {
+    "title": "Consultas guardadas",
+    "body": "Una consulta guardada conserva su texto o diseño, sus parámetros y su origen. Cada cambio de la consulta crea una versión nueva que puedes cargar o volver a ejecutar. Cualquier miembro del espacio la lee y la ejecuta; su propietario o un administrador la edita."
   }
 }
