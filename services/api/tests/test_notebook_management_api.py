@@ -38,7 +38,7 @@ def _nb(w: World, content: dict | None = None) -> str:
     assert r.status_code == 201, r.text
     nid = r.json()["id"]
     if content is not None:
-        put = w.client.put(f"{API}/notebooks/{nid}/content", json=content, headers=w.h("admin"))
+        put = w.client.put(f"{API}/notebooks/{nid}/content", json={"content": content}, headers=w.h("admin"))
         assert put.status_code in (200, 204), put.text
     return nid
 
@@ -54,11 +54,11 @@ def test_every_save_records_a_deduplicated_version(world: World) -> None:
     c = world.client
     v = c.get(f"{API}/notebooks/{nid}/versions", headers=world.h("admin")).json()
     assert [x["version"] for x in v] == [1]
-    c.put(f"{API}/notebooks/{nid}/content", json=NB, headers=world.h("admin"))  # same bytes
+    c.put(f"{API}/notebooks/{nid}/content", json={"content": NB}, headers=world.h("admin"))  # same bytes
     assert len(c.get(f"{API}/notebooks/{nid}/versions", headers=world.h("admin")).json()) == 1
     changed = json.loads(json.dumps(NB))
     changed["cells"][1]["source"] = ["print(alpha * 2)\n"]
-    c.put(f"{API}/notebooks/{nid}/content", json=changed, headers=world.h("admin"))
+    c.put(f"{API}/notebooks/{nid}/content", json={"content": changed}, headers=world.h("admin"))
     assert [x["version"] for x in c.get(f"{API}/notebooks/{nid}/versions", headers=world.h("admin")).json()] == [2, 1]
     d = c.get(f"{API}/notebooks/{nid}/versions/1/diff/2", headers=world.h("admin")).json()
     assert d["changes"] and d["changes"][0]["op"] == "changed"
