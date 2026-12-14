@@ -318,3 +318,70 @@ def accept_held_version(
     engine.refresh_recommenders_after_change(db, ds)
     return serialise_state(db, ds, user, membership)
 
+
+
+# ---------------------------------------------------------------------------
+# Incremental sync (w1-de-transforms): a cursor column, merge on key, per-source mode.
+# ---------------------------------------------------------------------------
+
+
+class SyncBody(BaseModel):
+    mode: Literal["full", "incremental", "append"] = Field(
+        description="`full` reads everything each time; `incremental` reads rows past the cursor and merges them "
+        "by key; `append` reads rows past the cursor and adds them."
+    )
+    cursor_column: str | None = Field(default=None, description="Column that only grows (updated_at, id).")
+    keys: list[str] = Field(default_factory=list, max_length=5, description="Key columns to merge on (incremental).")
+
+
+def _sync_view(ds: DataSource) -> dict[str, Any]:
+    from pycaret_server.transforms import sync as sync_mod
+
+    cfg = ds.config or {}
+    return {
+        "supported": sync_mod.supported(ds),
+        "sync": cfg.get("sync") or {"mode": "full"},
+        "state": cfg.get("sync_state"),
+    }
+
+
+@router.get("/data-sources/{data_source_id}/sync", summary="Incremental sync settings and the position reached")
+def get_sync(data_source_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    ds = _get_source(db, data_source_id)
+    _require_access(user, db, ds.workspace_id)
+    return _sync_view(ds)
+
+
+@router.put("/data-sources/{data_source_id}/sync", summary="Set how a database source is read on refresh")
+def put_sync(data_source_id: str, body: SyncBody, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    from pycaret_server.transforms import sync as sync_mod
+    from pycaret_server.transforms.errors import TransformError, to_api
+
+    ds = _get_source(db, data_source_id)
+    require_workspace_writer(user, db, ds.workspace_id)
+    if not sync_mod.supported(ds):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "sync_unsupported_source",
+            "only databases and warehouses read with SQL can sync incrementally", kind=ds.kind,
+        )
+    try:
+        clean = sync_mod.normalize(body.model_dump())
+    except TransformError as exc:
+        raise to_api(exc) from exc
+    cfg = dict(ds.config or {})
+    cfg["sync"] = clean
+    cfg.pop("sync_state", None)  # a new setting starts from a full read
+    ds.config = cfg
+    db.commit()
+    return _sync_view(ds)
+
+
+@router.post("/data-sources/{data_source_id}/sync/reset", summary="Forget the cursor: the next refresh reads everything")
+def reset_sync(data_source_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    ds = _get_source(db, data_source_id)
+    require_workspace_writer(user, db, ds.workspace_id)
+    cfg = dict(ds.config or {})
+    cfg.pop("sync_state", None)
+    ds.config = cfg
+    db.commit()
+    return _sync_view(ds)

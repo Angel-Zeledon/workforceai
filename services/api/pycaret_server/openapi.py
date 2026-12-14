@@ -253,6 +253,16 @@ TAGS: list[dict[str, str]] = [
         "allowed values, minimum rows, freshness) and get violations with stable codes.",
     },
     {
+        "name": "contracts",
+        "description": "Stored data contracts: schema, volume bounds and a freshness limit per dataset, checked after "
+        "every refresh and on a schedule; a breach becomes a webhook, an email and an activity event.",
+    },
+    {
+        "name": "transforms",
+        "description": "SQL models (SELECT statements that read each other, datasets and connection tables), their DAG, "
+        "runs, tests, generated docs and date-partition backfills.",
+    },
+    {
         "name": "text",
         "description": "Text classification on CPU: what the server can do with text columns, "
         "prepare a text column into numbers a model can learn from, and its progress.",

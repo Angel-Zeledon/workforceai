@@ -246,6 +246,8 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
         return "not_configured"
     if kind in ("data_source_changed", "data_source_refresh_failed"):
         return _email_data_source(db, kind, payload)
+    if kind in ("data_contract_breached", "data_contract_recovered"):
+        return _email_data_contract(db, kind, payload)
     if kind == "validation_monitoring":
         return _email_validation_monitoring(db, payload)
     if kind == "data_validation_failed":
@@ -364,6 +366,29 @@ def _email_data_source(db: Session, kind: str, payload: dict[str, Any]) -> str:
     text, page = mailer.notification_message(
         heading=subject, lines=lines, link=link, link_label="Open the data source"
     )
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
+
+
+def _email_data_contract(db: Session, kind: str, payload: dict[str, Any]) -> str:
+    """Mail the author of a data contract when it is breached or back to normal."""
+    user = db.get(User, payload.get("notify_user_id") or "")
+    if user is None or not user.is_active or user.email.endswith("@invalid"):
+        return "skipped"
+    name = str(payload.get("name") or "dataset")
+    if kind == "data_contract_breached":
+        subject = f"Data contract breached: {name}"
+        lines = [f"The data contract of {name} is not met."]
+        for v in [v for v in payload.get("violations") or [] if isinstance(v, dict)][:6]:
+            lines.append(f"{v.get('code')}: {v.get('message')}")
+    else:
+        subject = f"Data contract met again: {name}"
+        lines = [f"The data contract of {name} is met again."]
+    base = mailer.web_base_url()
+    link = (
+        f"{base}/workspaces/{payload.get('workspace_id')}/datasets/{payload.get('data_source_id')}" if base else None
+    )
+    text, page = mailer.notification_message(heading=subject, lines=lines, link=link, link_label="Open the dataset")
     mailer.send_async(user.email, subject, text, page)
     return "sent"
 

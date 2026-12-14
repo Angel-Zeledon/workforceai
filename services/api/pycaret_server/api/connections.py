@@ -1318,6 +1318,7 @@ def refresh_dataset(
     data_source_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    full: bool = False,
 ) -> dict:
     """Copy the data source's current data now and record it as a new version.
 
@@ -1327,6 +1328,7 @@ def refresh_dataset(
     ``refresh.status = "unchanged"``). A refresh pressed by a person always accepts changed
     columns; the ``refresh`` object lists them (added / removed / renamed / type changed).
     The same function runs on a schedule (see ``PUT /data-sources/{id}/auto-refresh``).
+    ``full=true`` ignores the cursor of an incremental sync and reads everything.
     Product recommenders set to update automatically are rebuilt when the data changed.
     """
     ds = db.get(DataSource, data_source_id)
@@ -1340,7 +1342,7 @@ def refresh_dataset(
     from pycaret_server import data_refresh
 
     try:
-        result = data_refresh.refresh_data_source(db, ds, user_id=user.id, trigger="manual")
+        result = data_refresh.refresh_data_source(db, ds, user_id=user.id, trigger="manual", full=full)
     except data_refresh.RefreshFailed as exc:
         raise data_refresh.to_api_error(exc) from exc
     body = _serialise_dataset(result.dataset, include_samples=_can_run_sql(user, membership))

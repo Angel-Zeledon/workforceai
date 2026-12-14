@@ -375,15 +375,25 @@ def _fetch_link(db: Session, ds: DataSource, staging: Path, user_id: str) -> tup
     return target, fetched.size_bytes
 
 
-def _read_database(db: Session, ds: DataSource, staging: Path) -> tuple[Path, str]:
-    """Read a database / HTTP source in full into a CSV; returns ``(csv_path, content_hash)``."""
+def _read_database(db: Session, ds: DataSource, staging: Path, *, full: bool = False) -> tuple[Path, str]:
+    """Read a database / HTTP source into a CSV; returns ``(csv_path, content_hash)``.
+
+    A source with an incremental sync (``config.sync``) reads only the rows past its cursor and
+    merges them into the stored copy (see ``transforms.sync``); ``full`` forces a complete read.
+    """
     from pycaret_server.api.connections import resolve_datasource_read
     from pycaret_server.api.data_sources import check_upload_rows
     from pycaret_server.datasources import get_driver
 
     driver = get_driver(ds.kind)
     config, secret = resolve_datasource_read(db, ds)
-    df = driver.read_full(config=config, secret_value=secret)
+    from pycaret_server.transforms import sync as sync_mod
+
+    sync = sync_mod.settings(ds)
+    if sync is not None:
+        df, _info = sync_mod.pull(db, ds, driver, config, secret, sync, full=full)
+    else:
+        df = driver.read_full(config=config, secret_value=secret)
     if df is None or len(df.columns) == 0:
         raise RefreshFailed("source_empty", "The source returned no columns.")
     # Store connectors: re-check what the key can see (Shopify's 60-day order window), so a
@@ -472,6 +482,7 @@ def refresh_data_source(
     notify_user_id: str | None = None,
     cascade: bool = True,
     refresh_parent: bool = True,
+    full: bool = False,
     _skip: frozenset[str] = frozenset(),
 ) -> RefreshResult:
     """Pull the source's current data and record it. Never raises for "nothing changed".
@@ -487,6 +498,8 @@ def refresh_data_source(
         After a change, remake the customer-pack tables built on this source.
     refresh_parent
         For a customer-pack table: refresh its orders source first.
+    full
+        Ignore the incremental cursor of a source with a sync setting and read everything.
 
     Raises
     ------
@@ -508,6 +521,7 @@ def refresh_data_source(
             schema_policy=schema_policy,
             keep=keep,
             refresh_parent=refresh_parent,
+            full=full,
         )
     except Exception as exc:  # noqa: BLE001 - every failure becomes a coded, recorded one
         db.rollback()
@@ -523,7 +537,18 @@ def refresh_data_source(
         result.dependents = refresh_dependents(
             db, ds, user_id=actor, trigger=trigger, skip=_skip
         )
+    _check_contract(db, ds)
     return result
+
+
+def _check_contract(db: Session, ds: DataSource) -> None:
+    """Check the dataset's stored data contract after a refresh (best effort, never fails it)."""
+    try:
+        from pycaret_server.contracts import service as contracts
+
+        contracts.check_after_change(db, ds, trigger="refresh")
+    except Exception:  # noqa: BLE001
+        _log.warning("contract check after refresh of %s failed", ds.id, exc_info=True)
 
 
 def dependents(db: Session, ds: DataSource) -> list[DataSource]:
@@ -598,6 +623,7 @@ def _refresh(
     schema_policy: str,
     keep: int,
     refresh_parent: bool = True,
+    full: bool = False,
 ) -> RefreshResult:
     from pycaret_server.api.data_sources import (
         _store_upload,
@@ -638,7 +664,7 @@ def _refresh(
             target, _downloaded = _fetch_link(db, ds, staging, user_id)
             content_hash = _file_hash(target)
         else:
-            target, content_hash = _read_database(db, ds, staging)
+            target, content_hash = _read_database(db, ds, staging, full=full)
         columns_names, rows = csv_summary(target)
         size = target.stat().st_size
 
@@ -695,6 +721,11 @@ def _refresh(
             held = True
     if not held:
         _activate(ds, snap, size=size)
+    else:
+        # A held version is not what runs read: the next sync starts again from the stored copy.
+        cfg_h = dict(ds.config or {})
+        if cfg_h.pop("sync_state", None) is not None:
+            ds.config = cfg_h
     now = _now()
     ds.last_checked_at = now
     ds.last_refresh_at = now

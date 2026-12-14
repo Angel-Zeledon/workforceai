@@ -412,6 +412,10 @@ from pycaret_server.featstore import models as _featstore_models  # noqa: E402,F
 from pycaret_server.llm_endpoints import models as _llm_endpoint_models  # noqa: E402,F401
 from pycaret_server.ragops import models as _ragops_models  # noqa: E402,F401
 
+# w1-de-transforms: SQL models, runs, backfills and stored data contracts.
+from pycaret_server.contracts import models as _contract_models  # noqa: E402,F401
+from pycaret_server.transforms import models as _transform_models  # noqa: E402,F401
+
 # Registry / governance closeout tables (transfers, CI links, catalogs, audit sinks).
 from pycaret_server.govern2 import models as _govern2_models  # noqa: E402,F401
 

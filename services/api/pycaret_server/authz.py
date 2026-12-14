@@ -360,6 +360,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "data-doctor": "data.write",
         "data-import": "data.write",
         "data-prep": "data.write",
+        "contracts": "data.write",
+        "transforms": "data.write",
         "data-refresh": "data.write",
         "data-sources": "data.write",
         "deployments": "deployment.manage",
