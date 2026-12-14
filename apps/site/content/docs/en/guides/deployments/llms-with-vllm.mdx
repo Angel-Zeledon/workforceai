@@ -1,0 +1,37 @@
+---
+title: "LLMs with vLLM"
+description: "Serve foundation or fine-tuned language models with vLLM on your own Kubernetes or cloud, and use them from the LLM gateway."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+[vLLM](https://github.com/vllm-project/vllm) (Apache-2.0) is an OpenAI-compatible server for language models. mymlflow does not run it: it describes the container (default image `vllm/vllm-openai:latest`, port 8000, health check `/health`) and applies it to your platform, where your GPUs are.
+
+## Two ways to start
+
+- **On a deploy target.** Deploy with `engine` set to `vllm` and a `vllm` block: `model`, `max_model_len`, `dtype`, `quantization`, `tensor_parallel_size`, `gpu_memory_utilization`, `served_model_name`. Pick a [GPU pool](/docs/guides/deployments/autoscaling-and-gpu-pools/) for the GPUs.
+- **From a serving runtime.** Create a [serving runtime](/docs/guides/deployments/serving-runtimes/) with `engine` `vllm` and its `engine_config` (same fields, plus an optional `image`). A vLLM runtime is a container, so it cannot be started on the application itself (`serving_vllm_needs_container`). Apply it to a Kubernetes target:
+
+<Endpoint method="POST" path="/api/v1/serving-runtimes/{id}/apply-to-target" />
+
+```json
+{ "target_id": "tgt_123", "image": "vllm/vllm-openai:latest" }
+```
+
+The answer has the `namespace` and what was `applied`. This works for Kubernetes targets only.
+
+## Use it from the LLM gateway
+
+<Endpoint method="GET" path="/api/v1/serving-runtimes/{id}/llm" />
+
+returns the provider settings: `{"provider": {"kind": "vllm", "protocol": "openai", "base_url", "model"}, "served_model_name", "model", "runtime_url"}`. Register it as an LLM gateway provider with kind `vllm`, and the model answers like any other provider.
+
+## Keep it private
+
+Do not expose the vLLM port to the internet; keep it inside your cluster or network and let the gateway call it. For models that need a Hugging Face login, supply `HF_TOKEN` yourself in the environment of the deployment: mymlflow does not provide one.
+
+<CardGrid>
+<Card title="Deploy targets" href="/docs/guides/deployments/deploy-targets/">Connect the platform first.</Card>
+<Card title="Autoscaling and GPU pools" href="/docs/guides/deployments/autoscaling-and-gpu-pools/">Reserve the GPUs.</Card>
+</CardGrid>

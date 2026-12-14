@@ -1,0 +1,55 @@
+---
+title: "Deploy targets for operators"
+description: "Install the optional cloud extras, settings and the minimal permissions to give mymlflow on Kubernetes, AWS, Azure and Google Cloud."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+This page is for operators. It prepares your installation for [deploy targets](/docs/guides/deployments/deploy-targets/). Cloud SDKs are optional extras, so a plain installation stays small.
+
+## Install the extras
+
+| Extra | Installs | License |
+|---|---|---|
+| `deploy-k8s` | `kubernetes` | Apache-2.0 |
+| `deploy-aws` | `boto3` | Apache-2.0 |
+| `deploy-azure` | `azure-ai-ml`, `azure-identity`, `azure-mgmt-monitor` | MIT |
+| `deploy-gcp` | `google-cloud-aiplatform`, `google-cloud-run`, `google-auth` | Apache-2.0 |
+
+```bash
+pip install "pycaret-server[deploy-k8s,deploy-aws]"
+```
+
+Without the extra, connecting that kind answers `deploy_target_sdk_missing`.
+
+## Settings
+
+Written as `MLFLOW_<NAME>` or `PYCARET_<NAME>`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PYCARET_DEPLOY_TARGET_AMBIENT_CREDENTIALS` | `false` | Let admins use the identity of the server itself (instance role, workload identity) with `"credentials": "ambient"`. Off means `deploy_target_ambient_disabled`. |
+| `PYCARET_DEPLOY_TARGET_RUN_INLINE` | `false` | Apply in the request instead of a worker thread. For tests. |
+| `PYCARET_DEPLOY_TARGET_SYNC_SECONDS` | 60 | How often statuses are read from the platforms. |
+| `PYCARET_DEPLOY_TARGET_SYNC_BATCH` | 25 | How many deployments are synced per round. |
+| `PYCARET_DEPLOY_VLLM_IMAGE` | `vllm/vllm-openai:latest` | Default image for [vLLM](/docs/guides/deployments/llms-with-vllm/). Pin a version. |
+
+## Minimal permissions
+
+This is guidance; check it against your own policies.
+
+| Kind | Give the credential |
+|---|---|
+| Kubernetes | A service account in one namespace that can create, get, update, patch and delete `Deployments`, `Services` and `HorizontalPodAutoscalers`, and, for KServe, `InferenceServices`. |
+| SageMaker | Create, describe, update and delete models, endpoint configs and endpoints, application autoscaling on the endpoint, and `iam:PassRole` for the execution role only. |
+| Azure ML | A role such as AzureML Data Scientist on the workspace, plus monitor settings rights for autoscaling. |
+| Vertex AI | Vertex AI User on the project, and Service Account User on the serving account. |
+| Cloud Run | Cloud Run Admin on the project, and Service Account User on the runtime account. |
+
+Allow the server to reach the platform API; the Kubernetes address must be https and is checked for egress.
+
+<CardGrid>
+<Card title="Configuration" href="/docs/self-hosting/configuration/">All other settings.</Card>
+<Card title="Dedicated serving runtimes" href="/docs/self-hosting/serving-runtimes/">Run runtimes on your own cluster.</Card>
+</CardGrid>

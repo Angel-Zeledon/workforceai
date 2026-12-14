@@ -35,6 +35,27 @@ The card **Copy this key now - you won't see this again.** shows the **Ingestion
 
 </Steps>
 
+### Or register by model reference
+
+You do not need a training run in mymlflow. Register the model by reference and nothing else is needed on the platform:
+
+<Endpoint method="POST" path="/api/v1/workspaces/{id}/external-deployments" />
+
+```json
+{
+  "name": "churn-prod",
+  "platform": "azure-ml",
+  "url": "https://churn.example.com/score",
+  "model_ref": {
+    "name": "churn", "version": "3", "framework": "sklearn", "task": "classification",
+    "target": "churned",
+    "columns": [{"name": "tenure", "dtype": "int"}, {"name": "plan", "dtype": "str"}]
+  }
+}
+```
+
+Send either `trial_id` or `model_ref`, not both. The answer has `source` (`trial` or `reference`) and the ingestion key once. The platforms include `azure-ml` and `gcp-vertex`. With a reference, drift compares your recent records with the first ones received, since there is no training data.
+
 <Screenshot src="/docs/img/external-models-register.png" alt="The Monitor it tab with the one-time ingestion key, monitor URL and Python snippet" />
 
 Registered deployments are listed under **Registered deployments for this model**, with the platform, the key prefix and the number of records received.
