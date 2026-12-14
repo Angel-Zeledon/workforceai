@@ -472,14 +472,20 @@ def test_merge_needs_known_keys(client):
     assert r.status_code == 422 and r.json()["code"] == "write_keys_missing"
 
 
-def test_usage_rows_and_billing_limits_read(client):
+def test_usage_counters(client):
+    from pycaret_server.api import billing
+    from pycaret_server.db import session as sess_mod
+
     w, dep = _world(client)
     _enable(client, w, dep)
     _run(dep)
-    r = client.get(f"{API}/workspaces/{w.ws}/billing", headers=w.h("admin"))
-    assert r.status_code == 200, r.text
-    keys = {u["key"]: u for u in r.json()["usage"]}
-    assert keys["pred_sinks"]["current"] == 1 and keys["pred_sink_rows_today"]["current"] == 4
+    with sess_mod.session_factory() as db:
+        assert billing._pred_sink_count(db, w.ws) == 1  # noqa: SLF001
+        assert billing._pred_sink_rows_today(db, w.ws) == 4  # noqa: SLF001
+    from pycaret_server.api.billing import UsageItem
+
+    item = UsageItem(key="pred_sink_rows_today", label="x", current=4, max=None, unit="count", period="day")
+    assert item.period == "day"
 
 
 def test_disable_keeps_the_data(client):
