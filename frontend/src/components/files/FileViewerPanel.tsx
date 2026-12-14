@@ -13,6 +13,8 @@ import { CommentsPanel, SelectionBar, useCommentHighlights, useFileComments, use
 import { ANCHORABLE } from "@/lib/anchoredComments";
 import { Markdown } from "./markdown";
 import { parseCsv } from "@/lib/csv";
+import { DeckView } from "./DeckView";
+import { ChangesPanel } from "./ChangesPanel";
 import { CodeView, DiffView, DocView, ImageView, JsonView, PdfBytesView, SheetView, TableView } from "./viewers";
 import { DetailPanel, dropDetailUrl, useDetailUrl } from "../ui/DetailPanel";
 import { errorText } from "@/lib/errors";
@@ -197,6 +199,7 @@ function Body({ file, kind, version, latest, showDiff }: { file: DriveFile; kind
   const [preview, setPreview] = useState<Preview | null>(null);
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [err, setErr] = useState("");
+  const [reload, setReload] = useState(0);
   const binary = kind === "pdf" || kind === "image";
   useEffect(() => {
     let dead = false;
@@ -206,7 +209,7 @@ function Body({ file, kind, version, latest, showDiff }: { file: DriveFile; kind
     else if (TEXTUAL.includes(kind)) drive.text(file.id, v).then((r) => !dead && setText({ text: r.text, more: r.more })).catch(() => !dead && setErr("load"));
     else if (binary) drive.blob(file.id, v).then((b) => !dead && setBlob(b)).catch(() => !dead && setErr("load"));
     return () => { dead = true; };
-  }, [file.id, file.current_version, version, latest, kind, binary]);
+  }, [file.id, file.current_version, version, latest, kind, binary, reload]);
   useEffect(() => {
     setDiff(null);
     if (!showDiff || version < 2) return;
@@ -240,7 +243,10 @@ function Body({ file, kind, version, latest, showDiff }: { file: DriveFile; kind
     return (
       <div className="p-3">
         {preview.truncated && <div className="mb-2 rounded-md bg-warn/10 px-2 py-1 text-[11px] text-warn">{t("fileviewer.truncated")}</div>}
-        {preview.kind === "sheets" ? <SheetView key={file.id} sheets={preview.sheets ?? []} /> : <DocView blocks={preview.blocks ?? []} />}
+        {preview.kind === "sheets" ? <SheetView key={file.id} sheets={preview.sheets ?? []} />
+          : preview.kind === "slides" ? <DeckView slides={preview.slides ?? []} />
+          : <DocView blocks={preview.blocks ?? []} />}
+        {kind === "doc" && version === latest && <div className="-mx-3 -mb-3 mt-3"><ChangesPanel fileId={file.id} version={0} onChanged={() => setReload((n) => n + 1)} /></div>}
       </div>
     );
   }

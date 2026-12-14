@@ -55,7 +55,7 @@ func (a *AgentFS) planEdit(ctx context.Context, org string, sc scope, args map[s
 		return deny(denyCustomerIsolation, "this task works for one customer: edit only in that customer's folders or your desk for it")
 	}
 	if _, ok := TypeOf(f.Name); !ok || officedoc.EditKind(f.Name) == "" || (officedoc.EditKind(f.Name) == "text" && !IsTextName(f.Name)) {
-		return deny("unsupported_type", "edit works on text files (md, txt, csv, json, code), docx and xlsx")
+		return deny("unsupported_type", "edit works on text files (md, txt, csv, json, code), docx, xlsx and pptx")
 	}
 	pl := Plan{Path: f.Path, Bytes: int(f.Size), Reversibility: "versioned", Risk: "medium"}
 	ep := &editPlan{}
@@ -111,7 +111,10 @@ func (a *AgentFS) runEdit(ctx context.Context, agentID string, pl Plan, args map
 	if err != nil {
 		return failure(err)
 	}
-	out, eerr := officedoc.Edit(f.Name, data, pl.edit.ops)
+	// A Word document the agent did not write is edited as tracked changes signed with the agent's name (the
+	// reviewer accepts or rejects them in Word or in the app); a document the agent made itself is edited directly.
+	opt := officedoc.EditOptions{Author: a.signer(ctx, a.Svc.org(ctx), agentID), TrackedDefault: officedoc.EditKind(f.Name) == officedoc.FormatDOCX && f.CreatedBy != me}
+	out, eerr := officedoc.EditWith(f.Name, data, pl.edit.ops, opt)
 	if eerr != nil {
 		return editFailure(eerr)
 	}
@@ -141,7 +144,7 @@ func (a *AgentFS) runEdit(ctx context.Context, agentID string, pl Plan, args map
 	return RunResult{OK: true, Summary: sum, Text: uni, SourceNote: fmt.Sprintf("fs.edit %s v%d", res.File.Path, res.File.CurrentVersion),
 		AuthoredByOthers: f.UpdatedBy != me,
 		Data: map[string]any{"file_id": res.File.ID, "path": res.File.Path, "version": res.File.CurrentVersion, "previous_version": exp,
-			"added": added, "removed": removed, "ops": n, "diff": uni, "diff_truncated": trunc || tr2}}
+			"added": added, "removed": removed, "ops": n, "diff": uni, "diff_truncated": trunc || tr2, "tracked_changes": opt.TrackedDefault}}
 }
 
 // editText4Diff is the text compared in a diff: the file itself for text types,
@@ -154,4 +157,14 @@ func editText4Diff(name string, data []byte) string {
 		return string(bytes.ToValidUTF8(data, []byte("?")))
 	}
 	return Extract(name, data, MaxIndexChars).Text
+}
+
+// signer is the name written on tracked changes and comments: the agent's name, or a neutral one.
+func (a *AgentFS) signer(ctx context.Context, org, agentID string) string {
+	if a.AgentName != nil {
+		if n := a.AgentName(ctx, org, agentID); n != "" {
+			return n
+		}
+	}
+	return "Agente"
 }

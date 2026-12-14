@@ -1,0 +1,304 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "legal",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "legal.vencimientos_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Vencimientos y renovaciones de contratos (cada lunes)",
+          "note": "Contratos que vencen o se renuevan en los próximos 60 días."
+        },
+        "en": {
+          "title": "Contract expiries and renewals (every Monday)",
+          "note": "Contracts expiring or renewing in the next 60 days."
+        },
+        "pt": {
+          "title": "Vencimentos e renovações de contratos (toda segunda)",
+          "note": "Contratos que vencem ou renovam nos próximos 60 dias."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Vencimientos",
+        "i18n": {
+          "es": {
+            "text": "Revisa los contratos de la carpeta del departamento y lista los que vencen, se renuevan automáticamente o tienen un aviso previo en los próximos 60 días: contraparte, fecha, plazo de aviso y qué hay que decidir. Ordena por fecha.",
+            "suggestion": "Lista los contratos que vencen o se renuevan en los próximos 60 días"
+          },
+          "en": {
+            "text": "Review the contracts in the department folder and list those that expire, renew automatically or have a notice period in the next 60 days: counterparty, date, notice period and what must be decided. Sort by date.",
+            "suggestion": "List the contracts expiring or renewing in the next 60 days"
+          },
+          "pt": {
+            "text": "Revise os contratos da pasta do departamento e liste os que vencem, renovam automaticamente ou têm aviso prévio nos próximos 60 dias: contraparte, data, prazo de aviso e o que deve ser decidido. Ordene por data.",
+            "suggestion": "Liste os contratos que vencem ou renovam nos próximos 60 dias"
+          }
+        }
+      }
+    },
+    {
+      "id": "legal.reporte_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 1
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "i18n": {
+        "es": {
+          "title": "Reporte mensual de vencimientos y asuntos abiertos",
+          "note": "Resumen para el responsable de Legal."
+        },
+        "en": {
+          "title": "Monthly report of expiries and open matters",
+          "note": "Summary for the head of Legal."
+        },
+        "pt": {
+          "title": "Relatório mensal de vencimentos e assuntos abertos",
+          "note": "Resumo para o responsável do Jurídico."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Vencimientos",
+        "i18n": {
+          "es": {
+            "text": "Arma el reporte mensual de Legal: contratos firmados, vencimientos del mes, consultas atendidas, asuntos abiertos con su antigüedad y lo que espera una decisión.",
+            "suggestion": "Arma el reporte mensual de Legal de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "Build Legal's monthly report: contracts signed, the month's expiries, queries handled, open matters with their age and what awaits a decision.",
+            "suggestion": "Build Legal's monthly report for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "Monte o relatório mensal do Jurídico: contratos assinados, vencimentos do mês, consultas atendidas, assuntos abertos com sua idade e o que aguarda decisão.",
+            "suggestion": "Monte o relatório mensal do Jurídico de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "legal.cumplimiento_trimestral",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 5,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "i18n": {
+        "es": {
+          "title": "Reporte trimestral de cumplimiento",
+          "note": "Obligaciones, avisos y revisiones del trimestre."
+        },
+        "en": {
+          "title": "Quarterly compliance report",
+          "note": "The quarter's obligations, notices and reviews."
+        },
+        "pt": {
+          "title": "Relatório trimestral de conformidade",
+          "note": "Obrigações, avisos e revisões do trimestre."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Cumplimiento",
+        "i18n": {
+          "es": {
+            "text": "Prepara el reporte trimestral de cumplimiento: obligaciones y avisos del trimestre con su estado, incumplimientos o retrasos, y las revisiones pendientes. Cita el documento de donde sale cada dato.",
+            "suggestion": "Prepara el reporte trimestral de cumplimiento"
+          },
+          "en": {
+            "text": "Prepare the quarterly compliance report: the quarter's obligations and notices with their status, breaches or delays, and pending reviews. Cite the document each figure comes from.",
+            "suggestion": "Prepare the quarterly compliance report"
+          },
+          "pt": {
+            "text": "Prepare o relatório trimestral de conformidade: obrigações e avisos do trimestre com seu status, descumprimentos ou atrasos e as revisões pendentes. Cite o documento de onde sai cada dado.",
+            "suggestion": "Prepare o relatório trimestral de conformidade"
+          }
+        }
+      }
+    },
+    {
+      "id": "legal.politicas_anual",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          1
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión anual de políticas",
+          "note": "Políticas internas que cumplen un año."
+        },
+        "en": {
+          "title": "Annual policy review",
+          "note": "Internal policies that turn a year old."
+        },
+        "pt": {
+          "title": "Revisão anual de políticas",
+          "note": "Políticas internas que completam um ano."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Políticas",
+        "i18n": {
+          "es": {
+            "text": "Lista las políticas internas del departamento y de la empresa que cumplen un año o más sin revisión, con su responsable, y señala las que chocan con cambios recientes de norma. No modifiques ninguna.",
+            "suggestion": "Lista las políticas que llevan más de un año sin revisión"
+          },
+          "en": {
+            "text": "List the internal policies of the department and the company that are a year old or more without review, with their owner, and point out those that clash with recent rule changes. Do not change any.",
+            "suggestion": "List the policies that have gone a year without review"
+          },
+          "pt": {
+            "text": "Liste as políticas internas do departamento e da empresa com um ano ou mais sem revisão, com seu responsável, e aponte as que colidem com mudanças recentes de norma. Não altere nenhuma.",
+            "suggestion": "Liste as políticas com mais de um ano sem revisão"
+          }
+        }
+      }
+    },
+    {
+      "id": "legal.mx_avisos",
+      "countries": [
+        "MX"
+      ],
+      "rule": {
+        "kind": "day_of_month",
+        "day": 17,
+        "roll": "forward"
+      },
+      "cadence": "monthly",
+      "legal": true,
+      "source": "LFPIORPI (reformada el 17-jul-2025); informe de negocio 2026-12-13",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Sin verificar en el texto vigente: el informe de negocio no pudo confirmar la fecha ni los umbrales. Confirma con tu asesor legal antes de depender de esto.",
+        "en": "Not verified in the current text: the business review could not confirm the date or the thresholds. Confirm with your legal advisor before relying on it.",
+        "pt": "Não verificado no texto vigente: o relatório de negócios não pôde confirmar a data nem os limites. Confirme com seu assessor jurídico antes de depender disto."
+      },
+      "i18n": {
+        "es": {
+          "title": "Avisos de actividades vulnerables (día 17)",
+          "note": "Avisos periódicos de la ley antilavado."
+        },
+        "en": {
+          "title": "Notices for vulnerable activities (the 17th)",
+          "note": "Periodic notices under the anti-money-laundering law."
+        },
+        "pt": {
+          "title": "Avisos de atividades vulneráveis (dia 17)",
+          "note": "Avisos periódicos da lei antilavagem."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": -3,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Cumplimiento",
+        "i18n": {
+          "es": {
+            "text": "Revisa las operaciones del mes anterior que pueden requerir aviso por actividad vulnerable: lista las que superan el umbral con cliente, fecha e importe. Deja la lista para la persona responsable; no presentes avisos.",
+            "suggestion": "Revisa las operaciones de {{mes_anterior}} que requieren aviso antilavado"
+          },
+          "en": {
+            "text": "Review last month's operations that may require a notice for a vulnerable activity: list those over the threshold with customer, date and amount. Leave the list for the person in charge; do not file notices.",
+            "suggestion": "Review the {{mes_anterior}} operations that need an anti-money-laundering notice"
+          },
+          "pt": {
+            "text": "Revise as operações do mês anterior que podem exigir aviso por atividade vulnerável: liste as que superam o limite com cliente, data e valor. Deixe a lista para o responsável; não apresente avisos.",
+            "suggestion": "Revise as operações de {{mes_anterior}} que exigem aviso antilavagem"
+          }
+        }
+      }
+    },
+    {
+      "id": "legal.es_canal_denuncias",
+      "countries": [
+        "ES"
+      ],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1
+      },
+      "cadence": "weekly",
+      "legal": true,
+      "source": "Ley 2/2023, de 20 de febrero, reguladora de la protección de las personas que informen sobre infracciones normativas",
+      "reviewed": "2026-12-13",
+      "i18n": {
+        "es": {
+          "title": "Canal de denuncias: acuse a 7 días y respuesta a 3 meses",
+          "note": "Ley 2/2023, de protección del informante."
+        },
+        "en": {
+          "title": "Whistleblowing channel: acknowledgement in 7 days, answer in 3 months",
+          "note": "Law 2/2023 on whistleblower protection."
+        },
+        "pt": {
+          "title": "Canal de denúncias: confirmação em 7 dias e resposta em 3 meses",
+          "note": "Lei 2/2023 de proteção do informante."
+        }
+      },
+      "task": {
+        "agent_role": "legal",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Cumplimiento",
+        "i18n": {
+          "es": {
+            "text": "Revisa las comunicaciones recibidas por el canal de denuncias: lista las que aún no tienen acuse de recibo (7 días naturales) y las que se acercan a los 3 meses para responder. No incluyas datos de los informantes más allá de lo imprescindible.",
+            "suggestion": "Revisa los plazos del canal de denuncias"
+          },
+          "en": {
+            "text": "Review the reports received through the whistleblowing channel: list those without an acknowledgement (7 calendar days) and those nearing the 3-month answer deadline. Include no whistleblower data beyond what is essential.",
+            "suggestion": "Review the whistleblowing channel deadlines"
+          },
+          "pt": {
+            "text": "Revise as comunicações recebidas pelo canal de denúncias: liste as sem confirmação de recebimento (7 dias corridos) e as que se aproximam dos 3 meses para resposta. Não inclua dados dos informantes além do essencial.",
+            "suggestion": "Revise os prazos do canal de denúncias"
+          }
+        }
+      }
+    }
+  ]
+}

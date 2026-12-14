@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
+	"strings"
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
@@ -21,7 +23,7 @@ import (
 // and fs.search adds the passages the person may open at the source. A round runs in the background for every
 // connected company.
 func wireExtDocs(ctx context.Context, log *slog.Logger, pg *postgres.Store, authStore auth.Store, v *vault.Vault, doc *docindex.Service,
-	dsvc *drive.Service, store application.Store, rec *application.Recorder, deps *api.Deps) {
+	dsvc *drive.Service, store application.Store, rec *application.Recorder, deps *api.Deps, uiBase string) {
 	var st extdocs.Store = extdocs.NewMemStore()
 	if pg != nil {
 		st = &extdocs.PgStore{DB: pg}
@@ -36,6 +38,27 @@ func wireExtDocs(ctx context.Context, log *slog.Logger, pg *postgres.Store, auth
 		Unseal: func(c context.Context, org, purpose string, sealed []byte) ([]byte, error) {
 			return v.Unseal(c, org, purpose, sealed)
 		},
+	}
+	if us, ok := st.(extdocs.UserStore); ok { // people's own accounts: each person's permissions enforced by the source itself
+		cfg.Users = us
+		api := strings.TrimRight(os.Getenv("PUBLIC_API_URL"), "/")
+		if api == "" {
+			api = strings.TrimRight(uiBase, "/") + "/api/v1"
+		}
+		if strings.HasPrefix(api, "/") {
+			api = "http://localhost:8080/api/v1"
+		}
+		cfg.RedirectURL = api + "/extdocs/oauth/callback"
+		cfg.AppURL = strings.TrimRight(uiBase, "/")
+		if cfg.AppURL == "" {
+			cfg.AppURL = "http://localhost:3000"
+		}
+		if authStore != nil {
+			cfg.IsMember = func(c context.Context, org, userID string) bool {
+				_, err := authStore.GetMembership(c, org, userID)
+				return err == nil
+			}
+		}
 	}
 	if doc != nil {
 		cfg.Embed, cfg.EmbedQuery = doc.EmbedTexts, doc.EmbedQueryTexts

@@ -1,0 +1,340 @@
+{
+  "id": "data-controls",
+  "slug": {
+    "es": "proteccion-de-datos",
+    "en": "data-controls"
+  },
+  "related": [
+    "traceability-and-audit",
+    "security-model",
+    "configuration"
+  ],
+  "es": {
+    "title": "Protección de datos",
+    "metaTitle": "Protección de datos: DLP, retención cero, BYOK y RGPD",
+    "description": "Enmascarado de datos personales antes del modelo, reglas DLP, retención cero por proveedor, región, llave propia, RLS y RGPD por persona.",
+    "intro": "Esta página describe qué datos salen hacia el proveedor del modelo, cuáles no y qué controla cada rol. El detalle para la revisión de seguridad de un comprador está en el documento «Datos personales y retención de datos del proveedor del modelo» del repositorio. No se declaran certificaciones.",
+    "sections": [
+      {
+        "h": "Datos personales enmascarados antes del modelo",
+        "paras": [
+          "Antes de que cualquier texto llegue al modelo (instrucciones, archivos, resultados de herramientas, historial de chat), el runtime cambia cada identificador por un marcador estable de esa solicitud, por ejemplo `[CURP-1]`. Detecta CURP, RFC, DNI y NIE, IBAN, CLABE, número de seguro social, pasaporte y códigos de diagnóstico CIE-10 con validación estricta (dígitos de control, fechas reales y palabra de contexto cuando hace falta), y también sueldos, correos y teléfonos. Lo que se parece pero no valida no se toca.",
+          "Cada solicitud tiene su propio mapa marcador-valor, solo en memoria. Al volver la respuesta los marcadores se reemplazan por los valores de esa misma solicitud; un marcador escrito por una persona o plantado en un archivo se neutraliza. Tarjetas y credenciales se redactan y nunca se restauran."
+        ],
+        "table": {
+          "head": [
+            "Modo",
+            "Qué hace"
+          ],
+          "rows": [
+            [
+              "`mask` (por defecto)",
+              "Enmascara y la respuesta recupera los valores."
+            ],
+            [
+              "`strict`",
+              "Enmascara y la respuesta conserva los marcadores."
+            ],
+            [
+              "`allow`",
+              "El departamento declaró que su tarea necesita los identificadores tal cual (por ejemplo nómina); no enmascara."
+            ]
+          ]
+        },
+        "note": "El modo se guarda por departamento. Lo cambia solo TI o cumplimiento (`PUT /offices/{id}/pii-mode`); el líder puede pedir un cambio (`POST /offices/{id}/pii-mode/request`) y la solicitud queda en la auditoría. `PII_DEFAULT_MODE` fija el modo de las solicitudes sin modo."
+      },
+      {
+        "h": "Reglas DLP del departamento",
+        "paras": [
+          "Un departamento puede añadir reglas de prevención de pérdida de datos (detectores y qué hacer al encontrarlos) que viajan al runtime en cada llamada. También existen reglas por conexión y por agente. Si una regla bloquea un pedido, la persona lo ve en lenguaje llano («los datos de este departamento no lo permiten»)."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /dlp/detectors`",
+              "Detectores disponibles."
+            ],
+            [
+              "`GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}`",
+              "Reglas de la empresa."
+            ],
+            [
+              "`GET /offices/{id}/dlp`",
+              "Las reglas que aplican a un departamento."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Retención cero por proveedor",
+        "paras": [
+          "Con la regla activa solo responde un proveedor que garantice retención cero. Con el endpoint oficial de OpenAI se cumple por solicitud (`store: false`); con Azure OpenAI además la empresa confirma su contrato; con Anthropic, Gemini, DeepSeek, Kimi o un endpoint propio la empresa atestigua que su contrato la incluye, y esa atestación queda en la auditoría. Sin atestación el proveedor se bloquea con un motivo claro: nunca se envía por otra vía. La exigencia de un departamento baja por el árbol y gana la más estricta."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET`/`PUT /settings/data-guard`",
+              "Retención cero, región base, regiones permitidas y atestaciones de la empresa."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/zero-retention`",
+              "Exigencia de retención cero de un departamento."
+            ]
+          ]
+        },
+        "note": "`LLM_ZERO_RETENTION` (activa por defecto) controla `store: false` hacia OpenAI; ponerla en `0` solo sirve para depurar."
+      },
+      {
+        "h": "Región de los datos",
+        "paras": [
+          "Cada empresa define su región base, las regiones permitidas y la región de cada proveedor. Un proveedor sin región conocida o fuera de las permitidas se descarta, también como respaldo."
+        ]
+      },
+      {
+        "h": "Llave propia (BYOK) y KMS en la nube",
+        "paras": [
+          "La empresa puede cifrar sus archivos y las claves del almacén con una llave propia: una llave de datos por empresa, envuelta por el servicio de llaves de la empresa. Hay adaptadores para AWS KMS, Google Cloud KMS, Azure Key Vault y HashiCorp Vault Transit, y los mismos sirven para la llave de la plataforma que cifra las credenciales de las conexiones (`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS` al rotar). Se distingue una llave revocada (los datos dejan de poder abrirse y la plataforma falla cerrada) de una caída del KMS (se reintenta). Una revocación del lado del KMS se respeta al vencer una caché de 30 segundos."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /settings/byok`",
+              "Estado de la llave propia."
+            ],
+            [
+              "`POST /settings/byok/enable`, `/revoke`, `/restore`",
+              "Activar, revocar y restaurar la llave."
+            ]
+          ]
+        },
+        "warning": "La llave propia aún no cubre los blobs de artefactos ni las tablas de Postgres; cubre los archivos del drive y las claves del almacén. El adaptador local (`BYOK_LOCAL_KMS=on`) guarda las llaves en memoria del proceso y es solo para demos y pruebas."
+      },
+      {
+        "h": "Aislamiento: seguridad por filas y datos inmutables",
+        "paras": [
+          "Cada tabla con datos de una organización lleva el identificador de su organización y está bajo seguridad por filas forzada de PostgreSQL con un rol de aplicación que no puede saltársela; una prueba de guardia vigila que ninguna tabla nueva quede fuera. Dentro de la empresa cada oficina conserva sus agentes, archivos y memoria. Las tablas de versiones de configuración de los agentes son inmutables. En un grupo de empresas (holding), el grupo puede imponer un mínimo (retención cero, regiones) que cada empresa solo puede endurecer, y solo ve contadores consolidados: no hay ninguna ruta que lea archivos, memoria o conversaciones de una empresa."
+        ]
+      },
+      {
+        "h": "RGPD por persona",
+        "paras": [
+          "Cualquier persona puede descargar lo que la empresa guarda sobre ella; cumplimiento puede exportar y borrar los datos de una persona. El borrado (`confirm` y `reason` obligatorios) deja un registro sin nombres, se frena si hay una retención legal sobre esos datos y la cadena de auditoría sigue siendo válida: lo que se destruye es lo personal, no la estructura de la cadena. Una tarea de limpieza completa el borrado."
+        ],
+        "table": {
+          "head": [
+            "Método y ruta",
+            "Descripción"
+          ],
+          "rows": [
+            [
+              "`GET /me/data-export`",
+              "Cualquier miembro: ZIP con todo lo que la empresa guarda sobre quien llama."
+            ],
+            [
+              "`GET /compliance/people/{id}/erasure`",
+              "Cumplimiento: vista previa (cantidades y si una retención legal lo impide)."
+            ],
+            [
+              "`GET /compliance/people/{id}/export`",
+              "Cumplimiento: ZIP de todo lo de esa persona."
+            ],
+            [
+              "`POST /compliance/people/{id}/erasure`",
+              "Cumplimiento: borra a la persona, con auditoría."
+            ],
+            [
+              "`GET /compliance/erasures`",
+              "Registro de borrados pasados (cantidades, nunca nombres)."
+            ],
+            [
+              "`GET /org/export`, `/org/deletion`",
+              "Exportación de toda la organización y borrado programado con 7 días de gracia (solo el dueño)."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Caché y costo sin perder control",
+        "paras": [
+          "El gateway del runtime usa niveles de modelo por tipo de llamada y marca puntos de caché de prompt para proveedores que lo permiten (`PROMPT_CACHE`, activo por defecto). Una caché semántica es opcional, con alcance limitado y la activa cada organización (`SEMANTIC_CACHE=0` la prohíbe para todos en un despliegue)."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Data protection",
+    "metaTitle": "Data protection: DLP, zero retention, BYOK and GDPR",
+    "description": "Personal-data masking before the model, DLP rules, zero retention per provider, region, own key, RLS and GDPR per person.",
+    "intro": "This page describes which data goes to the model provider, which does not and what each role controls. The detail for a buyer's security review is in the repository document \"Personal data and retention at the model provider\". No certifications are claimed.",
+    "sections": [
+      {
+        "h": "Personal data masked before the model",
+        "paras": [
+          "Before any text reaches the model (instructions, files, tool results, chat history), the runtime swaps each identifier for a stable marker of that request, for example `[CURP-1]`. It detects CURP, RFC, DNI and NIE, IBAN, CLABE, social security number, passport and ICD-10 diagnosis codes with strict validation (check digits, real dates and a context word where needed), and also salaries, e-mails and phone numbers. What looks similar but does not validate is left alone.",
+          "Each request has its own marker-value map, in memory only. When the answer returns, markers are replaced with the values of that same request; a marker written by a person or planted in a file is neutralized. Cards and credentials are redacted and never restored."
+        ],
+        "table": {
+          "head": [
+            "Mode",
+            "What it does"
+          ],
+          "rows": [
+            [
+              "`mask` (default)",
+              "Masks and the answer recovers the values."
+            ],
+            [
+              "`strict`",
+              "Masks and the answer keeps the markers."
+            ],
+            [
+              "`allow`",
+              "The department declared its task needs the identifiers as they are (for example payroll); nothing is masked."
+            ]
+          ]
+        },
+        "note": "The mode is stored per department. Only IT or compliance change it (`PUT /offices/{id}/pii-mode`); the leader can ask for a change (`POST /offices/{id}/pii-mode/request`) and the request is recorded in the audit. `PII_DEFAULT_MODE` sets the mode of requests that arrive without one."
+      },
+      {
+        "h": "Department DLP rules",
+        "paras": [
+          "A department can add data-loss-prevention rules (detectors and what to do when found) that travel to the runtime on every call. Rules also exist per connection and per agent. If a rule blocks a request, the person sees it in plain language (\"this department's data rules do not allow it\")."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /dlp/detectors`",
+              "Available detectors."
+            ],
+            [
+              "`GET`/`POST /dlp/rules`, `PATCH`/`DELETE /dlp/rules/{id}`",
+              "Company rules."
+            ],
+            [
+              "`GET /offices/{id}/dlp`",
+              "The rules that apply to a department."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Zero retention per provider",
+        "paras": [
+          "With the rule on, only a provider that guarantees zero retention answers. With the official OpenAI endpoint it is met per request (`store: false`); with Azure OpenAI the company also confirms its contract; with Anthropic, Gemini, DeepSeek, Kimi or its own endpoint the company attests that its contract includes it, and that attestation is recorded in the audit. Without attestation the provider is blocked with a clear reason: it is never sent \"another way\". A department's requirement goes down the tree and the strictest wins."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET`/`PUT /settings/data-guard`",
+              "Zero retention, base region, allowed regions and attestations of the company."
+            ],
+            [
+              "`GET`/`PUT /offices/{id}/zero-retention`",
+              "A department's zero-retention requirement."
+            ]
+          ]
+        },
+        "note": "`LLM_ZERO_RETENTION` (on by default) controls `store: false` toward OpenAI; setting it to `0` is only for debugging."
+      },
+      {
+        "h": "Data region",
+        "paras": [
+          "Each company defines its base region, the allowed regions and the region of each provider. A provider with no known region or outside the allowed ones is discarded, also as a fallback."
+        ]
+      },
+      {
+        "h": "Own key (BYOK) and cloud KMS",
+        "paras": [
+          "The company can encrypt its files and the store's keys with its own key: one data key per company, wrapped by the company's key service. There are adapters for AWS KMS, Google Cloud KMS, Azure Key Vault and HashiCorp Vault Transit, and the same ones serve the platform key that encrypts connection credentials (`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS` when rotating). A revoked key (the data can no longer be opened and the platform fails closed) is told apart from a KMS outage (it retries). A revocation on the KMS side is honored when a 30-second cache expires."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /settings/byok`",
+              "State of the own key."
+            ],
+            [
+              "`POST /settings/byok/enable`, `/revoke`, `/restore`",
+              "Enable, revoke and restore the key."
+            ]
+          ]
+        },
+        "warning": "The own key does not yet cover artifact blobs or the Postgres tables; it covers drive files and the store's keys. The local adapter (`BYOK_LOCAL_KMS=on`) keeps keys in process memory and is only for demos and tests."
+      },
+      {
+        "h": "Isolation: row-level security and immutable data",
+        "paras": [
+          "Every table with an organization's data carries its organization id and is under forced PostgreSQL row-level security with an application role that cannot bypass it; a guard test makes sure no new table is left out. Inside the company each office keeps its own agents, files and memory. The tables of agent configuration versions are immutable. In a group of companies (holding), the group can impose a minimum (zero retention, regions) that each company can only tighten, and only sees consolidated counters: there is no route that reads a company's files, memory or conversations."
+        ]
+      },
+      {
+        "h": "GDPR per person",
+        "paras": [
+          "Any person can download what the company holds about them; compliance can export and erase one person's data. Erasure (`confirm` and `reason` required) leaves a record without names, is stopped if a legal hold covers that data, and the audit chain stays valid: what is destroyed is the personal content, not the structure of the chain. A cleanup task completes the erasure."
+        ],
+        "table": {
+          "head": [
+            "Method and path",
+            "Description"
+          ],
+          "rows": [
+            [
+              "`GET /me/data-export`",
+              "Any member: ZIP of everything the company holds about the caller."
+            ],
+            [
+              "`GET /compliance/people/{id}/erasure`",
+              "Compliance: preview (counts and whether a legal hold stops it)."
+            ],
+            [
+              "`GET /compliance/people/{id}/export`",
+              "Compliance: ZIP of everything about that person."
+            ],
+            [
+              "`POST /compliance/people/{id}/erasure`",
+              "Compliance: erases the person, audited."
+            ],
+            [
+              "`GET /compliance/erasures`",
+              "Record of past erasures (counts, never names)."
+            ],
+            [
+              "`GET /org/export`, `/org/deletion`",
+              "Export of the whole organization and scheduled deletion with a 7-day grace period (owner only)."
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Cache and cost without losing control",
+        "paras": [
+          "The runtime gateway uses model tiers per call kind and marks prompt-cache breakpoints for providers that support it (`PROMPT_CACHE`, on by default). A semantic cache is optional, scoped, and each organization turns it on (`SEMANTIC_CACHE=0` forbids it for everyone in a deployment)."
+        ]
+      }
+    ]
+  }
+}

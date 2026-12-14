@@ -5,6 +5,8 @@ import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { OutputSources } from "../evidence/OutputSources";
+import { AnswerEvidence } from "../answer/AnswerEvidence";
+import { PlainTraceLink } from "../answer/PlainTrace";
 import type { ChatMessage } from "@/lib/types";
 import type { EntryAgent } from "@/lib/entryLogic";
 
@@ -44,11 +46,16 @@ export function AnswerFoot({ agentId, m, roster, pin, onTeach }: {
             {pin.pinned ? t("oneentry.unpin", { name: pin.first }) : t("oneentry.pin", { name: pin.first })}
           </button>
         )}
-        <Link href={request ? `/trazas?id=${encodeURIComponent(request)}` : "/trazas"} prefetch={false} data-testid="simple-trace" title={t("chat.trace.title")}
-          className="font-medium text-accent underline-offset-2 hover:underline">{t("chat.trace")}</Link>
+        {request ? (
+          <PlainTraceLink requestId={request} label={t("chat.trace")} fullHref={`/trazas?id=${encodeURIComponent(request)}`} testId="simple-trace" />
+        ) : (
+          <Link href="/trazas" prefetch={false} data-testid="simple-trace" title={t("chat.trace.title")}
+            className="font-medium text-accent underline-offset-2 hover:underline">{t("chat.trace")}</Link>
+        )}
         {onTeach && <button type="button" onClick={onTeach} data-testid="simple-teach-open" className="font-medium text-accent underline-offset-2 hover:underline">{t("simple.teach.cta")}</button>}
       </p>
       {withSources.map((o, i) => <OutputSources key={i} output={o} />)}
+      {outputs.filter((o) => o.signals || (o.citations ?? []).length > 0).map((o, i) => <AnswerEvidence key={`ev-${i}`} output={o} />)}
     </div>
   );
 }

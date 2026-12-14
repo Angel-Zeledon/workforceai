@@ -353,12 +353,33 @@ AUDITOR_TASK_RULES = (
 CITATION_RULE = (
     "CITAS: por cada cifra clave (montos, porcentajes, conteos) agrega en citations {value: la cifra como la escribiste, "
     "label: que es, ref: su origen}. Origenes validos, SOLO si los viste en esta tarea: task:<id> (dependencias o tareas "
-    "del proyecto), report:/memory:/file: de la memoria, file:<ruta> leido con fs read, cell:<artefacto>!<hoja>!<A1> "
+    "del proyecto), report:/memory:/file: de la memoria, file:<ruta> leido con fs read (si fs search da 'cite as', copia esa referencia tal cual), cell:<artefacto>!<hoja>!<A1> "
     "de un artefacto recibido, conn:<herramienta>:<id> (id del bloque untrusted_data), request:pedido (cifra escrita por la persona), calc:<operacion con esas cifras> (ej. calc:1000*0.13) para una cifra calculada. Nunca inventes un origen: el "
     "backend verifica cada uno y marca los demas como no verificados. Sin origen, no se cita."
 )
 
 
+
+# Visible method (competitive review 2026-12, item 13): when the work analyzed a spreadsheet or a table, the person
+# sees the steps in plain words next to the answer. The backend only shows what is declared here, labelled as such,
+# and recomputes the formulas it can check.
+METHOD_RULE = (
+    "METODO: si analizaste una hoja de calculo o una tabla, declara en method (lista de textos) los pasos que seguiste, "
+    "en orden y en lenguaje llano para alguien que no programa, p. ej. [\"Me quede con las facturas de octubre\", "
+    "\"Sume el importe por proveedor\"]. Un paso por accion (max 12), sin codigo ni nombres de variables. Si no "
+    "analizaste datos, no pongas method."
+)
+
+
+_DATA_WORK = re.compile(r"\b(excel|xlsx|csv|hoja|hojas|tabla|tablas|sheet|sheets|spreadsheet|planilha|planilhas|analiz\w*|"
+                        r"analy[sz]\w*|pivot|din[aá]mica)\b", re.IGNORECASE)
+
+
+def _analyzes_data(req) -> bool:
+    """The method rule only costs tokens when the work looks like a data analysis."""
+    ctx = getattr(req, "context", None)
+    hay = f"{req.task.title} {req.task.description} {getattr(ctx, 'request_text', '') or ''}"
+    return bool(_DATA_WORK.search(hay))
 
 
 def _clean_path(p: str | None) -> str:
@@ -368,7 +389,7 @@ def _clean_path(p: str | None) -> str:
 
 OFFICE_DOC_RULES = (
     "- write_document {path, document, message?}: crea un archivo REAL de oficina. La extension de path decide el formato: "
-    ".xlsx (Excel / hoja de calculo), .docx (Word / documento), .pdf, o .md/.csv. NUNCA pongas contenido binario ni XML en "
+    ".xlsx (Excel / hoja de calculo), .docx (Word / documento), .pptx (PowerPoint / presentacion), .pdf, o .md/.csv. NUNCA pongas contenido binario ni XML en "
     "content: describes el documento y el backend escribe el archivo. Mismas zonas y aprobaciones que write.",
     "  document para .xlsx: {\"sheets\":[{\"name\":\"Productos\",\"columns\":[{\"header\":\"Producto\",\"type\":\"text\"},"
     "{\"header\":\"Precio\",\"type\":\"currency\"},{\"header\":\"Stock\",\"type\":\"number\"}],\"rows\":[[\"Lapiz\",1.5,100]],"
@@ -381,6 +402,23 @@ OFFICE_DOC_RULES = (
     "  document para .docx y .pdf: {\"title\":\"...\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"text\":\"...\"},"
     "{\"type\":\"paragraph\",\"text\":\"...\"},{\"type\":\"bullets\",\"items\":[\"...\"]},{\"type\":\"table\",\"columns\":[\"A\",\"B\"],"
     "\"rows\":[[\"x\",1]]}]}. Si el backend responde invalid_args, corrige el documento y vuelve a pedirlo.",
+    "  document para .pptx (PowerPoint / presentacion): {\"title\":\"...\",\"slides\":[{\"title\":\"...\",\"subtitle\":\"...\"},"
+    "{\"title\":\"...\",\"bullets\":[\"punto\",\"  subpunto\"],\"notes\":\"notas del orador\"},{\"title\":\"Cifras\",\"table\":"
+    "{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",1]]}},{\"title\":\"Ventas\",\"chart\":{\"type\":\"column|barh|line|pie\","
+    "\"categories\":[\"Q1\",\"Q2\"],\"series\":[{\"name\":\"2026\",\"values\":[1,2]}]}}]}. El backend usa SIEMPRE la plantilla de la "
+    "empresa del departamento (sus disenos y colores): no describas colores ni posiciones. layout opcional: title | content | "
+    "section | title_only | blank, o el nombre exacto de un diseno de la plantilla. Maximo 100 diapositivas. Una imagen del "
+    "drive: image:{path:\"/ruta.png\",alt:\"...\"}.",
+    "- Editar un .pptx con edit: ops replace {old,new,slide?}, add_slide {slide:{...},at?}, remove_slide {index}, move_slide "
+    "{from,to}, set_notes {index,text}, set_title {index,text}, set_bullets {index,items}. Se edita en su sitio y se conserva "
+    "la plantilla; nunca recrees la presentacion entera para cambiar un texto.",
+    "- Editar un .docx con edit: replace {old,new}, delete {old}, insert_after / insert_before {anchor,text}, comment {on,text}, "
+    "set_heading, append_paragraph. Si el documento NO lo escribiste tu, los cambios quedan como CAMBIOS CONTROLADOS firmados con "
+    "tu nombre (quien revisa los acepta o rechaza en Word); no los desactives con tracked:false salvo que te lo pidan.",
+    "- fs redline {path, issues:[{clause,risk:alto|medio|bajo,deviation,original_text,suggested_text,page,playbook_clause}]}: "
+    "para revisar un contrato .docx. Escribe una COPIA con tus cambios controlados y un comentario por hallazgo, mas una tabla de "
+    "hallazgos (.xlsx); no toca el original. original_text debe ser texto EXACTO de una sola linea del contrato; cita siempre "
+    "la clausula y la pagina.",
     "FORMATO: elige el archivo segun lo que pide la persona: \"excel\", \"hoja de calculo\" o \"xlsx\" -> .xlsx; "
     "\"word\" o \"documento\" -> .docx; \"pdf\" -> .pdf; tablas de datos sin formato pedido -> .xlsx si son muchas filas, "
     "si no .md. Entrega lo pedido en ese formato y no repitas el mismo contenido en .md.",
@@ -899,6 +937,8 @@ def build_task_prompt(req: RunTaskRequest) -> str:
         lines += ["", *src]
     if _has_citable_sources(req):  # B6: only when there is something to cite (keeps trivial prompts small)
         lines += ["", CITATION_RULE]
+        if _analyzes_data(req):
+            lines += ["", METHOD_RULE]
     sk = skill_lines(getattr(req, "skills", None))
     if sk:
         lines += ["", *sk]

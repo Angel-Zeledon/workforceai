@@ -16,6 +16,25 @@ export interface SsoInput {
   enabled: boolean; issuer: string; client_id: string; client_secret?: string;
   default_role: IdentityRole; jit: boolean; allow_unverified_email: boolean;
 }
+export interface SamlView {
+  configured: boolean; enabled: boolean; idp_entity_id: string; sso_url: string; cert_count: number; cert_expires_at?: string; metadata_url: string;
+  email_attr: string; name_attr: string; department_attr: string; manager_attr: string;
+  default_role: IdentityRole; jit: boolean; allow_idp_initiated: boolean; updated_at?: string;
+  sp: { entity_id: string; acs_url: string; metadata_url: string };
+  metadata_signed?: boolean; metadata_pinned?: boolean; encryption_ready?: boolean; encryption_cert?: string; encryption_expires_at?: string;
+}
+export interface SamlInput {
+  enabled: boolean; metadata_xml: string; metadata_url: string; email_attr: string; name_attr: string; department_attr: string; manager_attr: string;
+  default_role: IdentityRole; jit: boolean; allow_idp_initiated: boolean;
+  /** Certificate (PEM) that signs the identity provider's metadata; given, the metadata must be signed by it. */
+  metadata_cert?: string;
+}
+/** A group the identity provider pushed by SCIM and what it grants: a department's membership or a direction function. */
+export type GroupKind = "" | "none" | "office" | "function";
+export interface ScimGroup {
+  id: string; external_id: string; display_name: string; kind: GroupKind; target: string;
+  members: number; applied: number; held_back: number; review: boolean; mapped_by?: string; mapped_at?: string;
+}
 export interface DomainRecord { name: string; type: string; value: string }
 export interface DomainView { domain: string; verified: boolean; created_at: string; verified_at?: string; last_check_at?: string; challenge: DomainRecord }
 export interface IdentityPolicy { require_mfa: boolean; enforce_sso: boolean }
@@ -55,6 +74,13 @@ export const identityApi = {
   removeDomain: (domain: string) => admin<void>("DELETE", `/domains/${encodeURIComponent(domain)}`),
   policy: () => admin<IdentityPolicy>("GET", "/policy"),
   savePolicy: (p: IdentityPolicy) => admin<IdentityPolicy>("PUT", "/policy", p),
+  saml: () => admin<SamlView>("GET", "/saml"),
+  saveSaml: (b: SamlInput) => admin<SamlView>("PUT", "/saml", b),
+  refreshSaml: () => admin<SamlView>("POST", "/saml/refresh"),
+  rotateSamlKey: () => admin<SamlView>("POST", "/saml/encryption-key"),
+  removeSaml: () => admin<void>("DELETE", "/saml"),
+  groups: () => admin<{ groups: ScimGroup[]; functions: string[] }>("GET", "/scim/groups"),
+  mapGroup: (id: string, kind: GroupKind, target: string) => admin<ScimGroup>("PUT", `/scim/groups/${encodeURIComponent(id)}/mapping`, { kind, target }),
   scim: () => admin<ScimView>("GET", "/scim"),
   /** Mints (or replaces) the SCIM token. The token is in this answer only. */
   rotateScim: () => admin<{ token: string; base_url: string }>("POST", "/scim/token"),

@@ -1,0 +1,116 @@
+{
+  "id": "my-department",
+  "slug": {
+    "es": "mi-departamento",
+    "en": "my-department"
+  },
+  "related": [
+    "approvals",
+    "agent-traces",
+    "company-view"
+  ],
+  "es": {
+    "title": "Mi departamento: la vista del líder",
+    "metaTitle": "Mi departamento: gente, agentes y reglas",
+    "description": "Gestiona tu departamento desde una sola página: resumen, personas, agentes, carpetas, reglas, presupuesto, subdepartamentos y actividad.",
+    "intro": "Si diriges un departamento, «Mi departamento» es tu página de trabajo. Ves y gestionas tu rama del árbol de la empresa: el departamento y sus subdepartamentos. No ves los de otras ramas.",
+    "sections": [
+      {
+        "h": "Las ocho secciones",
+        "paras": [
+          "La oficina 3D de tu departamento encabeza la página, con los agentes trabajando o libres. Debajo hay ocho secciones:"
+        ],
+        "list": [
+          "Resumen: cifras clave (presupuesto del mes, pedidos de la semana, trabajo revisado a tiempo, subdepartamentos) y «Esperan tu aprobación».",
+          "Personas: quién está en el departamento y con qué rol. Desde «Añadir persona o agente» sumas a alguien.",
+          "Agentes: los que trabajan aquí y los que lo visitan desde otro departamento.",
+          "Carpetas: los archivos del departamento. Los agentes solo leen lo que cada persona puede leer.",
+          "Reglas y aprobaciones: «Aprobaciones y límites» y «Reglas de la casa».",
+          "Presupuesto: el tope del departamento y cómo se reparte.",
+          "Subdepartamentos: crearlos y entrar en cada uno.",
+          "Actividad: la línea de tiempo de lo que pasó."
+        ]
+      },
+      {
+        "h": "Cambiar de departamento",
+        "paras": [
+          "Si diriges varios, el selector «Departamento:» de arriba te deja saltar de uno a otro. Si abres uno que no está a tu cargo, la página te lo dice y te lleva a los tuyos."
+        ]
+      },
+      {
+        "h": "Repartir el presupuesto entre subdepartamentos",
+        "steps": [
+          "Abre la sección Presupuesto.",
+          "Pulsa «Repartir presupuesto».",
+          "Decide qué porcentaje del presupuesto del departamento recibe cada subdepartamento y guarda."
+        ],
+        "note": "Las reglas, los límites y los presupuestos bajan por el árbol, y el más estricto gana: un subdepartamento no puede saltarse lo que fijó el de arriba."
+      },
+      {
+        "h": "Revisar la actividad",
+        "paras": [
+          "En Actividad filtras por persona, agente y fechas, buscas por una palabra del pedido y descargas la lista con «Descargar la lista». Cada fila muestra el estado: Entregado, En curso, Espera una decisión, No se pudo completar o Cancelado, y cuántas herramientas y aprobaciones tuvo."
+        ],
+        "tip": "Desde una fila puedes abrir la traza del pedido (ver «Trazas: qué hizo el agente»)."
+      },
+      {
+        "h": "Lo que decide la dirección",
+        "paras": [
+          "Los plazos de aprobación, los techos de autonomía y el tope total del presupuesto los fija la dirección. Si necesitas subirlos, pídeselo desde «Reglas y aprobaciones» o «Presupuesto»; tu pantalla te lo indica."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "My department: the leader's view",
+    "metaTitle": "My department: people, agents and rules",
+    "description": "Manage your department from one page: summary, people, agents, folders, rules, budget, subdepartments and activity.",
+    "intro": "If you lead a department, \"My department\" is your working page. You see and manage your branch of the company tree: the department and its subdepartments. You do not see other branches.",
+    "sections": [
+      {
+        "h": "The eight sections",
+        "paras": [
+          "The 3D office of your department is at the top, with the agents working or free. Below there are eight sections:"
+        ],
+        "list": [
+          "Summary: key figures (budget of the month, requests this week, work reviewed on time, subdepartments) and \"Waiting for your approval\".",
+          "People: who is in the department and with which role. \"Add a person or an agent\" adds someone.",
+          "Agents: those that work here and those that visit from another department.",
+          "Folders: the department's files. Agents only read what each person can read.",
+          "Rules and approvals: \"Approvals and limits\" and \"House rules\".",
+          "Budget: the department's cap and how it is split.",
+          "Subdepartments: create them and open each one.",
+          "Activity: the timeline of what happened."
+        ]
+      },
+      {
+        "h": "Switch department",
+        "paras": [
+          "If you lead several, the \"Department:\" selector at the top lets you jump between them. If you open one that is not yours, the page says so and takes you to the ones you do lead."
+        ]
+      },
+      {
+        "h": "Split the budget among subdepartments",
+        "steps": [
+          "Open the Budget section.",
+          "Press \"Split the budget\".",
+          "Decide which percentage of this department's budget each subdepartment receives and save."
+        ],
+        "note": "Rules, limits and budgets go down the tree and the strictest wins: a subdepartment cannot bypass what the level above set."
+      },
+      {
+        "h": "Review activity",
+        "paras": [
+          "In Activity you filter by person, agent and dates, search by a word of the request and download the list with \"Download the list\". Each row shows the state: Delivered, Running, Waiting for a decision, Could not be completed or Cancelled, and how many tools and approvals it had."
+        ],
+        "tip": "From a row you can open the trace of the request (see \"Traces: what the agent did\")."
+      },
+      {
+        "h": "What management decides",
+        "paras": [
+          "Approval deadlines, autonomy ceilings and the total budget cap are set by management. If you need them raised, ask from \"Rules and approvals\" or \"Budget\"; your screen tells you."
+        ]
+      }
+    ]
+  }
+}

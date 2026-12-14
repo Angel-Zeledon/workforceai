@@ -24,7 +24,7 @@ export function WorkspaceTabs({ deskId, desk }: { deskId: string; desk: Desk }) 
           const pid = id.slice(8);
           const on = shown(id);
           return (
-            <div key={id} role="tab" aria-selected={on} data-testid={`ws-tab-${id.replace(":", "-")}`} data-active={on} onClick={() => setActive(deskId, id)}
+            <div key={id} role="tab" tabIndex={on ? 0 : -1} aria-selected={on} data-testid={`ws-tab-${id.replace(":", "-")}`} data-active={on} onClick={() => setActive(deskId, id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(deskId, id); } }}
               className={`flex max-w-[190px] cursor-pointer items-center gap-1.5 rounded-t-xl border border-b-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "border-line bg-panel text-ink" : "border-transparent text-mute hover:text-ink"}`}>
               <svg width={15} height={15} viewBox="0 0 20 20" fill="none" stroke="#5b6678" strokeWidth={1.7} strokeLinejoin="round"><path d="M3 5h5l2 2h7v9H3z" /></svg>
               <span className="truncate">{projects[pid]?.name ?? t("workspace.project")}</span>
@@ -37,7 +37,7 @@ export function WorkspaceTabs({ deskId, desk }: { deskId: string; desk: Desk }) 
         const f = focus[id];
         const showRing = !!a.deliverable_id;
         return (
-          <div key={id} role="tab" aria-selected={on} data-testid={`ws-tab-${id}`} data-kind={a.kind} data-active={on} onClick={() => setActive(deskId, id)}
+          <div key={id} role="tab" tabIndex={on ? 0 : -1} aria-selected={on} data-testid={`ws-tab-${id}`} data-kind={a.kind} data-active={on} onClick={() => setActive(deskId, id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(deskId, id); } }}
             className={`group flex max-w-[210px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-xl border border-b-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "border-line bg-panel text-ink" : "border-transparent text-mute hover:text-ink"}`}
             style={on ? { boxShadow: `inset 0 -3px 0 ${KIND_COLOR[a.kind]}` } : undefined}>
             <KindIcon kind={a.kind} size={14} />
