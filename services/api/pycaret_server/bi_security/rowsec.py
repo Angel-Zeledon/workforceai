@@ -404,6 +404,12 @@ def secure_sql(
     return f"SELECT * FROM ({inner}) AS rls_scope WHERE {predicate}", params
 
 
+def guard_user_raw(db: Session, user: Any, workspace_id: str, data_source_id: str | None) -> None:
+    """:func:`guard_raw_access` for a signed-in ``user`` on a data source (no-op without a source)."""
+    if data_source_id:
+        guard_raw_access(db, viewer_for(db, user, workspace_id), "data_source", data_source_id)
+
+
 def guard_raw_access(db: Session, viewer: Viewer, target_kind: str, target_id: str) -> None:
     """Refuse a path that returns unfiltered data (downloads, raw profile) to an enforced viewer."""
     if viewer.enforced and is_protected(db, viewer.workspace_id, target_kind, target_id):

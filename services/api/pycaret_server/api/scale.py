@@ -211,6 +211,9 @@ def source_scale(
     """Large-data facts of a source: its active copy, its other copies, memory estimate."""
     ds = _source(db, data_source_id)
     _require_access(user, db, ds.workspace_id)
+    from pycaret_server import bi_security
+
+    bi_security.guard_user_raw(db, user, ds.workspace_id, ds.id)
     active = service.active_dataset(db, ds)
     copies = db.scalars(
         select(ScaleDataset)
@@ -384,6 +387,10 @@ def scale_profile(
 
     row = _dataset(db, dataset_id)
     _require_access(user, db, row.workspace_id)
+    from pycaret_server import bi_security
+
+    # Column statistics are raw facts (min / max / samples): closed to viewers under row security.
+    bi_security.guard_user_raw(db, user, row.workspace_id, row.data_source_id)
     stats = dict(row.stats_json or {})
     cached = stats.get("profile")
     if cached and not refresh:
@@ -410,6 +417,9 @@ def sample_preview(
 
     row = _dataset(db, dataset_id)
     _require_access(user, db, row.workspace_id)
+    from pycaret_server import bi_security
+
+    bi_security.guard_user_raw(db, user, row.workspace_id, row.data_source_id)
     _limit(request, user)
     pds = service.partitioned(row)
     rows = int(payload.rows or get_settings().scale_automl_sample_rows)

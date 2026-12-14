@@ -132,6 +132,15 @@ async def preview_recipe(
     """
     ws = _workspace(db, workspace_id)
     _require_access(user, db, ws.id)
+    from pycaret_server import bi_security
+
+    # A recipe preview returns raw rows of its inputs: closed to viewers under row security.
+    try:
+        inputs = service.resolve_inputs(db, ws.id, service._checked(payload.recipe))  # noqa: SLF001
+    except DataPrepError as exc:
+        raise service.to_api_error(exc) from exc
+    for ds in inputs.values():
+        bi_security.guard_user_raw(db, user, ws.id, ds.id)
     s = get_settings()
     enforce_limit(
         request,
