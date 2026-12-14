@@ -47,7 +47,11 @@ def _sql_flow(driver, cfg, secret, ddl: list[str]) -> None:
         _exec(driver, cfg, secret, stmt)
     names = driver.list_tables(config=cfg, secret_value=secret)
     assert any(n.endswith("w1_orders") for n in names), names
-    cols = driver.describe_table(config=cfg, secret_value=secret, table=next(n for n in names if n.endswith("w1_orders")))
+    from pycaret_server.connectors import browse
+
+    cols = browse.describe_table(
+        driver, cfg, secret, next(n for n in names if n.endswith("w1_orders"))
+    )
     assert {c["name"].lower() for c in cols} >= {"id", "amount"}
     table_cfg = {**cfg, "table": "w1_orders"}
     full = driver.read_full(config=table_cfg, secret_value=secret)
