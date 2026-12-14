@@ -17,4 +17,6 @@ Resource-level access over workspace roles (see release notes). Effective level:
 - Web typecheck/eslint/vitest and the regression suites of other areas: pending in prod (owner policy), except those named below.
 
 ## Tests
-Run labels in `handoff/testrig/logs`: `w2-perm-1` (first run: 103 passed, 12 failed: product bug in search (local `perms` shadowed the import) plus test-only issues, all fixed), `w2-perm-2` (merged HEAD, see below).
+Run labels in `handoff/testrig/logs`: `w2-perm-1` (first run: 103 passed, 12 failed: product bug in search (local `perms` shadowed the import) plus test-only issues, all fixed), `w2-perm-2` (merged HEAD: perm, sharing, authz routes, error codes, bi_rls, entity_graph: 164 passed; 1 failure = usage-key literal missing the two new keys, 3 errors = test fixture name, both fixed), `w2-perm-3` (perm_coherence + perm_sharing + the bi_rls caps test: 44 passed, EXIT 0).
+
+Web typecheck / eslint / vitest (AccessPanel.test.tsx, UsagePlan, helpCoverage): pending: integrated web build (owner policy). Regression suites of other areas: pending in prod.
