@@ -2659,7 +2659,12 @@
     "write_keys_required": "Una fusión necesita al menos una columna clave.",
     "write_mode_invalid": "El modo {{mode}} no es válido. Usa append o merge.",
     "write_table_missing": "La tabla de destino {{table}} no existe y la creación está desactivada.",
-    "write_unsupported_kind": "No se puede escribir en una conexión {{kind}}."
+    "write_unsupported_kind": "No se puede escribir en una conexión {{kind}}.",
+    "onboarding_persona_unknown": "No hay un inicio guiado para '{{persona}}'. Elige entre ingeniero de datos, científico de datos, analista de datos, ingeniero de ML o ingeniero agéntico.",
+    "onboarding_step_unknown": "El inicio guiado de '{{persona}}' no tiene el paso '{{step}}'.",
+    "onboarding_tour_unknown": "No existe un recorrido llamado '{{tour}}'.",
+    "onboarding_sample_unavailable": "Los conjuntos de ejemplo que necesita este paquete no están instalados en este servidor. Añade tus propios datos o consulta a tu administrador.",
+    "onboarding_pack_conflict": "Alguien ya está cargando el mismo ejemplo. Espera un momento y vuelve a intentarlo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

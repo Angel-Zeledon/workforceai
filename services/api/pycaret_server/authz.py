@@ -199,6 +199,10 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # INT22b: dashboard share links publish a snapshot.
     ("POST", f"{_API}/dashboards/{{dashboard_id}}/shares"): "report.share",
     ("DELETE", f"{_API}/dashboard-shares/{{share_id}}"): "report.share",
+    # onboarding-personas: reading progress and the person's own choices are open to every member;
+    # the sample pack adds data (tag rule: data.write).
+    ("GET", f"{_API}/workspaces/{{workspace_id}}/onboarding/{{persona}}"): "workspace.read",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/onboarding/{{persona}}"): "workspace.read",
     # INT22b: SQL editor runs are reads (connection SQL also needs a SQL-run role in the handler).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/compile"): "workspace.read",
@@ -457,6 +461,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "retraining": "schedule.manage",
         "runs": "experiment.write",
         "sample-datasets": "data.write",
+        "onboarding": "data.write",
         "schedules": "schedule.manage",
         "Sharing": "report.share",
         "sso": "settings.manage",

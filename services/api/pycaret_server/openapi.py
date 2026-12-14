@@ -135,6 +135,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "data-sources", "description": "Upload files or register datasets to train on."},
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
+    {
+        "name": "onboarding",
+        "description": "Guided first run per persona (data engineer, scientist, analyst, ML engineer, agentic engineer): steps that tick from the workspace's real data, skipped steps and tours seen, and one small sample pack each.",
+    },
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "reason-codes", "description": "Adverse-action reason codes: map model inputs to customer-facing reasons (English and Spanish), give the top reasons for every denied decision, check they are informative and stable, and print a notice of reasons."},
     {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
