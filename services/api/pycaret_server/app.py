@@ -354,6 +354,14 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("prediction purge scheduling failed")
     try:
+        from pycaret_server.activity.jobs import schedule as schedule_activity
+
+        schedule_activity()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("inbox scheduling failed")
+    try:
         from pycaret_server.scheduler import schedule_audit_sinks
 
         schedule_audit_sinks()
@@ -915,6 +923,14 @@ def create_app() -> FastAPI:
     from pycaret_server.api import search as entity_search_api
 
     app.include_router(entity_search_api.router, prefix="/api/v1")
+
+    # inbox-activity: the bell and inbox, activity feeds, watches, chat / paging routes, one approvals list.
+    from pycaret_server.api import approvals_inbox as approvals_inbox_api
+    from pycaret_server.api import inbox as inbox_api
+
+    app.include_router(inbox_api.router, prefix="/api/v1")
+    app.include_router(inbox_api.activity_router, prefix="/api/v1")
+    app.include_router(approvals_inbox_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

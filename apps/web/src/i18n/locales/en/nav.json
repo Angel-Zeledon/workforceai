@@ -203,7 +203,8 @@
   },
   "serviceStatus": "Service status",
   "subItems": {
-    "featureStore": "Feature store"
+    "featureStore": "Feature store",
+    "inbox": "Inbox"
   },
   "groups": {
     "home": "Home",

@@ -383,7 +383,10 @@
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
       "quarantinedRows": "Quarantined rows",
-      "manualLinks": "Links added by hand"
+      "manualLinks": "Links added by hand",
+      "activityEvents": "Activity events kept",
+      "inboxRoutes": "Chat and paging routes",
+      "watches": "Followed items"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

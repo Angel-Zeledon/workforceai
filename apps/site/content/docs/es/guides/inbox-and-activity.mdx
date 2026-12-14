@@ -1,0 +1,64 @@
+---
+sourceHash: "a7b9e926d492"
+title: "Bandeja, aprobaciones y actividad"
+description: "La campana, tu bandeja, todas las aprobaciones en una lista, qué cambió, qué sigues, resúmenes por correo y rutas a Slack, Teams o PagerDuty."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+La **Bandeja** reúne todo lo que te necesita o cambió, para que no tengas que abrir cada página para enterarte. Ábrela desde la campana de la barra superior, o desde **Inicio > Bandeja** en la barra lateral.
+
+## La campana y la bandeja
+
+La campana muestra cuántos elementos no has leído. Selecciónala para ver los ocho últimos, marcarlos como leídos o abrir la pestaña **Bandeja** completa. Los elementos te llegan cuando:
+
+- alguien te **menciona** con `@nombre` en un comentario;
+- una **aprobación** espera tu decisión;
+- algo que **posees o sigues** falla o supera un límite (una ejecución fallida, una alerta de deriva, un objetivo de endpoint incumplido);
+- alguien responde a una **solicitud** tuya (una aprobación concedida o rechazada);
+- ocurre otro cambio en algo que sigues.
+
+Selecciona el título de un elemento para abrir aquello de lo que trata. Usa **Marcar como leído** o **Marcar como no leído** en una fila, **Marcar todo como leído** arriba, **Solo sin leer** y el filtro **Tipo** para acotar la lista. Los elementos de espacios de trabajo que dejaste se ocultan.
+
+## Aprobaciones en una lista
+
+La pestaña **Aprobaciones** lista todo lo que espera una decisión en el espacio de trabajo, sea del tipo que sea:
+
+| Tipo | Lo decide |
+|---|---|
+| Salida a producción de un modelo | Aprobadores del espacio de trabajo |
+| Promoción de retador (incluido un paso **Solicitar aprobación** de un pipeline) | Aprobadores del espacio de trabajo |
+| Validación independiente | Validadores que no construyeron ni pidieron el modelo |
+| Promoción en el registro | Administradores, con las firmas requeridas |
+| Propiedad del espacio de trabajo | La persona a quien se ofreció |
+| Acción de un agente | Aprobadores del espacio de trabajo |
+| Sugerencia del asistente | La persona que la pidió |
+
+**Aprobar** y **Rechazar** usan exactamente las reglas de la página de cada tipo: la bandeja solo llama a la misma decisión. Un rechazo pide un motivo que verá quien lo solicitó. Lo que pediste tú se marca, y lo que no puedes decidir muestra **Espera a otra persona**. **Solo lo que puedo decidir** oculta el resto. El número de la pestaña es lo que te espera a ti.
+
+## Qué cambió
+
+La pestaña **Actividad** es una línea de tiempo del espacio de trabajo: quién hizo qué, en qué elemento y cuándo. Filtra por tipo. La página de un proyecto y las de detalle (ejecución, modelo, endpoint) pueden mostrar la misma línea de tiempo solo de ese proyecto o elemento. Solo ves eventos de los proyectos que puedes leer.
+
+## Seguir un elemento
+
+Usa **Seguir** en una ejecución, experimento, modelo, endpoint o dataset para recibir sus eventos en tu bandeja. Sigues automáticamente lo que creas. Elige qué quieres saber: **Todo**, **Solo fallos y avisos** o **Nada (silenciar)**, que silencia el elemento aunque sea tuyo. La pestaña **Siguiendo** lista todo lo que sigues y permite cambiarlo o dejar de seguirlo.
+
+## Ajustes y correo
+
+En la pestaña **Ajustes**, activa o desactiva cada tipo de notificación para la campana y para el correo. El correo puede ser **Nunca**, **Un correo por evento** o **Un resumen al día** (como mucho un correo al día con lo que no has leído). El correo necesita que el servidor lo tenga configurado; sin él los ajustes se guardan pero no se envía nada.
+
+## Rutas a Slack, Teams o PagerDuty
+
+Los administradores pueden enviar eventos a una herramienta de chat o avisos desde **Ajustes > Rutas a chat y avisos**. Primero crea un destino (Slack, Microsoft Teams, PagerDuty, un webhook ...) en **Acciones** de un endpoint y luego añade una ruta: elige el destino, los tipos de evento y la gravedad mínima que se envía (**Info**, **Aviso** o **Error**). **Enviar una prueba** lo comprueba. Las direcciones deben ser públicas; claves y direcciones se guardan cifradas.
+
+Para PagerDuty usa la clave de integración (routing key) de 32 caracteres de un servicio de Events API v2. Los eventos repetidos del mismo elemento se agrupan en un solo incidente.
+
+## Límites de la cuenta de evaluación
+
+La evaluación guarda hasta 20.000 eventos de actividad y 30 días de historial por espacio de trabajo (los más antiguos se eliminan primero), 3 rutas y 500 elementos seguidos. La página **Uso** muestra cuánto se usa.
+
+## API
+
+`GET /api/v1/me/inbox`, `POST /api/v1/me/inbox/read`, `GET|PUT /api/v1/me/inbox/preferences`, `GET|PUT /api/v1/me/watches`, `GET /api/v1/workspaces/{id}/activity`, `GET /api/v1/projects/{id}/activity`, `GET /api/v1/activity/entities/{kind}/{id}`, `GET /api/v1/workspaces/{id}/approvals-inbox` y `/api/v1/workspaces/{id}/inbox-routes`. Consulta las etiquetas **inbox**, **activity** y **approvals-inbox** de la referencia de la API.

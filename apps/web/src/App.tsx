@@ -94,6 +94,7 @@ const LabelingProject = lazy(() =>
 );
 const Customers = lazy(() => import('@/pages/Customers').then((m) => ({ default: m.Customers })));
 const FeatureStore = lazy(() => import('@/pages/FeatureStore').then((m) => ({ default: m.FeatureStore })));
+const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
 const TrainingJobs = lazy(() => import('@/pages/TrainingJobs').then((m) => ({ default: m.TrainingJobs })));
@@ -193,7 +194,6 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/runs/charts" element={<RunCharts />} />
         <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<RunChartView />} />
         {/* nav-personas: areas arriving with in-flight branches (swap the element when they merge, see nav/areas.ts). */}
-        <Route path="/workspaces/:wsId/inbox" element={<AreaPlaceholder area="inbox" />} />
         <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
         <Route path="/workspaces/:wsId/transforms" element={<AreaPlaceholder area="transforms" />} />
         <Route path="/workspaces/:wsId/queries" element={<AreaPlaceholder area="queries" />} />
@@ -346,6 +346,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/labeling" element={<Labeling />} />
         <Route path="/workspaces/:wsId/labeling/:projectId" element={<LabelingProject />} />
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
+        <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"

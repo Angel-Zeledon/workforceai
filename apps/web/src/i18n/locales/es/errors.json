@@ -2325,7 +2325,17 @@
     "entity_link_invalid": "Este vínculo no es válido ({{reason}}). Elige dos elementos distintos de este espacio de trabajo y una relación corta en minúsculas, como reads o feeds.",
     "entity_link_limit": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} vínculos manuales que permite la evaluación. Quita uno para añadir otro.",
     "entity_link_not_found": "No se encontró ese vínculo.",
-    "entity_link_not_manual": "Aquí solo se pueden quitar los vínculos añadidos a mano. Los vínculos que registra la plataforma siguen el historial del elemento."
+    "entity_link_not_manual": "Aquí solo se pueden quitar los vínculos añadidos a mano. Los vínculos que registra la plataforma siguen el historial del elemento.",
+    "inbox_cursor_invalid": "El marcador de página no es una fecha válida.",
+    "inbox_nothing_selected": "Elige los elementos que quieres cambiar, o todos.",
+    "inbox_category_unknown": "Ese tipo de notificación no existe: {{category}}.",
+    "watch_kind_invalid": "Ese tipo de elemento no se puede seguir.",
+    "watch_entity_not_found": "No se encontró ese elemento, o no tienes acceso a él.",
+    "inbox_route_destination_invalid": "Ese destino no está en este espacio de trabajo.",
+    "inbox_route_not_found": "Ruta no encontrada.",
+    "inbox_routes_limit_reached": "Este espacio de trabajo ya tiene {{used}} rutas a chat o avisos; la evaluación permite {{cap}}. Borra una que no uses.",
+    "watches_limit_reached": "Este espacio de trabajo ya sigue {{used}} elementos; la evaluación permite {{cap}}. Deja de seguir alguno que ya no necesites.",
+    "action_pagerduty_key_invalid": "La clave de integración (routing key) de PagerDuty tiene 32 letras y dígitos."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

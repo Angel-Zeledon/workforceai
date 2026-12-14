@@ -400,3 +400,25 @@ def notify_run_finished(run_id: str) -> None:
         mailer.send_async(to, subject, text, page)
     except Exception:  # noqa: BLE001 - never let a notification affect the run
         _log.exception("run notification failed for run %s", run_id)
+
+
+# ------------------------------------------------------- inbox email (inbox-activity)
+
+
+def send_inbox_email(user: User, heading: str, lines: list[str], link_path: str | None) -> bool:
+    """Mail one person an inbox message (instant item or daily digest) through the shared mailer.
+
+    The address rules are the same as for run emails (active account, real address); the
+    caller decides whether the person asked for it (inbox preferences). Never raises.
+    """
+    try:
+        if not mailer.email_enabled() or not user.is_active or user.email.endswith("@invalid"):
+            return False
+        base = mailer.web_base_url()
+        link = f"{base}{link_path}" if base and link_path else (base or None)
+        text, page = mailer.notification_message(heading=heading, lines=lines, link=link, link_label="Open the inbox")
+        mailer.send_async(user.email, heading, text, page)
+        return True
+    except Exception:  # noqa: BLE001 - email is best effort
+        _log.exception("inbox email failed")
+        return False

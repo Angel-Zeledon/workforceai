@@ -66,6 +66,9 @@ class DestinationCreate(BaseModel):
         description="webhook / n8n: signing secret (8-200 characters). Left out: one is generated and returned once.",
     )
     bot_token: str | None = Field(default=None, description="telegram: the token BotFather gave you.")
+    routing_key: str | None = Field(
+        default=None, description="pagerduty: the integration (routing) key of an Events API v2 service."
+    )
     chat_id: str | None = Field(
         default=None, description="telegram: the chat id (negative for groups) or @channelname."
     )
@@ -80,6 +83,7 @@ class DestinationPatch(BaseModel):
     url: str | None = None
     secret: str | None = None
     bot_token: str | None = None
+    routing_key: str | None = None
     chat_id: str | None = None
     user_ids: list[str] | None = None
     enabled: bool | None = None
@@ -319,6 +323,7 @@ def create_destination(
         bot_token=body.bot_token,
         chat_id=body.chat_id,
         user_ids=body.user_ids,
+        routing_key=body.routing_key,
     )
     d = ActionDestination(
         workspace_id=workspace_id,
@@ -352,7 +357,8 @@ def patch_destination(
     d = _destination(db, destination_id)
     _require_admin(user, db, d.workspace_id)
     touched = any(
-        v is not None for v in (body.url, body.secret, body.bot_token, body.chat_id, body.user_ids)
+        v is not None
+        for v in (body.url, body.secret, body.bot_token, body.routing_key, body.chat_id, body.user_ids)
     )
     generated = None
     if touched:
@@ -365,6 +371,7 @@ def patch_destination(
             bot_token=body.bot_token,
             chat_id=body.chat_id,
             user_ids=body.user_ids,
+            routing_key=body.routing_key,
             previous=d,
         )
         cols.pop("kind", None)

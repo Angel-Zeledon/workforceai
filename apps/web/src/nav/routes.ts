@@ -469,7 +469,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
     icon: Home,
     items: [
       ws('home', 'home', Home, 'workspace.home'),
-      ws('inbox', 'inbox', Inbox, 'workspace.inbox', { placeholder: true }),
+      ws('inbox', 'inbox', Inbox, 'workspace.inbox'),
       ws('requests', 'requests', Send, 'workspace.requests', { placeholder: true }),
     ],
   },

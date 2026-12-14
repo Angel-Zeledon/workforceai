@@ -163,6 +163,8 @@ _EXEMPT_PREFIXES: tuple[str, ...] = (
     f"{_API}/billing/stripe/",
     f"{_API}/billing/onvo/",
     f"{_API}/describe/",
+    # inbox-activity: your own bell, settings and follows (the handlers filter by membership).
+    f"{_API}/me/",
 )
 _EXEMPT_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
@@ -313,6 +315,9 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(saml|sso|security-policy)(/|$)", "settings.manage"),
+        # INBOX-ACTIVITY: routes to chat / paging are connections (admins); the rest of the inbox is reading.
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$|^/api/v1/inbox-routes/\{route_id\}(/test)?$", "connection.manage"),
+        (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$", "workspace.read"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/members(/|$)", "member.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/billing(/|$)", "billing.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(connections|secrets|webhooks|integrations|git-repositories)(/|$)", "connection.manage"),
@@ -416,6 +421,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "workspaces": "settings.manage",
         "api-keys": "apikey.manage",
         # this branch
+        # inbox-activity (reads only, or own state: see the PATH_RULES above for the routes)
+        "inbox": "comment.write",
+        "activity": "comment.write",
+        "approvals-inbox": "approval.decide",
         "workspace-roles": "member.manage",
         "workspace-security": "settings.manage",
         "saml": "settings.manage",

@@ -203,7 +203,8 @@
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
-    "featureStore": "Almacén de variables"
+    "featureStore": "Almacén de variables",
+    "inbox": "Bandeja"
   },
   "groups": {
     "home": "Inicio",

@@ -417,6 +417,8 @@ from pycaret_server.govern2 import models as _govern2_models  # noqa: E402,F401
 
 # nav-personas: per-user shell state (persona preset, recents, pins).
 from pycaret_server.ui_state import models as _ui_state_models  # noqa: E402,F401
+# Inbox, activity feed, watches and chat / paging routes (inbox-activity).
+from pycaret_server.activity import models as _activity_models  # noqa: E402,F401
 
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

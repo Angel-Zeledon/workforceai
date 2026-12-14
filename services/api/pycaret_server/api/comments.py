@@ -291,7 +291,35 @@ def _create(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _announce(db, user, scope, row, edited=False)
     return _serialise(db, [row], user, project)[0]
+
+
+def _announce(db: Session, user: Any, scope: Scope, row: Comment, *, edited: bool, before: list[str] | None = None) -> None:
+    """Tell the inbox: mentions land in the mentioned people's bell, watchers see the comment.
+
+    Best effort (``activity.emit`` never raises). On an edit only the people newly mentioned hear about it.
+    """
+    try:
+        from pycaret_server.activity import emit
+
+        mentioned = [m for m in (row.mentions or []) if m not in (before or [])]
+        who = getattr(user, "display_name", None) or getattr(user, "email", None) or "Someone"
+        emit(
+            "comment.mentioned" if edited and mentioned else "comment.created",
+            workspace_id=scope.workspace_id,
+            project_id=scope.project_id,
+            entity_kind=row.target_type,
+            entity_id=row.target_id,
+            actor_id=user.id,
+            summary=f"{who}: {row.body[:160]}",
+            category="mention" if mentioned and edited else "watch",
+            payload={"comment_id": row.id},
+            notify=mentioned,
+            notify_category="mention",
+        )
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def delete_comments_for_experiment(db: Session, experiment: Experiment) -> None:
@@ -515,10 +543,13 @@ def edit_comment(
         require_project_role(db, user, p, COMMENT_MIN_ROLE, not_found="comment not found")
     text = _clean_body(payload.body)
     c.body = text
+    before = list(c.mentions or [])
     c.mentions = resolve_mentions(db, p, text)
     c.edited_at = datetime.now(UTC)
     db.commit()
     db.refresh(c)
+    if set(c.mentions or []) - set(before):
+        _announce(db, user, p if isinstance(p, Scope) else Scope(p.workspace_id, p), c, edited=True, before=before)
     return _serialise(db, [c], user, p)[0]
 
 

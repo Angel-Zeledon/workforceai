@@ -383,7 +383,10 @@
       "featureStreams": "Flujos de variables",
       "featureTransforms": "Conjuntos de transformaciones",
       "quarantinedRows": "Filas en cuarentena",
-      "manualLinks": "Vínculos manuales"
+      "manualLinks": "Vínculos manuales",
+      "activityEvents": "Eventos de actividad guardados",
+      "inboxRoutes": "Rutas a chat y avisos",
+      "watches": "Elementos seguidos"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
