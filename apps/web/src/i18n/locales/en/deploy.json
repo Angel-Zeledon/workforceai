@@ -1560,6 +1560,9 @@
     }
   },
   "scaleBatch": {
+    "register": "Register the output as a data source",
+    "outputName": "Name of the output data source",
+    "openOutput": "Open {{name}}",
     "title": "Score a large dataset",
     "lead": "Score a data source that was prepared for large data. It is split into partitions that run in parallel and can be resumed.",
     "source": "Data source",
