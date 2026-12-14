@@ -50,6 +50,10 @@ def execute(app: Any, run_id: str) -> None:
             sessions.run_judge(app, run_id)
         elif kind == "simulation":
             sessions.run_simulation(app, run_id)
+        elif kind == "redteam":
+            from pycaret_server.ragops import redteam
+
+            redteam.run(app, run_id)
     except Exception:  # noqa: BLE001 - a crash must still end the run
         _log.exception("ragops run %s failed", run_id)
         finish(run_id, "failed", "ragops_run_crashed")

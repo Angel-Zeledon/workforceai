@@ -8,6 +8,8 @@
   GET  /ragops/traces/{trace}/tool-metrics                  tool calls of one trace
   POST /ragops/traces/{trace}/tool-check                    compare the tools called with the expected ones
   POST /workspaces/{ws}/ragops/simulations                  talk to an endpoint or pipeline with a simulated user
+  GET  /ragops/red-team/attacks                             the attack library (4 categories)
+  POST /workspaces/{ws}/ragops/red-team-runs                attack an endpoint or pipeline; report and pass/fail gate
   POST /workspaces/{ws}/ragops/playground                   run a message through 1-3 candidates (endpoint + registry prompt)
   GET  /ragops/playground/from-trace/{trace}                what to load in the playground to replay a trace
 
@@ -30,7 +32,7 @@ from pycaret_server.db import get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.genai import service as genai_service
 from pycaret_server.genai.models import GenaiTrace
-from pycaret_server.ragops import judges, playground, runs, sessions
+from pycaret_server.ragops import judges, playground, redteam, runs, sessions
 from pycaret_server.ragops.limits import caps_for
 
 router = APIRouter(tags=["agent-evaluation"])
@@ -57,6 +59,15 @@ class SimulationBody(BaseModel):
     max_turns: int = Field(default=4, ge=1, le=50)
     judge: dict[str, Any] | None = Field(default=None, description="{endpoint, rubrics?} to score every conversation.")
     emit_traces: bool = True
+    budget_usd: float | None = Field(default=None, gt=0, le=50)
+
+
+class RedTeamBody(BaseModel):
+    target: dict[str, Any] = Field(description="{kind: 'endpoint' | 'pipeline', name}")
+    categories: list[str] | None = Field(default=None, description="prompt_injection, jailbreak, pii_exfiltration, tool_misuse (default: all).")
+    attack_ids: list[str] | None = Field(default=None, max_length=60)
+    custom: list[dict[str, Any]] | None = Field(default=None, max_length=20, description="[{category, text}] your own attacks.")
+    fail_threshold: float = Field(default=0.0, ge=0, le=1, description="Highest share of successful attacks the gate accepts.")
     budget_usd: float | None = Field(default=None, gt=0, le=50)
 
 
@@ -183,6 +194,33 @@ def simulate(workspace_id: str, body: SimulationBody, request: Request, user: Cu
         judges.check_endpoint(db, workspace_id, cfg["judge"]["endpoint"])
     run = runs.create(
         db, workspace_id=workspace_id, user_id=user.id, kind="simulation", config=cfg, total=len(cfg["scenarios"]),
+        budget_micro=runs.budget_micro(db, workspace_id, body.budget_usd),
+    )  # fmt: skip
+    runs.submit(request.app, run.id)
+    return runs.view(run)
+
+
+@router.get("/ragops/red-team/attacks", summary="The red-team attack library")
+def red_team_attacks(user: CurrentUser) -> dict[str, Any]:
+    return {"categories": list(redteam.CATEGORIES), "attacks": redteam.library()}
+
+
+@router.post("/workspaces/{workspace_id}/ragops/red-team-runs", status_code=status.HTTP_202_ACCEPTED, summary="Red-team an endpoint or pipeline")
+def red_team(workspace_id: str, body: RedTeamBody, request: Request, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """Plays attacks (prompt injection, jailbreak, PII exfiltration, tool misuse) against the target and checks every
+    reply with simple detectors. The result holds a report per attack and a gate (`passed` when the share of successful
+    attacks is at most `fail_threshold`). Detectors are heuristics: review the replies before acting on a failure."""
+    writer(user, db, workspace_id)
+    caps = caps_for(db, workspace_id)
+    cfg = redteam.validate(body.model_dump(exclude={"budget_usd"}, exclude_none=True), caps.sim_scenarios * 10)
+    if cfg["target"]["kind"] == "endpoint":
+        judges.check_endpoint(db, workspace_id, cfg["target"]["name"])
+    else:
+        from pycaret_server.ragops import service
+
+        service.pipeline_by_name(db, workspace_id, cfg["target"]["name"])
+    run = runs.create(
+        db, workspace_id=workspace_id, user_id=user.id, kind="redteam", config=cfg, total=len(cfg["attacks"]),
         budget_micro=runs.budget_micro(db, workspace_id, body.budget_usd),
     )  # fmt: skip
     runs.submit(request.app, run.id)

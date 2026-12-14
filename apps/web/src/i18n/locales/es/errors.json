@@ -1539,6 +1539,7 @@
     "ragops_run_budget_reached": "La ejecución se detuvo al agotar su presupuesto. Se conservan los resultados hasta ese punto.",
     "ragops_run_no_results": "La ejecución terminó sin ningún resultado.",
     "ragops_session_not_found": "No se encontró la conversación.",
+    "ragops_redteam_invalid": "La configuración del red team no es válida: elige un endpoint o pipeline, categorías de la lista y un umbral de fallos de 0 a 1.",
     "ragops_simulation_invalid": "Los ajustes de la simulación no son válidos: elige un destino, un endpoint simulador y de 1 a {{max_scenarios}} escenarios de hasta {{max_turns}} turnos.",
     "ragops_tool_check_invalid": "Cada herramienta esperada necesita un nombre.",
     "ragops_playground_input_required": "Escribe primero un mensaje para el modelo.",

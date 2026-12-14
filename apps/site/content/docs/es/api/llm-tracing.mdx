@@ -109,6 +109,29 @@ curl -s -X POST "https://app.mymlflow.com/api/v1/tracking/otlp/v1/traces" \
 
 Usa un `traceId` y un `spanId` aleatorios y nuevos en cada prueba, y una hora actual.
 
+## Trazar LangGraph, el SDK de OpenAI Agents y LlamaIndex
+
+El SDK de Python incluye pequeños manejadores para estos frameworks. No importan nada de ellos: instala el framework tú y pásale el manejador; cada manejador convierte los eventos del framework en spans (con tokens, coste, sesiones y vínculos a prompts) y envía una traza cuando termina el paso más externo. Un envío fallido nunca rompe tu código.
+
+```python
+from mlflow_es.instrument import LangChainCallback, AgentsTraceProcessor, LlamaIndexCallback
+
+tracer = client.tracer(ws_id, service="support-agent")
+
+# LangGraph o cualquier runnable de LangChain
+graph.invoke(state, config={"callbacks": [LangChainCallback(tracer, session="chat-42")]})
+
+# SDK de OpenAI Agents
+from agents import add_trace_processor
+add_trace_processor(AgentsTraceProcessor(tracer))
+
+# LlamaIndex
+from llama_index.core.callbacks import CallbackManager
+Settings.callback_manager = CallbackManager([LlamaIndexCallback(tracer)])
+```
+
+Los frameworks que ya exportan OpenTelemetry no necesitan manejador: `otlp_env(base_url, key)` devuelve las variables estándar `OTEL_EXPORTER_OTLP_*`. El receptor es `/v1/traces` (y `/api/v1/tracking/otlp/v1/traces`); se leen las convenciones semánticas GenAI (`gen_ai.*`), OpenInference, OpenLLMetry y los atributos de span de MLflow.
+
 ## Atributos que mymlflow entiende
 
 mymlflow lee los nombres GenAI de OpenTelemetry (`gen_ai.*`), los nombres de OpenInference que usan muchas instrumentaciones de LLM y unos pocos nombres propios (`mymlflow.*`). Si un span tiene varios, gana el primero de cada fila.
