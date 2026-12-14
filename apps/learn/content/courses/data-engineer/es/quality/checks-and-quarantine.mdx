@@ -1,5 +1,5 @@
 ---
-sourceHash: "bc0ae1aa6584"
+sourceHash: "3ed240c45e59"
 title: "Escribe comprobaciones, bloquea datos malos y pon filas en cuarentena"
 description: "Crea un conjunto de comprobaciones, elige qué ocurre en cada paso, guarda las filas que fallan en cuarentena e importa un conjunto existente."
 kind: app
@@ -17,6 +17,8 @@ En este paso convertirás lo que esperas de una fuente de datos en un conjunto q
 ## La idea
 
 Un **conjunto de comprobaciones** es una lista con nombre de reglas (una columna existe o tiene un tipo, proporción de vacíos, único, rango, valores permitidos, patrón de texto, número de filas, frescura, cambio de distribución, comparación de dos columnas, más una regla con fórmula por fila y una regla de tabla). Cada regla termina en aprobada, aviso o fallo. Para cada momento de la vida de los datos eliges **Omitir**, **Solo avisar** o **Bloquear**. Con la **Cuarentena** activada, las filas que incumplen una regla por fila se conservan con las reglas que rompieron, en lugar de solo contarse.
+
+<Screenshot src="/courses/data-engineer/checks-and-quarantine-es.webp" alt="Comprobaciones del conjunto de datos: sugerir reglas, importar una suite y ejecutarla" />
 
 ## Paso a paso
 

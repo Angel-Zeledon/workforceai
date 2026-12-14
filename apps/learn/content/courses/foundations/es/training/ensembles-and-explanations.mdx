@@ -1,5 +1,5 @@
 ---
-sourceHash: "c39f92b970f3"
+sourceHash: "029fdc8b9846"
 title: "Ensambles y explicaciones"
 description: "Combina o apila candidatos, comprueba que el ensamble se gana su sitio y mira qué columnas mueven un modelo."
 kind: app
@@ -19,6 +19,8 @@ En este paso combinarás candidatos en un ensamble, lo compararás con su mejor 
 Un ensamble combina varios modelos con la idea de que cometen errores distintos. mymlflow ofrece **Combinar** (los modelos votan o promedian sus predicciones) y **Apilar** (un metamodelo se entrena con sus predicciones y aprende cuánto confiar en cada uno). Desde un solo candidato también puedes crear versiones con **Bagging** o **Boosting** de un mismo estimador. Cada resultado es una fila nueva en la misma ejecución.
 
 Una explicación responde a "¿qué columnas empujan la predicción?". En la pestaña **Gráficos** de un candidato, **Explicabilidad** contiene **Importancia de variables** (cuánto se apoya el modelo en cada columna) e **Importancia por permutación** (cuánto cae la puntuación al barajar una columna, más cercana a una prueba real).
+
+<Screenshot src="/courses/foundations/ensembles-and-explanations-es.webp" alt="Gráficos de los modelos entrenados" />
 
 ## Paso a paso
 

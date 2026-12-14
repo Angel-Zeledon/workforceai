@@ -1,5 +1,5 @@
 ---
-sourceHash: "bda02d4e9b8a"
+sourceHash: "b0e927e5f873"
 title: "Elegir algoritmos"
 description: "Elige los algoritmos candidatos en la parte Modelos y configura la validación cruzada."
 kind: app
@@ -17,6 +17,8 @@ En este paso eliges los algoritmos candidatos en la parte **Modelos**, lees los 
 ## La idea
 
 Una ejecución entrena varios algoritmos sobre los mismos datos preparados y los compara en igualdad de condiciones. Ningún algoritmo gana en todo, así que comparas unos pocos de naturaleza distinta. Logistic Regression es una línea base rápida y legible. Random Forest y el gradient boosting son opciones sólidas para datos tabulares y capturan interacciones que un modelo lineal no ve. Cada candidato ve los mismos pasos y los mismos folds de validación cruzada, así que las diferencias de puntuación vienen del algoritmo y no de la configuración. El pipeline de churn preparado compara tres: Logistic Regression, Random Forest Classifier y Gradient Boosting Classifier.
+
+<Screenshot src="/courses/foundations/choose-algorithms-es.webp" alt="Paso Algoritmos con modos de búsqueda" />
 
 ## Paso a paso
 

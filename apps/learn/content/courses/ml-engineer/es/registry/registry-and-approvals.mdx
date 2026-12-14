@@ -1,5 +1,5 @@
 ---
-sourceHash: "6865ba5fe216"
+sourceHash: "87f80b6bfbaf"
 title: "Gestiona las versiones del registro y exige aprobación antes de publicar"
 description: "Lee los estados de las versiones de un modelo, activa las aprobaciones de modelos, decide las solicitudes con un motivo y sabe quién puede volver a una versión anterior."
 kind: app
@@ -17,6 +17,8 @@ En este paso gestionarás las versiones que pueden llegar a quienes usan el mode
 ## La idea
 
 El **registro de modelos** guarda los modelos que tu equipo ha decidido conservar. Cada versión tiene un número y nunca cambia. Una versión está en uno de tres estados: **staging** (en revisión, el estado de cada versión nueva), **production** (la versión aprobada para uso real; un modelo tiene como máximo una) y **archived** (guardada como registro y se puede restaurar). Al pasar una versión a producción, la anterior se archiva. Con las **aprobaciones de modelos** activas, nada nuevo llega a quienes usan el modelo hasta que un aprobador diga que sí. Los aprobadores son los administradores del espacio de trabajo y los miembros que un administrador añade. Nadie aprueba su propia solicitud, salvo que sea la única persona que podría hacerlo.
+
+<Screenshot src="/courses/ml-engineer/registry-and-approvals-es.webp" alt="Modelo registrado con versiones, alias y opciones de copia" />
 
 ## Paso a paso
 

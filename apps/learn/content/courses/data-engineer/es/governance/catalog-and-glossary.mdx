@@ -1,5 +1,5 @@
 ---
-sourceHash: "7345a941a69e"
+sourceHash: "d69a233475fb"
 title: "Haz que los conjuntos de datos se encuentren con dueños, etiquetas, sensibilidad y certificación"
 description: "Asigna a cada conjunto de datos un responsable, un custodio y una descripción, clasifica sus columnas por sensibilidad, define términos del glosario y certifica un conjunto solo cuando esté listo para confiar en él."
 kind: app
@@ -17,6 +17,8 @@ En este paso añadirás los datos que la gente necesita antes de confiar en un c
 ## La idea
 
 El **catálogo de datos** no añade una copia de tus datos. Lee los conjuntos de datos, las versiones y las columnas que la plataforma ya tiene, y guarda lo que la gente dice de ellos: una descripción, un responsable y un custodio (ambos deben ser miembros del espacio de trabajo), etiquetas cortas en minúsculas y notas para cada columna. Cada columna tiene una **clase de sensibilidad**, de menos a más protegida: `public`, `internal`, `confidential`, `pii`, `phi`, `financial` y `credential`. Un conjunto de datos muestra la clase más alta de sus columnas. Un **glosario** guarda los términos de negocio, para que una misma palabra signifique lo mismo en todos los conjuntos. Una **puntuación de confianza** combina lo que mantienes tú con la frescura y el contrato de datos.
+
+<Screenshot src="/courses/data-engineer/catalog-and-glossary-es.webp" alt="Catálogo de datos con certificación, responsables y confianza" />
 
 ## Paso a paso
 

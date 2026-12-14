@@ -1,5 +1,5 @@
 ---
-sourceHash: "b285ff15f355"
+sourceHash: "d11082e1fa1d"
 title: "Equidad en la decisión y códigos de motivo"
 description: "Comprueba a quién se aprueba en el corte, con intervalos de confianza, y da a cada decisión adversa motivos en lenguaje llano."
 kind: app
@@ -17,6 +17,8 @@ En este paso mirarás un modelo como lo hace un equipo de riesgos: en el corte q
 ## La idea
 
 Un modelo no decide nada; lo hace un **corte**. La equidad en la decisión mide, para cada grupo, la **tasa de aprobación** con un intervalo de confianza, la **razón de impacto adverso** (la tasa de un grupo dividida por la tasa más alta; cuatro quintos, 0,80, es un nivel de cribado habitual), la diferencia de tasas y la paridad de errores en filas con resultado conocido. Una **alerta** exige que el número pase el límite **y** que el intervalo excluya el trato igual; con pocas filas o un intervalo ancho el estado es **Sin conclusión**, de modo que el ruido no se convierte en un hallazgo. El sexo o la edad pueden guardarse solo para pruebas, unirse después de puntuar y no darse nunca al modelo. Los **códigos de motivo** responden "¿por qué?" a cada decisión adversa: una tabla asigna entradas del modelo a un código y un motivo en español e inglés, las entradas de aspecto protegido se marcan como no permitidas y nunca se devuelven, y los motivos son los que empujaron hacia la respuesta adversa, ordenados, con un método fijo. Son evidencia de cribado, no una determinación legal.
+
+<Screenshot src="/courses/dsmle/fairness-and-reason-codes-es.webp" alt="Revisión de equidad de un modelo" />
 
 ## Paso a paso
 

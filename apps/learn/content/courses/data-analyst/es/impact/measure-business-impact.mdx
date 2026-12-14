@@ -1,5 +1,5 @@
 ---
-sourceHash: "bee74c480ea7"
+sourceHash: "9187f111bf77"
 title: "Mide si actuar según un modelo compensa"
 description: "Guarda un punto de corte de decisión, activa la regla de acción, aparta un grupo de control y envía resultados reales."
 kind: app
@@ -17,6 +17,8 @@ En este paso comprobarás si lo que hiciste por un modelo funcionó. Importa por
 ## La idea
 
 En la pestaña **Impacto** de un modelo guardas una decisión: el punto de corte que compensa, dado lo que cuesta actuar y lo que vale un acierto. Activar **Regla de acción (sí/no)** en el **Resumen** del despliegue hace que ese único punto de corte decida en todas las salidas (API, archivos por lotes, listas programadas, hojas). Un **grupo de control** es una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con `control` = 1: no actúes sobre ellas. Más tarde, los **resultados reales** enviados por id muestran qué pasó con cada grupo. Si ambos se van al mismo ritmo, la acción no está ayudando.
+
+<Screenshot src="/courses/data-analyst/measure-business-impact-es.webp" alt="Pestaña de impacto para estimar el valor de negocio" />
 
 ## Paso a paso
 

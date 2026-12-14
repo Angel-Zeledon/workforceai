@@ -1,5 +1,5 @@
 ---
-sourceHash: "a6721ee99410"
+sourceHash: "9091402f3b87"
 title: "Comprueba fugas en un conjunto de datos y crea un conjunto de entrenamiento"
 description: "Pasa el doctor de datos contra tu objetivo y crea un conjunto de entrenamiento al momento exacto desde vistas de variables."
 kind: app
@@ -17,6 +17,8 @@ En este paso te asegurarás de que los datos con los que entrenas no pueden ver 
 ## La idea
 
 El **doctor de datos** lee un conjunto de datos frente a la columna que quieres predecir y nombra lo que probablemente hará que un modelo luzca bien y falle: una columna que casi predice la respuesta, una columna que solo se rellena después del resultado, identificadores, columnas constantes, clases raras, duplicados y datos que cambian con el tiempo. Cada hallazgo tiene una corrección propuesta que espera por ti. El **almacén de variables** crea un conjunto de entrenamiento donde cada fila ve, para cada variable, el valor más reciente en el momento de su etiqueta o antes, de modo que nada del futuro entra.
+
+<Screenshot src="/courses/data-scientist/leak-free-training-data-es.webp" alt="Desglose del puntaje de calidad con penalizaciones y tarea sugerida" />
 
 ## Paso a paso
 

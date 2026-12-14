@@ -1,5 +1,5 @@
 ---
-sourceHash: "c638d48d4fa9"
+sourceHash: "4b7c5ffcdeda"
 title: "Perfilar un conjunto de datos"
 description: "Abre el perfil de datos y lee el puntaje de calidad, las columnas, las correlaciones y los avisos."
 kind: app
@@ -19,6 +19,8 @@ En este paso abrirás el **Perfil de datos** del ejemplo de empleados y lo leer�
 El perfil resume una fuente de datos en un solo lugar. Se calcula con reglas fijas, así que los mismos datos siempre dan el mismo perfil; ningún modelo adivina nada. El **Puntaje de calidad** es un resumen construido con comprobaciones con nombre (valores faltantes, duplicados, atípicos, fuga, balance de clases y más), cada una con su penalización y su peso. El puntaje es solo un titular: el valor real está en la lista de motivos que hay detrás, cada uno con la columna y el número que lo activó.
 
 El perfil también alimenta el siguiente módulo. Lo que detectes aquí (una columna con muchos huecos, un número muy asimétrico, una categoría con muchos valores) es lo que arreglarás en la parte **Columnas** de Pipeline Studio, donde las filas **Sugerencia:** se calculan a partir de este mismo perfil.
+
+<Screenshot src="/courses/foundations/profile-a-dataset-es.webp" alt="Perfil del conjunto de datos con puntaje de calidad, doctor de datos y verificación del contrato" />
 
 ## Paso a paso
 

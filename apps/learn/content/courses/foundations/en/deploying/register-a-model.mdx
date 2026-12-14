@@ -19,6 +19,8 @@ A run holds many candidates and you will keep one. The registry stores that cand
 
 Each version carries a status: **staging**, **production** or **archived**. A new version starts as **staging**, which means "registered, not yet approved". Registering is cheap; moving to production is a decision. In a full workspace, **Request promote** opens an approval request that a workspace admin other than you must approve in the inbox before **Execute promotion** can run. **Archive** takes a version out of production, and **Roll back to this** puts an older version back in production with no approval step. None of these buttons changes deployments that already serve a version.
 
+<Screenshot src="/courses/foundations/register-a-model-en.webp" alt="Registered model with versions, aliases and copy options" />
+
 ## Step by step
 
 <Steps>

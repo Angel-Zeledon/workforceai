@@ -17,6 +17,8 @@ In this step you will compare two runs and find out which change probably made t
 
 The **Changes** tab of a run compares it with another run of the same experiment. It shows the **main metric** in each run, the difference and whether it got better or worse (for an error, lower is better). Below it, **What probably moved it** lists the changed areas: data, features, hyperparameters, other settings and the random seed, in a rule-of-thumb order where data changes usually matter more than feature changes, which usually matter more than hyperparameters. Each area has details: row counts and empty cells, columns whose average or spread shifted, features added or removed, and the settings that differ. It is not proof of cause, and a different seed alone can move a metric a little.
 
+<Screenshot src="/courses/data-scientist/compare-two-runs-en.webp" alt="Compare two models side by side" />
+
 ## Step by step
 
 <Steps>

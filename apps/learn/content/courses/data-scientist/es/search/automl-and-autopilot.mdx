@@ -1,5 +1,5 @@
 ---
-sourceHash: "696991805df1"
+sourceHash: "35becfdd4753"
 title: "Deja que AutoML y Autopilot busquen, y lee el ranking"
 description: "Elige un modo de búsqueda, fija presupuestos, inicia una ejecución y lee el ranking y el registro de la búsqueda."
 kind: app
@@ -17,6 +17,8 @@ En este paso dejarás que la plataforma busque algoritmos por ti y leerás lo qu
 ## La idea
 
 Un **modo de AutoML** es una política sobre cuán profunda es la búsqueda. **Rápido** entrena una lista corta de algoritmos rápidos y fuertes con 3 particiones. **Autopilot** prueba los algoritmos habituales con parte de las filas y reentrena los mejores con todas las filas y una pequeña búsqueda. **Exhaustivo** prueba todos los algoritmos con todas las filas y ajusta más los mejores. **Manual** entrena exactamente lo que eliges. Los presupuestos (máximo de modelos, máximo de minutos, parar antes) limitan el gasto. El muestreo de la primera etapa de Autopilot es un intercambio: mucho más rápido, con un pequeño riesgo de ordenar distinto que con todos los datos, por eso la segunda etapa usa todas las filas.
+
+<Screenshot src="/courses/data-scientist/automl-and-autopilot-es.webp" alt="Paso Algoritmos con modos de búsqueda" />
 
 ## Paso a paso
 

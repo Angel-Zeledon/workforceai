@@ -1,5 +1,5 @@
 ---
-sourceHash: "c540af125414"
+sourceHash: "f20ff478a93c"
 title: "Comprueba los datos, versiónalos y mira el impacto"
 description: "Crea un conjunto de comprobaciones, decide qué pasa en cada paso, compara dos versiones de un conjunto de datos y mira qué afectaría un cambio."
 kind: app
@@ -17,6 +17,8 @@ En este paso convertirás "los datos parecían bien" en reglas que corren solas,
 ## La idea
 
 Un **conjunto de comprobaciones** es una lista con nombre de reglas que tus datos deben cumplir (las columnas existen, proporción de vacíos, rangos, valores permitidos, duplicados, frescura, cambio de distribución frente a la versión anterior). Cada regla termina en éxito, aviso o fallo. El conjunto es útil cuando corre solo, en cada paso: cuando llegan datos nuevos, al actualizar, antes de entrenar, antes de predecir y con un horario, con una política de **Omitir**, **Solo avisar** o **Bloquear**. Cada actualización también guarda una **versión** que no cambia, con una huella del contenido, de modo que un modelo puede decir exactamente qué datos vio. El **impacto** sigue el linaje hacia delante desde una fuente de datos hasta las ejecuciones, versiones de modelo y despliegues construidos a partir de ella, para saber qué toca un cambio antes de hacerlo.
+
+<Screenshot src="/courses/dsmle/validation-and-versions-es.webp" alt="Tabla de versiones del conjunto de datos con filas, columnas y huella" />
 
 ## Paso a paso
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "22773dc1bebd"
+sourceHash: "fcaef8abc404"
 title: "Desplegar un modelo"
 description: "Pon el mejor modelo detrás de un endpoint activo en mymlflow y lee la página del despliegue."
 kind: app
@@ -17,6 +17,8 @@ En este paso pondrás tu modelo detrás de un endpoint activo en mymlflow y leer
 ## La idea
 
 Un despliegue es un endpoint de predicción activo que sirve una versión concreta del modelo en una dirección estable. La dirección es `POST /api/v1/deployments/<slug>/predict` y quien llama envía valores de columnas en bruto: los pasos de preprocesamiento de tu pipeline se ejecutan dentro del endpoint, así que nadie tiene que reproducirlos. El despliegue apunta a una versión, nunca a un objetivo que se mueve, de modo que nada cambia bajo las personas que dependen de él hasta que cambias de versión de forma deliberada.
+
+<Screenshot src="/courses/foundations/deploy-a-model-es.webp" alt="Opciones de despliegue y exportación de un modelo" />
 
 ## Paso a paso
 

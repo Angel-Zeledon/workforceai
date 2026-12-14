@@ -17,6 +17,8 @@ In this step you will let mymlflow choose the algorithms instead of picking them
 
 An **AutoML mode** is a policy for how deep the search goes. **Quick** trains a short list of fast, usually strong algorithms with 3 folds. **Autopilot** tries the usual algorithms on part of the rows, then retrains the best few on all rows with a small search. **Comprehensive** tries every algorithm the server has on all rows and tunes the best ones more. **Manual** trains exactly what you pick. Sampling in the first stage is a trade: much faster, with a small risk of ranking the models a little differently than the full data would. That is why the second stage uses all the rows. Budgets (most models, most minutes, stop early) limit what the search may spend.
 
+<Screenshot src="/courses/dsmle/algorithm-search-modes-en.webp" alt="Choose algorithms step with search modes" />
+
 ## Step by step
 
 <Steps>

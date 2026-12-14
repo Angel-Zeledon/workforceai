@@ -1,5 +1,5 @@
 ---
-sourceHash: "55a2592b2843"
+sourceHash: "cb5f62c8ecc7"
 title: "Mueve un endpoint a un runtime de servicio dedicado"
 description: "Elige entre responder dentro de la API o en un runtime aparte con su propio escalado, GPU y agrupación de peticiones."
 kind: app
@@ -17,6 +17,8 @@ En este paso moverás un endpoint del proceso de la aplicación a un runtime de 
 ## La idea
 
 Por defecto un endpoint responde **en el propio proceso**: el modelo se carga una vez dentro de la API. Es la mejor opción para la mayoría de los modelos y no requiere configuración. Un **runtime de servicio** es un proceso o contenedor aparte que puntúa. Escala por su cuenta (réplicas, autoescalado, escala a cero), puede correr en una GPU, puede **agrupar** peticiones de forma dinámica y puede alojar muchos modelos a la vez, descargando el menos usado recientemente cuando se queda sin espacio. La dirección del endpoint, la petición, la respuesta y los códigos de error no cambian; el acceso, el recuento y el registro siguen en mymlflow. Con **Responder en el proceso si el runtime no está disponible**, un reinicio o un arranque en frío no se convierte en una caída.
+
+<Screenshot src="/courses/dsmle/serving-runtimes-es.webp" alt="Opciones de servicio y objetivos de nivel de servicio" />
 
 ## Paso a paso
 

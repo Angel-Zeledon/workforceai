@@ -17,6 +17,8 @@ In this step you will cover the cases where "send a row, wait for the answer" do
 
 **Async predictions** take the rows, answer at once with an id and a status, and finish later; the result can be collected or posted to your URL with a signed callback, which you should verify. A **stream consumer** reads messages from a queue you already use (the platform Redis, your own Redis Streams or Kafka), scores them with the endpoint's model and writes one answer per message. Both count as normal predictions, so monitoring and drift keep working. A **service level objective (SLO)** is a promise, such as "95 percent of requests within 300 ms and fewer than 1 percent failing", measured over a window and reported as **Off**, **No data**, **OK** or **Breach**, with a webhook and a metric you can alert on. A **load test** sends a chosen number of requests at a chosen concurrency and reports requests per second and the latency percentiles.
 
+<Screenshot src="/courses/dsmle/async-slos-load-tests-en.webp" alt="Serving options and service level objectives" />
+
 ## Step by step
 
 <Steps>

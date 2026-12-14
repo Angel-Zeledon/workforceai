@@ -1,5 +1,5 @@
 ---
-sourceHash: "6f9d3dfd2c42"
+sourceHash: "cca8ae96d520"
 title: "Prompts, trazas y evaluación para aplicaciones con LLM"
 description: "Versiona prompts con alias, envía trazas desde tu aplicación y puntúa un conjunto de pruebas antes de cambiar nada."
 kind: app
@@ -17,6 +17,8 @@ En este paso aplicarás los hábitos de la operación de modelos a una aplicaci�
 ## La idea
 
 Un **prompt** en el registro tiene un nombre, **versiones** numeradas e inmutables (texto con variables como `{{ customer_name }}`, o mensajes de chat) y **alias** móviles como `production`: se publica apuntando el alias a una versión nueva y se revierte apuntándolo a la antigua, sin volver a desplegar nada. Una **traza** registra cada paso de una petición (llamadas al modelo, recuperación, herramientas, agentes) como tramos con tiempos, tokens y coste, recibidos por el protocolo estándar OpenTelemetry, así que la respuesta a "¿por qué dijo eso?" es un árbol que puedes leer. La **evaluación** puntúa un conjunto de pruebas frente a candidatos (un endpoint con un prompt opcional) con comprobaciones como coincidencia exacta, contiene, patrón, JSON válido y esquema, más un juez de IA opcional que es una opinión, nunca un veredicto. Las tres juntas cierran el ciclo: cambia un prompt, pruébalo, publícalo por alias, observa las trazas.
+
+<Screenshot src="/courses/dsmle/prompts-traces-evaluation-es.webp" alt="Registro de prompts" />
 
 ## Paso a paso
 

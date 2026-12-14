@@ -1,5 +1,5 @@
 ---
-sourceHash: "bcae08c8e542"
+sourceHash: "7c8cc853b6be"
 title: "Probar predicciones"
 description: "Envía filas de prueba a tu endpoint, lee la respuesta y mira la petición que enviaría tu propio código."
 kind: app
@@ -19,6 +19,8 @@ En este paso enviarás filas de prueba a tu endpoint desde la app y leerás las 
 La pestaña **Probar** llama al mismo endpoint que llamaría tu propia aplicación. La tarjeta **Probar una predicción** contiene un arreglo JSON de filas, rellenado con un ejemplo real de los datos de entrenamiento. Para cada fila la respuesta da una **Predicción** y, en clasificación, la probabilidad de cada clase (**P(class)**), además de la latencia y un ID de solicitud. El preprocesamiento vive dentro del modelo, así que envías valores en bruto.
 
 Cada llamada al endpoint, incluida esta tarjeta, queda registrada para las comprobaciones de deriva. Unas pocas filas de prueba no bastan para medir la deriva, pero son el primer tráfico que ve tu monitor.
+
+<Screenshot src="/courses/foundations/test-predictions-es.webp" alt="Prueba de una predicción en un endpoint" />
 
 ## Paso a paso
 

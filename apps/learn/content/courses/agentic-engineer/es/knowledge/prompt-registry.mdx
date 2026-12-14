@@ -1,5 +1,5 @@
 ---
-sourceHash: "4b89cdab2a6f"
+sourceHash: "105669419b2f"
 title: "Versiona tus prompts y publícalos con un alias"
 description: "Guarda prompts con versiones numeradas, usa variables y ajustes de modelo, mueve un alias como producción para publicar o volver atrás, y mira qué aplicaciones usan cada versión."
 kind: app
@@ -17,6 +17,8 @@ En este paso dejarás de escribir prompts fijos en el código y empezarás a pub
 ## La idea
 
 Un prompt tiene un nombre único en el espacio de trabajo y una descripción y etiquetas opcionales. Su contenido vive en **versiones**. Una versión es `text` (una plantilla de texto, para llamadas de completado o un único mensaje de sistema) o `chat` (una lista de mensajes con roles `system`, `user`, `assistant` y `tool`). Marca las partes que cambian en cada llamada con dobles llaves, como `{{ nombre_cliente }}`; el registro lista las variables en orden. Una versión también puede llevar ajustes de modelo que pienses usar con ella, como el endpoint y la temperatura. Las versiones nunca cambian. Tu aplicación pide un **alias**, como `producción`, y mover ese alias publica una redacción nueva; moverlo de vuelta la revierte. El registro también muestra qué aplicaciones, evaluaciones y endpoints usan cada versión.
+
+<Screenshot src="/courses/agentic-engineer/prompt-registry-es.webp" alt="Registro de prompts" />
 
 ## Paso a paso
 

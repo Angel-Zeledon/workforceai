@@ -1,5 +1,5 @@
 ---
-sourceHash: "ae6992a3a87f"
+sourceHash: "270caf216fad"
 title: "Iniciar una ejecución de entrenamiento"
 description: "Entrena todos los algoritmos del pipeline de bajas y sigue la ejecución mientras trabaja."
 kind: app
@@ -19,6 +19,8 @@ En este paso revisarás tu pipeline de bajas, lanzarás su primera ejecución de
 Tu pipeline es una receta: un conjunto de datos, pasos de preprocesamiento y tres algoritmos candidatos. Una **ejecución** es el momento en que mymlflow cocina la receta. Ajusta cada algoritmo, lo puntúa con validación cruzada (el promedio de varias particiones de entrenamiento y prueba) y los ordena. Un algoritmo sobre una sola partición demuestra poco, porque una partición afortunada puede favorecer a un modelo débil. La ejecución añade además una fila **Línea base**, un modelo ficticio que siempre predice la clase más frecuente. Un modelo real tiene que superarla con claridad.
 
 En pantalla, la receta vive en **Pipelines**, el botón de entrenar en **Revisar y ejecutar**, y el trabajo terminado en **Ejecuciones**.
+
+<Screenshot src="/courses/foundations/start-a-run-es.webp" alt="Paso Entrenar con estimación de tiempo y costo antes de empezar" />
 
 ## Paso a paso
 

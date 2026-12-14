@@ -17,6 +17,8 @@ In this step you will stop hard-coding prompts in your code and start releasing 
 
 A prompt has a unique name in the workspace and an optional description and tags. Its content lives in **versions**. A version is either `text` (one template string, for completion-style calls or a single system prompt) or `chat` (a list of messages with roles `system`, `user`, `assistant` and `tool`). Mark the parts that change on every call with double braces, such as `{{ customer_name }}`; the registry lists the variables in order. A version can also carry model settings you intend to use with it, such as the endpoint and the temperature. Versions never change. Your application asks for an **alias**, such as `production`, and moving that alias releases a new wording; moving it back rolls it back. The registry also shows which applications, evaluations and endpoints use each version.
 
+<Screenshot src="/courses/agentic-engineer/prompt-registry-en.webp" alt="Prompt registry" />
+
 ## Step by step
 
 <Steps>

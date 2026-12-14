@@ -1,5 +1,5 @@
 ---
-sourceHash: "321dec5b6002"
+sourceHash: "61ca422ba6f8"
 title: "Guarda un contrato de datos y recibe una alerta cuando se rompa"
 description: "Escribe la promesa de un conjunto de datos (columnas, límites de filas y un límite de frescura), deja que la plataforma la compruebe tras cada actualización y según un calendario, y revisa el historial de incumplimientos."
 kind: app
@@ -19,6 +19,8 @@ En este paso dejarás por escrito lo que un conjunto de datos promete a quienes 
 Un **contrato de datos** se guarda con el conjunto de datos. Puede exigir columnas con su tipo y si pueden estar vacías, un rango de valores para una columna, un número de filas entre dos límites y un cambio máximo de filas entre dos comprobaciones. También puede fijar dos límites de frescura: un **SLA de frescura** en horas desde que los datos se actualizaron por última vez (una actualización correcta, una ejecución de modelo o una subida), y una **antigüedad máxima** en horas para la fecha más reciente dentro de los datos. Los errores dejan el contrato **incumplido**; algunos hallazgos son avisos y solo aparecen en la lista.
 
 El contrato se comprueba tras cada actualización del conjunto de datos y tras cada modelo SQL que lo produce, y según un calendario que eliges: cada hora, cada día o cada semana. El calendario importa porque un origen que dejó de enviar datos nunca dispara una actualización.
+
+<Screenshot src="/courses/data-engineer/data-contracts-es.webp" alt="Verificación del contrato de datos y opciones de datos grandes" />
 
 ## Paso a paso
 

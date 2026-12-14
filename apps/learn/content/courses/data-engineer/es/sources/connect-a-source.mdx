@@ -1,5 +1,5 @@
 ---
-sourceHash: "19897530268e"
+sourceHash: "6f5272efd85d"
 title: "Conecta una base de datos o una tienda"
 description: "Crea una conexión con su secreto, pruébala y convierte una tabla o una consulta de solo lectura en una fuente de datos."
 kind: app
@@ -17,6 +17,8 @@ En este paso conectarás mymlflow a una base de datos o a una tienda y registrar
 ## La idea
 
 Una **conexión** dice dónde vive una fuente (servidor, puerto, base de datos, usuario) y apunta a un **secreto** que guarda la contraseña o la clave, cifrada. Una **fuente de datos** es una tabla o un `SELECT` de solo lectura leído a través de una conexión. Los datos se quedan en tu base de datos: mymlflow los lee para perfilarlos y para guardarlos como versión de un conjunto de datos. Las lecturas son de solo lectura y con tiempo limitado, pero conviene además entrar a la base con un usuario que solo pueda leer.
+
+<Screenshot src="/courses/data-engineer/connect-a-source-es.webp" alt="Cuadro Agregar datos con carga de archivo y ajustes de lectura" />
 
 ## Paso a paso
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "20402e1e7f25"
+sourceHash: "007b5aaea97f"
 title: "Compara dos ejecuciones y mira qué movió probablemente la métrica"
 description: "Lee la métrica principal una al lado de la otra, las áreas que cambiaron (datos, variables, hiperparámetros, ajustes, semilla) y los detalles de cada una antes de decidir qué conservar."
 kind: app
@@ -17,6 +17,8 @@ En este paso compararás dos ejecuciones y descubrirás qué cambio probablement
 ## La idea
 
 La pestaña **Cambios** de una ejecución la compara con otra ejecución del mismo experimento. Muestra la **métrica principal** de cada una, la diferencia y si mejoró o empeoró (en un error, menor es mejor). Debajo, **Qué probablemente la movió** lista las áreas que cambiaron: datos, variables, hiperparámetros, otros ajustes y la semilla aleatoria, en un orden orientativo en el que los cambios de datos suelen importar más que los de variables, y estos más que los hiperparámetros. Cada área tiene detalles: recuentos de filas y celdas vacías, columnas cuyo promedio o dispersión cambió, variables añadidas o quitadas y los ajustes que difieren. No es una prueba de causa, y una semilla distinta puede mover una métrica un poco por sí sola.
+
+<Screenshot src="/courses/data-scientist/compare-two-runs-es.webp" alt="Comparación de dos modelos lado a lado" />
 
 ## Paso a paso
 

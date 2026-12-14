@@ -1,5 +1,5 @@
 ---
-sourceHash: "12bc216af2ad"
+sourceHash: "80567a72f64c"
 title: "Agregar pasos de preprocesamiento"
 description: "Agrega, configura, ordena y valida pasos de preprocesamiento como la codificación y el escalado."
 kind: app
@@ -17,6 +17,8 @@ En este paso añades pasos de preprocesamiento al pipeline que creaste, columna 
 ## La idea
 
 Los pasos de preprocesamiento preparan las columnas antes de que un modelo las vea. En la parte **Columnas**, cada fila es una columna y sus etiquetas son las transformaciones elegidas para ella. La mayoría de los algoritmos necesitan números, así que las categorías se codifican; muchos se ven afectados por la escala, así que los números se escalan. Los pasos se ejecutan en orden, del primero al último, y un paso solo puede usar columnas que los anteriores hayan dejado. El pipeline de churn preparado ya tiene **One-hot** para las columnas categóricas y **Estandarizar** para las numéricas, así que puedes comparar tu trabajo con él.
+
+<Screenshot src="/courses/foundations/preprocessing-steps-es.webp" alt="Paso Columnas con transformaciones sugeridas" />
 
 ## Paso a paso
 

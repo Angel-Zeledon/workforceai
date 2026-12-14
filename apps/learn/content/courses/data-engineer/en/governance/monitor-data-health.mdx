@@ -17,6 +17,8 @@ In this step you will set up the three signals a data engineer owns: the data ar
 
 **Checks** on a schedule catch broken data at the source. Feature statistics record missing share, range and distribution at every refresh, and compare with the first refresh using the population stability index (PSI); 0.2 or more is marked as drifted. On a deployment, the **Monitor** tab compares live inputs with a reference and opens alerts when a feature moves too far (PSI above 0.2 by default). A common reading of PSI: below 0.1 is stable, 0.1 to 0.2 moderate, above 0.2 significant.
 
+<Screenshot src="/courses/data-engineer/monitor-data-health-en.webp" alt="Endpoint health with alert rules and drift alerts" />
+
 ## Step by step
 
 <Steps>

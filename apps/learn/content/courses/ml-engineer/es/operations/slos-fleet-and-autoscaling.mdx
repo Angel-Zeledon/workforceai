@@ -1,5 +1,5 @@
 ---
-sourceHash: "4d1d83c46472"
+sourceHash: "f6bcc3951c10"
 title: "Fija objetivos de latencia y error, vigila la flota y escala por regla"
 description: "Fija un SLO en un endpoint, lee su presupuesto de error y su tasa de consumo, actúa sobre varios endpoints desde la tabla Flota y define reglas de escalado en un destino de despliegue."
 kind: app
@@ -17,6 +17,8 @@ En este paso dejarás por escrito la rapidez y la fiabilidad que debe tener cada
 ## La idea
 
 Un **objetivo de nivel de servicio (SLO)** es una promesa como "el 95 % de las peticiones se responde en menos de 300 ms, y menos del 1 % falla". La **tarjeta de SLO** de la pestaña **Servicio** guarda un objetivo de latencia p95, una tasa máxima de error y la ventana que mide. El estado es **Apagado**, **Sin datos**, **Correcto** o **Incumplido**, y se comprueba cada 30 segundos; un incumplimiento envía el webhook `deployment.slo_breached`, y su recuperación envía `deployment.slo_recovered`. Un **presupuesto de error** es la proporción de peticiones fallidas permitida en 30 días. Su **tasa de consumo** es la tasa de error actual dividida entre el objetivo: un consumo de 1 gasta el presupuesto en 30 días, y uno de 14,4 lo gasta en unos dos días. **Flota**, en **Endpoints**, muestra todos los endpoints en una tabla con salud, latencia, presupuesto, deriva, peticiones, coste y alertas. El escalado lo aplica la plataforma, no mymlflow: tú fijas las reglas y la plataforma añade o quita réplicas.
+
+<Screenshot src="/courses/ml-engineer/slos-fleet-and-autoscaling-es.webp" alt="Opciones de servicio y objetivos de nivel de servicio" />
 
 ## Paso a paso
 
