@@ -353,12 +353,33 @@ AUDITOR_TASK_RULES = (
 CITATION_RULE = (
     "CITAS: por cada cifra clave (montos, porcentajes, conteos) agrega en citations {value: la cifra como la escribiste, "
     "label: que es, ref: su origen}. Origenes validos, SOLO si los viste en esta tarea: task:<id> (dependencias o tareas "
-    "del proyecto), report:/memory:/file: de la memoria, file:<ruta> leido con fs read, cell:<artefacto>!<hoja>!<A1> "
+    "del proyecto), report:/memory:/file: de la memoria, file:<ruta> leido con fs read (si fs search da 'cite as', copia esa referencia tal cual), cell:<artefacto>!<hoja>!<A1> "
     "de un artefacto recibido, conn:<herramienta>:<id> (id del bloque untrusted_data), request:pedido (cifra escrita por la persona), calc:<operacion con esas cifras> (ej. calc:1000*0.13) para una cifra calculada. Nunca inventes un origen: el "
     "backend verifica cada uno y marca los demas como no verificados. Sin origen, no se cita."
 )
 
 
+
+# Visible method (competitive review 2026-12, item 13): when the work analyzed a spreadsheet or a table, the person
+# sees the steps in plain words next to the answer. The backend only shows what is declared here, labelled as such,
+# and recomputes the formulas it can check.
+METHOD_RULE = (
+    "METODO: si analizaste una hoja de calculo o una tabla, declara en method (lista de textos) los pasos que seguiste, "
+    "en orden y en lenguaje llano para alguien que no programa, p. ej. [\"Me quede con las facturas de octubre\", "
+    "\"Sume el importe por proveedor\"]. Un paso por accion (max 12), sin codigo ni nombres de variables. Si no "
+    "analizaste datos, no pongas method."
+)
+
+
+_DATA_WORK = re.compile(r"\b(excel|xlsx|csv|hoja|hojas|tabla|tablas|sheet|sheets|spreadsheet|planilha|planilhas|analiz\w*|"
+                        r"analy[sz]\w*|pivot|din[aá]mica)\b", re.IGNORECASE)
+
+
+def _analyzes_data(req) -> bool:
+    """The method rule only costs tokens when the work looks like a data analysis."""
+    ctx = getattr(req, "context", None)
+    hay = f"{req.task.title} {req.task.description} {getattr(ctx, 'request_text', '') or ''}"
+    return bool(_DATA_WORK.search(hay))
 
 
 def _clean_path(p: str | None) -> str:
@@ -916,6 +937,8 @@ def build_task_prompt(req: RunTaskRequest) -> str:
         lines += ["", *src]
     if _has_citable_sources(req):  # B6: only when there is something to cite (keeps trivial prompts small)
         lines += ["", CITATION_RULE]
+        if _analyzes_data(req):
+            lines += ["", METHOD_RULE]
     sk = skill_lines(getattr(req, "skills", None))
     if sk:
         lines += ["", *sk]

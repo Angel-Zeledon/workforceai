@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/fileplace"
 )
 
 // B6 evidence chain (docs/architecture/evidence-chain.md). An agent may attach
@@ -52,6 +53,10 @@ const (
 	ReasonNotSeen       = "not_seen"
 	ReasonNotFound      = "not_found"
 	ReasonValueMismatch = "value_mismatch"
+	// ReasonNoSuchPlace: the cited page, sheet, cell or slide does not exist in the file version that was read.
+	ReasonNoSuchPlace = "no_such_place"
+	// ReasonLocationMismatch: the place exists but the cited figure is not there (a page that does not hold the passage).
+	ReasonLocationMismatch = "location_mismatch"
 )
 
 // CitationResolver reads one cell of an artifact for the evidence chain. It
@@ -268,13 +273,15 @@ func (v citationCheck) recall(ref, value string) (*domain.CitationSource, bool, 
 	return nil, false, ReasonNotSeen
 }
 
-// file: a drive file the task read with fs.read (by path or file id), or a
-// recalled file memory ("file:/path").
+// file: a drive file the task read with fs.read (by path or file id), or a recalled file memory ("file:/path").
+// The reference may carry the exact place ("#p=7", "#sheet=Ventas!B12", "#slide=4"): the place is then read from the
+// file version the task read and must hold the cited figure, or the citation is not verified.
 func (v citationCheck) file(rest, value string) (*domain.CitationSource, bool, string) {
+	target, anchor, placed := fileplace.SplitRef(rest)
 	var best *seenItem
 	for i := range v.seen.files {
 		f := v.seen.files[i]
-		if f.src.FileID == rest || f.src.Path == rest {
+		if f.src.FileID == target || f.src.Path == target {
 			if best == nil || f.src.Version > best.src.Version {
 				best = &f
 			}
@@ -282,11 +289,16 @@ func (v citationCheck) file(rest, value string) (*domain.CitationSource, bool, s
 	}
 	if best != nil {
 		at := best.at
-		return &domain.CitationSource{FileID: best.src.FileID, Path: best.src.Path, Version: best.src.Version, ReadAt: &at}, false, ""
+		src := &domain.CitationSource{FileID: best.src.FileID, Path: best.src.Path, Version: best.src.Version, ReadAt: &at}
+		if !placed {
+			return src, false, ""
+		}
+		checked, reason := v.place(src, best.src.FileID, best.src.Version, anchor, value)
+		return src, checked, reason
 	}
-	if strings.HasPrefix(rest, "/") {
-		if src, checked, reason := v.recall(CiteFile+":"+rest, value); reason == "" {
-			src.Path = rest
+	if strings.HasPrefix(target, "/") {
+		if src, checked, reason := v.recall(CiteFile+":"+target, value); reason == "" {
+			src.Path = target
 			return src, checked, ""
 		}
 	}

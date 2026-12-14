@@ -42,6 +42,7 @@ from . import semantic_cache as sem
 from .fast_path import try_fast_plan
 from .hier_plan import normalize_phase_tasks, normalize_phases
 from .models import (
+    OCRPage,
     ChatReplyRequest,
     ChatReplyResponse,
     ConsultRequest,
@@ -74,6 +75,7 @@ from .providers import (
     ERR_BAD_OUTPUT,
     ERR_INTERNAL,
     ERR_MODEL_MISSING,
+    ERR_NO_ALLOWED_PROVIDER,
     ERR_NO_BALANCE,
     ERR_RATE_LIMITED,
     ERR_TIMEOUT,
@@ -99,6 +101,7 @@ from .providers import (
 )
 from .vision import (
     NOTICE_VISION_UNAVAILABLE,
+    build_ocr_prompt,
     build_vision_messages,
     estimate_image_tokens,
     prepare_images,
@@ -283,6 +286,10 @@ class _RouteLLM(BaseModel):
 
 class _SummaryLLM(BaseModel):
     text: str
+
+
+class _OCRLLM(BaseModel):
+    pages: list[OCRPage] = Field(default_factory=list)
 
 
 class _ChatLLM(BaseModel):
@@ -1078,6 +1085,27 @@ class CrewAIEngine(AgentEngine):
             policy=policy_from_request(req, "synthesize"), kind="synthesize", max_cost_usd=req.max_cost_usd)
         return SynthesizeResponse(title=res.title, summary=res.summary, sections=res.sections,
                                   provider=usage.provider, model=usage.model, usage=usage)
+
+    async def ocr(self, req):
+        """Structured OCR: the page images go ONLY to providers the data policy allows and that can see images
+        (vision_candidates raises no_allowed_provider like a text call would). Nothing is retried elsewhere."""
+        from .models import OCRResponse
+
+        images, _ = prepare_images(req.images)
+        if not images:
+            raise bad_output("no usable images")
+        policy = policy_from_request(req, "ocr")
+        order = vision_candidates(self.providers, policy)
+        if not order:
+            raise ProviderError(ERR_NO_ALLOWED_PROVIDER)
+        res, usage = await asyncio.to_thread(
+            self._kickoff, order=order, once=self._vision_once,
+            system="Eres un lector de documentos escaneados: transcribes con fidelidad.",
+            user=build_ocr_prompt(images, req.locale), images=images, schema=_OCRLLM, creativity="", locale=req.locale,
+            kind="ocr", max_cost_usd=getattr(req, "max_cost_usd", None))
+        asked = {i.page or n for n, i in enumerate(images, start=1)}
+        pages = [p for p in res.pages if p.page in asked]
+        return OCRResponse(pages=pages, usage=usage, provider=usage.provider, model=usage.model)
 
     async def summarize(self, req):
         """Slash commands (compact / meeting / daily). Works without structured output: the JSON contract is in the
