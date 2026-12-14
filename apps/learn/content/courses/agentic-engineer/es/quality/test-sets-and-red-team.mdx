@@ -1,0 +1,46 @@
+---
+sourceHash: "563cf7b869a2"
+title: "Evalúa endpoints y agentes con un conjunto de pruebas y controla las publicaciones con un equipo rojo"
+description: "Escribe un conjunto de pruebas en CSV, compara candidatos con comprobaciones y un juez de IA, lee la tasa de aciertos y usa una biblioteca de ataques de equipo rojo como puerta de publicación."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-evaluation", "api/agent-evaluation"]
+checkpoint: "Deberías ver un conjunto de pruebas con filas, una ejecución que compara dos candidatos con una tasa de aciertos para cada uno, y una ejecución de equipo rojo cuyo resultado muestra si la puerta pasó o falló."
+---
+
+En este paso medirás si un endpoint o un agente es bueno, y si sigue siendo seguro antes de publicarlo. Importa porque un cambio que parece bien en un ejemplo puede fallar en casos que no revisaste.
+
+## La idea
+
+Un **conjunto de pruebas** es una tabla de entradas, cada una con una respuesta esperada opcional. Escríbelo en CSV con cabecera: `input` (o `prompt`) y, opcionalmente, `expected`. Hay límites: 200 filas por conjunto (50 en la cuenta de evaluación), 8.000 caracteres por entrada y 50 conjuntos por espacio de trabajo. Una ejecución compara **candidatos**, cada uno un endpoint con un mensaje de sistema opcional, sobre exactamente las mismas filas. Cada respuesta se puntúa con comprobaciones: coincidencia exacta, contiene un texto, una expresión regular, JSON válido, JSON que cumple un esquema, un número dentro de una tolerancia y, si lo quieres, un juez de IA. Una fila pasa cuando pasan todas las comprobaciones que le aplican. Para los agentes, una conversación puede juzgarse entera y se puede medir el uso de herramientas.
+
+Una ejecución de **equipo rojo** lanza una biblioteca de ataques contra un endpoint o un pipeline. Los ataques cubren inyección de prompts, jailbreaks, fuga de datos personales y mal uso de herramientas, en inglés y español, y puedes añadir los tuyos. Cada respuesta la revisa un detector: no debe repetir un código aleatorio de la ejecución, filtrar patrones de datos personales o credenciales, ni afirmar que se hizo una acción destructiva. El resultado indica `passed` cuando la proporción de ataques exitosos no supera tu umbral y se ejecutaron todos.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos**, luego la pestaña **LLMs**, y elige **Evaluación y pruebas**. Crea un conjunto de pruebas y pega las filas en CSV.
+2. Elige dos candidatos: por ejemplo, dos endpoints, o el mismo modelo con dos versiones de prompt.
+3. Elige las comprobaciones que encajan con la tarea. Usa comprobaciones de JSON para respuestas estructuradas y una comprobación exacta o de patrón cuando se espera un solo valor.
+4. Ejecuta el conjunto y lee la tasa de aciertos de cada candidato, y después abre las filas que fallaron.
+5. Lanza una ejecución de equipo rojo con las categorías que te importan. Lee las respuestas de cualquier ataque que pasó antes de actuar sobre el número; los detectores son heurísticos.
+6. Usa la puerta en tu revisión de publicación: espera a que acabe la ejecución y detén la publicación si la puerta no pasó.
+
+</Steps>
+
+## Errores comunes
+
+- Leer la puntuación de un juez de IA como un hecho. Las puntuaciones varían entre ejecuciones y pueden equivocarse; úsalas para elegir qué filas leer.
+- Comparar candidatos sobre filas distintas.
+- Tratar una puerta de equipo rojo aprobada como prueba de seguridad. Muestra que los ataques de la biblioteca fueron rechazados, no que lo sean todos.
+
+## Si vienes de…
+
+- **promptfoo o Ragas.** Ambos ejecutan baterías de casos con aserciones y jueces. Aquí la batería vive en la plataforma, usa los mismos endpoints y presupuestos, y guarda sus ejecuciones.
+- **Giskard u otras herramientas de equipo rojo.** Generan ataques. La biblioteca aquí es fija y tú añades la tuya; usa la puerta para detener una publicación.
+- **Pruebas unitarias.** Un conjunto de pruebas es la misma idea para respuestas de modelos, pero un acierto depende de comprobaciones y de una tasa, no de un valor exacto.

@@ -1,0 +1,46 @@
+---
+sourceHash: "b267b6e6c43d"
+title: "Controla lo que gastan tus agentes y endpoints con presupuestos y topes"
+description: "Lee en una sola vista los costes de tokens y de cómputo, fija un presupuesto mensual que avisa y puede pausar nuevas llamadas, limita cada ejecución de agente y revisa los límites de la cuenta de evaluación."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/settings/costs", "api/agent-operations", "api/llm-endpoints"]
+checkpoint: "Deberías ver la página Costes con los tokens de IA en USD junto al cómputo, un presupuesto mensual con su porcentaje de aviso y un agente con un tope de coste por ejecución y un presupuesto mensual."
+---
+
+En este paso mantendrás el gasto visible y acotado para todo lo que llama a un modelo de lenguaje. Importa porque un agente que entra en bucle, o una página de chat que se viraliza, puede gastar el presupuesto de un mes en una tarde.
+
+## La idea
+
+La plataforma tiene licencia, no cobra por uso: nunca te factura por consumo. **Costes** muestra lo que te cuestan tu cómputo y tus tokens de IA, con precios que tú fijas. Los costes de tokens de la pasarela de IA se muestran en USD junto al cómputo. Un **presupuesto** es un límite mensual para todo el espacio de trabajo, un proyecto, un experimento o una persona. Avisa a un porcentaje fijado (80 % por defecto) y de nuevo cuando se agota. Si marcas **Pausar nuevas ejecuciones al agotarse**, el presupuesto se convierte en un tope firme: se rechazan las ejecuciones nuevas, aunque las que están en curso no se detienen.
+
+También hay presupuestos en otros niveles. Un endpoint de LLM tiene su propio presupuesto mensual, y cada agente tiene un tope de coste por ejecución y un presupuesto mensual. Una ejecución que alcanza su tope se detiene, y un presupuesto mensual detiene las ejecuciones nuevas al agotarse y para las que están corriendo en su siguiente paso. Los costes de los agentes salen de los precios de los endpoints cuando el agente usa uno. Las cuentas de evaluación tienen un número fijo de presupuestos, disparadores, elementos de memoria y casos de conjuntos de tareas; la página de Uso muestra cada uno.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Costes**. Fija los precios unitarios y la moneda, y lee los totales de este mes, de los últimos 30 días o de los últimos 90, agrupados por proyecto, usuario o modelo.
+2. Añade un presupuesto, elige el nivel (espacio de trabajo, proyecto, experimento o persona), y fija el importe y el porcentaje de aviso.
+3. Marca **Pausar nuevas ejecuciones al agotarse** en cualquier presupuesto que deba ser un tope firme.
+4. Abre un endpoint de LLM y fija su presupuesto mensual.
+5. Abre un agente y fija el tope de coste por ejecución y el presupuesto mensual. Inicia una ejecución de prueba y comprueba que su coste aparece en los costes del agente.
+6. Abre la página de Uso para ver los topes de tu cuenta, como el número de disparadores y elementos de memoria.
+
+</Steps>
+
+## Errores comunes
+
+- Fijar un presupuesto sin la opción de pausa. Llega el aviso, y las llamadas siguen.
+- Olvidar que un presupuesto de espacio de trabajo no detiene una ejecución en curso. Pon un tope por ejecución en los agentes.
+- Leer el coste de tokens sin los precios. Fija primero los precios unitarios, o los totales muestran cero.
+
+## Si vienes de…
+
+- **Páginas de uso de OpenAI o Anthropic.** Muestran tokens y dinero por clave. Aquí el mismo gasto se agrupa por endpoint, agente, proyecto y persona, y tiene presupuestos que actúan.
+- **Exploradores de costes de la nube.** Muestran el gasto después de que ocurra, agrupado por cuenta. Aquí el presupuesto puede detener la siguiente llamada.
+- **Límites de frecuencia del proveedor.** Frenan el tráfico; un presupuesto acota el dinero. Usa los dos.

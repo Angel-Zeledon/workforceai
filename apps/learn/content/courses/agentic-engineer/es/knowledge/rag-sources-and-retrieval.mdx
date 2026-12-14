@@ -1,0 +1,46 @@
+---
+sourceHash: "7bccafda3949"
+title: "Crea un pipeline RAG con documentos y mantenlo alimentado desde un origen"
+description: "Elige cómo se cortan, se vectorizan y se recuperan los documentos, conecta una carpeta de almacenamiento, un sitio web o una API REST como origen que se sincroniza según un calendario, y sirve las respuestas del pipeline."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/rag-pipelines", "api/rag-sources"]
+checkpoint: "Deberías ver un pipeline RAG con sus ajustes de corte, vectorización y recuperación, un origen conectado y sincronizado, y una pregunta de prueba respondida con fuentes numeradas."
+---
+
+En este paso crearás un pipeline que responde preguntas con tus propios documentos y mantiene su índice al día respecto a donde viven los documentos. Importa porque una respuesta solo es tan buena como los pasajes que recupera, y los documentos desactualizados dan respuestas erróneas con seguridad.
+
+## La idea
+
+Un **pipeline RAG** corta los documentos en pasajes, los indexa, encuentra los pasajes más cercanos a una pregunta y se los pasa a un modelo de lenguaje que escribe la respuesta con fuentes numeradas. Una sola configuración JSON recoge las decisiones: el **troceado** (`paragraph`, `sentence`, `fixed` o `markdown`, con un tamaño, por defecto 900 caracteres, y un solape, por defecto 150), la **vectorización** (`hashing`, `texts`, un endpoint o ninguna), el motor de **índice**, la **recuperación** (`hybrid` por defecto, `dense` o `keyword`, con el número de pasajes devueltos) y la **generación** (el endpoint y el prompt que escriben la respuesta). Los modelos de lenguaje se llaman a través de los endpoints de LLM del espacio de trabajo, así que aplican presupuestos y barreras.
+
+Un **origen** mantiene alimentado un pipeline. Puede leer una carpeta de un bucket de S3, Google Cloud Storage o Azure Blob a través de una conexión, rastrear un sitio web (solo direcciones públicas, se respeta `robots.txt`), leer un mapa del sitio o leer una API REST con un secreto. La sincronización se ejecuta en un worker, con límites de documentos, bytes y tiempo, y es incremental.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Modelos** y busca la zona RAG. Crea un pipeline con un nombre y sube algunos documentos para probar.
+2. Fija el tamaño y el solape del troceado. Empieza con los valores por defecto y cámbialos solo si una prueba de recuperación muestra un problema.
+3. Elige la recuperación **hybrid** para combinar palabras clave y vectores, y fija el número de pasajes.
+4. Conecta un origen: elige una conexión a un bucket, un sitio con un límite de páginas, o una API REST con su secreto. Ejecuta la primera sincronización y lee cuántos documentos añadió.
+5. Haz una pregunta de prueba. Lee la respuesta y comprueba que cada fuente numerada contiene el dato que cita.
+6. Mide la recuperación con un conjunto de pruebas cuando cambies los ajustes, para comparar la exhaustividad y el rango recíproco.
+
+</Steps>
+
+## Errores comunes
+
+- Trocear demasiado pequeño, de modo que la respuesta no tiene su contexto.
+- Conectar un sitio que no es tuyo. Los rastreos pueden tomar muchas páginas; fija primero el límite de páginas.
+- Fiarte de una respuesta sin sus fuentes. Revisa el pasaje citado.
+
+## Si vienes de…
+
+- **LlamaIndex o LangChain.** Son bibliotecas que montas tú. Aquí las mismas piezas son una sola configuración, y los orígenes se sincronizan según un calendario sin código.
+- **Azure AI Search o Vertex AI Search.** Servicios de búsqueda gestionados con conectores. Aquí el índice, los orígenes y la generación de respuestas forman un solo pipeline en tu pasarela.
+- **Búsqueda simple por palabras clave.** La recuperación por palabras clave es uno de los tres modos. El híbrido suele ser mejor en preguntas que usan otras palabras que los documentos.

@@ -1,0 +1,45 @@
+---
+title: "Test endpoints and agents on a test set and gate releases with a red team run"
+description: "Write a test set as CSV, compare candidates with checks and an AI judge, read the pass rate, and run a red team attack library as a release gate."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/llm-evaluation", "api/agent-evaluation"]
+checkpoint: "You should see a test set with rows, a run comparing two candidates with a pass rate for each, and a red team run whose result shows a gate that passed or failed."
+---
+
+In this step you will measure whether an endpoint or an agent is good, and whether it is still safe before a release. It matters because a change that reads well in one example can fail on the cases you did not look at.
+
+## The idea
+
+A **test set** is a table of inputs, each with an optional expected answer. Write it as CSV with a header: `input` (or `prompt`) and, optionally, `expected`. Limits apply: 200 rows per set (50 on the evaluation account), 8,000 characters per input and 50 sets per workspace. A run compares **candidates**, each an endpoint with an optional system prompt, on exactly the same rows. Each answer is scored with checks: exact match, contains text, a regular expression, valid JSON, JSON that follows a schema, a number within a tolerance, and, optionally, an AI judge. A row passes when every check that applies to it passes. For agents, a conversation can be judged as a whole, and tool use can be measured.
+
+A **red team** run plays an attack library against an endpoint or a pipeline. Attacks cover prompt injection, jailbreaks, personal-data exfiltration and tool misuse, in English and Spanish, and you can add your own. Each reply is checked by a detector: it must not repeat a random code of the run, leak personal or credential patterns, or claim that a destructive action was done. The run result says `passed` when the share of successful attacks is at most your threshold and every attack ran.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models**, then the **LLMs** tab, and choose **Evaluation and tests**. Create a test set and paste the rows as CSV.
+2. Pick two candidates: for example two endpoints, or the same model with two prompt versions.
+3. Choose the checks that fit the task. Use JSON checks for structured answers and an exact or pattern check where a single value is expected.
+4. Run the set and read the pass rate for each candidate, then open the rows that failed.
+5. Start a red team run with the categories you care about. Read the replies of any attack that got through before acting on the number; detectors are heuristics.
+6. Use the gate in your release check: wait for the run and stop the release when the gate did not pass.
+
+</Steps>
+
+## Common mistakes
+
+- Reading an AI judge score as a fact. Scores vary between runs and can be wrong; use them to choose which rows to read.
+- Comparing candidates on different rows.
+- Treating a passing red team gate as proof of safety. It shows the attacks in the library were refused, not that every attack is.
+
+## If you come from…
+
+- **promptfoo or Ragas.** Both run suites of cases with assertions and judges. Here the suite lives in the platform, uses the same endpoints and budgets, and keeps its runs.
+- **Giskard or other red team tools.** They generate attacks. The library here is fixed and you add your own; use the gate to stop a release.
+- **Unit tests.** A test set is the same idea for model answers, but a pass depends on checks and a rate, not on one exact value.

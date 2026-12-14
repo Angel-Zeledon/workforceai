@@ -1,0 +1,45 @@
+---
+title: "Build an agent with tools, risk classes and approvals"
+description: "Define an agent with instructions and tools, understand the read, write and destructive risk classes, and approve or reject the steps that change something."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/ai-agents", "api/agent-operations"]
+checkpoint: "You should see an agent with a saved version, a run whose steps list the tool calls, and a write step waiting in the approval inbox that you can approve or reject with a reason."
+---
+
+In this step you will build an agent that works toward a goal in steps, and you will keep control of the steps that change something. It matters because a language model proposes actions, and the platform, not the model, decides which ones run.
+
+## The idea
+
+An **agent** has a name and a list of **versions**. A version holds its instructions, its tools, its limits and its approval rules, and never changes; saving again creates the next version, and each run records the version it used. At each step the model answers with one decision: call a tool, or give the final answer. The platform checks the decision, runs the tool and records the step. Every tool has a risk class. **Read** tools only look and run on their own, such as listing deployments or predicting. **Write** tools change something small that can be undone, such as a comment, and wait for approval unless the version allows them to run alone. **Destructive** tools change what others rely on, such as pointing a deployment at another model; they always wait for an approver or are refused. An approval is a waiting call that a person accepts or rejects; a rejection shows its reason to the model, which can try something else.
+
+Tools run as the person who started the run, unless the agent has its own identity. Each run can also have a per-run cost cap and a step limit.
+
+## Step by step
+
+<Steps>
+
+1. Open **Models**, then **Agents**, and create an agent with a name and clear instructions that say what it may and may not do.
+2. Add tools from the catalogue. Check each tool's risk class before you add it, and leave out any tool the task does not need.
+3. Set the approval rules and the limits: steps, tool calls, write calls and cost per run.
+4. Save. Start a run with a task and open its steps to read each decision and tool result.
+5. When a step waits, open the approval inbox, read the arguments, and approve or reject with a reason.
+6. If a run fails, read its error code. A read-only call is repeated; a call that changed something is never repeated by the platform, so check its effect before you run again.
+
+</Steps>
+
+## Common mistakes
+
+- Giving the agent every tool. Each extra tool is another way to act wrongly.
+- Setting a write tool to run alone without thinking about undo.
+- Rerunning after a failure on a changing call without checking what it already did.
+
+## If you come from…
+
+- **OpenAI Agents SDK or LangGraph.** You write the loop in code. Here the loop, the risk classes and the approval inbox are part of the platform, and the versions are stored.
+- **AWS Bedrock Agents.** Action groups play the role of tools. Here approvals and risk classes are explicit per tool, and each run keeps a trace.
+- **Zapier-style automations.** They run fixed steps. An agent chooses its steps, so the approval rules are what keep it bounded.

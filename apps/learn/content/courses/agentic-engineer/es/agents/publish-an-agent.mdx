@@ -1,0 +1,44 @@
+---
+sourceHash: "6190f06be941"
+title: "Publica un agente como endpoint, página de chat y herramienta MCP"
+description: "Da a una versión fija de un agente un alias estable, llámalo por una dirección compatible con OpenAI, incrusta una página de chat, exponlo por MCP y controla cada cambio del alias con una evaluación."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/agent-publishing", "api/agent-operations"]
+checkpoint: "Deberías ver un alias publicado sobre una versión fija del agente, una llamada a su dirección compatible con OpenAI que devuelve una respuesta y una puerta de regresión que rechaza un cambio a una versión con puntuación más baja."
+---
+
+En este paso publicarás un agente para que otras personas y programas lo usen, y controlarás qué versión reciben. Importa porque un alias que apunta siempre a la versión más nueva cambia el comportamiento sin que nadie lo decida.
+
+## La idea
+
+Publicar da a una versión de agente un nombre estable, el **alias**. Un alias apunta a una versión, y las versiones nunca cambian, así que un agente publicado solo se comporta distinto cuando alguien mueve el alias a propósito. Una misma publicación se puede usar de tres formas a la vez, y cada una ejecuta la versión fijada con los mismos pasos, comprobaciones y aprobaciones que una ejecución iniciada a mano. El **endpoint compatible con OpenAI** acepta el formato de chat habitual bajo el nombre de modelo `agent:<alias>`; la llamada espera hasta un minuto, y si hace falta una aprobación la respuesta indica la ejecución a seguir. La **página de chat** ofrece una página alojada que puedes incrustar en un iframe; los visitantes no inician sesión, y cualquier herramienta que no sea de solo lectura espera a un aprobador, aunque la versión lo permita. La **herramienta MCP** lista el agente en el servidor MCP de la plataforma para que un asistente le pueda preguntar. Una **puerta de regresión** nombra un conjunto de tareas de evaluación: mover el alias se rechaza salvo que la nueva versión se haya evaluado, obtenga una puntuación igual o superior al umbral y no puntúe menos que la versión que sustituye.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el agente en **Modelos**, luego **Agentes**, y publica una versión con un alias como `soporte`.
+2. Crea una clave de API con el ámbito **agent** y llama al endpoint con el nombre de modelo `agent:soporte`. Pasa un valor `user` para mantener un hilo de conversación.
+3. Activa **Página de chat** para obtener un enlace de incrustación. Añade los sitios que pueden incrustarla en **Orígenes permitidos**.
+4. Activa **MCP** si un asistente debe llamar al agente.
+5. Asocia un conjunto de tareas de evaluación como puerta. Intenta mover el alias a una versión nueva y lee el motivo si se rechaza.
+6. Vigila el tope diario de mensajes y el límite de frecuencia; protegen tu presupuesto de una página de chat muy usada.
+
+</Steps>
+
+## Errores comunes
+
+- Usar una clave sin el ámbito de agente. Solo puede hablar con agentes publicados, así que necesita ese ámbito para llamarlos.
+- Esperar la aprobación de un visitante. Los visitantes anónimos nunca cambian nada por sí solos.
+- Saltarse la puerta. Sin ella, el alias se mueve cada vez que alguien lo decide.
+
+## Si vienes de…
+
+- **Asistentes u hosting de respuestas de OpenAI.** Cada asistente es un objeto al que llamas. Aquí el alias es un nombre estable que puedes mover, y la puerta protege el movimiento.
+- **Alias de agentes de Amazon Bedrock.** Los alias también apuntan a una versión. Aquí la puerta exige una puntuación de evaluación, y la herramienta MCP forma parte de la publicación.
+- **Un widget de chat propio.** Tendrías que construir tú la página, los límites y las aprobaciones. Aquí vienen con la publicación.

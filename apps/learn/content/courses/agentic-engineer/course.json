@@ -1,0 +1,107 @@
+{
+  "id": "agentic-engineer",
+  "level": "intermediate",
+  "hours": 3,
+  "title": {
+    "en": "mymlflow for agentic engineers",
+    "es": "mymlflow para ingenieros de agentes"
+  },
+  "summary": {
+    "en": "Build LLM applications and agents you can trust, task first: put model keys behind one gateway with fallbacks and budgets, add guardrails and a safe cache, version prompts, build RAG pipelines, create agents with tools and approvals, publish them as endpoints, chat pages or MCP tools, test them on test sets and red team runs, trace every request and keep costs within caps. Every lesson ends with a comparison for people who come from LangSmith, Langfuse, LangGraph, Bedrock or the OpenAI SDKs. An evaluation account has every feature, with clear volume limits.",
+    "es": "Crea aplicaciones con LLM y agentes en los que puedas confiar, empezando por la tarea: pon las claves de modelo detrás de una pasarela con respaldos y presupuestos, añade barreras y una caché segura, versiona prompts, crea pipelines RAG, construye agentes con herramientas y aprobaciones, publícalos como endpoints, páginas de chat o herramientas MCP, pruébalos con conjuntos de pruebas y equipos rojos, traza cada petición y mantén los costes dentro de topes. Cada lección termina con una comparación para quien viene de LangSmith, Langfuse, LangGraph, Bedrock o los SDK de OpenAI. Una cuenta de evaluación tiene todas las funciones, con límites de volumen claros."
+  },
+  "outcomes": {
+    "en": [
+      "Route model calls through one endpoint with a fallback and a budget",
+      "Add guardrails and an answer cache without leaking personal data",
+      "Version prompts and release them by alias",
+      "Build a RAG pipeline that stays in step with its sources",
+      "Create agents whose risky steps need an approval",
+      "Publish agents, test them on test sets and trace every request"
+    ],
+    "es": [
+      "Enrutar las llamadas al modelo por un endpoint con respaldo y presupuesto",
+      "Añadir barreras y una caché de respuestas sin filtrar datos personales",
+      "Versionar prompts y publicarlos por alias",
+      "Crear un pipeline RAG que se mantiene al día con sus orígenes",
+      "Crear agentes cuyos pasos de riesgo necesitan aprobación",
+      "Publicar agentes, probarlos con conjuntos de pruebas y trazar cada petición"
+    ]
+  },
+  "modules": [
+    {
+      "id": "gateway",
+      "title": {
+        "en": "LLM gateway",
+        "es": "Pasarela de LLM"
+      },
+      "description": {
+        "en": "One address for your model providers, with fallbacks, guardrails, a cache and budgets.",
+        "es": "Una dirección para tus proveedores de modelos, con respaldos, barreras, caché y presupuestos."
+      },
+      "steps": [
+        "llm-endpoints-and-budgets",
+        "guardrails-cache-and-routing"
+      ]
+    },
+    {
+      "id": "knowledge",
+      "title": {
+        "en": "Prompts and knowledge",
+        "es": "Prompts y conocimiento"
+      },
+      "description": {
+        "en": "Version your prompts and build a RAG pipeline over your own documents.",
+        "es": "Versiona tus prompts y crea un pipeline RAG sobre tus propios documentos."
+      },
+      "steps": [
+        "prompt-registry",
+        "rag-sources-and-retrieval"
+      ]
+    },
+    {
+      "id": "agents",
+      "title": {
+        "en": "Agents",
+        "es": "Agentes"
+      },
+      "description": {
+        "en": "Build agents with tools and approvals, then publish them as an endpoint, a chat page or an MCP tool.",
+        "es": "Crea agentes con herramientas y aprobaciones, y publícalos como endpoint, página de chat o herramienta MCP."
+      },
+      "steps": [
+        "build-an-agent",
+        "publish-an-agent"
+      ]
+    },
+    {
+      "id": "quality",
+      "title": {
+        "en": "Quality and safety",
+        "es": "Calidad y seguridad"
+      },
+      "description": {
+        "en": "Test answers on test sets and gate releases with a red team run.",
+        "es": "Prueba respuestas con conjuntos de pruebas y controla las publicaciones con un equipo rojo."
+      },
+      "steps": [
+        "test-sets-and-red-team"
+      ]
+    },
+    {
+      "id": "observe",
+      "title": {
+        "en": "Observe and control",
+        "es": "Observar y controlar"
+      },
+      "description": {
+        "en": "Read traces, connect MLflow-protocol clients and keep spending within budgets.",
+        "es": "Lee trazas, conecta clientes del protocolo MLflow y mantén el gasto dentro de presupuestos."
+      },
+      "steps": [
+        "traces-and-mlflow-clients",
+        "costs-and-caps"
+      ]
+    }
+  ]
+}

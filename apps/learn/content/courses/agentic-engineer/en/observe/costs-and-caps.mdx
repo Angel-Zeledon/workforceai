@@ -1,0 +1,45 @@
+---
+title: "Control what your agents and endpoints spend with budgets and caps"
+description: "Read token and compute costs in one view, set a monthly budget that warns and can pause new calls, cap each agent run and see the limits of the evaluation account."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/settings/costs", "api/agent-operations", "api/llm-endpoints"]
+checkpoint: "You should see the Costs page with AI tokens shown in USD beside compute, a monthly budget with a warning percentage, and an agent with a per-run cost cap and a monthly budget."
+---
+
+In this step you will keep spending visible and bounded for everything that calls a language model. It matters because an agent that loops, or a chat page that goes viral, can spend a month's budget in an afternoon.
+
+## The idea
+
+The platform is licensed, not metered: it never bills you for usage. **Costs** shows what your compute and your AI tokens cost you, with prices you set. Token costs from the AI gateway are shown in USD next to compute. A **budget** is a monthly limit for the whole workspace, one project, one experiment or one person. It warns at a set percentage (80% by default) and again when it is used up. If you tick **Pause new runs when used up**, the budget becomes a hard cap: new runs are refused, though runs already in progress are not stopped.
+
+Budgets exist at other levels too. An LLM endpoint has its own monthly budget, and each agent has a cost cap per run and a monthly budget. A run that reaches its cap stops, and a monthly budget stops new runs once spent and stops running ones at their next step. Costs for agents come from endpoint prices when the agent uses an endpoint. Evaluation accounts keep a fixed number of budgets, triggers, memory items and task set cases; the Usage page shows each one.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Costs**. Set the unit prices and the currency, then read the totals for this month, the last 30 days or the last 90 days, grouped by project, user or model.
+2. Add a budget, choose the level (workspace, project, experiment or person), set the amount and the warning percentage.
+3. Tick **Pause new runs when used up** on any budget that must be a hard cap.
+4. Open an LLM endpoint and set its monthly budget.
+5. Open an agent and set the cost cap per run and the monthly budget. Start a test run and check that its cost appears in the agent's costs.
+6. Open the Usage page to see the caps of your account, such as the number of triggers and memory items.
+
+</Steps>
+
+## Common mistakes
+
+- Setting a budget without the pause option. The warning arrives, and calls continue.
+- Forgetting that a run in progress is not stopped by a workspace budget. Set a per-run cap on agents.
+- Reading the token cost without the prices. Set unit prices first, or the totals show zero.
+
+## If you come from…
+
+- **OpenAI or Anthropic usage pages.** They show tokens and money per key. Here the same spend is grouped by endpoint, agent, project and person, and it has budgets that act.
+- **Cloud cost explorers.** They show spend after it happens, grouped by account. Here the budget can stop the next call.
+- **Provider rate limits.** Rate limits slow traffic; a budget bounds the money. Use both.
