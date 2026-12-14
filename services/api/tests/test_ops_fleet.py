@@ -574,6 +574,37 @@ def test_autoscaler_scales_to_zero_and_wakes(world: World) -> None:
     assert "HorizontalPodAutoscaler" not in manifest and "ScaledObject" not in manifest
 
 
+def test_controller_replaces_the_hpa(world: World) -> None:
+    w = world
+    cluster, _pool, rt = _cluster_pool_runtime(
+        w,
+        name="steady",
+        scale_to_zero=False,
+        min_replicas=1,
+        max_replicas=3,
+        autoscale_metric="rps",
+    )
+    kube = _kube(cluster)
+    assert (
+        kube.get("HorizontalPodAutoscaler", "serving-steady") is not None
+    )  # operator-style scaling
+    url = f"{API}/serving-runtimes/{rt['id']}/autoscale"
+    on = w.client.put(url, json={"enabled": True}, headers=w.h("admin"))
+    assert on.status_code == 200, on.text
+    assert (
+        kube.get("HorizontalPodAutoscaler", "serving-steady") is None
+    )  # the controller owns the count
+    manifest = w.client.get(
+        f"{API}/serving-runtimes/{rt['id']}/manifests", headers=w.h("viewer")
+    ).json()["content"]
+    assert "HorizontalPodAutoscaler" not in manifest
+    off = w.client.put(url, json={"enabled": False}, headers=w.h("admin"))
+    assert off.json()["enabled"] is False
+    assert (
+        kube.get("HorizontalPodAutoscaler", "serving-steady") is not None
+    )  # back to the generated HPA
+
+
 def test_autoscaler_needs_operator_pool_and_quota(world: World, monkeypatch) -> None:
     from pycaret_server.config import get_settings
     from pycaret_server.ops_fleet import limits
