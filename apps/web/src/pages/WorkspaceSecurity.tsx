@@ -18,7 +18,6 @@ import { Card } from '@/components/ui/Card';
 import { Switch } from '@/components/ui/Switch';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { HelpTip } from '@/components/ui/HelpTip';
-import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { formatDate } from '@/i18n/format';
 import { parseDomains } from './workspaceSecurityDomains';

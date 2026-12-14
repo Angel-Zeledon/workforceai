@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { CompareData, ReportBlock } from '@/api/trackingReports';
 import { AxisChecklist, AxisSelect } from '@/components/tracking/compare/compareViews';
 import { buildAxes, isSystemKey } from '@/components/tracking/compare/compareData';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { blockRunIds, withDefaults } from './blockUtils';
 import { ReportBlockView, useBlockData } from './ReportBlockView';

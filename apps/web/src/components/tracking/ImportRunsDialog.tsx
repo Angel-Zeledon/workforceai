@@ -16,7 +16,6 @@ import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 export interface ImportRunsDialogProps {
   open: boolean;

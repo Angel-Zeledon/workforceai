@@ -12,7 +12,6 @@ import { errorMessage } from '@/api/client';
 import { genaiApi } from '@/api/genai';
 import type { PromptContent, PromptKind, PromptMessage, PromptRole, PromptVersion } from '@/api/genai';
 import { braced, contentVariables, parseSettings } from './helpers';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 const ROLES: PromptRole[] = ['system', 'user', 'assistant', 'tool'];
 

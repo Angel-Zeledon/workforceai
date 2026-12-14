@@ -19,7 +19,6 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { WithHelp } from '@/components/ui/HelpTip';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 

@@ -39,7 +39,6 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useUrlTab } from '@/nav/useUrlTab';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 type TabId = 'metrics' | 'params' | 'inputs' | 'models' | 'files' | 'notes' | 'howto';
 

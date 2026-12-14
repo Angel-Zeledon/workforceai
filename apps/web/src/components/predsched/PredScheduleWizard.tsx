@@ -17,7 +17,7 @@ import { dataSourcesApi, predSchedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { PredLink, PredPreview, PredSchedule } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';

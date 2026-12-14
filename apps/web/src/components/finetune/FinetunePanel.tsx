@@ -8,7 +8,6 @@ import { finetuneApi } from '@/api/finetune';
 import type { FineTuneJob, FineTuneMode, FoundationModel } from '@/api/finetune';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 const MODES: FineTuneMode[] = ['classification', 'ner', 'llm_lora', 'llm_qlora', 'hosted'];
 

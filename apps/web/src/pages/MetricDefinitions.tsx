@@ -30,7 +30,6 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 /** Translator for keys built at run time (the catalogue test checks them). */
 type Translate = (key: string, options?: Record<string, unknown>) => string;
