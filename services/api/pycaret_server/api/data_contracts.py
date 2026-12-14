@@ -169,7 +169,7 @@ def put_contract(data_source_id: str, body: StoredContractBody, user: CurrentUse
     try:
         c = contracts.upsert(db, ds, user.id, body.model_dump(exclude_unset=True))
     except TransformError as exc:
-        raise to_api(exc) from exc
+        raise to_api(exc, status.HTTP_402_PAYMENT_REQUIRED if exc.code == "contract_limit_reached" else status.HTTP_422_UNPROCESSABLE_ENTITY) from exc
     return contracts.contract_json(db, c, ds)
 
 

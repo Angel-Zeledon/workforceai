@@ -427,7 +427,8 @@ def create_backfill(db: Session, workspace_id: str, user_id: str | None, body: d
     kind = "pipeline" if body.get("pipeline_id") else "transforms"
     selection = None
     if kind == "transforms":
-        selection = {k: body.get("selection", {}).get(k) for k in ("models", "tags", "upstream", "downstream", "full_refresh", "tests") if k in (body.get("selection") or {})}
+        given = body.get("selection") or {}
+        selection = {k: given.get(k) for k in ("models", "tags", "upstream", "downstream", "full_refresh", "tests") if k in given}
         plan(db, workspace_id, selection)  # validates names and cycles
     else:
         from pycaret_server.pipedag.models import PipedagPipeline

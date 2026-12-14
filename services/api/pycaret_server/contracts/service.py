@@ -106,7 +106,7 @@ def upsert(db: Session, ds: DataSource, user_id: str | None, body: dict[str, Any
 
 def data_as_of(db: Session, ds: DataSource) -> datetime | None:
     """When the data was last brought up to date: the newest successful refresh, check or version."""
-    cands: list[datetime | None] = [_aware(ds.last_refresh_at)]
+    cands: list[datetime | None] = [_aware(ds.last_refresh_at), _aware(ds.created_at)]
     if ds.last_refresh_status == "ok":
         cands.append(_aware(ds.last_checked_at))
     newest = db.scalar(select(func.max(Dataset.created_at)).where(Dataset.data_source_id == ds.id, Dataset.status != "held"))
