@@ -46,6 +46,10 @@ var PersonOwned = map[string]PersonRule{
 	"department_budget_owners": {"t.user_id = $1", "their role as budget owner"},
 	"directory_people":         {"t.user_id = $1", "their entry of the corporate directory"},
 	"invitations":              {"lower(t.email) = $2", "pending invitations to their e-mail"},
+	"scim_group_members":       {"t.user_id = $1", "their membership in groups of the company's directory"},
+	"extdocs_user_conns":       {"t.user_id = $1", "their own Microsoft 365 / Google Drive account tokens"},
+	"extdocs_oauth_state":      {"t.user_id = $1", "their in-flight document-account sign-ins"},
+	"connection_user_tokens":   {"t.user_id = $1", "their own tokens for MCP and custom API connections"},
 	"member_kinds":             {"t.user_id = $1", "their kind of membership"},
 	"member_profiles":          {"t.user_id = $1", "their profile"},
 	"memberships":              {"t.user_id = $1", "their access to the organization"},
@@ -89,6 +93,7 @@ type AttribRule struct {
 
 // PersonAttribs: records the company keeps, de-attributed.
 var PersonAttribs = map[string][]AttribRule{
+	"invitations":              {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}}, // the invitation stays; who sponsored it is de-attributed
 	"academy_certificates":     {{Cols: []string{"user_id", "full_name"}, Where: "t.user_id = $1"}},
 	"academy_training_records": {{Cols: []string{"user_id"}, Where: "t.user_id = $1"}},
 	"access_review_items": {
@@ -108,6 +113,7 @@ var PersonAttribs = map[string][]AttribRule{
 	"chat_read_log":          {{Cols: []string{"owner_id"}, Where: "t.owner_id = $1"}},
 	"conversations":          {{Cols: []string{"participants"}, Where: "t.participants ? $1", Array: true}},
 	"delegation_rules":       {{Cols: []string{"created_by"}, Where: "t.created_by = $1"}},
+	"doc_templates":          {{Cols: []string{"owner_ref"}, Where: "t.scope = 'person' AND t.owner_ref = $1"}}, // a person's own model files: kept, de-attributed
 	"desk_questions":         {{Cols: []string{"asker_id", "asker_name"}, Where: "t.asker_id = $1"}, {Cols: []string{"answered_by", "answered_by_name"}, Where: "t.answered_by = $1"}},
 	"directory_people":       {{Cols: []string{"manager_user_id"}, Where: "t.manager_user_id = $1"}, {Cols: []string{"manager_ref"}, Where: "t.manager_ref = $1 OR lower(t.manager_ref) = $2"}},
 	"entry_channels":         {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}},
@@ -129,6 +135,10 @@ var PersonAttribs = map[string][]AttribRule{
 
 // NotPersonColumns looks like a reference to a person and is not one of an employee.
 var NotPersonColumns = map[string]string{
+	"org_saml_configs.email_attr":       "the NAME of the SAML attribute that carries the e-mail (configuration), not an address",
+	"scim_groups.display_name":          "the name of a group in the company's directory (e.g. «Finanzas»), not a person",
+	"scim_groups.target_id":             "the department or direction function a group is mapped to, not a person",
+	"durable_jobs.owner":                "the server instance holding the lease (hostname / WORKFORCE_INSTANCE_ID), never a person",
 	"agent_credentials.subject":         "agent:<id> subject of an agent credential",
 	"agent_identities.subject":          "agent:<id> subject of an agent identity",
 	"artifact_links.from_id":            "artifact ids",

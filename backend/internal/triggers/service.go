@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -106,9 +107,12 @@ type Config struct {
 	ConnectionOK func(ctx context.Context, org, connectionID, office string) bool
 	// EventTypesOf lists the events the profile of a connection can push (nil or empty = any name is accepted).
 	EventTypesOf func(ctx context.Context, org, connectionID string) []string
-	Audit        func(ctx context.Context, org, actor, action, id string, details map[string]any)
-	Emit         func(ctx context.Context, org, typ string, payload map[string]any)
-	Now          func() time.Time
+	// RequesterActive says whether the person the work is requested for still belongs to the department (nil = yes). A
+	// trigger or personal task whose person left stops: it never keeps running with the permissions of someone who is gone.
+	RequesterActive func(ctx context.Context, org, requester, office string) bool
+	Audit           func(ctx context.Context, org, actor, action, id string, details map[string]any)
+	Emit            func(ctx context.Context, org, typ string, payload map[string]any)
+	Now             func() time.Time
 	// LegacyV1Until closes the compatibility window of the first signature scheme ("v1=", HMAC over "<timestamp>.<body>",
 	// the event headers unsigned and therefore ignored). Zero = v1 is refused.
 	LegacyV1Until time.Time
@@ -126,8 +130,28 @@ type Service struct {
 	pmu    sync.Mutex
 	pruned map[string]time.Time
 
+	xmu    sync.Mutex
+	extras []func(ctx context.Context, org string) int // other schedulers that share the lease (personal tasks)
+
 	cmu   sync.Mutex
 	cache map[string]cachedTriggers // folder triggers per organization (a file write must not read the table every time)
+
+	guard atomic.Pointer[ScheduleGuard]
+}
+
+// ScheduleGuard lets another package decide whether one occurrence of a schedule is the day to fire (a business-day rule
+// that cron cannot say: «the 17th, or the next business day»). It gets the trigger and the occurrence (its Key is the local
+// date and time in the zone of the trigger) and answers the trigger to run (it may have adjusted it) and whether to fire.
+// An occurrence the guard refuses is not recorded and does not use the replay cache, so a later pass can still fire it.
+type ScheduleGuard func(ctx context.Context, org string, t Trigger, o Occurrence) (Trigger, bool)
+
+// SetScheduleGuard installs the guard (nil removes it). Safe while the scheduler runs.
+func (s *Service) SetScheduleGuard(g ScheduleGuard) {
+	if g == nil {
+		s.guard.Store(nil)
+		return
+	}
+	s.guard.Store(&g)
 }
 
 type cachedTriggers struct {
@@ -546,6 +570,14 @@ func (s *Service) Runs(ctx context.Context, org, id string, limit int) ([]Run, e
 	return s.cfg.Store.Runs(ctx, org, id, min(limit, MaxRunsListed))
 }
 
+// RunsOf is the run log of an id that is not a stored trigger (a personal scheduled task fires under its own id).
+func (s *Service) RunsOf(ctx context.Context, org, id string, limit int) ([]Run, error) {
+	if limit <= 0 {
+		limit = DefaultRunsListed
+	}
+	return s.cfg.Store.Runs(ctx, org, id, min(limit, MaxRunsListed))
+}
+
 // ---- receiving ----
 
 // Headers are the ones that matter of a signed POST.
@@ -950,6 +982,9 @@ func (s *Service) Fire(ctx context.Context, org string, t Trigger, ev Event) Out
 	if requester == "" || s.cfg.Requests == nil {
 		return skip(SkipNoRequester, depth, lineage, hash, nil)
 	}
+	if s.cfg.RequesterActive != nil && !s.cfg.RequesterActive(ctx, org, requester, t.OfficeID) {
+		return skip(SkipRequesterLeft, depth, lineage, hash, map[string]any{"requester": requester})
+	}
 	reqID, err := s.cfg.Requests.SubmitTriggered(ctx, org, TriggeredRequest{Requester: requester, OfficeID: t.OfficeID, AgentID: t.AgentID,
 		Text: requestText(t, ev), TriggerID: t.ID})
 	if err != nil {
@@ -1122,10 +1157,24 @@ func (s *Service) Tick(ctx context.Context, orgs []string, holder string) int {
 		return 0
 	}
 	n := 0
+	s.xmu.Lock()
+	extras := append([]func(context.Context, string) int(nil), s.extras...)
+	s.xmu.Unlock()
 	for _, org := range orgs {
 		n += s.FireDue(ctx, org)
+		for _, f := range extras {
+			n += f(ctx, org)
+		}
 	}
 	return n
+}
+
+// AddScheduler registers another pass that runs on every tick of the scheduler, under the same lease (personal scheduled
+// tasks, the watched-folder queue). It returns how many requests it started.
+func (s *Service) AddScheduler(f func(ctx context.Context, org string) int) {
+	s.xmu.Lock()
+	s.extras = append(s.extras, f)
+	s.xmu.Unlock()
 }
 
 // FireDue fires the occurrences of the organization's schedules that came due since the last pass. What was missed more than
@@ -1155,7 +1204,14 @@ func (s *Service) FireDue(ctx context.Context, org string) int {
 			lo = t.UpdatedAt
 		}
 		for _, o := range c.Between(loc, lo, now, 12) {
-			out := s.Fire(ctx, org, t, Event{Type: "schedule.tick", IdemKey: "sched:" + o.Key, FileID: "sched:" + o.Key,
+			tt := t
+			if g := s.guard.Load(); g != nil {
+				var ok bool
+				if tt, ok = (*g)(ctx, org, t, o); !ok {
+					continue
+				}
+			}
+			out := s.Fire(ctx, org, tt, Event{Type: "schedule.tick", IdemKey: "sched:" + o.Key, FileID: "sched:" + o.Key,
 				Scheduled: o.Key, Quiet: true, Origin: Origin{Kind: "external"}})
 			if out.Started {
 				started++

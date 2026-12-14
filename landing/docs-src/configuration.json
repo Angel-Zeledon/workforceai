@@ -7,7 +7,9 @@
   "related": [
     "deployment",
     "security-model",
-    "auth-and-tenancy"
+    "auth-and-tenancy",
+    "data-controls",
+    "integrations"
   ],
   "es": {
     "title": "Referencia de configuración",
@@ -622,6 +624,97 @@
           "title": "Build con dominios separados",
           "text": "docker build \\\n  --build-arg NEXT_PUBLIC_API_URL=https://app.example.com/api/v1 \\\n  --build-arg NEXT_PUBLIC_WS_URL=wss://app.example.com/ws \\\n  -t aiworkforce-frontend ./frontend"
         }
+      },
+      {
+        "h": "Gobierno, datos y trazabilidad",
+        "paras": [
+          "Variables de despliegue añadidas con los controles de datos y de auditoría. Las credenciales de la nube de cada KMS (AWS, Google, Azure o Vault) se definen con las variables propias de cada proveedor: solo se activa el proveedor cuyas variables estén presentes."
+        ],
+        "table": {
+          "head": [
+            "Variable",
+            "Por defecto",
+            "Significado"
+          ],
+          "rows": [
+            [
+              "`CHANNEL_SIGNING_KEY`",
+              "(clave de proceso)",
+              "Clave de 32 o más caracteres que firma las sesiones del widget. Sin ella cada proceso usa su propia clave: las sesiones no sobreviven a un reinicio ni sirven entre varias instancias."
+            ],
+            [
+              "`CHANNEL_INBOUND_DOMAIN`",
+              "(vacío)",
+              "Dominio con el que se forma la dirección secreta de correo entrante de cada departamento."
+            ],
+            [
+              "`WORKFORCE_INSTANCE_ID`",
+              "nombre del host",
+              "Identifica a esta instancia en la cola de trabajos compartida."
+            ],
+            [
+              "`WORKFORCE_JOB_LEASE_SECONDS`",
+              "30",
+              "Duración de la reserva de un trabajo (mínimo 5): una instancia caída se reemplaza pasado ese tiempo."
+            ],
+            [
+              "`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS`",
+              "(vacío)",
+              "Llave de la plataforma en un KMS (`aws-kms`, `gcp-kms`, `azure-keyvault` o `vault-transit`) y, al rotarla, las anteriores como `tipo:referencia`."
+            ],
+            [
+              "`BYOK_LOCAL_KMS`",
+              "apagado",
+              "Con `on`, las llaves propias viven en la memoria del proceso. Solo para demos y pruebas."
+            ],
+            [
+              "`SIEM_STREAM`",
+              "encendido",
+              "Con `off` no se envía el registro de auditoría a los destinos SIEM de las empresas."
+            ],
+            [
+              "`TRACE_RETENTION_DAYS`",
+              "30",
+              "Días que se guardan las trazas de pensamiento."
+            ],
+            [
+              "`VENDOR_INTEGRATIONS`",
+              "(vacío: todas apagadas)",
+              "Conectores de producto encendidos: `on`, `all` o una lista como `github,slack`."
+            ],
+            [
+              "`SLACK_CHANNEL`",
+              "encendido",
+              "Con `off` se apaga el canal de Slack para personas."
+            ],
+            [
+              "`SSO_REDIRECT_URL`",
+              "(vacío)",
+              "URL de retorno del inicio de sesión único."
+            ],
+            [
+              "`TENANT_JANITOR`",
+              "encendido",
+              "Con `off` se detiene la limpieza de datos de organizaciones (borrado programado y cuentas de prueba vencidas)."
+            ],
+            [
+              "`LLM_ZERO_RETENTION` (runtime)",
+              "encendido",
+              "Envía `store: false` al endpoint oficial de OpenAI."
+            ],
+            [
+              "`PII_DEFAULT_MODE` (runtime)",
+              "`mask`",
+              "Modo de datos personales de las solicitudes que llegan sin modo."
+            ],
+            [
+              "`PROMPT_CACHE`, `SEMANTIC_CACHE` (runtime)",
+              "encendido",
+              "Puntos de caché de prompt, y permiso a las organizaciones para activar la caché semántica."
+            ]
+          ]
+        },
+        "note": "El detalle por proveedor de las variables de KMS está en «Protección de datos»."
       },
       {
         "h": "Verificación de correo y cuentas de prueba",
@@ -1314,6 +1407,97 @@
           "title": "Build for separate domains",
           "text": "docker build \\\n  --build-arg NEXT_PUBLIC_API_URL=https://app.example.com/api/v1 \\\n  --build-arg NEXT_PUBLIC_WS_URL=wss://app.example.com/ws \\\n  -t aiworkforce-frontend ./frontend"
         }
+      },
+      {
+        "h": "Governance, data and traceability",
+        "paras": [
+          "Deployment variables added with the data and audit controls. The cloud credentials of each KMS (AWS, Google, Azure or Vault) are defined with each provider's own variables: only the provider whose variables are present is activated."
+        ],
+        "table": {
+          "head": [
+            "Variable",
+            "Default",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "`CHANNEL_SIGNING_KEY`",
+              "(process key)",
+              "Key of 32 or more characters that signs widget sessions. Without it each process uses its own key: sessions do not survive a restart nor work across several instances."
+            ],
+            [
+              "`CHANNEL_INBOUND_DOMAIN`",
+              "(empty)",
+              "Domain used to form each department's secret inbound e-mail address."
+            ],
+            [
+              "`WORKFORCE_INSTANCE_ID`",
+              "host name",
+              "Identifies this instance in the shared job queue."
+            ],
+            [
+              "`WORKFORCE_JOB_LEASE_SECONDS`",
+              "30",
+              "Lease of a job (minimum 5): a dead instance is replaced after that long."
+            ],
+            [
+              "`PLATFORM_KMS_KIND`, `PLATFORM_KMS_KEY`, `PLATFORM_KMS_PREVIOUS`",
+              "(empty)",
+              "Platform key in a KMS (`aws-kms`, `gcp-kms`, `azure-keyvault` or `vault-transit`) and, when rotating, the previous ones as `kind:reference`."
+            ],
+            [
+              "`BYOK_LOCAL_KMS`",
+              "off",
+              "With `on`, own keys live in process memory. Only for demos and tests."
+            ],
+            [
+              "`SIEM_STREAM`",
+              "on",
+              "With `off` the audit log is not sent to the companies' SIEM destinations."
+            ],
+            [
+              "`TRACE_RETENTION_DAYS`",
+              "30",
+              "Days thought-audit traces are kept."
+            ],
+            [
+              "`VENDOR_INTEGRATIONS`",
+              "(empty: all off)",
+              "Product connectors turned on: `on`, `all` or a list such as `github,slack`."
+            ],
+            [
+              "`SLACK_CHANNEL`",
+              "on",
+              "With `off` the Slack channel for people is turned off."
+            ],
+            [
+              "`SSO_REDIRECT_URL`",
+              "(empty)",
+              "Return URL of single sign-on."
+            ],
+            [
+              "`TENANT_JANITOR`",
+              "on",
+              "With `off` the cleanup of organization data (scheduled deletion and expired trial accounts) stops."
+            ],
+            [
+              "`LLM_ZERO_RETENTION` (runtime)",
+              "on",
+              "Sends `store: false` to the official OpenAI endpoint."
+            ],
+            [
+              "`PII_DEFAULT_MODE` (runtime)",
+              "`mask`",
+              "Personal-data mode of requests that arrive without one."
+            ],
+            [
+              "`PROMPT_CACHE`, `SEMANTIC_CACHE` (runtime)",
+              "on",
+              "Prompt-cache breakpoints, and permission for organizations to turn the semantic cache on."
+            ]
+          ]
+        },
+        "note": "The per-provider detail of the KMS variables is in \"Data protection\"."
       },
       {
         "h": "Email verification and trial accounts",

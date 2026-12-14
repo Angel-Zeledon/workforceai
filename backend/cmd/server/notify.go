@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/application"
-	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/config"
+	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/mailer"

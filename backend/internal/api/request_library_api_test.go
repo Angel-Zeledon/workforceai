@@ -130,7 +130,7 @@ func TestRequestLibraryRulesOverHTTP(t *testing.T) {
 		t.Fatalf("private = %v", mine)
 	}
 	e.json("POST", api1+"/request-library/"+id+"/propose", luis, map[string]any{"office_id": legal}, 403) // not a member of Legal
-	e.json("POST", api1+"/request-library/"+id+"/propose", ana, map[string]any{"office_id": ventas}, 404)  // not theirs
+	e.json("POST", api1+"/request-library/"+id+"/propose", ana, map[string]any{"office_id": ventas}, 404) // not theirs
 	e.json("POST", api1+"/request-library/"+id+"/propose", luis, map[string]any{"office_id": ventas}, 200)
 	if rlHas(e.rlList(beto, ""), "Mi pedido") || !rlHas(e.rlList(ana, "?manage=1"), "Mi pedido") {
 		t.Fatal("a proposal is for its author and the lead only")

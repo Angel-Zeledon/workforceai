@@ -303,6 +303,20 @@ func (c *Client) Summarize(ctx context.Context, in application.SummarizeRequest)
 	return
 }
 
+// OCR implements application.OCRRuntime (POST /v1/ocr): structured reading of page images. The data policy, regions
+// and zero retention of the department travel with the body like in every other model call.
+func (c *Client) OCR(ctx context.Context, in application.OCRRequest) (out application.OCRResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/ocr", in, &out)
+	return
+}
+
+// Extract implements application.ExtractRuntime (POST /v1/extract): the values of a schema out of a document, through the
+// same provider policy as every call.
+func (c *Client) Extract(ctx context.Context, in application.ExtractRequest) (out application.ExtractResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/extract", in, &out)
+	return
+}
+
 // ContextSizes implements application.ContextSizeRuntime (POST /v1/context-sizes).
 func (c *Client) ContextSizes(ctx context.Context, in application.RunTaskRequest) (out application.ContextSizesResponse, err error) {
 	err = c.do(ctx, http.MethodPost, "/v1/context-sizes", in, &out)

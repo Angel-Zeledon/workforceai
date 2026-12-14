@@ -17,7 +17,9 @@ func TestFunctionsOfDirection(t *testing.T) {
 	member := e.member(owner, "member@example.com", auth.RoleMember)
 	tok := owner.AccessToken
 	adminID, otherID, memberID := e.userID(admin), e.userID(other), e.userID(member)
-	setting := func() int { return e.status("PUT", "/api/v1/permissions/default", admin, map[string]string{"level": "important"}) }
+	setting := func() int {
+		return e.status("PUT", "/api/v1/permissions/default", admin, map[string]string{"level": "important"})
+	}
 	e.register("newcomer@example.com", "N")
 	invite := func() int {
 		return e.status("POST", "/api/v1/auth/members", admin, map[string]any{"email": "newcomer@example.com", "role": "member"})

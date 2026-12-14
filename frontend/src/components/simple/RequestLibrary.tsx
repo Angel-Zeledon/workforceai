@@ -10,6 +10,8 @@ import {
 } from "@/lib/requestLibraryLogic";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
+import { GuidedForm } from "../automation/GuidedForm";
+import type { FormField } from "@/lib/automationLogic";
 
 // «Biblioteca» next to the message box of /asistente (docs: backend/internal/requestlib): the ready-to-use requests of
 // the person's department, the company and their own, with a search; choosing one asks for its blanks in a small form
@@ -70,13 +72,13 @@ function LibraryDialog({ agentId, agentIds, onPickAgent, onClose }: { agentId: s
     if (item.fields.length) setView({ kind: "fill", item });
     else finish(item, item.text);
   };
-  const finish = (item: LibItem, text: string) => {
+  const finish = (item: LibItem, text: string, counted = false) => {
     const switching = item.agent_id && item.agent_id !== agentId && agentIds.includes(item.agent_id);
     if (switching) onPickAgent(item.agent_id);
     onClose();
     // the box is rebuilt when the conversation changes: write once it exists
     window.setTimeout(() => writeInBox(text), switching ? 150 : 0);
-    void requestLibraryApi.use(item.id).catch(() => { /* the count is a nicety; the text is already in the box */ });
+    if (!counted) void requestLibraryApi.use(item.id).catch(() => { /* the count is a nicety; the text is already in the box */ });
   };
 
   const heading = (g: LibGroup) => g.key === "office" ? t("biblio.group.office", { name: officeName(g.office_id) }) : t(g.key === "company" ? "biblio.group.company" : "biblio.group.mine");
@@ -127,7 +129,13 @@ function LibraryDialog({ agentId, agentIds, onPickAgent, onClose }: { agentId: s
             </div>
           </>
         )}
-        {view.kind === "fill" && <FillForm item={view.item} agentId={agentId} agentIds={agentIds} onBack={() => setView({ kind: "list" })} onDone={(text) => finish(view.item, text)} />}
+        {view.kind === "fill" && view.item.guided && (
+          <div className="overflow-y-auto px-4 pb-4">
+            <GuidedForm itemId={view.item.id} title={view.item.title} form={view.item.form as FormField[]} onCancel={() => setView({ kind: "list" })}
+              onReady={(text, agent) => finish({ ...view.item, agent_id: agent || view.item.agent_id }, text, true)} />
+          </div>
+        )}
+        {view.kind === "fill" && !view.item.guided && <FillForm item={view.item} agentId={agentId} agentIds={agentIds} onBack={() => setView({ kind: "list" })} onDone={(text) => finish(view.item, text)} />}
         {view.kind === "new" && <NewMine text={view.text} onBack={() => setView({ kind: "list" })} onSaved={() => { setView({ kind: "list" }); load(); }} />}
       </div>
     </div>

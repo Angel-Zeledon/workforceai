@@ -31,8 +31,10 @@ type Janitor struct {
 	Interval   time.Duration // default 15 minutes
 	TrialGrace time.Duration // default 7 days after trial_expires_at
 	// Shredder destroys the pseudonym mappings of erased people whose grace is over (Service.ShredDue). Optional.
-	Shredder interface{ ShredDue(ctx context.Context) (int64, error) }
-	Log        *slog.Logger
+	Shredder interface {
+		ShredDue(ctx context.Context) (int64, error)
+	}
+	Log *slog.Logger
 }
 
 // RunResult reports one janitor pass.

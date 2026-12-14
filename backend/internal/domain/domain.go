@@ -119,6 +119,44 @@ type StructuredOutput struct {
 	// NoSources marks a deliverable of a financial nature that read nothing: it travels with a visible warning
 	// («sin fuentes»). Set by the backend.
 	NoSources bool `json:"no_sources,omitempty"`
+	// Method is the analysis of a spreadsheet or table in plain words, step by step, as the agent declared it (the
+	// backend bounds and masks it; the formulas it can verify are shown from the workbook itself).
+	Method []string `json:"method,omitempty"`
+	// Signals marks every figure of the deliverable as sourced, calculated or unsupported (set by the backend from
+	// the checked citations, never taken from the runtime).
+	Signals *ReviewSignals `json:"signals,omitempty"`
+}
+
+// Signal statuses of a figure.
+const (
+	SignalSourced     = "sourced"     // «con fuente»: a verified citation backs it
+	SignalCalculated  = "calculated"  // «calculado»: the backend redid the arithmetic over figures the task saw
+	SignalUnsupported = "unsupported" // «sin fuente — revísalo»: nothing backs it
+)
+
+// Signal is one figure of the deliverable and what backs it.
+type Signal struct {
+	Value  string `json:"value"`
+	Label  string `json:"label,omitempty"`
+	Status string `json:"status"`
+	// Where the figure is written: summary | finding | metric | recommendation.
+	Where string `json:"where,omitempty"`
+	// Method: for a calculated figure, the formula as written ("(1000+2500)*0.13").
+	Method string `json:"method,omitempty"`
+	// Source: for a sourced figure, what backs it (title, place in the file).
+	Source *CitationSource `json:"source,omitempty"`
+	// Reason: for an unsupported figure that WAS cited, why the citation failed (not_seen, value_mismatch, location_mismatch...).
+	Reason string `json:"reason,omitempty"`
+}
+
+// ReviewSignals is the review aid of a deliverable: how many of its figures stand on a source.
+type ReviewSignals struct {
+	Items       []Signal `json:"items"`
+	Sourced     int      `json:"sourced"`
+	Calculated  int      `json:"calculated"`
+	Unsupported int      `json:"unsupported"`
+	// Banner: at least one figure has nothing behind it; the deliverable shows a clear warning.
+	Banner bool `json:"banner"`
 }
 
 // Kinds of OutputSource.
@@ -200,20 +238,28 @@ type Citation struct {
 // (connector item metadata). It never carries third-party content beyond what
 // the task already stored.
 type CitationSource struct {
-	TaskID     string     `json:"task_id,omitempty"`
-	Title      string     `json:"title,omitempty"`
-	AgentID    string     `json:"agent_id,omitempty"`
-	ArtifactID string     `json:"artifact_id,omitempty"`
-	Sheet      string     `json:"sheet,omitempty"`
-	Cell       string     `json:"cell,omitempty"`
-	CellValue  string     `json:"cell_value,omitempty"`
-	FileID     string     `json:"file_id,omitempty"`
-	Path       string     `json:"path,omitempty"`
-	Version    int        `json:"version,omitempty"`
-	Provider   string     `json:"provider,omitempty"`
-	Tool       string     `json:"tool,omitempty"`
-	ItemID     string     `json:"item_id,omitempty"`
-	ReadAt     *time.Time `json:"read_at,omitempty"`
+	TaskID     string `json:"task_id,omitempty"`
+	Title      string `json:"title,omitempty"`
+	AgentID    string `json:"agent_id,omitempty"`
+	ArtifactID string `json:"artifact_id,omitempty"`
+	Sheet      string `json:"sheet,omitempty"`
+	Cell       string `json:"cell,omitempty"`
+	CellValue  string `json:"cell_value,omitempty"`
+	FileID     string `json:"file_id,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Version    int    `json:"version,omitempty"`
+	// Page, Slide and Range (with Sheet) are the exact place inside the file that was checked to hold the figure;
+	// FromOCR says the page is a scan read by OCR. Set only when the backend located the passage there.
+	Page    int    `json:"page,omitempty"`
+	Slide   int    `json:"slide,omitempty"`
+	Range   string `json:"range,omitempty"`
+	FromOCR bool   `json:"from_ocr,omitempty"`
+	// Formula: for a calculated figure, the arithmetic that was redone.
+	Formula  string     `json:"formula,omitempty"`
+	Provider string     `json:"provider,omitempty"`
+	Tool     string     `json:"tool,omitempty"`
+	ItemID   string     `json:"item_id,omitempty"`
+	ReadAt   *time.Time `json:"read_at,omitempty"`
 }
 
 // Review verdicts (Q1).

@@ -48,7 +48,7 @@ func TestDriveSharesBetweenOffices(t *testing.T) {
 		t.Fatal("400 codes")
 	}
 	post(o.beto, "/Offices/Legal/Casos", "dep_nope", 404)
-	post(carla, "/Offices/Legal/Casos", compras, 404)                       // not a member of the owner (private)
+	post(carla, "/Offices/Legal/Casos", compras, 404)                                     // not a member of the owner (private)
 	if post(o.beto, "/Offices/Ventas/x.md", compras, 403)["code"] != "read_only_folder" { // open office: beto only reads
 		t.Fatal("read_only_folder")
 	}

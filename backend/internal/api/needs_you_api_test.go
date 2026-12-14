@@ -106,11 +106,11 @@ func TestNeedsYouFollowsTheRulesOfEachSource(t *testing.T) {
 	}
 	old := time.Now().UTC().Add(-time.Hour)
 	beto, ana := n.e.userID(n.beto), n.e.userID(n.ana)
-	n.question("q-hr", "hr", "", old)          // nobody launched it: owners and admins, of the private office only
-	n.question("q-legal", "legal", "", old)    // nobody launched it: owners and admins
-	n.question("q-beto", "sales", beto, old)   // for beto
-	n.question("q-ana", "legal", ana, old)     // for ana
-	n.question("q-ana-hr", "hr", ana, old)     // for ana, of the private office: she launched it, so she sees it
+	n.question("q-hr", "hr", "", old)        // nobody launched it: owners and admins, of the private office only
+	n.question("q-legal", "legal", "", old)  // nobody launched it: owners and admins
+	n.question("q-beto", "sales", beto, old) // for beto
+	n.question("q-ana", "legal", ana, old)   // for ana
+	n.question("q-ana-hr", "hr", ana, old)   // for ana, of the private office: she launched it, so she sees it
 	inHR, inSales := n.suggestion("hr", "a"), n.suggestion("sales", "b")
 	n.proposal("tp-hr", "hr")
 	n.proposal("tp-sales", "sales")

@@ -1,8 +1,11 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/requestlib"
 )
@@ -24,6 +28,9 @@ import (
 //	POST   /request-library/{id}/propose   {office_id}: the author proposes their private request to a department they belong to
 //	POST   /request-library/{id}/publish   the lead of the office publishes a proposal (or brings back an archived one)
 //	POST   /request-library/{id}/use       counts one use (published, or the author's own)
+//	POST   /request-library/{id}/fill      {answers}: the guided form -> {text, agent_id, version}; every answer is validated by its
+//	                                       type (errors per field, with the field's help) and inserted as data, never as instructions
+//	GET    /request-library/{id}/versions  the history of the form (who changed it and when)
 //	DELETE /request-library/{id}           archive
 //
 // The server decides who sees what: items of a private office are only for its members, whoever asks.
@@ -38,6 +45,8 @@ func (s *server) mountRequestLibrary(r chi.Router) {
 	r.With(write).Post("/request-library/{id}/propose", s.rlPropose)
 	r.With(write).Post("/request-library/{id}/publish", s.rlPublish)
 	r.With(write).Post("/request-library/{id}/use", s.rlUse)
+	r.With(write).Post("/request-library/{id}/fill", s.rlFill)
+	r.Get("/request-library/{id}/versions", s.rlVersions)
 	r.With(write).Delete("/request-library/{id}", s.rlArchive)
 }
 
@@ -100,15 +109,19 @@ func (a rlAccess) manage(office string) bool {
 
 type rlView struct {
 	requestlib.Item
-	Fields  []string `json:"fields"`
-	Mine    bool     `json:"mine"`
-	CanEdit bool     `json:"can_edit"`
+	Fields  []string           `json:"fields"`
+	Form    []requestlib.Field `json:"form"` // the effective schema: typed fields, plus a text field for every untyped blank
+	Mine    bool               `json:"mine"`
+	CanEdit bool               `json:"can_edit"`
 }
 
 func (a rlAccess) view(it requestlib.Item) rlView {
 	mine := it.Author == a.uid
 	edit := a.manage(it.OfficeID) || mine && (it.Status == requestlib.Private || it.Status == requestlib.Proposed)
-	return rlView{Item: it, Fields: append([]string{}, requestlib.Fields(it.Text)...), Mine: mine, CanEdit: edit}
+	if it.Schema == nil {
+		it.Schema = []requestlib.Field{}
+	}
+	return rlView{Item: it, Fields: append([]string{}, requestlib.Fields(it.Text)...), Form: requestlib.Effective(it.Text, it.Schema), Mine: mine, CanEdit: edit}
 }
 
 // usable: published in an office of the person (or the company), or their own private or proposed request.
@@ -197,6 +210,7 @@ func (s *server) rlCreate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.rlRecord(r, it, "requestlib.created")
 	writeJSON(w, http.StatusCreated, a.view(it))
 }
 
@@ -218,12 +232,13 @@ func (s *server) rlLoad(w http.ResponseWriter, r *http.Request) (rlAccess, reque
 	return a, it, true
 }
 
-func (s *server) rlSave(w http.ResponseWriter, r *http.Request, a rlAccess, it requestlib.Item, code int) {
+func (s *server) rlSave(w http.ResponseWriter, r *http.Request, a rlAccess, it requestlib.Item, code int, action string) {
 	it.UpdatedAt = time.Now().UTC()
 	if err := s.RequestLibrary.Put(r.Context(), s.org(r), it); err != nil {
 		s.fail(w, err)
 		return
 	}
+	s.rlRecord(r, it, action)
 	writeJSON(w, code, a.view(it))
 }
 
@@ -240,8 +255,11 @@ func (s *server) rlUpdate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	it.Title, it.Text, it.AgentID = in.Title, in.Text, in.AgentID
-	s.rlSave(w, r, a, it, http.StatusOK)
+	if it.Title != in.Title || it.Text != in.Text || it.AgentID != in.AgentID || !reflect.DeepEqual(it.Schema, in.Schema) {
+		it.Version++ // a change of what the form asks or says is a new version, kept in the history
+	}
+	it.Title, it.Text, it.AgentID, it.Schema = in.Title, in.Text, in.AgentID, in.Schema
+	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.updated")
 }
 
 func (s *server) rlPropose(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +283,7 @@ func (s *server) rlPropose(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it.OfficeID, it.Status = in.OfficeID, requestlib.Proposed
-	s.rlSave(w, r, a, it, http.StatusOK)
+	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.proposed")
 }
 
 func (s *server) rlPublish(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +296,7 @@ func (s *server) rlPublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it.Status = requestlib.Published
-	s.rlSave(w, r, a, it, http.StatusOK)
+	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.published")
 }
 
 func (s *server) rlArchive(w http.ResponseWriter, r *http.Request) {
@@ -291,7 +309,7 @@ func (s *server) rlArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it.Status = requestlib.Archived
-	s.rlSave(w, r, a, it, http.StatusOK)
+	s.rlSave(w, r, a, it, http.StatusOK, "requestlib.archived")
 }
 
 func (s *server) rlUse(w http.ResponseWriter, r *http.Request) {
@@ -310,4 +328,125 @@ func (s *server) rlUse(w http.ResponseWriter, r *http.Request) {
 	}
 	it.Uses = n
 	writeJSON(w, http.StatusOK, a.view(it))
+}
+
+// rlRecord audits a change of a request and keeps the new state of its form in the version history.
+func (s *server) rlRecord(r *http.Request, it requestlib.Item, action string) {
+	if s.Rec != nil {
+		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: action, Entity: "request_library", EntityID: it.ID,
+			Details: map[string]any{"office_id": it.OfficeID, "status": it.Status, "version": it.Version, "fields": len(it.Schema)}})
+	}
+	if v, ok := s.RequestLibrary.(requestlib.Versioned); ok && (action == "requestlib.created" || action == "requestlib.updated") {
+		_ = v.AddVersion(r.Context(), s.org(r), requestlib.VersionEntry{ItemID: it.ID, Version: it.Version, Title: it.Title, Text: it.Text,
+			Schema: it.Schema, AgentID: it.AgentID, ChangedBy: s.uid(r), ChangedAt: time.Now().UTC()})
+	}
+}
+
+func (s *server) rlVersions(w http.ResponseWriter, r *http.Request) {
+	a, it, ok := s.rlLoad(w, r)
+	if !ok {
+		return
+	}
+	if !a.manage(it.OfficeID) && it.Author != a.uid {
+		s.fail(w, domain.ErrNotFound)
+		return
+	}
+	out := []requestlib.VersionEntry{}
+	if v, ok := s.RequestLibrary.(requestlib.Versioned); ok {
+		var err error
+		if out, err = v.Versions(r.Context(), s.org(r), it.ID); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"versions": out, "current": it.Version})
+}
+
+// rlResolver checks the answers that point at something of the company as the person who fills the form.
+type rlResolver struct {
+	s      *server
+	a      rlAccess
+	office string
+}
+
+func (x rlResolver) Person(_ context.Context, id string) (string, bool) {
+	if x.a.m == nil {
+		return "", false
+	}
+	p, ok := x.a.m.Person(id)
+	if !ok || x.a.m.Guest(id) {
+		return "", false
+	}
+	if x.office != "" && !x.a.m.IsMember(id, x.office) {
+		return "", false // only people of the department the request works for
+	}
+	return p.Name, true
+}
+
+func (x rlResolver) File(ctx context.Context, path string) (string, bool) {
+	if x.s.Drive == nil {
+		return "", false
+	}
+	if x.s.Drive.PersonAccess(ctx, x.a.uid, path) == drive.AccessNone {
+		return "", false // a file the person cannot read does not exist for them
+	}
+	f, err := x.s.Drive.FileByPath(ctx, path)
+	if err != nil {
+		return "", false
+	}
+	return f.Path, true
+}
+
+func (x rlResolver) Department(_ context.Context, id string) (string, bool) {
+	if x.a.m == nil || !x.a.exists(id) {
+		return "", false
+	}
+	if id == offices.GeneralID {
+		return "General", true
+	}
+	if !x.a.m.CanEnter(x.a.v, id) {
+		return "", false
+	}
+	o, _ := x.a.m.Office(id)
+	return o.Name, true
+}
+
+// rlFill turns the answers of a guided form into a well-formed request.
+func (s *server) rlFill(w http.ResponseWriter, r *http.Request) {
+	a, it, ok := s.rlLoad(w, r)
+	if !ok {
+		return
+	}
+	if !a.usable(it) {
+		s.fail(w, fmt.Errorf("%w: request", domain.ErrNotFound))
+		return
+	}
+	var in struct {
+		Answers map[string]string `json:"answers"`
+	}
+	if err := s.decode(w, r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	office := it.OfficeID
+	if office == offices.GeneralID {
+		office = ""
+	}
+	vals, err := requestlib.Validate(r.Context(), requestlib.Effective(it.Text, it.Schema), in.Answers, rlResolver{s: s, a: a, office: office})
+	var fe *requestlib.FormError
+	if errors.As(err, &fe) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "La información del formulario no es válida", "code": "invalid_form",
+			"message": "Revisa los campos marcados.", "fields": fe.Fields})
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	n, _ := s.RequestLibrary.AddUse(r.Context(), s.org(r), it.ID)
+	if s.Rec != nil {
+		s.Rec.Audit(r.Context(), domain.AuditLog{Actor: s.actor(r), Action: "requestlib.form_filled", Entity: "request_library", EntityID: it.ID,
+			Details: map[string]any{"office_id": it.OfficeID, "version": it.Version, "fields": len(vals)}})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"text": requestlib.Render(it.Text, vals), "agent_id": it.AgentID, "version": it.Version, "uses": n})
 }

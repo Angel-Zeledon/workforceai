@@ -344,7 +344,7 @@ func TestConnectionsStoreDatabaseConfig(t *testing.T) {
 	}
 }
 
-// Migration 820: a connection may belong to a department (office); '' is General.
+// Migration 820: a connection may belong to a department (office); ” is General.
 func TestConnectionsStoreOffice(t *testing.T) {
 	env := testStore(t)
 	ctx := context.Background()
@@ -400,5 +400,50 @@ func TestRecentApprovedHoldsOnPostgres(t *testing.T) {
 	}
 	if got, _ := cs.ListRecentApprovedHolds(ctx, "org-a", now.Add(-180*24*time.Hour), 1); len(got) != 1 {
 		t.Fatalf("limit not applied: %d", len(got))
+	}
+}
+
+func TestConnectionUserTokensPostgres(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	cs := &ConnStore{S: env.Store}
+	now := time.Now().UTC()
+	put := func(org, conn, user string) {
+		if err := cs.PutUserToken(ctx, connections.UserToken{OrgID: org, ConnectionID: conn, UserID: user, Sealed: []byte(user), CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("org-a", "c1", "ana")
+	put("org-a", "c2", "ana")
+	put("org-a", "c1", "beto")
+	put("org-a", "c1", "ana") // upsert
+	if n, _ := cs.CountConnectionTokens(ctx, "org-a", "c1"); n != 2 {
+		t.Fatalf("count = %d", n)
+	}
+	if _, err := cs.GetUserToken(ctx, "org-b", "c1", "ana"); !errors.Is(err, connections.ErrNotFound) {
+		t.Fatalf("another organization must not see the row: %v", err)
+	}
+	if rows, _ := cs.TakeUserTokens(ctx, "org-b", "ana"); len(rows) != 0 {
+		t.Fatalf("another organization took %d rows", len(rows))
+	}
+	rows, err := cs.TakeUserTokens(ctx, "org-a", "ana")
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("take = %d, %v", len(rows), err)
+	}
+	if _, err := cs.GetUserToken(ctx, "org-a", "c1", "ana"); !errors.Is(err, connections.ErrNotFound) {
+		t.Fatal("ana's tokens must be gone")
+	}
+	if rows, _ := cs.TakeConnectionTokens(ctx, "org-a", "c1"); len(rows) != 1 || rows[0].UserID != "beto" {
+		t.Fatalf("connection take = %+v", rows)
+	}
+	st := connections.OAuthState{StateHash: "h-personal", OrgID: "org-a", ConnectionID: "c1", UserID: "ana", Personal: true, VerifierEnc: []byte{1}, RedirectURI: "https://x", ExpiresAt: now.Add(time.Minute)}
+	if err := cs.PutOAuthState(ctx, st); err != nil {
+		t.Fatal(err)
+	}
+	got, err := cs.ConsumeOAuthState(ctx, "h-personal", now)
+	if err != nil || !got.Personal {
+		t.Fatalf("state = %+v, %v", got, err)
 	}
 }

@@ -50,9 +50,9 @@ func (t *GatewayTool) Name() string { return ToolName }
 // SideEffect implements application.NativeTool.
 func (t *GatewayTool) SideEffect(action string) (bool, bool) {
 	switch action {
-	case ActList, ActRead, ActSearch, ActRecent:
+	case ActList, ActRead, ActSearch, ActRecent, ActTemplates:
 		return false, true
-	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement:
+	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement, ActRedline, ActFillTemplate:
 		return true, true
 	}
 	return false, false
@@ -72,9 +72,12 @@ func Specs() []struct {
 		{ActSearch, "query, path?, limit?, mode? (keyword|semantic|hybrid)", "Search passages (with path, page or line, snippet) and names in the folders you can read", true},
 		{ActRecent, "days? (14), by? (me|anyone), kind? (pdf|sheet|doc|image|text|ext), path?, limit?", "The files the person who asked uploaded, changed or moved in the last days, grouped by folder (only the folders you can see; the others are counted as no access)", true},
 		{ActWrite, "path, content, message?, expected_version?, tags?", "Create a text file or add a version (free in your desk and your projects)", false},
-		{ActWriteDocument, "path (.xlsx|.docx|.pdf|.md|.csv), document, message?, tags?", "Create a real office document from a structured document (sheets for xlsx; title + blocks for docx/pdf); same zones and approvals as write", false},
+		{ActWriteDocument, "path (.xlsx|.docx|.pptx|.pdf|.md|.csv), document (pptx: {title, slides:[{layout?, title, subtitle?, bullets?, text?, table?, chart?, image?, notes?}]}, built on the department template), message?, tags?", "Create a real office document from a structured document (sheets for xlsx; title + blocks for docx/pdf); same zones and approvals as write", false},
 		{ActIncomeStatement, "path (.xlsx), company, invoices[], currency?, rates?, locale?", "Build the income statement from invoice rows: the backend adds up, classifies and checks (duplicates, totals that do not match, other currencies, unreadable) and writes an Excel with Detail / Income statement / To review; same zones and approvals as write", false},
-		{ActEdit, "path | file_id, expected_version, ops, message?", "Precise edit of an existing text, docx or xlsx file: a list of operations applied all-or-nothing as a new version; same zones and approvals as write", false},
+		{ActEdit, "path | file_id, expected_version, ops, message?", "Precise edit of an existing text, docx, xlsx or pptx file (docx: replace/delete/insert_after/insert_before/comment as tracked changes by default on documents you did not write; pptx: replace/add_slide/remove_slide/move_slide/set_notes/set_title/set_bullets): a list of operations applied all-or-nothing as a new version; same zones and approvals as write", false},
+		{ActRedline, "path | file_id (a .docx contract), issues [{clause, risk, deviation, original_text, suggested_text, page, playbook_clause?}], output_path?, table_path?", "Review output: writes a copy of the contract with the suggested changes as tracked changes and a comment per issue, plus an issues table (xlsx); the original is never touched; same zones and approvals as write", false},
+		{ActTemplates, "", "List the model files (Excel, Word) your department keeps as templates: what each serves and the fields and tables it takes. Use one with fill_template instead of building the document from scratch", true},
+		{ActFillTemplate, "path, template (id, name or kind of deliverable), values? {field: value}, tables? {table: [{column: value}]}, message?, tags?", "Fill a COPY of a department template and write it: its formulas, styles, headers and numbering stay as the department made them; the backend checks required data and types and tells you what to correct; same zones and approvals as write", false},
 		{ActMove, "path, to", "Move or rename a file (free inside your desk and projects)", false},
 		{ActDelete, "path", "Move a file to the trash (needs approval)", false},
 	}
@@ -169,7 +172,7 @@ func (t *GatewayTool) Run(ctx context.Context, c application.GatewayCall, approv
 		if p == "" {
 			p = argStr(c.Args, "path")
 		}
-		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement {
+		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement || action == ActRedline || action == ActFillTemplate {
 			if action == ActEdit && t.NotifyEdit != nil {
 				from, _ := rr.Data["previous_version"].(int)
 				to, _ := rr.Data["version"].(int)
@@ -240,12 +243,16 @@ func writeVerb(action string) string {
 		return "Guardar documento"
 	case ActEdit:
 		return "Editar archivo"
+	case ActRedline:
+		return "Guardar revisión del contrato"
 	case ActMove:
 		return "Mover archivo"
 	case ActDelete:
 		return "Borrar archivo"
 	case ActIncomeStatement:
 		return "Crear estado de resultados"
+	case ActFillTemplate:
+		return "Guardar documento con la plantilla del departamento"
 	}
 	return "Cambiar archivo"
 }

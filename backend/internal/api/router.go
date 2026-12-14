@@ -5,7 +5,9 @@ import (
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
+	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
 	"aiworkforce/backend/internal/siem"
 	"cmp"
@@ -48,12 +50,14 @@ import (
 	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
+	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
+	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -62,9 +66,11 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
+	"aiworkforce/backend/internal/extractions"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
+	"aiworkforce/backend/internal/glossary"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
@@ -75,6 +81,7 @@ import (
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
+	"aiworkforce/backend/internal/mytasks"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/officetemplates"
@@ -104,6 +111,7 @@ import (
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/slo"
+	"aiworkforce/backend/internal/status"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
 	"aiworkforce/backend/internal/triggers"
@@ -175,6 +183,8 @@ type Deps struct {
 	Artifacts *artifacts.Service
 	// Drive serves /drive/* (drive.go): the organization's files. Optional.
 	Drive *drive.Service
+	// OCR (optional) reads scanned pages into text with their position (answer_sources.go).
+	OCR *drive.OCRService
 	// AgentFolders (optional) evaluates the folder access of agents for /agents/{id}/folder-access and
 	// /drive/folder-access (folder_access.go) with the project directory; nil = Drive without project folders.
 	AgentFolders *drive.AgentFS
@@ -196,6 +206,8 @@ type Deps struct {
 	// Offices serves /offices/*, /agents/directory, /agents/{id}/access and /memory/notes (offices.go): E2 offices,
 	// agent owners and visibility, office and personal memory. Optional.
 	Offices *offices.Service
+	// DocAssets serves the clause playbook and the PowerPoint template of a department (docassets.go). Optional.
+	DocAssets *docassets.Service
 	// <<< corporate organization model
 	// SoD serves /periods (periods closed by a sign-off and their reopening, periods.go). Optional.
 	SoD *application.SoD
@@ -246,6 +258,10 @@ type Deps struct {
 	ExtAgents *extagents.Service
 	// DocRetention is the retention of documents by type with a janitor and a preview (document_retention.go). Optional.
 	DocRetention *docretention.Service
+	// Evidence builds the signed audit-evidence package for SOC 2 / ISO 27001 reviews (evidence_status.go). Optional.
+	Evidence EvidenceBuilder
+	// Status serves the public status page data (evidence_status.go). Optional.
+	Status *status.Service
 	// Pilots is the bounded pilot of a corporation: sponsor, named people, criteria, dashboard, decision (pilots.go). Optional.
 	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
@@ -262,6 +278,9 @@ type Deps struct {
 	Absences *absences.Service
 	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
 	HouseRules *houserules.Service
+	// DocTemplates and Glossary serve /doc-templates and /glossary (doc_templates.go): «Mi plantilla» and the words of each department. Optional.
+	DocTemplates *doctemplate.Service
+	Glossary     *glossary.Service
 	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
 	DataGuard *dataguard.Service
@@ -285,6 +304,14 @@ type Deps struct {
 	SLO *slo.Service
 	// Triggers serves the event triggers of a department (triggers.go) and the public POST /triggers/{id}/events. Optional.
 	Triggers *triggers.Service
+	// Cycles serves the calendar of a department (country, business days, its cycle and the one-click recurring tasks) and the
+	// suggestions of the chat that follow the moment of the cycle (cycles.go). Optional.
+	Cycles *cycles.Service
+	// MyTasks serves the scheduled tasks of a person (my_tasks.go), Extractions the extraction of a watched folder to a table
+	// (extractions.go) and Voice the dictation of the composer (voice.go). All optional: nil leaves its routes off.
+	MyTasks     *mytasks.Service
+	Extractions *extractions.Service
+	Voice       *VoiceDeps
 	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
@@ -402,6 +429,10 @@ type Deps struct {
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
 	VendorIntegrations *integrations.Policy
+	// M365 is the Microsoft 365 entry (Teams bot and Office add-ins, internal/m365); M365Config what the deployment registered in
+	// Microsoft. Optional: nil leaves the routes unmounted.
+	M365       *m365.Service
+	M365Config M365Config
 	// AllowedOrigins is the CORS/WebSocket origin allow-list (see originPolicy).
 	AllowedOrigins []string
 	// EnableDemoReset registers POST /api/v1/demo/reset (admin role when auth is on).
@@ -430,6 +461,9 @@ func NewRouter(d Deps) http.Handler {
 		d.MaxBodyBytes = 1 << 20
 	}
 	s := &server{Deps: d, origins: newOriginPolicy(d.AllowedOrigins, d.AuthEnabled)}
+	if d.M365 != nil {
+		d.M365.Assistant = m365Assistant{s} // the router of /asistente run as a person (m365.go)
+	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer, s.cors)
@@ -462,15 +496,18 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
+		s.mountStatusPublic(r)    // public status page: health of the components and the published incidents
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
+		s.mountM365Public(r)      // Microsoft 365: the Teams bot endpoint and the Office add-ins (m365.go)
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
 		s.mountTriggersPublic(r)  // event triggers: POST /triggers/{id}/events, authenticated by its HMAC signature
 		s.mountChannelsPublic(r)  // entry points: API token, department e-mail webhook, intranet widget (channels.go)
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
+		s.mountExtDocsPublic(r)   // Microsoft 365 / Google Drive: where the consent screen returns the person
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.pilotGate, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
@@ -525,6 +562,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r)  // corporate organization model
 			s.mountOffices(r)   // E2 offices, agent owners and visibility, team memory
+			s.mountDocAssets(r) // playbooks and PowerPoint templates of a department (docassets.go)
 			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
@@ -542,6 +580,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountFeedback(r)       // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r)   // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountExternalAgents(r) // agents of other platforms registered here: governed calls, kill switch (external_agents.go)
+			s.mountEvidence(r)       // signed evidence package for the auditor: compliance or platform function (evidence_status.go)
 			s.mountDocRetention(r)   // retention of documents by type: policies down the tree, janitor, preview (document_retention.go)
 			s.mountPilots(r)         // bounded pilot: named people, criteria, dashboard, decision (pilots.go)
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
@@ -555,12 +594,17 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
-			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountHouseRules(r)   // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountDocTemplates(r) // «Mi plantilla» and the glossary of each department (doc_templates.go)
 			s.mountPIIMode(r)
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
 			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
+			s.mountMyTasks(r)       // scheduled tasks of a person (my_tasks.go)
+			s.mountExtractions(r)   // watched folder -> table (extractions.go)
+			s.mountVoice(r)         // dictation in the composer (voice.go)
 			s.mountTriggers(r)      // event triggers per department, ERP profiles and report (triggers.go)
+			s.mountCycles(r)        // calendar of a department and its recurring tasks; /me/suggestions (cycles.go)
 			s.mountDLP(r)           // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
@@ -574,6 +618,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link
+			s.mountM365(r)   // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
 			s.mountV2(r)
 			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)

@@ -35,7 +35,9 @@ func newCommentsRig(t *testing.T) *commentsRig {
 	return r
 }
 
-func (r *commentsRig) url(fileID, sub string) string { return api1 + "/drive/files/" + fileID + "/comments" + sub }
+func (r *commentsRig) url(fileID, sub string) string {
+	return api1 + "/drive/files/" + fileID + "/comments" + sub
+}
 
 func (r *commentsRig) list(token, fileID string, q string) []map[string]any {
 	r.e.t.Helper()
@@ -188,7 +190,7 @@ func TestAnchoredCommentsPermissions(t *testing.T) {
 		t.Fatalf("viewer list = %v", got)
 	}
 	for _, tc := range []struct{ method, path string }{
-		{"POST", r.url(id, "")}, {"PATCH", r.url(id, "/" + cid)}, {"POST", r.url(id, "/"+cid+"/request-change")},
+		{"POST", r.url(id, "")}, {"PATCH", r.url(id, "/"+cid)}, {"POST", r.url(id, "/"+cid+"/request-change")},
 	} {
 		if c := r.e.status(tc.method, tc.path, viewer, map[string]any{"body": "x", "quote": payQuote, "resolved": true, "agent_id": "legal"}); c != 403 {
 			t.Fatalf("viewer %s %s = %d, want 403", tc.method, tc.path, c)
@@ -214,7 +216,7 @@ func TestAnchoredCommentsAcrossOrganizations(t *testing.T) {
 	cid := r.add(r.ana, id, map[string]any{"body": "Revisar", "quote": payQuote})["id"].(string)
 	stranger := r.e.register("stranger-fc@example.com", "Stranger").AccessToken
 	for _, tc := range []struct{ method, path string }{
-		{"GET", r.url(id, "")}, {"POST", r.url(id, "")}, {"PATCH", r.url(id, "/" + cid)}, {"POST", r.url(id, "/"+cid+"/request-change")},
+		{"GET", r.url(id, "")}, {"POST", r.url(id, "")}, {"PATCH", r.url(id, "/"+cid)}, {"POST", r.url(id, "/"+cid+"/request-change")},
 	} {
 		if c := r.e.status(tc.method, tc.path, stranger, map[string]any{"body": "x", "quote": payQuote, "resolved": true, "agent_id": "legal"}); c != 404 {
 			t.Fatalf("stranger %s %s = %d, want 404", tc.method, tc.path, c)

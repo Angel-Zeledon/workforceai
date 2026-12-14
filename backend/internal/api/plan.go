@@ -130,7 +130,7 @@ func (s *server) putOrgPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	org, actor := s.org(r), s.actor(r)
-	before :=s.planLimits(r.Context(), org).ID
+	before := s.planLimits(r.Context(), org).ID
 	if _, err := s.Notify.Plans.Change(r.Context(), org, body.Plan, actor); err != nil {
 		if errors.Is(err, notify.ErrUnknownPlan) {
 			err = errors.Join(domain.ErrInvalid, err)

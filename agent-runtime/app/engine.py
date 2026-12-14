@@ -26,6 +26,8 @@ from .models import (
     RouteResponse,
     RunTaskRequest,
     RunTaskResponse,
+    ExtractRequest,
+    ExtractResponse,
     SummarizeRequest,
     SummarizeResponse,
     SynthesizeRequest,
@@ -34,7 +36,7 @@ from .models import (
 
 if TYPE_CHECKING:  # avoid a circular import (estimate.py imports engine.py)
     from .estimate import EstimateRequest, EstimateResponse
-    from .models import SplitRequest, SplitResponse
+    from .models import OCRResponse, SplitRequest, SplitResponse
 
 log = logging.getLogger("agent_runtime")
 
@@ -196,6 +198,15 @@ class AgentEngine(abc.ABC):
                                  usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,
                                              cost_usd=0.0, duration_ms=0))
 
+    async def ocr(self, req) -> "OCRResponse":
+        """Structured OCR (simulation): deterministic, no model looks at the pages."""
+        from .models import OCRPage, OCRResponse, Usage
+        from .vision import prepare_images, sim_ocr_pages
+
+        imgs, _ = prepare_images(req.images)
+        return OCRResponse(pages=[OCRPage.model_validate(p) for p in sim_ocr_pages(imgs)],
+                           usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
+
     async def summarize(self, req: SummarizeRequest) -> SummarizeResponse:
         """Slash commands: compact / meeting conclusion / daily summary. Default: deterministic extractive summary."""
         from .commands import sim_summary, sim_usage_tokens
@@ -205,6 +216,13 @@ class AgentEngine(abc.ABC):
         n_in, n_out = sim_usage_tokens(req, text)
         return SummarizeResponse(text=text, usage=Usage(model="simulation-claude-sonnet", input_tokens=n_in,
                                                        output_tokens=n_out, cost_usd=estimate_cost(n_in, n_out), duration_ms=0))
+
+    async def extract(self, req: ExtractRequest) -> ExtractResponse:
+        """Field extraction. Default (simulation): nothing is read, nothing is invented; the backend sends the value to review."""
+        from .models import Usage
+
+        return ExtractResponse(values=[], usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,
+                                                      cost_usd=0.0, duration_ms=0))
 
     def test_provider(self, cfg) -> dict:
         """Test double for the provider connection test (SIMULATION: no network, deterministic).

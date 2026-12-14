@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeGraph is a Microsoft Graph that answers like the documented API, for tests (no network).
@@ -25,21 +26,28 @@ type fakeGraph struct {
 	groups  map[string]string // user id -> JSON of the memberships
 	// counters
 	ContentCalls map[string]int
-	DeltaCalls   int
-	TokenCalls   int
-	Auth         []string
+	// delegated side: consent code -> account, accounts whose grant is closed, and what each account can open
+	codes      map[string]string
+	closed     map[string]bool
+	readable   map[string]map[string]bool // account -> item id -> can open
+	clock      func() time.Time
+	UserAuth   []string // paths asked with a person's token: "<account> <path>"
+	DeltaCalls int
+	TokenCalls int
+	Auth       []string
 }
 
 func newFakeGraph(t *testing.T) *fakeGraph {
 	f := &fakeGraph{t: t, Secret: "s3cret", deltas: map[string][]string{}, perms: map[string]string{}, labels: map[string]string{}, content: map[string]string{},
-		gone: map[string]bool{}, users: map[string]string{}, groups: map[string]string{}, ContentCalls: map[string]int{}}
+		gone: map[string]bool{}, users: map[string]string{}, groups: map[string]string{}, ContentCalls: map[string]int{},
+		codes: map[string]string{}, closed: map[string]bool{}, readable: map[string]map[string]bool{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
 }
 
 func (f *fakeGraph) connector() *Graph {
-	return &Graph{TenantID: "tenant", ClientID: "app", ClientSecret: f.Secret, Base: f.srv.URL + "/v1.0", AuthBase: f.srv.URL, HTTP: f.srv.Client()}
+	return &Graph{TenantID: "tenant", ClientID: "app", ClientSecret: f.Secret, Base: f.srv.URL + "/v1.0", AuthBase: f.srv.URL, HTTP: f.srv.Client(), Now: f.clock}
 }
 
 func (f *fakeGraph) setPerms(id, json string) { f.mu.Lock(); f.perms[id] = json; f.mu.Unlock() }
@@ -68,7 +76,39 @@ func (f *fakeGraph) serve(w http.ResponseWriter, r *http.Request) {
 			reply(`{"error":"invalid_client","error_description":"AADSTS7000215 secret text that must never reach a screen"}`)
 			return
 		}
-		reply(`{"access_token":"tok","expires_in":3600}`)
+		switch r.Form.Get("grant_type") {
+		case "authorization_code":
+			acct, ok := f.codes[r.Form.Get("code")]
+			if !ok || r.Form.Get("code_verifier") == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				reply(`{"error":"invalid_grant"}`)
+				return
+			}
+			delete(f.codes, r.Form.Get("code")) // a code works once
+			reply(`{"access_token":"u:` + acct + `","refresh_token":"r:` + acct + `","expires_in":3600}`)
+		case "refresh_token":
+			acct := strings.TrimPrefix(r.Form.Get("refresh_token"), "r:")
+			if !strings.HasPrefix(r.Form.Get("refresh_token"), "r:") || f.closed[acct] {
+				w.WriteHeader(http.StatusBadRequest)
+				reply(`{"error":"invalid_grant"}`)
+				return
+			}
+			reply(`{"access_token":"u:` + acct + `","refresh_token":"r:` + acct + `","expires_in":3600}`)
+		case "urn:ietf:params:oauth:grant-type:jwt-bearer":
+			a := r.Form.Get("assertion")
+			if !strings.HasPrefix(a, "a:") || r.Form.Get("requested_token_use") != "on_behalf_of" {
+				w.WriteHeader(http.StatusBadRequest)
+				reply(`{"error":"invalid_grant"}`)
+				return
+			}
+			reply(`{"access_token":"u:` + strings.TrimPrefix(a, "a:") + `","expires_in":3600}`)
+		default:
+			reply(`{"access_token":"tok","expires_in":3600}`)
+		}
+		return
+	}
+	if tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "); strings.HasPrefix(tok, "u:") {
+		f.serveUser(w, r, strings.TrimPrefix(tok, "u:"))
 		return
 	}
 	if r.Header.Get("Authorization") != "Bearer tok" {
@@ -143,4 +183,38 @@ func mustJSON(t *testing.T, s string) string {
 		t.Fatalf("bad test json: %s", s)
 	}
 	return s
+}
+
+// serveUser answers as Microsoft does for a person's own token: only what that person may open.
+func (f *fakeGraph) serveUser(w http.ResponseWriter, r *http.Request, acct string) {
+	f.UserAuth = append(f.UserAuth, acct+" "+r.URL.Path)
+	p := strings.TrimPrefix(r.URL.Path, "/v1.0")
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case p == "/me":
+		u, ok := f.users[acct]
+		if !ok {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(u))
+	case p == "/me/transitiveMemberOf":
+		id := "U?"
+		var u struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal([]byte(f.users[acct]), &u) == nil {
+			id = u.ID
+		}
+		_, _ = w.Write([]byte(`{"value":` + f.groups[id] + `}`))
+	case strings.HasPrefix(p, "/drives/d1/items/"):
+		id := strings.TrimPrefix(p, "/drives/d1/items/")
+		if f.gone[id] || f.readable[acct] == nil || !f.readable[acct][id] {
+			w.WriteHeader(http.StatusNotFound) // Graph hides what the person cannot open
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"` + id + `"}`))
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
 }

@@ -66,7 +66,7 @@ func TestMCPDiscoverThenCreateConnection(t *testing.T) {
 		t.Fatalf("create = %d %s", resp.StatusCode, raw)
 	}
 	var c struct {
-		ID     string             `json:"id"`
+		ID     string              `json:"id"`
 		Source *connections.Source `json:"source"`
 	}
 	_ = json.Unmarshal(raw, &c)

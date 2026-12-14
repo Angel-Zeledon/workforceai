@@ -93,25 +93,25 @@ func wireOffices(pg *postgres.Store, store application.Store, authStore auth.Sto
 
 // departmentWiring is what wireDepartments seals (nil parts are skipped).
 type departmentWiring struct {
-	AuthOn    bool
+	AuthOn bool
 	// MultiOffice is MULTI_OFFICE_AGENTS (off by default: see config.Config.MultiOfficeAgents).
 	MultiOffice bool
-	PG        *postgres.Store
-	Store     application.Store
-	AuthStore auth.Store
-	Chart     *orgchart.Service
-	Rec       *application.Recorder
-	Memory    *memory.Service
-	Orch      *application.Orchestrator
-	Notify    *notify.Service
-	Slack     *slackapp.Service
+	PG          *postgres.Store
+	Store       application.Store
+	AuthStore   auth.Store
+	Chart       *orgchart.Service
+	Rec         *application.Recorder
+	Memory      *memory.Service
+	Orch        *application.Orchestrator
+	Notify      *notify.Service
+	Slack       *slackapp.Service
 	// Absences (optional) is the substitute approver: its active windows add substitutes to ApprovalPolicy and its
 	// Eligible check is the policy's CanSubstitute.
 	Absences *absences.Service
 	Conns    *connections.Service
-	Drive     *drive.Service
-	Skills    *skills.Service
-	Log       *slog.Logger
+	Drive    *drive.Service
+	Skills   *skills.Service
+	Log      *slog.Logger
 }
 
 // wireDepartments builds the offices (E2) and installs everything D3 seals a private department with: the office
@@ -131,6 +131,7 @@ func wireDepartments(w departmentWiring) *offices.Service {
 	if svc == nil {
 		return nil
 	}
+	wireDocAssetsOffices(docAssets(w.PG), svc) // the playbook and the PowerPoint template follow the department tree
 	if w.Conns != nil {
 		w.Conns.AgentOffice = agentOffices{svc: svc}.AgentOffice // D3: a department's connections serve its agents only
 	}
@@ -139,10 +140,10 @@ func wireDepartments(w departmentWiring) *offices.Service {
 			w.Log.Warn("offices: block tasks of a removed agent", "agent", agentID, "office", officeID, "err", err)
 		}
 	})
-	w.Orch.SetOfficeScope(agentOffices{svc: svc}) // the office a request is asked from scopes agents, memory and files
+	w.Orch.SetOfficeScope(agentOffices{svc: svc})             // the office a request is asked from scopes agents, memory and files
 	w.Orch.SetAgentOffice(agentOffices{svc: svc}.AgentOffice) // F6: a stalled task is reassigned inside its department
 	if w.AuthOn && w.Drive != nil {
-		w.Drive.SetPeople(officePeople{svc: svc}) // office folders: member edits, open reads, private none
+		w.Drive.SetPeople(officePeople{svc: svc})       // office folders: member edits, open reads, private none
 		w.Drive.SetShareOffices(officePeople{svc: svc}) // D4: files shared between departments
 		// agents work in their office folder and never beyond the person they work for
 		w.Drive.SetAgentOffices(agentOffices{svc: svc})

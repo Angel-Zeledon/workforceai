@@ -85,9 +85,9 @@ func TestApprovalCarriesRecipientHistory(t *testing.T) {
 	_, pending := p.outboxItem(gw, "sales") // pending send to laura@acme.com
 	p.past(gw, "h1", "sales", connections.HoldSent, 3*24*time.Hour, "Laura@Acme.com")
 	p.past(gw, "h2", "sales", connections.HoldSent, 10*24*time.Hour, "laura@acme.com", "otro@acme.com")
-	p.past(gw, "h3", "sales", connections.HoldCancelled, time.Hour, "laura@acme.com")                      // cancelled: not a send
-	p.past(gw, "h4", "sales", connections.HoldSent, 400*24*time.Hour, "laura@acme.com")                    // beyond the lookback
-	p.past(gw, "h5", "hr", connections.HoldSent, 2*24*time.Hour, "laura@acme.com")                         // a private office's
+	p.past(gw, "h3", "sales", connections.HoldCancelled, time.Hour, "laura@acme.com")   // cancelled: not a send
+	p.past(gw, "h4", "sales", connections.HoldSent, 400*24*time.Hour, "laura@acme.com") // beyond the lookback
+	p.past(gw, "h5", "hr", connections.HoldSent, 2*24*time.Hour, "laura@acme.com")      // a private office's
 	for _, tc := range []struct {
 		who   string
 		token string

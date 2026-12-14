@@ -1,0 +1,253 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "direction",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "dir.comite_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Comité de dirección (cada lunes)",
+          "note": "Resumen semanal de los departamentos."
+        },
+        "en": {
+          "title": "Management committee (every Monday)",
+          "note": "Weekly summary of the departments."
+        },
+        "pt": {
+          "title": "Comitê de direção (toda segunda)",
+          "note": "Resumo semanal dos departamentos."
+        }
+      },
+      "task": {
+        "agent_role": "direction",
+        "offset_bdays": -1,
+        "audience": "leader",
+        "hour": 8,
+        "folder": "Dirección",
+        "i18n": {
+          "es": {
+            "text": "Prepara el resumen para el comité semanal de dirección: por departamento, lo que avanzó, lo que está detenido y lo que espera una decisión. Máximo una página.",
+            "suggestion": "Prepara el resumen del comité semanal"
+          },
+          "en": {
+            "text": "Prepare the summary for the weekly management committee: by department, what moved, what is stalled and what awaits a decision. One page at most.",
+            "suggestion": "Prepare the weekly committee summary"
+          },
+          "pt": {
+            "text": "Prepare o resumo para o comitê semanal de direção: por departamento, o que avançou, o que está parado e o que aguarda decisão. No máximo uma página.",
+            "suggestion": "Prepare o resumo do comitê semanal"
+          }
+        }
+      }
+    },
+    {
+      "id": "dir.revision_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 6
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión mensual de resultados",
+          "note": "Después del cierre contable."
+        },
+        "en": {
+          "title": "Monthly results review",
+          "note": "After the accounting close."
+        },
+        "pt": {
+          "title": "Revisão mensal de resultados",
+          "note": "Depois do fechamento contábil."
+        }
+      },
+      "task": {
+        "agent_role": "direction",
+        "offset_bdays": -1,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Dirección",
+        "i18n": {
+          "es": {
+            "text": "Prepara la revisión mensual de {{mes_anterior}}: resultados contra presupuesto por departamento, gasto de agentes contra su tope y los asuntos que necesitan una decisión de dirección.",
+            "suggestion": "Prepara la revisión mensual de resultados de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "Prepare the {{mes_anterior}} monthly review: results against budget by department, agent spend against its cap and the matters that need a management decision.",
+            "suggestion": "Prepare the monthly results review for {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "Prepare a revisão mensal de {{mes_anterior}}: resultados contra orçamento por departamento, gasto dos agentes contra seu teto e os assuntos que precisam de decisão da direção.",
+            "suggestion": "Prepare a revisão mensal de resultados de {{mes_anterior}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "dir.consejo_trimestral",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 15,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Consejo trimestral",
+          "note": "Informe del trimestre para el consejo."
+        },
+        "en": {
+          "title": "Quarterly board meeting",
+          "note": "The quarter's report for the board."
+        },
+        "pt": {
+          "title": "Conselho trimestral",
+          "note": "Relatório do trimestre para o conselho."
+        }
+      },
+      "task": {
+        "agent_role": "direction",
+        "offset_bdays": -5,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Dirección",
+        "i18n": {
+          "es": {
+            "text": "Prepara el borrador del informe trimestral para el consejo: resultados del trimestre, cumplimiento, riesgos abiertos y decisiones que se piden. Cada cifra con su fuente.",
+            "suggestion": "Prepara el informe del trimestre para el consejo"
+          },
+          "en": {
+            "text": "Prepare the draft quarterly report for the board: the quarter's results, compliance, open risks and decisions requested. Every figure with its source.",
+            "suggestion": "Prepare the quarter's report for the board"
+          },
+          "pt": {
+            "text": "Prepare o rascunho do relatório trimestral para o conselho: resultados do trimestre, conformidade, riscos abertos e decisões solicitadas. Cada número com sua fonte.",
+            "suggestion": "Prepare o relatório do trimestre para o conselho"
+          }
+        }
+      }
+    },
+    {
+      "id": "dir.presupuesto_inicio",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 1,
+        "months": [
+          10
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Arranque del presupuesto anual",
+          "note": "Ciclo de presupuesto: octubre a diciembre."
+        },
+        "en": {
+          "title": "Annual budget kick-off",
+          "note": "Budget cycle: October to December."
+        },
+        "pt": {
+          "title": "Início do orçamento anual",
+          "note": "Ciclo orçamentário: outubro a dezembro."
+        }
+      },
+      "task": {
+        "agent_role": "direction",
+        "offset_bdays": -3,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Dirección",
+        "i18n": {
+          "es": {
+            "text": "Prepara el arranque del presupuesto del próximo año: supuestos, plantilla por departamento con el gasto real del año como base y el calendario de revisiones hasta diciembre.",
+            "suggestion": "Prepara el arranque del presupuesto del próximo año"
+          },
+          "en": {
+            "text": "Prepare the kick-off of next year's budget: assumptions, a template per department with this year's actual spend as the base and the review calendar through December.",
+            "suggestion": "Prepare the kick-off of next year's budget"
+          },
+          "pt": {
+            "text": "Prepare o início do orçamento do próximo ano: premissas, modelo por departamento com o gasto real do ano como base e o calendário de revisões até dezembro.",
+            "suggestion": "Prepare o início do orçamento do próximo ano"
+          }
+        }
+      }
+    },
+    {
+      "id": "dir.presupuesto_aprobacion",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          12
+        ],
+        "roll": "back"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Aprobación del presupuesto anual",
+          "note": "Cierre del ciclo de presupuesto."
+        },
+        "en": {
+          "title": "Annual budget approval",
+          "note": "Close of the budget cycle."
+        },
+        "pt": {
+          "title": "Aprovação do orçamento anual",
+          "note": "Encerramento do ciclo orçamentário."
+        }
+      },
+      "task": {
+        "agent_role": "direction",
+        "offset_bdays": -5,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Dirección",
+        "i18n": {
+          "es": {
+            "text": "Prepara el paquete de aprobación del presupuesto: cifras por departamento, cambios contra el año anterior, topes propuestos para agentes y lo que queda sin asignar.",
+            "suggestion": "Prepara el paquete de aprobación del presupuesto"
+          },
+          "en": {
+            "text": "Prepare the budget approval package: figures by department, changes against the previous year, proposed agent caps and what remains unallocated.",
+            "suggestion": "Prepare the budget approval package"
+          },
+          "pt": {
+            "text": "Prepare o pacote de aprovação do orçamento: números por departamento, mudanças contra o ano anterior, tetos propostos para agentes e o que fica sem alocar.",
+            "suggestion": "Prepare o pacote de aprovação do orçamento"
+          }
+        }
+      }
+    }
+  ]
+}

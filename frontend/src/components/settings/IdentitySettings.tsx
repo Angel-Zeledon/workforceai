@@ -5,6 +5,8 @@ import { identityApi, type IdentityPolicy } from "@/lib/identityApi";
 import { ErrorLine } from "../connections/shared";
 import { IdCard, IdCheck, idErrorKey } from "./identityShared";
 import { IdentitySso } from "./IdentitySso";
+import { IdentitySaml } from "./IdentitySaml";
+import { IdentityGroups } from "./IdentityGroups";
 import { IdentityDomains } from "./IdentityDomains";
 import { IdentityScim } from "./IdentityScim";
 import { IdentityDirectory } from "./IdentityDirectory";
@@ -45,7 +47,9 @@ export function IdentitySettings() {
       <PolicyCard version={version} />
       <IdentityDomains onChanged={bump} />
       <IdentitySso onChanged={bump} />
+      <IdentitySaml onChanged={bump} />
       <IdentityScim />
+      <IdentityGroups />
       <IdentityDirectory />
     </div>
   );

@@ -1,0 +1,207 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"strings"
+
+	"aiworkforce/backend/internal/api"
+	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/config"
+	"aiworkforce/backend/internal/controls"
+	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/drive"
+	"aiworkforce/backend/internal/extractions"
+	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/mytasks"
+	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/triggers"
+	"aiworkforce/backend/internal/voice"
+)
+
+// officeStillBelongs says whether a person still belongs to a department: a member, or one who leads it (everybody
+// belongs to General while they are in the company). With authentication off (the open demo) there are no people to lose.
+func officeStillBelongs(authOn bool, of *offices.Service) func(ctx context.Context, org, user, office string) bool {
+	return func(ctx context.Context, org, user, office string) bool {
+		if !authOn {
+			return true
+		}
+		m, err := of.Model(ctx, org)
+		if err != nil {
+			return false // fail closed: unreadable = nobody runs
+		}
+		if m.IsMember(user, office) {
+			return true
+		}
+		_, ok := m.Person(user)
+		return ok && office != offices.GeneralID && m.IsLead(user, office)
+	}
+}
+
+type myTaskPeople struct {
+	belongs func(ctx context.Context, org, user, office string) bool
+}
+
+func (p myTaskPeople) Active(ctx context.Context, org, user, office string) bool {
+	return p.belongs(ctx, org, user, office)
+}
+
+// wireMyTasks builds the scheduled tasks of a person on top of the triggers service: same schedules, same safety checks.
+func wireMyTasks(cfg config.Config, pg *postgres.Store, rec *application.Recorder, tr *triggers.Service, agents triggers.Team, of *offices.Service, dr *drive.Service) *mytasks.Service {
+	if tr == nil || of == nil {
+		return nil
+	}
+	var st mytasks.Store = mytasks.NewMemStore()
+	if pg != nil {
+		st = pg.MyTasks()
+	}
+	svc := mytasks.New(mytasks.Config{Store: st, Firer: tr, People: myTaskPeople{officeStillBelongs(cfg.AuthEnabled, of)}, Agents: agents,
+		FolderWritable: func(ctx context.Context, org, user, path string) bool {
+			return dr != nil && dr.PersonAccess(application.WithOrg(ctx, org), user, path) == drive.AccessEdit
+		},
+		Audit: func(ctx context.Context, org, actor, action, id string, d map[string]any) {
+			rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: "my_task", EntityID: id, Details: d})
+		}})
+	tr.AddScheduler(svc.FireDue)
+	return svc
+}
+
+// extractionFiles reads the text of a file of the drive as pages (a form feed separates the pages of a PDF).
+type extractionFiles struct{ dr *drive.Service }
+
+func (e extractionFiles) Text(ctx context.Context, org, fileID string, version int) (extractions.Document, error) {
+	ctx = application.WithOrg(ctx, org)
+	f, err := e.dr.GetFile(ctx, fileID)
+	if err != nil {
+		return extractions.Document{}, err
+	}
+	var sb strings.Builder
+	for off := 0; sb.Len() < extractions.MaxFileChars; {
+		r, err := e.dr.ReadText(ctx, f, version, off, drive.MaxReadChars)
+		if err != nil {
+			return extractions.Document{}, err
+		}
+		sb.WriteString(r.Text)
+		if !r.More {
+			break
+		}
+		off = r.NextStart
+	}
+	return extractions.Document{Path: f.Path, Pages: strings.Split(sb.String(), "\f")}, nil
+}
+
+// extractionIO reads and writes the .xlsx of a department with the drive's own versioning (the system is the author).
+type extractionIO struct{ dr *drive.Service }
+
+func (e extractionIO) Read(ctx context.Context, org, path string) ([]byte, bool, error) {
+	ctx = application.WithOrg(ctx, org)
+	f, err := e.dr.FileByPath(ctx, path)
+	if err != nil {
+		if err == domain.ErrNotFound || strings.Contains(err.Error(), "not found") {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	rc, _, err := e.dr.Open(ctx, f, 0)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rc.Close()
+	b, err := io.ReadAll(io.LimitReader(rc, 20<<20))
+	return b, true, err
+}
+
+func (e extractionIO) Write(ctx context.Context, org, path string, data []byte, message string) error {
+	_, err := e.dr.Write(application.WithOrg(ctx, org), drive.System(), drive.WriteInput{Path: path, Data: data, Message: message, Source: "extraction"})
+	return err
+}
+
+// wireExtractions builds the watched-folder extractions: the drive's version hook queues each new file and the scheduler of
+// the triggers works the queue in small batches.
+func wireExtractions(cfg config.Config, pg *postgres.Store, rec *application.Recorder, tr *triggers.Service, cw connWiring, guard *dataguard.Service,
+	budget triggers.Budget, dir triggers.Directory, dr *drive.Service, orch *application.Orchestrator) *extractions.Service {
+	if dr == nil || tr == nil {
+		return nil
+	}
+	var st extractions.Store = extractions.NewMemStore()
+	if pg != nil {
+		st = pg.Extractions()
+	}
+	reader := extractionReader(orch, cw)
+	svc := extractions.New(extractions.Config{Store: st, Files: extractionFiles{dr}, Extractor: reader,
+		Sheet: extractions.XLSXSheet{IO: extractionIO{dr}}, Directory: dir, Budget: budget,
+		Gate: func(ctx context.Context, org string) error {
+			if cw.ctl == nil {
+				return nil
+			}
+			s, err := cw.ctl.State(ctx, org)
+			if err != nil || s.KillSwitchLevel != "" && s.KillSwitchLevel != controls.LevelNone || s.Mode == controls.ModeReadOnly {
+				return context.Canceled
+			}
+			return nil
+		},
+		ModelAllowed: func(ctx context.Context, org, office string) string {
+			if guard == nil {
+				return ""
+			}
+			e := guard.Effective(ctx, org, office)
+			if e.ZeroRetentionRequired && len(e.ZDRAttested) == 0 {
+				return "zero_retention_unavailable"
+			}
+			return ""
+		},
+		Audit: func(ctx context.Context, org, actor, action, id string, d map[string]any) {
+			rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: "extraction", EntityID: id, Details: d})
+		}})
+	svc.Register(tr)
+	dr.AddVersionHook(func(ctx context.Context, org string, f drive.File, v drive.Version) {
+		go svc.OnFile(context.WithoutCancel(ctx), org, f.Path, f.ID, v.Version, v.Author.Kind)
+	})
+	return svc
+}
+
+// wireVoice builds dictation: the platform transcribes only when the department's data rules allow it.
+func wireVoice(cfg config.Config, cw connWiring, guard *dataguard.Service, of *offices.Service) *api.VoiceDeps {
+	d := &api.VoiceDeps{}
+	if key := strings.TrimSpace(os.Getenv("VOICE_GEMINI_API_KEY")); key != "" {
+		d.Transcriber = voice.Gemini{Key: key, Model: os.Getenv("VOICE_GEMINI_MODEL")}
+	} else if key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY")); key != "" {
+		d.Transcriber = voice.Gemini{Key: key, Model: os.Getenv("VOICE_GEMINI_MODEL")}
+	}
+	d.Policy = func(ctx context.Context, org, office string) (voice.Policy, bool) {
+		p := voice.Policy{}
+		if guard != nil {
+			e := guard.Effective(ctx, org, officeOrEmpty(office))
+			p = voice.Policy{ZeroRetentionRequired: e.ZeroRetentionRequired, ZDRAttested: e.ZDRAttested, DataRegions: e.DataRegions, ProviderRegions: e.ProviderRegions}
+			if len(e.DataRegions) == 1 && e.DataRegions[0] == "unavailable" {
+				p.Unreadable = true
+			}
+		}
+		paused := false
+		if cw.ctl != nil {
+			s, err := cw.ctl.State(ctx, org)
+			paused = err != nil || s.KillSwitchLevel != "" && s.KillSwitchLevel != controls.LevelNone || s.Mode == controls.ModeReadOnly
+		}
+		return p, paused
+	}
+	belongs := officeStillBelongs(cfg.AuthEnabled, of)
+	d.Member = func(ctx context.Context, org, user, office string) bool {
+		if of == nil {
+			return true
+		}
+		return belongs(ctx, org, user, office)
+	}
+	return d
+}
+
+func officeOrEmpty(o string) string {
+	if o == offices.GeneralID {
+		return ""
+	}
+	return o
+}
+
+var _ = bytes.MinRead

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"aiworkforce/backend/internal/docassets"
 	"context"
 	"fmt"
 	"log/slog"
@@ -144,7 +145,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 		dstore = &postgres.DriveStore{S: pg}
 	}
 	svc := drive.New(drive.Config{Store: dstore, Objects: sealedObjects(objects), OrgID: cfg.App.OrgID, Limits: driveLimits(objects), Log: log, PlanLimits: planLimits,
-		SpoolDir: os.Getenv("DRIVE_SPOOL_DIR"),
+		SpoolDir:  os.Getenv("DRIVE_SPOOL_DIR"),
 		WriteGate: driveReadOnlyGate(cw.ctl),
 		Audit: func(actx context.Context, org string, e drive.AuditEntry) {
 			d := map[string]any{"actor_kind": e.Actor.Kind}
@@ -159,7 +160,9 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 	doc = newDocIndex(log, pg, svc, cfg.App.OrgID)
 	if cw.gw != nil {
 		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
-			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL}, Suspects: cw.sus,
+			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
+			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store),
+			Templates: docHook, Terms: docHook}, Suspects: cw.sus, // «Mi plantilla» and the glossary (doc_templates.go)
 			CustomerOf: customerOf(cust), // B12: fs.* of a customer-scoped request stay inside that customer
 			AgentTools: func(actx context.Context, org, agentID string) ([]string, error) {
 				a, err := store.GetAgent(application.WithOrg(actx, org), org, agentID)
@@ -178,6 +181,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 				orch.NoteTaskFile(taskID, action, path) // the chat message of the task points to what it wrote
 			}}
 		cw.gw.AddNative(tool)
+		cw.gw.AddNative(&docassets.Tool{Svc: docAssets(pg), AgentTools: tool.AgentTools}) // playbook.get: the clause playbook of the agent's department
 	}
 	log.Info("drive ready", "agents_tool", drive.ToolName, "max_file_bytes", svc.Limits().MaxFileBytes, "max_upload_bytes", svc.Limits().MaxUploadBytes, "quota_bytes", svc.Limits().QuotaBytes,
 		"object_store", fmt.Sprintf("%T", objects))

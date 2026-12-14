@@ -20,7 +20,6 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
 	"aiworkforce/backend/internal/domain"
@@ -29,7 +28,9 @@ import (
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	redisinfra "aiworkforce/backend/internal/infrastructure/redis"
 	"aiworkforce/backend/internal/infrastructure/runtime"
+	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/outcomes"
@@ -119,6 +120,10 @@ func run(log *slog.Logger) error {
 	// Two-way Slack channel for humans: posts approval requests with buttons and keeps them up to date (bound later).
 	slackObs := &slackapp.Observer{Inner: pub}
 	pub = slackObs
+
+	// Microsoft 365 (Teams): offers approval requests as cards to the people who decide them (bound later).
+	m365Obs := &m365.Observer{Inner: pub}
+	pub = m365Obs
 
 	// Coins: the observer sees task.completed / project.status_changed after
 	// they were published and pays them in the background (internal/rewards).
@@ -229,6 +234,8 @@ func run(log *slog.Logger) error {
 
 	// Slack channel (bring-your-own app, secrets sealed with the vault; people mapped through the accounts).
 	slackSvc := wireSlack(log, cfg, pg, store, approvals, authStore, cw.ctl, cw.vault, rec, slackObs)
+	// Microsoft 365: Teams bot and Office add-ins (the company binds its own Microsoft tenant in Settings).
+	m365Svc, m365Cfg := wireM365(log, cfg, pg, store, approvals, authStore, cw.ctl, rec, m365Obs)
 
 	// Approval rules and the policy engine (organization rules as data, applied
 	// to every tool request) and the tamper-evident audit trail.
@@ -365,7 +372,7 @@ func run(log *slog.Logger) error {
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	extAgentsSvc := wireExtAgents(log, pg, rec, cw.vault, officesSvc, orch)                                      // agents of other platforms, governed here
-	houseRulesSvc, piiModeSvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID)                         // "Cómo trabajamos": before Recover, so resumed work already follows it
+	houseRulesSvc, piiModeSvc, docTemplatesSvc, glossarySvc := wireHouseRules(pg, officesSvc, orch, rt, cfg.App.OrgID)                         // "Cómo trabajamos": before Recover, so resumed work already follows it
 	dataProt = wireDataProtect(log, pg, store, authStore, officesSvc, extAgentsSvc, rt, cw.vault, cfg.App.OrgID) // zero retention, regions, own key, holdings, entry channels (dataprotect.go)
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
@@ -416,11 +423,13 @@ func run(log *slog.Logger) error {
 
 	deps := api.Deps{Cfg: cfg.App, SoD: sodSvc, Audit: auditSvc, Outcomes: outcomesStore, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
-		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, TrustShadow: trustShadow, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, Contracts: orgContracts, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, PIIMode: piiModeSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc, Intake: intakeSvc,
+		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, OCR: ws.ocr, DocTemplates: docTemplatesSvc, Glossary: glossarySvc, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, TrustShadow: trustShadow, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, Contracts: orgContracts, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, PIIMode: piiModeSvc, AgentCatalog: agentCatalog, Tenure: tenureSvc, Intake: intakeSvc,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
+	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
+	deps.M365, deps.M365Config = m365Svc, m365Cfg
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
@@ -444,6 +453,11 @@ func run(log *slog.Logger) error {
 	deps.DLP = wireDLP(pg, cw, officesSvc)
 	wireDLPToRuntime(rt, deps.DLP, cfg.App.OrgID) // the same rules also apply to what goes to the model
 	deps.Triggers = wireTriggers(ctx, cfg, pg, rec, cw, orch, store, officesSvc, ws.drive)
+	deps.Cycles = wireCycles(pg, rec, orch, store, officesSvc, deps.Triggers) // department cycle calendars and one-click recurring tasks
+	// Personal scheduled tasks, watched-folder extractions and dictation (personal_automation.go): they ride on the triggers scheduler.
+	deps.MyTasks = wireMyTasks(cfg, pg, rec, deps.Triggers, triggerRequests{inboxRequests{orch: orch, agents: store}}, officesSvc, ws.drive)
+	deps.Extractions = wireExtractions(cfg, pg, rec, deps.Triggers, cw, dataProt.guard, triggerBudget{orch: orch, of: officesSvc}, triggerDirectory{of: officesSvc, dr: ws.drive}, ws.drive, orch)
+	deps.Voice = wireVoice(cfg, cw, dataProt.guard, officesSvc)
 	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
 	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
 		return err
@@ -475,6 +489,7 @@ func run(log *slog.Logger) error {
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
 	}
+	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
@@ -483,7 +498,7 @@ func run(log *slog.Logger) error {
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
 	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
-	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
+	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps, cfg.UIBaseURL) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

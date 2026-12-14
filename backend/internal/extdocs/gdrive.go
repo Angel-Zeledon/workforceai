@@ -40,6 +40,9 @@ type DriveAPI struct {
 	IdentityBase string
 	HTTP         httpDoer
 	Now          func() time.Time
+	// OAuth client of the people's own accounts (see gdrive_delegated.go); the URLs default to Google's.
+	OAuthClientID, OAuthClientSecret          string
+	OAuthAuthURL, OAuthRevokeURL, UserInfoURL string
 
 	mu   sync.Mutex
 	toks map[string]*tokenCache

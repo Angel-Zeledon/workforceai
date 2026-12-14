@@ -3,7 +3,6 @@ package api
 import (
 	"net/http"
 
-
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
@@ -188,4 +187,3 @@ func (s *server) leaderLevelOK(w http.ResponseWriter, r *http.Request, agentID, 
 	}
 	return true
 }
-

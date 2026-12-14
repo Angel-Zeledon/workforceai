@@ -42,16 +42,16 @@ func (s *server) mountAgentTenure(r chi.Router) {
 // tenureOut is the stay as a person sees it. What the helper had in hand is shown only to who may manage it (the
 // titles of tasks of another department are not for everybody who sees the agent).
 type tenureOut struct {
-	EndsOn          string         `json:"ends_on"`
-	Status          string         `json:"status"` // active | ending | ended
-	DaysLeft        int            `json:"days_left"`
-	Extensions      int            `json:"extensions"`
-	EndedAt         *time.Time     `json:"ended_at,omitempty"`
-	InProgress      []tenure.Work  `json:"in_progress,omitempty"`
-	InProgressCount int            `json:"in_progress_count"`
-	CanManage       bool           `json:"can_manage"`
-	NoticeDays      int            `json:"notice_days"`
-	MaxDays         int            `json:"max_days"`
+	EndsOn          string        `json:"ends_on"`
+	Status          string        `json:"status"` // active | ending | ended
+	DaysLeft        int           `json:"days_left"`
+	Extensions      int           `json:"extensions"`
+	EndedAt         *time.Time    `json:"ended_at,omitempty"`
+	InProgress      []tenure.Work `json:"in_progress,omitempty"`
+	InProgressCount int           `json:"in_progress_count"`
+	CanManage       bool          `json:"can_manage"`
+	NoticeDays      int           `json:"notice_days"`
+	MaxDays         int           `json:"max_days"`
 }
 
 func toTenureOut(v tenure.View, can bool) *tenureOut {
