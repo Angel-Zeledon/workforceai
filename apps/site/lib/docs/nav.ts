@@ -180,6 +180,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/finetune',
       'api/prompts',
       'api/llm-tracing',
+      'api/ai-agents',
       'api/track-experiments',
       'api/mlflow-protocol',
     ],
