@@ -919,6 +919,12 @@ def create_app() -> FastAPI:
     app.include_router(genai_prompts_api.router, prefix="/api/v1")
     app.include_router(genai_traces_api.router, prefix="/api/v1")
     app.include_router(genai_settings_api.router, prefix="/api/v1")
+    # The same traces and prompts for clients of the MLflow REST protocol, and OTLP at /v1.
+    from pycaret_server.api import genai_compat as genai_compat_api
+
+    app.include_router(genai_compat_api.r3)
+    app.include_router(genai_compat_api.r2)
+    app.include_router(genai_compat_api.otlp)
 
     # Enterprise identity: two-factor, roles / group mappings / security policy,
     # SAML 2.0 single sign-on and SCIM 2.0 provisioning (one block, so parallel

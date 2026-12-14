@@ -59,7 +59,13 @@ _EXPANDS = {
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
 #: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
-_TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")
+_TRACKING_PREFIXES = (
+    "/api/v1/tracking/",
+    "/api/2.0/mlflow/",
+    "/api/3.0/mlflow/",
+    "/api/2.0/mlflow-artifacts/",
+    "/v1/",  # OTLP exporters (traces, metrics, logs)
+)
 
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
 #: A route listing several scopes accepts a key holding any one of them.
@@ -159,6 +165,7 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/2.0/mlflow/runs/search"): frozenset({"read", "track"}),
     ("POST", "/api/2.0/mlflow/experiments/search"): frozenset({"read", "track"}),
     ("POST", "/api/2.0/mlflow/logged-models/search"): frozenset({"read", "track"}),
+    ("POST", "/api/3.0/mlflow/traces/search"): frozenset({"read", "track"}),
     # Account, credential and billing routes: interactive session only. A key
     # that could mint keys would survive its own revocation.
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),
