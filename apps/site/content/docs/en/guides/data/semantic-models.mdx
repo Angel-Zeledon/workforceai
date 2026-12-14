@@ -1,0 +1,64 @@
+---
+title: "Semantic models"
+description: "Describe your tables, how they relate and the measures you report once, then ask for any measure by any column, including this period against the last one."
+status: complete
+updated: "2026-12-13"
+---
+
+A **semantic model** tells the platform how your tables fit together and which numbers you report. Once it exists you ask for a measure by a column ("revenue by customer country, by month") and the joins are done for you, the same way every time. It is a small declarative description, not a query language: there is no SQL to write and nothing you type is run as code.
+
+Open **Settings** and select **Semantic models**.
+
+## Tables
+
+A **table** (entity) is one data source the model reads, with a short key such as `orders`. Columns are detected from the data: numbers can be measured, dates can be grouped by period, the rest are dimensions.
+
+## Relationships
+
+A relationship says that a column in one table points at a column in another, for example the customer on an order.
+
+- **Many to one**: many orders point at one customer. The customer key must not repeat; if it does, the query is refused and tells you how many rows repeat.
+- **One to one**: each row matches at most one row in the other table.
+- Only one **active** relationship may link two tables, so the path is never ambiguous. Extra ones stay inactive and can be used for a single query.
+- A group of links that forms a cycle is refused.
+
+Filters and groupings travel from the "one" side to the "many" side. Grouping the numbers of the "one" side by a column of the "many" side (customers counted by order status) would repeat them, so it is refused with a clear message instead of giving a wrong number. Two measures from different tables ("revenue" from orders and "refunds" from returns) are added up separately and then joined on the grouping, so one never multiplies the other.
+
+## Measures
+
+A measure is a named number defined once.
+
+- **Aggregate**: sum, count of rows, distinct count, average, minimum or maximum of a column or a simple formula such as `price * quantity`, with optional filters.
+- **Governed metric**: points at a metric already approved in **Metrics**. The measure always uses the approved version and the answer shows which one. **Add governed metrics** adds a measure for each approved metric of the model's data sources; running it again adds nothing twice.
+- **Formula**: combines other measures with `+ - * /`, parentheses and the functions `abs`, `round`, `coalesce`, `min`, `max` and `safe_div`. Dividing by zero gives an empty value, never an error.
+
+### Time helpers
+
+Formulas can use these on any measure, including governed metrics and distinct counts. They need exactly one date grouping with a period (year, quarter, month or day) in the query.
+
+| Helper | Meaning |
+|---|---|
+| `prev_period(x)` | the value one period earlier |
+| `yoy(x)` | the same period one year earlier |
+| `ytd(x)`, `qtd(x)`, `mtd(x)` | accumulated since the start of the year, quarter or month (`mtd` needs days) |
+| `rolling(x, n)` | the total of the last n periods |
+| `rolling_avg(x, n)` | the average of the last n periods |
+| `growth(x)`, `yoy_growth(x)` | change against the previous period or the same period last year |
+
+Periods with no data appear with zero, and periods before your data starts are empty, not zero. A filter on the date column keeps whole periods and is applied after the calculation, so the year-on-year growth of a filtered year still sees the year before.
+
+## Hierarchies
+
+A hierarchy is an ordered set of levels to drill through: year, quarter, month, day for a date column, or columns such as country, region, city. A query names a level instead of a column.
+
+## Preview
+
+After saving, pick measures and one column to group by and select **Run**. Saving always makes a new version; the last 30 are kept and an older one can be queried by number.
+
+## Limits and safety
+
+A model holds up to 12 tables, 24 relationships, 60 measures and 12 hierarchies. Queries have caps on the rows they load and touch, on groups and periods and on time. Evaluation accounts can keep up to 5 models and touch 5,000,000 rows per query; both numbers are on the **Usage** page. Everything runs on the stored data of the sources, which you must be able to read, with the same row and memory caps as Ask your data.
+
+## API
+
+Routes under `/api/v1/workspaces/{id}/semantic-models`: list, create, validate, read, save a new version, archive, `query` and `import-metrics`, plus `GET /api/v1/semantic-models/schema` for the vocabulary. Members read and query; editors and admins change models.
