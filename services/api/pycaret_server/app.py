@@ -866,6 +866,9 @@ def create_app() -> FastAPI:
     from pycaret_server.api import resource_access as resource_access_api  # perm-coherence
 
     app.include_router(resource_access_api.router, prefix="/api/v1")
+    from pycaret_server.perms import defaults as perm_defaults
+
+    perm_defaults.register()
     # SQL editor: read-only queries, visual builder, saved queries with parameters.
     from pycaret_server.api import queries as queries_api
 

@@ -31,7 +31,7 @@ from pycaret_server.db import ScimGroup, ScimGroupMember, User, WorkspaceMember,
 from pycaret_server.errors import ApiError
 from pycaret_server.perms import kinds, service
 from pycaret_server.perms import limits as perm_limits
-from pycaret_server.perms.models import PermGroup, PermGroupMember, ResourceGrant
+from pycaret_server.perms.models import PermGroup, PermGroupMember, PermSettings, ResourceGrant
 
 router = APIRouter(tags=["resource-access"])
 Db = Annotated[Session, Depends(get_db)]
@@ -340,3 +340,41 @@ def put_owner(
     service.transfer_owner(db, request, user, kind, row, body.user_id)
     db.commit()
     return service.access_report(db, kind, row)
+
+
+# ------------------------------------------------------------------ workspace default
+
+
+class SettingsBody(BaseModel):
+    default_visibility: Literal["workspace", "restricted"]
+
+
+@router.get("/workspaces/{workspace_id}/access-settings", summary="Default visibility of new items")
+def get_settings_(workspace_id: str, user: CurrentUser, db: Db) -> dict[str, Any]:
+    _require_access(user, db, workspace_id)
+    row = db.scalar(select(PermSettings).where(PermSettings.workspace_id == workspace_id))
+    return {"default_visibility": row.default_visibility if row is not None else "workspace"}
+
+
+@router.put("/workspaces/{workspace_id}/access-settings", summary="Set the default visibility of new items")
+def put_settings(
+    workspace_id: str, body: SettingsBody, request: Request, user: CurrentUser, db: Db
+) -> dict[str, Any]:
+    """Admins only. ``restricted``: new items start visible to their creator and admins only."""
+    from pycaret_server.api.workspaces import _require_admin
+
+    _require_admin(user, db, workspace_id)
+    row = db.scalar(select(PermSettings).where(PermSettings.workspace_id == workspace_id))
+    before = row.default_visibility if row is not None else "workspace"
+    if row is None:
+        row = PermSettings(workspace_id=workspace_id, default_visibility=body.default_visibility)
+        db.add(row)
+    row.default_visibility = body.default_visibility
+    row.updated_by = user.id
+    audit.record_event(
+        db, "access_settings.update", request=request, user_id=user.id, workspace_id=workspace_id,
+        target_type="workspace", target_id=workspace_id,
+        payload={"default_visibility": body.default_visibility, "previous": before},
+    )
+    db.commit()
+    return {"default_visibility": row.default_visibility}

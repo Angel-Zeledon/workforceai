@@ -9,11 +9,19 @@ import { membersApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 export function AccessGroupsCard() {
   const { t } = useTranslation('access');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
+  const { isAdmin } = useWorkspaceAccess(wsId);
+  const settings = useQuery({ queryKey: ['access-settings', wsId], queryFn: () => accessApi.settings(wsId), enabled: !!wsId });
+  const saveSettings = useMutation({
+    mutationFn: (v: 'workspace' | 'restricted') => accessApi.saveSettings(wsId, { default_visibility: v }),
+    onSuccess: (d) => qc.setQueryData(['access-settings', wsId], d),
+    onError: (e) => setError(errorMessage(e)),
+  });
   const list = useQuery({ queryKey: ['access-groups', wsId], queryFn: () => accessApi.groups(wsId), enabled: !!wsId });
   const members = useQuery({ queryKey: ['members', wsId], queryFn: () => membersApi.list(wsId), enabled: !!wsId });
   const [name, setName] = useState('');
@@ -71,6 +79,25 @@ export function AccessGroupsCard() {
       }
     >
       <p className="mb-3 text-sm text-ink-500 dark:text-ink-400">{t('groups.intro')}</p>
+      <div className="mb-4">
+        <div className="flex items-center gap-1">
+          <label className="field" htmlFor="acc-default">
+            {t('settings.defaultVisibility')}
+          </label>
+          <HelpTip id="workspace.accessDefaultVisibility" />
+        </div>
+        <select
+          id="acc-default"
+          className="input max-w-xs"
+          value={settings.data?.default_visibility ?? 'workspace'}
+          disabled={!isAdmin || saveSettings.isPending}
+          onChange={(e) => saveSettings.mutate(e.target.value as 'workspace' | 'restricted')}
+        >
+          <option value="workspace">{t('settings.workspace')}</option>
+          <option value="restricted">{t('settings.restricted')}</option>
+        </select>
+        {!isAdmin ? <p className="text-xs text-ink-500">{t('settings.adminOnly')}</p> : null}
+      </div>
       <form
         className="mb-3 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

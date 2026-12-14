@@ -560,6 +560,7 @@ def set_grant(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "acl_role_invalid", "the access role must be viewer, editor or owner"
         )
     check_principal(db, ws, ptype, pid)
+    require_sources_readable(db, actor, kind, row)
     if ptype == "user":
         _cap_for_user(db, spec, ws, pid, ROLE_LEVEL[role])
     existing = db.scalar(
@@ -614,6 +615,8 @@ def set_visibility(
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "acl_visibility_invalid", "visibility must be workspace or restricted"
         )
+    if visibility == "workspace":
+        require_sources_readable(db, actor, kind, row)
     acl = _ensure_acl(db, kind, row)
     before = acl.visibility
     acl.visibility = visibility
@@ -643,6 +646,56 @@ def transfer_owner(
     _audit(db, request, actor, "resource.access.owner", kind, row, owner_id=new_owner, previous_owner_id=before)
     invalidate(db)
     return acl
+
+
+def source_refs(db: Session, kind: str, row: Any) -> list[tuple[str, str]]:
+    """The datasets and saved queries whose results an item shows (what sharing it passes on)."""
+    out: list[tuple[str, str]] = []
+    if kind in ("pivot", "query"):
+        if getattr(row, "data_source_id", None):
+            out.append(("data_source", row.data_source_id))
+    elif kind == "semantic_model":
+        from pycaret_server.db import SemanticModelVersion
+
+        spec = db.scalar(
+            select(SemanticModelVersion.spec).where(
+                SemanticModelVersion.model_id == row.id, SemanticModelVersion.version == row.current_version
+            )
+        )
+        for e in (spec or {}).get("entities", []) if isinstance(spec, dict) else []:
+            if isinstance(e, dict) and isinstance(e.get("data_source_id"), str):
+                out.append(("data_source", e["data_source_id"]))
+    elif kind == "dashboard":
+        from pycaret_server.db import DashboardVersion
+
+        spec = db.scalar(
+            select(DashboardVersion.spec).where(
+                DashboardVersion.dashboard_id == row.id, DashboardVersion.version == row.current_version
+            )
+        )
+        for panel in (spec or {}).get("panels", []) if isinstance(spec, dict) else []:
+            if isinstance(panel, dict):
+                if isinstance(panel.get("data_source_id"), str):
+                    out.append(("data_source", panel["data_source_id"]))
+                if isinstance(panel.get("saved_query_id"), str):
+                    out.append(("query", panel["saved_query_id"]))
+    return list(dict.fromkeys(out))
+
+
+def require_sources_readable(db: Session, actor: Any, kind: str, row: Any) -> None:
+    """Sharing an item shares its results, so only someone who can read what it reads may share it.
+
+    The people it is shared with need no access to those datasets: they see the results through
+    their own row-security rules (``bi_security`` runs with the viewer, never the sharer).
+    """
+    for k, rid in source_refs(db, kind, row):
+        src = load(db, k, rid)
+        if src is not None and compute_for(db, actor, k, src).level < VIEWER:
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "share_requires_source_access",
+                "you can only share an item whose data you can read yourself",
+            )
 
 
 def forget_resource(db: Session, kind: str, resource_id: str) -> None:

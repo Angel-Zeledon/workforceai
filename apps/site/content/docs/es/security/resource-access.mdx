@@ -1,5 +1,5 @@
 ---
-sourceHash: "9a31db5f9e4c"
+sourceHash: "eabc6da70194"
 title: "Compartir y quién tiene acceso"
 description: "Elige quién puede ver y cambiar un panel, una consulta guardada, una tabla dinámica, un modelo semántico, un agente, un flujo, un cuaderno o un dataset: propietario, editores y lectores, personas y grupos, elementos restringidos y el panel de quién tiene acceso."
 status: complete
@@ -28,6 +28,14 @@ Paneles, consultas guardadas, tablas dinámicas, modelos semánticos, agentes, f
 
 Quien lo crea es el propietario. Los propietarios y administradores del espacio siempre tienen acceso total. Un permiso está limitado por el rol de la persona: un lector del espacio al que se da acceso de editor sigue solo viendo, y no puedes hacer editor a alguien de un tipo de elemento que su rol no puede cambiar (por ejemplo, una analista de un dataset).
 
+## Compartir comparte resultados
+
+Las personas con quienes compartes un elemento ven sus resultados aunque no puedan abrir el dataset que hay detrás (compartir estándar en BI). Siempre los ven con **sus propias** reglas de seguridad de filas, nunca las de quien comparte. Solo quien puede leer los datos de un elemento puede compartirlo, crear un enlace público o incrustarlo.
+
+## Visibilidad por defecto de los elementos nuevos
+
+Los administradores del espacio eligen en **Ajustes > Roles y permisos** si los elementos nuevos empiezan visibles para **todo el espacio** (por defecto) o **restringidos a quien los crea**. Lo que ya existe no cambia.
+
 ## Grupos
 
 Crea **grupos de acceso** en **Ajustes > Roles y permisos** (requiere el permiso de gestión de miembros). Comparte un elemento con un grupo en lugar de con cada persona. También puedes compartir con los grupos que mantiene tu proveedor de identidad (SCIM), pero sus miembros se gestionan en el proveedor.
@@ -42,7 +50,7 @@ Un permiso nunca abre un proyecto privado: un cuaderno en un proyecto que alguie
 
 ## Auditoría
 
-Cada cambio queda en el registro de auditoría: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` y `access_group.member.remove`.
+Cada cambio queda en el registro de auditoría: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` `access_group.member.remove` y `access_settings.update`.
 
 ## Límites en cuentas de evaluación
 

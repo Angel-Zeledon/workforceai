@@ -66,7 +66,15 @@ export interface AccessGroupList {
 const ws = (id: string) => `/workspaces/${id}`;
 const res = (id: string, kind: AccessKind, rid: string) => `${ws(id)}/resources/${kind}/${rid}/access`;
 
+export interface AccessSettings {
+  default_visibility: 'workspace' | 'restricted';
+}
+
 export const accessApi = {
+  settings: (workspace_id: string) =>
+    api.get<AccessSettings>(`${ws(workspace_id)}/access-settings`).then((r) => r.data),
+  saveSettings: (workspace_id: string, body: AccessSettings) =>
+    api.put<AccessSettings>(`${ws(workspace_id)}/access-settings`, body).then((r) => r.data),
   get: (workspace_id: string, kind: AccessKind, rid: string) =>
     api.get<AccessReport>(res(workspace_id, kind, rid)).then((r) => r.data),
   setVisibility: (workspace_id: string, kind: AccessKind, rid: string, visibility: 'workspace' | 'restricted') =>

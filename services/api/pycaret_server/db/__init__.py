@@ -35,6 +35,7 @@ from pycaret_server.db.platform_models import (
 from pycaret_server.perms.models import (  # perm-coherence
     PermGroup,
     PermGroupMember,
+    PermSettings,
     ResourceAcl,
     ResourceGrant,
 )
@@ -238,6 +239,7 @@ from pycaret_server.db.session import (
 __all__ = [
     "PermGroup",
     "PermGroupMember",
+    "PermSettings",
     "ResourceAcl",
     "ResourceGrant",
     "PredSink",

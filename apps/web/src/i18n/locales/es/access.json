@@ -67,5 +67,11 @@
     "add": "Añadir",
     "idpTitle": "Grupos del proveedor de identidad",
     "idpHint": "Los mantiene tu proveedor de identidad (SCIM). Puedes compartir con ellos pero no editar sus miembros aquí."
+  },
+  "settings": {
+    "defaultVisibility": "Los elementos nuevos empiezan como",
+    "workspace": "Visibles para todo el espacio de trabajo",
+    "restricted": "Restringidos a quien los crea",
+    "adminOnly": "Solo los administradores del espacio cambian esto."
   }
 }

@@ -1504,5 +1504,13 @@
   "accessGroups": {
     "title": "Access groups",
     "body": "A named set of workspace members. Share an item with the group once instead of with each person; changing the group changes who has access. Managed by members managers."
+  },
+  "accessDefaultVisibility": {
+    "title": "Default visibility",
+    "body": "What a new dashboard, query, pivot, semantic model, agent, workflow, notebook or dataset starts as. Restricted: only its creator and workspace admins see it until they share it. Items that already exist do not change."
+  },
+  "accessSharedResults": {
+    "title": "Sharing shares results",
+    "body": "People you share with see the item's results even if they cannot open its dataset, but always under their own row-level rules, never yours. Only someone who can read the data can share the item."
   }
 }

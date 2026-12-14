@@ -67,5 +67,11 @@
     "add": "Add",
     "idpTitle": "Identity-provider groups",
     "idpHint": "Kept by your identity provider (SCIM). You can share with them but not edit their members here."
+  },
+  "settings": {
+    "defaultVisibility": "New items start as",
+    "workspace": "Visible to the whole workspace",
+    "restricted": "Restricted to their creator",
+    "adminOnly": "Only workspace admins change this."
   }
 }

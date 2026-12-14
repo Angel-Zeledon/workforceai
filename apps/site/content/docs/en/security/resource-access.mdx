@@ -27,6 +27,14 @@ Dashboards, saved queries, pivots, semantic models, agents, workflows, notebooks
 
 The creator is the owner. Workspace owners and admins always have full access. A grant is capped by the person's workspace role: a workspace viewer who is granted editor still only views, and you cannot make someone an editor of a kind of item their role cannot change (for example an analyst of a dataset).
 
+## Sharing shares results
+
+People you share an item with see its results even if they cannot open the dataset behind it (standard BI sharing). They always see them under **their own** row security rules, never the sharer's. Only someone who can read the data behind an item can share it, create a public link for it or embed it.
+
+## Default visibility of new items
+
+Workspace admins choose in **Settings > Roles & permissions** whether new items start visible to the **whole workspace** (the default) or **restricted to their creator**. Items that already exist do not change.
+
 ## Groups
 
 Create **access groups** in **Settings > Roles & permissions** (needs the member-management permission). Share an item with a group instead of each person. Groups kept by your identity provider (SCIM) can be shared with as well, but their members are managed in the provider.
@@ -41,7 +49,7 @@ A grant never opens a private project: a notebook in a project someone cannot re
 
 ## Audit
 
-Every change is recorded in the audit log: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` and `access_group.member.remove`.
+Every change is recorded in the audit log: `resource.access.grant`, `resource.access.revoke`, `resource.access.visibility`, `resource.access.owner`, `access_group.create`, `access_group.update`, `access_group.delete`, `access_group.member.add` and `access_group.member.remove` and `access_settings.update`.
 
 ## Limits on evaluation accounts
 

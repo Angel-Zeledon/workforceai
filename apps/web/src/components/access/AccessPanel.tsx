@@ -140,6 +140,7 @@ export function AccessPanel({ wsId, kind, resourceId, open, onClose }: AccessPan
                     {t('grants.title')}
                   </h3>
                   <HelpTip id="workspace.accessRoles" />
+                  <HelpTip id="workspace.accessSharedResults" />
                 </div>
                 {r.grants.length === 0 ? <p className="text-sm text-ink-500">{t('grants.none')}</p> : null}
                 <ul className="divide-y divide-[#f1f1f3] text-sm dark:divide-ink-800">

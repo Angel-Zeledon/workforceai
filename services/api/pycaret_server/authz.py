@@ -365,6 +365,7 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
         # perm-coherence: groups are managed by member managers; the access list of one resource is
         # changed by its owner (the handler checks the owner level), which needs the share permission.
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/access-groups(/|$)", "member.manage"),
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/access-settings$", "settings.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/resources/\{kind\}/\{resource_id\}/access(/|$)", "report.share"),
         # INBOX-ACTIVITY: routes to chat / paging are connections (admins); the rest of the inbox is reading.
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$|^/api/v1/inbox-routes/\{route_id\}(/test)?$", "connection.manage"),

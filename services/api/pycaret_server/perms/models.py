@@ -76,3 +76,17 @@ class ResourceGrant(UUIDMixin, TimestampMixin, Base):
     principal_id: Mapped[str] = mapped_column(String(36), nullable=False)
     role: Mapped[str] = mapped_column(String(8), nullable=False)
     granted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class PermSettings(UUIDMixin, TimestampMixin, Base):
+    """Workspace-level defaults of resource sharing (admin only)."""
+
+    __tablename__ = "perm_settings"
+    __table_args__ = (UniqueConstraint("workspace_id", name="uq_perm_settings_workspace"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: Visibility new dashboards, queries, pivots... start with: ``workspace`` | ``restricted`` (to their creator).
+    default_visibility: Mapped[str] = mapped_column(String(12), nullable=False, default="workspace")
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

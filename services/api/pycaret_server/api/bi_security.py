@@ -386,6 +386,7 @@ def create_embed_token(
             if target.workspace_id != workspace_id:
                 raise perms.not_found(body.kind)
             perms.require_level(db, user, body.kind, target, perms.EDITOR)
+            perms.require_sources_readable(db, user, body.kind, target)
     token, row = embed.mint(
         db,
         workspace_id=workspace_id,

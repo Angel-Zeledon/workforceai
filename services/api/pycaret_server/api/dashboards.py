@@ -447,6 +447,9 @@ def create_share(
     """
     settings = get_settings()
     d = _write(db, user, dashboard_id)
+    from pycaret_server.perms import service as perms
+
+    perms.require_sources_readable(db, user, "dashboard", d)  # a public link shares the results
     ws = db.get(Workspace, d.workspace_id)
     shares_api._require_ready(ws)  # noqa: SLF001
     if body.expires_in_days not in (7, 30, 90, None):

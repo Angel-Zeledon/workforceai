@@ -80,9 +80,20 @@ def upgrade() -> None:
     op.create_index("ix_resource_grants_workspace_id", "resource_grants", ["workspace_id"])
     op.create_index("ix_resource_grants_resource_id", "resource_grants", ["resource_id"])
     op.create_index("ix_resource_grant_principal", "resource_grants", ["principal_type", "principal_id"])
+    op.create_table(
+        "perm_settings",
+        sa.Column("id", sa.String(36), primary_key=True),
+        *_ts(),
+        sa.Column("workspace_id", sa.String(36), _fk("workspaces", "CASCADE"), nullable=False),
+        sa.Column("default_visibility", sa.String(12), nullable=False),
+        sa.Column("updated_by", sa.String(36), _fk("users", "SET NULL")),
+        sa.UniqueConstraint("workspace_id", name="uq_perm_settings_workspace"),
+    )
+    op.create_index("ix_perm_settings_workspace_id", "perm_settings", ["workspace_id"])
 
 
 def downgrade() -> None:
+    op.drop_table("perm_settings")
     op.drop_table("resource_grants")
     op.drop_table("resource_acls")
     op.drop_table("perm_group_members")

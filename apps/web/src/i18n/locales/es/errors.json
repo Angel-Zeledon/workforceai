@@ -2672,7 +2672,8 @@
     "group_name_required": "Ponle un nombre al grupo.",
     "group_name_taken": "Ya existe un grupo con este nombre.",
     "access_group_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} grupos de acceso permitidos. Elimina uno que ya no uses.",
-    "resource_grant_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} permisos de acceso permitidos. Quita uno que ya no necesites."
+    "resource_grant_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} permisos de acceso permitidos. Quita uno que ya no necesites.",
+    "share_requires_source_access": "Solo puedes compartir un elemento cuyos datos puedas leer tú mismo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

@@ -2672,7 +2672,8 @@
     "group_name_required": "Give the group a name.",
     "group_name_taken": "A group with this name already exists.",
     "access_group_limit_reached": "This workspace already has {{used}} of the {{cap}} access groups it may keep. Delete one you no longer use.",
-    "resource_grant_limit_reached": "This workspace already has {{used}} of the {{cap}} access grants it may keep. Remove one you no longer need."
+    "resource_grant_limit_reached": "This workspace already has {{used}} of the {{cap}} access grants it may keep. Remove one you no longer need.",
+    "share_requires_source_access": "You can only share an item whose data you can read yourself."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
