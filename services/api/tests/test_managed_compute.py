@@ -231,7 +231,8 @@ def test_clusters_and_pools_admin_only_and_kubeconfig_never_returned(world: Worl
         assert db.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == world.ws).count() >= 2
     ov = world.client.get(f"{API}/workspaces/{world.ws}/compute", headers=member)
     assert ov.status_code == 200 and [x["name"] for x in ov.json()["pools"]] == ["pool-a"]
-    assert "kubeconfig" not in json.dumps(ov.json())
+    # the cluster's kind may read "kubeconfig"; its credentials never leave the server
+    assert "sa-token-123" not in json.dumps(ov.json()) and all("kubeconfig" not in c for c in ov.json().get("clusters", []))
     denied = world.client.post(f"{API}/workspaces/{world.ws}/compute/pools", headers=member,
                                json={"cluster_id": c["id"], "name": "z"})
     assert denied.status_code == 403

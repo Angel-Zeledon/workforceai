@@ -110,6 +110,10 @@ class JobIn(BaseModel):
     max_retries: int = Field(default=0, ge=0, le=5)
     timeout_minutes: int = Field(default=240, ge=1, le=10080)
     register: RegisterIn | None = None
+    compute: dict[str, Any] | None = Field(
+        default=None,
+        description="Managed compute (k8sexec): {pool_id?, spot: never|prefer|require, checkpoint: {enabled, interval_seconds}}.",
+    )
 
 
 # --------------------------------------------------------------- environments

@@ -965,7 +965,7 @@ class Settings(BaseSettings):
     trial_cpu_limit: int | None = Field(default=None, ge=1)
     trial_memory_gb: float | None = Field(default=None, gt=0)
     # Longest a trial waits for a free slot of its project's concurrent-trials quota.
-    trial_slot_wait_seconds: int = Field(3600, ge=1)
+    trial_slot_wait_seconds: int = Field(3600, ge=0)  # 0 = do not wait for a free trial slot
     # ---- Code-first training jobs (dltrain): user code on the workspace's own agents.
     # Training jobs queued or running per workspace (safety net; the evaluation cap is
     # ``PlanLimits.max_concurrent_training_jobs``).
