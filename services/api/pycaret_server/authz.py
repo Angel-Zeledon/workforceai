@@ -321,6 +321,19 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/connections/{{connection_id}}/push"): (
         "connection.manage"
     ),
+    # requests-materialize: the team triages; a comment needs only the comment permission;
+    # a schedule is a schedule.
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/accept"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/start"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/decline"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/deliver"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/assign"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/links"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/comments"): "comment.write",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/links/{{kind}}/{{item_id}}"): "experiment.write",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/brief"): "experiment.write",
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/requests/{{request_id}}/brief-draft"): "llm.use",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/materializations/{{mat_id}}/schedule"): "schedule.manage",
 }
 
 #: Ordered ``(methods, regex on the route template, permission)``; first match
@@ -472,6 +485,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         # INT22: tags of the branches merged after this matrix was written (wave 11-14,
         # enterprise). Build / operate tiers, so no editor loses access; admin-only
         # handlers (costs prices / budgets, audit streams) keep their own admin check.
+        # requests-materialize: asking the team is an analysis action; keeping a result as a dataset
+        # writes data (the triage and schedule routes are raised in OVERRIDES).
+        "requests": "analysis.write",
+        "materialize": "data.write",
         "agent-evaluation": "experiment.write",
         "audit-streams": "settings.manage",
         "automl": "experiment.write",

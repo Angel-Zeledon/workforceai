@@ -113,6 +113,8 @@ const USAGE_LABEL_KEYS = {
   agent_triggers: 'usagePlan.usageLabels.agentTriggers',
   agent_publications: 'usagePlan.usageLabels.agentPublications',
   agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
+  open_requests: 'usagePlan.usageLabels.openRequests',
+  materializations: 'usagePlan.usageLabels.materializations',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -165,6 +167,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   agent_triggers: Zap,
   agent_publications: Globe,
   agent_memory_items: Brain,
+  open_requests: Mail,
+  materializations: Layers,
 };
 
 const QUOTA_HELP = {
@@ -217,6 +221,9 @@ const QUOTA_HELP = {
   agent_triggers: 'workspace.quotaAgentTriggers',
   agent_publications: 'workspace.quotaAgentPublications',
   agent_memory_items: 'workspace.quotaAgentMemory',
+  saved_queries: 'workspace.quotaSavedQueries',
+  open_requests: 'workspace.quotaOpenRequests',
+  materializations: 'workspace.quotaMaterializations',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

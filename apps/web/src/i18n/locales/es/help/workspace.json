@@ -1464,5 +1464,17 @@
   "quotaAgentMemory": {
     "title": "Memoria de agentes",
     "body": "Cuántos elementos de memoria a largo plazo pueden guardar los agentes de este espacio de trabajo en la evaluación. Olvida elementos para añadir más."
+  },
+  "quotaSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Cuántas consultas guardadas puede conservar este espacio de trabajo en la evaluación. Elimina una que ya no uses para guardar otra."
+  },
+  "quotaOpenRequests": {
+    "title": "Solicitudes abiertas",
+    "body": "Cuántas solicitudes a ciencia de datos pueden estar abiertas a la vez en la evaluación. Cierra, rechaza o cancela una para pedir otra."
+  },
+  "quotaMaterializations": {
+    "title": "Conjuntos de datos materializados",
+    "body": "Cuántas consultas guardadas o tablas dinámicas pueden conservarse como conjuntos de datos en la evaluación. Elimina una receta que ya no uses; sus versiones se quedan."
   }
 }

@@ -33,7 +33,6 @@ const WorkspaceTransfer = lazy(() => import('@/pages/WorkspaceTransfer').then((m
 const WorkspaceDetail = lazy(() => import('@/pages/WorkspaceDetail').then((m) => ({ default: m.WorkspaceDetail })));
 // nav-personas: role home, placeholders of in-flight areas, pages moved out of Settings and Models.
 const WorkspaceHome = lazy(() => import('@/pages/home/WorkspaceHome').then((m) => ({ default: m.WorkspaceHome })));
-const AreaPlaceholder = lazy(() => import('@/pages/AreaPlaceholder').then((m) => ({ default: m.AreaPlaceholder })));
 const workplace = (name: keyof typeof WorkplaceModule) =>
   lazy(() => import('@/pages/workplace/WorkplacePages').then((m) => ({ default: m[name] })));
 const KnowledgePage = workplace('KnowledgePage');
@@ -92,6 +91,7 @@ const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
 const Explore = lazy(() => import('@/pages/Explore').then((m) => ({ default: m.Explore })));
+const Requests = lazy(() => import('@/pages/Requests').then((m) => ({ default: m.Requests })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
 const ImageSource = lazy(() => import('@/pages/ImageSource').then((m) => ({ default: m.ImageSource })));
 const PrepareData = lazy(() => import('@/pages/PrepareData').then((m) => ({ default: m.PrepareData })));
@@ -206,7 +206,6 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/runs/charts" element={<RunCharts />} />
         <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<RunChartView />} />
         {/* nav-personas: areas arriving with in-flight branches (swap the element when they merge, see nav/areas.ts). */}
-        <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
         <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
         <Route path="/workspaces/:wsId/subscriptions" element={<SubscriptionsPage />} />
         <Route path="/workspaces/:wsId/agents" element={<Agents />} />
@@ -350,6 +349,7 @@ function AppRoutes() {
         {/* Phase 4 — secrets / connections / git / datasets. */}
         <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
         <Route path="/workspaces/:wsId/explore" element={<Explore />} />
+        <Route path="/workspaces/:wsId/requests" element={<Requests />} />
         <Route path="/workspaces/:wsId/prepare" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/prepare/:dataSourceId" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/customers" element={<Customers />} />

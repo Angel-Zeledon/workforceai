@@ -9,12 +9,14 @@
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ChevronRight, Send, Sparkles, Trash2, TriangleAlert, Wrench } from 'lucide-react';
 import { askDataApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { AskChartType, AskColumn, AskFn, AskMetricInfo, AskSchema, AskTurn } from '@/api/askTypes';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
+import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
@@ -45,6 +47,7 @@ export interface AskDataPanelProps {
 export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
   const { t } = useTranslation('data');
   const qc = useQueryClient();
+  const { wsId } = useParams<{ wsId: string }>();
   const [question, setQuestion] = useState('');
   const [builder, setBuilder] = useState<BuilderState>(EMPTY_BUILDER);
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -243,6 +246,19 @@ export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
       {list.length === 0 && !turns.isPending && (
         <p className="px-1 text-sm text-ink-500 dark:text-ink-400">{t('ask.empty')}</p>
       )}
+      {wsId && list.length > 0 ? (
+        <div className="flex justify-end">
+          <AskDataScienceButton
+            wsId={wsId}
+            context={{
+              kind: 'question',
+              name: list[list.length - 1]?.question ?? undefined,
+              extra: { text: list[list.length - 1]?.question ?? '', data_source_id: dataSourceId },
+            }}
+            defaultQuestion={list[list.length - 1]?.question ?? undefined}
+          />
+        </div>
+      ) : null}
       <ol className="space-y-4" aria-label={t('ask.historyAria')}>
         {list.map((turn) => (
           <li key={turn.id}>

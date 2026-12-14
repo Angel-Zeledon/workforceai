@@ -267,6 +267,14 @@ TAGS: list[dict[str, str]] = [
         "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
     },
     {
+        "name": "requests",
+        "description": "Requests to the data-science team: a question with its context (query, pivot, dashboard, dataset), triage, delivery links, comments and an advisory brief draft.",
+    },
+    {
+        "name": "materialize",
+        "description": "Keep a saved query or pivot as a versioned dataset, once or on a schedule, with lineage and the source's row security carried over.",
+    },
+    {
         "name": "llm-extract",
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },

@@ -725,6 +725,13 @@ def run_agent_trigger(job_id: str) -> None:
     run_schedule_tick(job_id)
 
 
+def run_materialize(job_id: str) -> None:
+    """Scheduled run of a materialisation: a saved query or pivot kept as a dataset (requests-materialize)."""
+    from pycaret_server.requests.jobs import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -742,6 +749,7 @@ JOB_HANDLERS = {
     "notebook_run": run_notebook_run,
     # agents-ship: schedule triggers of AI agents.
     "agent_trigger": run_agent_trigger,
+    "materialize": run_materialize,
 }
 
 

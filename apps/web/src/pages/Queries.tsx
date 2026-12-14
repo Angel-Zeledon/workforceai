@@ -24,6 +24,8 @@ import type {
 } from '@/api/queryTypes';
 import { Dialog } from '@/components/Dialog';
 import { ParamsPanel } from '@/components/queries/ParamsPanel';
+import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
+import { MaterializeButton } from '@/components/requests/MaterializeButton';
 import { ResultsGrid } from '@/components/queries/ResultsGrid';
 import { SavedList } from '@/components/queries/SavedList';
 import { SchemaSidebar } from '@/components/queries/SchemaSidebar';
@@ -421,6 +423,12 @@ export function Queries() {
                   </>
                 ) : null}
                 {active ? <Button onClick={newQuery}>{t('editor.newQuery')}</Button> : null}
+                {active ? (
+                  <>
+                    <MaterializeButton wsId={wsId} source={{ kind: 'query', id: active.id, name: active.name }} />
+                    <AskDataScienceButton wsId={wsId} context={{ kind: 'query', id: active.id, name: active.name }} />
+                  </>
+                ) : null}
               </div>
               {error ? (
                 <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">

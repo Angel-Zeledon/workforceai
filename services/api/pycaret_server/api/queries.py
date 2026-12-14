@@ -312,7 +312,7 @@ def _run_upload(
 def execute(
     db: Session,
     user: Any,
-    request: Request,
+    request: Request | None,
     workspace_id: str,
     src: Source,
     *,
@@ -731,7 +731,7 @@ def get_version(
 def run_saved_query(
     db: Session,
     user: Any,
-    request: Request,
+    request: Request | None,
     workspace_id: str,
     query_id: str,
     params: dict[str, Any] | None = None,

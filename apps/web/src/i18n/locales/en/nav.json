@@ -210,7 +210,8 @@
     "dashboards": "Dashboards",
     "queries": "SQL editor",
     "explore": "Explore",
-    "agents": "AI agents"
+    "agents": "AI agents",
+    "requests": "Requests"
   },
   "groups": {
     "home": "Home",

@@ -46,7 +46,9 @@ from mlflow_es.errors import (
     WaitTimeoutError,
 )
 from mlflow_es.genai import PromptVersion, Span, Tracer
+from mlflow_es.queries import Queries
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
+from mlflow_es.requests import Requests
 from mlflow_es.resources import Serving, TrialPruned, verify_callback_signature
 from mlflow_es.models import (
     ApiKey,
@@ -113,9 +115,11 @@ __all__ = [
     "Prediction",
     "Project",
     "PromptVersion",
+    "Queries",
     "RagOps",
     "RateLimitError",
     "RegisteredModel",
+    "Requests",
     "Run",
     "RunFailedError",
     "ServerError",

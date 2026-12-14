@@ -400,7 +400,9 @@
       "agentRunsToday": "AI agent runs today",
       "agentTriggers": "AI agent triggers",
       "agentPublications": "Published AI agents",
-      "agentMemoryItems": "AI agent memory items"
+      "agentMemoryItems": "AI agent memory items",
+      "openRequests": "Open data-science requests",
+      "materializations": "Materialised datasets"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

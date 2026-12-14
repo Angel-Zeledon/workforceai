@@ -473,7 +473,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
     items: [
       ws('home', 'home', Home, 'workspace.home'),
       ws('inbox', 'inbox', Inbox, 'workspace.inbox'),
-      ws('requests', 'requests', Send, 'workspace.requests', { placeholder: true }),
+      ws('requests', 'requests', Send, 'workspace.requests'),
     ],
   },
   {

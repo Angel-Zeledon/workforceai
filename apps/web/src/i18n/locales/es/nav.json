@@ -210,7 +210,8 @@
     "dashboards": "Paneles de control",
     "queries": "Editor SQL",
     "explore": "Explorar",
-    "agents": "Agentes de IA"
+    "agents": "Agentes de IA",
+    "requests": "Solicitudes"
   },
   "groups": {
     "home": "Inicio",

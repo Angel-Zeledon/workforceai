@@ -300,6 +300,11 @@ class PlanLimits(BaseModel):
     # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
     max_saved_queries: int | None = Field(default=None, ge=0)
     max_query_rows: int | None = Field(default=None, ge=1)
+    # requests-materialize: open data-science requests, materialised datasets (a query or a
+    # pivot kept as a versioned dataset) per workspace, and rows one materialisation writes.
+    max_open_requests: int | None = Field(default=None, ge=0)
+    max_materializations: int | None = Field(default=None, ge=0)
+    max_materialize_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -434,6 +439,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_dashboards": 10,
         "max_saved_queries": 50,
         "max_query_rows": 10_000,
+        "max_open_requests": 20,
+        "max_materializations": 10,
+        "max_materialize_rows": 50_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,

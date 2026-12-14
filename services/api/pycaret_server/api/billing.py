@@ -124,6 +124,8 @@ class UsageItem(BaseModel):
         "agent_triggers",
         "agent_publications",
         "agent_memory_items",
+        "open_requests",
+        "materializations",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -165,6 +167,9 @@ class PlanLimitsRead(BaseModel):
     max_dashboards: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
+    max_open_requests: int | None = None
+    max_materializations: int | None = None
+    max_materialize_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -475,6 +480,18 @@ def _manual_links(db: Session, workspace_id: str) -> int:
     from pycaret_server.entities import limits as entity_limits
 
     return entity_limits.manual_link_count(db, workspace_id)
+
+
+def _open_requests(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import open_request_count
+
+    return open_request_count(db, workspace_id)
+
+
+def _materializations(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import materialization_count
+
+    return materialization_count(db, workspace_id)
 def _saved_queries(db: Session, workspace_id: str) -> int:
     from pycaret_server.queries.limits import saved_query_count
 
@@ -929,6 +946,21 @@ def get_billing(
                 label="Saved queries",
                 current=_saved_queries(db, ws.id),
                 max=cap("max_saved_queries"),
+                unit="count",
+            ),
+            # requests-materialize
+            UsageItem(
+                key="open_requests",
+                label="Open data-science requests",
+                current=_open_requests(db, ws.id),
+                max=cap("max_open_requests"),
+                unit="count",
+            ),
+            UsageItem(
+                key="materializations",
+                label="Materialised datasets",
+                current=_materializations(db, ws.id),
+                max=cap("max_materializations"),
                 unit="count",
             ),
         ]

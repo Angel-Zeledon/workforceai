@@ -1618,5 +1618,101 @@
   "reportDashboard": {
     "title": "Dashboard",
     "body": "Sends every panel of the dashboard as rows of panel, label and value. On row-protected data each recipient gets only their rows. Alerts need a single number, so they are not available here."
+  },
+  "requestWhat": {
+    "title": "Requests to data science",
+    "body": "A request is a question for the data-science team, with what you were looking at attached. The team accepts it, works on it and links the answer back, so nothing is lost in chat."
+  },
+  "requestTitle": {
+    "title": "Request title",
+    "body": "A short name the team will see in its list. Say what you want to know, not how to do it."
+  },
+  "requestQuestion": {
+    "title": "Question",
+    "body": "What you want to find out and what you will decide with the answer. The more concrete the decision, the better the team can aim the work."
+  },
+  "requestMetric": {
+    "title": "Target metric",
+    "body": "The number the answer should move or explain, for example renewal rate or monthly revenue. Optional but it helps the team choose a model."
+  },
+  "requestPriority": {
+    "title": "Priority",
+    "body": "How soon you need it. Urgent requests are shown first to the team. Use it sparingly: it is a signal, not a queue jump."
+  },
+  "requestDue": {
+    "title": "Due date",
+    "body": "The day you need the answer by. Open requests past this day are marked overdue."
+  },
+  "requestAbout": {
+    "title": "What it is about",
+    "body": "The query, pivot, dashboard or dataset you were looking at. The team opens it from the request, and a link is kept in the lineage."
+  },
+  "requestAssignee": {
+    "title": "Assign to",
+    "body": "A member who works on models. Leave it empty and the whole team is told; whoever accepts takes it."
+  },
+  "requestStatus": {
+    "title": "Request status",
+    "body": "Open: waiting for the team. Accepted: someone took it. In progress: work started. Delivered: the answer is linked. Declined or cancelled: closed without an answer."
+  },
+  "requestBrief": {
+    "title": "Brief",
+    "body": "A short work plan: the question, the metric, the data it needs and what to confirm with you. It starts from a standard template and the team edits it."
+  },
+  "requestDraft": {
+    "title": "Draft with the assistant",
+    "body": "Your own language model writes a proposal from the request. It is only a draft: nothing is saved until a person reads and saves it."
+  },
+  "requestDeliverables": {
+    "title": "What answers it",
+    "body": "The model, run, deployment or dashboard that answers the question. Linking them lets you open the answer from here and see the connection in the lineage."
+  },
+  "requestDecline": {
+    "title": "Decline reason",
+    "body": "Say why the request cannot be done as asked, so the requester can change the question or the data."
+  },
+  "requestComment": {
+    "title": "Comment",
+    "body": "Talk about the request here instead of in chat. Write @name to notify a member."
+  },
+  "requestAccept": {
+    "title": "Accept a request",
+    "body": "Accepting takes the request and can open a draft project and prepare the data as a dataset, so the work starts with the right inputs."
+  },
+  "requestProject": {
+    "title": "Draft project",
+    "body": "A new project named after the request. You own it and the requester can read it. Rename or delete it whenever you want."
+  },
+  "requestDataset": {
+    "title": "Prepare the data",
+    "body": "If the request is about a saved query or pivot, its result is kept as a versioned dataset, so the model trains on the same table the analyst saw."
+  },
+  "materializeWhat": {
+    "title": "Keep as a dataset",
+    "body": "Turns a saved query or pivot into a dataset with versions. Each run writes the next version only if the data changed, and every version stays readable."
+  },
+  "materializeName": {
+    "title": "Dataset name",
+    "body": "How the dataset is listed in Data. It must be unique in the workspace."
+  },
+  "materializeFrequency": {
+    "title": "Refresh",
+    "body": "Only now keeps one version. Hourly, daily or weekly (UTC) runs again and writes a new version when the result changed."
+  },
+  "materializeRows": {
+    "title": "Row limit",
+    "body": "The most rows one run keeps. The account limit applies too. If the result is bigger it is cut and the version says so."
+  },
+  "materializeRunAs": {
+    "title": "Runs as its owner",
+    "body": "Every run uses the owner's access, also the scheduled ones. If the owner loses access the run stops and says so. Anyone with write access can take it over."
+  },
+  "materializeRls": {
+    "title": "Row security",
+    "body": "If the source dataset limits rows per viewer, the new dataset gets the same rules. If the result lacks the column the rule needs, nothing is written."
+  },
+  "materializeVersions": {
+    "title": "Dataset versions",
+    "body": "A version never changes once written. A scheduled run whose columns changed is held until a person accepts it, so models do not break silently."
   }
 }

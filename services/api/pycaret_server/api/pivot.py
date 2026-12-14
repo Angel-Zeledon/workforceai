@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.ask_data import _data_source, _prepare, _rate_limit, _schema, _slot
+from pycaret_server.api.ask_data import _data_source, _prepare, _rate_limit, _schema, _slot, _viewer
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.ask_data.dsl import Column

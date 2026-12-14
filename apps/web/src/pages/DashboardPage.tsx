@@ -18,6 +18,7 @@ import { buildFilters, MAX_PANELS, movePanel, slugId } from '@/components/dashbo
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
@@ -120,6 +121,7 @@ export function DashboardPage() {
             <button type="button" className="btn-secondary" onClick={() => void render.refetch()}>
               {t('refresh')}
             </button>
+            <AskDataScienceButton wsId={wsId} context={{ kind: 'dashboard', id: dashboardId, name: spec.title }} />
             <span className="inline-flex items-center gap-1">
               <button type="button" className="btn-secondary" onClick={() => setVersionsOpen(true)}>
                 {t('versions')}
