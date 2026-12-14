@@ -256,6 +256,9 @@ class PlanLimits(BaseModel):
     # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
     max_saved_queries: int | None = Field(default=None, ge=0)
     max_query_rows: int | None = Field(default=None, ge=1)
+    # Row-security policies and active signed embed tokens per workspace. ``None`` = unlimited.
+    max_rls_policies: int | None = Field(default=None, ge=0)
+    max_embed_tokens: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -365,6 +368,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_dashboards": 10,
         "max_saved_queries": 50,
         "max_query_rows": 10_000,
+        "max_rls_policies": 10,
+        "max_embed_tokens": 25,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -672,6 +677,13 @@ class Settings(BaseSettings):
     # --- public read-only share links (POST /runs/{id}/shares, GET /s/{token}) ---
     # Active (not revoked, not expired) links a workspace may hold at once.
     share_max_active_per_workspace: int = Field(50, ge=1)
+    # Row security and embedding (bi_security).
+    rls_max_attr_keys: int = Field(20, ge=1)
+    rls_max_attr_values: int = Field(50, ge=1)
+    rls_max_value_chars: int = Field(120, ge=1)
+    rls_max_subjects: int = Field(20, ge=1)
+    embed_max_ttl_seconds: int = Field(30 * 86400, ge=60)
+    embed_max_origins: int = Field(10, ge=1)
     # Rate limits of the public routes, per client address. Misses (unknown,
     # revoked or expired token) count separately and tighter.
     rate_limit_share_view_ip: int = Field(120, ge=0)

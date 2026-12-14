@@ -24,6 +24,7 @@ HELPERS = {
     "_bad",
     "_too_large",
     "_forbidden",
+    "_deny",
     "_auth_error",
     "AnalysisProcedureError",
     "NormalizeError",

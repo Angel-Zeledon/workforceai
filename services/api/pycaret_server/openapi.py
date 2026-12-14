@@ -232,6 +232,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Plain-language questions about a data source, answered by validated query plans.",
     },
     {
+        "name": "bi-security",
+        "description": "Viewer row security (policies, member attributes, view-as preview) and signed expiring embed tokens with allowed parent origins.",
+    },
+    {
         "name": "llm-extract",
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },
