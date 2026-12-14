@@ -46,7 +46,7 @@ from mlflow_es.errors import (
     WaitTimeoutError,
 )
 from mlflow_es.genai import PromptVersion, Span, Tracer
-from mlflow_es.resources import TrialPruned
+from mlflow_es.resources import DeployTargets, Serving, TrialPruned
 from mlflow_es.models import (
     ApiKey,
     BatchJob,
@@ -130,5 +130,6 @@ __all__ = [
     "OnlineFeatures",
     "TrainingSet",
     "Serving",
+    "DeployTargets",
     "verify_callback_signature",
 ]

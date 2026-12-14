@@ -146,6 +146,10 @@ TOOL_SCOPES = {
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
     "get_serving_status": "read",
+    "list_deploy_targets": "read",
+    "list_target_deployments": "read",
+    "get_target_deployment": "read",
+    "list_gpu_pools": "read",
     "list_stream_consumers": "read",
     "get_async_prediction": "read",
     "list_dag_pipelines": "read",
@@ -218,6 +222,8 @@ list_monitor_alerts and list_prediction_explanations read its model monitoring, 
 get_rai_overview / get_rai_scorecard read the Responsible AI view of a model.
 get_serving_status shows where a deployment runs, its SLO state and any rollout;
 list_stream_consumers and get_async_prediction read streaming and async predictions.
+list_deploy_targets, list_target_deployments, get_target_deployment and list_gpu_pools read
+the models deployed to customer platforms (Kubernetes, SageMaker, Azure ML, Vertex AI, Cloud Run).
 list_optimization_studies and get_optimization_study read hyperparameter searches:
 progress, best settings, importance of each setting.
 
@@ -2219,6 +2225,67 @@ def build_server(
                     else None
                 ),
             }
+
+    @tool(title="List deploy targets", annotations=read_only)
+    def list_deploy_targets(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Connections to the customer's own platforms (Kubernetes, AWS SageMaker, Azure ML,
+        Google Vertex AI, Cloud Run): kind, last connection test, how many models each runs,
+        and the workspace caps. Credentials are never returned."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/deploy-targets") or {}
+            return {
+                "targets": [
+                    {k: t.get(k) for k in ("id", "name", "kind", "status", "status_detail", "checked_at", "credentials", "deployments", "scale_to_zero", "partial_traffic", "autoscale_metrics")}
+                    for t in body.get("items") or []
+                ],
+                "limits": body.get("limits"),
+            }
+
+    @tool(title="List models on deploy targets", annotations=read_only)
+    def list_target_deployments(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Models deployed to deploy targets in a workspace: name, engine (kit, vllm, image),
+        state (deploying, ready, degraded, failed), endpoint URL and last status sync."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/target-deployments") or {}
+            return {
+                "deployments": [
+                    {k: d.get(k) for k in ("id", "name", "target_id", "target_name", "target_kind", "engine", "state", "state_detail", "endpoint_url", "last_sync_at")}
+                    for d in body.get("items") or []
+                ]
+            }
+
+    @tool(title="Get a model deployed to a target", annotations=read_only)
+    def get_target_deployment(
+        ctx: Context,
+        deployment_id: Annotated[str, Field(description="Target deployment id, from list_target_deployments.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """One model on a deploy target: state, endpoint URL, autoscaling, resources, the
+        revisions with their share of traffic, and what the target reports per revision."""
+        with sdk(ctx) as c:
+            d = c.request("GET", f"/target-deployments/{deployment_id}") or {}
+            return {
+                **{k: d.get(k) for k in ("id", "name", "target_name", "target_kind", "engine", "state", "state_detail", "endpoint_url", "autoscale", "resources", "gpu_pool_id", "current_revision_id", "last_sync_at", "observed")},
+                "revisions": [
+                    {k: r.get(k) for k in ("id", "seq", "slot", "label", "image", "percent", "state", "created_at")}
+                    for r in d.get("revisions") or []
+                ],
+            }
+
+    @tool(title="List GPU pools", annotations=read_only)
+    def list_gpu_pools(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """GPU pools of a workspace: accelerator, capacity, GPUs used and free."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/workspaces/{workspace_id}/gpu-pools") or {}
+            return {"pools": body.get("items") or [], "limits": body.get("limits")}
 
     @tool(title="List stream consumers", annotations=read_only)
     def list_stream_consumers(

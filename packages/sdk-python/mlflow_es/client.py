@@ -35,6 +35,7 @@ from mlflow_es.resources import (
     TrainingEnvironments,
     TrainingJobs,
     Serving,
+    DeployTargets,
     Workspaces,
 )
 from mlflow_es.tracking._client import TrackingClient
@@ -181,6 +182,7 @@ class Client:
         self.tracking = TrackingClient(self._http)
         self.optimization = Optimization(self._http)
         self.serving = Serving(self._http)
+        self.deploy_targets = DeployTargets(self._http)
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)
