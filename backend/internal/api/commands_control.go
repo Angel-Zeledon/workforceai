@@ -46,12 +46,12 @@ func cmdClear(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err := c.s.Orch.SaveConvContext(c.ctx, cc); err != nil {
 		return nil, c.serviceFail(err)
 	}
-	notice := c.t("— Conversación nueva: el modelo ya no ve lo anterior (sigue en el historial) —", "— New conversation: the model no longer sees what came before (it stays in the history) —")
+	notice := c.t3("— Conversación nueva: el modelo ya no ve lo anterior (sigue en el historial) —", "— New conversation: the model no longer sees what came before (it stays in the history) —", "— Nova conversa: o modelo não vê mais o que veio antes (continua no histórico) —")
 	if err := c.s.Orch.PostSystemNotice(c.ctx, c.conv, notice); err != nil {
 		c.s.Log.Warn("clear notice", "err", err)
 	}
-	return msgResult(c.t("Conversación nueva", "New conversation"),
-		c.t("Listo. Empezamos de cero; lo anterior sigue en el historial.", "Done. We start fresh; what came before stays in the history."),
+	return msgResult(c.t3("Conversación nueva", "New conversation", "Nova conversa"),
+		c.t3("Listo. Empezamos de cero; lo anterior sigue en el historial.", "Done. We start fresh; what came before stays in the history.", "Pronto. Começamos do zero; o que veio antes continua no histórico."),
 		map[string]any{"conversation_id": c.conv, "epoch": cc.Epoch}), nil
 }
 

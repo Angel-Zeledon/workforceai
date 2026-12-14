@@ -52,7 +52,7 @@ func New(b Backend, rules RuleStore) *Server {
 	if rules == nil {
 		rules = NewMemRules()
 	}
-	srv := &Server{Backend: b, Rules: rules, Name: "aiworkforce-os", Version: "1.0.0", hits: map[string][]time.Time{}}
+	srv := &Server{Backend: b, Rules: rules, Name: "mymlflow-office", Version: "1.0.0", hits: map[string][]time.Time{}}
 	srv.Confirms = NewMemConfirms(srv.now)
 	return srv
 }

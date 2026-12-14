@@ -33,8 +33,8 @@ const config: Config = {
         violet: { 100: "#e9e5f6", 500: "#6d5bb5", 600: "#5d4ca0", 700: "#4f4390" },
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        display: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["var(--font-sans)", "IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-sans)", "IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       borderRadius: {

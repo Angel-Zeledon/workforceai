@@ -1281,7 +1281,7 @@ func (o *Orchestrator) handleToolsFrom(ctx context.Context, rs *run, t *domain.T
 			risk = "medium"
 		}
 		execFrom(ctx).decide(tr.Tool, tr.Action, "require_approval")
-		apTitle, apDetails := approvalText(tr, t.Title) // readable: never JSON (QA 2026-11-29)
+		apTitle, apDetails := approvalTextIn(rs.style.Locale, tr, t.Title) // readable: never JSON (QA 2026-11-29)
 		ap := domain.Approval{TaskID: t.ID, AgentID: agent.ID, Action: tr.Action, Risk: risk, Title: apTitle, Details: apDetails}
 		governApproval(&ap, rs, pv)
 		standing, hasStanding := o.markStanding(ctx, rs, &ap, agent, tr.Tool, pv.RuleID)

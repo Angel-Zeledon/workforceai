@@ -20,8 +20,8 @@ export function AgentCapabilities({ id }: { id: string }) {
   const [err, setErr] = useState("");
 
   const load = useCallback(async () => {
-    try { setItems((await capabilitiesApi.agent(id)).items); setErr(""); } catch (e) { setErr(errorText(e)); }
-  }, [id]);
+    try { setItems((await capabilitiesApi.agent(id, locale)).items); setErr(""); } catch (e) { setErr(errorText(e)); }
+  }, [id, locale]);
   useEffect(() => { setItems(null); load(); }, [load]);
 
   const toggle = async (it: CapItem) => {

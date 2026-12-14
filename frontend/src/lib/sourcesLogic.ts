@@ -36,11 +36,20 @@ export function sourceLabel(s: OutputSource): string {
   return name;
 }
 
+/** The instructions of a skill (SKILL.md) are the agent's own: they are never a source the person can cite. */
+export function isSkillFilePath(path: string | undefined): boolean {
+  const p = (path ?? "").trim().toLowerCase().split("\\").join("/");
+  return p === "skill.md" || p.endsWith("/skill.md");
+}
+
 /** Sources grouped by kind in the order the list is read (files first, then platforms, memory, previous work). */
 export function groupSources(list: OutputSource[] | null | undefined): { kind: string; items: OutputSource[] }[] {
   const order = ["file", "conn", "memory", "report", "task", "request"];
   const by = new Map<string, OutputSource[]>();
-  for (const s of list ?? []) by.set(s.kind, [...(by.get(s.kind) ?? []), s]);
+  for (const s of list ?? []) {
+    if (s.kind === "file" && (isSkillFilePath(s.path) || isSkillFilePath(s.title))) continue;
+    by.set(s.kind, [...(by.get(s.kind) ?? []), s]);
+  }
   return [...by.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).map((kind) => ({ kind, items: by.get(kind) ?? [] }));
 }
 

@@ -26,7 +26,7 @@ function textureFor(amount: number): THREE.CanvasTexture {
   g.beginPath();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 13, a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(46 + Math.cos(a) * r, H / 2 + Math.sin(a) * r); }
   g.closePath(); g.fill(); g.stroke();
-  g.font = "700 40px Inter, system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
+  g.font = "700 40px 'IBM Plex Sans', system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
   g.fillStyle = "#6e4205"; g.fillText(`+${amount}`, 84, H / 2 + 2);
   tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

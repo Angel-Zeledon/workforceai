@@ -500,6 +500,9 @@ func factsOf(t domain.Task) (TaskFacts, bool) {
 		if len(f.Reads) >= 30 {
 			break
 		}
+		if src.Kind == "file" && isSkillFile(src.Path) {
+			continue // the instructions of a skill are not a document of the person (older records still list them)
+		}
 		f.Reads = append(f.Reads, Read{Kind: src.Kind, Title: Redact(src.Title), Path: Redact(src.Path), Version: src.Version, Provider: src.Provider, Tool: src.Tool, Query: Redact(src.Query), Items: src.Items})
 	}
 	for _, c := range o.Citations {

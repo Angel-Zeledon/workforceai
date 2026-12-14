@@ -50,8 +50,8 @@ export interface McpSnippets { claudeDesktop: string; cursor: string; own: strin
 /** Configuration to paste in each client. «TU_CLAVE» and the e-mail are placeholders the administrator replaces. */
 export function snippets(endpoint: string): McpSnippets {
   return {
-    claudeDesktop: JSON.stringify({ mcpServers: { aiworkforce: { command: "npx", args: ["-y", "mcp-remote", endpoint] } } }, null, 2),
-    cursor: JSON.stringify({ mcpServers: { aiworkforce: { url: endpoint, headers: { Authorization: "Bearer TU_CLAVE", "X-On-Behalf-Of": "persona@tuempresa.com" } } } }, null, 2),
+    claudeDesktop: JSON.stringify({ mcpServers: { "mymlflow-office": { command: "npx", args: ["-y", "mcp-remote", endpoint] } } }, null, 2),
+    cursor: JSON.stringify({ mcpServers: { "mymlflow-office": { url: endpoint, headers: { Authorization: "Bearer TU_CLAVE", "X-On-Behalf-Of": "persona@tuempresa.com" } } } }, null, 2),
     own: [
       `curl -s ${endpoint} \\`,
       `  -H "Authorization: Bearer TU_CLAVE" \\`,

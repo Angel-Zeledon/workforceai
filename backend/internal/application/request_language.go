@@ -6,8 +6,8 @@ import (
 )
 
 var (
-	enWords = wordSet("the a an and to of for in on with is are be this that you your please write create make send what how can could would should who just their our we it")
-	esWords = wordSet("el la los las un una y de del para por en con es son que por favor escribe crea haz envía envia qué cómo como puedes quién su sus nuestro nuestra al lo se me")
+	enWords = wordSet("the a an and to of for in on with is are be this that you your please write create make send what how can could would should who just their our we it i need needs want my from by at as or if have has do not will review check")
+	esWords = wordSet("el la los las un una y de del para por en con es son que por favor escribe crea haz envía envia qué cómo como puedes quién su sus nuestro nuestra al lo se me mi mis necesito quiero tengo pero más hay muy ya revisar revisa")
 )
 
 func wordSet(s string) map[string]bool {

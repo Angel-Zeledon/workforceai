@@ -112,6 +112,9 @@ func buildSources(seen taskSeen, in RunTaskRequest, out *domain.StructuredOutput
 	})
 	nFiles := 0
 	for _, f := range files {
+		if IsInternalSkillFile(f.src.Path) {
+			continue // the instructions of a skill are the agent's own, not a document of the person
+		}
 		if nFiles >= maxFileSources {
 			break
 		}

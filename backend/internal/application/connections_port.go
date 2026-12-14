@@ -54,6 +54,8 @@ const (
 // GatewayCall is a tool request on its way through the Tool Gateway.
 type GatewayCall struct {
 	Org, AgentID, TaskID, RequestID, OnBehalfOf string
+	// Locale is the language of the run (es, en, pt): the approval card is written in it.
+	Locale string
 	Tool, Action                                string
 	Args                                        map[string]any
 	// Autonomy is the agent's autonomy level (suggest|approve_each|rules|autonomous).

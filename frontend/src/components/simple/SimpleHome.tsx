@@ -16,6 +16,7 @@ import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
+import type { Lang } from "@/lib/commands/registry";
 import { reasonText, errorText } from "@/lib/errors";
 import { entryApi } from "@/lib/entryApi";
 import { cyclesApi, type CycleSuggestion } from "@/lib/cyclesApi";
@@ -250,10 +251,10 @@ export function SimpleHome() {
   const newChat = useCallback(async () => {
     setPedido(null);
     try {
-      await commandsApi.run({ command: "clear", args: {}, raw: "", lang: "es", context: { surface: "agent", agent_id: agentId, conversation_id: convForThread(agentId) } });
+      await commandsApi.run({ command: "clear", args: {}, raw: "", lang: locale as Lang, context: { surface: "agent", agent_id: agentId, conversation_id: convForThread(agentId) } });
     } catch { /* the notice simply does not appear */ }
     void loadHist(agentId);
-  }, [agentId, loadHist]);
+  }, [agentId, loadHist, locale]);
   // «Nueva conversación» of the sidebar (from this page by event, from another one with ?new=1)
   const newChatRef = useRef(newChat);
   newChatRef.current = newChat;

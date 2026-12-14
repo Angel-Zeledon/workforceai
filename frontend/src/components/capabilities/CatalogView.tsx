@@ -15,7 +15,7 @@ const KINDS = ["erp", "crm", "itsm", "support", "hris", "esign", "procurement", 
  * registers the company's own endpoint: an administrator approves it, a person connects it with their own credentials,
  * and every tool that changes something still needs a person's approval. */
 export function CatalogView() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const canAdd = useCan("connections:manage");
   const [entries, setEntries] = useState<CapEntry[] | null>(null);
   const [professions, setProfessions] = useState<string[]>([]);
@@ -26,8 +26,10 @@ export function CatalogView() {
   const [adding, setAdding] = useState<CapEntry | null>(null);
 
   useEffect(() => {
-    capabilitiesApi.catalog().then((r) => { setEntries(r.entries); setProfessions(r.professions); }).catch((e) => setErr(errorText(e)));
-  }, []);
+    let live = true;
+    capabilitiesApi.catalog("", "", "", locale).then((r) => { if (live) { setEntries(r.entries); setProfessions(r.professions); } }).catch((e) => setErr(errorText(e)));
+    return () => { live = false; };
+  }, [locale]);
   const shown = useMemo(() => filterEntries(entries ?? [], q, profession, kind), [entries, q, profession, kind]);
 
   return (

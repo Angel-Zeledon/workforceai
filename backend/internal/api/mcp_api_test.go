@@ -155,7 +155,7 @@ func TestMCPAuthenticationAndDiscovery(t *testing.T) {
 	}
 	// the handshake
 	m := w.rpc(t, key, "ana-ao@example.com", "initialize", map[string]any{"protocolVersion": "2025-06-18"})
-	if m["result"].(map[string]any)["serverInfo"] == nil {
+	if info, _ := m["result"].(map[string]any)["serverInfo"].(map[string]any); info == nil || info["name"] != "mymlflow-office" {
 		t.Fatalf("initialize = %v", m)
 	}
 	if st, _, _ := w.post(key, "ana-ao@example.com", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}); st != 202 {
