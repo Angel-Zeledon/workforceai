@@ -73,6 +73,15 @@ EXTRA = {
     "hpo_failed": "The study stopped because of an unexpected error.",
     "hpo_no_trial_succeeded": "No trial finished successfully.",
     "hpo_worker_lost": "The compute agent running the study stopped answering.",
+    # Dataset contract violations: returned in the body of POST /data-contracts/check.
+    "contract_column_missing": "A column required by the contract is missing from the data.",
+    "contract_type_mismatch": "A column does not have the type the contract expects.",
+    "contract_null_not_allowed": "A column that cannot be empty has empty cells.",
+    "contract_out_of_range": "A column has values outside the range allowed by the contract.",
+    "contract_unexpected_value": "A column has values that are not allowed by the contract.",
+    "contract_dates_unparseable": "A date column has values that cannot be read as dates.",
+    "contract_too_few_rows": "The data has fewer rows than the contract requires.",
+    "contract_stale_data": "The newest date in the data is older than the contract allows.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``

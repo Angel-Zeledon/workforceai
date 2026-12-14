@@ -52,6 +52,7 @@ from pycaret_server.api import (
     scale as scale_api,
     scale_agent as scale_agent_api,
     data_refresh,
+    data_contracts,
     data_doctor,
     data_sources,
     automl as automl_api,
@@ -580,6 +581,7 @@ def create_app() -> FastAPI:
         image_sources.router,
         image_predict.router,
         data_doctor.router,
+        data_contracts.router,
         text_features.router,
         data_import.router,
         # Customer pack: RFM / ABC / cohorts and churn + value tables from orders.
