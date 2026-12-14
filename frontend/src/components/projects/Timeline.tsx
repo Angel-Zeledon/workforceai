@@ -101,6 +101,8 @@ export function Timeline() {
           {rows.map((r) => (
             <div key={r.id} data-testid={`timeline-row-${r.id}`} data-state={r.state} style={{ height: ROW_H, paddingLeft: 8 + r.depth * 14 }}
               className={`flex items-center gap-1 truncate border-b border-line/50 pr-2 text-[11.5px] ${r.kind === "node" ? "cursor-pointer hover:bg-mute/[0.08]" : "font-semibold text-ink"}`}
+              role="button" tabIndex={0}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (r.kind === "node") select(r.id); else toggle(r.id); } }}
               onClick={() => (r.kind === "node" ? select(r.id) : toggle(r.id))}>
               {r.hasChildren && <span className="w-3 text-mute">{collapsed.has(r.id) ? "▸" : "▾"}</span>}
               <span className="truncate">{title(r.title)}</span>

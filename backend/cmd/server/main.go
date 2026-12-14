@@ -464,6 +464,7 @@ func run(log *slog.Logger) error {
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
 	}
+	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
