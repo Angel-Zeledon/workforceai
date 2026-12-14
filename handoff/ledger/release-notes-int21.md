@@ -499,3 +499,11 @@ Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged in
 - `CHANGED` Seam fixes after the merges: dashboards and report sources call `ask_data._prepare/_schema` with the bi-rls viewer; report runs apply `secure_frame` as the schedule owner; the SQL editor's upload path applies `secure_frame`.
 - `INTERNAL` Hooks: `batch_predictions._monitor_batch` and `pred_schedules.runner._monitor_run` call `pred_sink.hooks.after_scored` (never fails the run); online rows are pulled (`pred_sink.jobs.run_sync`, every 15 min and on "Sync now") so the serving path is untouched.
 - `DOCS` `predictions-as-data` en+es. `TESTS` `test_write_frame.py`, `test_pred_sink.py`, web vitest (see report).
+
+## w2 bi-depth (analyst parity extras, 2026-12-14)
+
+- ADDED dashboards: kinds scatter, area, stacked bar/area, combo, heatmap, funnel, gauge, map (bundled world/US geometry, Natural Earth), retention; per-dashboard calculated fields; conditional formatting; themes; templates (3 built-in, saved, cap 10); cross-filter, drill-through rows, drill to dashboard; stale-data badge; mobile order/hide; comments and annotations (`comments.anchor`); PNG/PDF export by a bounded child process (cap 50/day).
+- ADDED panel sources: semantic model request, saved pivot, inline pivot spec (funnel / cohort retention).
+- ADDED semantic: ask in words (advisory), data source lists its models, SDK `client.semantic`, MCP `list/describe/query/ask_semantic_model`; web: role and measure-filter editor, chart preview, Explore chart view, pivot rename/update/copy.
+- ADDED `google_sheets` source (link, API key, service account); freshness limit per source with once-per-outage alert; failed refresh reaches the inbox.
+- DEPS none. MIGRATION 08e28c20ab25 (dashboard_templates, comments.anchor).
