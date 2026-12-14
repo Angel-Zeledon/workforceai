@@ -41,6 +41,9 @@ const EVENT_TYPES = [
   'deployment.rollout_completed',
   'deployment.rollout_rolled_back',
   'async_prediction.finished',
+  'deploy_target.deployed',
+  'deploy_target.failed',
+  'deploy_target.rolled_back',
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */

@@ -548,5 +548,113 @@
   "crmReasons": {
     "title": "Reasons in the CRM",
     "body": "When the deployment has reason codes on, each 'no' also gets its main reasons (code: text) in this field. Everyone else gets it emptied, so an old reason never stays on a person."
+  },
+  "deployTargets": {
+    "title": "Deploy target",
+    "body": "A Kubernetes cluster or cloud account (SageMaker, Azure ML, Vertex AI, Cloud Run) where you run your models. Connect it once, test it, then deploy models there; credentials are stored encrypted and never shown again."
+  },
+  "targetTraffic": {
+    "title": "Traffic split",
+    "body": "How requests are shared between the live revisions of a model. Send a small share to a new revision first (a canary), watch it, then raise it or roll back. Some targets can only switch all traffic at once."
+  },
+  "gpuPool": {
+    "title": "GPU pool",
+    "body": "A named amount of GPUs in your cluster. Language-model runtimes and deployments reserve GPUs from a pool, so you can see how many are used and free and nothing is over-booked."
+  },
+  "targetName": {
+    "title": "Connection name",
+    "body": "A label for this connection, such as prod-eks or sagemaker-eu. It only helps you and your team tell targets apart; it is never sent to the cloud."
+  },
+  "targetKind": {
+    "title": "Kind of target",
+    "body": "Where your models will run: a Kubernetes cluster (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Google Cloud Run. Each kind asks for different connection details and supports different scaling options."
+  },
+  "targetMode": {
+    "title": "Kubernetes mode",
+    "body": "Plain Deployment runs the model as ordinary pods and switches all traffic at once (blue/green). KServe uses an InferenceService, which also allows canary splits, scale-to-zero and request-based scaling. KServe must be installed in the cluster."
+  },
+  "targetField": {
+    "title": "Connection detail",
+    "body": "A non-secret setting of your account, such as a region, project or namespace. The platform uses it to reach the target. You can change it later."
+  },
+  "targetCredential": {
+    "title": "Credential",
+    "body": "A secret that lets the platform act on your target, such as a token, key or service account. It is stored encrypted, never shown again and never written to logs. Give it the smallest permissions that can deploy."
+  },
+  "targetAmbient": {
+    "title": "Server identity",
+    "body": "Use the cloud identity of the machine running this server instead of stored keys. It is off unless the operator enables it, because every workspace on the server would share that identity."
+  },
+  "targetDeployName": {
+    "title": "Deployment name",
+    "body": "The name of the model on the target, 3 to 28 lowercase letters, digits or dashes. It becomes part of the endpoint and resource names there, and cannot be changed after deploying."
+  },
+  "targetEngine": {
+    "title": "Serving engine",
+    "body": "Deployment kit runs the container built from your kit. vLLM serves a language model with the OpenAI API and needs GPUs. Custom image runs any container you built, without a platform model."
+  },
+  "targetImage": {
+    "title": "Container image",
+    "body": "The image the target pulls, such as registry.example.com/churn:1.0. Build it from the deployment kit and push it to a registry the target can read; the platform does not build images."
+  },
+  "targetModelSource": {
+    "title": "Model to deploy",
+    "body": "Pick a registered model version or a trial. The deploy is checked against validation and approval rules first, and every revision remembers exactly which model it came from."
+  },
+  "vllm": {
+    "title": "vLLM model",
+    "body": "The Hugging Face repository (such as org/model) or a path inside the container, plus the numeric type used to load it. Private models need a token set on the target. The endpoint has no sign-in, so keep it private."
+  },
+  "vllmQuant": {
+    "title": "Weight quantization",
+    "body": "Stores the model weights in fewer bits (for example AWQ or GPTQ) so it fits on smaller GPUs, at a small cost in quality. The model must already be published in that format."
+  },
+  "targetResources": {
+    "title": "Resources",
+    "body": "CPU, memory and GPU for each replica, or the machine type on clouds that use one. More resources cost more; GPUs are counted against your GPU pool."
+  },
+  "revisionNote": {
+    "title": "Revision note",
+    "body": "A short reason for this revision, shown in the history. Useful later when you choose which version to roll back to."
+  },
+  "targetForget": {
+    "title": "Keep it on the target",
+    "body": "Removes the model from this platform but leaves what already runs on the target untouched, so you can manage it yourself. Without it, the resources on the target are deleted too."
+  },
+  "targetApply": {
+    "title": "Apply to a target",
+    "body": "Sends this runtime's Deployment, Service and scaler to a Kubernetes target you connected. The image must be one the cluster can pull. Admins only, and language-model runtimes pass the validation check first."
+  },
+  "gpuPoolName": {
+    "title": "Pool name",
+    "body": "1 to 40 lowercase letters, digits or dashes, such as a100. Runtimes and deployments pick the pool by this name."
+  },
+  "gpuAccelerator": {
+    "title": "Accelerator",
+    "body": "The GPU model in the pool, for example nvidia-a100. It is used for display and for node selection hints."
+  },
+  "gpuCapacity": {
+    "title": "GPU capacity",
+    "body": "How many GPUs this pool holds in total. Each runtime or deployment reserves some, and the platform refuses a deploy that would reserve more than are free."
+  },
+  "gpuSelector": {
+    "title": "Node selector",
+    "body": "Kubernetes node labels, one key: value per line, that place pods on this pool's GPU nodes, such as cloud.google.com/gke-accelerator: nvidia-l4."
+  },
+  "edgeQuantization": {
+    "title": "Quantization",
+    "body": "Stores the model's numbers as 8-bit integers to make the file smaller and faster on small devices. The platform replays rows from the run and refuses the export if answers differ too much. Tree models do not change."
+  },
+  "edgeOrt": {
+    "title": "ORT format",
+    "body": "Adds a compact ONNX Runtime file for mobile and embedded devices. It loads faster and needs a smaller runtime, but only works with ONNX Runtime."
+  },
+  "edgeParity": {
+    "title": "Accept the difference",
+    "body": "The quantized model disagrees with the original on some rows. Tick this only if you checked that the difference is acceptable for your use; the report in the bundle records it."
+  },
+  "modelRef": {
+    "title": "Model reference",
+    "body": "Register a model that runs elsewhere by describing it (name, version, columns) instead of linking a platform trial. You get a key to send its predictions, and monitoring works the same."
   }
 }

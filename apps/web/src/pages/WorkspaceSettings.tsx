@@ -38,6 +38,7 @@ const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ 
 const TrainingEnvironments = lazy(() =>
   import('@/pages/TrainingEnvironments').then((m) => ({ default: m.TrainingEnvironments })),
 );
+const DeployTargets = lazy(() => import('@/pages/DeployTargets').then((m) => ({ default: m.DeployTargets })));
 const ServingRuntimes = lazy(() => import('@/pages/ServingRuntimes').then((m) => ({ default: m.ServingRuntimes })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
@@ -116,6 +117,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           </Area>
           <Area id="serving">
             <ServingRuntimes />
+          </Area>
+          <Area id="targets">
+            <DeployTargets />
           </Area>
         </div>
       );

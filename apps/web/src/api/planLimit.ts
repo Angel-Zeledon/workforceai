@@ -14,6 +14,10 @@ const LIMIT_CODES = new Set([
   'deployment_limit_reached',
   'monthly_prediction_limit_reached',
   'training_minutes_limit_reached',
+  'deploy_target_limit_reached',
+  'target_deployment_limit_reached',
+  'target_replicas_limit',
+  'gpu_pool_limit_reached',
 ]);
 
 export function planLimitFromError(err: unknown): PlanLimitDetail | null {

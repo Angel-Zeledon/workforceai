@@ -14,6 +14,10 @@ const healthMock = vi.fn();
 const startMock = vi.fn();
 const stopMock = vi.fn();
 const manifestsMock = vi.fn();
+const applyMock = vi.fn();
+const llmMock = vi.fn();
+const targetsListMock = vi.fn();
+const poolsListMock = vi.fn();
 const access = { isAdmin: true, canWrite: true };
 
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
@@ -30,7 +34,11 @@ vi.mock('@/api/endpoints', () => ({
     start: (id: string) => startMock(id),
     stop: (id: string) => stopMock(id),
     downloadManifests: (id: string, name: string, format: string) => manifestsMock(id, name, format),
+    applyToTarget: (id: string, body: unknown) => applyMock(id, body),
+    llm: (id: string) => llmMock(id),
   },
+  deployTargetsApi: { list: (ws: string) => targetsListMock(ws) },
+  gpuPoolsApi: { list: (ws: string) => poolsListMock(ws) },
 }));
 
 function runtime(over: Partial<ServingRuntime> = {}): ServingRuntime {
@@ -80,9 +88,11 @@ function mount() {
 }
 
 beforeEach(() => {
-  for (const m of [listMock, createMock, updateMock, removeMock, healthMock, startMock, stopMock, manifestsMock]) {
+  for (const m of [listMock, createMock, updateMock, removeMock, healthMock, startMock, stopMock, manifestsMock, applyMock, llmMock, targetsListMock, poolsListMock]) {
     m.mockReset();
   }
+  poolsListMock.mockResolvedValue({ items: [{ id: 'gp-1', name: 'a100', gpus_free: 2 }] });
+  targetsListMock.mockResolvedValue({ items: [{ id: 'tg-1', name: 'prod-eks', kind: 'kubernetes' }] });
   access.isAdmin = true;
 });
 
@@ -129,6 +139,9 @@ describe('ServingRuntimes', () => {
         cpu: 1,
         memory_mb: 1024,
         max_models: 4,
+        engine: 'standard',
+        gpu_pool_id: null,
+        engine_config: null,
       }),
     );
   });
@@ -162,6 +175,60 @@ describe('ServingRuntimes', () => {
     await waitFor(() => expect(manifestsMock).toHaveBeenCalledWith('rt-1', 'fast-pool', 'kubernetes'));
     await user.click(screen.getByRole('button', { name: 'Compose file' }));
     await waitFor(() => expect(manifestsMock).toHaveBeenCalledWith('rt-1', 'fast-pool', 'compose'));
+  });
+
+  it('creates a vLLM runtime on a GPU pool', async () => {
+    listMock.mockResolvedValue(data([], { limits: { max_serving_runtimes: 3, max_runtime_replicas: 4, gpu_allowed: true, runtimes: 0 } }));
+    createMock.mockResolvedValue(runtime());
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Add runtime' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'llm');
+    await user.selectOptions(within(dialog).getByLabelText('Engine'), 'vllm');
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Model (name or path)'), 'meta/llama');
+    await user.type(within(dialog).getByLabelText('Max context length'), '4096');
+    await user.selectOptions(within(dialog).getByLabelText('Quantization'), 'awq');
+    await user.selectOptions(within(dialog).getByLabelText(/GPU pool/), 'gp-1');
+    await user.click(save);
+    await waitFor(() => expect(createMock).toHaveBeenCalled());
+    expect(createMock.mock.calls[0]![1]).toMatchObject({
+      name: 'llm',
+      engine: 'vllm',
+      gpu_pool_id: 'gp-1',
+      engine_config: { model: 'meta/llama', max_model_len: 4096, dtype: 'auto', quantization: 'awq' },
+    });
+  });
+
+  it('applies a runtime to a Kubernetes target', async () => {
+    listMock.mockResolvedValue(data([runtime()]));
+    applyMock.mockResolvedValue({ target_id: 'tg-1', namespace: 'models', applied: ['Deployment/fast-pool'] });
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Apply to a Kubernetes target' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(applyMock).toHaveBeenCalledWith('rt-1', { target_id: 'tg-1' }));
+    expect(await within(dialog).findByText(/Applied in models/)).toBeInTheDocument();
+  });
+
+  it('shows the LLM gateway settings of a vLLM runtime only', async () => {
+    listMock.mockResolvedValue(data([runtime({ engine: 'vllm' }), runtime({ id: 'rt-2', name: 'plain' })]));
+    llmMock.mockResolvedValue({
+      provider: { kind: 'openai_compatible', protocol: 'openai', base_url: 'http://llm:8000/v1', model: 'meta/llama' },
+      served_model_name: 'llama',
+      model: 'meta/llama',
+      runtime_url: 'http://llm:8000',
+    });
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText('plain');
+    expect(screen.getAllByRole('button', { name: 'LLM gateway settings' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'LLM gateway settings' }));
+    expect(await screen.findByDisplayValue('http://llm:8000/v1')).toBeInTheDocument();
+    expect(llmMock).toHaveBeenCalledWith('rt-1');
   });
 
   it('has no start button when the server does not launch runtimes', async () => {

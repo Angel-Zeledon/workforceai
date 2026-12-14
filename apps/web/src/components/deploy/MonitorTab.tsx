@@ -1,4 +1,4 @@
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,11 +11,12 @@ import type { ExternalDeployment } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from './StatusChip';
 import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
 import { formatInteger } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { buildMonitorSnippet, platformOptions } from './deployExport.helpers';
+import { buildMonitorSnippet, parseColumns, platformOptions } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
 interface Revealed {
@@ -44,10 +45,15 @@ export function MonitorTab({
     queryFn: () => externalDeploymentsApi.list(workspaceId!),
     enabled: !!workspaceId,
   });
-  const mine = (list.data ?? []).filter((e) => e.trial_id === trialId);
+  // Entries of this trial, plus the ones registered from a model reference (they belong to no trial).
+  const mine = (list.data ?? []).filter((e) => e.trial_id === trialId || e.source === 'reference');
 
   const [name, setName] = useState(defaultName);
   const [platform, setPlatform] = useState('docker');
+  const [mode, setMode] = useState<'trial' | 'ref'>('trial');
+  const [ref, setRef] = useState({ version: '', uri: '', framework: '', task: '', target: '', columns: '' });
+  const setRefField = (k: keyof typeof ref, v: string) => setRef((r) => ({ ...r, [k]: v }));
+  const columns = parseColumns(ref.columns);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Revealed | null>(null);
@@ -65,11 +71,25 @@ export function MonitorTab({
     setError(null);
     try {
       // Direct call (not a mutation) so the one-time key never enters a query/mutation cache.
-      const res = await externalDeploymentsApi.create(workspaceId, {
-        name: name.trim(),
-        trial_id: trialId,
-        platform,
-      });
+      const clean = (v: string) => (v.trim() ? v.trim() : undefined);
+      const res = await externalDeploymentsApi.create(
+        workspaceId,
+        mode === 'trial'
+          ? { name: name.trim(), trial_id: trialId, platform }
+          : {
+              name: name.trim(),
+              platform,
+              model_ref: {
+                name: name.trim(),
+                version: clean(ref.version),
+                uri: clean(ref.uri),
+                framework: clean(ref.framework),
+                task: clean(ref.task),
+                target: clean(ref.target),
+                columns: columns ?? [],
+              },
+            },
+      );
       setRevealed({ id: res.id, name: res.name, monitorUrl: res.monitor_url, key: res.key });
       await qc.invalidateQueries({ queryKey: listKey });
     } catch (err) {
@@ -110,6 +130,48 @@ export function MonitorTab({
         {t('monitorTab.intro')}
       </p>
 
+      <div className="flex items-start gap-1">
+      <div role="radiogroup" aria-label={t('monitorTab.modeLabel')} className="flex flex-wrap gap-4 text-[13px] text-ink-800 dark:text-ink-100">
+        {(['trial', 'ref'] as const).map((m) => (
+          <label key={m} className="flex items-center gap-1.5">
+            <input type="radio" name="monitor-mode" checked={mode === m} onChange={() => setMode(m)} />
+            {t(`monitorTab.mode.${m}`)}
+          </label>
+        ))}
+      </div>
+        <HelpTip id="deploy.modelRef" />
+      </div>
+      {mode === 'ref' && (
+        <div className="grid gap-2.5 rounded-xl border border-[#ececef] p-3 dark:border-ink-800 sm:grid-cols-2">
+          {(['version', 'uri', 'framework', 'task', 'target'] as const).map((k) => (
+            <label key={k} className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+              {t(`monitorTab.ref.${k}`)}
+              <input
+                value={ref[k]}
+                onChange={(e) => setRefField(k, e.target.value)}
+                className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
+              />
+            </label>
+          ))}
+          <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300 sm:col-span-2">
+            {t('monitorTab.ref.columns')}
+            <textarea
+              rows={3}
+              value={ref.columns}
+              spellCheck={false}
+              onChange={(e) => setRefField('columns', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 font-mono text-[12px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
+            />
+            <span className="block font-normal text-ink-500">{t('monitorTab.ref.columnsHint')}</span>
+            {columns == null && (
+              <span role="alert" className="block text-danger-700 dark:text-danger-400">
+                {t('monitorTab.ref.columnsInvalid')}
+              </span>
+            )}
+          </label>
+        </div>
+      )}
+
       <div className="grid gap-2.5 rounded-xl border border-[#ececef] p-3 dark:border-ink-800 sm:grid-cols-[1fr_200px_auto] sm:items-end">
         <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
           {t('fields.name', { ns: 'common' })}
@@ -132,7 +194,7 @@ export function MonitorTab({
         <Button
           variant="primary"
           icon={Plus}
-          disabled={busy || !name.trim() || !canWrite}
+          disabled={busy || !name.trim() || !canWrite || (mode === 'ref' && columns == null)}
           onClick={() => void register()}
         >
           {busy ? t('monitorTab.registering') : t('monitorTab.register')}
@@ -192,6 +254,9 @@ export function MonitorTab({
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 text-[12px] text-ink-500">
                     <span>{e.platform}</span>
+                    <StatusChip tone="neutral" icon={null}>
+                      {t(`monitorTab.source.${e.source === 'reference' ? 'reference' : 'trial'}`)}
+                    </StatusChip>
                     <span className="inline-flex items-center gap-1">
                       <KeyRound className="h-3 w-3" aria-hidden />
                       {e.key_active ? `${e.key_prefix ?? ''}...` : t('monitorTab.noActiveKey')}

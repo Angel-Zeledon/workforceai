@@ -16,6 +16,7 @@ import type { TFunction } from 'i18next';
 import {
   Activity,
   Building2,
+  Cloud,
   Cpu,
   Database,
   FileUp,
@@ -73,6 +74,8 @@ const USAGE_LABEL_KEYS = {
   tracking_imports: 'usagePlan.usageLabels.trackingImports',
   serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
   stream_consumers: 'usagePlan.usageLabels.streamConsumers',
+  deploy_targets: 'usagePlan.usageLabels.deployTargets',
+  target_deployments: 'usagePlan.usageLabels.targetDeployments',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -96,6 +99,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   tracking_imports: Activity,
   serving_runtimes: Server,
   stream_consumers: Radio,
+  deploy_targets: Cloud,
+  target_deployments: Rocket,
 };
 
 const QUOTA_HELP = {
@@ -119,6 +124,8 @@ const QUOTA_HELP = {
   tracking_imports: 'workspace.quotaTrackingImports',
   serving_runtimes: 'workspace.quotaServingRuntimes',
   stream_consumers: 'workspace.quotaStreamConsumers',
+  deploy_targets: 'workspace.quotaDeployTargets',
+  target_deployments: 'workspace.quotaTargetDeployments',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

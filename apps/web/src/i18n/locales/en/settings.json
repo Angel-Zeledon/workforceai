@@ -323,7 +323,9 @@
       "trackingStorage": "Files logged from code",
       "trackingImports": "Imports started today",
       "servingRuntimes": "Serving runtimes",
-      "streamConsumers": "Stream consumers"
+      "streamConsumers": "Stream consumers",
+      "deployTargets": "Deploy targets",
+      "targetDeployments": "Models on deploy targets"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

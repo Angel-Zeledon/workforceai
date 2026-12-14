@@ -455,5 +455,13 @@
     "title": "DAG pipeline",
     "body": "A workflow of steps with dependencies. Steps that do not depend on each other run in parallel; each step has its own status, logs and results, and a failed run can restart from the failed step.",
     "example": "Example: load data, validate, train, compare with the live model, ask for approval, deploy."
+  },
+  "quotaDeployTargets": {
+    "title": "Deploy targets",
+    "body": "How many clusters or cloud accounts this workspace can connect in the evaluation."
+  },
+  "quotaTargetDeployments": {
+    "title": "Models on deploy targets",
+    "body": "How many models this workspace can run on its deploy targets in the evaluation, and how many replicas each can use."
   }
 }

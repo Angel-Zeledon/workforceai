@@ -323,7 +323,9 @@
       "trackingStorage": "Archivos desde código",
       "trackingImports": "Importaciones iniciadas hoy",
       "servingRuntimes": "Runtimes de servicio",
-      "streamConsumers": "Consumidores de streams"
+      "streamConsumers": "Consumidores de streams",
+      "deployTargets": "Destinos de despliegue",
+      "targetDeployments": "Modelos en destinos de despliegue"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

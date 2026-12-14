@@ -455,5 +455,13 @@
     "title": "Pipeline en DAG",
     "body": "Un flujo de pasos con dependencias. Los pasos que no dependen entre sí se ejecutan en paralelo; cada paso tiene su estado, registro y resultados, y una ejecución fallida puede reiniciarse desde el paso que falló.",
     "example": "Ejemplo: cargar datos, validar, entrenar, comparar con el modelo en vivo, pedir aprobación y desplegar."
+  },
+  "quotaDeployTargets": {
+    "title": "Destinos de despliegue",
+    "body": "Cuántos clústeres o cuentas cloud puede conectar este espacio de trabajo en la evaluación."
+  },
+  "quotaTargetDeployments": {
+    "title": "Modelos en destinos de despliegue",
+    "body": "Cuántos modelos puede ejecutar este espacio de trabajo en sus destinos de despliegue en la evaluación y cuántas réplicas puede usar cada uno."
   }
 }

@@ -320,7 +320,23 @@
     "onnxUnavailable": "ONNX no está disponible para este modelo. Descárgalo como archivo de Python o usa la API.",
     "preparing": "Preparando...",
     "failed": "La descarga falló: {{error}}",
-    "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza."
+    "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza.",
+    "edge": {
+      "title": "Paquete edge (ONNX cuantizado)",
+      "hint": "Un modelo ONNX más pequeño para móviles y dispositivos, con formato ORT opcional.",
+      "quantization": "Cuantización",
+      "quant": {
+        "dynamic_int8": "Dinámica int8",
+        "dynamic_uint8": "Dinámica uint8",
+        "none": "Ninguna"
+      },
+      "ort": "Formato ORT",
+      "preview": "Vista previa",
+      "sizes": "Tamaño {{before}} → {{after}}",
+      "agreement": "coincide con el original en {{value}}",
+      "accept": "El modelo cuantizado no coincide con el original. Descargarlo igualmente.",
+      "downloadAria": "Descargar paquete edge"
+    }
   },
   "anywhere": {
     "inHouseTitle": "Desplegar en mymlflow",
@@ -413,7 +429,26 @@
     "rotateBody": "La clave actual de {{name}} deja de funcionar de inmediato. Actualiza tu entorno de servicio con la clave nueva.",
     "deleteTitle": "Eliminar despliegue externo",
     "deleteSubmit": "Eliminar despliegue",
-    "deleteBody": "Esto elimina {{name}} y todas las predicciones registradas para él. Su clave de ingesta deja de funcionar de inmediato."
+    "deleteBody": "Esto elimina {{name}} y todas las predicciones registradas para él. Su clave de ingesta deja de funcionar de inmediato.",
+    "modeLabel": "Qué registrar",
+    "mode": {
+      "trial": "Este trial",
+      "ref": "Una referencia de modelo"
+    },
+    "source": {
+      "trial": "Desde un trial",
+      "reference": "Referencia de modelo"
+    },
+    "ref": {
+      "version": "Versión",
+      "uri": "URI del modelo",
+      "framework": "Framework",
+      "task": "Tarea",
+      "target": "Columna objetivo",
+      "columns": "Columnas de entrada",
+      "columnsHint": "Una por línea como nombre:tipo, por ejemplo edad:int.",
+      "columnsInvalid": "Cada línea debe tener la forma nombre:tipo."
+    }
   },
   "endpoint": {
     "title": "Usar este endpoint",
@@ -2020,6 +2055,212 @@
       "cpu": "Núcleos de CPU",
       "memory": "Memoria (MB)",
       "maxModels": "Máximo de modelos cargados"
+    }
+  },
+  "targets": {
+    "title": "Destinos de despliegue",
+    "subtitle": "Clústeres de Kubernetes y cuentas cloud donde ejecutas modelos. Las credenciales se guardan cifradas y no se vuelven a mostrar.",
+    "add": "Conectar destino",
+    "listLabel": "Destinos de despliegue",
+    "empty": "Aún no hay destinos. Conecta un clúster o una cuenta cloud para ejecutar modelos allí.",
+    "limits": "{{targets}} de {{max}} destinos, {{deployments}} de {{maxDeployments}} modelos desplegados, hasta {{replicas}} réplicas cada uno en la evaluación.",
+    "kind": {
+      "kubernetes": "Kubernetes",
+      "sagemaker": "AWS SageMaker",
+      "azureml": "Azure ML",
+      "vertex": "Google Vertex AI",
+      "cloudrun": "Google Cloud Run"
+    },
+    "status": {
+      "unknown": "Sin probar",
+      "ok": "Conectado",
+      "error": "Con error",
+      "failed": "Con error"
+    },
+    "credentials": {
+      "stored": "Credenciales guardadas",
+      "ambient": "Identidad del propio servidor"
+    },
+    "lastTest": "última prueba {{date}}",
+    "neverTested": "Nunca probado",
+    "test": "Probar conexión",
+    "testing": "Probando…",
+    "testOk": "La conexión funciona. Identidad: {{identity}}",
+    "testFailed": "La conexión falló. {{detail}}",
+    "deployModel": "Desplegar un modelo",
+    "remove": "Desconectar",
+    "removeTitle": "¿Desconectar este destino?",
+    "removeBody": "{{name}} se desconecta y sus credenciales guardadas se borran. Los modelos que ya corren allí no se tocan.",
+    "connect": {
+      "title": "Conectar un destino de despliegue",
+      "name": "Nombre",
+      "kind": "Dónde",
+      "mode": "Modo de Kubernetes",
+      "modeDeployment": "Deployment",
+      "modeKserve": "KServe",
+      "ambient": "Usar las credenciales del propio servidor",
+      "ambientHint": "No se guarda ningún secreto. El servidor usa la identidad con la que ya se ejecuta.",
+      "save": "Conectar",
+      "saving": "Conectando…",
+      "secretsHint": "Los secretos se cifran en el servidor y no se pueden leer de nuevo. Vuelve a escribirlos para reemplazarlos.",
+      "field": {
+        "api_server": "Dirección del clúster (https)",
+        "namespace": "Namespace",
+        "ca_cert": "Certificado CA del clúster (PEM)",
+        "token": "Token de acceso",
+        "region": "Región",
+        "execution_role_arn": "ARN del rol de ejecución",
+        "instance_type": "Tipo de instancia",
+        "access_key_id": "ID de clave de acceso",
+        "secret_access_key": "Clave de acceso secreta",
+        "subscription_id": "ID de suscripción",
+        "resource_group": "Grupo de recursos",
+        "workspace_name": "Espacio de trabajo de Azure ML",
+        "tenant_id": "ID de tenant",
+        "client_id": "ID de cliente",
+        "client_secret": "Secreto de cliente",
+        "project": "Proyecto",
+        "service_account_json": "Clave de cuenta de servicio (JSON)"
+      }
+    },
+    "engine": {
+      "kit": "Modelo empaquetado",
+      "vllm": "vLLM (modelo de lenguaje)",
+      "image": "Imagen de contenedor"
+    },
+    "state": {
+      "pending": "Pendiente",
+      "deploying": "Desplegando",
+      "ready": "Listo",
+      "degraded": "Degradado",
+      "failed": "Fallido",
+      "deleting": "Eliminando"
+    },
+    "revisionState": {
+      "live": "Activa",
+      "retired": "Retirada",
+      "failed": "Fallida"
+    },
+    "metric": {
+      "cpu": "Uso de CPU",
+      "rps": "Peticiones por segundo",
+      "concurrency": "Peticiones concurrentes",
+      "gpu": "Uso de GPU",
+      "none": "Réplicas fijas"
+    },
+    "models": {
+      "title": "Modelos en este destino",
+      "none": "Aún no hay nada desplegado aquí.",
+      "synced": "sincronizado {{date}}",
+      "endpoint": "Endpoint:",
+      "revisions": "Revisiones",
+      "rev": "Revisión",
+      "slot": "Slot",
+      "revState": "Estado",
+      "traffic": "Tráfico",
+      "note": "Nota",
+      "revNumber": "#{{n}}",
+      "current": "actual",
+      "sync": "Sincronizar",
+      "newRevision": "Nueva revisión",
+      "trafficAction": "Reparto de tráfico",
+      "rollback": "Revertir",
+      "scaling": "Escalado",
+      "remove": "Quitar"
+    },
+    "deploy": {
+      "title": "Desplegar un modelo en {{name}}",
+      "name": "Nombre del despliegue",
+      "engine": "Qué ejecutar",
+      "version": "ID de versión de modelo registrado",
+      "trial": "O ID de trial",
+      "sourceHint": "Indica una versión de modelo registrada o un trial. El modelo debe estar aprobado y validado antes.",
+      "image": "Imagen de contenedor",
+      "gpuType": "Tipo de GPU",
+      "instanceType": "Tipo de instancia",
+      "metricTarget": "Valor objetivo",
+      "replicaCap": "Hasta {{max}} réplicas en la evaluación.",
+      "gpuPool": "Pool de GPU",
+      "noPool": "Sin pool",
+      "vllmModel": "Modelo (nombre o ruta)",
+      "vllmMaxLen": "Longitud máxima de contexto",
+      "vllmDtype": "Tipo de dato",
+      "vllmQuant": "Cuantización",
+      "noQuant": "Ninguna",
+      "monitor": "Monitorizar este despliegue",
+      "monitorHint": "Crea una clave de ingesta para enviar predicciones y vigilar el drift. La clave se muestra una sola vez.",
+      "submit": "Desplegar",
+      "deploying": "Desplegando…",
+      "keyTitle": "Copia ahora la clave de monitorización",
+      "keyBody": "{{name}} se está desplegando. Esta clave no se volverá a mostrar."
+    },
+    "revision": {
+      "title": "Nueva revisión de {{name}}",
+      "percent": "Tráfico para la nueva revisión (%)",
+      "noPartial": "Este destino cambia todo el tráfico de golpe. Los repartos parciales requieren KServe, SageMaker, Azure ML, Vertex o Cloud Run.",
+      "note": "Nota",
+      "submit": "Crear revisión"
+    },
+    "traffic": {
+      "title": "Reparto de tráfico",
+      "split": "Parte para la revisión más antigua",
+      "sliderAria": "Parte del tráfico de la revisión {{n}}",
+      "row": "Revisión #{{n}}: {{percent}}%",
+      "apply": "Aplicar reparto",
+      "hint": "Las dos revisiones activas siempre suman 100%. Subir el tráfico de una revisión nueva exige que esté aprobada."
+    },
+    "rollback": {
+      "title": "¿Revertir?",
+      "body": "{{name}} vuelve a su revisión anterior y todo el tráfico pasa a ella."
+    },
+    "removeModel": {
+      "title": "¿Quitar este despliegue?",
+      "body": "{{name}} se elimina del destino.",
+      "forget": "Solo olvidarlo aquí",
+      "forgetHint": "Deja lo que corre en el destino y deja de seguirlo desde esta aplicación."
+    },
+    "scaling": {
+      "title": "Escalado de {{name}}"
+    },
+    "gpuPools": {
+      "title": "Pools de GPU",
+      "subtitle": "Capacidad de GPU con nombre de la que se sirven los runtimes de modelos de lenguaje y los despliegues.",
+      "add": "Añadir pool",
+      "addTitle": "Añadir un pool de GPU",
+      "editTitle": "Editar pool de GPU",
+      "empty": "Aún no hay pools de GPU.",
+      "name": "Nombre",
+      "accelerator": "Acelerador",
+      "capacity": "GPU en el pool",
+      "capacityBelowUsed": "Hay {{used}} GPU en uso. La capacidad no puede ser menor.",
+      "selector": "Selector de nodos",
+      "selectorHint": "Una clave=valor por línea. Los pods van a nodos con estas etiquetas.",
+      "selectorInvalid": "Usa clave=valor en cada línea.",
+      "usage": "{{used}} de {{capacity}} GPU en uso, {{free}} libres",
+      "option": "{{name}} ({{free}} libres)",
+      "removeTitle": "¿Eliminar este pool?",
+      "removeBody": "{{name}} se elimina. Nada debe estar usándolo."
+    },
+    "runtime": {
+      "engine": "Motor",
+      "engineStandard": "Estándar",
+      "engineVllm": "vLLM",
+      "applyToTarget": "Aplicar a un destino Kubernetes",
+      "applyTitle": "Aplicar {{name}} a un destino Kubernetes",
+      "target": "Destino Kubernetes",
+      "image": "Imagen (opcional)",
+      "applySubmit": "Aplicar",
+      "applying": "Aplicando…",
+      "applied": "Aplicado en {{namespace}}: {{list}}",
+      "noK8s": "Conecta primero un destino Kubernetes.",
+      "llmSettings": "Ajustes del gateway LLM",
+      "llmTitle": "Ajustes del gateway LLM de {{name}}",
+      "llmIntro": "Añade este runtime como proveedor en el gateway LLM.",
+      "llmBaseUrl": "URL base",
+      "llmServedName": "Nombre del modelo servido",
+      "llmModel": "Modelo",
+      "llmRuntimeUrl": "URL del runtime",
+      "llmProtocol": "Tipo de proveedor {{kind}}, protocolo {{protocol}}."
     }
   }
 }

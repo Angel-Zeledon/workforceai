@@ -548,5 +548,113 @@
   "crmReasons": {
     "title": "Motivos en el CRM",
     "body": "Cuando el despliegue tiene los códigos de motivo activados, cada 'no' recibe también sus motivos principales (código: texto) en este campo. Al resto se le vacía, así ningún motivo antiguo se queda en una persona."
+  },
+  "deployTargets": {
+    "title": "Destino de despliegue",
+    "body": "Un clúster de Kubernetes o una cuenta cloud (SageMaker, Azure ML, Vertex AI, Cloud Run) donde ejecutas tus modelos. Lo conectas una vez, lo pruebas y despliegas modelos allí; las credenciales se guardan cifradas y no se vuelven a mostrar."
+  },
+  "targetTraffic": {
+    "title": "Reparto de tráfico",
+    "body": "Cómo se reparten las peticiones entre las revisiones activas de un modelo. Envía primero una parte pequeña a la nueva revisión (canary), obsérvala y luego súbela o revierte. Algunos destinos solo pueden cambiar todo el tráfico de golpe."
+  },
+  "gpuPool": {
+    "title": "Pool de GPU",
+    "body": "Una cantidad con nombre de GPU de tu clúster. Los runtimes de modelos de lenguaje y los despliegues reservan GPU de un pool, así ves cuántas están usadas y libres y nada se sobrecontrata."
+  },
+  "targetName": {
+    "title": "Nombre de la conexión",
+    "body": "Una etiqueta para esta conexión, como prod-eks o sagemaker-eu. Solo sirve para que tú y tu equipo distingáis los destinos; nunca se envía a la nube."
+  },
+  "targetKind": {
+    "title": "Tipo de destino",
+    "body": "Dónde se ejecutarán tus modelos: un clúster Kubernetes (simple o KServe), AWS SageMaker, Azure ML, Google Vertex AI o Google Cloud Run. Cada tipo pide datos de conexión distintos y admite opciones de escalado distintas."
+  },
+  "targetMode": {
+    "title": "Modo de Kubernetes",
+    "body": "Deployment simple ejecuta el modelo en pods normales y cambia todo el tráfico de golpe (blue/green). KServe usa un InferenceService, que además permite canary, escalar a cero y escalado por peticiones. KServe debe estar instalado en el clúster."
+  },
+  "targetField": {
+    "title": "Dato de conexión",
+    "body": "Un ajuste no secreto de tu cuenta, como una región, un proyecto o un namespace. La plataforma lo usa para llegar al destino. Puedes cambiarlo más tarde."
+  },
+  "targetCredential": {
+    "title": "Credencial",
+    "body": "Un secreto que permite a la plataforma actuar sobre tu destino, como un token, una clave o una cuenta de servicio. Se guarda cifrado, no se vuelve a mostrar y nunca se escribe en los registros. Dale los permisos mínimos para desplegar."
+  },
+  "targetAmbient": {
+    "title": "Identidad del servidor",
+    "body": "Usa la identidad en la nube de la máquina que ejecuta este servidor en vez de claves guardadas. Está desactivado salvo que el operador lo active, porque todos los espacios del servidor compartirían esa identidad."
+  },
+  "targetDeployName": {
+    "title": "Nombre del despliegue",
+    "body": "El nombre del modelo en el destino: de 3 a 28 letras minúsculas, dígitos o guiones. Forma parte del endpoint y de los nombres de recursos allí, y no se puede cambiar después de desplegar."
+  },
+  "targetEngine": {
+    "title": "Motor de servicio",
+    "body": "El kit de despliegue ejecuta el contenedor construido con tu kit. vLLM sirve un modelo de lenguaje con la API de OpenAI y necesita GPU. Imagen propia ejecuta cualquier contenedor tuyo, sin un modelo de la plataforma."
+  },
+  "targetImage": {
+    "title": "Imagen de contenedor",
+    "body": "La imagen que el destino descarga, como registry.example.com/churn:1.0. Constrúyela con el kit de despliegue y súbela a un registro que el destino pueda leer; la plataforma no construye imágenes."
+  },
+  "targetModelSource": {
+    "title": "Modelo a desplegar",
+    "body": "Elige una versión de modelo registrada o un ensayo. Antes se comprueban las reglas de validación y aprobación, y cada revisión recuerda exactamente de qué modelo viene."
+  },
+  "vllm": {
+    "title": "Modelo de vLLM",
+    "body": "El repositorio de Hugging Face (como org/modelo) o una ruta dentro del contenedor, más el tipo numérico con que se carga. Los modelos privados necesitan un token en el destino. El endpoint no tiene inicio de sesión: mantenlo privado."
+  },
+  "vllmQuant": {
+    "title": "Cuantización de pesos",
+    "body": "Guarda los pesos del modelo en menos bits (por ejemplo AWQ o GPTQ) para que quepa en GPU más pequeñas, con una pequeña pérdida de calidad. El modelo ya debe estar publicado en ese formato."
+  },
+  "targetResources": {
+    "title": "Recursos",
+    "body": "CPU, memoria y GPU de cada réplica, o el tipo de máquina en las nubes que lo usan. Más recursos cuestan más; las GPU cuentan contra tu grupo de GPU."
+  },
+  "revisionNote": {
+    "title": "Nota de la revisión",
+    "body": "Un motivo breve de esta revisión, visible en el historial. Útil más tarde para elegir a qué versión volver."
+  },
+  "targetForget": {
+    "title": "Dejarlo en el destino",
+    "body": "Quita el modelo de esta plataforma pero deja intacto lo que ya se ejecuta en el destino, para que lo gestiones tú. Sin esto, también se eliminan los recursos del destino."
+  },
+  "targetApply": {
+    "title": "Aplicar a un destino",
+    "body": "Envía el Deployment, el Service y el escalador de este entorno a un destino Kubernetes conectado. La imagen debe poder descargarla el clúster. Solo administradores, y los entornos de modelos de lenguaje pasan antes la comprobación de validación."
+  },
+  "gpuPoolName": {
+    "title": "Nombre del grupo",
+    "body": "De 1 a 40 letras minúsculas, dígitos o guiones, como a100. Los entornos y despliegues eligen el grupo por este nombre."
+  },
+  "gpuAccelerator": {
+    "title": "Acelerador",
+    "body": "El modelo de GPU del grupo, por ejemplo nvidia-a100. Se usa para mostrarlo y como pista para elegir nodos."
+  },
+  "gpuCapacity": {
+    "title": "Capacidad de GPU",
+    "body": "Cuántas GPU tiene este grupo en total. Cada entorno o despliegue reserva algunas, y la plataforma rechaza un despliegue que reservaría más de las libres."
+  },
+  "gpuSelector": {
+    "title": "Selector de nodos",
+    "body": "Etiquetas de nodo de Kubernetes, una clave: valor por línea, que colocan los pods en los nodos con GPU de este grupo, como cloud.google.com/gke-accelerator: nvidia-l4."
+  },
+  "edgeQuantization": {
+    "title": "Cuantización",
+    "body": "Guarda los números del modelo como enteros de 8 bits para que el archivo sea más pequeño y rápido en dispositivos modestos. La plataforma repite filas de la ejecución y rechaza la exportación si las respuestas difieren demasiado. Los modelos de árboles no cambian."
+  },
+  "edgeOrt": {
+    "title": "Formato ORT",
+    "body": "Añade un archivo compacto de ONNX Runtime para móviles y dispositivos embebidos. Carga más rápido y necesita un entorno más pequeño, pero solo funciona con ONNX Runtime."
+  },
+  "edgeParity": {
+    "title": "Aceptar la diferencia",
+    "body": "El modelo cuantizado discrepa del original en algunas filas. Márcalo solo si has comprobado que la diferencia es aceptable para tu uso; el informe del paquete la deja registrada."
+  },
+  "modelRef": {
+    "title": "Referencia de modelo",
+    "body": "Registra un modelo que se ejecuta en otro sitio describiéndolo (nombre, versión, columnas) en vez de enlazar un ensayo de la plataforma. Recibes una clave para enviar sus predicciones y la monitorización funciona igual."
   }
 }
