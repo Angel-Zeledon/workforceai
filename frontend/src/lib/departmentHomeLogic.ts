@@ -9,27 +9,39 @@ export interface DeptOffice {
 export interface DeptViewer { admin: boolean }
 
 export const DEPT_TABS = ["summary", "calendar", "work", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
-export type DeptTab = (typeof DEPT_TABS)[number];
+/** The tabs only a finance or procurement department gets (purchase to pay): the matrix of authority, purchases and expenses. */
+export const FINANCE_TABS = ["authority", "purchases", "expenses"] as const;
+export type DeptTab = (typeof DEPT_TABS)[number] | (typeof FINANCE_TABS)[number];
 
 const ALIAS: Record<string, DeptTab> = {
   resumen: "summary", personas: "people", agentes: "agents", carpetas: "folders", archivos: "folders",
+  autoridad: "authority", matriz: "authority", compras: "purchases", pagos: "purchases", gastos: "expenses", viaticos: "expenses",
   reglas: "rules", aprobaciones: "rules", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity", calendario: "calendar", ciclos: "calendar", trabajo: "work",
   arranque: "start", "primera-semana": "start",
 };
 
+/** Departments of finance and procurement (by name, in the words companies use): they get the purchase-to-pay tabs. */
+const FINANCE_WORDS = [
+  "finanz", "contab", "compras", "adquisici", "tesorer", "cuentas por pagar", "cxp", "proveedor", "abastec", "procure", "purchas", "financ",
+  "accounting", "accounts pay", "treasur", "payable", "tax", "fiscal", "impuesto", "contrat", "suprimentos", "contas", "compra",
+];
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const isFinanceDept = (name: string): boolean => { const n = fold(name || ""); return FINANCE_WORDS.some((w) => n.includes(w)); };
+
+
 /** `?tab=` of the address: names in Spanish or English; anything else opens the summary. */
 export function resolveDeptTab(raw: string | null | undefined): DeptTab {
   const k = String(raw ?? "").trim().toLowerCase();
-  if ((DEPT_TABS as readonly string[]).includes(k)) return k as DeptTab;
+  if ((DEPT_TABS as readonly string[]).includes(k) || (FINANCE_TABS as readonly string[]).includes(k)) return k as DeptTab;
   return ALIAS[k] ?? "summary";
 }
 
 /** The tabs a person sees: a leader of the department sees all ten; somebody who only enters it (not its leader) does not
  *  get the ones that change rules, money or the tree. */
-export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: boolean; champion?: boolean }, v: DeptViewer): DeptTab[] {
+export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { name?: string; general?: boolean; champion?: boolean }, v: DeptViewer): DeptTab[] {
   // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General
-  const all = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
-  if (o.can_manage || v.admin) return all;
+  const all: DeptTab[] = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
+  if (o.can_manage || v.admin) return [...all, ...(!o.general && isFinanceDept(o.name ?? "") ? FINANCE_TABS : [])];
   // a champion who does not manage the department gets only their own screen: «Arranque» with the champion board
   if (o.champion && !o.general) return ["start"];
   return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "calendar" && k !== "start");

@@ -77,10 +77,12 @@ var writeVerbs = set(`create add insert post book update edit modify write set c
 	archive cancel void reverse reject approve release submit pay transfer send import execute run call invoke merge assign
 	confirm reconcile close reopen sync register onboard block unblock activate deactivate apply process issue capture refund
 	clear writeoff replace rename move copy upload publish revoke grant disable enable reset rollback commit load save store
-	push renew extend fix adjust allocate settle`)
+	push renew extend fix adjust allocate settle
+	crear alta baja registrar actualizar modificar eliminar borrar cancelar pagar aprobar autorizar liberar contabilizar emitir timbrar
+	generar cargar importar enviar`)
 
 var readVerbs = set(`get list search find read query fetch describe count lookup select show view check summarize summarise
-	report browse inspect preview verify export`)
+	report browse inspect preview verify export consultar listar buscar obtener leer ver revisar mostrar`)
 
 // writeLead holds the forms a description of a writing tool opens with ("Creates a record", "Posts an entry").
 var writeLead = func() map[string]bool {
@@ -209,10 +211,17 @@ func generic(toks []string) (cat string, critical bool, duty, approves string) {
 		return "journal_entry", true, DutyJournalPrepare, "journal_review"
 	case has("customer", "cliente", "client"):
 		return "customer_master", false, "", ""
+	case has("receipt", "receiving", "receiver", "grn", "recepcion", "albaran"):
+		return "goods_receipt", true, DutyGoodsReceipt, "goods_receipt"
+	case has("invoice", "bill", "factura") && !has("customer", "client", "cliente", "sales", "venta", "ventas", "ar"):
+		return "invoice", true, DutyInvoiceRegister, "invoice_register"
 	case has("invoice", "bill", "factura"):
 		return "invoice", false, "", ""
-	case has("order", "po", "pedido"):
-		return "purchase_order", false, "", ""
+	case has("requisition", "requisicion") || has("po", "oc") || (has("purchase", "compra", "compras") && has("order", "pedido", "orden")):
+		if has("approve", "release", "authorize", "aprobar", "liberar", "autorizar", "confirm") {
+			return "purchase_order", true, DutyPOApprove, "po_approval"
+		}
+		return "purchase_order", true, DutyRequisition, "po_approval"
 	}
 	return "record", false, "", ""
 }

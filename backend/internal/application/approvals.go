@@ -668,6 +668,9 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
 	}
 	dec.Conflicted = conflicted
+	if len(ap.Chain) > 0 {
+		dec.Level = len(ap.Decisions) + 1 // decisions come in order: this one satisfies the next level of the chain
+	}
 	if selfNoOther {
 		dec.SelfApprovedNoOther = true
 		a.rec.Audit(ctx, domain.AuditLog{Actor: actor, Action: "approval.self_approved_no_other", Entity: "approval", EntityID: id, RequestID: a.requestOf(ctx, ap),
@@ -824,6 +827,14 @@ func (a *Approvals) resolveLocked(ctx context.Context, ap domain.Approval, st do
 			ApprovalResolved(ctx context.Context, org string, ap domain.Approval)
 		}); ok {
 			g.ApprovalResolved(ctx, a.org(ctx), ap) // the approver of a supplier or bank change carries it in the ledger
+		}
+	}
+
+	if st != domain.ApprovalApproved {
+		if g, ok := a.dutyGuard().(interface {
+			ApprovalEndedWithout(ctx context.Context, org string, ap domain.Approval)
+		}); ok {
+			g.ApprovalEndedWithout(ctx, a.org(ctx), ap)
 		}
 	}
 

@@ -41,11 +41,24 @@ const (
 	DutyExpenseRecord      Duty = "expense_record"       // recorded or changed expenses
 	DutyExpenseAudit       Duty = "expense_audit"        // does a step of the audit of expenses
 	DutyExpenseAuditReview Duty = "expense_audit_review" // approves the findings of the audit
+
+	// Purchase to pay (audit «Compras»): requisition, approve the order, receive the goods, register the invoice,
+	// approve the payment. One person cannot hold two incompatible steps on the same purchase order.
+	DutyRequisition     Duty = "requisition"      // asked for the purchase or prepared its order
+	DutyPOApprove       Duty = "po_approval"      // approved or released the purchase order
+	DutyGoodsReceipt    Duty = "goods_receipt"    // confirmed the goods or the service were received
+	DutyInvoiceRegister Duty = "invoice_register" // registered or posted the supplier invoice
+	DutyMatchOverride   Duty = "match_override"   // approved an invoice the 3-way match had blocked
 )
 
 // incompatible[x] are the earlier duties that make a person unfit for the duty x on the same subject.
 var incompatible = map[Duty][]Duty{
-	DutyPaymentApprove: {DutySupplierMaster, DutyBankData, DutySupplierApprove, DutyBankApprove},
+	DutyPaymentApprove: {DutySupplierMaster, DutyBankData, DutySupplierApprove, DutyBankApprove,
+		DutyRequisition, DutyPOApprove, DutyGoodsReceipt, DutyInvoiceRegister},
+	DutyPOApprove:       {DutyRequisition},
+	DutyGoodsReceipt:    {DutyPOApprove},
+	DutyInvoiceRegister: {DutyGoodsReceipt, DutyPOApprove},
+	DutyMatchOverride:   {DutyRequisition, DutyPOApprove, DutyGoodsReceipt, DutyInvoiceRegister},
 	DutyBankApprove:    {DutyBankData},
 	DutyBankVerify:     {DutyBankData},
 	DutyJournalReview:  {DutyJournalPrepare},
@@ -60,7 +73,8 @@ func ValidDuty(d Duty) bool {
 	switch d {
 	case DutySupplierMaster, DutySupplierApprove, DutyBankData, DutyBankVerify, DutyPayment, DutyPaymentApprove, DutyBankApprove,
 		DutyJournalPrepare, DutyJournalReview, DutyPeriodClose,
-		DutyCustomerMaster, DutyCreditApprove, DutyExpenseRecord, DutyExpenseAudit, DutyExpenseAuditReview:
+		DutyCustomerMaster, DutyCreditApprove, DutyExpenseRecord, DutyExpenseAudit, DutyExpenseAuditReview,
+		DutyRequisition, DutyPOApprove, DutyGoodsReceipt, DutyInvoiceRegister, DutyMatchOverride:
 		return true
 	}
 	return false
@@ -107,7 +121,14 @@ var (
 	payToks      = []string{"payment", "pay", "pago", "pagar", "transfer", "transferencia", "wire", "disburse", "remit", "make_payment", "payout", "refund"}
 	customerToks = []string{"customer", "customers", "client", "clients", "cliente", "clientes", "receptor"}
 	expenseToks  = []string{"expense", "expenses", "gasto", "gastos", "viatico", "viaticos", "reimbursement", "reembolso", "reembolsos", "despesa", "despesas", "per_diem"}
-	journalToks  = []string{"journal", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro", "move"}
+	reqToks      = []string{"requisition", "requisicion", "requisiciones", "solicitud_compra", "purchase_request"}
+	poToks       = []string{"po", "oc", "order", "orders", "orden", "ordenes", "pedido", "pedidos"}
+	poApprVerbs  = []string{"approve", "release", "authorize", "aprobar", "liberar", "autorizar", "confirm", "confirmar"}
+	poMakeVerbs  = []string{"create", "add", "draft", "prepare", "crear", "preparar", "generar", "raise", "issue", "emitir", "update", "modify", "edit"}
+	receiptToks  = []string{"receipt", "receipts", "receive", "received", "receiving", "receiver", "grn", "recepcion", "recibir", "entrada_mercancia", "goods_receipt", "albaran", "albaranes", "purchase_delivery_note"}
+	invoiceToks  = []string{"invoice", "invoices", "bill", "bills", "factura", "facturas", "vendor_bill", "supplier_invoice"}
+	invoiceVerbs = []string{"create", "post", "register", "add", "record", "enter", "capture", "registrar", "contabilizar", "capturar", "crear", "book", "upload", "import", "approve", "update"}
+	journalToks  = []string{"journal", "poliza", "polizas", "asiento", "asientos", "entry", "entries", "ledger", "financials", "libro", "move"}
 	journalVerbs = []string{"create", "post", "prepare", "draft", "add", "record", "registrar", "crear", "preparar", "contabilizar", "modify", "adjust", "ajustar", "financials"}
 )
 
@@ -183,7 +204,21 @@ func Classify(tool, action string, args map[string]any) Classification {
 	act := NormalizeName(action)
 	var c Classification
 	f := scanSubjects(args)
+	purchaseOrder := hasTok(name, []string{"purchase"}) && hasTok(name, poToks) || hasTok(name, []string{"po", "oc"}) ||
+		hasTok(name, []string{"orden", "pedido"}) && hasTok(name, []string{"compra"})
 	switch {
+	case hasTok(name, receiptToks) && !hasTok(act, payToks) && (hasTok(act, writeVerbs) || hasTok(act, journalVerbs) || hasTok(act, []string{"receive", "recibir"})):
+		c.Duty, c.Approves = DutyGoodsReceipt, DutyGoodsReceipt
+	case hasTok(name, reqToks) && hasTok(act, poApprVerbs):
+		c.Duty, c.Approves = DutyPOApprove, DutyPOApprove
+	case hasTok(name, reqToks) && hasTok(act, writeVerbs):
+		c.Duty, c.Approves = DutyRequisition, DutyPOApprove
+	case purchaseOrder && hasTok(act, poApprVerbs):
+		c.Duty, c.Approves = DutyPOApprove, DutyPOApprove
+	case purchaseOrder && hasTok(act, poMakeVerbs):
+		c.Duty, c.Approves = DutyRequisition, DutyPOApprove
+	case hasTok(name, invoiceToks) && hasTok(act, invoiceVerbs) && !hasTok(act, payToks):
+		c.Duty, c.Approves = DutyInvoiceRegister, DutyInvoiceRegister
 	case hasTok(act, payToks) || hasTok(act, []string{"make_payment"}):
 		c.Duty, c.Approves = DutyPayment, DutyPaymentApprove
 	case hasTok(name, bankToks) && hasTok(act, writeVerbs) && !hasTok(act, journalToks):
@@ -218,13 +253,51 @@ func Classify(tool, action string, args map[string]any) Classification {
 		c.Subjects = f.customers
 	} else if c.Duty == DutyExpenseRecord {
 		c.Subjects = f.periods
+	} else if c.Duty == DutyPayment {
+		c.Subjects = append(append([]string{}, f.pos...), f.suppliers...) // the supplier (master data) and the order (purchase to pay)
+	} else if isP2PDuty(c.Duty) {
+		c.Subjects = f.purchaseSubjects()
 	} else {
 		c.Subjects = f.suppliers
 	}
 	return c
 }
 
+// poKeys name the purchase order (or the requisition that led to it) in a call.
+var poKeys = map[string]bool{
+	"po": true, "po_number": true, "po_id": true, "po_no": true, "purchase_order": true, "purchase_order_id": true, "purchase_order_number": true,
+	"order_id": true, "order_number": true, "orden_compra": true, "orden_de_compra": true, "numero_orden": true, "numero_oc": true, "oc": true,
+	"pedido": true, "pedido_id": true, "requisition": true, "requisition_id": true, "requisicion": true, "solicitud": true, "solicitud_id": true,
+}
+
+var poNoise = map[string]bool{"po": true, "oc": true, "orden": true, "compra": true, "de": true, "pedido": true, "no": true, "num": true, "numero": true, "order": true, "purchase": true, "req": true, "requisition": true, "requisicion": true}
+
+// PurchaseKey is the form in which two spellings of one purchase order are compared: «PO-0001», «oc 1» and «Orden
+// de compra No. 1» are the same order.
+func PurchaseKey(s string) string {
+	var out []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(NormalizeKey(s)), func(r rune) bool { return r == ' ' || r == '-' || r == '_' || r == '/' || r == '.' || r == '#' }) {
+		if !poNoise[w] {
+			out = append(out, w)
+		}
+	}
+	joined := strings.Join(out, "")
+	if t := strings.TrimLeft(joined, "0"); t != "" {
+		joined = t
+	}
+	return joined
+}
+
+func isP2PDuty(d Duty) bool {
+	switch d {
+	case DutyRequisition, DutyPOApprove, DutyGoodsReceipt, DutyInvoiceRegister, DutyMatchOverride, DutyPayment:
+		return true
+	}
+	return false
+}
+
 type subjects struct {
+	pos       []string
 	suppliers []string
 	customers []string
 	entries   []string
@@ -263,6 +336,10 @@ func scanSubjects(args map[string]any) subjects {
 				if d := digitsKey(t); len(d) >= 6 {
 					add(&s.suppliers, "acct:"+d)
 				}
+			case poKeys[k]:
+				if pk := PurchaseKey(t); pk != "" {
+					add(&s.pos, "po:"+pk)
+				}
 			case supplierNameKeys[k]:
 				add(&s.suppliers, "supplier:"+supplierKey(t))
 			case customerNameKeys[k]:
@@ -280,6 +357,9 @@ func scanSubjects(args map[string]any) subjects {
 				}
 			}
 		case float64, int, int64:
+			if poKeys[k] {
+				add(&s.pos, "po:"+PurchaseKey(fmt.Sprint(t)))
+			}
 			if bankFieldKeys[k] {
 				s.hasBank = true
 			}
@@ -289,6 +369,15 @@ func scanSubjects(args map[string]any) subjects {
 	sort.Strings(s.suppliers)
 	sort.Strings(s.customers)
 	return s
+}
+
+// purchaseSubjects is what a purchase-to-pay step is about: the order when the call names it, the supplier when it
+// does not (so a missing reference cannot make the control disappear).
+func (s subjects) purchaseSubjects() []string {
+	if len(s.pos) > 0 {
+		return s.pos
+	}
+	return s.suppliers
 }
 
 func digitsKey(s string) string {
@@ -416,4 +505,21 @@ func erpWords(name string) string {
 		}
 	}
 	return b.String()
+}
+
+// CanonEmail is the identity of the human behind an e-mail address: the same person registered twice
+// («Ana.Lopez@acme.com», «ana+compras@acme.com», «analopez@acme.com») is one. Anything that is not an address is
+// returned as it is.
+func CanonEmail(email string) string {
+	e := strings.ToLower(strings.TrimSpace(email))
+	at := strings.LastIndex(e, "@")
+	if at <= 0 {
+		return e
+	}
+	local, domain := e[:at], e[at+1:]
+	if i := strings.Index(local, "+"); i > 0 {
+		local = local[:i]
+	}
+	local = strings.ReplaceAll(local, ".", "")
+	return "person:" + local + "@" + domain
 }

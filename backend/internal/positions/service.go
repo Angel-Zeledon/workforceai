@@ -997,3 +997,20 @@ func (s *Service) PositionSkills(ctx context.Context, org, agentID string) (stri
 	}
 	return p.Name, p.Skills, nil
 }
+
+// FindByTitle returns the positions of the organization whose name is title (case and accents aside, loosely): the
+// authority matrix names positions as «Gerente de compras». More than one hit means the title is ambiguous.
+func (s *Service) FindByTitle(ctx context.Context, org, title string, fold func(string) string) []Position {
+	ps, err := s.cfg.Store.ListPositions(ctx, org, "")
+	if err != nil {
+		return nil
+	}
+	want := fold(title)
+	var out []Position
+	for _, p := range ps {
+		if want != "" && fold(p.Name) == want {
+			out = append(out, p)
+		}
+	}
+	return out
+}

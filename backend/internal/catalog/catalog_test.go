@@ -89,6 +89,7 @@ func TestWorkflowsKeepTheirSignOffs(t *testing.T) {
 		"employee_offboarding": {"verify_settlement"}, // the settlement is calculated by the payroll system and a person verifies it
 		"contract_renewal":     {"decide_renewal"},    // renew, renegotiate or end is a person's decision
 		"expense_audit":       {"approve_findings"},
+		"purchase_to_pay":     {"approve_po", "goods_receipt", "approve_exception", "approve_payment"},
 	}
 	for key, steps := range want {
 		v, ok := c.Workflow(key, "es")

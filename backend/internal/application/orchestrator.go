@@ -1152,7 +1152,9 @@ func (o *Orchestrator) decideToolRules(ctx context.Context, rs *run, t *domain.T
 		o.traceEvent(ctx, t.ID, "tool_decision", map[string]any{"tool": tr.Tool, "action": tr.Action, "effect": v.Effect, "rule_id": v.RuleID})
 		return v
 	}
-	v := o.policy.Decide(ctx, o.policyInput(rs, agent, tr))
+	in := o.policyInput(rs, agent, tr)
+	in.TaskID = t.ID
+	v := o.policy.Decide(ctx, in)
 	o.traceEvent(ctx, t.ID, "tool_decision", map[string]any{"tool": tr.Tool, "action": tr.Action, "effect": v.Effect, "rule_id": v.RuleID, "reason": v.Reason})
 	o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "policy.decision", Entity: "task", EntityID: t.ID, Details: map[string]any{
 		"tool": tr.Tool, "action": tr.Action, "risk": tr.Risk, "effect": v.Effect, "rule_id": v.RuleID, "reason": v.Reason, "source": v.Source,
@@ -1182,6 +1184,7 @@ func (o *Orchestrator) policyDenied(ctx context.Context, t *domain.Task, agent d
 func governApproval(ap *domain.Approval, rs *run, v PolicyVerdict) {
 	ap.RequiredApprovals, ap.RequiredRole, ap.NoSelfApproval, ap.PolicyRule = max(v.RequiredApprovals, 1), v.RequiredRole, v.NoSelfApproval, v.RuleID
 	ap.ApproverKind, ap.ApproverRef, ap.DeadlineHours = v.ApproverKind, v.ApproverRef, v.DeadlineHours
+	ap.Chain = v.Chain
 	ap.RequestedBy = rs.requestedBy
 }
 

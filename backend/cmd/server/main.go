@@ -18,6 +18,7 @@ import (
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
@@ -247,6 +248,16 @@ func run(log *slog.Logger) error {
 			orgCfg.Policy = policySvc
 		}
 		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
+		if authStore != nil { // the same person with two accounts is one in the ledger
+			sodSvc.Canon = func(ctx context.Context, _, person string) string {
+				u, err := authStore.UserByID(ctx, person)
+				if err != nil || u.Email == "" {
+					return ""
+				}
+				return policy.CanonEmail(u.Email)
+			}
+		}
+		sodSvc.Policy = policySvc
 		orch.SetSoD(sodSvc)
 	}
 	var auditSvc *application.AuditService
