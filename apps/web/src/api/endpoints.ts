@@ -2918,7 +2918,6 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
 };
 
-<<<<<<< HEAD
 export const dashboardsApi = {
   list: (workspace_id: string) =>
     api.get<DashboardList>(`/workspaces/${workspace_id}/dashboards`).then((r) => r.data),
@@ -3109,7 +3108,6 @@ export const reportsApi = {
     api
       .get<{ items: ReportRunInfo[] }>(`/report-schedules/${id}/runs`, { params: { limit } })
       .then((r) => r.data.items),
->>>>>>> feat/studio-v2-analyst-reports
 };
 
 export const extractApi = {
