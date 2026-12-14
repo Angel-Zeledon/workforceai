@@ -5,11 +5,11 @@ import { collabApi } from '@/api/endpoints';
 import { parseApiError } from '@/api/errors';
 import { CollabProvider, type CollabPeer, type CollabRole, type CollabStatus, type Presence } from './provider';
 
-export function useCollabStatus(notebookId: string) {
+export function useCollabStatus(notebookId: string, on = true) {
   return useQuery({
     queryKey: ['collab', 'status', notebookId],
     queryFn: () => collabApi.status(notebookId),
-    enabled: !!notebookId,
+    enabled: !!notebookId && on,
     staleTime: 30_000,
     retry: false,
   });

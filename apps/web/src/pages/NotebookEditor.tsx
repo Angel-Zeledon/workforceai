@@ -123,7 +123,7 @@ export function NotebookEditor() {
   const [live, setLive] = useState(false);
   const liveRef = useRef(false);
   liveRef.current = live;
-  const collabStatus = useCollabStatus(notebookId);
+  const collabStatus = useCollabStatus(notebookId, runtime.collab);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const clientRef = useRef<BridgeClient | null>(null);

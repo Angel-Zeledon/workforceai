@@ -145,7 +145,7 @@ export interface BridgeSyncOptions {
   /** Drive path of the open notebook (changes on every load). */
   file: () => string;
   doc: () => Y.Doc;
-  /** False for a viewer: the page's own edits stay on the page. */
+  /** False for a viewer: the page is kept equal to the shared document, so its own edits are put back. */
   canWrite: () => boolean;
   onCursor: (p: Presence | null) => void;
   debounceMs?: number;
