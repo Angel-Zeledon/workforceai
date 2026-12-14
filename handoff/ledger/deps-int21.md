@@ -54,3 +54,22 @@ None of these packages is a required dependency of the API server. Each one sits
 | nvidia/cuda base image | operator-built | NVIDIA DL Container License | dltrain CUDA Dockerfile (not shipped) |
 
 hpo follow-ups, genaiops follow-ups, automlplus and repro add no dependency. automlplus has its own SMOTE-style resampling, and repro uses only the standard library and `importlib.metadata`.
+
+## INT22 (platform, wave 14, sitecontent, enterprise line)
+
+No Python or npm manifest changed in any INT22 branch (`pyproject.toml`, `package.json`, `uv.lock`,
+`package-lock.json` untouched), so nothing was regenerated.
+
+| Item | License | Where | Branch |
+|---|---|---|---|
+| SAML / XML-DSig / XML-Enc / TOTP / WebAuthn / QR | own code (stdlib + existing `cryptography`, `PyJWT`) | API, web | platform |
+| Terraform providers hashicorp/aws, google, azurerm, kubernetes, helm, random, tls, cloudinit | MPL-2.0 | operator tooling, downloaded at `terraform init`, not shipped (accepted) | platform |
+| Kubernetes REST client | own code over existing `httpx` (BSD-3) | API | k8sexec |
+| openssh-server | BSD | notebook-server image, optional build arg | devx |
+| code-server | MIT | notebook-server image, optional build arg | devx |
+| condaforge/miniforge3:24.9.2-0 | BSD-3 | agent conda base image (pinned) | devx |
+| torch / torchvision / keras / transformers / Pillow | BSD-3 / Apache-2.0 / HPND | existing optional extras, GPU image `Dockerfile.gpu-neural` (agents only) | dlauto |
+| official `mlflow` client | Apache-2.0 | throwaway conformance test image only (`handoff/testrig/conformance`), never in the lock or product | trackcompat |
+
+featstore2, ragops, govern2, sitecontent, enterprise, ent-*, llmbase, leaderlock: no dependency.
+Flag for the owner: torchvision *pretrained weights* terms are not verified (dlauto ships none).

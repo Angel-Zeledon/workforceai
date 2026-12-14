@@ -308,3 +308,16 @@ Seams:
 - ADDED: evaluation caps `max_audit_sinks` 2, `max_catalog_connections` 2, `max_model_transfers_per_day` 10.
 - DOCS: four guides en+es under guides/models (aliases-and-transfers, registry-events-and-ci, lineage-and-catalogs, audit-streams) and the MCP tool table.
 - INTERNAL: migration `e7a1c3b5d9f4` (down `n1b3d5f7a9c2`).
+
+## INT22 (integration work, branch feat/studio-v2-int22)
+
+Merged (full text of each branch in its `task-<name>-report.md`): platform (RBAC matrix, 2FA/passkeys, SAML/SCIM, Helm, Terraform), k8sexec, devx, trackcompat, dlauto, featstore2, ragops, govern2, sitecontent, enterprise, ent-contract, ent-errors, ent-dryrun, ent-estimate, ent-rundiff, llmbase, leaderlock. Details and resolutions: `task-int22-report.md`.
+
+Seams:
+- `CHANGED` **Helm: one `gpu` block.** Platform's `gpuWorker` and dltrain's `gpuAgents` become `gpu.worker` (pool for the `gpu` queue) and `gpu.agents` (CUDA compute agents) with shared `gpu.nodeSelector` / `tolerations` / `affinity` / `runtimeClassName`. Terraform modules, chart tests and docs (en+es) follow. `BREAKING` for anyone who set `gpuWorker` / `gpuAgents` (never released).
+- `CHANGED` **One scheduler leader mechanism**: `pycaret_server.leader` (Redis lease, else DB lease with epoch). pipedag's `scheduler_lock` is a facade over it; every APScheduler job is gated. `PYCARET_SCHEDULER_ENABLED=false` still pauses the scheduler in API pods; the scheduled-jobs reconcile job runs on every replica.
+- `CHANGED` **Central RBAC covers every merged route** (tag rules + overrides for scoring/read-style POSTs). The annotator wall now runs inside `authz.prepare_request`, and labeling project access goes through `authz.enforce_membership` (custom roles and the 2FA policy apply).
+- `CHANGED` **Artifact signatures**: streamed uploads (`put_file`) of serialized files are signed too; scale batch scoring and scale agent tasks verify model bytes before they leave the server; agents refuse a model package without a checksum.
+- `CHANGED` **Image registry retention** also keeps digests referenced by tracking runs created in the protection window.
+- `FIXED` **Usage page**: featstore2's three usage items were missing from the `UsageItem` literal (pydantic error on `/billing/usage`).
+- `INTERNAL` Duplicate OpenAPI tag `integrations` merged into one entry; llmbase's empty merge migration dropped (linear chain).
