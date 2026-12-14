@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BellRing, CalendarClock, History, Pause, Pencil, Play, Plus, Send, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/errors';
@@ -810,6 +810,16 @@ export function ScheduledReports() {
     },
   });
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
+  // Deep link from search / lineage (`?schedule=<id>`): open that report's editor once.
+  const [search] = useSearchParams();
+  const deepSchedule = search.get('schedule');
+  const [deepDone, setDeepDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!deepSchedule || deepDone === deepSchedule || !list.isSuccess) return;
+    setDeepDone(deepSchedule);
+    const hit = items.find((s) => s.id === deepSchedule);
+    if (hit) setEditor({ open: true, editing: hit });
+  }, [deepSchedule, deepDone, list.isSuccess, items]);
   const canWrite = list.data?.can_write ?? false;
   const limits = list.data?.limits;
   const full = limits?.max_schedules != null && items.length >= limits.max_schedules;

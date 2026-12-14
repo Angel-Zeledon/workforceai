@@ -229,11 +229,11 @@ export function stepPosition(course: CourseView, key: string): StepPosition | nu
   const flat = course.modules.flatMap((m) => m.steps);
   const i = flat.findIndex((s) => s.key === key);
   if (i < 0) return null;
-  const module = course.modules.find((m) => m.id === flat[i].module);
-  if (!module) return null;
+  const mod = course.modules.find((m) => m.id === flat[i].module);
+  if (!mod) return null;
   return {
-    module,
-    index: module.steps.findIndex((s) => s.key === key) + 1,
+    module: mod,
+    index: mod.steps.findIndex((s) => s.key === key) + 1,
     prev: i > 0 ? flat[i - 1] : undefined,
     next: i < flat.length - 1 ? flat[i + 1] : undefined,
     isLast: i === flat.length - 1,

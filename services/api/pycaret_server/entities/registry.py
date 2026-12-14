@@ -253,7 +253,7 @@ _KINDS: tuple[EntityKind, ...] = (
     # ---- analytics (BI): the packages of the analyst persona are optional seams
     EntityKind(
         "run_board", "bi", "pycaret_server.db:TrackingDashboard", extra_attrs=("description",),
-        project_attr="project_id", url=_P + "/projects/{project}/tracking?board={id}",
+        project_attr="project_id", url=_P + "/runs/charts/{id}",
     ),
     EntityKind(
         "tracking_report", "bi", "pycaret_server.db:TrackingReport", name_attr="title", project_attr="project_id",
@@ -267,8 +267,8 @@ _KINDS: tuple[EntityKind, ...] = (
         "query", "bi", "pycaret_server.db:SavedQuery", extra_attrs=("description",),
         url=_P + "/queries?query={id}", optional=True,
     ),
-    EntityKind("report", "bi", "pycaret_server.db:ReportSchedule", url=_P + "/reports?schedule={id}", optional=True),
-    EntityKind("pivot", "bi", "pycaret_server.pivot.models:SavedPivot", url=_P + "/pivot?pivot={id}", optional=True),
+    EntityKind("report", "bi", "pycaret_server.db:ReportSchedule", url=_P + "/subscriptions?schedule={id}", optional=True),
+    EntityKind("pivot", "bi", "pycaret_server.pivot.models:SavedPivot", url=_P + "/explore?pivot={id}", optional=True),
     # ---- agents
     EntityKind(
         "agent", "agent", "pycaret_server.agent_runtime.models:AgentRtAgent", extra_attrs=("description",),

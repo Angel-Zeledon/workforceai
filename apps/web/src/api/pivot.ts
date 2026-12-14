@@ -129,5 +129,6 @@ export const pivotApi = {
       .then((r) => r.data),
   create: (wsId: string, body: { name: string; data_source_id: string; spec: PivotSpec }) =>
     api.post<SavedPivot>(`/workspaces/${wsId}/pivots`, body).then((r) => r.data),
+  get: (wsId: string, id: string) => api.get<SavedPivot>(`/workspaces/${wsId}/pivots/${id}`).then((r) => r.data),
   remove: (wsId: string, id: string) => api.delete<void>(`/workspaces/${wsId}/pivots/${id}`).then((r) => r.data),
 };

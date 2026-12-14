@@ -19,6 +19,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { Trans, useTranslation } from 'react-i18next';
 import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCcw, Workflow } from 'lucide-react';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
@@ -392,6 +393,7 @@ export function RunPage() {
             {succeeded && r.workspace_id && (
               <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
             )}
+            {r.workspace_id && <LineageToggle wsId={r.workspace_id} kind="run" id={runId} />}
           </>
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}

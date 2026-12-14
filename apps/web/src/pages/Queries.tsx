@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Play, Save } from 'lucide-react';
 import { errorMessage } from '@/api/client';
@@ -234,6 +234,14 @@ export function Queries() {
       setError(errorMessage(e));
     }
   };
+
+  // Deep link from search / lineage (`?query=<id>`): open that saved query once.
+  const [search] = useSearchParams();
+  const deepQuery = search.get('query');
+  useEffect(() => {
+    if (deepQuery && wsId) void openSaved({ id: deepQuery } as SavedQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the link changes
+  }, [deepQuery, wsId]);
 
   const loadVersion = (q: SavedQuery, v: SavedQueryVersion) => {
     setActive(q);

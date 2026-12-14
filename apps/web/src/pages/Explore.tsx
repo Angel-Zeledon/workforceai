@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Download, Play, Save, Table2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
@@ -92,6 +92,26 @@ export function Explore() {
     setState(stateFromSpec(p.spec));
     exec.mutate(p.spec);
   };
+  // Deep link from search / lineage (`?pivot=<id>`): switch to its dataset, then open it once.
+  const [search] = useSearchParams();
+  const deepPivot = search.get('pivot');
+  const [deepDone, setDeepDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!deepPivot || deepDone === deepPivot || !wsId) return;
+    let live = true;
+    void pivotApi
+      .get(wsId, deepPivot)
+      .then((p) => {
+        if (!live) return;
+        setDeepDone(deepPivot);
+        if (p.data_source_id !== dataSourceId) setDataSourceId(p.data_source_id);
+        setState(stateFromSpec(p.spec));
+      })
+      .catch(() => setDeepDone(deepPivot));
+    return () => {
+      live = false;
+    };
+  }, [deepPivot, deepDone, wsId, dataSourceId]);
   const download = () => {
     if (!run) return;
     const blob = new Blob([gridToCsv(run.result, t('grid.total'))], { type: 'text/csv;charset=utf-8' });
