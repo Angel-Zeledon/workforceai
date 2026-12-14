@@ -1,0 +1,43 @@
+---
+title: "Rare classes and forecast backtests"
+description: "How to balance a rare outcome without leaking, and how to test a forecast the way it will be used."
+kind: concept
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["data/imbalanced-data", "time-series/backtesting"]
+docs: ["tasks/time-series", "modeling/metrics"]
+checkpoint: "You should see a Rare class method on the Models step, and, on a forecast model, a backtest with the error of each forecast origin."
+---
+
+In this step you will meet two problems where the obvious approach misleads: a rare outcome and a forecast. It matters because both produce good-looking numbers that fall apart in production.
+
+## The idea
+
+With a rare outcome, a model that always says "no" is right most of the time. You can **weight** the rare class, **oversample** it, create synthetic examples (**SMOTE**) or **undersample** the common class. The rule that keeps the score honest: resampling is applied only to the rows a model is **trained** on inside each cross-validation fold, never to the rows it is **scored** on. If you resample first and split later, copies of the same row sit on both sides and the score is inflated. A forecast has its own rule: you cannot shuffle time. A **rolling-origin backtest** trains on the past up to a date, forecasts the next period, moves the date forward and repeats, so the error you read is the error of forecasts made without knowing the future.
+
+## Step by step
+
+<Steps>
+
+1. On the **Models** step, open **Rare class** for a yes/no model and compare **No balancing**, **Weight the rare class**, **Oversample the rare class**, **SMOTE (synthetic examples)** and **Undersample the common class**.
+2. Run the pipeline twice, with and without a method, and compare **recall** and **precision** on the holdout rather than accuracy.
+3. For a forecast model, open its page and the backtest panel and choose how many origins and how long a horizon to test.
+4. Read the error per origin and the intervals. A model whose error grows in the recent origins is drifting before you deploy it.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Balancing the whole table before the split. That is leakage.
+- Judging a rare-class model by accuracy.
+- Backtesting on one origin only. One lucky period proves little.
+
+## As a data scientist
+
+Choose the metric first (recall at a precision you can live with, or cost), then the balancing method that serves it. For forecasts, choose the horizon from the decision it supports.

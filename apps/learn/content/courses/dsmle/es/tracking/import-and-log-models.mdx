@@ -1,0 +1,45 @@
+---
+sourceHash: "c63b28be5919"
+title: "Trae ejecuciones y modelos"
+description: "Importa ejecuciones desde un servidor de seguimiento o una exportación de W&B, y registra un modelo que registró tu código."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/runs/import-runs", "api/mlflow-protocol", "guides/models/registry"]
+checkpoint: "Deberías ver un trabajo de importación que termina como Lista (o Lista con huecos), las ejecuciones importadas en Ejecuciones desde código y un modelo registrado con un botón Registrar."
+---
+
+En este paso traerás experimentos existentes a un proyecto y registrarás un modelo que registró tu código. Importa porque la mayoría de los equipos no parte de cero: un historial que se queda fuera es un historial con el que nadie compara.
+
+## La idea
+
+Una **importación** es un trabajo en segundo plano que copia experimentos, ejecuciones, historial de métricas, conjuntos de datos usados, archivos opcionales y registros de modelos desde un servidor que habla el protocolo REST de MLflow, o desde archivos exportados de W&B. Las ejecuciones importadas se ven como cualquier otra. Las versiones de modelo importadas llegan **solo como registros**: mymlflow no carga archivos de modelo de otro servidor, así que no se pueden desplegar. Un modelo que **tu código registra** en mymlflow es distinto: tiene archivos, una firma y un formato, y puede registrarse en el registro de modelos.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Informes** y pulsa **Importar ejecuciones**. Elige la pestaña **Desde un servidor de seguimiento** y el **Proyecto** que recibe las ejecuciones.
+2. Escribe la **Dirección del servidor**, añade un **Token de acceso** si el servidor lo necesita (solo se usa mientras corre el trabajo y nunca se guarda) y, si quieres, lista **Experimentos** y un **Máximo de ejecuciones a importar**.
+3. Pulsa **Iniciar importación**. El trabajo pasa por **En cola**, **En curso** y termina como **Lista**, **Lista con huecos** o **Fallida**; la lista muestra recuentos de ejecuciones, métricas, archivos y modelos.
+4. Para W&B, usa la pestaña **Desde archivos exportados de W&B** y sube la **Tabla de ejecuciones (CSV)** y los **Archivos de historial (JSON)**.
+5. Abre una ejecución que registró un modelo y su pestaña **Modelos**. Pulsa **Registrar**, da un **Nombre del modelo registrado** y confirma; el modelo pasa a ser una versión del registro.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Esperar que las versiones de modelo importadas se puedan desplegar. Reentrena en la app o registra un archivo ONNX.
+- Poner una dirección privada como servidor. Las direcciones privadas y de loopback se rechazan salvo que la persona administradora de un servidor autoalojado las permita.
+- Lanzar varias importaciones a la vez. Solo corre una por espacio de trabajo, con un límite diario.
+
+## Como científico de datos
+
+Importa el historial con el que necesitas comparar, no todo. Mantén en marcha el servidor de origen hasta que la importación termine en **Lista** y lee los recuentos de elementos omitidos antes de fiarte de la comparación.

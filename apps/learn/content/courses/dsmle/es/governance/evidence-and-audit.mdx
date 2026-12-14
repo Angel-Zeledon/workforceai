@@ -1,0 +1,45 @@
+---
+sourceHash: "f828789d8f9c"
+title: "Paquete de evidencia y cadena de auditoría"
+description: "Genera un paquete de evidencia firmado de un despliegue, verifica que no se alteró y entiende qué demuestra la cadena de auditoría."
+kind: app
+minutes: 7
+app:
+  section: deployments
+  demo: false
+theory: ["responsible-ml/model-documentation", "mlops/reproducibility"]
+docs: ["model-validation/evidence-pack", "model-validation/audit-log-integrity"]
+checkpoint: "Deberías ver un paquete de evidencia con el estado Listo, una verificación que dice Íntegro y la lista de las partes que contiene."
+---
+
+En este paso empaquetarás todo lo que se sabe de un despliegue en una sola descarga y demostrarás que no se cambió después. Importa porque lo difícil de una auditoría rara vez es el modelo: es reunir la evidencia rápido y mostrar que nadie la editó.
+
+## La idea
+
+Un **paquete de evidencia** es un ZIP de un despliegue y un periodo (identidad del modelo y sus datos, ficha del modelo, equidad, resultados en reserva y backtests, validación, aprobaciones, despliegues, deriva, monitorización y entradas de auditoría). Un manifiesto lista cada archivo con su SHA-256 y está **firmado**, así que cambiar un archivo, quitar uno o añadir otro se detecta al verificar. Una parte sin nada que decir aparece con un motivo, nunca se omite en silencio. El **registro de auditoría** también está encadenado: cada entrada lleva un hash que incluye el de la anterior, una cadena por espacio de trabajo, de modo que una edición en medio rompe la cadena en esa entrada. Hace el manipuleo **visible**; no lo impide, así que guarda una copia de la cabeza de la cadena fuera del servidor (cada paquete la guarda). Es apoyo documental, no una certificación.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el despliegue y su pestaña **Evidencia**. Elige el periodo (30, 90 o 365 días, o tus propias fechas) y pulsa **Generar paquete de evidencia**.
+2. Espera al estado **Listo** y pulsa **Descargar**. Solo propietarios, administradores y validadores pueden crear, listar o descargar paquetes.
+3. Abre **Verificar evidencia** (un enlace en la pestaña) y sube el ZIP. Lee **Íntegro** o **Modificado**, con los archivos que cambiaron, faltan o se añadieron.
+4. Abre `providers.json` en el paquete y lee qué aportó cada parte, incluidas las que no tenían nada que decir y por qué.
+5. Pide a una persona propietaria o administradora que verifique la cadena de auditoría del espacio de trabajo y lee el resultado: `ok`, `broken` o `empty`.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Tratar el paquete como prueba de cumplimiento. Registra lo que guarda mymlflow.
+- Suponer que la cadena cubre el historial anterior a su inicio. Empieza con la actualización.
+- Guardar la única copia del paquete en el mismo servidor.
+
+## Como científico de datos
+
+Genera un paquete en cada versión y en cada revisión, y guárdalo con tus propios registros. La clave de firma pertenece a tu instalación; en producción debe fijarse de forma explícita.

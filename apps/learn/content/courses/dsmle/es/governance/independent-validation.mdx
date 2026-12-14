@@ -1,0 +1,45 @@
+---
+sourceHash: "af3b8092a26e"
+title: "Validación independiente e informe de validación"
+description: "Exige una segunda mirada que no construyó el modelo, registra hallazgos y calcula un informe de validación con semáforos."
+kind: app
+minutes: 9
+app:
+  section: models
+  demo: false
+theory: ["responsible-ml/model-documentation"]
+docs: ["model-validation/independent-validation", "model-validation/validation-report"]
+checkpoint: "Deberías ver una validación con hallazgos, una decisión con una justificación escrita y un informe de validación cuyas pruebas muestran semáforos verde, ámbar, rojo o gris."
+---
+
+En este paso seguirás un modelo a través de una revisión independiente. Importa cuando un modelo decide sobre dinero o personas: la pregunta es "¿quién, aparte de quienes lo construyeron, lo cuestionó antes de que lo conocieran los clientes?"
+
+## La idea
+
+La **validación independiente** es una puerta con una regla sobre personas. Un **validador** es una capacidad que tiene un miembro, no un rol, y no puede ser constructor del modelo (quien creó su pipeline o su ejecución de entrenamiento) ni quien la pidió. Quien valida registra **hallazgos** (alta, media, baja) que nunca se editan ni se borran, quien construyó responde, quien valida vuelve a comprobar y decide: **Aprobar**, **Aprobar con condiciones** o **Rechazar**, siempre con una justificación escrita. Un hallazgo alto sin cerrar bloquea cualquier aprobación. Un **informe de validación** respalda la decisión con pruebas deterministas calculadas desde el modelo guardado: discriminación (AUC, Gini, KS), calibración, estabilidad (PSI y CSI) y sensibilidad, cada una con un semáforo y los límites usados. Ningún modelo de lenguaje escribe ni decide nada en él. Ayuda a producir evidencia; no es una certificación.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes > General > Validación independiente** (propietarios y administradores). Activa **Exigir validación independiente antes de poner un modelo en marcha** y elige los **validadores**.
+2. En un modelo, pide una validación. Como validador, registra **hallazgos** con una gravedad, una descripción y una fecha límite opcional.
+3. Como constructor, responde a cada hallazgo. Como validador, **vuelve a comprobar**: ciérralo o reábrelo con una nota.
+4. Abre la pestaña **Validación** del modelo entrenado y **Nuevo informe**. Rellena **Alcance**, **Propósito del modelo** y **Limitaciones**, añade si quieres una muestra fuera de tiempo y **Ejecutar pruebas**.
+5. Lee los semáforos, escribe la **Conclusión del validador**, **Finaliza** el informe y decide con una justificación de al menos 10 caracteres.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Pedir a quien construyó el modelo que lo valide. La regla lo rechaza, y el proceso también debería.
+- Leer un semáforo verde como aprobado sin leer los límites que se usaron.
+- Usar la anulación de emergencia como atajo. Es visible, queda registrada y se avisa por correo a los administradores.
+
+## Como científico de datos
+
+Un buen hallazgo dice qué, dónde, cuánta gravedad y qué lo cerraría. Mantén juntos el informe y la decisión: el paquete de evidencia del siguiente paso empaqueta ambos.

@@ -1,0 +1,45 @@
+---
+sourceHash: "7ab34695ce60"
+title: "Lanza un trabajo de entrenamiento desde tu código"
+description: "Ejecuta tu propio comando de entrenamiento en tus máquinas, con entorno, datos de entrada, GPU y un modelo para registrar."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/custom-jobs", "training/environments"]
+checkpoint: "Deberías ver un trabajo de entrenamiento cuyo registro llega en directo, una sección Resultados con métricas y un paquete de modelo o una versión de modelo registrada al terminar."
+---
+
+En este paso lanzarás un trabajo que ejecuta tu propio script de entrenamiento en un agente de cómputo. Importa porque el AutoML cubre los casos habituales, y los proyectos reales también necesitan una pérdida propia, una red profunda o un bucle de entrenamiento que ya tienes.
+
+## La idea
+
+Un **trabajo de entrenamiento** es tu comando más todo lo que necesita para correr igual otra vez: la **fuente** (un repositorio Git enlazado y una referencia, o una carpeta subida), un **entorno**, los **datos** que lee, sus **hiperparámetros**, los **recursos** que pide y un **límite de tiempo**. Corre solo en tus propios agentes de cómputo, que se conectan hacia fuera con mymlflow, así que el servidor de la aplicación nunca ejecuta tu código. Los registros llegan en directo, se guardan las métricas que reporta tu código y, si el código escribe un paquete de modelo, el trabajo puede registrarlo como una nueva versión de modelo.
+
+## Paso a paso
+
+<Steps>
+
+1. En el proyecto, abre **Trabajos de entrenamiento** y pulsa **Nuevo trabajo de entrenamiento**. Dale un **Nombre**.
+2. En **De dónde sale el código**, elige **Repositorio Git** (escoge el repositorio y la **Rama, etiqueta o commit**) o **Subir una carpeta** (un .zip o .tar.gz). Escribe el **Comando**, por ejemplo `python train.py --epochs 10`.
+3. Elige un **Entorno**, añade **Datos** (cada fuente de datos llega a tu código como un CSV con su nombre) y los **Hiperparámetros** que necesites.
+4. Define los **Recursos** (CPU, memoria, GPU por máquina), **Reintentos y límite de tiempo** y, si quieres el resultado en el registro, **Guardar el modelo como (opcional)**.
+5. Pulsa **Iniciar el trabajo**. Mira el registro, lee **Resultados** y usa **Cancelar el trabajo** o **Ejecutar de nuevo** según haga falta.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Poner contraseñas en variables de entorno. Guárdalas en una conexión; nunca llegan al registro ni al historial del trabajo.
+- Pedir más recursos de los que tiene cualquier agente. El trabajo espera sin una máquina que encaje.
+- Olvidar que cada intento parte de la misma fuente y entorno. Fija la referencia y las versiones de los paquetes.
+
+## Como científico de datos
+
+Un trabajo es una receta, y una receta que guarda la referencia del código, la versión del entorno y la versión de los datos es un experimento reproducible. La cuenta de evaluación ejecuta trabajos con límites de volumen; las GPU salen de tus propios agentes. Consulta [Trabajos de entrenamiento desde tu propio código](/docs/training/custom-jobs/).

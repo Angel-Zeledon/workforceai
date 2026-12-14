@@ -1,0 +1,45 @@
+---
+sourceHash: "b285ff15f355"
+title: "Equidad en la decisión y códigos de motivo"
+description: "Comprueba a quién se aprueba en el corte, con intervalos de confianza, y da a cada decisión adversa motivos en lenguaje llano."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["responsible-ml/fairness", "responsible-ml/model-documentation"]
+docs: ["model-validation/fairness-at-the-decision", "model-validation/reason-codes"]
+checkpoint: "Deberías ver una tabla de Equidad en la decisión con tasas de aprobación y razones de impacto por grupo, y una tarjeta de Códigos de motivo con una tabla, una vista previa y una comprobación de estabilidad."
+---
+
+En este paso mirarás un modelo como lo hace un equipo de riesgos: en el corte que convierte una puntuación en aprobar o rechazar. Importa porque una puntuación de aspecto justo puede aprobar proporciones muy distintas de grupos distintos.
+
+## La idea
+
+Un modelo no decide nada; lo hace un **corte**. La equidad en la decisión mide, para cada grupo, la **tasa de aprobación** con un intervalo de confianza, la **razón de impacto adverso** (la tasa de un grupo dividida por la tasa más alta; cuatro quintos, 0,80, es un nivel de cribado habitual), la diferencia de tasas y la paridad de errores en filas con resultado conocido. Una **alerta** exige que el número pase el límite **y** que el intervalo excluya el trato igual; con pocas filas o un intervalo ancho el estado es **Sin conclusión**, de modo que el ruido no se convierte en un hallazgo. El sexo o la edad pueden guardarse solo para pruebas, unirse después de puntuar y no darse nunca al modelo. Los **códigos de motivo** responden "¿por qué?" a cada decisión adversa: una tabla asigna entradas del modelo a un código y un motivo en español e inglés, las entradas de aspecto protegido se marcan como no permitidas y nunca se devuelven, y los motivos son los que empujaron hacia la respuesta adversa, ordenados, con un método fijo. Son evidencia de cribado, no una determinación legal.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un modelo de sí/no y su pestaña **Equidad**, y luego **Equidad en la decisión**. Lee qué corte está vigente y qué respuesta cuenta como favorable.
+2. Lee la tasa de aprobación y el intervalo de cada grupo, la razón de impacto y el estado: alerta, **Sin conclusión**, correcto o filas insuficientes. Abre el tamaño de los grupos.
+3. Para probar una columna protegida que el modelo nunca ve, súbela como fuente de datos aparte con una columna de id y elige sus columnas; o define tus propios grupos.
+4. En el despliegue, abre **Resumen** y la tarjeta **Códigos de motivo**. Elige **La respuesta adversa es**, **Motivos por decisión**, **Método** y **Comparar con**.
+5. Pulsa **Sugerir una tabla**, léela y reescríbela; marca como no permitidas las entradas de aspecto protegido. **Guarda**, previsualiza a una persona, ejecuta **Comprobar estabilidad** y abre el **Aviso** imprimible.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer una razón de impacto de un grupo de pocas filas.
+- Tratar una tabla de motivos sugerida como definitiva. Es un borrador a partir de nombres de entradas.
+- Usar los límites de cribado como límites legales.
+
+## Como científico de datos
+
+Elige primero el corte y la respuesta favorable, y después mira los grupos. Las mitigaciones son solo texto orientativo: no se cambia nada automáticamente. Ejecuta la comprobación con un horario y deja que te avise cuando aparezca una alerta nueva.

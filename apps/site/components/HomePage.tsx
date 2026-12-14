@@ -1,3 +1,4 @@
+import { Audiences } from '@/app/(home)/sections/Audiences';
 import { Contact } from '@/app/(home)/sections/Contact';
 import { Faq } from '@/app/(home)/sections/Faq';
 import { Features } from '@/app/(home)/sections/Features';
@@ -12,6 +13,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       <Hero locale={locale} />
       <ProductPreview locale={locale} />
       <Features locale={locale} />
+      <Audiences locale={locale} />
       <Pricing locale={locale} />
       <Contact locale={locale} />
       <Faq locale={locale} />

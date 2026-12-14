@@ -1,0 +1,45 @@
+---
+sourceHash: "967ee57f2b59"
+title: "Deja que el AutoML busque por ti"
+description: "Elige un modo de búsqueda y define presupuestos de modelos, tiempo y parada temprana en el paso Modelos."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: false
+theory: ["tuning/search-strategies"]
+docs: ["guides/pipelines/pipeline-studio", "modeling/algorithms"]
+checkpoint: "Deberías ver la tarjeta Búsqueda de algoritmos con un modo elegido, tus presupuestos y una ejecución que entrena los modelos que eligió el modo."
+---
+
+En este paso dejarás que mymlflow elija los algoritmos en lugar de escogerlos uno por uno. Importa porque rara vez se conoce de antemano el mejor algoritmo, y una búsqueda con presupuesto es más barata que adivinar.
+
+## La idea
+
+Un **modo de AutoML** es una política de hasta dónde llega la búsqueda. **Rápido** entrena una lista corta de algoritmos veloces y normalmente buenos con 3 particiones. **Piloto automático** prueba los algoritmos habituales con parte de las filas y luego reentrena los mejores con todas las filas y una búsqueda pequeña. **Exhaustivo** prueba todos los algoritmos del servidor con todas las filas y ajusta más a los mejores. **Manual** entrena exactamente lo que elijas. Muestrear en la primera etapa es un intercambio: mucho más rápido, con un pequeño riesgo de ordenar los modelos algo distinto de como lo harían todos los datos. Por eso la segunda etapa usa todas las filas. Los presupuestos (máximo de modelos, de minutos, parada temprana) limitan lo que puede gastar la búsqueda.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre Pipeline Studio, elige o crea un pipeline y ve al paso **Modelos**. Busca la tarjeta **Búsqueda de algoritmos**.
+2. Elige **Rápido**, **Piloto automático**, **Exhaustivo** o **Manual**. Con un modo distinto de Manual, la lista de algoritmos no se usa: elige el modo.
+3. Define **Máximo de modelos**, **Máximo de minutos** y **Parar antes tras** (modelos seguidos sin mejora). Si tu cuenta permite menos de lo que pediste, la tarjeta avisa de que la ejecución usará el límite.
+4. En un modelo de sí/no con un resultado poco frecuente, abre **Clase poco frecuente** y elige un método (los siguientes pasos lo explican).
+5. Revisa el pipeline y lanza la ejecución. La revisión indica el modo y que los algoritmos se eligen por ti.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar Exhaustivo como primer vistazo. Empieza con Rápido y dedica tiempo donde rindió.
+- No poner ningún presupuesto. Un presupuesto es una decisión de coste tomada antes de la ejecución, no después.
+- Leer el orden de la primera etapa como definitivo. Solo los modelos reentrenados con todas las filas se comparan de forma justa.
+
+## Como científico de datos
+
+Elige el modo según lo que está en juego: Rápido para saber qué se puede aprender, Piloto automático como opción por defecto, Exhaustivo cuando un punto de precisión vale horas. La cuenta de evaluación limita modelos, minutos y ejecuciones diarias, y muestra lo que queda en la página de Uso.

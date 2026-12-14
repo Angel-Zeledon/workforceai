@@ -1,0 +1,45 @@
+---
+sourceHash: "3169f15de580"
+title: "Entornos y paquetes de modelo"
+description: "Por qué un trabajo necesita un entorno fijado, y cómo un paquete de modelo lleva un modelo entrenado al registro y al servicio."
+kind: concept
+minutes: 7
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility", "mlops/deployment"]
+docs: ["training/environments", "training/model-packages"]
+checkpoint: "Deberías ver un entorno con un número de versión que no cambia y un paquete de modelo listado con su formato, listo para registrar o servir."
+---
+
+En este paso conectarás el entorno y el paquete de un trabajo de entrenamiento con dos ideas: software fijado y modelo portable. Importa porque "en mi máquina funcionaba" es la causa más común de que un modelo no se pueda reproducir ni servir.
+
+## La idea
+
+Un **entorno** es el software que necesita un trabajo (un archivo pip, un archivo conda o una imagen de contenedor). Los entornos son **versionados e inmutables**: la misma especificación da la misma versión, una especificación distinta da la siguiente, y un trabajo guarda la versión exacta que usó. Un **paquete de modelo** es la parte de salida: una carpeta con los archivos del modelo y un pequeño archivo de descripción (`mymlflow-package.json`) que indica el formato (por ejemplo PyTorch, TensorFlow, un modelo de Transformers, XGBoost, scikit-learn u ONNX), la firma y los requisitos. El servidor solo lee la descripción y nunca carga tus archivos de modelo; los carga el agente cuando sirve o puntúa.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes** y la sección **Entornos**. Crea un entorno nuevo, elige el tipo (`pip`, `conda` o `image`), pega la especificación y guarda. Guarda una especificación distinta con el mismo nombre para obtener la versión 2.
+2. En **Nuevo trabajo de entrenamiento**, elige el entorno en **Entorno** y anota su versión. Usa **Gestionar entornos** para volver a la lista.
+3. Cuando un trabajo escribe un paquete, abre sus **Resultados** y el enlace **Paquete de modelo**. Lee el formato, la firma y los requisitos.
+4. Desde la página del paquete, regístralo como versión de modelo, o importa un modelo entrenado en otro lugar desde la lista **Paquetes de modelo** (pickle, TorchScript, Keras, ONNX y más).
+5. Un paquete ONNX también puede convertirse en un modelo del servidor, puntuado por la propia aplicación.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Dejar abiertas las versiones de los paquetes (`torch` en lugar de `torch==2.5.1`). La especificación conserva su huella mientras cambian los paquetes instalados.
+- Importar un pickle de alguien en quien no confías. Los paquetes de trabajos e importaciones se guardan en cuarentena y solo se cargan en un agente.
+- Omitir la firma. Sin ella nadie sabe qué espera el endpoint.
+
+## Como científico de datos
+
+Fija todo lo que puede cambiar una respuesta: paquetes, versión de los datos, referencia del código y semilla. El paquete convierte el modelo en una unidad que puedes registrar, servir y auditar.

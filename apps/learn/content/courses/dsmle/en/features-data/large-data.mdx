@@ -1,0 +1,44 @@
+---
+title: "Large data: sample to learn, refit to finish"
+description: "Prepare a table that does not fit in memory, train on a representative sample, refit on all rows and score in partitions."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/train-test-split", "data/imbalanced-data"]
+docs: ["guides/data/connections", "guides/data/add-data"]
+checkpoint: "You should see the Large data card with rows, partitions and the memory needed, a run that says how many rows it trained on, and a partitioned batch with a progress bar."
+---
+
+In this step you will work with a table too big to load at once. It matters because the answer to "my data does not fit" is rarely a bigger machine: it is working in pieces and sampling on purpose.
+
+## The idea
+
+Preparing a table for **large data** stores it as **partitions** (Parquet files) and reads one piece at a time, so statistics, samples and scoring never hold the whole table. Filters and column choices run in your database where the source supports it, so only the rows you need travel. Training uses a **sample** that is repeatable and fair: a stratified one for classification (every class keeps its share, with a minimum so a rare class is not lost), the most recent rows for a time series. The run says so, for example "Trained on 200,000 of 48,000,000 rows". A **refit on all rows** then trains the chosen model on everything with methods that learn in pieces, and **partitioned batch scoring** scores in parallel and can resume after a failure.
+
+## Step by step
+
+<Steps>
+
+1. Open a database, warehouse or file source from **Data**. Find the **Large data** card.
+2. Under **If it has more rows than the limit**, choose **Stop with an error** (the safe default) or **Keep the first rows**, then select **Prepare for large data**. Watch the rows and partitions written, and read the **memory needed** against what is available.
+3. Use **Preview the training sample** to see the size and the class mix before you start a run.
+4. Start a run. On its page, read the banner that says how many rows it trained on and offers a refit on all rows.
+5. On a deployment, open the **Test** tab and the partitioned batch card to score a large file with a progress bar and **Resume**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Keeping the first rows when the table is sorted by date or by class. The first rows are not a sample.
+- Judging the sampled model on the sample. Check the refit on rows it has not seen.
+- Pulling the whole table through a notebook. Push filters and aggregations into the database.
+
+## As a data scientist
+
+Sample to learn quickly and refit to finish. The evaluation account has caps on rows per large dataset and rows per partitioned batch; **Usage & limits** shows the ones that apply to you.

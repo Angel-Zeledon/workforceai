@@ -1,0 +1,44 @@
+---
+title: "Compare runs and write a report"
+description: "Put charts, tables and notes about several runs on one page, save versions and export it."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["evaluation/cross-validation"]
+docs: ["guides/runs/reports", "api/track-experiments"]
+checkpoint: "You should see a saved report with at least a metric chart and a table of the runs you picked, a version history, and an exported HTML or PDF file."
+---
+
+In this step you will compare runs side by side and turn the comparison into a report you can share. It matters because a result nobody can read, or that changes silently, does not help a decision.
+
+## The idea
+
+Comparing runs is a question about differences: which params differ, and which metric moved with them. A **report** is a page of **blocks** (text, metric chart, table, params that differ, scatter, parallel coordinates) over runs you choose. The charts are live, so they follow the data; every save keeps a **version**, so you can always see what the page said last week; and an export is a **snapshot** that holds the values at that moment.
+
+## Step by step
+
+<Steps>
+
+1. Open **Reports** and select **New report**. Type a **Title**, optionally pick a **Project (optional)**, and select **Create**.
+2. Select **Add a block** and choose **Metric chart**. Select **Choose runs** and pick up to 20 runs of a project. Add a **Table** and a **Params that differ** block over the same runs.
+3. Try **Scatter** (one metric against another) or **Parallel coordinates** to see which params move with the result.
+4. Select **Save**, add a **Note (optional)** that says what changed, and select **Save version**. Open **Versions** to read an earlier one, and **Restore this version** to bring it back.
+5. Select **Export HTML** or **Export PDF**. Save first: the file is made from the saved version.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Comparing runs that used different data or a different metric definition. First check the **Inputs** tab of each run.
+- Sharing the live page as if it were a record. Export when you need a fixed snapshot.
+- Reading a chart of a single metric without the params that differ. The cause is in that block.
+
+## As a data scientist
+
+A report is the unit of communication of an experiment. Start it when you start the experiment and keep adding to it; the version history shows how your understanding changed. A report only shows runs the reader may see, so exporting never leaks a project.
