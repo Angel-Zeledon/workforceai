@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { PivotColumn, PivotSchema } from '@/api/pivot';
+import type { PivotSchema } from '@/api/pivot';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import { columnOptions } from './columnOptions';

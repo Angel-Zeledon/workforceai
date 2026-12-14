@@ -267,3 +267,8 @@ Seams:
 - `FIXED` **The `finetune_jobs` usage item can be built again.** Its key was missing from the `UsageItem` literal.
 - `BUILD` **`uv.lock` regenerated** (integrations extras, confluent-kafka, moto). Licenses are in `deps-int21.md`.
 - `TESTS` **`services/api/tests/test_int21c_seams.py`**, plus updates to `test_serving_api.py`, `test_tracking_fluent.py`, `test_tracking_client.py`, `Layout.test.tsx` (375px More sheet) and the migration chain tests.
+
+## Wave ANALYST: pivot tables and exploration (`feat/studio-v2-analyst-pivot`)
+- `ADDED` **Explore data** page (Data > Explore): pivot tables with date buckets, top N with Other, totals and subtotals, percent of row/column/total; segment comparison, cohorts and funnels; ratios and approved metrics as measures; CSV export; saved explorations. Routes under `/workspaces/{ws}/datasets/{id}/pivot` and `/workspaces/{ws}/pivots`; new tag `pivot`, codes `pivot_*` en+es.
+- `ADDED` **Evaluation caps** `max_pivot_cells` (20 000), `max_saved_pivots` (50), `max_pivot_rows` (200 000); env `PYCARET_PIVOT_MAX_CELLS_CEILING`. Migration `c4e6a8b0d2f5` (down `a8c2e4f6b1d3`).
+- `DOCS` Pivot tables and exploration (en+es). `TESTS` `test_pivot_engine.py`, `test_pivot_api.py`, vitest for Explore.
