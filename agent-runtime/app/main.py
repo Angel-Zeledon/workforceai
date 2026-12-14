@@ -50,6 +50,10 @@ from .models import (
     OCRResponse,
     ExtractRequest,
     ExtractResponse,
+    AssistPlanRequest,
+    AssistPlanResponse,
+    SpeakRequest,
+    SpeakResponse,
     TranscribeRequest,
     TranscribeResponse,
     SummarizeRequest,
@@ -313,6 +317,44 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         req, pm = pii_begin(req)  # identifiers are masked for the model and given back in the values (mode permitting)
         resp = await guarded(eng_for(req).extract(req))
         return pii_end(resp, pm)
+
+    @app.post("/v1/assist-plan", response_model=AssistPlanResponse, response_model_exclude_none=True)
+    async def assist_plan(req: AssistPlanRequest):
+        req, pm = pii_begin(req)
+        return pii_end(await guarded(eng_for(req).assist_plan(req)), pm)
+
+    @app.post("/v1/speak", response_model=SpeakResponse, response_model_exclude_none=True)
+    async def speak_endpoint(req: SpeakRequest):
+        """Voice mode, text to speech. The text is an answer the person is already allowed to read; it still only goes
+        to a provider the department's data policy allows, after the department's personal-data rules. Not stored."""
+        from .engine import estimate_cost
+        from .pii import PiiMasker, PolicyBlocked
+        from .providers import configured_providers, policy_from_request
+        from .speak import clean_text, speak, speech_candidates
+
+        configs = [] if simulation_forced() else configured_providers()
+        policy = policy_from_request(req, "speak")
+        if req.dry_run:
+            try:
+                speech_candidates(configs, policy)
+            except ProviderError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+            return SpeakResponse(available=True)
+        text = clean_text(req.text)
+        if not text:
+            raise HTTPException(status_code=422, detail={"code": "bad_text", "message": "empty text"})
+        m = PiiMasker(getattr(req, "pii_mode", "") or "", req.dlp_rules)
+        if m.active:
+            try:
+                masked = m.mask(text)
+            except PolicyBlocked as exc:
+                raise HTTPException(status_code=422, detail={
+                    "code": "data_policy_blocked", "kinds": exc.kinds, "retryable": False,
+                    "message": "Una regla de proteccion de datos de tu departamento impide leer este contenido en voz alta."}) from exc
+            if m.mode != "allow":
+                text = masked  # identifiers are never spoken by a provider unless the department allows them
+        audio_b64, mime, usage = await guarded(speak(text, req.lang, req.voice, configs, policy, estimate_cost))
+        return SpeakResponse(audio_b64=audio_b64, mime=mime, usage=usage, provider=usage.provider, model=usage.model)
 
     @app.post("/v1/transcribe", response_model=TranscribeResponse, response_model_exclude_none=True)
     async def transcribe_endpoint(req: TranscribeRequest):
