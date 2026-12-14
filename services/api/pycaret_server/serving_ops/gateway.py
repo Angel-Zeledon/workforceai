@@ -29,6 +29,8 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.artifact_integrity.integrity import ArtifactIntegrityError, to_api_error
+
 from pycaret_server.config import get_settings
 from pycaret_server.db import Deployment
 from pycaret_server.errors import ApiError
@@ -120,7 +122,10 @@ class ServingTarget:
                 _count("fallbacks")
                 self.fell_back = True
         reg = get_registry()
-        preds, latency = reg.predict(key, path, rows)
+        try:
+            preds, latency = reg.predict(key, path, rows)
+        except ArtifactIntegrityError as exc:
+            raise to_api_error(exc) from exc
         try:
             ignored = ignored_columns_of(reg.input_columns(key, path), rows)
         except Exception:  # noqa: BLE001 - information only
