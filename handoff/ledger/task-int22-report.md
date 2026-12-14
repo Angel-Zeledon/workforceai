@@ -161,6 +161,41 @@ No manifest or lock changed, so nothing was regenerated. The list is in `deps-in
 - **leaderlock**: there is no real-Redis test; agent and serving supervisors were not reviewed.
 - **RBAC**: new tag classifications were chosen by tier from handler checks and are not behaviour-tested. Watch c3 for unexpected 403s on read-style POSTs.
 
-## Docker results
+## Base fixes after the merges (coordinator requests)
 
-(pending at commit time: `int22-static2` = py_compile of the 265 changed .py files + `alembic heads` + route/OpenAPI probe; `int22-ci1` = web tsc + eslint. Both were queued behind campaign c2 slots; see the follow-up commit / logs in handoff/testrig/logs/.)
+- `55eda3498`: the `workspace-ownership` tag is classified (`workspace.read`; the handlers check owner and recipient). The Docker route walk had found its 10 routes on the fallback; those were the only fallbacks out of 1387 routes.
+- `837c916c6`: `scale_dataset_too_large_for_memory` gets its en+es strings, and a normal predict omits `dry_run` instead of returning `null`. `PredictResponse` no longer declares the field; a dry run still answers `dry_run: true` through `extra=allow`.
+- `8d6a31d64`: web fixes.
+  - ESLint: the unknown rule `jsx-a11y/media-has-caption` is removed from `ArtifactBrowser`, and the duplicate `annotator` key is removed from `WorkspaceMembers` `ROLE_LABEL`.
+  - `ragops_eval_too_many` is renamed to `ragops_eval_limit_exceeded`, because i18next reads `_many` as a plural suffix. The rename covers the raise site, `errors.json` en/es and the API docs (es re-stamped).
+  - The `boards` hint no longer has `<name>` / `<nombre>` placeholders (en/es).
+- `bcb006d08`: annotators may read `GET /workspaces/{id}` and `/workspaces/{id}/my-permissions`, through the allow-list and `allow_annotator`. An annotator's refused write still answers `annotator_access_only`, because the labeling wall runs in `authz.prepare_request`. `test_authz_routes` now expects that code for annotators, which matches `tests/test_labeling.py`.
+- **evidence-packs pin**: a stubbed static check of `authz.classify` gives `audit.read` for both the GET of evidence-packs and the POST of `audit-chain/verify`, so I changed nothing there. If it still fails in c3, look at `tests/test_evidence.py:154`. That test expects the handler's `evidence_role_required`, but central RBAC may answer `role_lacks_permission(audit.read)` first. Pick one code.
+
+## Checks run and results
+
+- **Host, after every merge** (static): `ast.parse` of the changed .py files, `json.load`, no conflict markers, a duplicate-definition scan, and the Alembic graph.
+- **Docker `int22-static2`** (HEAD `b6b572834`):
+  - `py_compile -W error` on all 265 changed .py files: **OK**.
+  - `alembic heads`: **`b3d5f7a9c1e2 (head)`**, a single head.
+- **Docker `int22-probe2`** (route walk plus OpenAPI tags via `create_app()`): 1387 routes and **10 fallbacks**, all `workspace-ownership`, fixed in `55eda3498` (so 0 expected now). **No undocumented OpenAPI tags.**
+- **NOT RUN** (stopped at the owner's wrap-up):
+  - **web tsc + eslint (`int22-ci1`)**: it never got a rig slot.
+  - **web vitest (`int22-ci2`)**: not started. These base vitest failures, reported by nav-personas, are **NOT FIXED**: ComputePools, NotebookServers, NewTrainingJob, RegistryGovernance, TrainingEnvironments, `WorkspaceMembers.customRoles`, FeaturePlatformPanels, EnvironmentBuilds, and the i18n tests for automation, deploy and models (model detail page).
+  - **targeted pytest (`int22-authz1`)**: killed after 41 tests, with 1 failure so far in `test_authz_routes.py`, near the start of the file. Its traceback was not captured; the most likely cause is the `test_every_route_is_classified` / pins area. Re-run it.
+  - **Alembic upgrade/downgrade** from prod head `e8b2d4f6a1c3` on Postgres.
+  - The full campaign (c3).
+
+Exact commands (run from the main checkout; they test the committed HEAD):
+
+```
+H=handoff/testrig; WT=$PWD/.worktrees/sv2-int22
+PRIO=1 $H/run-node.sh $WT int22-ci1 apps/web 'npm run typecheck; echo TSC_EXIT=$?; npm run lint; echo LINT_EXIT=$?'
+PRIO=1 $H/run-node.sh $WT int22-ci2 apps/web 'npx vitest run --poolOptions.forks.maxForks=3'
+PRIO=1 $H/run-py.sh $WT int22-authz1 "services/api/tests/test_authz_routes.py services/api/tests/test_evidence.py services/api/tests/test_labeling.py services/api/tests/test_predict_dry_run.py services/api/tests/test_error_codes.py services/api/tests/test_int21c_seams.py services/api/tests/test_helm_chart.py -q --timeout=400"
+$H/run-sh.sh $WT int22-alembic - 'cd services/api && uv run alembic upgrade head && uv run alembic downgrade e8b2d4f6a1c3 && uv run alembic upgrade head'   # SQLite; repeat on Postgres
+```
+
+## Final state
+
+All work is committed on `feat/studio-v2-int22` and the tree is clean. Nothing was pushed. Alembic has one head, `b3d5f7a9c1e2`.
