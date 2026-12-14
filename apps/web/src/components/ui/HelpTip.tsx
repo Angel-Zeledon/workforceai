@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type helpAutoml from '@/i18n/locales/en/help/automl.json';
+import type helpConnectors from '@/i18n/locales/en/help/connectors.json';
 import type helpData from '@/i18n/locales/en/help/data.json';
 import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpRagops from '@/i18n/locales/en/help/ragops.json';
@@ -16,6 +17,7 @@ import { InfoTooltip } from './InfoTooltip';
 export type HelpId =
   | `terms.${Extract<keyof typeof helpTerms, string>}`
   | `data.${Extract<keyof typeof helpData, string>}`
+  | `connectors.${Extract<keyof typeof helpConnectors, string>}`
   | `studio.${Extract<keyof typeof helpStudio, string>}`
   | `ragops.${Extract<keyof typeof helpRagops, string>}`
   | `runs.${Extract<keyof typeof helpRuns, string>}`

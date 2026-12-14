@@ -482,3 +482,14 @@ def test_row_cap_is_stamped_from_the_plan_and_never_from_a_stored_config(world: 
     from pycaret_server.datasources.uploads import strip_server_only_keys
 
     assert "_row_cap" not in strip_server_only_keys({"_row_cap": 1, "_increment": {}, "host": "h"})
+
+
+def test_row_cap_scope_lowers_max_rows_only_inside_the_block() -> None:
+    base = sql_guard.max_rows()
+    with sql_guard.row_cap_scope({"_row_cap": 10}):
+        assert sql_guard.max_rows() == 10
+    assert sql_guard.max_rows() == base
+    with sql_guard.row_cap_scope({"_row_cap": base * 10}):
+        assert sql_guard.max_rows() == base  # a plan cap never raises the server's own cap
+    with sql_guard.row_cap_scope(None):
+        assert sql_guard.max_rows() == base

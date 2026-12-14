@@ -390,7 +390,10 @@ def _read_database(db: Session, ds: DataSource, staging: Path) -> tuple[Path, st
     from pycaret_server.connectors import incremental
 
     inc_plan = incremental.begin(db, ds, config)
-    df = driver.read_full(config=config, secret_value=secret)
+    from pycaret_server.datasources.sql_guard import row_cap_scope
+
+    with row_cap_scope(config):
+        df = driver.read_full(config=config, secret_value=secret)
     if df is None or len(df.columns) == 0:
         raise RefreshFailed("source_empty", "The source returned no columns.")
     df, unchanged = incremental.finish(inc_plan, df)

@@ -1,0 +1,434 @@
+{
+  "group_files": {
+    "title": "Archivos",
+    "body": "Sube un archivo o léelo desde un bucket o un enlace. Los datos se copian a una versión del dataset, así que cambios posteriores en el archivo no alteran ejecuciones pasadas."
+  },
+  "group_databases": {
+    "title": "Bases de datos",
+    "body": "Bases de datos relacionales a las que llegas por host y puerto. PyCaret solo lee: ejecuta un SELECT de solo lectura con límite de filas y de tiempo."
+  },
+  "group_aws": {
+    "title": "Amazon Web Services",
+    "body": "Servicios de datos gestionados de AWS: RDS y Aurora, Redshift, Athena, DynamoDB y S3. Entra con claves de acceso, un rol o, donde exista, tokens IAM de base de datos."
+  },
+  "group_azure": {
+    "title": "Microsoft Azure",
+    "body": "Servicios de datos gestionados de Azure: Azure SQL, Synapse, PostgreSQL y MySQL, Cosmos DB y Data Lake. Entra con contraseña o con Microsoft Entra."
+  },
+  "group_google": {
+    "title": "Google Cloud",
+    "body": "Servicios de datos de Google Cloud: BigQuery, Cloud SQL, Spanner, Firestore, Bigtable, Cloud Storage y Google Sheets. Entra con una clave de cuenta de servicio."
+  },
+  "group_nosql": {
+    "title": "NoSQL",
+    "body": "Almacenes sin columnas fijas: documentos, claves o filas anchas. Una colección se convierte en una tabla; los campos anidados pasan a columnas llamadas a.b.c."
+  },
+  "group_warehouses": {
+    "title": "Almacenes y lagos",
+    "body": "Almacenes analíticos y lakehouses como Snowflake, Databricks y Spark. La consulta se ejecuta en el almacén, así que solo viajan las filas que pides."
+  },
+  "group_apis": {
+    "title": "APIs",
+    "body": "Servicios web leídos por HTTPS: una API REST o JSON genérica con paginación y conectores de tiendas o CRM. Indicas la dirección y una clave."
+  },
+  "schema_browser": {
+    "title": "Explorador de esquema",
+    "body": "Lista lo que puedes leer en esta conexión. Abre una tabla o colección para ver sus columnas, tipos y si pueden estar vacías, antes de importar."
+  },
+  "sample_schema": {
+    "title": "Esquema por muestra",
+    "body": "Estos almacenes no tienen columnas fijas, así que las columnas se infieren de una muestra de documentos. Los campos que no aparecen en la muestra no se muestran, pero se importan si aparecen después."
+  },
+  "column_name": {
+    "title": "Nombre de columna",
+    "body": "El nombre de la columna tal como aparecerá en el dataset. Los campos anidados usan puntos, por ejemplo address.city."
+  },
+  "column_type": {
+    "title": "Tipo de columna",
+    "body": "Cómo se guardan los valores: enteros, decimales, texto o fechas. Decide qué gráficos y pasos pueden usar la columna."
+  },
+  "column_nullable": {
+    "title": "Admite vacíos",
+    "body": "Sí significa que algunas filas pueden no tener valor en esta columna, y quizá debas rellenarlas o descartarlas antes de entrenar."
+  },
+  "table_target": {
+    "title": "Tabla",
+    "body": "La tabla o vista que se importará. Se lee entera hasta el límite de filas de tu cuenta; usa un límite o una clave incremental para traer menos."
+  },
+  "collection_target": {
+    "title": "Colección",
+    "body": "La colección, índice, tabla o patrón de claves que se importará. Los campos anidados se aplanan en columnas y las listas se guardan como texto JSON."
+  },
+  "incremental_key": {
+    "title": "Clave incremental",
+    "body": "Una columna que solo crece, como un id o una fecha de actualización. En cada refresco solo se leen las filas con un valor mayor y se añaden a la versión anterior."
+  },
+  "incremental_unique_key": {
+    "title": "Clave única para cambios",
+    "body": "Opcional. Si vuelve cambiada una fila que ya tienes, esta columna indica qué fila reemplaza. Sin ella, las filas nuevas solo se añaden. Las filas borradas no se eliminan."
+  },
+  "incremental_full": {
+    "title": "Refresco completo",
+    "body": "Lee todo de nuevo en lugar de solo las filas nuevas. Úsalo tras corregir el origen o borrar filas; reemplaza los datos de la nueva versión."
+  },
+  "options": {
+    "title": "Opciones de importación",
+    "body": "Elecciones que solo valen para esta importación: qué filas y columnas leer y cómo refrescar. La conexión no cambia."
+  },
+  "filter": {
+    "title": "Filtro",
+    "body": "Limita qué filas se leen, escrito como JSON en el lenguaje de filtros del origen. Se rechazan scripts y operadores de escritura."
+  },
+  "projection": {
+    "title": "Columnas a leer",
+    "body": "Nombres de los campos que se traerán, separados por comas. Vacío lee todos. Menos campos hacen la importación más rápida y pequeña."
+  },
+  "limit": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas a importar. Sirve para probar un origen rápido. Vacío significa todas, hasta el límite de tu cuenta."
+  },
+  "sample_size": {
+    "title": "Tamaño de muestra",
+    "body": "Cuántos documentos se leen para inferir las columnas de la vista previa. Una muestra mayor encuentra campos poco frecuentes pero tarda más."
+  },
+  "sheet_name": {
+    "title": "Hoja",
+    "body": "La hoja del libro o de la hoja de cálculo que se leerá. Por defecto, la primera hoja con datos."
+  },
+  "header_row": {
+    "title": "Fila de encabezado",
+    "body": "El número de fila (desde 1) que contiene los nombres de columna. Las filas anteriores, como títulos, se omiten."
+  },
+  "skip_rows": {
+    "title": "Filas a omitir",
+    "body": "Cuántas filas del inicio se ignoran antes del encabezado, por ejemplo el título de un informe."
+  },
+  "delimiter": {
+    "title": "Delimitador",
+    "body": "El carácter que separa valores en un archivo de texto: coma, punto y coma, tabulador o barra vertical. Se detecta en las primeras líneas; cámbialo si las columnas se ven mal."
+  },
+  "encoding": {
+    "title": "Codificación",
+    "body": "Cómo se guardan los caracteres del texto. UTF-8 es la habitual; las hojas de cálculo en español suelen guardar en Windows-1252. Cámbiala si los acentos salen rotos."
+  },
+  "decimal": {
+    "title": "Marca decimal",
+    "body": "El carácter que marca los decimales en los números: punto (1.5) o coma (1,5). Elige la coma si los números se leen como texto."
+  },
+  "member": {
+    "title": "Archivo dentro del comprimido",
+    "body": "Un zip puede contener varios archivos. Elige el que tiene la tabla. Un gzip contiene un solo archivo, así que no hay nada que elegir."
+  },
+  "record_path": {
+    "title": "Ruta de registros",
+    "body": "Dónde está la lista de registros dentro del archivo, escrita con puntos, por ejemplo data.items. Vacío la detecta automáticamente."
+  },
+  "cell_range": {
+    "title": "Rango de celdas",
+    "body": "Rango opcional de celdas a leer, por ejemplo A1:F500. Vacío lee toda la hoja."
+  },
+  "file_preview": {
+    "title": "Vista previa del archivo",
+    "body": "Las primeras filas tal como se leerán con los ajustes actuales. Comprueba que columnas y números se vean bien antes de subir."
+  },
+  "secret_password": {
+    "title": "Contraseña",
+    "body": "La contraseña de la base de datos. Se guarda como secreto cifrado del espacio de trabajo y no se vuelve a mostrar."
+  },
+  "secret_token": {
+    "title": "Token o clave de API",
+    "body": "La clave que te dio el servicio. Se guarda como secreto cifrado y no se vuelve a mostrar. Usa una clave de solo lectura."
+  },
+  "secret_service_account": {
+    "title": "Clave de cuenta de servicio",
+    "body": "El archivo JSON completo de la clave de una cuenta de servicio de Google. Dale solo roles de lectura. Si queda vacío se usa la identidad de Google del servidor, si está permitido."
+  },
+  "secret_aws_keys": {
+    "title": "Claves de acceso de AWS",
+    "body": "JSON con access_key_id y secret_access_key (y session_token si son temporales), o ID:SECRETO. Vacío usa la identidad de AWS del servidor, si está permitido."
+  },
+  "secret_azure": {
+    "title": "Credenciales de Azure",
+    "body": "JSON con tenant_id, client_id y client_secret de un service principal, o una clave de cuenta o token SAS para almacenamiento. Vacío usa la identidad del servidor, si está permitido."
+  },
+  "secret_json": {
+    "title": "Credenciales (JSON)",
+    "body": "El documento de credenciales que pide el servicio, pegado como JSON. Se guarda como secreto cifrado y no se vuelve a mostrar."
+  },
+  "saved_secret": {
+    "title": "Secreto guardado",
+    "body": "Reutiliza una credencial ya guardada en este espacio de trabajo en lugar de escribirla otra vez. Rotar el secreto actualiza todas las conexiones que lo usan."
+  },
+  "gaps": {
+    "title": "No disponibles",
+    "body": "Orígenes que no se pueden ofrecer porque su única librería cliente tiene una licencia que este producto no acepta. Cada uno indica qué usar en su lugar."
+  },
+  "search": {
+    "title": "Buscar orígenes",
+    "body": "Escribe parte de un nombre, un código corto o un grupo para filtrar la lista, por ejemplo mongo, aws o sql."
+  },
+  "connection_name": {
+    "title": "Nombre de la conexión",
+    "body": "Un nombre que reconozcas en las listas, por ejemplo almacen-ventas. Es solo una etiqueta."
+  },
+  "host": {
+    "title": "Host",
+    "body": "El nombre del servidor o su dirección IP, por ejemplo db.example.com. Las direcciones privadas pueden estar bloqueadas por la política de red del servidor."
+  },
+  "port": {
+    "title": "Puerto",
+    "body": "El puerto de red del servidor. Deja el valor por defecto salvo que tu administrador lo haya cambiado."
+  },
+  "database": {
+    "title": "Base de datos",
+    "body": "El nombre de la base de datos a la que conectar en el servidor."
+  },
+  "user": {
+    "title": "Usuario",
+    "body": "El nombre de inicio de sesión. Usa una cuenta que solo pueda leer, para que un error nunca cambie datos."
+  },
+  "schema": {
+    "title": "Esquema",
+    "body": "El espacio de nombres de la base de datos que contiene las tablas. Vacío usa el predeterminado."
+  },
+  "ssl_mode": {
+    "title": "Conexión segura (SSL)",
+    "body": "Predeterminado usa el comportamiento del driver. Requerir cifra el tráfico. Verificar también comprueba el certificado del servidor, la opción más segura."
+  },
+  "account": {
+    "title": "Cuenta",
+    "body": "El identificador de cuenta del servicio, por ejemplo org-account en Snowflake o el nombre de la cuenta de almacenamiento en Azure."
+  },
+  "project_id": {
+    "title": "ID del proyecto",
+    "body": "El proyecto en la nube al que pertenecen los datos. Se ve en la consola de la nube."
+  },
+  "dataset": {
+    "title": "Dataset",
+    "body": "El grupo de tablas dentro del proyecto, llamado dataset en BigQuery."
+  },
+  "bucket": {
+    "title": "Bucket o contenedor",
+    "body": "El nombre del bucket o contenedor de almacenamiento que contiene los archivos."
+  },
+  "region": {
+    "title": "Región",
+    "body": "La región de la nube donde corre el servicio, por ejemplo us-east-1 o europe-west1."
+  },
+  "prefix": {
+    "title": "Prefijo de carpeta",
+    "body": "Solo se listan los archivos bajo esta ruta de carpeta. Vacío empieza en la raíz del bucket."
+  },
+  "url": {
+    "title": "URL",
+    "body": "La dirección a leer, que empieza por https://. Las direcciones privadas están bloqueadas salvo que el operador las permita."
+  },
+  "uri": {
+    "title": "URI",
+    "body": "La ubicación del archivo. Aquí solo se pueden usar archivos guardados por este servidor."
+  },
+  "service_name": {
+    "title": "Nombre del servicio",
+    "body": "El nombre de servicio de Oracle que conoce el listener, por ejemplo ORCLPDB1."
+  },
+  "records_path": {
+    "title": "Ruta de registros",
+    "body": "Dónde está la lista de registros dentro de la respuesta JSON, con puntos, por ejemplo data.items. Vacío usa toda la respuesta."
+  },
+  "format": {
+    "title": "Formato de archivo",
+    "body": "Cómo se leen los archivos: detectado por la extensión, o forzado a CSV, Parquet, JSON, Excel o Delta."
+  },
+  "provider": {
+    "title": "Proveedor de almacenamiento",
+    "body": "El tipo de almacenamiento S3: Amazon, MinIO, Cloudflare R2, Wasabi u otro servicio compatible."
+  },
+  "endpoint_url": {
+    "title": "URL del endpoint",
+    "body": "La dirección de un servicio compatible con S3. Vacío usa Amazon S3."
+  },
+  "allow_write": {
+    "title": "Escritura",
+    "body": "Solo lectura por defecto. Activa la escritura solo para permitir que este espacio exporte archivos al bucket."
+  },
+  "write_prefix": {
+    "title": "Carpeta de escritura",
+    "body": "La única carpeta donde se pueden escribir exportaciones. Todo lo que quede fuera se rechaza."
+  },
+  "since": {
+    "title": "Fecha de inicio",
+    "body": "Solo se leen los datos desde esta fecha, por ejemplo 2026-01-01. Vacío lee todo lo que la clave puede ver."
+  },
+  "cluster_id": {
+    "title": "ID del clúster",
+    "body": "El clúster de Databricks donde se ejecuta, visible en su URL y ajustes."
+  },
+  "server_hostname": {
+    "title": "Host del servidor",
+    "body": "El host del workspace del SQL warehouse, por ejemplo adb-123.4.azuredatabricks.net, sin https://."
+  },
+  "http_path": {
+    "title": "Ruta HTTP",
+    "body": "La ruta del SQL warehouse, visible en sus detalles de conexión, por ejemplo /sql/1.0/warehouses/abc123."
+  },
+  "catalog": {
+    "title": "Catálogo",
+    "body": "El nivel superior de la jerarquía de datos: un catálogo de Unity en Databricks, o un catálogo de datos en Athena o Trino."
+  },
+  "account_id": {
+    "title": "ID de cuenta",
+    "body": "El id de cuenta de Cloudflare, necesario para formar la dirección de R2."
+  },
+  "base_url": {
+    "title": "URL del servidor",
+    "body": "La dirección de un servidor propio. Vacío usa la nube del proveedor."
+  },
+  "workspace": {
+    "title": "Entidad o workspace",
+    "body": "El nombre del equipo o workspace en el proveedor. Opcional."
+  },
+  "shop": {
+    "title": "Tienda",
+    "body": "El nombre de la tienda o su dirección nombre.myshopify.com."
+  },
+  "site_url": {
+    "title": "Dirección de la tienda",
+    "body": "La dirección https de la tienda en línea, por ejemplo https://shop.example.com."
+  },
+  "path": {
+    "title": "Ruta",
+    "body": "La ubicación del archivo en este servidor. Solo se pueden usar archivos guardados por el servidor."
+  },
+  "database_file": {
+    "title": "Archivo de base de datos",
+    "body": "El archivo de base de datos a leer, elegido en tu equipo. Se sube a este espacio de trabajo y se abre en solo lectura; nunca se modifica."
+  },
+  "tls": {
+    "title": "TLS",
+    "body": "Cifra la conexión con TLS. Actívalo para cualquier servidor al que llegues por internet."
+  },
+  "auth_source": {
+    "title": "Base de datos de autenticación",
+    "body": "La base de datos donde está el usuario, a menudo admin. Vacío usa la base de datos de la conexión."
+  },
+  "iam_auth": {
+    "title": "Autenticación IAM",
+    "body": "Entra con un token de corta duración de AWS IAM en lugar de una contraseña. La identidad debe tener permiso para conectar con esta base de datos."
+  },
+  "allow_filtering": {
+    "title": "Permitir filtrado",
+    "body": "Permite que Cassandra recorra la tabla para aplicar una condición incremental sobre una columna sin índice. Puede ser lento en tablas grandes; déjalo apagado salvo que haga falta."
+  },
+  "auth": {
+    "title": "Método de acceso",
+    "body": "Cómo entrar: con contraseña o con una identidad en la nube como Microsoft Entra, un service principal o una identidad administrada."
+  },
+  "client_id": {
+    "title": "ID de cliente",
+    "body": "El id de aplicación (cliente) del service principal usado para entrar con Microsoft Entra."
+  },
+  "database_id": {
+    "title": "ID de la base de datos",
+    "body": "El id de la base de datos dentro de la instancia, como se ve en la consola de la nube."
+  },
+  "db": {
+    "title": "Número de base",
+    "body": "La base numerada que se lee. Redis trae 16 por defecto; 0 es la predeterminada."
+  },
+  "driver": {
+    "title": "Driver ODBC",
+    "body": "El nombre exacto del driver ODBC instalado en este servidor, por ejemplo ODBC Driver 18 for SQL Server."
+  },
+  "dsn": {
+    "title": "Nombre de origen ODBC",
+    "body": "El nombre de un origen configurado en este servidor. Vacío para indicar en su lugar host, puerto y base de datos."
+  },
+  "end_key": {
+    "title": "Clave final",
+    "body": "Lee filas hasta esta clave de fila, sin incluirla. Vacío lee hasta el final del rango."
+  },
+  "families": {
+    "title": "Familias de columnas",
+    "body": "Nombres de las familias de columnas a leer, separados por comas. Vacío lee todas."
+  },
+  "http_scheme": {
+    "title": "Protocolo",
+    "body": "http o https para el servidor de consultas. Usa https, y http solo en una red privada de confianza."
+  },
+  "include_hidden": {
+    "title": "Incluir nombres de sistema",
+    "body": "Lista también nombres internos, como índices que empiezan por punto. Normalmente no hace falta."
+  },
+  "instance_connection_name": {
+    "title": "Nombre de conexión de la instancia",
+    "body": "La instancia de Cloud SQL con el formato proyecto:región:instancia, visible en su página de resumen."
+  },
+  "instance_id": {
+    "title": "ID de la instancia",
+    "body": "El id de la instancia que contiene la base de datos, como se ve en la consola de la nube."
+  },
+  "ip_type": {
+    "title": "Tipo de IP",
+    "body": "Qué dirección de la instancia de Cloud SQL usar: pública o privada. La privada necesita una ruta de red hasta la instancia."
+  },
+  "key_pattern": {
+    "title": "Patrón de claves",
+    "body": "Qué claves leer, con * como comodín, por ejemplo user:*. Las claves se recorren en pasos pequeños, nunca de golpe."
+  },
+  "keyspace": {
+    "title": "Keyspace",
+    "body": "El keyspace de Cassandra (como una base de datos) que contiene las tablas."
+  },
+  "local_datacenter": {
+    "title": "Centro de datos local",
+    "body": "El centro de datos de Cassandra más cercano a este servidor, usado para encaminar peticiones. Vacío si solo hay uno."
+  },
+  "mode": {
+    "title": "Modo de conexión",
+    "body": "Cómo llegar a la instancia: por dirección IP y puerto, o mediante el conector administrado con su nombre de conexión."
+  },
+  "role_arn": {
+    "title": "Rol a asumir",
+    "body": "ARN opcional de un rol de AWS que se asume tras entrar, por ejemplo para acceder a otra cuenta."
+  },
+  "row_prefix": {
+    "title": "Prefijo de clave de fila",
+    "body": "Solo se leen las filas cuya clave empieza por este texto. Acotar por prefijo es la forma más rápida de leer Bigtable."
+  },
+  "s3_staging_dir": {
+    "title": "Ubicación de resultados",
+    "body": "La carpeta S3 donde Athena escribe los resultados, por ejemplo s3://bucket/athena-results/. La identidad necesita permiso de escritura."
+  },
+  "scheme": {
+    "title": "Protocolo",
+    "body": "http o https. Usa https; http solo para una red privada de confianza."
+  },
+  "secure": {
+    "title": "Conexión segura",
+    "body": "Usa una conexión cifrada (HTTPS) con el servidor. Actívala para cualquier cosa a la que llegues por internet."
+  },
+  "spreadsheet": {
+    "title": "Hoja de cálculo",
+    "body": "El id de la hoja de cálculo o su enlace completo. La hoja debe estar compartida con la cuenta de servicio."
+  },
+  "srv": {
+    "title": "Lista DNS (SRV)",
+    "body": "Usa una dirección mongodb+srv, como la que da MongoDB Atlas. El host es entonces un nombre DNS y no hace falta puerto."
+  },
+  "start_key": {
+    "title": "Clave inicial",
+    "body": "Lee filas desde esta clave de fila. Vacío empieza al inicio del rango."
+  },
+  "value_render": {
+    "title": "Formato de valores",
+    "body": "Cómo se devuelven los valores de las celdas: tal como se ven en pantalla (con formato) o como números y fechas crudos (sin formato)."
+  },
+  "verify_tls": {
+    "title": "Verificar certificado",
+    "body": "Comprueba el certificado TLS del servidor. Apágalo solo para un servidor de pruebas con certificado autofirmado."
+  },
+  "workgroup": {
+    "title": "Grupo de trabajo",
+    "body": "El workgroup de Athena que ejecuta las consultas. Fija la ubicación de resultados y el límite de datos escaneados."
+  }
+}

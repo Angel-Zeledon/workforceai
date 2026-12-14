@@ -36,6 +36,8 @@ Known, documented restrictions of the lexer:
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -773,8 +775,27 @@ def _settings() -> Any:
     return get_settings()
 
 
+#: w1-connectors: the plan's row cap for the read in progress (set by ``row_cap_scope``).
+_PLAN_ROW_CAP: "contextvars.ContextVar[int | None]" = contextvars.ContextVar(
+    "pycaret_plan_row_cap", default=None
+)
+
+
+@contextlib.contextmanager
+def row_cap_scope(config: dict[str, Any] | None):
+    """Lower ``max_rows()`` to the plan's ``_row_cap`` (stamped in ``config``) inside the block."""
+    cap = (config or {}).get("_row_cap")
+    token = _PLAN_ROW_CAP.set(int(cap) if isinstance(cap, int) and cap > 0 else None)
+    try:
+        yield
+    finally:
+        _PLAN_ROW_CAP.reset(token)
+
+
 def max_rows() -> int:
-    return int(_settings().sql_query_max_rows)
+    cap = int(_settings().sql_query_max_rows)
+    plan = _PLAN_ROW_CAP.get()
+    return min(cap, plan) if plan else cap
 
 
 def query_timeout_s() -> int:

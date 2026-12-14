@@ -646,5 +646,9 @@
   "quotaQuarantinedRows": {
     "title": "Quarantined rows",
     "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
+  },
+  "quotaConnections": {
+    "title": "Connections",
+    "body": "How many connections to databases, cloud services, NoSQL stores and APIs this workspace can keep in the evaluation. Delete one you no longer use to add another."
   }
 }

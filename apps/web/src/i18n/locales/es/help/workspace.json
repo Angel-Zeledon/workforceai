@@ -646,5 +646,9 @@
   "quotaQuarantinedRows": {
     "title": "Filas en cuarentena",
     "body": "Cuántas filas que no pasaron la validación puede guardar el espacio de trabajo para revisarlas a la vez durante la evaluación. Libera o descarta filas para hacer sitio."
+  },
+  "quotaConnections": {
+    "title": "Conexiones",
+    "body": "Cuántas conexiones a bases de datos, servicios en la nube, almacenes NoSQL y APIs puede tener este espacio de trabajo en la evaluación. Elimina una que ya no uses para añadir otra."
   }
 }

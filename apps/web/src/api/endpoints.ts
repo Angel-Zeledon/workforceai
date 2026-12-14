@@ -965,6 +965,16 @@ export const connectionsApi = {
     api
       .post<Connection>(`/workspaces/${workspace_id}/connections`, body)
       .then((r) => r.data),
+  /** SQLite / DuckDB: upload the database file; the server creates the connection (read-only). */
+  uploadDatabase: (workspace_id: string, file: File, name: string, kind: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('name', name);
+    fd.append('kind', kind);
+    return api
+      .post<Connection>(`/workspaces/${workspace_id}/connections/upload-database`, fd)
+      .then((r) => r.data);
+  },
   test: (workspace_id: string, connection_id: string) =>
     api
       .post<{
@@ -1024,6 +1034,8 @@ export const connectionsApi = {
       description?: string;
       /** Copy the data now so it can be trained on at once; nothing is saved when it fails. */
       snapshot?: boolean;
+      /** Per-import choices: filter, projection, limit, incremental key ... */
+      options?: Record<string, unknown>;
     },
   ) =>
     api
@@ -1033,7 +1045,7 @@ export const connectionsApi = {
   preview: (
     workspace_id: string,
     connection_id: string,
-    body: { table?: string; query?: string; limit?: number },
+    body: { table?: string; query?: string; limit?: number; options?: Record<string, unknown> },
   ) =>
     api
       .post<ConnectionPreview>(

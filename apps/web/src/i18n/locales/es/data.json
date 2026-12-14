@@ -55,7 +55,7 @@
     "parquetMissing": "Este servidor no tiene instalado el soporte para Parquet. Pídele a un administrador que instale el extra parquet (pycaret-server[parquet]).",
     "pickFileFirst": "Primero elige un archivo.",
     "dropHint": "Arrastra un archivo aquí o elige uno de tu equipo.",
-    "formatsHint": "CSV, Excel (.xlsx), Parquet o JSON. Todo se guarda como tabla, así que todas las funciones se comportan igual.",
+    "formatsHint": "CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC, XML, o un .gz / .zip de ellos. Todo se guarda como tabla, así que todas las funciones trabajan igual.",
     "fileAria": "Archivo de datos",
     "chooseFile": "Elegir archivo",
     "chooseOther": "Elegir otro archivo",

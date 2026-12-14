@@ -928,8 +928,11 @@ def read_source_frame(db: Session, ds: DataSource):
             kind=ds.kind,
         ) from exc
     read_config, secret_value = resolve_datasource_read(db, ds)
+    from pycaret_server.datasources.sql_guard import row_cap_scope
+
     try:
-        df = driver.read_full(config=read_config, secret_value=secret_value)
+        with row_cap_scope(read_config):
+            df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except DatasourceDriverError as exc:

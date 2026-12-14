@@ -55,7 +55,7 @@
     "parquetMissing": "Parquet support isn't installed on this server. Ask an administrator to install the parquet extra (pycaret-server[parquet]).",
     "pickFileFirst": "Pick a file first.",
     "dropHint": "Drag a file here, or choose one from disk.",
-    "formatsHint": "CSV, Excel (.xlsx), Parquet or JSON. Everything is stored as a table, so every feature works the same.",
+    "formatsHint": "CSV, TSV, Excel, ODS, JSON, Parquet, Avro, ORC, XML, or a .gz / .zip of one. Everything is stored as a table, so every feature works the same.",
     "fileAria": "Data file",
     "chooseFile": "Choose file",
     "chooseOther": "Choose a different file",

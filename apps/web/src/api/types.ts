@@ -2297,6 +2297,9 @@ export interface PlanLimits {
   /** Cloud connections (buckets, hubs, Databricks) and bytes one import may bring in. */
   max_integration_connections?: number | null;
   max_integration_import_bytes?: number | null;
+  /** Every connection of a workspace, and rows one connector import may read. */
+  max_connections?: number | null;
+  max_connector_import_rows?: number | null;
 }
 
 export interface UsageItem {
@@ -2330,6 +2333,7 @@ export interface UsageItem {
     | 'reproductions'
     | 'cost_budgets'
     | 'integration_connections'
+    | 'connections'
     | 'compute_pools'
     | 'pool_nodes';
   label: string;

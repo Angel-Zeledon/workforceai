@@ -40,7 +40,17 @@
       "object_not_found": "The file or folder was not found.",
       "credentials_missing": "No credentials were given. Add a secret to this connection.",
       "ambient_credentials_disabled": "This server does not allow using its own cloud credentials. Add a secret to the connection.",
-      "warehouse_unavailable": "The SQL warehouse is stopped or unavailable. Start it in Databricks and try again."
+      "warehouse_unavailable": "The SQL warehouse is stopped or unavailable. Start it in Databricks and try again.",
+      "collection_not_found": "The table, collection, index or sheet was not found. Check its name and that this user can see it.",
+      "invalid_filter": "The filter is not valid JSON, or it uses an operator that is not allowed (scripts and writes are refused).",
+      "iam_auth_failed": "The cloud sign-in (IAM, Microsoft Entra or a service account) failed. Check the role or identity, the region and that the token has not expired.",
+      "api_not_enabled": "The service's API is not enabled for this project or account. Enable it in the cloud console and try again.",
+      "quota_exceeded": "The service refused the request because a quota or rate limit was reached. Wait a moment and try again.",
+      "sheet_not_shared": "The spreadsheet is not shared with this service account. Share it (viewer is enough) with the e-mail address inside the key file.",
+      "odbc_driver_missing": "The ODBC driver named in the connection is not installed on this server. Install it, or choose an installed driver.",
+      "token_expired": "The access token has expired. Create a new token and update the secret.",
+      "file_format_unreadable": "The file could not be read in the chosen format. Check the format, the delimiter, the encoding and the header row.",
+      "row_limit_reached": "The import was stopped at the row limit of this account. Add a filter or a smaller range, or import in pieces."
     },
     "browse": {
       "title": "Browse tables · {{name}}",
@@ -382,7 +392,8 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "connections": "Connections"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

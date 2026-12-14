@@ -20,6 +20,14 @@ import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import { isTestWarning, useConnectionTestError } from '@/components/connectionTestError';
 import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
+import { ConnectorForm, FILE_FIELD } from '@/components/connectors/ConnectorForm';
+import { ConnectorGallery } from '@/components/connectors/ConnectorGallery';
+import {
+  buildSpecConfig,
+  missingSpecFields,
+  useConnectorCatalog,
+} from '@/components/connectors/connectors.helpers';
+import type { ConnectorCatalog } from '@/api/connectorsApi';
 import { ShopifyRedirectHint } from '@/components/ShopifyRedirectHint';
 import {
   buildConnectionConfig,
@@ -554,6 +562,16 @@ function NewConnectionDialog({
   const [values, setValues] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [databaseFile, setDatabaseFile] = useState<File | null>(null);
+  const { t: tc } = useTranslation('connectors');
+  // The grouped gallery and generated forms when the catalogue endpoint answers; else the old list.
+  const { catalog, isFull } = useConnectorCatalog(new Set(), new Set(['huggingface', 'wandb', 'comet']));
+  const connectable: ConnectorCatalog | undefined = catalog && {
+    ...catalog,
+    connectors: catalog.connectors.filter((c) => !c.upload_format && c.registered !== false),
+  };
+  const spec = isFull ? connectable?.connectors.find((c) => c.kind === kind) : undefined;
+  const useSpec = !!spec && !spec.legacy_form;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -569,10 +587,13 @@ function NewConnectionDialog({
         createdSecret = secret.id;
       }
       try {
+        if (useSpec && spec && spec.fields.some((f) => f.key === FILE_FIELD) && databaseFile) {
+          return await connectionsApi.uploadDatabase(wsId, databaseFile, name.trim(), kind);
+        }
         return await connectionsApi.create(wsId, {
           name: name.trim(),
           kind,
-          config: buildConnectionConfig(kind, values),
+          config: useSpec && spec ? buildSpecConfig(spec, values) : buildConnectionConfig(kind, values),
           secret_id: sid || undefined,
         });
       } catch (err) {
@@ -586,16 +607,25 @@ function NewConnectionDialog({
       setValues({});
       setSecretId('');
       setNewPassword('');
+      setDatabaseFile(null);
       onSaved();
     },
   });
 
-  const missing = missingRequiredFields(kind, values);
+  const missingSpec =
+    useSpec && spec
+      ? missingSpecFields(spec, values).filter((k) => !(k === FILE_FIELD && databaseFile))
+      : [];
+  const missing = useSpec ? missingSpec : missingRequiredFields(kind, values);
   const missingHint =
     missing.length > 0
-      ? t('connections.create.missing', {
-          fields: missing.map((l) => t(`connectionForm.fields.${l}`)).join(', '),
-        })
+      ? useSpec
+        ? tc('form.missing', { fields: missing.join(', ') })
+        : t('connections.create.missing', {
+            fields: (missing as ReturnType<typeof missingRequiredFields>)
+              .map((l) => t(`connectionForm.fields.${l}`))
+              .join(', '),
+          })
       : undefined;
 
   return (
@@ -611,34 +641,61 @@ function NewConnectionDialog({
             autoFocus
           />
         </label>
-        <label className="field">
-          <span className="muted small">{t('connections.create.kindLabel')}</span>
-          <select
-            className="input w-full"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
+        {isFull && connectable ? (
+          <ConnectorGallery
+            catalog={connectable}
+            selected={kind}
+            onSelect={(c) => {
+              setKind(c.kind);
               setValues({});
+              setDatabaseFile(null);
             }}
-          >
-            {NEW_CONNECTION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </select>
-          <MaturityBadge maturity={maturityOf(kind)} />
-        </label>
-        <ConnectionFields
-          wsId={wsId}
-          kind={kind}
-          values={values}
-          onValuesChange={setValues}
-          secretId={secretId}
-          onSecretIdChange={setSecretId}
-          newPassword={newPassword}
-          onNewPasswordChange={setNewPassword}
-        />
+          />
+        ) : (
+          <label className="field">
+            <span className="muted small">{t('connections.create.kindLabel')}</span>
+            <select
+              className="input w-full"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setValues({});
+              }}
+            >
+              {NEW_CONNECTION_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(k)}
+                </option>
+              ))}
+            </select>
+            <MaturityBadge maturity={maturityOf(kind)} />
+          </label>
+        )}
+        {useSpec && spec ? (
+          <ConnectorForm
+            wsId={wsId}
+            spec={spec}
+            values={values}
+            onValuesChange={setValues}
+            secretId={secretId}
+            onSecretIdChange={setSecretId}
+            newPassword={newPassword}
+            onNewPasswordChange={setNewPassword}
+            databaseFile={databaseFile}
+            onDatabaseFileChange={setDatabaseFile}
+          />
+        ) : (
+          <ConnectionFields
+            wsId={wsId}
+            kind={kind}
+            values={values}
+            onValuesChange={setValues}
+            secretId={secretId}
+            onSecretIdChange={setSecretId}
+            newPassword={newPassword}
+            onNewPasswordChange={setNewPassword}
+          />
+        )}
         {save.error && (
           <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
         )}
