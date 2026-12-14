@@ -15,6 +15,8 @@ import { dataSourcesApi } from '@/api/endpoints';
 import { pivotApi, type PivotKind, type PivotRun, type SavedPivot } from '@/api/pivot';
 import { DimList, FilterList, MeasureList, columnOptions } from '@/components/explore/Editors';
 import { PivotGrid } from '@/components/explore/PivotGrid';
+import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
+import { MaterializeButton } from '@/components/requests/MaterializeButton';
 import { gridToCsv } from '@/components/explore/gridFormat';
 import {
   buildSpec,
@@ -49,6 +51,8 @@ export function Explore() {
   const [state, setState] = useState<ExploreState>(initialState);
   const [run, setRun] = useState<PivotRun | null>(null);
   const [saveName, setSaveName] = useState('');
+  // The saved exploration the grid shows (so a request or a dataset recipe can point at it).
+  const [activePivot, setActivePivot] = useState<SavedPivot | null>(null);
 
   const sources = useQuery({ queryKey: ['data-sources', wsId], queryFn: () => dataSourcesApi.list(wsId), enabled: !!wsId });
   const schema = useQuery({
@@ -76,8 +80,9 @@ export function Explore() {
   });
   const save = useMutation({
     mutationFn: () => pivotApi.create(wsId, { name: saveName.trim(), data_source_id: dataSourceId, spec: buildSpec(state, columns) }),
-    onSuccess: () => {
+    onSuccess: (p) => {
       setSaveName('');
+      setActivePivot(p);
       void qc.invalidateQueries({ queryKey: ['pivots', wsId] });
     },
   });
@@ -88,6 +93,7 @@ export function Explore() {
 
   const patch = (p: Partial<ExploreState>) => setState((s) => ({ ...s, ...p }));
   const openSaved = (p: SavedPivot) => {
+    setActivePivot(p);
     setState(stateFromSpec(p.spec));
     exec.mutate(p.spec);
   };
@@ -152,6 +158,7 @@ export function Explore() {
                   value={dataSourceId}
                   onChange={(v) => {
                     setDataSourceId(v);
+                    setActivePivot(null);
                     setRun(null);
                     setState(initialState());
                   }}
@@ -358,6 +365,14 @@ export function Explore() {
                     <Download className="h-4 w-4" aria-hidden />
                     {t('result.csv')}
                   </button>
+                  <AskDataScienceButton
+                    wsId={wsId}
+                    context={
+                      activePivot
+                        ? { kind: 'pivot', id: activePivot.id, name: activePivot.name }
+                        : { kind: 'dataset', id: dataSourceId, name: sources.data?.find((d) => d.id === dataSourceId)?.name }
+                    }
+                  />
                   {canWrite ? (
                     <>
                       <input className={`${INPUT} w-44`} aria-label={t('save.name')} placeholder={t('save.name')} value={saveName} maxLength={80} onChange={(e) => setSaveName(e.target.value)} />
@@ -393,6 +408,7 @@ export function Explore() {
                       {p.name}
                       <span className="ml-2 font-normal text-ink-500">{tx(`kinds.${p.kind}`)}</span>
                     </button>
+                    <MaterializeButton wsId={wsId} source={{ kind: 'pivot', id: p.id, name: p.name }} />
                     {canWrite ? (
                       <button type="button" className="btn-ghost p-1.5" aria-label={t('saved.delete', { name: p.name })} onClick={() => remove.mutate(p.id)}>
                         <Trash2 className="h-4 w-4" aria-hidden />

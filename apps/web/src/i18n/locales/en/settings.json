@@ -384,7 +384,10 @@
       "featureTransforms": "Transform sets",
       "quarantinedRows": "Quarantined rows",
       "rlsPolicies": "Row-security policies",
-      "embedTokens": "Active embed tokens"
+      "embedTokens": "Active embed tokens",
+      "savedQueries": "Saved queries",
+      "openRequests": "Open data-science requests",
+      "materializations": "Materialised datasets"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

@@ -152,12 +152,14 @@
     "deviceSignIn": "CLI sign-in",
     "roles": "Roles & permissions",
     "identity": "SSO & provisioning",
-    "queries": "SQL editor"
+    "queries": "SQL editor",
+    "requests": "Requests"
   },
   "serviceStatus": "Service status",
   "subItems": {
     "featureStore": "Feature store",
     "queries": "SQL editor",
-    "explore": "Explore"
+    "explore": "Explore",
+    "requests": "Requests"
   }
 }

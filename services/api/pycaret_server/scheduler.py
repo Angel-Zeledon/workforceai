@@ -703,6 +703,14 @@ def run_validation_monitor(job_id: str) -> None:
     run_scheduled(job_id)
 
 
+@_emits_schedule_failed
+def run_materialize(job_id: str) -> None:
+    """Scheduled run of a materialisation: a saved query or pivot kept as a dataset (requests-materialize)."""
+    from pycaret_server.requests.jobs import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -717,6 +725,7 @@ JOB_HANDLERS = {
     "model_monitor": run_model_monitor,
     "pipedag_run": run_pipedag,
     "notebook_run": run_notebook_run,
+    "materialize": run_materialize,
 }
 
 

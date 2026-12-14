@@ -796,5 +796,101 @@
   "exploreMatched": {
     "title": "Filas coincidentes",
     "body": "Filas que pasaron tus filtros de entre las filas leídas. Si se aplica el límite de filas de la evaluación, solo se leyeron las primeras filas del conjunto y el resultado cubre solo esas."
+  },
+  "requestWhat": {
+    "title": "Solicitudes a ciencia de datos",
+    "body": "Una solicitud es una pregunta para el equipo de ciencia de datos, con lo que estabas mirando adjunto. El equipo la acepta, trabaja en ella y enlaza la respuesta, así nada se pierde en el chat."
+  },
+  "requestTitle": {
+    "title": "Título de la solicitud",
+    "body": "Un nombre corto que el equipo verá en su lista. Di qué quieres saber, no cómo hacerlo."
+  },
+  "requestQuestion": {
+    "title": "Pregunta",
+    "body": "Lo que quieres averiguar y lo que decidirás con la respuesta. Cuanto más concreta la decisión, mejor puede enfocar el trabajo el equipo."
+  },
+  "requestMetric": {
+    "title": "Métrica objetivo",
+    "body": "El número que la respuesta debe mover o explicar, por ejemplo la tasa de renovación o los ingresos mensuales. Es opcional, pero ayuda a elegir un modelo."
+  },
+  "requestPriority": {
+    "title": "Prioridad",
+    "body": "Qué tan pronto la necesitas. El equipo ve primero las urgentes. Úsala con medida: es una señal, no un salto de cola."
+  },
+  "requestDue": {
+    "title": "Fecha límite",
+    "body": "El día en que necesitas la respuesta. Las solicitudes abiertas que pasan de ese día se marcan como vencidas."
+  },
+  "requestAbout": {
+    "title": "De qué trata",
+    "body": "La consulta, tabla dinámica, panel o conjunto de datos que estabas mirando. El equipo lo abre desde la solicitud y queda un enlace en el linaje."
+  },
+  "requestAssignee": {
+    "title": "Asignar a",
+    "body": "Un miembro que trabaje con modelos. Si lo dejas vacío se avisa a todo el equipo; quien la acepte la toma."
+  },
+  "requestStatus": {
+    "title": "Estado de la solicitud",
+    "body": "Abierta: espera al equipo. Aceptada: alguien la tomó. En curso: empezó el trabajo. Entregada: la respuesta está enlazada. Rechazada o cancelada: cerrada sin respuesta."
+  },
+  "requestBrief": {
+    "title": "Resumen de trabajo",
+    "body": "Un plan breve: la pregunta, la métrica, los datos que necesita y qué confirmar contigo. Parte de una plantilla estándar y el equipo lo edita."
+  },
+  "requestDraft": {
+    "title": "Redactar con el asistente",
+    "body": "Tu propio modelo de lenguaje escribe una propuesta a partir de la solicitud. Es solo un borrador: no se guarda nada hasta que una persona lo lea y lo guarde."
+  },
+  "requestDeliverables": {
+    "title": "Lo que la responde",
+    "body": "El modelo, ejecución, despliegue o panel que responde la pregunta. Vincularlos permite abrir la respuesta desde aquí y ver la conexión en el linaje."
+  },
+  "requestDecline": {
+    "title": "Motivo del rechazo",
+    "body": "Explica por qué la solicitud no se puede hacer tal como se pidió, para que quien pidió cambie la pregunta o los datos."
+  },
+  "requestComment": {
+    "title": "Comentario",
+    "body": "Habla de la solicitud aquí en lugar del chat. Escribe @nombre para avisar a un miembro."
+  },
+  "requestAccept": {
+    "title": "Aceptar una solicitud",
+    "body": "Aceptar toma la solicitud y puede abrir un proyecto borrador y preparar los datos como conjunto de datos, para empezar el trabajo con las entradas correctas."
+  },
+  "requestProject": {
+    "title": "Proyecto borrador",
+    "body": "Un proyecto nuevo con el nombre de la solicitud. Eres su propietario y quien pidió puede leerlo. Renómbralo o elimínalo cuando quieras."
+  },
+  "requestDataset": {
+    "title": "Preparar los datos",
+    "body": "Si la solicitud trata de una consulta guardada o una tabla dinámica, su resultado se conserva como conjunto de datos versionado, para que el modelo entrene con la misma tabla que vio la persona analista."
+  },
+  "materializeWhat": {
+    "title": "Conservar como conjunto de datos",
+    "body": "Convierte una consulta guardada o una tabla dinámica en un conjunto de datos con versiones. Cada ejecución escribe la versión siguiente solo si los datos cambiaron, y cada versión sigue siendo legible."
+  },
+  "materializeName": {
+    "title": "Nombre del conjunto de datos",
+    "body": "Cómo aparece el conjunto en Datos. Debe ser único en el espacio de trabajo."
+  },
+  "materializeFrequency": {
+    "title": "Actualización",
+    "body": "Solo ahora conserva una versión. Cada hora, día o semana (UTC) vuelve a ejecutarse y escribe una versión nueva si el resultado cambió."
+  },
+  "materializeRows": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas que conserva una ejecución. También se aplica el límite de la cuenta. Si el resultado es mayor se corta y la versión lo indica."
+  },
+  "materializeRunAs": {
+    "title": "Se ejecuta como su propietario",
+    "body": "Cada ejecución usa el acceso del propietario, también las programadas. Si el propietario pierde el acceso la ejecución se detiene y lo dice. Quien tenga permiso de escritura puede asumirla."
+  },
+  "materializeRls": {
+    "title": "Seguridad por filas",
+    "body": "Si el conjunto de origen limita filas por persona, el conjunto nuevo recibe las mismas reglas. Si el resultado no tiene la columna que la regla necesita, no se escribe nada."
+  },
+  "materializeVersions": {
+    "title": "Versiones del conjunto de datos",
+    "body": "Una versión nunca cambia una vez escrita. Una ejecución programada cuyas columnas cambiaron queda retenida hasta que una persona la acepta, para que los modelos no se rompan en silencio."
   }
 }

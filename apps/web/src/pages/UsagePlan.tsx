@@ -89,6 +89,9 @@ const USAGE_LABEL_KEYS = {
   pool_nodes: 'usagePlan.usageLabels.poolNodes',
   rls_policies: 'usagePlan.usageLabels.rlsPolicies',
   embed_tokens: 'usagePlan.usageLabels.embedTokens',
+  saved_queries: 'usagePlan.usageLabels.savedQueries',
+  open_requests: 'usagePlan.usageLabels.openRequests',
+  materializations: 'usagePlan.usageLabels.materializations',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -125,6 +128,9 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   pool_nodes: Cpu,
   rls_policies: KeyRound,
   embed_tokens: KeyRound,
+  saved_queries: Database,
+  open_requests: Mail,
+  materializations: Layers,
 };
 
 const QUOTA_HELP = {
@@ -161,6 +167,9 @@ const QUOTA_HELP = {
   pool_nodes: 'workspace.quotaPoolNodes',
   rls_policies: 'workspace.quotaRlsPolicies',
   embed_tokens: 'workspace.quotaEmbedTokens',
+  saved_queries: 'workspace.quotaSavedQueries',
+  open_requests: 'workspace.quotaOpenRequests',
+  materializations: 'workspace.quotaMaterializations',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

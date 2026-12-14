@@ -68,6 +68,7 @@ const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
 const Explore = lazy(() => import('@/pages/Explore').then((m) => ({ default: m.Explore })));
+const Requests = lazy(() => import('@/pages/Requests').then((m) => ({ default: m.Requests })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
 const ImageSource = lazy(() => import('@/pages/ImageSource').then((m) => ({ default: m.ImageSource })));
 const PrepareData = lazy(() => import('@/pages/PrepareData').then((m) => ({ default: m.PrepareData })));
@@ -296,6 +297,7 @@ function AppRoutes() {
         {/* Phase 4 — secrets / connections / git / datasets. */}
         <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
         <Route path="/workspaces/:wsId/explore" element={<Explore />} />
+        <Route path="/workspaces/:wsId/requests" element={<Requests />} />
         <Route path="/workspaces/:wsId/prepare" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/prepare/:dataSourceId" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/customers" element={<Customers />} />

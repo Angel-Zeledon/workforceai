@@ -257,6 +257,11 @@ class PlanLimits(BaseModel):
     # Row-security policies and active signed embed tokens per workspace. ``None`` = unlimited.
     max_rls_policies: int | None = Field(default=None, ge=0)
     max_embed_tokens: int | None = Field(default=None, ge=0)
+    # requests-materialize: open data-science requests, materialised datasets (a query or a
+    # pivot kept as a versioned dataset) per workspace, and rows one materialisation writes.
+    max_open_requests: int | None = Field(default=None, ge=0)
+    max_materializations: int | None = Field(default=None, ge=0)
+    max_materialize_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -366,6 +371,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_query_rows": 10_000,
         "max_rls_policies": 10,
         "max_embed_tokens": 25,
+        "max_open_requests": 20,
+        "max_materializations": 10,
+        "max_materialize_rows": 50_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,

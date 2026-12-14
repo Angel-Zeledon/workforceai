@@ -318,7 +318,8 @@
       "orchestrationDetail": "DAG pipeline",
       "notebookServers": "Notebook servers",
       "deviceSignIn": "CLI sign-in",
-      "queries": "SQL editor"
+      "queries": "SQL editor",
+      "requests": "Requests to data science"
     }
   },
   "access": {

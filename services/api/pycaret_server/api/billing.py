@@ -105,6 +105,8 @@ class UsageItem(BaseModel):
         "saved_queries",
         "rls_policies",
         "embed_tokens",
+        "open_requests",
+        "materializations",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -143,6 +145,9 @@ class PlanLimitsRead(BaseModel):
     max_query_rows: int | None = None
     max_rls_policies: int | None = None
     max_embed_tokens: int | None = None
+    max_open_requests: int | None = None
+    max_materializations: int | None = None
+    max_materialize_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -225,8 +230,6 @@ class PlanLimitsRead(BaseModel):
     max_scale_batch_rows: int | None = None
     max_integration_connections: int | None = None
     max_integration_import_bytes: int | None = None
-    max_saved_queries: int | None = None
-    max_query_rows: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -402,6 +405,18 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _open_requests(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import open_request_count
+
+    return open_request_count(db, workspace_id)
+
+
+def _materializations(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import materialization_count
+
+    return materialization_count(db, workspace_id)
 
 
 def _saved_queries(db: Session, workspace_id: str) -> int:
@@ -764,6 +779,20 @@ def get_billing(
                 label="Active embed tokens",
                 current=bi_embed_active(db, ws.id),
                 max=cap("max_embed_tokens"),
+                unit="count",
+            ),
+            UsageItem(
+                key="open_requests",
+                label="Open data-science requests",
+                current=_open_requests(db, ws.id),
+                max=cap("max_open_requests"),
+                unit="count",
+            ),
+            UsageItem(
+                key="materializations",
+                label="Materialised datasets",
+                current=_materializations(db, ws.id),
+                max=cap("max_materializations"),
                 unit="count",
             ),
         ]

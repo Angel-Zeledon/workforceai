@@ -308,7 +308,7 @@ def _run_upload(
 def execute(
     db: Session,
     user: Any,
-    request: Request,
+    request: Request | None,
     workspace_id: str,
     src: Source,
     *,
@@ -320,7 +320,8 @@ def execute(
 ) -> dict[str, Any]:
     """Run one query and return the result payload (shared by ad hoc and saved runs)."""
     s = get_settings()
-    enforce_limit(request, "queries", user.id, s.rate_limit_queries_user, s.rate_limit_queries_window_seconds)
+    if request is not None:  # a scheduled materialisation has no HTTP request to rate limit
+        enforce_limit(request, "queries", user.id, s.rate_limit_queries_user, s.rate_limit_queries_window_seconds)
     defs = qp.normalise_definitions(parameters)
     mode, text = _text(src, sql, spec, defs)
     values = qp.bind_values(defs, params)
@@ -709,7 +710,7 @@ def get_version(
 def run_saved_query(
     db: Session,
     user: Any,
-    request: Request,
+    request: Request | None,
     workspace_id: str,
     query_id: str,
     params: dict[str, Any] | None = None,

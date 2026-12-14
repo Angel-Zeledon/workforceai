@@ -15,7 +15,9 @@ from mlflow_es.errors import ConfigurationError
 from mlflow_es.breadth import BiasMitigation, CustomEstimators, ModelMetrics, NeuralNetworks, VisionFinetuning
 from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
+from mlflow_es.queries import Queries
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
+from mlflow_es.requests import Requests
 from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
@@ -210,6 +212,10 @@ class Client:
         self.automl = Automl(self._http)
         self.repro = Repro(self._http)
         self.costs = Costs(self._http)
+        #: Saved queries: run them, get a DataFrame, keep a result as a versioned dataset.
+        self.queries = Queries(self._http)
+        #: Requests to the data-science team (ask, triage, deliver).
+        self.requests = Requests(self._http)
 
     # ------------------------------------------------------------ construction
 

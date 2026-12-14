@@ -384,7 +384,10 @@
       "featureTransforms": "Conjuntos de transformaciones",
       "quarantinedRows": "Filas en cuarentena",
       "rlsPolicies": "Políticas de seguridad por fila",
-      "embedTokens": "Tokens de incrustación activos"
+      "embedTokens": "Tokens de incrustación activos",
+      "savedQueries": "Consultas guardadas",
+      "openRequests": "Solicitudes abiertas a ciencia de datos",
+      "materializations": "Conjuntos de datos materializados"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

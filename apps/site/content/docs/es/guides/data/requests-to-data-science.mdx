@@ -1,0 +1,91 @@
+---
+title: "Solicitudes a ciencia de datos"
+description: "Pide al equipo de ciencia de datos un modelo o un análisis desde una consulta, una tabla dinámica, un panel o un conjunto de datos; síguelo hasta que la respuesta quede enlazada."
+status: complete
+updated: "2026-12-13"
+---
+
+Una **solicitud** es una pregunta para el equipo de ciencia de datos con lo que estabas mirando adjunto. El equipo la acepta, trabaja en ella y enlaza la respuesta, así la conversación, los datos y el resultado quedan en un solo lugar. Ábrela desde **Datos > Solicitudes**.
+
+## Pedir
+
+Pulsa **Pedir a ciencia de datos** en el panel de Pregunta a tus datos, en el editor SQL (sobre una consulta guardada), en Explorar (sobre una tabla dinámica guardada o un conjunto de datos) o en un panel, o **Nueva solicitud** en la página Solicitudes. El formulario pide:
+
+| Campo | Significado |
+| --- | --- |
+| Título y pregunta | Lo que quieres saber y lo que decidirás con la respuesta. |
+| Métrica objetivo | El número que la respuesta debe mover o explicar (opcional). |
+| Prioridad y fecha límite | Baja, normal, alta o urgente; las solicitudes abiertas que pasan su fecha límite aparecen como vencidas. |
+| Asignar a | Un miembro que trabaje con modelos. Vacío significa que se avisa a todo el equipo. |
+
+La solicitud conserva un enlace a su contexto (una consulta guardada, una tabla dinámica, un panel o un conjunto de datos) y una pequeña copia de él, como el texto SQL, para que se siga entendiendo después de que el original cambie. Puede pedir cualquiera que pueda ejecutar análisis, incluido el rol de analista. Los roles de solo lectura no.
+
+## Estados
+
+`abierta`, luego `aceptada`, `en curso` y `entregada`. Una solicitud también puede quedar `rechazada` (con un motivo) por el equipo o `cancelada` por quien la pidió, y una cerrada puede reabrirse.
+
+## El lado del equipo
+
+Los miembros con un rol que trabaja con modelos (científico de datos, ingeniero de ML, miembro, administrador) ven las acciones de la solicitud:
+
+- **Aceptar** la toma y, si dejas las opciones activas, abre un **proyecto borrador** (la persona asignada es su propietaria y quien pidió puede leerlo), conserva los datos detrás de la pregunta como un **conjunto de datos versionado** y escribe un **resumen de trabajo**. Un conjunto de datos que falle nunca bloquea la aceptación: la solicitud indica qué falló.
+- **Resumen**: una plantilla simple por defecto. **Redactar con el asistente** pide una propuesta al modelo de lenguaje de tu propio espacio de trabajo. Es orientativa: no se guarda nada hasta que una persona la lea, la edite y la guarde.
+- **Vincular** la ejecución, el experimento, el modelo, el despliegue, el panel, el proyecto, el conjunto de datos, la consulta o la tabla dinámica que la responde. Los vínculos se comprueban contra el espacio de trabajo y se escriben en el grafo de linaje.
+- **Entregar** requiere al menos un vínculo o una nota. **Rechazar** requiere un motivo.
+
+Todos en el espacio de trabajo pueden comentar; escribe `@nombre` para avisar a un miembro. Los cambios de estado, asignaciones, entregas y menciones llegan a las personas involucradas por la bandeja de entrada cuando está disponible en el servidor.
+
+## Conservar una consulta o tabla dinámica como conjunto de datos
+
+En una consulta guardada (editor SQL) o una tabla dinámica guardada (Explorar), **Conservar como conjunto de datos** crea una receta que escribe el resultado como la siguiente versión de un conjunto de datos:
+
+- **Una vez o programado**: solo ahora, cada hora, cada día o cada semana (UTC). Una programación respeta el intervalo mínimo de la cuenta de evaluación.
+- **Las versiones son inmutables.** Una ejecución que devuelve exactamente las mismas filas no escribe nada. Una ejecución programada cuyas columnas cambiaron de forma que rompe queda **retenida** hasta que una persona la acepta en el conjunto de datos, para que los modelos entrenados con él no se rompan en silencio.
+- **Se ejecuta como su propietario.** Cada ejecución, también las programadas, usa el acceso del propietario. Si el propietario pierde el permiso de escritura la ejecución se detiene y lo dice; otro miembro puede **asumirla**.
+- **La seguridad por filas se hereda.** Si el conjunto de datos que lee una consulta o tabla dinámica tiene políticas de seguridad por filas, el conjunto nuevo recibe copias, y no se escribe nada si el resultado no tiene la columna de una política.
+- **Linaje**: la consulta o tabla dinámica, y el conjunto de datos que lee, apuntan a la nueva versión del conjunto de datos en el grafo de linaje.
+
+Una tabla dinámica se aplana a una tabla: primero las dimensiones de fila, luego una columna por medida (y por valor de dimensión de columna). Los subtotales y totales se omiten.
+
+## Límites de evaluación
+
+Con `PYCARET_EVALUATION_MODE` activo, todas las funciones están disponibles con topes, visibles en **Uso y límites**:
+
+| Tope | Por defecto | Significado |
+| --- | --- | --- |
+| `max_open_requests` | 20 | Solicitudes abiertas, aceptadas o en curso. |
+| `max_materializations` | 10 | Recetas de conjuntos de datos que guarda un espacio de trabajo. |
+| `max_materialize_rows` | 50000 | Máximo de filas que escribe una ejecución; un resultado más largo se corta y la versión lo indica. |
+
+## API y SDK
+
+Las rutas están bajo `/api/v1/workspaces/{workspace_id}`.
+
+| Ruta | Para qué sirve |
+| --- | --- |
+| `GET/POST /requests`, `GET/PATCH /requests/{id}` | Listar, pedir, leer y editar. |
+| `POST /requests/{id}/accept`, `start`, `decline`, `deliver`, `cancel`, `reopen`, `assign` | Flujo de estados. |
+| `POST /requests/{id}/links`, `DELETE /requests/{id}/links/{kind}/{item_id}` | Entregables. |
+| `POST /requests/{id}/comments`, `PUT /requests/{id}/brief` | Conversación y resumen. |
+| `POST /api/v1/llm/workspaces/{ws}/requests/{id}/brief-draft` | Borrador orientativo del resumen. |
+| `POST /queries/saved/{id}/materialize`, `POST /pivots/{id}/materialize` | Crear una receta (y ejecutarla). |
+| `GET /materializations`, `GET/PATCH/DELETE /materializations/{id}` | Recetas. |
+| `POST /materializations/{id}/run`, `PUT /materializations/{id}/schedule`, `POST /materializations/{id}/take-over`, `GET /materializations/{id}/versions` | Ejecutar, programar, asumir, versiones. |
+
+```python
+from mlflow_es import Client
+
+client = Client.from_environment()
+ws = client.workspaces.list()[0]["id"]
+
+req = client.requests.create(ws, "¿Por qué bajan las renovaciones?", "¿Qué cuentas están en riesgo?",
+                             target_metric="renewal_rate", context_kind="query", context_id=query_id)
+client.requests.comment(ws, req["id"], "¿Puedes separarlo por región?")
+
+df = client.queries.frame(ws, query_id)                         # requiere pandas
+recipe = client.queries.materialize(ws, query_id, frequency="daily")
+client.queries.versions(ws, recipe["id"])
+
+client.requests.accept(ws, req["id"])
+client.requests.deliver(ws, req["id"], links=[{"kind": "registered_model", "id": model_id}])
+```

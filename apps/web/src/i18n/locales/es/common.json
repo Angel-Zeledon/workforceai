@@ -318,7 +318,8 @@
       "orchestrationDetail": "Pipeline en DAG",
       "notebookServers": "Servidores de notebooks",
       "deviceSignIn": "Inicio de sesión de la CLI",
-      "queries": "Editor SQL"
+      "queries": "Editor SQL",
+      "requests": "Solicitudes a ciencia de datos"
     }
   },
   "access": {

@@ -723,5 +723,17 @@
   "embedShownOnce": {
     "title": "Se muestra una sola vez",
     "body": "El token no se guarda y no se puede volver a leer. Cópialo ahora en el lugar que lo usará. Si lo pierdes, revócalo y crea otro."
+  },
+  "quotaSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Cuántas consultas guardadas puede conservar este espacio de trabajo en la evaluación. Elimina una que ya no uses para guardar otra."
+  },
+  "quotaOpenRequests": {
+    "title": "Solicitudes abiertas",
+    "body": "Cuántas solicitudes a ciencia de datos pueden estar abiertas a la vez en la evaluación. Cierra, rechaza o cancela una para pedir otra."
+  },
+  "quotaMaterializations": {
+    "title": "Conjuntos de datos materializados",
+    "body": "Cuántas consultas guardadas o tablas dinámicas pueden conservarse como conjuntos de datos en la evaluación. Elimina una receta que ya no uses; sus versiones se quedan."
   }
 }

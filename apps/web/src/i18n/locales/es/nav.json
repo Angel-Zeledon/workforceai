@@ -152,12 +152,14 @@
     "deviceSignIn": "Inicio de sesión de la CLI",
     "roles": "Roles y permisos",
     "identity": "SSO y aprovisionamiento",
-    "queries": "Editor SQL"
+    "queries": "Editor SQL",
+    "requests": "Solicitudes"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
     "featureStore": "Almacén de variables",
     "queries": "Editor SQL",
-    "explore": "Explorar"
+    "explore": "Explorar",
+    "requests": "Solicitudes"
   }
 }

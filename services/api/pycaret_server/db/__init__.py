@@ -425,5 +425,8 @@ from pycaret_server.ragops import models as _ragops_models  # noqa: E402,F401
 # Registry / governance closeout tables (transfers, CI links, catalogs, audit sinks).
 from pycaret_server.govern2 import models as _govern2_models  # noqa: E402,F401
 
+# requests-materialize: data-science requests and materialised-dataset recipes.
+from pycaret_server.requests import models as _requests_models  # noqa: E402,F401
+
 # Registers the audit-log hash-chain hook on every Session.
 from pycaret_server.db import audit_chain as _audit_chain  # noqa: E402,F401

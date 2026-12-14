@@ -723,5 +723,17 @@
   "embedShownOnce": {
     "title": "Shown only once",
     "body": "The token is not stored and cannot be read again. Copy it now into the place that will use it. If you lose it, revoke it and make another."
+  },
+  "quotaSavedQueries": {
+    "title": "Saved queries",
+    "body": "How many saved queries this workspace can keep in the evaluation. Delete one you no longer use to save another."
+  },
+  "quotaOpenRequests": {
+    "title": "Open requests",
+    "body": "How many requests to data science can be open at once in the evaluation. Close, decline or cancel one to ask another."
+  },
+  "quotaMaterializations": {
+    "title": "Materialised datasets",
+    "body": "How many saved queries or pivots can be kept as datasets in the evaluation. Delete a recipe you no longer use; its versions stay."
   }
 }
