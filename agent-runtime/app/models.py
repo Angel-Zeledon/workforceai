@@ -22,6 +22,11 @@ class HouseRules(_Base):
     # Personal data (app/pii.py): mask (default) | strict | allow. The server decides per department; "" = the default.
     pii_mode: str = ""
     pii_note: bool = False  # set by the runtime itself when this request had something masked (never by the backend)
+    # The department's words and its model files (backend internal/glossary, internal/doctemplate): trusted text already
+    # rendered by the server for THIS office. The glossary says what terms mean and which words not to use; the templates
+    # are the files fs.fill_template fills instead of a generic document.
+    glossary: str = ""
+    templates: str = ""
 
 
 Locale = Literal["es", "en"]

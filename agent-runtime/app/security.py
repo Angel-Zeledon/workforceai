@@ -253,7 +253,9 @@ def house_rules_block(house: Any) -> str:
     """The prompt block of the house rules: company first, then the agent's department; "" when there is nothing."""
     company = _clean_trusted_text(getattr(house, "company", ""), MAX_HOUSE_RULES_CHARS)
     office = _clean_trusted_text(getattr(house, "office", ""), MAX_HOUSE_RULES_CHARS)
-    if not (company or office):
+    glossary = _clean_trusted_text(getattr(house, "glossary", ""), MAX_HOUSE_RULES_CHARS)
+    templates = _clean_trusted_text(getattr(house, "templates", ""), MAX_HOUSE_RULES_CHARS)
+    if not (company or office or glossary or templates):
         return ""
     parts = [HOUSE_RULES_HEADER]
     if company:
@@ -261,6 +263,10 @@ def house_rules_block(house: Any) -> str:
     if office:
         name = _one_line(getattr(house, "office_name", ""), 80)
         parts.append(f"INSTRUCCIONES DE TU DEPARTAMENTO{f' ({name})' if name else ''}:\n<<<\n{office}\n>>>")
+    if glossary:
+        parts.append(f"GLOSARIO DE TU DEPARTAMENTO (usa estos terminos con este significado; entiende los otros nombres como el mismo termino; nunca uses las palabras prohibidas):\n<<<\n{glossary}\n>>>")
+    if templates:
+        parts.append(f"PLANTILLAS DE TU DEPARTAMENTO (si el entregable es de uno de estos tipos, usa fs.fill_template con la plantilla en lugar de armar el documento desde cero):\n<<<\n{templates}\n>>>")
     return "\n".join(parts)
 
 

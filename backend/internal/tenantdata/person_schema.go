@@ -108,6 +108,7 @@ var PersonAttribs = map[string][]AttribRule{
 	"chat_read_log":          {{Cols: []string{"owner_id"}, Where: "t.owner_id = $1"}},
 	"conversations":          {{Cols: []string{"participants"}, Where: "t.participants ? $1", Array: true}},
 	"delegation_rules":       {{Cols: []string{"created_by"}, Where: "t.created_by = $1"}},
+	"doc_templates":          {{Cols: []string{"owner_ref"}, Where: "t.scope = 'person' AND t.owner_ref = $1"}}, // a person's own model files: kept, de-attributed
 	"desk_questions":         {{Cols: []string{"asker_id", "asker_name"}, Where: "t.asker_id = $1"}, {Cols: []string{"answered_by", "answered_by_name"}, Where: "t.answered_by = $1"}},
 	"directory_people":       {{Cols: []string{"manager_user_id"}, Where: "t.manager_user_id = $1"}, {Cols: []string{"manager_ref"}, Where: "t.manager_ref = $1 OR lower(t.manager_ref) = $2"}},
 	"entry_channels":         {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}},

@@ -14,6 +14,7 @@ import { OfficeAgents } from "../offices/OfficePage";
 import { LeadInvite } from "../offices/LeadInvite";
 import { OfficesPanel } from "../org/OfficesPanel";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
+import { DeptTemplates } from "../dept/DeptTemplates";
 import { DeptRules } from "../dept/DeptRules";
 import { DepartmentDrive } from "../dept/DepartmentDrive";
 import { btnGhost, btnPrimary } from "../org/shared";
@@ -164,6 +165,7 @@ function Home({ id }: { id?: string }) {
               <Link href={`/d/${encodeURIComponent(o.id)}`} prefetch={false} className={btnGhost}>{t("dh.folders.full")}</Link>
             </div>
             <div className="relative h-[70vh] min-h-[460px] overflow-hidden rounded-xl border border-line bg-panel"><div className="absolute inset-0 overflow-y-auto"><DepartmentDrive officeId={o.id} /></div></div>
+            <DeptTemplates officeId={o.id} general={o.general} />
           </div>
         )}
         {tab === "rules" && (
