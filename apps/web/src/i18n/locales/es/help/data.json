@@ -617,5 +617,82 @@
   "exploreSaved": {
     "title": "Exploración guardada",
     "body": "Una exploración guardada conserva solo tus elecciones, no los números. Al abrirla se vuelve a ejecutar con los datos de ahora, así que nunca muestra resultados antiguos."
+  },
+  "exploreDataset": {
+    "title": "Conjunto de datos",
+    "body": "La tabla que divides aquí. Solo sus columnas pueden usarse como campos. Explorar la lee tal como está ahora y nunca la modifica."
+  },
+  "exploreShape": {
+    "title": "Qué construir",
+    "body": "Tabla dinámica: filas por columnas con medidas en las celdas. Comparar segmentos: dos grupos lado a lado. Cohortes: cómo siguen activos grupos que empezaron juntos. Embudo: cuántos llegan a cada paso en orden."
+  },
+  "exploreRows": {
+    "title": "Campos de fila",
+    "body": "Los campos que forman una línea por valor a la izquierda de la tabla. Añade varios para anidarlos. Las fechas se pueden agrupar, los números dividir en rangos y las listas largas recortar al top N.",
+    "example": "Ejemplo: región y luego producto."
+  },
+  "exploreColumns": {
+    "title": "Campos de columna",
+    "body": "Los campos que se extienden arriba de la tabla, una columna por valor. Déjalo vacío para una lista simple. Funcionan mejor con pocos valores distintos; usa un top N en listas largas."
+  },
+  "exploreGrouping": {
+    "title": "Agrupación",
+    "body": "Cómo se corta un campo en miembros. Una fecha se agrupa por día, semana, mes, trimestre o año, o por una parte como el día de la semana. Un número se divide en rangos iguales."
+  },
+  "exploreTopN": {
+    "title": "Top N y Otros",
+    "body": "Conserva solo los N miembros con la primera medida más alta y agrupa el resto en una línea Otros. Otros se calcula con sus propias filas, así que sus promedios y recuentos distintos son correctos."
+  },
+  "exploreMeasures": {
+    "title": "Medidas",
+    "body": "Los números de las celdas: un recuento, suma, promedio, mediana, mínimo, máximo o recuento distinto de un campo. Puedes añadir varias."
+  },
+  "exploreMeasureKind": {
+    "title": "Tipo de medida",
+    "body": "Cálculo: una función de un campo. Razón: la suma de un campo dividida por la suma de otro, como ingresos por unidad. Métrica aprobada: una definición que aprobaron tus administradores, así todos obtienen la misma cifra."
+  },
+  "explorePercent": {
+    "title": "Porcentaje de",
+    "body": "Muestra cada celda como parte de su fila, de su columna o de toda la tabla en lugar del valor bruto. Solo se pueden mostrar así las sumas y los recuentos; las demás medidas conservan sus valores."
+  },
+  "exploreTotals": {
+    "title": "Totales",
+    "body": "Los totales se calculan con las filas de origen, no sumando celdas, así que los promedios, las medianas y los recuentos distintos siguen siendo correctos. Los subtotales aparecen con dos o más campos de fila."
+  },
+  "exploreFilters": {
+    "title": "Filtros",
+    "body": "Las filas que no cumplen todas las condiciones se dejan fuera antes de calcular nada. En listas, separa los valores con comas; las fechas usan AAAA-MM-DD."
+  },
+  "exploreSegments": {
+    "title": "Segmentos",
+    "body": "Un segmento es un grupo de filas elegido con condiciones, como región es norte. La comparación muestra cada segmento, la diferencia entre ellos y el cambio porcentual."
+  },
+  "exploreCohortPeriod": {
+    "title": "Periodo de la cohorte",
+    "body": "El tamaño de un paso de tiempo. Cada entidad entra en la cohorte del periodo de su primer evento y la tabla sigue a ese grupo periodo a periodo."
+  },
+  "exploreCohortPeriods": {
+    "title": "Periodos a seguir",
+    "body": "Cuántos periodos después del primero se muestran, de 1 a 24. Una cohorte no tiene valor en los periodos que aún no han ocurrido."
+  },
+  "exploreCohortValue": {
+    "title": "Qué seguir",
+    "body": "Por defecto, el número de entidades distintas aún activas en cada periodo. Elige un campo numérico para seguir su suma, como los ingresos."
+  },
+  "exploreFunnelSteps": {
+    "title": "Pasos del embudo",
+    "body": "Cada paso es una condición sobre las filas. Una entidad llega a un paso cuando tiene una fila que la cumple. La tabla muestra cuántas llegan a cada paso, como parte del primero y del anterior, y cuántas se pierden."
+  },
+  "exploreFunnelDate": {
+    "title": "Orden de los pasos en el tiempo",
+    "body": "Con una fecha, una entidad cuenta en un paso solo si lo cumple en la fecha del paso anterior o después. Sin ella se ignora el orden y solo importa si cada paso se cumplió alguna vez."
+  },
+  "exploreResult": {
+    "title": "Cómo leer el resultado",
+    "body": "Total se calcula con todas las filas de ese nivel. Otros agrupa los miembros fuera del top N. (vacío) agrupa las filas sin valor en ese campo. Un guion significa que no hay nada que mostrar."
+  },
+  "exploreMatched": {
+    "title": "Filas coincidentes",
+    "body": "Filas que pasaron tus filtros de entre las filas leídas. Si se aplica el límite de filas de la evaluación, solo se leyeron las primeras filas del conjunto y el resultado cubre solo esas."
   }
 }

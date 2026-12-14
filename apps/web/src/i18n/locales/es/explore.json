@@ -108,7 +108,8 @@
   "totals": {
     "rows": "Totales de fila",
     "columns": "Totales de columna",
-    "subtotals": "Subtotales"
+    "subtotals": "Subtotales",
+    "title": "Totales"
   },
   "segments": {
     "name": "Nombre del segmento {{n}}",
@@ -131,7 +132,8 @@
     "stepName": "Nombre del paso {{n}}",
     "stepFilters": "El paso {{n}} ({{name}}) se alcanza cuando",
     "addStep": "Añadir un paso",
-    "removeStep": "Quitar el último paso"
+    "removeStep": "Quitar el último paso",
+    "steps": "Pasos del embudo"
   },
   "run": "Ejecutar",
   "running": "Ejecutando...",
@@ -166,6 +168,7 @@
     "all": "Todo",
     "other": "Otros",
     "empty": "(vacío)",
-    "noRows": "Ninguna fila coincide."
+    "noRows": "Ninguna fila coincide.",
+    "help": "Cómo leer el resultado"
   }
 }

@@ -617,5 +617,82 @@
   "exploreSaved": {
     "title": "Saved exploration",
     "body": "A saved exploration keeps only the choices you made, not the numbers. Opening it runs it again on the data as it is now, so it never shows stale results."
+  },
+  "exploreDataset": {
+    "title": "Dataset",
+    "body": "The table you slice here. Only its columns can be used as fields. Explore reads it as it is now and never changes it."
+  },
+  "exploreShape": {
+    "title": "What to build",
+    "body": "Pivot: a table of rows by columns with measures in the cells. Compare segments: two groups side by side. Cohorts: how groups that started together stay active. Funnel: how many reach each step in turn."
+  },
+  "exploreRows": {
+    "title": "Row fields",
+    "body": "The fields that make one line per value down the left of the table. Add more than one to nest them. Dates can be grouped, numbers split into ranges and long lists cut to the top N.",
+    "example": "Example: region, then product."
+  },
+  "exploreColumns": {
+    "title": "Column fields",
+    "body": "The fields that spread across the top of the table, one column per value. Leave empty for a plain list. Few distinct values work best; use a top N for long lists."
+  },
+  "exploreGrouping": {
+    "title": "Grouping",
+    "body": "How a field is cut into members. A date can be grouped by day, week, month, quarter or year, or by a part such as weekday. A number can be split into equal ranges."
+  },
+  "exploreTopN": {
+    "title": "Top N and Other",
+    "body": "Keep only the N members with the highest first measure and group the rest into one Other line. Other is calculated on its own rows, so its averages and distinct counts are correct."
+  },
+  "exploreMeasures": {
+    "title": "Measures",
+    "body": "The numbers shown in the cells: a count, sum, average, median, minimum, maximum or distinct count of a field. You can add several."
+  },
+  "exploreMeasureKind": {
+    "title": "Measure type",
+    "body": "Calculation: a function of one field. Ratio: the sum of one field divided by the sum of another, such as revenue per unit. Approved metric: a definition your admins approved, so everyone gets the same number."
+  },
+  "explorePercent": {
+    "title": "Percent of",
+    "body": "Shows each cell as a share of its row, its column or the whole table instead of the raw value. Only sums and counts can be shown this way; other measures keep their values."
+  },
+  "exploreTotals": {
+    "title": "Totals",
+    "body": "Totals are calculated from the underlying rows, not added up from cells, so averages, medians and distinct counts stay right. Subtotals appear when there are two or more row fields."
+  },
+  "exploreFilters": {
+    "title": "Filters",
+    "body": "Rows that do not meet every condition are left out before anything is calculated. For lists, separate values with commas; dates use YYYY-MM-DD."
+  },
+  "exploreSegments": {
+    "title": "Segments",
+    "body": "A segment is a group of rows picked by conditions, such as region is north. The comparison shows each segment, the difference between them and the percent change."
+  },
+  "exploreCohortPeriod": {
+    "title": "Cohort period",
+    "body": "The size of a time step. Each entity joins the cohort of the period of its first event, then the table follows that group period by period."
+  },
+  "exploreCohortPeriods": {
+    "title": "Periods to follow",
+    "body": "How many periods after the first one are shown, from 1 to 24. A cohort has no value for periods that have not happened yet."
+  },
+  "exploreCohortValue": {
+    "title": "What to follow",
+    "body": "By default the number of distinct entities still active in each period. Choose a number field to follow its sum instead, such as revenue."
+  },
+  "exploreFunnelSteps": {
+    "title": "Funnel steps",
+    "body": "Each step is a condition on the rows. An entity reaches a step when it has a row that meets it. The table shows how many reach each step, as a share of the first and previous steps, and how many drop."
+  },
+  "exploreFunnelDate": {
+    "title": "Step order in time",
+    "body": "With a date, an entity counts at a step only if it meets it on or after the date it met the step before. Without one, order is ignored and only whether each step was ever met counts."
+  },
+  "exploreResult": {
+    "title": "Reading the result",
+    "body": "Total is calculated over all rows at that level. Other groups the members outside the top N. (empty) groups rows with no value in that field. A dash means there is nothing to show."
+  },
+  "exploreMatched": {
+    "title": "Rows matched",
+    "body": "Rows that passed your filters out of the rows read. If the evaluation row cap applies, only the first rows of the dataset were read and the result covers just those."
   }
 }

@@ -108,7 +108,8 @@
   "totals": {
     "rows": "Row totals",
     "columns": "Column totals",
-    "subtotals": "Subtotals"
+    "subtotals": "Subtotals",
+    "title": "Totals"
   },
   "segments": {
     "name": "Name of segment {{n}}",
@@ -131,7 +132,8 @@
     "stepName": "Name of step {{n}}",
     "stepFilters": "Step {{n}} ({{name}}) is reached when",
     "addStep": "Add a step",
-    "removeStep": "Remove the last step"
+    "removeStep": "Remove the last step",
+    "steps": "Funnel steps"
   },
   "run": "Run",
   "running": "Running...",
@@ -166,6 +168,7 @@
     "all": "All",
     "other": "Other",
     "empty": "(empty)",
-    "noRows": "No rows match."
+    "noRows": "No rows match.",
+    "help": "Reading the result"
   }
 }

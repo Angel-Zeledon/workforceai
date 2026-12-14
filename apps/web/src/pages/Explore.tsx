@@ -25,7 +25,8 @@ import {
   type SegmentState,
 } from '@/components/explore/exploreSpec';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -108,16 +109,18 @@ export function Explore() {
   const segmentBlock = (kind: 'segments' | 'funnel', list: SegmentState[], set: (n: SegmentState[]) => void) =>
     list.map((g, i) => (
       <div key={i} className="space-y-2 rounded-lg border border-ink-200 p-3 dark:border-ink-700">
-        <label className="block text-sm font-semibold">
+        <HelpLabel htmlFor={`${kind}-name-${i}`} help={kind === 'segments' ? 'data.exploreSegments' : 'data.exploreFunnelSteps'}>
           {kind === 'segments' ? t('segments.name', { n: i + 1 }) : t('funnel.stepName', { n: i + 1 })}
-          <input
-            className={`${INPUT} mt-1 font-normal`}
+        </HelpLabel>
+        <input
+            id={`${kind}-name-${i}`}
+            className={INPUT}
             value={g.name}
             onChange={(e) => set(list.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
           />
-        </label>
         {schema.data ? (
           <FilterList
+            help={kind === 'segments' ? 'data.exploreSegments' : 'data.exploreFunnelSteps'}
             title={kind === 'segments' ? t('segments.filters', { n: i + 1, name: g.name }) : t('funnel.stepFilters', { n: i + 1, name: g.name })}
             list={g.filters}
             schema={schema.data}
@@ -141,12 +144,11 @@ export function Explore() {
           <div className="card space-y-4">
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-[14rem] flex-1">
-                <label htmlFor="explore-ds" className={LABEL}>
+                <HelpLabel htmlFor="explore-ds" help="data.exploreDataset">
                   {t('dataset')}
-                </label>
+                </HelpLabel>
                 <Select
                   id="explore-ds"
-                  className="mt-1"
                   value={dataSourceId}
                   onChange={(v) => {
                     setDataSourceId(v);
@@ -156,6 +158,10 @@ export function Explore() {
                   options={(sources.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
                 />
               </div>
+              <div>
+                <div className="mb-1.5 text-sm font-semibold">
+                  <WithHelp id="data.exploreShape">{t('shape')}</WithHelp>
+                </div>
               <SegmentedControl<PivotKind>
                 aria-label={t('shape')}
                 value={state.kind}
@@ -170,6 +176,7 @@ export function Explore() {
                   { value: 'funnel', label: t('kinds.funnel') },
                 ]}
               />
+              </div>
             </div>
 
             {schema.isError ? <RetryErrorCard error={schema.error} onRetry={() => void schema.refetch()} /> : null}
@@ -186,12 +193,14 @@ export function Explore() {
             <div className="card space-y-5">
               {state.kind === 'pivot' ? (
                 <>
-                  <DimList title={t('rows')} list={state.rows} onChange={(rows) => patch({ rows })} schema={schema.data} max={lim!.max_row_dims} addLabel={t('addRow')} />
-                  <DimList title={t('columns')} list={state.columns} onChange={(c) => patch({ columns: c })} schema={schema.data} max={lim!.max_column_dims} addLabel={t('addColumn')} />
+                  <DimList title={t('rows')} help="data.exploreRows" list={state.rows} onChange={(rows) => patch({ rows })} schema={schema.data} max={lim!.max_row_dims} addLabel={t('addRow')} />
+                  <DimList title={t('columns')} help="data.exploreColumns" list={state.columns} onChange={(c) => patch({ columns: c })} schema={schema.data} max={lim!.max_column_dims} addLabel={t('addColumn')} />
                   <MeasureList list={state.measures} onChange={(measures) => patch({ measures })} schema={schema.data} />
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
-                    <label className="inline-flex items-center gap-2">
-                      <span className={LABEL}>{t('percent.label')}</span>
+                    <div className="inline-flex items-center gap-2">
+                      <span className={LABEL}>
+                        <WithHelp id="data.explorePercent">{t('percent.label')}</WithHelp>
+                      </span>
                       <Select
                         className="w-44"
                         aria-label={t('percent.label')}
@@ -204,7 +213,10 @@ export function Explore() {
                           { value: 'total', label: t('percent.total') },
                         ]}
                       />
-                    </label>
+                    </div>
+                    <span className={LABEL}>
+                      <WithHelp id="data.exploreTotals">{t('totals.title')}</WithHelp>
+                    </span>
                     <label className="inline-flex items-center gap-1.5">
                       <input type="checkbox" checked={state.totalRows} onChange={(e) => patch({ totalRows: e.target.checked })} />
                       {t('totals.rows')}
@@ -226,46 +238,46 @@ export function Explore() {
                   <div className="grid gap-3 md:grid-cols-2">
                     {segmentBlock('segments', state.segments, (n) => patch({ segments: [n[0]!, n[1]!] }))}
                   </div>
-                  <DimList title={t('segments.by')} list={state.rows} onChange={(rows) => patch({ rows })} schema={schema.data} max={lim!.max_row_dims} addLabel={t('addRow')} />
+                  <DimList title={t('segments.by')} help="data.exploreRows" list={state.rows} onChange={(rows) => patch({ rows })} schema={schema.data} max={lim!.max_row_dims} addLabel={t('addRow')} />
                   <MeasureList list={state.measures} onChange={(measures) => patch({ measures })} schema={schema.data} />
                 </>
               ) : null}
 
               {state.kind === 'cohort' ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <label className={LABEL}>
-                    <WithHelp id="data.exploreEntity">{t('cohort.entity')}</WithHelp>
-                    <Select aria-label={t('cohort.entity')} className="mt-1" value={state.entity} onChange={(entity) => patch({ entity })} options={[{ value: '', label: t('dim.pick') }, ...all]} />
-                  </label>
-                  <label className={LABEL}>
-                    {t('cohort.date')}
-                    <Select aria-label={t('cohort.date')} className="mt-1" value={state.date} onChange={(date) => patch({ date })} options={[{ value: '', label: t('dim.pick') }, ...dates]} />
-                  </label>
-                  <label className={LABEL}>
-                    {t('cohort.period')}
+                  <div>
+                    <HelpLabel htmlFor="cohort-entity" help="data.exploreEntity">{t('cohort.entity')}</HelpLabel>
+                    <Select id="cohort-entity" value={state.entity} onChange={(entity) => patch({ entity })} options={[{ value: '', label: t('dim.pick') }, ...all]} />
+                  </div>
+                  <div>
+                    <HelpLabel htmlFor="cohort-date" help="data.exploreCohortPeriod">{t('cohort.date')}</HelpLabel>
+                    <Select id="cohort-date" value={state.date} onChange={(date) => patch({ date })} options={[{ value: '', label: t('dim.pick') }, ...dates]} />
+                  </div>
+                  <div>
+                    <HelpLabel htmlFor="cohort-period" help="data.exploreCohortPeriod">{t('cohort.period')}</HelpLabel>
                     <Select
-                      aria-label={t('cohort.period')}
-                      className="mt-1"
+                      id="cohort-period"
                       value={state.period}
                       onChange={(period) => patch({ period })}
                       options={schema.data.cohort_periods.map((p) => ({ value: p, label: tx(`units.${p}`, { defaultValue: p }) }))}
                     />
-                  </label>
-                  <label className={LABEL}>
-                    {t('cohort.periods')}
+                  </div>
+                  <div>
+                    <HelpLabel htmlFor="cohort-periods" help="data.exploreCohortPeriods">{t('cohort.periods')}</HelpLabel>
                     <input
+                      id="cohort-periods"
                       type="number"
                       min={1}
                       max={lim!.max_periods}
-                      className={`${INPUT} mt-1 font-normal`}
+                      className={INPUT}
                       value={state.periods}
                       onChange={(e) => patch({ periods: Math.min(Math.max(Number(e.target.value) || 1, 1), lim!.max_periods) })}
                     />
-                  </label>
-                  <label className={LABEL}>
-                    {t('cohort.value')}
-                    <Select aria-label={t('cohort.value')} className="mt-1" value={state.cohortValue} onChange={(cohortValue) => patch({ cohortValue })} options={[{ value: '', label: t('cohort.valueNone') }, ...numeric]} />
-                  </label>
+                  </div>
+                  <div>
+                    <HelpLabel htmlFor="cohort-value" help="data.exploreCohortValue">{t('cohort.value')}</HelpLabel>
+                    <Select id="cohort-value" value={state.cohortValue} onChange={(cohortValue) => patch({ cohortValue })} options={[{ value: '', label: t('cohort.valueNone') }, ...numeric]} />
+                  </div>
                   <label className="inline-flex items-center gap-2 self-end text-[13px]">
                     <input type="checkbox" checked={state.cohortPercent} onChange={(e) => patch({ cohortPercent: e.target.checked })} />
                     {t('cohort.percent')}
@@ -276,15 +288,18 @@ export function Explore() {
               {state.kind === 'funnel' ? (
                 <>
                   <div className="grid gap-4 md:grid-cols-2">
-                    <label className={LABEL}>
-                      <WithHelp id="data.exploreEntity">{t('funnel.entity')}</WithHelp>
-                      <Select aria-label={t('funnel.entity')} className="mt-1" value={state.entity} onChange={(entity) => patch({ entity })} options={[{ value: '', label: t('dim.pick') }, ...all]} />
-                    </label>
-                    <label className={LABEL}>
-                      {t('funnel.date')}
-                      <Select aria-label={t('funnel.date')} className="mt-1" value={state.date} onChange={(date) => patch({ date })} options={[{ value: '', label: t('funnel.dateNone') }, ...dates]} />
-                    </label>
+                    <div>
+                      <HelpLabel htmlFor="funnel-entity" help="data.exploreEntity">{t('funnel.entity')}</HelpLabel>
+                      <Select id="funnel-entity" value={state.entity} onChange={(entity) => patch({ entity })} options={[{ value: '', label: t('dim.pick') }, ...all]} />
+                    </div>
+                    <div>
+                      <HelpLabel htmlFor="funnel-date" help="data.exploreFunnelDate">{t('funnel.date')}</HelpLabel>
+                      <Select id="funnel-date" value={state.date} onChange={(date) => patch({ date })} options={[{ value: '', label: t('funnel.dateNone') }, ...dates]} />
+                    </div>
                   </div>
+                  <p className="text-sm font-semibold">
+                    <WithHelp id="data.exploreFunnelSteps">{t('funnel.steps')}</WithHelp>
+                  </p>
                   <div className="grid gap-3 md:grid-cols-2">
                     {segmentBlock('funnel', state.steps, (steps) => patch({ steps }))}
                   </div>
@@ -299,7 +314,7 @@ export function Explore() {
                 </>
               ) : null}
 
-              <FilterList title={t('filter.title')} list={state.filters} onChange={(filters) => patch({ filters })} schema={schema.data} max={lim!.max_filters} />
+              <FilterList title={t('filter.title')} help="data.exploreFilters" list={state.filters} onChange={(filters) => patch({ filters })} schema={schema.data} max={lim!.max_filters} />
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
@@ -325,6 +340,7 @@ export function Explore() {
           {run ? (
             <section className="space-y-3" aria-label={t('result.title')}>
               <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1">
                 <p className="text-[13px] text-ink-600 dark:text-ink-400" data-testid="explore-meta">
                   {t('result.meta', {
                     matched: formatInteger(run.result.meta.matched_rows),
@@ -335,6 +351,8 @@ export function Explore() {
                     ? ` ${t('result.metrics', { list: run.result.meta.metrics.map((m) => `${m.name} v${m.version}`).join(', ') })}`
                     : ''}
                 </p>
+                <HelpTip id="data.exploreMatched" />
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="btn-secondary inline-flex items-center gap-1.5" onClick={download}>
                     <Download className="h-4 w-4" aria-hidden />
@@ -356,6 +374,9 @@ export function Explore() {
                   {errorMessage(save.error)}
                 </p>
               ) : null}
+              <p className="text-sm font-semibold">
+                <WithHelp id="data.exploreResult">{t('grid.help')}</WithHelp>
+              </p>
               <PivotGrid result={run.result} />
             </section>
           ) : null}

@@ -30,12 +30,17 @@ describe('explore catalogue', () => {
     }
   });
 
-  it('keeps the help entries within 320 characters in both languages', () => {
+  it('has every explore help entry, en+es, within 320 characters', () => {
     for (const lang of [en, es]) {
-      const help = lang.help.data as unknown as Record<string, { body: string }>;
-      for (const id of ['exploreWhat', 'exploreEntity', 'exploreSaved']) {
+      const help = lang.help.data as unknown as Record<string, { title: string; body: string }>;
+      const ids = Object.keys(help).filter((k) => k.startsWith('explore'));
+      expect(ids.length).toBeGreaterThanOrEqual(19);
+      for (const id of ids) {
+        expect(help[id]!.title).toBeTruthy();
         expect(help[id]!.body.length).toBeLessThanOrEqual(320);
       }
     }
+    const k = (l: typeof en) => Object.keys(l.help.data).filter((x) => x.startsWith('explore')).sort();
+    expect(k(es as unknown as typeof en)).toEqual(k(en));
   });
 });

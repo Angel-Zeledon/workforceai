@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PivotColumn, PivotSchema } from '@/api/pivot';
+import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import {
   emptyDim,
@@ -45,8 +46,10 @@ export function DimList({
   schema,
   max,
   addLabel,
+  help,
 }: {
   title: string;
+  help: HelpId;
   list: DimState[];
   onChange: (next: DimState[]) => void;
   schema: PivotSchema;
@@ -60,7 +63,12 @@ export function DimList({
   const kindOf = (name: string) => schema.columns.find((c) => c.name === name)?.kind;
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold">{title}</legend>
+      <legend className="text-sm font-semibold">
+        <span className="inline-flex items-center gap-1">
+          {title}
+          <HelpTip id={help} />
+        </span>
+      </legend>
       {list.map((d, i) => {
         const kind = kindOf(d.column);
         const shapes: SelectOption[] = [{ value: 'none', label: t('dim.asIs') }];
@@ -87,6 +95,7 @@ export function DimList({
                 options={shapes}
               />
             ) : null}
+            {shapes.length > 1 ? <HelpTip id="data.exploreGrouping" /> : null}
             {d.shape === 'bucket' || d.shape === 'part' ? (
               <Select
                 className="w-32"
@@ -117,6 +126,7 @@ export function DimList({
               value={d.topN}
               onChange={(e) => set(i, { topN: e.target.value })}
             />
+            <HelpTip id="data.exploreTopN" />
             {d.topN ? (
               <label className="inline-flex items-center gap-1.5 text-[13px]">
                 <input type="checkbox" checked={d.other} onChange={(e) => set(i, { other: e.target.checked })} />
@@ -155,7 +165,12 @@ export function MeasureList({
   const numeric = columnOptions(schema.columns, ['numeric']);
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold">{t('measure.title')}</legend>
+      <legend className="text-sm font-semibold">
+        <span className="inline-flex items-center gap-1">
+          {t('measure.title')}
+          <HelpTip id="data.exploreMeasures" />
+        </span>
+      </legend>
       {list.map((m, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           <Select
@@ -165,6 +180,7 @@ export function MeasureList({
             onChange={(v) => set(i, { ...emptyMeasure(), kind: v as MeasureState['kind'] })}
             options={kinds}
           />
+          <HelpTip id="data.exploreMeasureKind" />
           {m.kind === 'fn' ? (
             <>
               <Select
@@ -246,8 +262,10 @@ export function FilterList({
   onChange,
   schema,
   max,
+  help,
 }: {
   title: string;
+  help: HelpId;
   list: FilterState[];
   onChange: (next: FilterState[]) => void;
   schema: PivotSchema;
@@ -259,7 +277,12 @@ export function FilterList({
   const set = (i: number, patch: Partial<FilterState>) => onChange(list.map((f, k) => (k === i ? { ...f, ...patch } : f)));
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold">{title}</legend>
+      <legend className="text-sm font-semibold">
+        <span className="inline-flex items-center gap-1">
+          {title}
+          <HelpTip id={help} />
+        </span>
+      </legend>
       {list.map((f, i) => {
         const kind = schema.columns.find((c) => c.name === f.column)?.kind ?? 'categorical';
         const ops = schema.operators[kind] ?? [];
