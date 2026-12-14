@@ -33,6 +33,7 @@ export const SECTIONS = [
   { id: "drive", href: "/files", label: "nav.drive", icon: "folder" },
   { id: "meetings", href: "/meetings", label: "nav.meetings", icon: "calendar" }, // meetings
   { id: "skills", href: "/skills", label: "nav.skills", icon: "layers" },
+  { id: "catalog", href: "/catalogo", label: "nav.catalog", icon: "layers" },
   { id: "connections", href: "/connections", label: "nav.connections", icon: "plug" },
   { id: "shop", href: "/shop", label: "nav.shop", icon: "bag" },
   { id: "settings", href: "/settings", label: "nav.settings", icon: "settings" },
@@ -47,7 +48,7 @@ export type SectionId = Section["id"] | "dashboard" | "assistant" | "mydept" | "
 export const NAV_GROUPS: { id: "day" | "company" | "teach" | "bottom"; label: string | null; items: Section["id"][] }[] = [
   { id: "day", label: "nav.group.day", items: ["office", "pending", "chats", "projects"] },
   { id: "company", label: "nav.group.company", items: ["offices", "xreq", "people", "agents", "goals", "customers", "drive", "meetings"] },
-  { id: "teach", label: "nav.group.teach", items: ["skills", "connections"] },
+  { id: "teach", label: "nav.group.teach", items: ["skills", "catalog", "connections"] },
   { id: "bottom", label: null, items: ["shop", "settings"] },
 ];
 
@@ -85,6 +86,7 @@ export function sectionOf(pathname: string): SectionId {
   if (pathname.startsWith("/meetings")) return "meetings"; // meetings
   if (pathname.startsWith("/files")) return "drive";
   if (pathname.startsWith("/skills")) return "skills";
+  if (pathname.startsWith("/catalogo")) return "catalog";
   if (pathname.startsWith("/connections")) return "connections";
   if (pathname.startsWith("/shop")) return "shop";
   if (pathname.startsWith("/settings")) return "settings";

@@ -5,8 +5,9 @@ import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/errors";
 import { ApiError } from "@/lib/api";
 import { skillTitle } from "@/lib/skillTitles";
+import { skillsApi } from "@/lib/skills";
 import { capabilitiesApi, type CapRule } from "@/lib/capabilitiesApi";
-import { CAP_KINDS, type BulkRow, type CapKind } from "@/lib/capabilitiesLogic";
+import { CAP_KINDS, TOOL_IDS, sortOptions, type BulkRow, type CapKind, type PickOption } from "@/lib/capabilitiesLogic";
 import { btnGhost, inputCls } from "../org/shared";
 
 /** «Mi departamento» › Agentes: what each agent of the department has turned off, and the rules of the department
@@ -19,6 +20,8 @@ export function DeptCapabilities({ officeId }: { officeId: string }) {
   const [err, setErr] = useState("");
   const [kind, setKind] = useState<CapKind>("tool");
   const [item, setItem] = useState("");
+  const [skillNames, setSkillNames] = useState<string[]>([]);
+  const [connEntries, setConnEntries] = useState<{ id: string; name: string }[]>([]);
   const [mode, setMode] = useState<"forbid" | "off">("forbid");
 
   const load = useCallback(async () => {
@@ -28,13 +31,21 @@ export function DeptCapabilities({ officeId }: { officeId: string }) {
     } catch (e) { setErr(errorText(e)); }
   }, [officeId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    skillsApi.list().then((l) => setSkillNames(l.map((s) => s.name))).catch(() => setSkillNames([]));
+    capabilitiesApi.catalog().then((c) => setConnEntries(c.entries.map((e) => ({ id: e.id, name: e.name })))).catch(() => setConnEntries([]));
+  }, []);
 
   const apply = async (k: CapKind, id: string, m: "forbid" | "off" | "default") => {
     setErr("");
     try { setRules((await capabilitiesApi.setOffice(officeId, k, id, m)).rules); await load(); }
     catch (e) { setErr(e instanceof ApiError && e.code === "capability_locked" ? t("cap.err.locked") : errorText(e)); }
   };
-  const name = (k: CapKind, id: string) => k === "skill" ? skillTitle(id, locale) : k === "tool" ? t(`cap.tool.${id}`) : id;
+  const options: PickOption[] = sortOptions(
+    kind === "skill" ? skillNames.map((n) => ({ id: n, label: skillTitle(n, locale) }))
+      : kind === "tool" ? TOOL_IDS.map((id) => ({ id, label: t(`cap.tool.${id}`) }))
+        : connEntries.map((e) => ({ id: e.id, label: e.name })));
+  const name = (k: CapKind, id: string) => k === "skill" ? skillTitle(id, locale) : k === "tool" ? t(`cap.tool.${id}`) : connEntries.find((e) => e.id === id)?.name ?? id;
 
   return (
     <section className="grid gap-3" data-testid="dept-capabilities" aria-label={t("cap.dept.title")}>
@@ -42,10 +53,13 @@ export function DeptCapabilities({ officeId }: { officeId: string }) {
       <p className="text-[12px] text-mute">{t("cap.dept.help")}</p>
       {err && <p role="alert" className="text-[12px] text-err">{err}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <select className={inputCls} aria-label={t("cap.dept.kind")} value={kind} onChange={(e) => setKind(e.target.value as CapKind)}>
+        <select className={inputCls} aria-label={t("cap.dept.kind")} value={kind} onChange={(e) => { setKind(e.target.value as CapKind); setItem(""); }}>
           {CAP_KINDS.map((k) => <option key={k} value={k}>{t(`cap.kind.${k}`)}</option>)}
         </select>
-        <input className={inputCls} aria-label={t("cap.dept.item")} placeholder={t("cap.dept.item")} value={item} onChange={(e) => setItem(e.target.value)} />
+        <select className={inputCls} aria-label={t("cap.dept.item")} value={item} onChange={(e) => setItem(e.target.value)} data-testid="dept-cap-item">
+          <option value="">{t("cap.dept.item")}</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
         <select className={inputCls} aria-label={t("cap.dept.mode")} value={mode} onChange={(e) => setMode(e.target.value as "forbid" | "off")}>
           <option value="forbid">{t("cap.dept.forbid")}</option>
           <option value="off">{t("cap.dept.off")}</option>

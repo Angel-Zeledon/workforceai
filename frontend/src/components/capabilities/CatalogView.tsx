@@ -5,6 +5,7 @@ import { useCan } from "@/lib/session";
 import { errorText } from "@/lib/errors";
 import { capabilitiesApi } from "@/lib/capabilitiesApi";
 import { filterEntries, needsApproval, worstRisk, type CapEntry } from "@/lib/capabilitiesLogic";
+import { ConceptHelp } from "../concepts/ConceptHelp";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
 const KINDS = ["erp", "crm", "itsm", "support", "hris", "esign", "procurement", "documents", "generic"] as const;
@@ -31,7 +32,7 @@ export function CatalogView() {
   return (
     <div className="grid gap-4 p-4" data-testid="capability-catalog">
       <header>
-        <h1 className="text-[18px] font-semibold text-ink">{t("capcat.title")}</h1>
+        <h1 className="text-[18px] font-semibold text-ink">{t("capcat.title")}<ConceptHelp id="kit" className="ml-1.5" /></h1>
         <p className="mt-1 max-w-2xl text-[12.5px] text-mute">{t("capcat.help")}</p>
       </header>
       <div className="flex flex-wrap gap-2">

@@ -37,7 +37,7 @@ export function AgentCapabilities({ id }: { id: string }) {
   const groups = items ? groupItems(items) : null;
 
   return (
-    <Card title={t("cap.title")} right={<Link href="/catalogo" className="text-[11px] font-medium text-accent" data-testid="cap-open-catalog">{t("cap.openCatalog")}</Link>}>
+    <Card title={t("cap.title")} help="capabilities" right={<Link href="/catalogo" className="text-[11px] font-medium text-accent" data-testid="cap-open-catalog">{t("cap.openCatalog")}</Link>}>
       <div data-testid="agent-capabilities" className="grid gap-4">
         <p className="text-[11px] text-mute">{t("cap.help")}</p>
         {err && <p role="alert" className="text-[12px] text-err">{err}</p>}

@@ -15139,7 +15139,7 @@
   "cap.dept.title": "Capacidades dos agentes",
   "cap.dept.help": "Desligue ou proíba ferramentas, habilidades ou conexões para todo o seu departamento e os de baixo. O que é proibido ninguém abaixo pode religar; vale sempre a regra mais estrita.",
   "cap.dept.kind": "Tipo",
-  "cap.dept.item": "Nome (por exemplo email)",
+  "cap.dept.item": "Escolha o quê…",
   "cap.dept.mode": "Regra",
   "cap.dept.forbid": "Proibir",
   "cap.dept.off": "Desligar por padrão",
@@ -15148,5 +15148,6 @@
   "cap.dept.agent": "Agente",
   "cap.dept.turnedOff": "Desligado",
   "cap.dept.allOn": "Tudo ligado ({n})",
-  "cap.dept.skills": "Criar ou editar habilidades do departamento e testá-las"
+  "cap.dept.skills": "Criar ou editar habilidades do departamento e testá-las",
+  "nav.catalog": "Catálogo"
 }

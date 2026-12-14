@@ -15,14 +15,14 @@ test("an employee sees the minimum: new chat, files, and Te necesitan only when 
 test("an employee who turned on the full app only gets the basic tools, never people/agents/offices", () => {
   const more = moreTools({ ...base, preferFull: true });
   assert.ok(more.includes("chats") && more.includes("projects"));
-  for (const x of ["people", "agents", "offices", "skills", "connections", "customers"]) assert.ok(!more.includes(x), x);
+  for (const x of ["people", "agents", "offices", "skills", "catalog", "connections", "customers"]) assert.ok(!more.includes(x), x);
 });
 
 test("a leader gets Mi departamento and more tools, but not Empresa", () => {
   const i = { ...base, level: "department", leadsOffice: true };
   const p = navPlan(i);
   assert.equal(p.department, true); assert.equal(p.company, false); assert.equal(p.needsYou, true);
-  assert.ok(p.more.includes("people") && p.more.includes("agents") && p.more.includes("skills"));
+  assert.ok(p.more.includes("people") && p.more.includes("agents") && p.more.includes("skills") && p.more.includes("catalog"));
   assert.ok(!p.more.includes("connections"));
 });
 
@@ -34,7 +34,7 @@ test("direction by function: business sees offices and customers, finance and co
   assert.equal(finance.company, true);
   assert.ok(!finance.more.includes("customers") && !finance.more.includes("connections"));
   const platform = navPlan({ ...base, held: ["platform"] });
-  assert.ok(platform.more.includes("connections"));
+  assert.ok(platform.more.includes("connections") && platform.more.includes("catalog"));
 });
 
 test("an admin or owner sees everything; unknown functions do not open Empresa on their own", () => {
