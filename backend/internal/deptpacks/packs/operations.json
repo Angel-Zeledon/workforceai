@@ -4,6 +4,28 @@
   "requests": [
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "proceso",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Proceso",
+              "help": "Qué proceso se documenta, por ejemplo: recepción de mercancía."
+            },
+            "en": {
+              "label": "Process",
+              "help": "Which process is being documented, for example: goods receiving."
+            },
+            "pt": {
+              "label": "Processo",
+              "help": "Qual processo será documentado, por exemplo: recebimento de mercadoria."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Procedimiento operativo paso a paso",
@@ -21,6 +43,48 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Inventario y consumo",
+              "help": "Elige el archivo con las existencias y el consumo de los últimos meses."
+            },
+            "en": {
+              "label": "Stock and usage",
+              "help": "Pick the file with the stock and the usage over the last months."
+            },
+            "pt": {
+              "label": "Estoque e consumo",
+              "help": "Escolha o arquivo com o estoque e o consumo dos últimos meses."
+            }
+          }
+        },
+        {
+          "name": "dias",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 365,
+          "i18n": {
+            "es": {
+              "label": "Días",
+              "help": "Cuántos días hacia adelante mirar. Un número entre 1 y 365."
+            },
+            "en": {
+              "label": "Days",
+              "help": "How many days ahead to look. A number between 1 and 365."
+            },
+            "pt": {
+              "label": "Dias",
+              "help": "Quantos dias à frente olhar. Um número entre 1 e 365."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan de reabastecimiento",
@@ -38,6 +102,28 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "proyecto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proyecto",
+              "help": "Nombre del proyecto."
+            },
+            "en": {
+              "label": "Project",
+              "help": "Name of the project."
+            },
+            "pt": {
+              "label": "Projeto",
+              "help": "Nome do projeto."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Registro de riesgos de un proyecto",
@@ -55,6 +141,48 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "cliente",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Cliente",
+              "help": "Cliente que espera la entrega."
+            },
+            "en": {
+              "label": "Customer",
+              "help": "Customer waiting for the delivery."
+            },
+            "pt": {
+              "label": "Cliente",
+              "help": "Cliente que aguarda a entrega."
+            }
+          }
+        },
+        {
+          "name": "pedido",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Pedido",
+              "help": "Número o nombre del pedido, por ejemplo: PED-1042."
+            },
+            "en": {
+              "label": "Order",
+              "help": "Number or name of the order, for example: ORD-1042."
+            },
+            "pt": {
+              "label": "Pedido",
+              "help": "Número ou nome do pedido, por exemplo: PED-1042."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Aviso de retraso de una entrega",
@@ -72,6 +200,47 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "proyecto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proyecto",
+              "help": "Nombre del proyecto."
+            },
+            "en": {
+              "label": "Project",
+              "help": "Name of the project."
+            },
+            "pt": {
+              "label": "Projeto",
+              "help": "Nome do projeto."
+            }
+          }
+        },
+        {
+          "name": "fecha",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha límite",
+              "help": "Día en que el proyecto debe estar terminado."
+            },
+            "en": {
+              "label": "Deadline",
+              "help": "Day by which the project must be finished."
+            },
+            "pt": {
+              "label": "Data limite",
+              "help": "Dia em que o projeto deve estar concluído."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan de un proyecto operativo",
@@ -89,6 +258,48 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "proveedor",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proveedor",
+              "help": "Nombre del proveedor, como aparece en el contrato o en el registro de proveedores."
+            },
+            "en": {
+              "label": "Supplier",
+              "help": "Name of the supplier, as in the contract or the supplier register."
+            },
+            "pt": {
+              "label": "Fornecedor",
+              "help": "Nome do fornecedor, como aparece no contrato ou no cadastro de fornecedores."
+            }
+          }
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Evaluación de un proveedor",
@@ -106,6 +317,27 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "cambio",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Cambio",
+              "help": "Describe qué quieres cambiar y por qué, con tus palabras."
+            },
+            "en": {
+              "label": "Change",
+              "help": "Describe what you want to change and why, in your own words."
+            },
+            "pt": {
+              "label": "Mudança",
+              "help": "Descreva o que quer mudar e por quê, com suas palavras."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Solicitud de cambio de un proceso",
@@ -123,6 +355,28 @@
     },
     {
       "agent_role": "operations",
+      "fields": [
+        {
+          "name": "servicio",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Servicio",
+              "help": "El servicio o proceso crítico que no puede parar."
+            },
+            "en": {
+              "label": "Service",
+              "help": "The critical service or process that cannot stop."
+            },
+            "pt": {
+              "label": "Serviço",
+              "help": "O serviço ou processo crítico que não pode parar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan de continuidad de un servicio",

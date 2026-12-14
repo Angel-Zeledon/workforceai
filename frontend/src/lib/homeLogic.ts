@@ -40,8 +40,8 @@ export function leadOffice(h: Pick<HomeView, "level" | "office_ids"> | null | un
 export const SUGGESTION_ROLES = {
   /** The first four specialties (older keys). */
   simple: ["hr", "sales", "accounting", "legal"],
-  /** The specialties of the department packs: operations, customer support and procurement. */
-  deptpack: ["operations", "support", "procurement"],
+  /** The specialties of the department packs: operations, customer support, procurement, marketing, IT and the analyst (direction). */
+  deptpack: ["operations", "support", "procurement", "marketing", "it_support", "analyst"],
 } as const;
 
 /** The four suggestions of the empty chat: the three of the role plus one that fits any department. */

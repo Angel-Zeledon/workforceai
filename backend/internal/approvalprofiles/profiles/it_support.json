@@ -1,0 +1,96 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "it_support",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Cambio y acceso: dueño del sistema, comité de cambios (CAB) y, para privilegios, Dirección.",
+    "en": "Change and access: system owner, change advisory board (CAB) and, for privileges, Direction.",
+    "pt": "Mudança e acesso: dono do sistema, comitê de mudanças (CAB) e, para privilégios, a Direção."
+  },
+  "steps": [
+    {
+      "id": "request",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Solicitud",
+          "note": "La persona o el agente pide el cambio o el acceso con motivo y duración."
+        },
+        "en": {
+          "label": "Request",
+          "note": "The person or agent asks for the change or access with a reason and duration."
+        },
+        "pt": {
+          "label": "Solicitação",
+          "note": "A pessoa ou o agente pede a mudança ou o acesso com motivo e duração."
+        }
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "approve",
+      "approver": "budget_owner",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Dueño del sistema o del acceso",
+          "note": "Quien responde por el sistema o por el departamento del solicitante autoriza el acceso."
+        },
+        "en": {
+          "label": "System or access owner",
+          "note": "Whoever answers for the system or the requester's department authorizes the access."
+        },
+        "pt": {
+          "label": "Dono do sistema ou do acesso",
+          "note": "Quem responde pelo sistema ou pelo departamento do solicitante autoriza o acesso."
+        }
+      }
+    },
+    {
+      "id": "cab",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "middle",
+      "i18n": {
+        "es": {
+          "label": "Comité de cambios (CAB)",
+          "note": "Los cambios de riesgo medio o alto pasan por el comité de cambios; el agente prepara la solicitud, el comité decide."
+        },
+        "en": {
+          "label": "Change advisory board (CAB)",
+          "note": "Medium and high risk changes go through the CAB; the agent prepares the request, the board decides."
+        },
+        "pt": {
+          "label": "Comitê de mudanças (CAB)",
+          "note": "As mudanças de risco médio ou alto passam pelo comitê de mudanças; o agente prepara a solicitação, o comitê decide."
+        }
+      }
+    },
+    {
+      "id": "privileged",
+      "kind": "approve",
+      "approver": "direction",
+      "band": "top",
+      "i18n": {
+        "es": {
+          "label": "Accesos privilegiados y emergencias",
+          "note": "Los accesos de administrador y los cambios de emergencia los aprueba Dirección o quien tenga esa función y se revisan después."
+        },
+        "en": {
+          "label": "Privileged access and emergencies",
+          "note": "Administrator access and emergency changes are approved by Direction or whoever holds that function, and reviewed afterwards."
+        },
+        "pt": {
+          "label": "Acessos privilegiados e emergências",
+          "note": "Os acessos de administrador e as mudanças de emergência são aprovados pela Direção ou por quem tenha essa função e são revisados depois."
+        }
+      }
+    }
+  ]
+}

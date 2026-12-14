@@ -1,0 +1,100 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "sales",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Bandas de descuento: vendedor, líder de Ventas y Finanzas. Nada llega al cliente sin aprobación.",
+    "en": "Discount bands: rep, sales lead and Finance. Nothing reaches the customer without approval.",
+    "pt": "Faixas de desconto: vendedor, líder de Vendas e Finanças. Nada chega ao cliente sem aprovação."
+  },
+  "steps": [
+    {
+      "id": "rep",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Vendedor",
+          "note": "El vendedor propone el precio y el descuento; el agente prepara la cotización."
+        },
+        "en": {
+          "label": "Sales rep",
+          "note": "The rep proposes the price and discount; the agent prepares the quote."
+        },
+        "pt": {
+          "label": "Vendedor",
+          "note": "O vendedor propõe o preço e o desconto; o agente prepara a cotação."
+        }
+      }
+    },
+    {
+      "id": "band1",
+      "kind": "approve",
+      "approver": "dept_lead",
+      "band": "middle",
+      "i18n": {
+        "es": {
+          "label": "Descuento medio: líder de Ventas",
+          "note": "Los descuentos por encima de la banda del vendedor los aprueba el líder de Ventas."
+        },
+        "en": {
+          "label": "Mid discount: sales lead",
+          "note": "Discounts above the rep's band are approved by the sales lead."
+        },
+        "pt": {
+          "label": "Desconto médio: líder de Vendas",
+          "note": "Os descontos acima da faixa do vendedor são aprovados pelo líder de Vendas."
+        }
+      }
+    },
+    {
+      "id": "band2",
+      "kind": "approve",
+      "approver": "position",
+      "band": "top",
+      "consult": [
+        "accounting"
+      ],
+      "i18n": {
+        "es": {
+          "label": "Descuento alto o bajo el margen mínimo: Finanzas",
+          "note": "Por encima de la banda alta o por debajo del margen mínimo, además aprueba Finanzas."
+        },
+        "en": {
+          "label": "High discount or below minimum margin: Finance",
+          "note": "Above the high band or below the minimum margin, Finance also approves."
+        },
+        "pt": {
+          "label": "Desconto alto ou abaixo da margem mínima: Finanças",
+          "note": "Acima da faixa alta ou abaixo da margem mínima, as Finanças também aprovam."
+        }
+      }
+    },
+    {
+      "id": "send",
+      "kind": "review",
+      "approver": "",
+      "band": "any",
+      "commitment": "external_send",
+      "i18n": {
+        "es": {
+          "label": "Envío al cliente",
+          "note": "La cotización y el correo al cliente salen solo con aprobación del ejecutivo; los campos del CRM se proponen."
+        },
+        "en": {
+          "label": "Sending to the customer",
+          "note": "The quote and the email to the customer go out only with the executive's approval; CRM fields are proposed."
+        },
+        "pt": {
+          "label": "Envio ao cliente",
+          "note": "A cotação e o e-mail ao cliente saem só com aprovação do executivo; os campos do CRM são propostos."
+        }
+      }
+    }
+  ]
+}

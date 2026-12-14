@@ -41,10 +41,10 @@ test("leadOffice: only a department lead has one", () => {
   assert.equal(leadOffice(null), "");
 });
 
-test("suggestionKeys: the simple view has its own example requests for the seven specialties, generic for the rest", () => {
+test("suggestionKeys: the simple view has its own example requests for the specialties with a pack, generic for the rest", () => {
   assert.deepEqual(suggestionKeys("hr"), ["simple.sug.hr.1", "simple.sug.hr.2", "simple.sug.hr.3"]);
-  for (const r of ["operations", "support", "procurement"]) assert.deepEqual(suggestionKeys(r), [1, 2, 3].map((i) => `deptpack.sug.${r}.${i}`));
-  for (const r of ["assistant", "analyst", "project_manager", ""]) assert.equal(suggestionKeys(r)[0], "simple.sug.generic.1");
+  for (const r of ["operations", "support", "procurement", "marketing", "it_support", "analyst"]) assert.deepEqual(suggestionKeys(r), [1, 2, 3].map((i) => `deptpack.sug.${r}.${i}`));
+  for (const r of ["assistant", "project_manager", ""]) assert.equal(suggestionKeys(r)[0], "simple.sug.generic.1");
 });
 
 test("suggestionKeys: every key exists in Spanish, English and Portuguese", () => {

@@ -1,7 +1,7 @@
 {
   "schema": "aiw.cycle_template/1",
   "profession": "support",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "reviewed": "2026-12-13",
   "events": [
     {
@@ -240,6 +240,145 @@
           "pt": {
             "text": "Liste as reclamações de serviços financeiros abertas com seu prazo (30 dias úteis para responder; 45 dias corridos para esclarecimentos de cobranças não reconhecidas) e marque as que vencem logo.",
             "suggestion": "Liste as reclamações financeiras que se aproximam do prazo"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.sla_revision_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión semanal de los SLA (cada lunes)",
+          "note": "Casos que incumplieron o están por incumplir el tiempo de respuesta o de resolución."
+        },
+        "en": {
+          "title": "Weekly SLA review (every Monday)",
+          "note": "Cases that missed or are about to miss the response or resolution time."
+        },
+        "pt": {
+          "title": "Revisão semanal dos SLA (toda segunda)",
+          "note": "Casos que descumpriram ou estão por descumprir o prazo de resposta ou de resolução."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Casos",
+        "i18n": {
+          "es": {
+            "text": "Revisa el cumplimiento de SLA de la semana pasada con los casos de la carpeta: porcentaje de primera respuesta y de resolución a tiempo por prioridad, los casos que incumplieron con su causa probable y los que están por vencer. Propón qué reasignar.",
+            "suggestion": "Revisa el cumplimiento de SLA de la semana pasada"
+          },
+          "en": {
+            "text": "Review last week's SLA compliance with the cases in the folder: percentage of on-time first response and resolution by priority, the cases that missed with their likely cause and those about to expire. Propose what to reassign.",
+            "suggestion": "Review last week's SLA compliance"
+          },
+          "pt": {
+            "text": "Revise o cumprimento de SLA da semana passada com os casos da pasta: percentual de primeira resposta e de resolução no prazo por prioridade, os casos que descumpriram com sua causa provável e os que estão a vencer. Proponha o que reatribuir.",
+            "suggestion": "Revise o cumprimento de SLA da semana passada"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.csat_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 4
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Satisfacción del cliente del mes (CSAT)",
+          "note": "Resultados de las encuestas de {{mes_anterior}}, comentarios y temas que se repiten."
+        },
+        "en": {
+          "title": "Monthly customer satisfaction (CSAT)",
+          "note": "Survey results for {{mes_anterior}}, comments and recurring themes."
+        },
+        "pt": {
+          "title": "Satisfação do cliente do mês (CSAT)",
+          "note": "Resultados das pesquisas de {{mes_anterior}}, comentários e temas recorrentes."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Calidad",
+        "i18n": {
+          "es": {
+            "text": "Analiza las encuestas de satisfacción de {{mes_anterior}} de la carpeta: CSAT del mes contra el anterior, comentarios por tema, los casos peor calificados y tres acciones para mejorar. Cita el caso de cada ejemplo.",
+            "suggestion": "Analiza el CSAT de {{mes_anterior}} y sus comentarios"
+          },
+          "en": {
+            "text": "Analyze the satisfaction surveys for {{mes_anterior}} in the folder: the month's CSAT against the previous one, comments by theme, the worst-rated cases and three actions to improve. Cite the case for each example.",
+            "suggestion": "Analyze the {{mes_anterior}} CSAT and its comments"
+          },
+          "pt": {
+            "text": "Analise as pesquisas de satisfação de {{mes_anterior}} da pasta: CSAT do mês contra o anterior, comentários por tema, os casos pior avaliados e três ações para melhorar. Cite o caso de cada exemplo.",
+            "suggestion": "Analise o CSAT de {{mes_anterior}} e seus comentários"
+          }
+        }
+      }
+    },
+    {
+      "id": "support.base_conocimiento",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 10
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Artículos de ayuda con los casos resueltos",
+          "note": "Preguntas que se repiten en los casos del mes y aún no tienen artículo."
+        },
+        "en": {
+          "title": "Help articles from resolved cases",
+          "note": "Questions that repeat in the month's cases and still have no article."
+        },
+        "pt": {
+          "title": "Artigos de ajuda com os casos resolvidos",
+          "note": "Perguntas que se repetem nos casos do mês e ainda não têm artigo."
+        }
+      },
+      "task": {
+        "agent_role": "support",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Base de conocimiento",
+        "i18n": {
+          "es": {
+            "text": "Con los casos resueltos de {{mes_anterior}} de la carpeta, encuentra las preguntas que más se repiten y que no tienen artículo en la base de conocimiento; redacta un borrador de artículo para las cinco primeras, con pasos y sin datos de clientes. Quedan como borrador para revisión.",
+            "suggestion": "Propón artículos de ayuda con los casos resueltos de {{mes_anterior}}"
+          },
+          "en": {
+            "text": "From the resolved cases of {{mes_anterior}} in the folder, find the questions that repeat most and have no article in the knowledge base; write a draft article for the top five, with steps and no customer data. They stay as drafts for review.",
+            "suggestion": "Propose help articles from the cases resolved in {{mes_anterior}}"
+          },
+          "pt": {
+            "text": "Com os casos resolvidos de {{mes_anterior}} da pasta, encontre as perguntas que mais se repetem e não têm artigo na base de conhecimento; redija um rascunho de artigo para as cinco primeiras, com passos e sem dados de clientes. Ficam como rascunho para revisão.",
+            "suggestion": "Proponha artigos de ajuda com os casos resolvidos de {{mes_anterior}}"
           }
         }
       }

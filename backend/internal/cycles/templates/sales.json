@@ -1,0 +1,342 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "sales",
+  "version": "2026.12.2",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "sales.pipeline_semanal",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión semanal del pipeline (cada lunes)",
+          "note": "Oportunidades sin actividad, que cambian de fecha de cierre o que están en riesgo."
+        },
+        "en": {
+          "title": "Weekly pipeline review (every Monday)",
+          "note": "Opportunities with no activity, a moved close date or at risk."
+        },
+        "pt": {
+          "title": "Revisão semanal do pipeline (toda segunda)",
+          "note": "Oportunidades sem atividade, com data de fechamento alterada ou em risco."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Seguimiento comercial",
+        "i18n": {
+          "es": {
+            "text": "Revisa el pipeline de la carpeta: oportunidades sin actividad en 14 días, con la fecha de cierre movida o sin siguiente paso; el monto en riesgo y una acción sugerida para cada una. Los cambios en el CRM se proponen, no se hacen solos.",
+            "suggestion": "Revisa el pipeline de la semana: oportunidades sin actividad o en riesgo"
+          },
+          "en": {
+            "text": "Review the pipeline in the folder: opportunities with no activity in 14 days, a moved close date or no next step; the amount at risk and a suggested action for each. CRM changes are proposed, not made on their own.",
+            "suggestion": "Review this week's pipeline: opportunities with no activity or at risk"
+          },
+          "pt": {
+            "text": "Revise o pipeline da pasta: oportunidades sem atividade em 14 dias, com data de fechamento alterada ou sem próximo passo; o valor em risco e uma ação sugerida para cada uma. As mudanças no CRM são propostas, não feitas sozinhas.",
+            "suggestion": "Revise o pipeline da semana: oportunidades sem atividade ou em risco"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.seguimiento_diario",
+      "countries": [],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Seguimientos pendientes del día",
+          "note": "Cotizaciones y llamadas que vencen hoy."
+        },
+        "en": {
+          "title": "Follow-ups due today",
+          "note": "Quotes and calls due today."
+        },
+        "pt": {
+          "title": "Acompanhamentos pendentes do dia",
+          "note": "Cotações e ligações que vencem hoje."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 8,
+        "folder": "Seguimiento comercial",
+        "i18n": {
+          "es": {
+            "text": "Lista los seguimientos que vencen hoy: cotizaciones enviadas sin respuesta, llamadas prometidas y propuestas por vencer. Para cada una, un borrador de correo corto. Nada se envía sin aprobación.",
+            "suggestion": "Lista mis seguimientos de hoy con un borrador de correo para cada uno"
+          },
+          "en": {
+            "text": "List the follow-ups due today: quotes sent with no answer, promised calls and proposals about to expire. For each, a short draft email. Nothing is sent without approval.",
+            "suggestion": "List my follow-ups for today with a draft email for each"
+          },
+          "pt": {
+            "text": "Liste os acompanhamentos que vencem hoje: cotações enviadas sem resposta, ligações prometidas e propostas a vencer. Para cada uma, um rascunho de e-mail curto. Nada é enviado sem aprovação.",
+            "suggestion": "Liste meus acompanhamentos de hoje com um rascunho de e-mail para cada um"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.cierre_mes",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre de ventas del mes",
+          "note": "Ventas del mes contra la cuota, por vendedor y por cliente."
+        },
+        "en": {
+          "title": "Month sales close",
+          "note": "The month's sales against quota, by rep and by customer."
+        },
+        "pt": {
+          "title": "Fechamento de vendas do mês",
+          "note": "Vendas do mês contra a cota, por vendedor e por cliente."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Seguimiento comercial",
+        "i18n": {
+          "es": {
+            "text": "Haz el cierre de ventas de {{mes_anterior}} con los datos de la carpeta: ventas contra la cuota por vendedor y por línea, las diferencias más grandes con su causa probable, pedidos facturados contra pedidos pendientes de facturar y lo que se corre al mes siguiente.",
+            "suggestion": "Haz el cierre de ventas de {{mes_anterior}} contra la cuota"
+          },
+          "en": {
+            "text": "Do the sales close for {{mes_anterior}} with the data in the folder: sales against quota by rep and by line, the largest variances with their likely cause, invoiced orders against orders awaiting invoice and what rolls into next month.",
+            "suggestion": "Do the {{mes_anterior}} sales close against quota"
+          },
+          "pt": {
+            "text": "Faça o fechamento de vendas de {{mes_anterior}} com os dados da pasta: vendas contra a cota por vendedor e por linha, as maiores diferenças com sua causa provável, pedidos faturados contra pedidos a faturar e o que passa para o mês seguinte.",
+            "suggestion": "Faça o fechamento de vendas de {{mes_anterior}} contra a cota"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.forecast_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": -3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Pronóstico de ventas del mes siguiente",
+          "note": "Pronóstico por etapa con probabilidades, para la reunión de forecast."
+        },
+        "en": {
+          "title": "Next month sales forecast",
+          "note": "Forecast by stage with probabilities, for the forecast meeting."
+        },
+        "pt": {
+          "title": "Previsão de vendas do mês seguinte",
+          "note": "Previsão por etapa com probabilidades, para a reunião de forecast."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Seguimiento comercial",
+        "i18n": {
+          "es": {
+            "text": "Prepara el pronóstico de ventas del mes que viene con el pipeline de la carpeta: monto ponderado por etapa, oportunidades que cierran en el mes (comprometidas, probables, posibles), las que dependen de una decisión del cliente y el rango bajo, base y alto. Marca los supuestos.",
+            "suggestion": "Prepara el pronóstico de ventas del mes que viene"
+          },
+          "en": {
+            "text": "Prepare next month's sales forecast with the pipeline in the folder: weighted amount by stage, opportunities closing in the month (committed, likely, possible), those that depend on a customer decision and the low, base and high range. Mark the assumptions.",
+            "suggestion": "Prepare next month's sales forecast"
+          },
+          "pt": {
+            "text": "Prepare a previsão de vendas do mês que vem com o pipeline da pasta: valor ponderado por etapa, oportunidades que fecham no mês (comprometidas, prováveis, possíveis), as que dependem de uma decisão do cliente e a faixa baixa, base e alta. Marque as premissas.",
+            "suggestion": "Prepare a previsão de vendas do mês que vem"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.cierre_trimestre",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": -5,
+        "months": [
+          3,
+          6,
+          9,
+          12
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Cierre del trimestre de ventas",
+          "note": "Oportunidades que pueden cerrar antes del cierre del trimestre y qué falta para cada una."
+        },
+        "en": {
+          "title": "Sales quarter close",
+          "note": "Opportunities that can close before the quarter ends and what each still needs."
+        },
+        "pt": {
+          "title": "Fechamento do trimestre de vendas",
+          "note": "Oportunidades que podem fechar antes do fim do trimestre e o que falta em cada uma."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Seguimiento comercial",
+        "i18n": {
+          "es": {
+            "text": "Prepara el cierre del trimestre: oportunidades que pueden cerrar en lo que queda, qué falta de cada una (firma, aprobación de descuento, orden de compra), la brecha contra la cuota y acciones para cerrarla. Cualquier descuento propuesto pasa por su aprobación.",
+            "suggestion": "Prepara el cierre del trimestre: qué puede cerrar y qué le falta"
+          },
+          "en": {
+            "text": "Prepare the quarter close: opportunities that can close in the time left, what each still needs (signature, discount approval, purchase order), the gap against quota and actions to close it. Any proposed discount goes through its approval.",
+            "suggestion": "Prepare the quarter close: what can close and what it still needs"
+          },
+          "pt": {
+            "text": "Prepare o fechamento do trimestre: oportunidades que podem fechar no tempo que resta, o que falta em cada uma (assinatura, aprovação de desconto, ordem de compra), a diferença contra a cota e ações para fechá-la. Qualquer desconto proposto passa pela sua aprovação.",
+            "suggestion": "Prepare o fechamento do trimestre: o que pode fechar e o que falta"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.qbr",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 10,
+        "months": [
+          1,
+          4,
+          7,
+          10
+        ]
+      },
+      "cadence": "quarterly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Revisión trimestral con clientes clave (QBR)",
+          "note": "Resumen del trimestre de cada cliente clave y propuesta de siguientes pasos."
+        },
+        "en": {
+          "title": "Quarterly business review with key accounts (QBR)",
+          "note": "Each key account's quarter summary and proposed next steps."
+        },
+        "pt": {
+          "title": "Revisão trimestral com clientes-chave (QBR)",
+          "note": "Resumo do trimestre de cada cliente-chave e proposta de próximos passos."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Clientes",
+        "i18n": {
+          "es": {
+            "text": "Prepara el material de la revisión trimestral de {{trimestre}} para cada cliente clave de la carpeta: compras del trimestre, tendencia, casos de servicio abiertos, oportunidades de ampliar y riesgos de pérdida. Una página por cliente, con fuentes.",
+            "suggestion": "Prepara la revisión trimestral de {{trimestre}} con los clientes clave"
+          },
+          "en": {
+            "text": "Prepare the review material for {{trimestre}} for each key account in the folder: purchases in the quarter, trend, open service cases, expansion opportunities and churn risks. One page per account, with sources.",
+            "suggestion": "Prepare the {{trimestre}} review with the key accounts"
+          },
+          "pt": {
+            "text": "Prepare o material da revisão de {{trimestre}} para cada cliente-chave da pasta: compras do trimestre, tendência, casos de serviço abertos, oportunidades de ampliação e riscos de perda. Uma página por cliente, com fontes.",
+            "suggestion": "Prepare a revisão de {{trimestre}} com os clientes-chave"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales.renovaciones",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 2
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Renovaciones de los próximos 90 días",
+          "note": "Contratos de clientes que vencen o se renuevan, con su situación."
+        },
+        "en": {
+          "title": "Renewals in the next 90 days",
+          "note": "Customer contracts expiring or renewing, with their status."
+        },
+        "pt": {
+          "title": "Renovações dos próximos 90 dias",
+          "note": "Contratos de clientes que vencem ou renovam, com sua situação."
+        }
+      },
+      "task": {
+        "agent_role": "sales",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Clientes",
+        "i18n": {
+          "es": {
+            "text": "Lista las renovaciones de clientes de los próximos 90 días: cliente, monto, fecha, estado, riesgo (uso bajo, casos abiertos, cambio de contacto) y una acción sugerida. Ordena por fecha y monto.",
+            "suggestion": "Lista las renovaciones de clientes de los próximos 90 días"
+          },
+          "en": {
+            "text": "List the customer renewals in the next 90 days: customer, amount, date, status, risk (low usage, open cases, contact change) and a suggested action. Sort by date and amount.",
+            "suggestion": "List the customer renewals in the next 90 days"
+          },
+          "pt": {
+            "text": "Liste as renovações de clientes dos próximos 90 dias: cliente, valor, data, situação, risco (pouco uso, casos abertos, mudança de contato) e uma ação sugerida. Ordene por data e valor.",
+            "suggestion": "Liste as renovações de clientes dos próximos 90 dias"
+          }
+        }
+      }
+    }
+  ]
+}
