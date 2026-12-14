@@ -135,7 +135,7 @@ describe('<MetricDefinitions>', () => {
     setup();
     await userEvent.click(await screen.findByRole('button', { name: 'New metric' }));
     await userEvent.type(await screen.findByLabelText('Name'), 'Gross sales');
-    await userEvent.type(screen.getByLabelText(/Column or formula/), 'total_price');
+    await userEvent.type(screen.getByLabelText(/^Column or formula/), 'total_price');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(metricsApi.create).toHaveBeenCalled());
     const [ws, ds, body] = vi.mocked(metricsApi.create).mock.calls[0];

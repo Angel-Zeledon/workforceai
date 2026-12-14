@@ -120,7 +120,7 @@ describe('TrackingRuns', () => {
   it('adds a metric column from the chooser, remembers it per experiment and sorts by it', async () => {
     renderPage();
     await screen.findByText('baseline');
-    await userEvent.click(screen.getByRole('button', { name: /Columns/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Columns/ }));
     const chooser = screen.getByRole('group', { name: 'Choose columns' });
     await userEvent.click(within(chooser).getByRole('checkbox', { name: 'val loss' }));
     expect(JSON.parse(localStorage.getItem('mymlflow.tracking.columns.project:p1')!)).toContain('metrics.val loss');
@@ -152,7 +152,8 @@ describe('TrackingRuns', () => {
     const adam = screen.getByRole('button', { name: /adam/ });
     expect(adam).toHaveTextContent('2 runs');
     expect(adam).toHaveTextContent('mean loss: 0.2');
-    expect(screen.getByRole('button', { name: /sgd/ })).toHaveTextContent('1 run');
+    // The run row (sgd-run) is a button too: the group header is the one that expands.
+    expect(screen.getAllByRole('button', { name: /sgd/ }).find((b) => b.hasAttribute('aria-expanded'))).toHaveTextContent('1 run');
     await userEvent.click(adam);
     expect(screen.queryByText('baseline')).not.toBeInTheDocument();
     expect(screen.getByText('sgd-run')).toBeInTheDocument();

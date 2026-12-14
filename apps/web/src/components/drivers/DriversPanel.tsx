@@ -121,10 +121,12 @@ function Loaded({
         <p className="mb-3 text-sm text-ink-600 dark:text-ink-300">{t('drivers.intro')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="drv-metric" className={LABEL}>
-              {t('drivers.metric')}
+            <div className="flex items-center gap-1">
+              <label htmlFor="drv-metric" className={LABEL}>
+                {t('drivers.metric')}
+              </label>
               <HelpTip id="data.driversMetric" />
-            </label>
+            </div>
             <Select
               id="drv-metric"
               disabled={!!draft.definition}
@@ -148,10 +150,12 @@ function Loaded({
           </div>
           {definitions.length > 0 && (
             <div>
-              <label htmlFor="drv-definition" className={LABEL}>
-                {t('drivers.definition')}
+              <div className="flex items-center gap-1">
+                <label htmlFor="drv-definition" className={LABEL}>
+                  {t('drivers.definition')}
+                </label>
                 <HelpTip id="data.metricDefinition" />
-              </label>
+              </div>
               <Select
                 id="drv-definition"
                 value={draft.definition ?? ''}
@@ -207,10 +211,12 @@ function Loaded({
           )}
           {(draft.mode === 'last_period' || draft.mode === 'trailing') && (
             <div>
-              <label htmlFor="drv-basis" className={LABEL}>
-                {t('drivers.basis.label')}
+              <div className="flex items-center gap-1">
+                <label htmlFor="drv-basis" className={LABEL}>
+                  {t('drivers.basis.label')}
+                </label>
                 <HelpTip id="data.driversBasis" />
-              </label>
+              </div>
               <Select
                 id="drv-basis"
                 value={draft.mode === 'trailing' && draft.basis === 'auto' ? 'previous' : draft.basis}
@@ -304,10 +310,12 @@ function Loaded({
           <div className="grid gap-3 sm:grid-cols-2">
             {draft.metricColumn !== '' && !draft.definition && (
               <div>
-                <label htmlFor="drv-measure" className={LABEL}>
-                  {t('drivers.measure.label')}
+                <div className="flex items-center gap-1">
+                  <label htmlFor="drv-measure" className={LABEL}>
+                    {t('drivers.measure.label')}
+                  </label>
                   <HelpTip id="data.driversRateMix" />
-                </label>
+                </div>
                 <Select
                   id="drv-measure"
                   value={draft.measure}
@@ -335,10 +343,12 @@ function Loaded({
             )}
             {draft.metricColumn !== '' && !draft.definition && draft.measure === 'sum' && (schema.quantity_columns?.length ?? 0) > 0 && (
               <div>
-                <label htmlFor="drv-pvm" className={LABEL}>
-                  {t('drivers.pvm.label')}
+                <div className="flex items-center gap-1">
+                  <label htmlFor="drv-pvm" className={LABEL}>
+                    {t('drivers.pvm.label')}
+                  </label>
                   <HelpTip id="data.driversPvm" />
-                </label>
+                </div>
                 <Select
                   id="drv-pvm"
                   value={draft.pvmQuantity}
@@ -396,10 +406,12 @@ function Loaded({
               <p className="mt-1 text-[12px] text-ink-500">{t('drivers.dimensionsHint')}</p>
             </div>
             <div>
-              <label htmlFor="drv-depth" className={LABEL}>
-                {t('drivers.depth')}
+              <div className="flex items-center gap-1">
+                <label htmlFor="drv-depth" className={LABEL}>
+                  {t('drivers.depth')}
+                </label>
                 <HelpTip id="data.driversDepth" />
-              </label>
+              </div>
               <Select
                 id="drv-depth"
                 value={String(draft.depth)}
@@ -408,10 +420,12 @@ function Loaded({
               />
             </div>
             <div>
-              <label htmlFor="drv-support" className={LABEL}>
-                {t('drivers.support')}
+              <div className="flex items-center gap-1">
+                <label htmlFor="drv-support" className={LABEL}>
+                  {t('drivers.support')}
+                </label>
                 <HelpTip id="data.driversSupport" />
-              </label>
+              </div>
               <Select
                 id="drv-support"
                 value={String(draft.minSupportPct)}

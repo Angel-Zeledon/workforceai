@@ -123,7 +123,8 @@ describe('<UsagePlan>', () => {
     const repro = await screen.findByRole('meter', { name: 'Reproductions today usage' });
     expect(repro).toHaveAttribute('aria-valuetext', '10 of 10, at limit');
     expect(screen.getByRole('meter', { name: 'Cost budgets usage' })).toHaveAttribute('aria-valuenow', '2');
-    expect(screen.getByText('Counts again every day at 00:00 UTC.')).toBeInTheDocument();
+    // Every per-day cap (the evaluation's own and this one) says when it counts again.
+    expect(screen.getAllByText('Counts again every day at 00:00 UTC.').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('meter')).toHaveLength(9);
   });
 

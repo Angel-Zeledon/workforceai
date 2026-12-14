@@ -185,13 +185,15 @@ export function ForecastBacktestPanel({ runId, trialId }: { runId: string; trial
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label
-            htmlFor="backtest-windows"
-            className="mb-1 flex items-center gap-1 text-[12px] font-medium text-ink-700 dark:text-ink-200"
-          >
-            {t('forecastLab.windows')}
+          <div className="flex items-center gap-1">
+            <label
+              htmlFor="backtest-windows"
+              className="mb-1 flex items-center gap-1 text-[12px] font-medium text-ink-700 dark:text-ink-200"
+            >
+              {t('forecastLab.windows')}
+            </label>
             <HelpTip id={help('forecastLabWindows')} />
-          </label>
+          </div>
           <Select
             id="backtest-windows"
             className="w-24"
@@ -204,13 +206,15 @@ export function ForecastBacktestPanel({ runId, trialId }: { runId: string; trial
           />
         </div>
         <div>
-          <label
-            htmlFor="backtest-level"
-            className="mb-1 flex items-center gap-1 text-[12px] font-medium text-ink-700 dark:text-ink-200"
-          >
-            {t('forecastLab.level')}
+          <div className="flex items-center gap-1">
+            <label
+              htmlFor="backtest-level"
+              className="mb-1 flex items-center gap-1 text-[12px] font-medium text-ink-700 dark:text-ink-200"
+            >
+              {t('forecastLab.level')}
+            </label>
             <HelpTip id={help('forecastLabLevel')} />
-          </label>
+          </div>
           <Select
             id="backtest-level"
             className="w-24"

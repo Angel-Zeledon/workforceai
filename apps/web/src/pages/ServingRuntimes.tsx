@@ -24,7 +24,7 @@ import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { HINT, INPUT, LABEL, NUM_INPUT, numOrNull, runtimeTone } from '@/components/serving/servingUi';
 import { Button } from '@/components/ui/Button';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -375,9 +375,12 @@ function RuntimeDialog({
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="rt-metric" className={LABEL}>
-              <WithHelp id="deploy.autoscaling">{t('serving.runtimes.autoscaleMetric')}</WithHelp>
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor="rt-metric" className={LABEL}>
+                {t('serving.runtimes.autoscaleMetric')}
+              </label>
+              <HelpTip id="deploy.autoscaling" />
+            </div>
             <Select
               id="rt-metric"
               value={metric}
