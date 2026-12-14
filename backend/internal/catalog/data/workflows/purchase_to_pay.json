@@ -1,0 +1,157 @@
+{
+  "schema": "aiw.workflow_template/1",
+  "key": "purchase_to_pay",
+  "version": 1,
+  "category": "finance",
+  "name_key": "tpl.name",
+  "description_key": "tpl.description",
+  "request_key": "tpl.request",
+  "params": [
+    {
+      "key": "po",
+      "label_key": "param.po",
+      "required": true
+    },
+    {
+      "key": "supplier",
+      "label_key": "param.supplier",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "requisition",
+      "title_key": "step.requisition.title",
+      "description_key": "step.requisition.desc",
+      "agent_role": "operations",
+      "depends_on": [],
+      "duty": "requisition",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "approve_po",
+      "title_key": "step.approve_po.title",
+      "description_key": "step.approve_po.desc",
+      "agent_role": "operations",
+      "depends_on": [
+        "requisition"
+      ],
+      "signoff": true,
+      "approves": "po_approval",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "goods_receipt",
+      "title_key": "step.goods_receipt.title",
+      "description_key": "step.goods_receipt.desc",
+      "agent_role": "operations",
+      "depends_on": [
+        "approve_po"
+      ],
+      "signoff": true,
+      "approves": "goods_receipt",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "register_invoice",
+      "title_key": "step.register_invoice.title",
+      "description_key": "step.register_invoice.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "goods_receipt"
+      ],
+      "duty": "invoice_register",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "three_way_match",
+      "title_key": "step.three_way_match.title",
+      "description_key": "step.three_way_match.desc",
+      "agent_role": "analyst",
+      "depends_on": [
+        "register_invoice"
+      ]
+    },
+    {
+      "key": "approve_exception",
+      "title_key": "step.approve_exception.title",
+      "description_key": "step.approve_exception.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "three_way_match"
+      ],
+      "signoff": true,
+      "approves": "match_override",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "approve_payment",
+      "title_key": "step.approve_payment.title",
+      "description_key": "step.approve_payment.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "approve_exception"
+      ],
+      "signoff": true,
+      "approves": "payment_approval",
+      "subject": "po:{{po}}"
+    },
+    {
+      "key": "schedule_payment",
+      "title_key": "step.schedule_payment.title",
+      "description_key": "step.schedule_payment.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "approve_payment"
+      ]
+    }
+  ],
+  "i18n": {
+    "es": {
+      "tpl.name": "Compra a pago",
+      "tpl.description": "De la solicitud de compra al pago: pedido, aprobación, recepción, factura, cotejo de tres vías (pedido, recepción y factura) y pago. Ninguna persona puede tener dos pasos incompatibles sobre el mismo pedido; lo comprueba el sistema.",
+      "tpl.request": "Llevar la compra {{po}} de {{supplier}} desde la solicitud hasta el pago",
+      "param.po": "Número de pedido u orden de compra",
+      "param.supplier": "Proveedor",
+      "step.requisition.title": "Solicitud y pedido",
+      "step.requisition.desc": "Preparar la solicitud de compra y el pedido {{po}} a {{supplier}}: qué se compra, cantidades, precios, impuestos, moneda y centro de costo. Quien lo pide no lo aprueba.",
+      "step.approve_po.title": "Aprobar el pedido",
+      "step.approve_po.desc": "Aprueba el pedido {{po}} quien corresponde según la matriz de autoridad de la empresa (tipo de compromiso, monto y departamento). No puede ser quien lo pidió.",
+      "step.goods_receipt.title": "Confirmar la recepción",
+      "step.goods_receipt.desc": "Quien recibe confirma qué llegó del pedido {{po}}, en qué cantidad y en qué estado. No puede ser quien aprobó el pedido.",
+      "step.register_invoice.title": "Registrar la factura",
+      "step.register_invoice.desc": "Registrar la factura de {{supplier}} del pedido {{po}} (CFDI o el comprobante que corresponda) con sus líneas, impuestos y moneda. Quien la registra no recibió la mercancía ni aprobó el pedido.",
+      "step.three_way_match.title": "Cotejo de tres vías",
+      "step.three_way_match.desc": "Comparar pedido, recepción y factura de {{po}} línea por línea (cantidades, precios e impuestos) con las tolerancias de la empresa. Resultado: cuadra, cuadra dentro de la tolerancia, o se bloquea con el motivo. Sumar lo ya facturado de ese pedido: varias facturas un poco arriba de la tolerancia no se dejan pasar.",
+      "step.approve_exception.title": "Aprobar la excepción",
+      "step.approve_exception.desc": "Solo si el cotejo bloqueó la factura de {{po}}: lo aprueba quien corresponde según la matriz de autoridad, y no puede ser quien pidió, aprobó, recibió o registró. Si cuadró, se firma sin más.",
+      "step.approve_payment.title": "Aprobar el pago",
+      "step.approve_payment.desc": "Una persona aprueba el pago de {{po}} a {{supplier}}. No puede ser quien pidió la compra, aprobó el pedido, recibió la mercancía ni registró la factura.",
+      "step.schedule_payment.title": "Programar el pago",
+      "step.schedule_payment.desc": "Preparar el pago aprobado de {{po}} en el calendario de pagos de la empresa. No enviarlo sin la aprobación."
+    },
+    "en": {
+      "tpl.name": "Purchase to pay",
+      "tpl.description": "From the purchase request to the payment: order, approval, receipt, invoice, three-way match (order, receipt and invoice) and payment. No person can hold two incompatible steps on the same purchase order; the system checks it.",
+      "tpl.request": "Take purchase {{po}} from {{supplier}} from request to payment",
+      "param.po": "Purchase order number",
+      "param.supplier": "Supplier",
+      "step.requisition.title": "Request and order",
+      "step.requisition.desc": "Prepare the purchase request and order {{po}} to {{supplier}}: what is bought, quantities, prices, taxes, currency and cost center. Whoever asks does not approve.",
+      "step.approve_po.title": "Approve the order",
+      "step.approve_po.desc": "Order {{po}} is approved by whoever the company's authority matrix says (type of commitment, amount and department). It cannot be whoever asked for it.",
+      "step.goods_receipt.title": "Confirm receipt",
+      "step.goods_receipt.desc": "The receiver confirms what arrived from order {{po}}, in what quantity and condition. It cannot be whoever approved the order.",
+      "step.register_invoice.title": "Register the invoice",
+      "step.register_invoice.desc": "Register the invoice from {{supplier}} for order {{po}} (CFDI or the applicable document) with its lines, taxes and currency. Whoever registers it did not receive the goods nor approve the order.",
+      "step.three_way_match.title": "Three-way match",
+      "step.three_way_match.desc": "Compare order, receipt and invoice of {{po}} line by line (quantities, prices and taxes) with the company's tolerances. Result: matched, matched within tolerance, or blocked with the reason. Add up what was already invoiced against the order: several invoices slightly over tolerance are not let through.",
+      "step.approve_exception.title": "Approve the exception",
+      "step.approve_exception.desc": "Only if the match blocked the invoice of {{po}}: approved by whoever the authority matrix says, and not by whoever asked, approved, received or registered. If it matched, it is signed without more.",
+      "step.approve_payment.title": "Approve the payment",
+      "step.approve_payment.desc": "A person approves the payment of {{po}} to {{supplier}}. It cannot be whoever asked for the purchase, approved the order, received the goods or registered the invoice.",
+      "step.schedule_payment.title": "Schedule the payment",
+      "step.schedule_payment.desc": "Prepare the approved payment of {{po}} in the company's payment calendar. Do not send it without approval."
+    }
+  }
+}

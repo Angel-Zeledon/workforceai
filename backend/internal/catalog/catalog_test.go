@@ -87,6 +87,7 @@ func TestWorkflowsKeepTheirSignOffs(t *testing.T) {
 		"hiring_process":      {"requisition"},
 		"employee_onboarding": {"approve_payroll"},
 		"expense_audit":       {"approve_findings"},
+		"purchase_to_pay":     {"approve_po", "goods_receipt", "approve_exception", "approve_payment"},
 	}
 	for key, steps := range want {
 		v, ok := c.Workflow(key, "es")

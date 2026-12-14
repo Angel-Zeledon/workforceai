@@ -85,6 +85,10 @@ type SoD struct {
 	// (fin_onboarding.go). A connector of the company implements finrules.Screener.
 	Screener finrules.Screener
 
+	// Canon maps a user id to the identity of the human behind it (the same person with two accounts, ana@acme.com and
+	// ana+compras@acme.com, must be one in the ledger). nil or "" keeps the id.
+	Canon func(ctx context.Context, org, person string) string
+
 	mu      sync.Mutex
 	mem     map[string][]byte
 	OrgID   string
@@ -106,6 +110,28 @@ func (s *SoD) now() time.Time {
 }
 
 func (s *SoD) org(ctx context.Context) string { return OrgFrom(ctx, s.OrgID) }
+
+// canon is the identity of the human behind a user id: two accounts of one person are one in the ledger.
+func (s *SoD) canon(ctx context.Context, org, person string) string {
+	if s == nil || s.Canon == nil || person == "" {
+		return person
+	}
+	if c := s.Canon(ctx, org, person); c != "" {
+		return c
+	}
+	return person
+}
+
+func (s *SoD) canonAll(ctx context.Context, org string, persons []string) []string {
+	out := make([]string, 0, len(persons)*2)
+	for _, p := range persons {
+		out = append(out, p)
+		if c := s.canon(ctx, org, p); c != p {
+			out = append(out, c)
+		}
+	}
+	return out
+}
 
 func (s *SoD) load(ctx context.Context, org, scope string, into any) error {
 	var b []byte
@@ -151,6 +177,7 @@ func (s *SoD) Note(ctx context.Context, person string, c policy.Classification, 
 		return
 	}
 	org := s.org(ctx)
+	person = s.canon(ctx, org, person)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var st dutyState
@@ -190,6 +217,7 @@ func (s *SoD) Conflict(ctx context.Context, org string, ap domain.Approval, pers
 	if mode == policy.SoDOff {
 		return SoDConflict{}, false
 	}
+	persons = s.canonAll(ctx, org, persons)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var st dutyState
@@ -275,6 +303,12 @@ var dutyWords = map[policy.Duty]string{
 	policy.DutyExpenseRecord:      "registrar estos gastos",
 	policy.DutyExpenseAudit:       "hacer la auditoría de estos gastos",
 	policy.DutyExpenseAuditReview: "aprobar los hallazgos de su auditoría",
+
+	policy.DutyRequisition:     "pedir esta compra o preparar su orden",
+	policy.DutyPOApprove:       "aprobar o liberar la orden de compra",
+	policy.DutyGoodsReceipt:    "confirmar la recepción de lo comprado",
+	policy.DutyInvoiceRegister: "registrar la factura del proveedor",
+	policy.DutyMatchOverride:   "aprobar una factura que no cuadraba",
 }
 
 // Words is the sentence of a conflict, for the person (no codes).
@@ -345,6 +379,8 @@ func plannedSubjects(subject string) []string {
 		return []string{"supplier:" + policy.SupplierKey(v)}
 	case "customer":
 		return []string{"customer:" + policy.SupplierKey(v)} // the same key as the customer named in a tool call
+	case "po":
+		return []string{"po:" + policy.PurchaseKey(v)} // the same key as the order named in a tool call
 	}
 	return []string{kind + ":" + policy.NormalizeKey(v)}
 }
