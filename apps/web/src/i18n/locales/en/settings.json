@@ -382,7 +382,12 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "aiAgents": "AI agents",
+      "agentRunsToday": "AI agent runs today",
+      "agentTriggers": "AI agent triggers",
+      "agentPublications": "Published AI agents",
+      "agentMemoryItems": "AI agent memory items"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

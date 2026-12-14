@@ -334,3 +334,29 @@ Seams:
 - `ADDED` **Migration `d3a7c1e5b9f2`** (down `a8c2e4f6b1d3`): `agentrt_agents`, `agentrt_versions`, `agentrt_runs`, `agentrt_steps`, `agentrt_approvals`. Worker job kind `agent_run`.
 - `ADDED` 32 coded errors `agent_*` with en+es strings (14 stored-only codes registered in `tests/_error_codes.py` EXTRA; `AgentError` added to the scanned helpers).
 - `TESTS` `services/api/tests/test_agent_runtime.py`, `apps/web/src/components/agentrt/AgentsPanel.test.tsx`.
+
+## agents-ship (wave 1, branch feat/w1-agents-ship)
+
+Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges the int22 head `b3d5f7a9c1e2` and agentcore `d3a7c1e5b9f2`).
+
+### ADDED
+- **Agents page** (`/workspaces/{ws}/agents`, `/agents/{id}`): builder (form and JSON: model backend workspace provider or LLM endpoint alias, instructions with a prompt-registry picker, tools by family with risk classes and per-tool approval, limits, memory, RAG, guardrails, per-run budget, run-as), versions with diff, playground with a step trace, runs, approvals, triggers, publishing, memory, evaluations, identity and budget. en+es, help tips.
+- **Typed tool families**: `rag:<pipeline>`, `ask_data:<data source>` (governed question: metrics and row security), `saved_query:<id>` (analyst saved queries when installed), `agent:<name>` (multi-agent call, depth cap `PYCARET_AGENTRT_MAX_DEPTH`), plus `remember` / `recall`. `GET /agent-catalog` lists what the workspace has for each family.
+- **Model backend through the gateway**: `model: {backend: "endpoint", alias}` runs decisions through an LLM endpoint alias (budget, rate limits, guardrails, usage rows).
+- **Triggers**: schedule (scheduler job kind `agent_trigger`), inbound webhook (`POST /api/v1/agent-hooks/{id}`, secret shown once), platform event (rides on `webhooks.fire_event` until the activity bus), and a pipeline `agent` step (`pipedag/steps.py`).
+- **Publishing**: alias pinned to a version; OpenAI-compatible `POST /llm/v1/agents/{alias}/chat/completions` (and `model="agent:<alias>"` on the gateway), workspace route `POST /workspaces/{ws}/agent-chat/{alias}`, hosted chat page `/a/<token>` and embeddable iframe (anonymous: every non-read tool waits for an approver; origins, daily cap, IP rate limit), MCP tools `list_published_agents` / `ask_agent`. New API key scope `agent`.
+- **Regression gate**: moving an alias needs a passing evaluation of the new version on the gate task set, at or above the threshold, and no lower than the current version (`409 agent_gate_failed`).
+- **Memory**: conversation threads (last messages in the prompt, 200 kept) and long-term memory per agent with retention and a lexical (BM25) recall; no vector dependency.
+- **Evaluations**: task sets (expected answer, LLM-eval checks, judge rubric, required / forbidden tools, max steps); one run per task; writes simulated, never executed; score and pass/fail.
+- **Agent identity** (optional; default stays "as the initiator"): service user + role + workspace-bound key with chosen scopes, admins only; not counted as a seat.
+- **Budgets and costs**: per-run `budget.max_cost_usd`, monthly budget per agent (`agent_budget_exceeded`), `GET /workspaces/{ws}/agent-costs` and an AI agents section on the Costs page.
+- **Webhook events** `agent.run_finished`, `agent.approval_requested`, `agent.published`; activity events through the `inbox-activity` seam.
+- **Evaluation caps**: `max_agent_triggers` 5, `max_agent_publications` 3, `max_agent_memory_items` 500, `max_agent_eval_cases` 20; usage rows for AI agents, runs today, triggers, publications and memory items.
+- SDK `client.agents`; docs `api/agent-publishing`, `api/agent-operations` (en+es).
+
+### CHANGED
+- `authz`: tag rules for `agent-runtime` / `agent-hooks` / `agent-gateway`; decisions `approval.decide`, publishing `deployment.manage`, triggers `schedule.manage`, identity `apikey.manage`, agent chat `llm.use`.
+- `test_leader_lock.test_migration_chain` checks the single head with Alembic's script graph (tuple `down_revision` merges).
+
+### TESTS
+- `services/api/tests/test_agents_ship.py`, `packages/sdk-python/tests/test_agents.py`, `packages/mcp-server/tests/test_agent_tools.py`, web vitest for the Agents page, public chat, costs and usage.

@@ -15,17 +15,21 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   Activity,
+  Bot,
+  Brain,
   Building2,
   Cpu,
   Database,
   FileUp,
   FolderKanban,
   Gauge,
+  Globe,
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
   Layers,
   Mail,
+  Play,
   Radio,
   RotateCcw,
   Rocket,
@@ -35,6 +39,7 @@ import {
   Timer,
   Users,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -87,6 +92,11 @@ const USAGE_LABEL_KEYS = {
   integration_connections: 'usagePlan.usageLabels.integrationConnections',
   compute_pools: 'usagePlan.usageLabels.computePools',
   pool_nodes: 'usagePlan.usageLabels.poolNodes',
+  ai_agents: 'usagePlan.usageLabels.aiAgents',
+  agent_runs_today: 'usagePlan.usageLabels.agentRunsToday',
+  agent_triggers: 'usagePlan.usageLabels.agentTriggers',
+  agent_publications: 'usagePlan.usageLabels.agentPublications',
+  agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -121,6 +131,11 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   integration_connections: KeyRound,
   compute_pools: Server,
   pool_nodes: Cpu,
+  ai_agents: Bot,
+  agent_runs_today: Play,
+  agent_triggers: Zap,
+  agent_publications: Globe,
+  agent_memory_items: Brain,
 };
 
 const QUOTA_HELP = {
@@ -155,6 +170,11 @@ const QUOTA_HELP = {
   integration_connections: 'workspace.quotaIntegrations',
   compute_pools: 'workspace.quotaComputePools',
   pool_nodes: 'workspace.quotaPoolNodes',
+  ai_agents: 'workspace.quotaAiAgents',
+  agent_runs_today: 'workspace.quotaAgentRuns',
+  agent_triggers: 'workspace.quotaAgentTriggers',
+  agent_publications: 'workspace.quotaAgentPublications',
+  agent_memory_items: 'workspace.quotaAgentMemory',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

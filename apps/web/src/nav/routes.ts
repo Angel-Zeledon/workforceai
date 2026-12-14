@@ -16,6 +16,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
+  Bot,
   Database,
   FolderKanban,
   LayoutDashboard,
@@ -145,6 +146,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'public.privacy', path: '/legal/privacy', level: 'public', section: null, title: 'app.pageTitles.privacy', crumb: 'account' },
   { id: 'public.cookies', path: '/legal/cookies', level: 'public', section: null, title: 'app.pageTitles.cookies', crumb: 'account' },
   { id: 'public.status', path: '/status', level: 'public', section: null, title: 'app.pageTitles.status', crumb: 'account' },
+  { id: 'public.agentChat', path: '/a/:token', level: 'public', section: null, title: 'app.pageTitles.agentChat', crumb: 'account' },
 
   // â”€â”€ global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
@@ -198,6 +200,8 @@ export const ROUTES: readonly RouteDef[] = [
   },
 
   { id: 'workspace.ragOps', path: `${W}/rag`, level: 'auto', section: 'models', title: 'app.pageTitles.ragOps', crumb: 'ragOps', parent: 'workspace.models' },
+  { id: 'workspace.agents', path: `${W}/agents`, level: 'auto', section: 'models', title: 'app.pageTitles.agents', crumb: 'agents', parent: 'workspace.models' },
+  { id: 'workspace.agent', path: `${W}/agents/:agentId`, level: 'auto', section: 'models', title: 'app.pageTitles.agent', crumb: 'agent', parent: 'workspace.agents' },
 
   // Models trained from code (training jobs) or imported: served on the workspace's machines.
   { id: 'workspace.modelPackages', path: `${W}/model-packages`, level: 'auto', section: 'models', title: 'app.pageTitles.modelPackages', crumb: 'modelPackages' },
@@ -348,7 +352,14 @@ export const MAIN_NAV: readonly NavItemDef[] = [
   },
   { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project', workspaceRouteId: 'workspace.pipelines' },
   { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },
-  { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },
+  {
+    section: 'models',
+    label: 'models',
+    icon: Package,
+    routeId: 'workspace.models',
+    scope: 'either',
+    children: [{ key: 'agents', label: 'agents', icon: Bot, routeId: 'workspace.agents' }],
+  },
   { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments', scope: 'either' },
   { section: 'reports', label: 'reports', icon: FileBarChart, routeId: 'workspace.reports', scope: 'workspace' },
 ];

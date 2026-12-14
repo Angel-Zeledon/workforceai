@@ -150,10 +150,13 @@
     "notebookServers": "Servidores de notebooks",
     "deviceSignIn": "Inicio de sesión de la CLI",
     "roles": "Roles y permisos",
-    "identity": "SSO y aprovisionamiento"
+    "identity": "SSO y aprovisionamiento",
+    "agents": "Agentes de IA",
+    "agent": "Agente"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {
-    "featureStore": "Almacén de variables"
+    "featureStore": "Almacén de variables",
+    "agents": "Agentes de IA"
   }
 }

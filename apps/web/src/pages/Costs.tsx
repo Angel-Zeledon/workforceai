@@ -22,6 +22,7 @@ import {
   type CostBudget,
   type CostPrice,
 } from '@/api/costs';
+import { AgentCostsSection } from '@/components/agentrt/AgentCostsSection';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
@@ -478,6 +479,7 @@ export function Costs() {
     <div className="space-y-10">
       <Summary wsId={wsId} />
       <Budgets wsId={wsId} />
+      <AgentCostsSection wsId={wsId} />
       <Idle wsId={wsId} />
       <Prices wsId={wsId} />
     </div>

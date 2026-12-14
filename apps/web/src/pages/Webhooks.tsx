@@ -49,6 +49,9 @@ const EVENT_TYPES = [
   'registry.alias_removed',
   'registry.approval_requested',
   'registry.approval_decided',
+  'agent.run_finished',
+  'agent.approval_requested',
+  'agent.published',
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */

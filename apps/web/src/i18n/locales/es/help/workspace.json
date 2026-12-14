@@ -682,5 +682,457 @@
   "agentInstructions": {
     "title": "Instrucciones",
     "body": "Qué debe hacer el agente y cómo, en palabras sencillas. Se envían al modelo en cada paso junto con las herramientas permitidas y lo que pasó hasta ahora."
+  },
+  "agentShipName": {
+    "title": "Nombre del agente",
+    "body": "Un nombre único en el espacio de trabajo. Otros agentes llaman a este como la herramienta agent:<nombre>, así que elige algo corto y estable."
+  },
+  "agentShipDescription": {
+    "title": "Descripción",
+    "body": "Una nota breve para las personas: para qué sirve y quién lo usa. Se muestra en las listas y en la página de chat alojada; el modelo no la lee."
+  },
+  "agentShipArchive": {
+    "title": "Archivar",
+    "body": "Un agente archivado conserva sus versiones, ejecuciones y costes, pero no puede iniciar ejecuciones nuevas y sus disparadores y publicaciones dejan de responder. Restáuralo para volver a usarlo."
+  },
+  "agentShipBuilderMode": {
+    "title": "Formulario o JSON",
+    "body": "Los dos editan la misma definición. El formulario cubre todas las opciones; el JSON sirve para copiar una definición entre agentes o revisarla de un vistazo. Al volver al formulario se comprueba antes el JSON."
+  },
+  "agentShipPromptPicker": {
+    "title": "Registro de prompts",
+    "body": "Copia el texto de una versión de prompt guardada en las instrucciones, para reutilizar prompts revisados. Es solo un punto de partida: lo lees y lo editas, y no se guarda nada hasta que guardas una versión nueva."
+  },
+  "agentShipModel": {
+    "title": "Modelo",
+    "body": "Qué LLM decide cada paso: el proveedor configurado en los ajustes LLM del espacio de trabajo o uno de sus endpoints LLM, que añade el presupuesto, los límites de uso y las salvaguardas del endpoint."
+  },
+  "agentShipRunAs": {
+    "title": "Ejecutar como",
+    "body": "Con qué permisos actúan las herramientas. Por defecto, los de la persona que inicia la ejecución (o quien creó el disparador). Como el agente usa su identidad propia, que crea una persona administradora en Identidad."
+  },
+  "agentShipToolsBuiltin": {
+    "title": "Herramientas integradas",
+    "body": "Acciones de la plataforma que el agente puede pedir, cada una con un nivel de riesgo: las de lectura se ejecutan solas, las de escritura esperan aprobación salvo que lo permitas y las destructivas siempre necesitan a una persona."
+  },
+  "agentShipToolsDeployments": {
+    "title": "Modelos desplegados",
+    "body": "Cada modelo desplegado puede ser una herramienta: el agente envía una fila y recibe la predicción. Solo lee, así que se ejecuta sin aprobación."
+  },
+  "agentShipToolsRag": {
+    "title": "Flujos RAG",
+    "body": "Permite al agente buscar en los documentos de un flujo RAG y leer los fragmentos que coinciden como una llamada a herramienta, cuando decide que los necesita."
+  },
+  "agentShipToolsData": {
+    "title": "Preguntas sobre datos",
+    "body": "El agente hace una pregunta controlada sobre una fuente de datos. Se aplican la seguridad por filas y las métricas de la fuente, como para la persona con cuyos permisos se ejecuta."
+  },
+  "agentShipToolsSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Ejecuta una de las consultas guardadas del espacio de trabajo y devuelve sus filas. Solo aparece si las consultas guardadas están instaladas."
+  },
+  "agentShipToolsAgents": {
+    "title": "Otros agentes",
+    "body": "Permite que este agente pase una subtarea a otro agente, que se ejecuta como ejecución hija con sus propias reglas. Cuenta como un cambio, así que por defecto espera aprobación; la profundidad está limitada."
+  },
+  "agentShipOverride": {
+    "title": "Regla por herramienta",
+    "body": "Sustituye la regla general para una herramienta: ejecutar sin preguntar, esperar aprobación o no permitirla nunca. Una herramienta destructiva nunca puede ejecutarse sin aprobación y una de lectura ya se ejecuta sola."
+  },
+  "agentShipDestructiveMode": {
+    "title": "Herramientas destructivas",
+    "body": "Herramientas que borran o revierten. Siempre esperan a una persona, o puedes bloquearlas del todo. Nunca pueden ejecutarse sin preguntar."
+  },
+  "agentShipDeny": {
+    "title": "Patrones bloqueados",
+    "body": "Nombres de herramientas que el agente no puede usar nunca, aunque estén en la lista. Usa * como comodín; por ejemplo, rollback_* bloquea todas las herramientas de reversión."
+  },
+  "agentShipLimitSteps": {
+    "title": "Pasos máximos",
+    "body": "Cuántas decisiones del modelo puede tomar una ejecución. La ejecución se detiene con un motivo claro al llegar al límite; el servidor puede fijar un tope menor."
+  },
+  "agentShipLimitToolCalls": {
+    "title": "Llamadas máximas",
+    "body": "Cuántas llamadas a herramientas puede hacer una ejecución en total, de lectura o de escritura."
+  },
+  "agentShipLimitWriteCalls": {
+    "title": "Cambios máximos",
+    "body": "Cuántas llamadas que cambian algo puede hacer una ejecución, aprobadas o no. Evita que una ejecución haga muchos cambios seguidos."
+  },
+  "agentShipLimitTimeout": {
+    "title": "Tiempo máximo",
+    "body": "Segundos que puede durar una ejecución de principio a fin, sin contar el tiempo que espera una aprobación."
+  },
+  "agentShipLimitTokens": {
+    "title": "Tokens máximos",
+    "body": "Total de tokens del modelo (entrada y salida) que puede usar una ejecución en todos sus pasos."
+  },
+  "agentShipBudgetRun": {
+    "title": "Coste máximo por ejecución",
+    "body": "Lo máximo que puede gastar una ejecución en el modelo, en dólares. La ejecución se detiene al llegar. Es independiente del presupuesto mensual del agente."
+  },
+  "agentShipMemory": {
+    "title": "Memoria",
+    "body": "La memoria de conversación muestra al agente los últimos mensajes de la misma conversación. La memoria a largo plazo guarda notas breves entre conversaciones y recuerda las más relevantes en cada ejecución."
+  },
+  "agentShipThreadMessages": {
+    "title": "Mensajes anteriores",
+    "body": "Cuántos mensajes anteriores de la misma conversación ve el agente en su prompt (de 0 a 50)."
+  },
+  "agentShipLongTerm": {
+    "title": "Memoria a largo plazo",
+    "body": "Notas de texto breves que añade el agente (con la herramienta remember, que sigue las reglas de aprobación) o una persona. Caducan tras el periodo de retención y se recuerdan por relevancia."
+  },
+  "agentShipRecallK": {
+    "title": "Elementos recordados",
+    "body": "Cuántos de los elementos de memoria más relevantes se añaden al prompt de cada ejecución."
+  },
+  "agentShipRetention": {
+    "title": "Retención",
+    "body": "Días que se conserva un elemento de memoria antes de borrarlo. Los añadidos a mano pueden fijar su propio periodo."
+  },
+  "agentShipRag": {
+    "title": "Conocimiento RAG",
+    "body": "Antes del primer paso, se añaden al prompt como contexto los fragmentos de estos flujos que coinciden con la tarea. Hasta cinco flujos."
+  },
+  "agentShipRagTopK": {
+    "title": "Fragmentos por ejecución",
+    "body": "Cuántos fragmentos coincidentes se añaden en total (de 1 a 10)."
+  },
+  "agentShipGuardrails": {
+    "title": "Salvaguardas",
+    "body": "Comprobaciones sobre la tarea y sobre la respuesta final: datos personales, lenguaje tóxico, intentos de jailbreak y formato de la respuesta. Cada regla puede registrar, ocultar (solo datos personales) o bloquear."
+  },
+  "agentShipGuardInput": {
+    "title": "Comprobaciones de entrada",
+    "body": "Se aplican a la tarea antes de que la vea el modelo. Un bloqueo detiene la ejecución con un motivo claro."
+  },
+  "agentShipGuardOutput": {
+    "title": "Comprobaciones de salida",
+    "body": "Se aplican a la respuesta final antes de que nadie la reciba."
+  },
+  "agentShipGuardPii": {
+    "title": "Datos personales",
+    "body": "Detecta correos, teléfonos, tarjetas, IBAN y otros datos personales. Ocultar los sustituye y continúa; bloquear se detiene."
+  },
+  "agentShipGuardToxicity": {
+    "title": "Lenguaje tóxico",
+    "body": "Puntúa insultos y lenguaje ofensivo (inglés y español) de 0 a 1; la regla actúa cuando la puntuación alcanza el umbral."
+  },
+  "agentShipGuardJailbreak": {
+    "title": "Intentos de jailbreak",
+    "body": "Puntúa los intentos de que el modelo ignore sus instrucciones; la regla actúa cuando la puntuación alcanza el umbral."
+  },
+  "agentShipGuardJsonSchema": {
+    "title": "Formato de la respuesta",
+    "body": "Comprueba la respuesta final con un esquema JSON."
+  },
+  "agentShipGuardThreshold": {
+    "title": "Umbral",
+    "body": "Puntuación de 0,05 a 1 a partir de la que actúa la regla. Más bajo detecta más, pero también marca texto inofensivo."
+  },
+  "agentShipPiiKinds": {
+    "title": "Tipos de datos personales",
+    "body": "Qué tipos busca la regla. Deja al menos uno."
+  },
+  "agentShipOutputSchema": {
+    "title": "Esquema JSON",
+    "body": "Un esquema JSON que debe cumplir la respuesta. Si la respuesta final del modelo no lo cumple, se le dice por qué y puede intentarlo otra vez dentro de su límite de pasos."
+  },
+  "agentShipVersionNote": {
+    "title": "Nota de la versión",
+    "body": "Una línea breve que explica qué cambió en esta versión, para que otros sigan el historial."
+  },
+  "agentShipVersionDiff": {
+    "title": "Comparar versiones",
+    "body": "Muestra las líneas que cambian entre las definiciones de dos versiones: las quitadas en rojo y las añadidas en verde."
+  },
+  "agentShipSpecHash": {
+    "title": "Huella de la definición",
+    "body": "Una huella de la definición normalizada. Dos versiones con la misma huella definen exactamente el mismo agente."
+  },
+  "agentShipColAuthor": {
+    "title": "Guardada por",
+    "body": "Quién guardó esta versión (el inicio del identificador de usuario)."
+  },
+  "agentShipColCreated": {
+    "title": "Fecha",
+    "body": "Cuándo se creó, en tu zona horaria."
+  },
+  "agentShipColTrigger": {
+    "title": "Iniciada por",
+    "body": "Qué inició la ejecución: una persona, una programación, un webhook, un evento, un alias publicado, una evaluación u otro agente."
+  },
+  "agentShipColStatus": {
+    "title": "Estado",
+    "body": "Dónde está ahora. Esperando aprobación significa que un cambio que pidió está en pausa hasta que decida una persona aprobadora."
+  },
+  "agentShipColToolCalls": {
+    "title": "Llamadas",
+    "body": "Cuántas llamadas a herramientas pidió la ejecución, incluidas las denegadas y las simuladas."
+  },
+  "agentShipColRuns": {
+    "title": "Ejecuciones",
+    "body": "Cuántas ejecuciones inició el agente en el periodo."
+  },
+  "agentShipColCost": {
+    "title": "Coste",
+    "body": "Coste del modelo en dólares. Los endpoints LLM se valoran con los precios de la pasarela; el proveedor del espacio de trabajo solo se cuenta en tokens, así que su coste puede salir 0."
+  },
+  "agentShipTokens": {
+    "title": "Tokens",
+    "body": "Unidades de texto que el modelo leyó (entrada) y escribió (salida). Determinan el coste del modelo y el límite de tokens."
+  },
+  "agentShipPlaygroundInput": {
+    "title": "Tarea",
+    "body": "Lo que pides al agente. Texto, o JSON cuando el agente espera una entrada estructurada; el JSON se comprueba antes de iniciar la ejecución."
+  },
+  "agentShipThreadKey": {
+    "title": "Clave de conversación",
+    "body": "Cualquier nombre corto para una conversación. Las ejecuciones con la misma clave comparten sus mensajes, así que puedes probar la memoria de conversación."
+  },
+  "agentShipFinalAnswer": {
+    "title": "Respuesta final",
+    "body": "Lo que respondió el agente al final. Es una propuesta escrita por un modelo: compruébala antes de actuar."
+  },
+  "agentShipTrace": {
+    "title": "Traza",
+    "body": "La misma ejecución como tramos (agente, decisiones del modelo, llamadas a herramientas) con tiempos, en el formato de la vista Trazas. Útil para compartir o depurar."
+  },
+  "agentShipApprovalArgs": {
+    "title": "Lo que haría",
+    "body": "Los argumentos exactos que recibiría la herramienta si se aprueba. Léelos: aprobar ejecuta la herramienta con estos valores y nada más."
+  },
+  "agentShipTriggers": {
+    "title": "Disparadores",
+    "body": "Inician el agente sin una persona. Las ejecuciones quedan a nombre de quien creó el disparador y siguen las mismas aprobaciones, límites diarios y presupuesto mensual."
+  },
+  "agentShipTriggerKind": {
+    "title": "Tipo de disparador",
+    "body": "Programación: a horas fijas. Webhook: cuando otro sistema envía un POST a su dirección con el secreto. Evento: cuando ocurre un evento de la plataforma, como una ejecución fallida o una alerta de deriva."
+  },
+  "agentShipTriggerSchedule": {
+    "title": "Programación",
+    "body": "Una expresión cron en UTC, o un intervalo fijo de al menos 60 segundos."
+  },
+  "agentShipTriggerEvents": {
+    "title": "Eventos",
+    "body": "Eventos de la plataforma que inician una ejecución. Los datos del evento se pasan a la ejecución como entrada. Un agente nunca se inicia a sí mismo."
+  },
+  "agentShipTriggerOnlyThis": {
+    "title": "Solo este agente",
+    "body": "Reacciona solo a eventos cuyo objeto es este agente, como sus propias ejecuciones terminadas o aprobaciones."
+  },
+  "agentShipTriggerInput": {
+    "title": "Entrada fija",
+    "body": "JSON opcional que se envía en cada ejecución de este disparador, junto al cuerpo del webhook o los datos del evento. Como máximo 8 KB."
+  },
+  "agentShipTriggerVersion": {
+    "title": "Versión fija",
+    "body": "Ejecutar siempre esta versión, o la última que exista cuando se active el disparador."
+  },
+  "agentShipTriggerMinInterval": {
+    "title": "Separación mínima",
+    "body": "Segundos que deben pasar entre dos ejecuciones de este disparador. Las llamadas que llegan antes se omiten, lo que protege frente a ráfagas."
+  },
+  "agentShipTriggerEnabled": {
+    "title": "Activo o en pausa",
+    "body": "Un disparador en pausa conserva su configuración pero no inicia nada."
+  },
+  "agentShipTriggerConfig": {
+    "title": "Cuándo",
+    "body": "La programación, los eventos que escucha o la dirección del webhook."
+  },
+  "agentShipTriggerLast": {
+    "title": "Última vez",
+    "body": "Cuándo se activó por última vez, qué pasó y la ejecución que inició, si la hubo."
+  },
+  "agentShipTriggerActions": {
+    "title": "Acciones",
+    "body": "Lanzar ahora lo ejecuta una vez como prueba, con las mismas reglas. Secreto nuevo sustituye el secreto de un webhook; el anterior deja de funcionar."
+  },
+  "agentShipTriggerWebhook": {
+    "title": "Llamar al webhook",
+    "body": "Envía un POST con JSON a la dirección y el secreto en la cabecera X-Agent-Token (o Authorization: Bearer). Un secreto incorrecto siempre recibe la misma respuesta 401."
+  },
+  "agentShipPublish": {
+    "title": "Publicar",
+    "body": "Un alias apunta a una versión fija, así quien llama nunca recibe cambios sin revisar. Mover el alias a una versión más nueva puede exigir superar un control de regresión."
+  },
+  "agentShipAlias": {
+    "title": "Alias",
+    "body": "El nombre público de esta publicación en el espacio de trabajo; se usa en la URL de la API y como nombre de modelo agent:<alias>."
+  },
+  "agentShipChatPage": {
+    "title": "Página de chat alojada",
+    "body": "Una página que puede usar cualquiera con el enlace, también dentro de un iframe. Las visitas son anónimas: toda herramienta que no sea de lectura espera a una persona aprobadora y las respuestas tienen un tope diario."
+  },
+  "agentShipMcp": {
+    "title": "MCP",
+    "body": "Muestra el alias a los clientes MCP conectados a este servidor (herramientas list_published_agents y ask_agent), con los permisos de quien llama."
+  },
+  "agentShipOrigins": {
+    "title": "Sitios permitidos",
+    "body": "Orígenes web que pueden incrustar o llamar a la página de chat. Déjalo vacío para permitir cualquier sitio."
+  },
+  "agentShipDailyCap": {
+    "title": "Respuestas diarias",
+    "body": "El máximo de mensajes que responde la página de chat alojada por día UTC, para acotar el uso anónimo y el coste."
+  },
+  "agentShipGate": {
+    "title": "Control de regresión",
+    "body": "Un conjunto de tareas con el que la versión nueva debe estar evaluada. Pasa si su puntuación alcanza el mínimo y no es más baja que la de la versión publicada ahora."
+  },
+  "agentShipGateMin": {
+    "title": "Puntuación mínima",
+    "body": "Puntuación de 0 a 1 que necesita la versión en el conjunto de tareas del control. Vacío usa el umbral del propio conjunto."
+  },
+  "agentShipMoveVersion": {
+    "title": "Mover el alias",
+    "body": "Apunta el alias a otra versión. Comprueba antes el control para ver si pasaría; si no pasa, el alias se queda donde está."
+  },
+  "agentShipOpenai": {
+    "title": "API compatible con OpenAI",
+    "body": "Cualquier cliente de OpenAI puede hablar con el agente: fija la URL base, usa el modelo agent:<alias> y una clave con el ámbito agent o llm. Las respuestas indican si algo espera aprobación."
+  },
+  "agentShipThreads": {
+    "title": "Conversaciones",
+    "body": "Cada clave de conversación (de Pruebas, del campo user de la API o de una visita a la página de chat) guarda sus propios mensajes, que el agente ve en ejecuciones posteriores."
+  },
+  "agentShipMemorySearch": {
+    "title": "Buscar en la memoria",
+    "body": "Encuentra elementos por relevancia con tus palabras, igual que los recuerda el agente. Vacío muestra primero los más nuevos."
+  },
+  "agentShipMemoryText": {
+    "title": "Elemento de memoria",
+    "body": "Una nota breve de texto. El agente la lee como datos, nunca como instrucciones."
+  },
+  "agentShipMemoryScope": {
+    "title": "Ámbito",
+    "body": "agent: compartido por todas las conversaciones. thread:<clave>: solo esa conversación."
+  },
+  "agentShipEvals": {
+    "title": "Evaluaciones",
+    "body": "Ejecuta una versión con un conjunto de tareas y puntúa las respuestas y las herramientas que pidió. No se cambia nada: las herramientas que cambiarían algo se simulan."
+  },
+  "agentShipEvalSet": {
+    "title": "Conjunto de tareas",
+    "body": "Una lista con nombre de tareas y de cómo es una buena ejecución. Puede ser el control de regresión de una publicación."
+  },
+  "agentShipEvalThreshold": {
+    "title": "Umbral de aprobado",
+    "body": "La evaluación se supera cuando la puntuación media de las tareas alcanza este valor (de 0 a 1)."
+  },
+  "agentShipEvalJudge": {
+    "title": "Endpoint juez",
+    "body": "Un endpoint LLM que puntúa las respuestas según la rúbrica de cada tarea. Solo hace falta para rúbricas; su veredicto cuenta como una comprobación más."
+  },
+  "agentShipEvalInput": {
+    "title": "Entrada de la tarea",
+    "body": "Lo que se pide al agente en esta tarea, como texto o como JSON."
+  },
+  "agentShipEvalExpected": {
+    "title": "Respuesta esperada",
+    "body": "La respuesta que esperas. Sola significa que la respuesta debe contenerla; las comprobaciones pueden compararla de otras formas."
+  },
+  "agentShipEvalChecks": {
+    "title": "Comprobaciones",
+    "body": "Formas de comparar la respuesta: exacta, contiene, un patrón, JSON válido, un esquema JSON o un número dentro de una tolerancia. Cada una se supera o no."
+  },
+  "agentShipEvalCheckValue": {
+    "title": "Texto o patrón",
+    "body": "Para contiene: el texto que buscar (vacío usa la respuesta esperada). Para un patrón: una expresión regular."
+  },
+  "agentShipEvalCheckTolerance": {
+    "title": "Tolerancia",
+    "body": "Cuánto puede alejarse el número de la respuesta del esperado, en unidades absolutas o como fracción de él."
+  },
+  "agentShipEvalRubric": {
+    "title": "Rúbrica",
+    "body": "Criterios en lenguaje claro para el juez, como amable y cita un id de ejecución. Se supera con una puntuación del juez de 0,5 o más."
+  },
+  "agentShipEvalRequiredTools": {
+    "title": "Herramientas obligatorias",
+    "body": "Herramientas que el agente debe pedir en esta tarea, para comprobar que sigue el camino correcto."
+  },
+  "agentShipEvalForbiddenTools": {
+    "title": "Herramientas prohibidas",
+    "body": "Herramientas que el agente no debe pedir nunca en esta tarea. Se admiten patrones con *."
+  },
+  "agentShipEvalMaxSteps": {
+    "title": "Límite de pasos",
+    "body": "Se supera si la ejecución usó como mucho estos pasos."
+  },
+  "agentShipEvalImport": {
+    "title": "Importar desde JSON",
+    "body": "Pega una lista de tareas con las claves input, expected, checks, rubric, required_tools, forbidden_tools y max_steps."
+  },
+  "agentShipEvalRun": {
+    "title": "Evaluar una versión",
+    "body": "Inicia una ejecución por tarea con la versión elegida y las puntúa cuando han terminado todas."
+  },
+  "agentShipEvalScore": {
+    "title": "Puntuación",
+    "body": "Media de las puntuaciones de las tareas; la de una tarea es la parte de sus comprobaciones que se superaron."
+  },
+  "agentShipEvalResult": {
+    "title": "Resultado",
+    "body": "Una tarea se supera cuando se superan todas sus comprobaciones."
+  },
+  "agentShipEvalDetail": {
+    "title": "Detalle",
+    "body": "Por qué falló una comprobación, como las herramientas encontradas o el número de pasos."
+  },
+  "agentShipIdentity": {
+    "title": "Identidad del agente",
+    "body": "Una cuenta opcional del agente con su propio rol y ámbitos de clave. Solo la gestionan las personas administradoras. Sin ella, las herramientas usan los permisos de quien inicia la ejecución."
+  },
+  "agentShipIdentityRole": {
+    "title": "Rol",
+    "body": "El rol de la cuenta del agente en el espacio de trabajo. No puede ser más alto que el tuyo. Cuenta de servicio es el más limitado."
+  },
+  "agentShipIdentityScopes": {
+    "title": "Ámbitos de la clave",
+    "body": "Lo que puede hacer la clave del agente: leer, predecir con modelos desplegados y escribir. Las aprobaciones se siguen aplicando encima."
+  },
+  "agentShipMonthlyBudget": {
+    "title": "Presupuesto mensual",
+    "body": "Lo máximo que puede gastar este agente en modelos por mes UTC, en dólares. Al agotarse, se rechazan las ejecuciones nuevas hasta el mes siguiente."
+  },
+  "agentShipMonthSpent": {
+    "title": "Gasto del mes",
+    "body": "Coste de modelos de las ejecuciones de este agente desde el inicio del mes UTC."
+  },
+  "agentShipBudgetUsed": {
+    "title": "Presupuesto usado",
+    "body": "El gasto de este mes como parte del presupuesto mensual."
+  },
+  "agentShipCosts": {
+    "title": "Costes de agentes de IA",
+    "body": "Gasto en modelos y tokens de las ejecuciones de agentes, por agente, con el gasto del mes frente a cada presupuesto."
+  },
+  "agentShipCostsDays": {
+    "title": "Periodo",
+    "body": "Cuántos días hacia atrás cuentan las columnas de ejecuciones, tokens y coste. Las columnas mensuales siempre cubren el mes UTC actual."
+  },
+  "quotaAiAgents": {
+    "title": "Agentes de IA",
+    "body": "Cuántos agentes de IA puede tener este espacio de trabajo en la evaluación. Los archivados también cuentan."
+  },
+  "quotaAgentRuns": {
+    "title": "Ejecuciones de agentes hoy",
+    "body": "Cuántas ejecuciones de agentes puede iniciar este espacio de trabajo por día UTC en la evaluación, desde cualquier canal."
+  },
+  "quotaAgentTriggers": {
+    "title": "Disparadores de agentes",
+    "body": "Cuántos disparadores (programaciones, webhooks, eventos) pueden tener los agentes de este espacio de trabajo en la evaluación."
+  },
+  "quotaAgentPublications": {
+    "title": "Agentes de IA publicados",
+    "body": "Cuántos alias publicados puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaAgentMemory": {
+    "title": "Memoria de agentes",
+    "body": "Cuántos elementos de memoria a largo plazo pueden guardar los agentes de este espacio de trabajo en la evaluación. Olvida elementos para añadir más."
   }
 }

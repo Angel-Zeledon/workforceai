@@ -60,6 +60,8 @@ const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ defaul
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
+const Agents = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.Agents })));
+const PublicAgentChat = lazy(() => import('@/pages/PublicAgentChat').then((m) => ({ default: m.PublicAgentChat })));
 const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
 const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
@@ -150,6 +152,7 @@ function AppRoutes() {
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
       <Route path="/legal/cookies" element={<Cookies />} />
+      <Route path="/a/:token" element={<PublicAgentChat />} />
       <Route
         element={
           <AuthGate>
@@ -300,6 +303,8 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/labeling/:projectId" element={<LabelingProject />} />
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
+        <Route path="/workspaces/:wsId/agents" element={<Agents />} />
+        <Route path="/workspaces/:wsId/agents/:agentId" element={<Agents />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"
           element={<Datasets />}
