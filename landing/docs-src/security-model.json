@@ -238,7 +238,7 @@
           "No hay certificaciones (ni SOC 2 ni ISO) y el proyecto no está preparado para entornos empresariales regulados. Esta es la lista de límites conocidos:"
         ],
         "list": [
-          "El inicio de sesión único es solo OIDC: SAML no está implementado.",
+          "SAML 2.0 y SCIM están construidos y probados con proveedores de identidad simulados; todavía no se validaron con el directorio de un cliente.",
           "La exportación de auditoría es un volcado en JSONL o CSV sin firma y la cadena no se ancla fuera del servidor de forma automática (`GET /audit/verify` admite un ancla que la empresa guarde por su cuenta, y el envío al SIEM copia la cadena fuera de la plataforma).",
           "La cola de trabajos es compartida y durable (reservas en Postgres: cualquier instancia retoma lo de una instancia caída), pero las reservas de presupuesto y algunos contadores en memoria no se han probado con varias réplicas.",
           "Una llamada ya enviada al runtime termina aunque se active el kill switch.",
@@ -479,7 +479,7 @@
           "There are no certifications (neither SOC 2 nor ISO) and the project is not ready for regulated enterprise environments. These are the known limits:"
         ],
         "list": [
-          "Single sign-on is OIDC only: SAML is not implemented.",
+          "SAML 2.0 and SCIM are built and tested with simulated identity providers; they have not yet been validated with a customer's directory.",
           "Audit export is an unsigned JSONL or CSV dump and the chain is not anchored off the server automatically (`GET /audit/verify` accepts an anchor the company saves on its own, and SIEM streaming copies the chain out of the platform).",
           "The job queue is shared and durable (leases in Postgres: any instance picks up the work of a dead one), but budget reservations and some in-memory counters have not been tested with several replicas.",
           "A call already sent to the runtime finishes even if the kill switch is activated.",

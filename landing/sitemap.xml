@@ -99,6 +99,34 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/proteccion-de-datos/"/>
   </url>
   <url>
+    <loc>https://workforceai.es/docs/modelos-y-proveedores/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/modelos-y-proveedores/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/models-and-providers/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/modelos-y-proveedores/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/docs/models-and-providers/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/modelos-y-proveedores/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/models-and-providers/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/modelos-y-proveedores/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/docs/reglas-de-capacidades/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/reglas-de-capacidades/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/capability-rules/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/reglas-de-capacidades/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/docs/capability-rules/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/reglas-de-capacidades/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/capability-rules/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/reglas-de-capacidades/"/>
+  </url>
+  <url>
     <loc>https://workforceai.es/docs/referencia-api/</loc>
     <lastmod>2026-12-14</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/referencia-api/"/>
@@ -111,6 +139,20 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/referencia-api/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/api-reference/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/referencia-api/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/docs/api-publica/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/api-publica/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/public-api/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/api-publica/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/docs/public-api/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/api-publica/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/public-api/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/api-publica/"/>
   </url>
   <url>
     <loc>https://workforceai.es/docs/integraciones-y-canales/</loc>
@@ -281,6 +323,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/primera-semana/"/>
   </url>
   <url>
+    <loc>https://workforceai.es/guia/modo-practica/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/modo-practica/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/practice-mode/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/modo-practica/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/practice-mode/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/modo-practica/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/practice-mode/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/modo-practica/"/>
+  </url>
+  <url>
     <loc>https://workforceai.es/guia/tu-chat/</loc>
     <lastmod>2026-12-14</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/tu-chat/"/>
@@ -295,6 +351,34 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/tu-chat/"/>
   </url>
   <url>
+    <loc>https://workforceai.es/guia/vista-de-campo/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/vista-de-campo/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/field-view/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/vista-de-campo/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/field-view/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/vista-de-campo/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/field-view/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/vista-de-campo/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/guia/donde-ya-trabajas/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/donde-ya-trabajas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/work-where-you-are/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/donde-ya-trabajas/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/work-where-you-are/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/donde-ya-trabajas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/work-where-you-are/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/donde-ya-trabajas/"/>
+  </url>
+  <url>
     <loc>https://workforceai.es/guia/mi-departamento/</loc>
     <lastmod>2026-12-14</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/mi-departamento/"/>
@@ -307,6 +391,20 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/mi-departamento/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/my-department/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/mi-departamento/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/guia/mi-plantilla/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/mi-plantilla/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/my-template/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/mi-plantilla/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/my-template/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/mi-plantilla/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/my-template/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/mi-plantilla/"/>
   </url>
   <url>
     <loc>https://workforceai.es/guia/empresa/</loc>
@@ -433,6 +531,20 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/habilidades/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/skills/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/habilidades/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/guia/capacidades/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/capacidades/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/capabilities/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/capacidades/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/guide/capabilities/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/guia/capacidades/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/guide/capabilities/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/guia/capacidades/"/>
   </url>
   <url>
     <loc>https://workforceai.es/guia/tienda-y-monedas/</loc>

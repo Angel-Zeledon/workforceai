@@ -46,12 +46,13 @@
         "h": "Identidad para empresas: SSO, MFA y SCIM",
         "list": [
           "Inicio de sesión único con cualquier proveedor OpenID Connect (Okta, Entra ID, Google Workspace…): flujo de código con PKCE, `state` y `nonce`, y tokens firmados solo con RS256 o ES256. El secreto de cliente se guarda cifrado en la bóveda.",
+          "SAML 2.0 por organización: la aserción debe venir firmada con una clave de los metadatos que dio la administración (no hay ajuste que acepte aserciones sin firmar), se acepta una sola vez y solo por la organización para la que se emitió. Probado con un proveedor de identidad simulado; todavía no con el de un cliente.",
           "Dominios verificados con un registro DNS TXT, que se vuelve a comprobar cada 24 horas. El SSO y la creación de cuentas por dominio solo funcionan con dominios verificados.",
           "Verificación en dos pasos con app de autenticación (TOTP) y 8 códigos de recuperación. Una organización puede exigirla a todos sus miembros: quien no la tenga debe activarla antes de recibir sesión.",
           "Una organización puede imponer el SSO y desactivar el inicio de sesión con contraseña. Los owners conservan la contraseña como acceso de emergencia.",
           "Aprovisionamiento SCIM 2.0 (usuarios y grupos) con un token por organización guardado como hash. Desactivar a una persona quita su membresía y revoca sus sesiones en esa organización al momento."
         ],
-        "note": "La política de MFA o SSO obligatorio se comprueba al iniciar sesión con contraseña y al cambiar de organización; las sesiones que ya estaban abiertas no se cierran al activarla. SAML no está implementado."
+        "note": "La política de MFA o SSO obligatorio se comprueba al iniciar sesión con contraseña y al cambiar de organización; las sesiones que ya estaban abiertas no se cierran al activarla."
       },
       {
         "h": "Roles y permisos",
@@ -158,8 +159,8 @@
             ],
             [
               "SSO con SAML",
-              "No existe",
-              "El SSO es solo OpenID Connect."
+              "Parcial",
+              "Construido y probado con un proveedor de identidad simulado; todavía no con el de un cliente."
             ],
             [
               "Roles personalizados",
@@ -173,18 +174,18 @@
             ],
             [
               "Autoservicio para exportar o borrar una cuenta individual",
-              "No existe",
-              "La exportación y el borrado son por organización; para una cuenta, solicitud a info@workforceai.es."
+              "Parcial",
+              "Cada persona puede descargar sus datos; el borrado y la exportación de una persona los hace Cumplimiento sin romper la cadena de auditoría, salvo retención legal."
             ],
             [
               "Elección de residencia de datos",
-              "No existe",
-              "Un único servidor; no se puede elegir región."
+              "Parcial",
+              "Una política de región descarta a los proveedores de IA fuera de las regiones permitidas. Los datos en reposo quedan donde instales la plataforma."
             ],
             [
               "Claves de cifrado en un KMS",
-              "No existe",
-              "La KEK se entrega por variable de entorno (`CONNECTIONS_KEK`)."
+              "Parcial",
+              "Llave propia (BYOK) con adaptadores para AWS KMS, Google Cloud KMS, Azure Key Vault y HashiCorp Vault, probados con servidores simulados y no contra la nube real."
             ],
             [
               "Exportación de auditoría firmada o anclada fuera",
@@ -208,8 +209,8 @@
             ],
             [
               "Página pública de estado",
-              "No existe",
-              "Sin historial público de incidentes ni de disponibilidad."
+              "Parcial",
+              "Hay una página pública de estado del servicio en /estado; mira también la página de estado de cumplimiento del centro de confianza."
             ],
             [
               "Documentos legales publicados (privacidad, términos, DPA)",
@@ -264,12 +265,13 @@
         "h": "Enterprise identity: SSO, MFA and SCIM",
         "list": [
           "Single sign-on with any OpenID Connect provider (Okta, Entra ID, Google Workspace…): code flow with PKCE, `state` and `nonce`, and tokens signed only with RS256 or ES256. The client secret is stored encrypted in the vault.",
+          "SAML 2.0 per organization: the assertion must be signed by a key in the metadata the administrator supplied (no setting accepts unsigned assertions), is accepted once and only by the organization it was issued for. Tested with a simulated identity provider; not yet with a customer's.",
           "Domains verified with a DNS TXT record, re-checked every 24 hours. SSO and domain-based account creation only work with verified domains.",
           "Two-step verification with an authenticator app (TOTP) and 8 recovery codes. An organization can require it of all its members: anyone without it must enroll before getting a session.",
           "An organization can enforce SSO and turn off password sign-in. Owners keep their password as emergency access.",
           "SCIM 2.0 provisioning (users and groups) with one token per organization stored as a hash. Deactivating a person removes their membership and revokes their sessions in that organization at once."
         ],
-        "note": "The required MFA or SSO policy is checked at password sign-in and when switching organizations; sessions that were already open are not closed when it is turned on. SAML is not implemented."
+        "note": "The required MFA or SSO policy is checked at password sign-in and when switching organizations; sessions that were already open are not closed when it is turned on."
       },
       {
         "h": "Roles and permissions",
@@ -376,8 +378,8 @@
             ],
             [
               "SAML SSO",
-              "Does not exist",
-              "SSO is OpenID Connect only."
+              "Partial",
+              "Built and tested with a simulated identity provider; not yet with a customer's."
             ],
             [
               "Custom roles",
@@ -391,18 +393,18 @@
             ],
             [
               "Self-service export or deletion of an individual account",
-              "Does not exist",
-              "Export and deletion work per organization; for an account, send a request to info@workforceai.es."
+              "Partial",
+              "Each person can download their data; Compliance performs a person's deletion and export without breaking the audit chain, unless there is a legal hold."
             ],
             [
               "Choice of data residency",
-              "Does not exist",
-              "A single server; a region cannot be chosen."
+              "Partial",
+              "A region policy drops AI providers outside the allowed regions. Data at rest stays wherever you install the platform."
             ],
             [
               "Encryption keys in a KMS",
-              "Does not exist",
-              "The KEK is supplied through an environment variable (`CONNECTIONS_KEK`)."
+              "Partial",
+              "Own key (BYOK) with adapters for AWS KMS, Google Cloud KMS, Azure Key Vault and HashiCorp Vault, tested with simulated servers and not against the real cloud."
             ],
             [
               "Signed or externally anchored audit export",
@@ -426,8 +428,8 @@
             ],
             [
               "Public status page",
-              "Does not exist",
-              "No public incident or availability history."
+              "Partial",
+              "There is a public service status page at /estado; see also the compliance status page of the trust center."
             ],
             [
               "Published legal documents (privacy, terms, DPA)",

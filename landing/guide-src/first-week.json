@@ -7,7 +7,9 @@
   "related": [
     "your-chat",
     "my-department",
-    "company-view"
+    "company-view",
+    "practice-mode",
+    "field-view"
   ],
   "es": {
     "title": "Tu primera semana",
@@ -42,6 +44,15 @@
           "Día 3: Despliegue y Pilotos: decide a qué departamentos se abre primero.",
           "Día 4: «Presupuesto e imputación»: fija topes y qué pasa al alcanzarlos (avisar, pedir aprobación o detener).",
           "Día 5: «Trazabilidad y auditoría»: consulta una conversación y el registro; ahí queda todo lo que se hace."
+        ]
+      },
+      {
+        "h": "Practica sin riesgo y pide ayuda",
+        "list": [
+          "Modo práctica: tu líder puede instalar datos de ejemplo para que ensayes sin tocar datos reales. Lo practicado está marcado como ejemplo y no cuenta en ninguna métrica. Más en «Arranque de un departamento y modo práctica».",
+          "Formularios guiados: cada solicitud típica de tu departamento tiene un formulario que te pide los datos en campos concretos.",
+          "Ayuda «(?)»: junto a muchos conceptos del producto hay un «(?)». Pasa el cursor, enfócalo o tócalo para leer una explicación breve, con un enlace a esta guía.",
+          "Si trabajas de pie o en ruta, usa la «Vista de campo» desde el teléfono."
         ]
       },
       {
@@ -86,6 +97,15 @@
           "Day 3: Rollout and Pilots: decide which departments open first.",
           "Day 4: \"Budget and chargeback\": set caps and what happens when they are reached (warn, ask for approval or stop).",
           "Day 5: \"Traceability and audit\": consult a conversation and the log; everything that is done is recorded there."
+        ]
+      },
+      {
+        "h": "Practice without risk and ask for help",
+        "list": [
+          "Practice mode: your lead can install sample data so you can rehearse without touching real data. What is practiced is marked as sample and counts in no metric. More in «Starting a department and practice mode».",
+          "Guided forms: each typical request in your department has a form that asks for the data in specific fields.",
+          "«(?)» help: next to many product concepts there is a «(?)». Hover, focus or tap it to read a short explanation, with a link to this guide.",
+          "If you work on your feet or on the road, use the «Field view» from your phone."
         ]
       },
       {
