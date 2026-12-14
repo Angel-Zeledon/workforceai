@@ -114,6 +114,8 @@ class UsageItem(BaseModel):
         "transform_models",
         "transform_runs_today",
         "data_contracts",
+        "glossary_terms",
+        "catalog_llm_today",
         "rls_policies",
         "embed_tokens",
         "dashboards",
