@@ -2,7 +2,11 @@
 import type { Certification, FreshnessInfo, SensitivityClass } from '@/api/catalog';
 import { certPill, freshPill, scorePill, sensPill, useC } from './helpers';
 
-export { ErrorLine, Field, Section, inputCls } from '@/components/transforms/common';
+import { ErrorLine, Field, Section } from '@/components/transforms/common';
+
+// eslint-disable-next-line react-refresh/only-export-components -- shared constant re-exported with the pieces
+export { inputCls } from '@/components/transforms/common';
+export { ErrorLine, Field, Section };
 
 export function CertBadge({ value }: { value: Certification }) {
   const c = useC();
