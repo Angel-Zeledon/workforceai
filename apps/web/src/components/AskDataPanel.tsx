@@ -6,6 +6,7 @@
  * written from that result. "How this was computed" lists the plan. Without
  * an AI model only the guided builder is offered; it sends the same plans.
  */
+import { playCue } from '@/lib/sounds';
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,6 +73,7 @@ export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
     onSuccess: () => {
       setQuestion('');
       void refresh();
+      playCue('message', { longJob: true });
     },
   });
   const run = useMutation({

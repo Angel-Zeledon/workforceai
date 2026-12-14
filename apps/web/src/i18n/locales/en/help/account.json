@@ -90,5 +90,45 @@
   "verifyLink": {
     "title": "Verification link",
     "body": "Opening the link proves the address is yours. It works once and expires after a day; request a new one if it fails."
+  },
+  "soundsMaster": {
+    "title": "Play sounds",
+    "body": "Turns every notification sound on or off for your account. The click sound stays off until you switch it on."
+  },
+  "soundsVolume": {
+    "title": "Volume",
+    "body": "How loud the sounds are, relative to your device volume. Even at 100% they are kept soft."
+  },
+  "soundsQuiet": {
+    "title": "Quiet hours",
+    "body": "No sounds between these times, on this account. A range that crosses midnight, such as 22:00 to 08:00, works."
+  },
+  "soundSuccess": {
+    "title": "Finished",
+    "body": "A short rising tone when a run, training or deployment you follow ends well."
+  },
+  "soundFailure": {
+    "title": "Failed",
+    "body": "A short falling tone when a run or job fails."
+  },
+  "soundAlert": {
+    "title": "Alert",
+    "body": "Three quick tones for monitoring, drift or service-level alerts. It also plays when the tab is hidden."
+  },
+  "soundApproval": {
+    "title": "Approval requested",
+    "body": "A calm two-note tone when something waits for your decision. It also plays when the tab is hidden."
+  },
+  "soundMention": {
+    "title": "Mention or comment",
+    "body": "A bright ping when someone mentions you or comments on your work."
+  },
+  "soundMessage": {
+    "title": "Reply",
+    "body": "A soft blip when an assistant or agent answers."
+  },
+  "soundClick": {
+    "title": "Click confirmation",
+    "body": "A tiny tick when you confirm an action. Off by default."
   }
 }

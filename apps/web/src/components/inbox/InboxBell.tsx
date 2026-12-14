@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { inboxApi, type InboxItem } from '@/api/inbox';
+import { useAuthStore } from '@/state/auth';
+import { useSoundSettings } from '@/state/sounds';
+import { useInboxSound } from '@/hooks/useSoundCues';
 import { InboxList } from './InboxList';
 
 /** How often the number on the bell is refreshed (ms). */
@@ -32,6 +35,17 @@ export function InboxBell({ wsId: wsProp }: InboxBellProps) {
     refetchInterval: BELL_POLL_MS,
     retry: false,
   });
+  // Notification sounds: look at the newest unread items only when the count changes.
+  useSoundSettings();
+  const selfId = useAuthStore((s) => s.user?.id ?? null);
+  const fresh = useQuery({
+    queryKey: ['inbox', 'sound', unread.data ?? 0],
+    queryFn: () => inboxApi.list({ unread: true, limit: 10 }),
+    enabled: unread.isSuccess,
+    retry: false,
+    staleTime: Infinity,
+  });
+  useInboxSound(fresh.data?.items, selfId);
   const latest = useQuery({
     queryKey: ['inbox', 'latest'],
     queryFn: () => inboxApi.list({ limit: 8 }),

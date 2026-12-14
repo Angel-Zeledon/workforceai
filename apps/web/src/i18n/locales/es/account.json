@@ -63,7 +63,11 @@
     "existingKey": "¿Ya tienes una clave con permisos de leer, escribir y predecir? Úsala en lugar de YOUR_API_KEY.",
     "configTitle": "2. Pega esta configuración",
     "clientLabel": "Editor",
-    "client": { "claude": "Claude Code", "cursor": "Cursor", "vscode": "VS Code" },
+    "client": {
+      "claude": "Claude Code",
+      "cursor": "Cursor",
+      "vscode": "VS Code"
+    },
     "intoFile": "Guárdala en {{file}} (raíz del proyecto):",
     "intoTerminal": "Ejecuta esto en tu terminal:",
     "placeholderHint": "Cambia YOUR_API_KEY por tu clave, o crea una a la izquierda para rellenarla.",
@@ -76,7 +80,8 @@
     "profile": "Perfil",
     "apiKeys": "Claves de API",
     "label": "Secciones de la cuenta",
-    "security": "Seguridad"
+    "security": "Seguridad",
+    "sounds": "Sonidos"
   },
   "security": {
     "title": "Verificación en dos pasos",
@@ -165,6 +170,51 @@
       "body": "Ponle un nombre y sigue las indicaciones del navegador. La llave de acceso se guarda en este dispositivo o en tu gestor de contraseñas y te pide la huella, la cara o el PIN.",
       "defaultName": "Llave de acceso",
       "added": "Se añadió la llave de acceso. La próxima vez, elige «Entrar con una llave de acceso» en la página de inicio de sesión."
+    }
+  },
+  "sounds": {
+    "header": "Sonidos de notificación",
+    "cuesHeader": "Sonidos",
+    "quietHeader": "Horas de silencio",
+    "intro": "Sonidos breves y suaves para lo que necesita tu atención. Nunca sustituyen las insignias y los mensajes en pantalla. El navegador solo permite sonido después de que hayas hecho clic o escrito en la página una vez.",
+    "master": "Reproducir sonidos",
+    "volume": "Volumen",
+    "sample": "Probar",
+    "sampleFor": "Probar sonido: {{cue}}",
+    "cueSwitch": "Sonido: {{cue}}",
+    "quiet": "Horas de silencio",
+    "from": "De",
+    "to": "a",
+    "rules": "Como máximo un sonido cada 2 segundos. Con la pestaña oculta solo suenan las alertas y las peticiones de aprobación. No suena nada por lo que acabas de hacer tú, salvo cuando termina un trabajo largo.",
+    "cue": {
+      "success": {
+        "label": "Terminado",
+        "hint": "Una ejecución, un entrenamiento o un despliegue terminó bien."
+      },
+      "failure": {
+        "label": "Falló",
+        "hint": "Una ejecución o un trabajo falló."
+      },
+      "alert": {
+        "label": "Alerta",
+        "hint": "Monitorización, deriva o incumplimiento de un nivel de servicio."
+      },
+      "approval": {
+        "label": "Aprobación solicitada",
+        "hint": "Algo espera tu decisión en la bandeja."
+      },
+      "mention": {
+        "label": "Mención o comentario",
+        "hint": "Alguien te mencionó o comentó."
+      },
+      "message": {
+        "label": "Respuesta",
+        "hint": "Un asistente o agente te respondió."
+      },
+      "click": {
+        "label": "Confirmación al hacer clic",
+        "hint": "Un tic mínimo al confirmar una acción. Desactivado por defecto."
+      }
     }
   }
 }

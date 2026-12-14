@@ -83,15 +83,38 @@ class NavGroupsState(BaseModel):
     )
 
 
+SOUND_CUES = ("success", "failure", "alert", "approval", "mention", "message", "click")
+
+
+class QuietHours(BaseModel):
+    model_config = _STRICT
+    enabled: bool = False
+    start: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(default="08:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class SoundsState(BaseModel):
+    """``ui.sounds``: notification sounds (master switch, volume, per-cue toggles, quiet hours)."""
+
+    model_config = _STRICT
+    enabled: bool = True
+    volume: float = Field(default=0.6, ge=0, le=1)
+    cues: dict[Literal["success", "failure", "alert", "approval", "mention", "message", "click"], bool] = Field(
+        default_factory=dict
+    )
+    quiet: QuietHours | None = None
+
+
 #: key -> schema. The only keys this API stores.
 SCHEMAS: dict[str, type[BaseModel]] = {
     "ui.persona": PersonaState,
     "ui.recents": RecentsState,
     "ui.pins": PinsState,
     "ui.navGroups": NavGroupsState,
+    "ui.sounds": SoundsState,
 }
 
-UiKey = Annotated[str, Path(pattern=r"^ui\.(persona|recents|pins|navGroups)$")]
+UiKey = Annotated[str, Path(pattern=r"^ui\.(persona|recents|pins|navGroups|sounds)$")]
 
 
 class UiStateWrite(BaseModel):

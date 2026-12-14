@@ -78,6 +78,10 @@ def test_values_are_validated_per_key(client) -> None:  # noqa: F811
         f"{API}/ui.navGroups", json={"value": {"open": {"nope": True}}}, headers=admin
     )
     assert bad_group.status_code == 422
+    sounds = {"enabled": True, "volume": 0.5, "cues": {"click": False}, "quiet": {"enabled": True, "start": "22:00", "end": "07:30"}}
+    assert client.put(f"{API}/ui.sounds", json={"value": sounds}, headers=admin).status_code == 200
+    assert client.put(f"{API}/ui.sounds", json={"value": {"volume": 3}}, headers=admin).status_code == 422
+    assert client.put(f"{API}/ui.sounds", json={"value": {"cues": {"boom": True}}}, headers=admin).status_code == 422
 
 
 def test_unknown_keys_and_large_values_are_refused(client) -> None:  # noqa: F811

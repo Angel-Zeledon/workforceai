@@ -90,5 +90,45 @@
   "verifyLink": {
     "title": "Enlace de verificación",
     "body": "Abrir el enlace demuestra que la dirección es tuya. Funciona una vez y caduca al día; pide otro si falla."
+  },
+  "soundsMaster": {
+    "title": "Reproducir sonidos",
+    "body": "Activa o desactiva todos los sonidos de notificación de tu cuenta. El sonido de clic sigue desactivado hasta que lo actives."
+  },
+  "soundsVolume": {
+    "title": "Volumen",
+    "body": "Qué tan fuertes suenan, en relación con el volumen del dispositivo. Incluso al 100 % se mantienen suaves."
+  },
+  "soundsQuiet": {
+    "title": "Horas de silencio",
+    "body": "Sin sonidos entre estas horas, en esta cuenta. Sirve un rango que cruza la medianoche, como de 22:00 a 08:00."
+  },
+  "soundSuccess": {
+    "title": "Terminado",
+    "body": "Un tono breve ascendente cuando una ejecución, entrenamiento o despliegue que sigues termina bien."
+  },
+  "soundFailure": {
+    "title": "Falló",
+    "body": "Un tono breve descendente cuando falla una ejecución o un trabajo."
+  },
+  "soundAlert": {
+    "title": "Alerta",
+    "body": "Tres tonos rápidos para alertas de monitorización, deriva o nivel de servicio. También suena con la pestaña oculta."
+  },
+  "soundApproval": {
+    "title": "Aprobación solicitada",
+    "body": "Un tono tranquilo de dos notas cuando algo espera tu decisión. También suena con la pestaña oculta."
+  },
+  "soundMention": {
+    "title": "Mención o comentario",
+    "body": "Un ping brillante cuando alguien te menciona o comenta tu trabajo."
+  },
+  "soundMessage": {
+    "title": "Respuesta",
+    "body": "Un suave pitido cuando un asistente o agente responde."
+  },
+  "soundClick": {
+    "title": "Confirmación al hacer clic",
+    "body": "Un tic mínimo al confirmar una acción. Desactivado por defecto."
   }
 }
