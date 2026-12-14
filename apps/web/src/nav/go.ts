@@ -20,6 +20,7 @@ export const GO_SECTIONS = [
   // nav-personas: Home, Projects and the pages that left Settings / Models.
   'home',
   'projects',
+  'inbox',
   'knowledge',
   'metrics',
   'costs',
@@ -45,7 +46,7 @@ const ALIASES: Record<string, string> = {
 };
 
 /** Workspace pages addressed by the same slug as their URL. */
-const WORKSPACE_PAGES = new Set(['projects', 'knowledge', 'metrics', 'costs', 'schedules', 'templates', 'llm-endpoints', 'prompts', 'traces']);
+const WORKSPACE_PAGES = new Set(['projects', 'inbox', 'knowledge', 'metrics', 'costs', 'schedules', 'templates', 'llm-endpoints', 'prompts', 'traces']);
 
 export function goPath(userId: string | null | undefined, rawSection: string | undefined): string {
   const mem = readNavMemory(userId);

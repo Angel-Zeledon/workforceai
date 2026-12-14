@@ -19,6 +19,7 @@ import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
 import { dataSourcesApi, notebooksApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { Button } from '@/components/ui/Button';
 import { LiteLimitsBanner } from '@/components/notebooks/LiteLimitsBanner';
 import { NotebookActions } from '@/components/notebooks/NotebookActions';
@@ -358,6 +359,7 @@ export function NotebookEditor() {
 
   return (
     <div className="space-y-3">
+      <DesktopHint id="notebook" />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" icon={ArrowLeft} onClick={() => void back()}>
           {t('notebooks.lite.back')}

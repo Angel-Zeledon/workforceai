@@ -29,6 +29,7 @@ import { MeasureEditor } from '@/components/semantic/MeasureEditor';
 import { ResultView } from '@/components/semantic/ResultView';
 import { Row, SelectField, TextField } from '@/components/semantic/fields';
 import { joinRequest, splitRequest, LEVELS_LIST, type BuilderState } from '@/components/semantic/semanticEditor';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -151,6 +152,7 @@ function Editor({ wsId, model, onClose }: EditorProps) {
 
   return (
     <div className="space-y-5">
+      <DesktopHint id="semantic-model" />
       <SectionHeader
         title={model ? t('semantic.editTitle', { name: model.name }) : t('semantic.newTitle')}
         description={t('semantic.editorHint')}

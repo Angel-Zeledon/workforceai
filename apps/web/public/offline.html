@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f1e45" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/mymlflow-icon-48.png" />
+    <title>mymlflow - offline</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #f6f6f8; color: #18181b; }
+      main { max-width: 420px; text-align: center; padding: 28px 24px; border: 1px solid #ececef; border-radius: 16px; background: #fff; }
+      img { width: 56px; height: 56px; border-radius: 14px; }
+      h1 { font-size: 19px; margin: 16px 0 8px; }
+      p { font-size: 14px; line-height: 1.5; color: #52525b; margin: 0 0 18px; }
+      button { min-height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #0f1e45; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+      [hidden] { display: none !important; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0b1226; color: #f4f4f5; }
+        main { background: #111a33; border-color: #1f2a4a; }
+        p { color: #a1a1aa; }
+        button { background: #22d3ee; color: #0f1e45; }
+      }
+    </style>
+  </head>
+  <body>
+    <main role="main">
+      <img src="/brand/mymlflow-icon-180.png" alt="" />
+      <div data-lang="en">
+        <h1>You are offline</h1>
+        <p>mymlflow needs a connection to show your projects, runs and alerts. Nothing is saved on this device. Reconnect and try again.</p>
+        <button type="button" data-retry>Try again</button>
+      </div>
+      <div data-lang="es" hidden>
+        <h1>Sin conexión</h1>
+        <p>mymlflow necesita conexión para mostrar tus proyectos, ejecuciones y alertas. No se guarda nada en este dispositivo. Vuelve a conectarte e inténtalo de nuevo.</p>
+        <button type="button" data-retry>Reintentar</button>
+      </div>
+    </main>
+    <script src="/offline.js"></script>
+  </body>
+</html>

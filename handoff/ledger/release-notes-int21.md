@@ -591,3 +591,19 @@ No migration, no API change (web only).
 - AdminIntegrations said SSO was "Coming in V2"; it now links to Settings > SSO & provisioning (OIDC, SAML and SCIM ship).
 
 - `components/ui/uiReview.test.tsx`, `i18n/glossary.test.ts`; existing tests updated for the renamed strings (deploy, models, studio, workspaces, settings, automation, productionPages, preflight, text, ProjectRuns).
+## WAVE3 pwa-mobile: installable app and mobile-first screens (`feat/w3-pwa-mobile`)
+
+Base: `feat/studio-v2-int22` at e96d35a25. Web + infra only: no API change, no migration (the reserved id `fda9f44753ee` is unused), no new dependency (the service worker is a plain file, the build stamp is a 15-line inline Vite plugin).
+
+- `ADDED` **Installable PWA** (`apps/web`): complete manifest (id, standalone, scope, start_url `/?source=pwa`, theme/background `#0f1e45`, icons 192/512 `any` + 192/512 `maskable` made from the brand tile, shortcuts Home / Inbox / Monitoring / Approvals through `/go/...`), iOS meta tags and `viewport-fit=cover`.
+- `ADDED` **Service worker** (`public/sw.js`): caches the app shell and static files only (offline page, icons, manifest, hashed `/assets/*`). Never touches `/api`, `/ws`, `/llm`, `/mcp`, `/s`, `/f`, `/p`, `/a`, `/healthz`, `/.well-known`, non-GET, Range or Authorization requests, and never stores `no-store` / `private` responses. Caches are versioned by build id (`SW_VERSION` env or build time); activation deletes older `mymlflow-*` caches. A new worker waits until the person taps Reload.
+- `ADDED` Prompts: "New version available - Reload / Later" (checks for updates every 30 min and on tab focus) and an install prompt (Chromium event, or the "Share > Add to Home Screen" hint on iPhone Safari); signed-in people only, never inside the installed app, "Not now" snoozes 30 days. en+es.
+- `ADDED` Offline page `offline.html` (en+es, follows the saved language, retry button, reloads on reconnect). Navigations that fail go there; no user data is ever cached.
+- `ADDED` `/go/inbox` deep link (used by the Inbox shortcut).
+- `CHANGED` nginx (`infra/docker/nginx.ui.conf`): `sw.js` is `no-cache, no-store, must-revalidate` + `Service-Worker-Allowed: /`; `site.webmanifest`, `offline.html`, `offline.js`, `theme-init.js` are `no-cache` with the right MIME types.
+- `ADDED` **`ResponsiveTable`** (`components/ui`): real table from `md`, one card per row below (title line, label/value pairs, 44px action buttons). Used by alert rules and the orchestration runs list; run lists (project and workspace) use a new `RunCard` below `md`.
+- `ADDED` **`DesktopHint`** ("Better on desktop", dismissible per session, phones only) on the pipeline studio, SQL editor, semantic model editor and notebook editor. The editors stay usable.
+- `CHANGED` **Dialogs are full-screen below `sm`** (100dvh, safe-area padding, 44px close button, wrapping footer) and centered cards from `sm` up.
+- `CHANGED` Touch: on coarse pointers `.btn` / `.nav-link` / `.input` are at least 44px and form text is 16px (no iOS zoom on focus); the top bar buttons are 44px under `md`; the "Move" button in the experiment form was hover-only and is now visible on touch; header and content respect the safe areas in the installed app.
+- `TESTS` vitest: `ResponsiveTable`, `pwaStore`, `PwaPrompts`, `sw.js` (sandboxed: network-only paths, offline fallback, cache cleanup, skip-waiting only on message), manifest (icons exist, shortcuts resolve to known `/go` sections, offline page en+es).
+- `INTERNAL` `handoff/testrig/pw-widths.mjs`: Playwright audit at 360/390/768/1024/1440 (screenshots, horizontal overflow, small touch targets, PWA basics). Not run here (needs a live stack): pending in prod / the next smoke run.

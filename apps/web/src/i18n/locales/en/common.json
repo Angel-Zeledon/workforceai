@@ -378,5 +378,19 @@
       "body": "Work in progress on it is interrupted. You can start it again later.",
       "action": "Stop"
     }
+  },
+  "pwa": {
+    "updateTitle": "New version available",
+    "updateBody": "Reload to get the latest mymlflow. Unsaved work on this page may be lost.",
+    "reload": "Reload",
+    "later": "Later",
+    "installTitle": "Install mymlflow",
+    "installBody": "Add it to your home screen to open it like an app and check alerts and approvals faster.",
+    "install": "Install",
+    "notNow": "Not now",
+    "iosBody": "To install: tap the Share button, then \"Add to Home Screen\".",
+    "regionLabel": "App notices",
+    "desktopHint": "Better on desktop",
+    "desktopHintBody": "This editor works best on a larger screen. You can look around here, but use a computer to edit."
   }
 }

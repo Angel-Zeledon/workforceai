@@ -11,10 +11,13 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './index.css';
 import { initTheme } from '@/state/uiPrefs';
+import { registerServiceWorker } from '@/pwa/register';
 
 // Apply the persisted theme (light | dark | system) before the first render,
 // and keep following the OS and the theme picker.
 initTheme();
+// Installable app: service worker (production only) + install events.
+registerServiceWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: {

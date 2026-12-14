@@ -1,5 +1,6 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -9,8 +10,26 @@ import path from 'node:path';
  * In production the UI is a static build served by nginx; the API lives behind
  * the same origin via reverse proxy (see docker/docker-compose.prod.yml).
  */
+/**
+ * Stamps the service worker with a build id so every build gets its own
+ * caches and the old ones are deleted when the new worker activates.
+ * (`SW_VERSION` can pin it, e.g. to the git sha, for reproducible builds.)
+ */
+function serviceWorkerVersion(): Plugin {
+  return {
+    name: 'mymlflow-sw-version',
+    apply: 'build',
+    closeBundle() {
+      const file = path.resolve(__dirname, 'dist/sw.js');
+      if (!fs.existsSync(file)) return;
+      const version = (process.env.SW_VERSION ?? Date.now().toString(36)).replace(/[^\w.-]/g, '');
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('__SW_VERSION__', version));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerVersion()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },

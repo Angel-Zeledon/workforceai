@@ -18,7 +18,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { WandbImportDialog } from '@/components/integrations/WandbImportDialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
-import { RunRow } from '@/pages/ProjectRuns';
+import { RunCard, RunRow } from '@/pages/ProjectRuns';
+import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlState } from '@/nav/useUrlState';
 
@@ -27,6 +28,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function WorkspaceRuns() {
   const { t } = useTranslation('runs');
+  const desktop = useIsDesktop();
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { params, patch, page, setPage } = useUrlState();
   const statusParam = params.get('status') ?? '';
@@ -148,7 +150,19 @@ export function WorkspaceRuns() {
       {list.data && items.length === 0 && !pristine && (
         <p className="text-sm text-ink-500">{t('projectRuns.noMatch')}</p>
       )}
-      {items.length > 0 && (
+      {items.length > 0 && !desktop && (
+        <ul className="space-y-2.5" aria-label={t('projectRuns.columns.run')}>
+          {items.map((r) => (
+            <RunCard
+              key={r.id}
+              run={r}
+              projectHref={`/workspaces/${wsId}/projects/${r.project_id}/runs`}
+              pipelineHref={openInPipelineHref({ ...r, workspace_id: wsId, project_id: r.project_id ?? '' })}
+            />
+          ))}
+        </ul>
+      )}
+      {items.length > 0 && desktop && (
         <div className="card overflow-hidden p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
