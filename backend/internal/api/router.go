@@ -115,6 +115,7 @@ import (
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
 	"aiworkforce/backend/internal/reconreview"
+	"aiworkforce/backend/internal/redteam"
 	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
@@ -263,6 +264,8 @@ type Deps struct {
 	EvalCenter *evalcenter.Service
 	// Promotion serves /agents/{id}/environments, /promotions and /promotion-requirements (alm.go): draft, test, production, with approvals and mandatory evaluations. Optional.
 	Promotion *promotion.Service
+	// RedTeam serves /redteam/* and /agents/{id}/redteam (redteam.go): the automatic security tests of the agents, with a report for auditors. Optional.
+	RedTeam *redteam.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
 	Feedback feedback.Store
 	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
@@ -657,6 +660,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountALM(r)            // evaluation center, environments and promotion (alm.go)
+			s.mountRedTeam(r)        // security tests of the agents: attack library, runs, requirements, report (redteam.go)
 			s.mountAgentBulk(r)      // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/evalcenter"
+	"aiworkforce/backend/internal/redteam"
 )
 
 // Environments.
@@ -59,6 +60,7 @@ const (
 // Statuses of one item of the gate.
 const (
 	GateOK         = "ok"
+	GateCritical   = "critical"    // a critical attack of the security tests got through (only for the security-test item)
 	GateNotRun     = "not_run"     // the set was never run on this exact configuration
 	GateBelowMin   = "below_min"   // it ran and the score is under the minimum
 	GateIncomplete = "incomplete"  // the last run did not grade every case
@@ -238,6 +240,14 @@ type Store interface {
 	Bindings(ctx context.Context, org, agentID string) ([]Binding, error)
 	PutBinding(ctx context.Context, org string, b Binding) error
 	DeleteBinding(ctx context.Context, org, agentID, env, connector string) error
+}
+
+// RedTeamSetID is the id of the gate item that comes from the security tests (there is no set behind it).
+const RedTeamSetID = "redteam"
+
+// RedTeam is what the gate reads of the security tests (internal/redteam): a department can require a minimum pass rate.
+type RedTeam interface {
+	Gate(ctx context.Context, org, agentID string, chain []string, hash string) (redteam.GateResult, error)
 }
 
 // Evals is what the gate reads of the evaluation center.
