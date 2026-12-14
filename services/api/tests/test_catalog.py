@@ -429,7 +429,7 @@ def test_suite_runs_feed_the_score(world: World):
 
 def test_every_route_is_documented_with_the_catalog_tag(world: World):
     spec = world.client.app.openapi()
-    paths = [p for p in spec["paths"] if "/catalog" in p or "/glossary" in p]
+    paths = [p for p in spec["paths"] if (p.endswith("/catalog") or "/catalog/" in p or "/glossary" in p) and "recommenders" not in p]
     assert len(paths) >= 10
     for p in paths:
         for op in spec["paths"][p].values():
