@@ -149,6 +149,7 @@ _KNOWLEDGE = "Adding documents to the knowledge base is not available in the dem
 _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
+_PIVOT = "Saving explorations is not available in the demo. You can still run them."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
@@ -309,6 +310,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/model-packages/import"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/pivots"): _PIVOT,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/confirm"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/cancel"): _BILLING,

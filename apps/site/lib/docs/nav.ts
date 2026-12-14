@@ -50,6 +50,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/data/connect-wandb-comet',
       'guides/data/connect-snowflake-bigquery',
       'guides/data/explore',
+      'guides/data/pivot-tables',
       'guides/data/classify-images',
       'guides/data/data-doctor',
       'guides/data/large-data',

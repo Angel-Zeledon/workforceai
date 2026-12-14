@@ -258,6 +258,17 @@ def _filter(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     return out
 
 
+def validate_filters(raw: Any, columns: list[Column], path: str = "filters") -> list[dict]:
+    """Validate a list of filters (the same grammar as a plan's) and return the normalised copy.
+
+    Public so the pivot spec (``pycaret_server.pivot``) shares one filter grammar with Ask.
+    """
+    cols = {c.name: c for c in columns}
+    return [
+        _filter(f, f"{path}[{i}]", cols) for i, f in enumerate(_list(raw or [], path, MAX_FILTERS))
+    ]
+
+
 def _group(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     g = _obj(raw, path, {"column", "part", "bins"}, {"column"})
     col = _col(g["column"], f"{path}.column", cols)

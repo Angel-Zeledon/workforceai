@@ -231,6 +231,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Plain-language questions about a data source, answered by validated query plans.",
     },
     {
+        "name": "pivot",
+        "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
+    },
+    {
         "name": "llm-extract",
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },

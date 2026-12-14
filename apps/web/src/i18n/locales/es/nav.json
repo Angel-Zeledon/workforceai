@@ -135,6 +135,7 @@
     "metrics": "Métricas",
     "labeling": "Etiquetado de datos",
     "labelingProject": "Etiquetado de datos",
+    "explore": "Explorar",
     "featureStore": "Almacén de variables",
     "trainingJobs": "Trabajos de entrenamiento",
     "newTrainingJob": "Nuevo trabajo de entrenamiento",
@@ -156,6 +157,7 @@
   "serviceStatus": "Estado del servicio",
   "subItems": {
     "featureStore": "Almacén de variables",
-    "queries": "Editor SQL"
+    "queries": "Editor SQL",
+    "explore": "Explorar"
   }
 }
