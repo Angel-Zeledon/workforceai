@@ -116,6 +116,10 @@ type Service struct {
 	// OnLeave (optional) is told of a completed departure: HR opens the offboarding checklist (internal/hrlegal). It must
 	// not fail the departure.
 	OnLeave func(ctx context.Context, org, actor, userID string, res LeaveResult)
+	// OnMove (optional) is told when a person is put in a new office by the directory: from == "" is a joiner (their
+	// first office), otherwise a mover. IT opens the access request from the template of the position. It runs while the
+	// directory is locked: it must not call the directory back, and it must not fail the change.
+	OnMove func(ctx context.Context, org, actor, userID, from, to string)
 	Now     func() time.Time
 
 	mu sync.Mutex // serializes the writes of one process (check then write)
@@ -331,12 +335,16 @@ func (s *Service) Apply(ctx context.Context, org, actor string, a Attrs) (Outcom
 			p.Department = label // same department, other spelling: nothing to do but remember how it is written
 		}
 	}
+	fromOffice := p.OfficeID
 	rec, err := s.reconcile(ctx, org, actor, &p)
 	if err != nil {
 		return out, err
 	}
 	out.Changed = out.Changed || rec.Changed
 	out.AddedTo, out.RemovedFrom, out.Review = rec.AddedTo, rec.RemovedFrom, p.Review
+	if s.OnMove != nil && rec.AddedTo != "" {
+		defer s.OnMove(ctx, org, actor, p.UserID, fromOffice, rec.AddedTo)
+	}
 	if out.Changed || !found {
 		p.UpdatedAt = s.now()
 		if err := s.Store.PutPerson(ctx, org, p); err != nil {

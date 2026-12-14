@@ -49,6 +49,7 @@ const (
 	ReasonNotInDocs   = "not_in_docs" // the published documents do not answer it
 	ReasonNoDocs      = "no_docs"     // the department has published nothing yet
 	ReasonSensitive   = "sensitive"   // personal or sensitive: a person answers it
+	ReasonExpired     = "expired"     // every document that answers it is past its review date: a person answers it
 	ReasonUnavailable = "unavailable" // the agent could not answer now (paused, limit, runtime down)
 )
 

@@ -305,3 +305,24 @@ func TestPassagesPickWhatSharesWordsWithTheQuestion(t *testing.T) {
 		t.Fatalf("nothing shares a word with the question: %v", got)
 	}
 }
+
+func TestExpiredDocumentsAreNeverHandedToTheAgent(t *testing.T) {
+	r := newRig(t)
+	r.svc.InForce = func(_ context.Context, _, path string) bool { return strings.HasSuffix(path, "vac.pdf") }
+	q, _ := r.svc.Ask(context.Background(), org, "hr", "RR. HH.", ana, "¿Cuántos días de vacaciones tengo según la política?")
+	for _, in := range r.ans.in {
+		for _, p := range in.Passages {
+			if p.Doc == "Politica de vacaciones.pdf" {
+				t.Fatalf("an expired document reached the agent")
+			}
+		}
+	}
+	if q.Status == StatusAnsweredAgent && len(q.Cites) > 0 && q.Cites[0] == "Politica de vacaciones.pdf" {
+		t.Fatal("cited an expired document")
+	}
+	r.svc.InForce = func(context.Context, string, string) bool { return true }
+	q, _ = r.svc.Ask(context.Background(), org, "hr", "RR. HH.", ana, "¿Cuántos días de vacaciones tengo según la política?")
+	if q.Status != StatusEscalated || q.Reason != ReasonExpired {
+		t.Fatalf("%+v", q)
+	}
+}

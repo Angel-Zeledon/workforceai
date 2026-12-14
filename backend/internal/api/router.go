@@ -74,6 +74,7 @@ import (
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/hrlegal"
+	"aiworkforce/backend/internal/opsit"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/integrations"
@@ -394,6 +395,9 @@ type Deps struct {
 	// departments for the training calendar. nil leaves the routes off.
 	HRLegal  *hrlegal.Service
 	HRRoster hrlegal.Roster
+	// OpsIT (optional) is the work of Operations and IT: frontline capture, guided forms, procedures with a review date,
+	// the IT window, access flows, change windows, ITSM hand-off and inventory (internal/opsit, migration 1540).
+	OpsIT *opsit.Service
 	// ExtDocs (optional) reads the company's Microsoft 365 and Google Drive where they live, with each person's permissions
 	// (extdocs.go); nil leaves the routes off.
 	ExtDocs *extdocs.Service
@@ -632,6 +636,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountBudgetCaps(r)    // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountChargeback(r)    // «Imputación»: allocation by cost centre, close, export (chargeback.go)
 			s.mountHRLegal(r)       // RR. HH. and Legal work: contracts, packs, payroll review, cases, signing (hr_legal.go)
+			s.mountOpsIT(r)         // Operations and IT work: capture, forms, procedures, IT window, access, changes (opsit.go)
 			s.mountCorporate(r)     // rollout by waves, invoices, annual budgets, approval SLAs (corporate.go)
 			s.mountDirectory(r)     // directory from the IdP: claims, department mapping, review queue (directory.go)
 			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)

@@ -1,0 +1,283 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "operations",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "events": [
+    {
+      "id": "sop.demanda",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "S&OP, día hábil 3: revisión de demanda",
+          "note": "Consenso de demanda con comercial."
+        },
+        "en": {
+          "title": "S&OP, business day 3: demand review",
+          "note": "Demand consensus with sales."
+        },
+        "pt": {
+          "title": "S&OP, dia útil 3: revisão de demanda",
+          "note": "Consenso de demanda com vendas."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "S&OP",
+        "i18n": {
+          "es": {
+            "text": "Es la revisión de demanda del S&OP de {{mes}}. Arma el paquete: pronóstico contra real del mes anterior por familia, desviaciones mayores y supuestos que cambiaron. Usa el formulario «S&OP mensual».",
+            "suggestion": "Prepara la revisión de demanda del S&OP"
+          },
+          "en": {
+            "text": "It is the demand review of the {{mes}} S&OP. Build the pack: forecast against actual of last month by family, largest deviations and changed assumptions. Use the «Monthly S&OP» form.",
+            "suggestion": "Prepare the S&OP demand review"
+          },
+          "pt": {
+            "text": "É a revisão de demanda do S&OP de {{mes}}. Monte o pacote: previsão contra real do mês anterior por família, maiores desvios e premissas alteradas. Use o formulário «S&OP mensal».",
+            "suggestion": "Prepare a revisão de demanda do S&OP"
+          }
+        }
+      }
+    },
+    {
+      "id": "sop.suministro",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 6
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "S&OP, día hábil 6: revisión de suministro",
+          "note": "Capacidad, inventario y compras contra la demanda."
+        },
+        "en": {
+          "title": "S&OP, business day 6: supply review",
+          "note": "Capacity, inventory and purchasing against demand."
+        },
+        "pt": {
+          "title": "S&OP, dia útil 6: revisão de suprimento",
+          "note": "Capacidade, estoque e compras contra a demanda."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "S&OP",
+        "i18n": {
+          "es": {
+            "text": "Revisión de suministro del S&OP de {{mes}}: compara el plan de suministro con la demanda de consenso y marca las familias donde la oferta supera la capacidad o el inventario queda bajo el objetivo.",
+            "suggestion": "Compara suministro y demanda del S&OP"
+          },
+          "en": {
+            "text": "Supply review of the {{mes}} S&OP: compare the supply plan with the consensus demand and flag families where supply exceeds capacity or stock ends below target.",
+            "suggestion": "Compare supply and demand for the S&OP"
+          },
+          "pt": {
+            "text": "Revisão de suprimento do S&OP de {{mes}}: compare o plano de suprimento com a demanda de consenso e marque famílias onde a oferta excede a capacidade ou o estoque fica abaixo do objetivo.",
+            "suggestion": "Compare suprimento e demanda do S&OP"
+          }
+        }
+      }
+    },
+    {
+      "id": "sop.pre",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 8
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "S&OP, día hábil 8: reunión previa",
+          "note": "Se resuelven brechas antes de la reunión ejecutiva."
+        },
+        "en": {
+          "title": "S&OP, business day 8: pre-meeting",
+          "note": "Gaps are settled before the executive meeting."
+        },
+        "pt": {
+          "title": "S&OP, dia útil 8: pré-reunião",
+          "note": "As lacunas são resolvidas antes da reunião executiva."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "S&OP",
+        "i18n": {
+          "es": {
+            "text": "Prepara la reunión previa del S&OP de {{mes}}: brechas abiertas con responsable y decisiones que se llevarán a la reunión ejecutiva.",
+            "suggestion": "Lista las brechas del S&OP"
+          },
+          "en": {
+            "text": "Prepare the {{mes}} S&OP pre-meeting: open gaps with owner and the decisions to take to the executive meeting.",
+            "suggestion": "List the S&OP gaps"
+          },
+          "pt": {
+            "text": "Prepare a pré-reunião do S&OP de {{mes}}: lacunas abertas com responsável e decisões para a reunião executiva.",
+            "suggestion": "Liste as lacunas do S&OP"
+          }
+        }
+      }
+    },
+    {
+      "id": "sop.ejecutiva",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 10
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "S&OP, día hábil 10: reunión ejecutiva",
+          "note": "Decisiones y plan acordado del mes."
+        },
+        "en": {
+          "title": "S&OP, business day 10: executive meeting",
+          "note": "Decisions and the agreed plan."
+        },
+        "pt": {
+          "title": "S&OP, dia útil 10: reunião executiva",
+          "note": "Decisões e plano acordado."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "S&OP",
+        "i18n": {
+          "es": {
+            "text": "Reunión ejecutiva del S&OP de {{mes}}: redacta el acta con decisiones, responsables y fechas, y el plan acordado por familia.",
+            "suggestion": "Redacta el acta del S&OP"
+          },
+          "en": {
+            "text": "{{mes}} S&OP executive meeting: write the minutes with decisions, owners and dates, and the agreed plan by family.",
+            "suggestion": "Write the S&OP minutes"
+          },
+          "pt": {
+            "text": "Reunião executiva do S&OP de {{mes}}: redija a ata com decisões, responsáveis e datas, e o plano acordado por família.",
+            "suggestion": "Redija a ata do S&OP"
+          }
+        }
+      }
+    },
+    {
+      "id": "inv.conteo_ciclico",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "Conteo cíclico de la semana",
+          "note": "Zonas y clases ABC que toca contar."
+        },
+        "en": {
+          "title": "Weekly cycle count",
+          "note": "Zones and ABC classes to count."
+        },
+        "pt": {
+          "title": "Contagem cíclica da semana",
+          "note": "Zonas e classes ABC a contar."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 7,
+        "folder": "Inventario",
+        "i18n": {
+          "es": {
+            "text": "Es lunes de conteo cíclico. Propón qué zonas y clases ABC contar esta semana según lo que lleva más tiempo sin contarse y las diferencias recientes.",
+            "suggestion": "Propón el conteo cíclico de la semana"
+          },
+          "en": {
+            "text": "It is cycle-count Monday. Propose which zones and ABC classes to count this week based on what has gone longest without a count and recent differences.",
+            "suggestion": "Propose this week's cycle count"
+          },
+          "pt": {
+            "text": "É segunda de contagem cíclica. Proponha quais zonas e classes ABC contar esta semana com base no que está há mais tempo sem contagem e nas diferenças recentes.",
+            "suggestion": "Proponha a contagem cíclica da semana"
+          }
+        }
+      }
+    },
+    {
+      "id": "shift.relevo",
+      "countries": [],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": false,
+      "adjustable": false,
+      "i18n": {
+        "es": {
+          "title": "Relevo de turno",
+          "note": "Pendientes del turno para quien entra."
+        },
+        "en": {
+          "title": "Shift handover",
+          "note": "Open items for the incoming shift."
+        },
+        "pt": {
+          "title": "Passagem de turno",
+          "note": "Pendências do turno para quem entra."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 6,
+        "folder": "Turnos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el relevo de turno: lo que quedó pendiente, equipos con aviso de mantenimiento abierto y cualquier incidente de seguridad.",
+            "suggestion": "Prepara el relevo de turno"
+          },
+          "en": {
+            "text": "Prepare the shift handover: what is pending, equipment with an open maintenance notice and any safety incident.",
+            "suggestion": "Prepare the shift handover"
+          },
+          "pt": {
+            "text": "Prepare a passagem de turno: o que ficou pendente, equipamentos com aviso de manutenção aberto e qualquer incidente de segurança.",
+            "suggestion": "Prepare a passagem de turno"
+          }
+        }
+      }
+    }
+  ]
+}
