@@ -1014,3 +1014,111 @@ def test_embedding_drift_series(world: World) -> None:
         w.client.get(f"{API}/deployments/{a}/embedding-drift", headers=w.h("outsider")).status_code
         == 403
     )
+
+
+# ================================================================== cross-workspace, clock, log limits
+
+
+def _second_workspace(w: World) -> str:
+    r = w.client.post(f"{API}/workspaces", json={"name": "Other"}, headers=w.h("admin"))
+    assert r.status_code in (200, 201), r.text
+    return r.json()["id"]
+
+
+def test_other_workspace_ids_are_404(world: World) -> None:
+    w = world
+    a, _ = _deployment(w, "alpha")
+    cluster, _pool, rt = _cluster_pool_runtime(w)
+    ws2 = _second_workspace(w)
+    r = w.client.post(
+        f"{API}/workspaces/{ws2}/fleet/actions",
+        json={"action": "pause", "targets": [a]},
+        headers=w.h("admin"),
+    )
+    assert r.status_code == 404 and r.json()["code"] == "deployment_not_found"
+    r = w.client.post(
+        f"{API}/workspaces/{ws2}/fleet/actions",
+        json={
+            "action": "scale",
+            "targets": [{"kind": "runtime", "id": rt["id"]}],
+            "params": {"replicas": 1},
+        },
+        headers=w.h("admin"),
+    )
+    assert r.status_code == 404 and r.json()["code"] == "serving_runtime_not_found"
+    r = w.client.get(
+        f"{API}/workspaces/{ws2}/fleet/pods",
+        params={"scope": "runtime", "id": rt["id"]},
+        headers=w.h("admin"),
+    )
+    assert r.status_code == 404
+    assert w.client.get(f"{API}/workspaces/{ws2}/fleet", headers=w.h("admin")).json()["items"] == []
+    # a user of the other workspace only cannot read this one
+    assert _fleet(w, who="outsider").status_code == 403
+
+
+def test_reconcile_uses_the_clock_for_cooldowns(world: World) -> None:
+    from pycaret_server.compute import service as svc
+    from pycaret_server.ops_fleet.models import RuntimeAutoscale
+    from pycaret_server.serving_ops.models import ServingRuntime
+
+    w = world
+    cluster, _pool, rt = _cluster_pool_runtime(
+        w, scale_to_zero=False, min_replicas=1, max_replicas=5
+    )
+    dep, _ = _deployment(w, "alpha")
+    w.client.put(
+        f"{API}/deployments/{dep}/serving",
+        json={"mode": "dedicated", "runtime_id": rt["id"]},
+        headers=w.h("editor"),
+    )
+    kube = svc.memory_cluster(cluster["id"], "team")
+    _logs(dep, w.ws, 900)  # 900 requests in the last 120 s = 7.5 per second, target 10 per replica
+    with _sess() as db:
+        r = db.get(ServingRuntime, rt["id"])
+        pol = AS.policy_row(db, r)
+        pol.enabled = True
+        db.commit()
+        t0 = datetime.now(UTC)
+        r.autoscale_target = 5.0
+        step = AS.reconcile(db, r, pol, kc=kube, now=t0)
+        assert step["to"] == 2 and step["reason"] == "rps"  # ceil(7.5 / 5) = 2, bounded by the step
+        assert kube.get("Deployment", "serving-fraud")["spec"]["replicas"] == 2
+        # Traffic drops; inside the cooldown nothing moves.
+        db.query(__import__("pycaret_server.db", fromlist=["PredictionLog"]).PredictionLog).delete()
+        db.commit()
+        pol = db.get(RuntimeAutoscale, pol.id)
+        held = AS.reconcile(db, r, pol, kc=kube, now=t0 + timedelta(seconds=30))
+        assert held["to"] == 2 and held["reason"] == "cooldown"
+        later = AS.reconcile(db, r, pol, kc=kube, now=t0 + timedelta(seconds=400))
+        assert later["to"] == 1 and kube.get("Deployment", "serving-fraud")["spec"]["replicas"] == 1
+
+
+def test_pod_log_tail_and_limits(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+
+    w = world
+    cluster, _pool, rt = _cluster_pool_runtime(w)
+    kube = _kube(cluster)
+    labels = {"app.kubernetes.io/component": "serving-fraud", "mymlflow.io/workspace": w.ws}
+    _pod(kube, "serving-fraud-abc", labels)
+    kube.logs[("serving-fraud-abc", "", False)] = "\n".join(f"line {i}" for i in range(50)) + "\n"
+    kube.logs[("serving-fraud-abc", "", True)] = "previous run\n"
+    url = f"{API}/workspaces/{w.ws}/fleet/pods/serving-fraud-abc/logs"
+    q = {"scope": "runtime", "id": rt["id"]}
+    out = w.client.get(url, params={**q, "tail": 3}, headers=w.h("admin")).json()
+    assert out["lines"] == ["line 47", "line 48", "line 49"] and out["truncated"] is False
+    assert w.client.get(url, params={**q, "previous": True}, headers=w.h("admin")).json()[
+        "lines"
+    ] == ["previous run"]
+    assert w.client.get(url, params={**q, "tail": 0}, headers=w.h("admin")).status_code == 422
+    monkeypatch.setenv("PYCARET_FLEET_POD_LOG_MAX_LINES", "10")
+    monkeypatch.setenv("PYCARET_FLEET_POD_LOG_MAX_BYTES", "1024")
+    get_settings.cache_clear()
+    capped = w.client.get(url, params={**q, "tail": 1000}, headers=w.h("admin")).json()
+    assert len(capped["lines"]) == 10 and capped["max_lines"] == 10
+    kube.logs[("serving-fraud-abc", "", False)] = "x" * 5000 + "\nend\n"
+    big = w.client.get(url, params={**q, "tail": 5}, headers=w.h("admin")).json()
+    assert big["truncated"] is True and big["lines"][-1] == "end"
+    assert w.client.get(url, params=q, headers=w.h("wsviewer")).status_code == 403
+    assert w.client.get(url, params=q, headers=w.h("outsider")).status_code == 403
