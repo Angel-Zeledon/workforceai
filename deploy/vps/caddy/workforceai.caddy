@@ -14,10 +14,14 @@ workforceai.es, www.workforceai.es {
 app.workforceai.es {
 	encode zstd gzip
 
+	# The task panes of the Microsoft 365 add-ins are framed by Office: they keep their own Content-Security-Policy (frame-ancestors of the
+	# Office hosts, set by the frontend); the rest of the app still forbids being framed.
+	@notaddin not path /office-addin/*
+	header @notaddin X-Frame-Options "DENY"
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# The app is a login/demo screen, not content: keep it out of search results (the landing is what gets indexed).
 		X-Robots-Tag "noindex, nofollow"

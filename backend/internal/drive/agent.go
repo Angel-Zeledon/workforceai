@@ -2,6 +2,7 @@ package drive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -82,6 +83,10 @@ type AgentFS struct {
 	// nil means the default master. AgentName (optional) is the name that signs tracked changes and comments.
 	DeckTemplate func(ctx context.Context, org, agentID string) []byte
 	AgentName    func(ctx context.Context, org, agentID string) string
+	// Templates (optional) serves fs.templates and fs.fill_template: the model files of the agent's department (templates.go).
+	Templates TemplateSource
+	// Terms (optional) is the department's glossary: a forbidden word in what the agent writes is flagged in the result.
+	Terms TermChecker
 }
 
 // Plan is the verdict about an agent action BEFORE running it (pure: no writes).
@@ -116,6 +121,8 @@ type Plan struct {
 	noteData map[string]any
 	// fin is the computed fs.finance_report (finance.go): the files to write.
 	fin *finPlan
+	// glossText is the text of a filled template looked at for forbidden words (templates.go).
+	glossText string
 }
 
 type scope struct {
@@ -340,7 +347,7 @@ const (
 
 // IsWriteAction reports whether the action changes the drive.
 func IsWriteAction(action string) bool {
-	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActRedline || action == ActFinanceReport
+	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActRedline || action == ActFillTemplate || action == ActFinanceReport
 }
 
 // Plan decides what an action needs. It is pure and is evaluated again at
@@ -420,6 +427,10 @@ func (a *AgentFS) Plan(ctx context.Context, agentID, action string, args map[str
 		return a.planIncomeStatement(ctx, org, sc, args)
 	case ActFinanceReport:
 		return a.planFinanceReport(ctx, org, sc, args)
+	case ActTemplates:
+		return Plan{}
+	case ActFillTemplate:
+		return a.planFillTemplate(ctx, org, sc, args)
 	case ActWrite:
 		return a.planWrite(ctx, org, sc, args)
 	case ActWriteDocument:
@@ -748,6 +759,18 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 		return a.runIncomeStatement(ctx, me, pl, args)
 	case ActFinanceReport:
 		return a.runFinanceReport(ctx, me, pl, args)
+	case ActTemplates:
+		sc, err := a.scopeOf(ctx, agentID)
+		if err != nil {
+			return RunResult{Code: "drive_unavailable", Summary: "drive_unavailable: folder access could not be determined"}
+		}
+		return a.runTemplates(ctx, a.Svc.org(ctx), sc)
+	case ActFillTemplate:
+		r := a.runFillTemplate(ctx, me, pl, args)
+		if r.OK {
+			r.Summary += a.glossaryNoteFor(ctx, agentID, pl.glossText)
+		}
+		return r
 	case ActWrite:
 		in := WriteInput{Path: pl.Path, Data: []byte(argStr(args, "content")), Message: argStr(args, "message"), Tags: argTags(args), Source: "agent_tool"}
 		if n, ok := args["expected_version"]; ok && n != nil {
@@ -764,6 +787,8 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 		sum := fmt.Sprintf("wrote %s (version %d, %d bytes)", res.File.Path, res.File.CurrentVersion, res.File.Size)
 		if res.Unchanged {
 			sum = fmt.Sprintf("%s already has this content (version %d), nothing written", res.File.Path, res.File.CurrentVersion)
+		} else {
+			sum += a.glossaryNoteFor(ctx, agentID, argStr(args, "content"))
 		}
 		return RunResult{OK: true, Summary: sum, Data: map[string]any{"file_id": res.File.ID, "path": res.File.Path, "version": res.File.CurrentVersion, "created": res.Created}}
 	case ActWriteDocument:
@@ -776,6 +801,9 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 			return failure(err)
 		}
 		sum := fmt.Sprintf("wrote %s (version %d, %d bytes)", res.File.Path, res.File.CurrentVersion, res.File.Size)
+		if b, err := json.Marshal(args["document"]); err == nil {
+			sum += a.glossaryNoteFor(ctx, agentID, string(b))
+		}
 		return RunResult{OK: true, Summary: sum, Data: map[string]any{"file_id": res.File.ID, "path": res.File.Path, "version": res.File.CurrentVersion, "created": res.Created}}
 	case ActEdit:
 		return a.runEdit(ctx, agentID, pl, args)

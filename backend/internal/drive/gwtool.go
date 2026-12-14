@@ -50,9 +50,9 @@ func (t *GatewayTool) Name() string { return ToolName }
 // SideEffect implements application.NativeTool.
 func (t *GatewayTool) SideEffect(action string) (bool, bool) {
 	switch action {
-	case ActList, ActRead, ActSearch, ActRecent:
+	case ActList, ActRead, ActSearch, ActRecent, ActTemplates:
 		return false, true
-	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement, ActRedline, ActFinanceReport:
+	case ActWrite, ActWriteDocument, ActEdit, ActMove, ActDelete, ActIncomeStatement, ActRedline, ActFillTemplate, ActFinanceReport:
 		return true, true
 	}
 	return false, false
@@ -77,6 +77,8 @@ func Specs() []struct {
 		{ActFinanceReport, "kind (cfdi_register|reconcile|polizas|contabilidad_electronica), sources[] (paths or {path, role}), path (.xlsx, or .csv for polizas in a non-CONTPAQi format), company_rfc?/company_name?/company_regimen?/company_postal_code?, direction? (recibidas|emitidas), tolerance?, date_window_days?, mode? (banco|proveedor|cliente), account?, mappings?, format? (contpaqi|aspel_coi|sap_bapi|netsuite), accounts? {expense, vat_credit, payable, revenue, vat_debit, receivable, withholding_isr, withholding_vat}", "Deterministic finance work on the person's files, computed in code and never typed by the model: cfdi_register reads CFDI 3.3/4.0 and Facturae XML (also in ZIPs) into an invoice register with flags (duplicate UUID, PPD without payment complement, other receiver, currency without exchange rate, cancellation unverified); reconcile matches a bank statement (MT940, CAMT.053, Norma 43, CSV/xlsx; roles bank and ledger) against the ledger in three layers and leaves suggestions for a person to confirm; polizas writes journal entries in an import layout (never posts); contabilidad_electronica pre-validates the SAT catalog and balanza XML. Same zones and approvals as write; sources must be files the person can read", false},
 		{ActEdit, "path | file_id, expected_version, ops, message?", "Precise edit of an existing text, docx, xlsx or pptx file (docx: replace/delete/insert_after/insert_before/comment as tracked changes by default on documents you did not write; pptx: replace/add_slide/remove_slide/move_slide/set_notes/set_title/set_bullets): a list of operations applied all-or-nothing as a new version; same zones and approvals as write", false},
 		{ActRedline, "path | file_id (a .docx contract), issues [{clause, risk, deviation, original_text, suggested_text, page, playbook_clause?}], output_path?, table_path?", "Review output: writes a copy of the contract with the suggested changes as tracked changes and a comment per issue, plus an issues table (xlsx); the original is never touched; same zones and approvals as write", false},
+		{ActTemplates, "", "List the model files (Excel, Word) your department keeps as templates: what each serves and the fields and tables it takes. Use one with fill_template instead of building the document from scratch", true},
+		{ActFillTemplate, "path, template (id, name or kind of deliverable), values? {field: value}, tables? {table: [{column: value}]}, message?, tags?", "Fill a COPY of a department template and write it: its formulas, styles, headers and numbering stay as the department made them; the backend checks required data and types and tells you what to correct; same zones and approvals as write", false},
 		{ActMove, "path, to", "Move or rename a file (free inside your desk and projects)", false},
 		{ActDelete, "path", "Move a file to the trash (needs approval)", false},
 	}
@@ -171,7 +173,7 @@ func (t *GatewayTool) Run(ctx context.Context, c application.GatewayCall, approv
 		if p == "" {
 			p = argStr(c.Args, "path")
 		}
-		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement || action == ActRedline || action == ActFinanceReport {
+		if action == ActWriteDocument || action == ActEdit || action == ActIncomeStatement || action == ActRedline || action == ActFillTemplate || action == ActFinanceReport {
 			if action == ActEdit && t.NotifyEdit != nil {
 				from, _ := rr.Data["previous_version"].(int)
 				to, _ := rr.Data["version"].(int)
@@ -252,6 +254,8 @@ func writeVerb(action string) string {
 		return "Crear estado de resultados"
 	case ActFinanceReport:
 		return "Crear reporte de finanzas"
+	case ActFillTemplate:
+		return "Guardar documento con la plantilla del departamento"
 	}
 	return "Cambiar archivo"
 }
