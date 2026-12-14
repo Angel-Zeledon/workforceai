@@ -303,6 +303,7 @@ export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
       { slug: 'guides/deployments/deploy-and-test', label: { en: 'Deploy and test', es: 'Desplegar y probar' } },
       { slug: 'guides/deployments/serving-runtimes', label: { en: 'Serving runtimes', es: 'Entornos de servicio' } },
       { slug: 'guides/deployments/rollouts', label: { en: 'Rollouts', es: 'Despliegues graduales' } },
+      { slug: 'guides/deployments/fleet-operations', label: { en: 'Fleet operations', es: 'Operación de la flota' } },
       { slug: 'guides/deployments/async-and-streaming', label: { en: 'Async and streaming', es: 'Asíncrono y en flujo' } },
     ],
   },

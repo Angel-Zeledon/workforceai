@@ -95,6 +95,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/deployments/test-with-your-data',
       'guides/deployments/serving-runtimes',
       'guides/deployments/rollouts',
+      'guides/deployments/fleet-operations',
       'guides/deployments/async-and-streaming',
       'guides/notebooks-and-analyses',
       'guides/ai-advisor',
