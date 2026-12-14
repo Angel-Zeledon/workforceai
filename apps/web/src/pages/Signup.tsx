@@ -1,4 +1,5 @@
 import { HelpLabel } from '@/components/ui/HelpLabel';
+import { legalUrl } from '@/legal/legalUrl';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -218,8 +219,8 @@ export function Signup() {
               t={t}
               i18nKey="signup.agree"
               components={{
-                terms: <Link to="/legal/terms" target="_blank" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
-                privacy: <Link to="/legal/privacy" target="_blank" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
+                terms: <a href={legalUrl('terms')} target="_blank" rel="noopener noreferrer" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
+                privacy: <a href={legalUrl('privacy')} target="_blank" rel="noopener noreferrer" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
               }}
             />
           </span>

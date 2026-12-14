@@ -33,7 +33,7 @@ export function localeFromPath(pathname: string | null | undefined): Locale {
  */
 export function localizeHref(href: string, locale: Locale): string {
   if (locale === DEFAULT_LOCALE) return href;
-  if (/^\/(docs|labs|office)([/#]|$)/.test(href)) {
+  if (/^\/(docs|labs|office|legal)([/#]|$)/.test(href)) {
     return `${localePrefix(locale)}${href}`;
   }
   return href;
@@ -58,6 +58,9 @@ const en = {
   contact: 'Contact',
   tagline: 'One brand, two independent products: AI agents for large companies, and a machine learning platform.',
   terms: 'Terms',
+  legalNotice: 'Legal notice',
+  dpa: 'Data processing',
+  aiUse: 'AI use',
   privacy: 'Privacy',
   cookies: 'Cookies',
   status: 'Service status',
@@ -104,6 +107,9 @@ const es: Dict = {
   contact: 'Contacto',
   tagline: 'Una marca, dos productos independientes: agentes de IA para grandes empresas y una plataforma de machine learning.',
   terms: 'Términos',
+  legalNotice: 'Aviso legal',
+  dpa: 'Encargo de datos',
+  aiUse: 'Uso de IA',
   privacy: 'Privacidad',
   cookies: 'Cookies',
   status: 'Estado del servicio',

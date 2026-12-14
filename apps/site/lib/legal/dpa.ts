@@ -1,0 +1,100 @@
+import { note, p, sec, table, ul, type LegalDoc } from './types';
+
+export const dpa: LegalDoc = {
+  slug: 'dpa',
+  title: { en: 'Data Processing Addendum', es: 'Anexo de tratamiento de datos (encargo)' },
+  description: {
+    en: 'Processor terms (GDPR art. 28 and equivalent laws) for the hosted evaluation versions, and how responsibilities split on-premise.',
+    es: 'Condiciones del encargado (art. 28 RGPD y leyes equivalentes) para las versiones alojadas de evaluación, y cómo se reparten las responsabilidades on-premise.',
+  },
+  sections: [
+    sec('scope', 'Scope and how it applies', 'Alcance y cómo se aplica',
+      p(
+        'This addendum applies when an organisation (the **customer**) puts personal data into the hosted evaluation of mymlflow Office or mymlflow Labs run by {{legalName}} (the **provider**). The customer is the controller (or processor for its own client) and the provider is the processor (the “encargado”, “operador” or “service provider” in local laws). It forms part of the [terms of use](/legal/terms/) accepted when the organisation registers, and applies for as long as the provider processes that data.',
+        'Este anexo se aplica cuando una organización (el **cliente**) introduce datos personales en la evaluación alojada de mymlflow Oficinas o mymlflow Laboratorio que opera {{legalName}} (el **proveedor**). El cliente es el responsable (o encargado respecto de su propio cliente) y el proveedor es el encargado (el «processor», «operador» o «proveedor de servicios» de las leyes locales). Forma parte de los [términos de uso](/legal/terms/) que se aceptan al registrar la organización y se aplica mientras el proveedor trate esos datos.',
+      ),
+      note(
+        'The hosted versions are for evaluation with sample or test data. For production data use a licensed on-premise installation (below).',
+        'Las versiones alojadas son para evaluar con datos de muestra o de prueba. Para datos de producción use una instalación on-premise con licencia (abajo).',
+      ),
+    ),
+    sec('onprem', 'On-premise: who is responsible for what', 'On-premise: quién es responsable de qué',
+      p(
+        'When the customer installs a product on its own infrastructure under a license, the customer operates the software and is the sole controller of everything processed in it. The provider does not receive, store or process that data, has no remote access, and the product does not report usage or license checks to the provider (licenses are verified offline).',
+        'Cuando el cliente instala un producto en su propia infraestructura con licencia, el cliente opera el software y es el único responsable de todo lo que se trata en él. El proveedor no recibe, almacena ni trata esos datos, no tiene acceso remoto y el producto no envía al proveedor datos de uso ni comprobaciones de licencia (las licencias se verifican sin conexión).',
+      ),
+      table(
+        [['Topic', 'Tema'], ['Customer', 'Cliente'], ['Provider', 'Proveedor']],
+        [['Legal basis, notices, rights requests of its people', 'Base jurídica, avisos y solicitudes de derechos de sus personas'], ['Yes', 'Sí'], ['No', 'No']],
+        [['Infrastructure, backups, patching, access control', 'Infraestructura, respaldos, parches y control de acceso'], ['Yes', 'Sí'], ['Provides signed releases, documentation and security guidance', 'Entrega versiones firmadas, documentación y guía de seguridad']],
+        [['Choice and contract of AI model (external with own keys, or local)', 'Elección y contrato del modelo de IA (externo con claves propias, o local)'], ['Yes', 'Sí'], ['No (we are not a party to that relationship)', 'No (no somos parte de esa relación)']],
+        [['Breach detection and notification for its installation', 'Detección y notificación de brechas de su instalación'], ['Yes', 'Sí'], ['Helps if asked', 'Ayuda si se le pide']],
+        [['Support', 'Soporte'], ['Decides what to share (for example the redacted support bundle)', 'Decide qué compartir (por ejemplo el paquete de soporte redactado)'], ['Acts as processor only for what the customer shows or sends, under this addendum', 'Actúa como encargado solo de lo que el cliente muestra o envía, bajo este anexo']],
+      ),
+    ),
+    sec('details', 'Subject matter, nature and data', 'Objeto, naturaleza y datos',
+      table(
+        [['Item', 'Concepto'], ['Detail', 'Detalle']],
+        [['Subject matter and purpose', 'Objeto y finalidad'], ['Providing the hosted evaluation of the product the customer chose, and support for it', 'Prestar la evaluación alojada del producto que el cliente eligió, y su soporte']],
+        [['Duration', 'Duración'], ['While the evaluation or the account exists, plus the deletion periods below', 'Mientras exista la evaluación o la cuenta, más los plazos de borrado de abajo']],
+        [['Nature of processing', 'Naturaleza del tratamiento'], ['Hosting, storage, retrieval, display, backup and deletion; where the customer enables AI, transmission to the model provider it chose', 'Alojamiento, almacenamiento, consulta, visualización, copia de seguridad y borrado; si el cliente activa la IA, transmisión al proveedor de modelo que eligió']],
+        [['Data subjects', 'Interesados'], ['The customer’s employees and contractors using the product, and people whose data the customer places in it', 'Empleados y colaboradores del cliente que usan el producto, y personas cuyos datos el cliente introduzca']],
+        [['Categories of data', 'Categorías de datos'], ['Account data (name, e-mail, role); content the customer or its agents create or upload (requests, conversations, files, datasets, models, reports); logs and audit records. The customer must not upload special categories of data (art. 9 GDPR) to the evaluation', 'Datos de cuenta (nombre, correo, rol); contenido que el cliente o sus agentes crean o suben (solicitudes, conversaciones, archivos, conjuntos de datos, modelos, informes); registros y auditoría. El cliente no debe subir categorías especiales de datos (art. 9 RGPD) a la evaluación']],
+      ),
+    ),
+    sec('obligations', 'Provider obligations', 'Obligaciones del proveedor',
+      ul(
+        ['Process the data only on the customer’s documented instructions (the use of the product and this addendum), unless the law requires otherwise, in which case we tell the customer first if allowed. If an instruction infringes data protection law, we will say so.', 'Tratar los datos solo según instrucciones documentadas del cliente (el uso del producto y este anexo), salvo que la ley exija otra cosa, en cuyo caso se lo diremos antes si está permitido. Si una instrucción infringe la normativa de protección de datos, lo advertiremos.'],
+        ['Make sure the people who access the data are bound by confidentiality.', 'Asegurar que las personas con acceso a los datos están sujetas a confidencialidad.'],
+        ['Apply the security measures listed below.', 'Aplicar las medidas de seguridad indicadas abajo.'],
+        ['Assist the customer, with the product’s own tools and reasonable help, with data-subject requests (export, deletion of a person’s data, access) and with security, breach notification, impact assessments and consultation with authorities (GDPR arts. 32–36).', 'Ayudar al cliente, con las herramientas del propio producto y ayuda razonable, en las solicitudes de los interesados (exportación, borrado de datos de una persona, acceso) y en seguridad, notificación de brechas, evaluaciones de impacto y consulta a autoridades (arts. 32–36 RGPD).'],
+        ['Notify the customer without undue delay after becoming aware of a personal data breach affecting its data, with the information we have so it can meet its own deadlines (72 hours under GDPR art. 33).', 'Notificar al cliente sin dilación indebida tras tener conocimiento de una brecha de datos personales que afecte a sus datos, con la información de que dispongamos para que cumpla sus propios plazos (72 horas en el art. 33 RGPD).'],
+        ['Delete or return the data at the end of the service (below).', 'Suprimir o devolver los datos al terminar el servicio (abajo).'],
+        ['Provide the information needed to show compliance and allow audits: by default through the [trust centre](/docs/office/trust/security-overview/) documents and written answers; on-site audits only with reasonable notice, during business hours, no more than once a year unless a breach requires otherwise, and at the customer’s cost.', 'Facilitar la información necesaria para demostrar el cumplimiento y permitir auditorías: por defecto mediante los documentos del [centro de confianza](/docs/office/trust/security-overview/) y respuestas por escrito; auditorías presenciales solo con preaviso razonable, en horario laboral, no más de una al año salvo que una brecha exija otra cosa, y a cargo del cliente.'],
+      ),
+    ),
+    sec('security', 'Security measures', 'Medidas de seguridad',
+      table(
+        [['Area', 'Ámbito'], ['Measure', 'Medida']],
+        [['Isolation', 'Aislamiento'], ['Logical isolation between organisations with row-level security in the database (one database, not one per customer)', 'Aislamiento lógico entre organizaciones con seguridad a nivel de fila en la base de datos (una base de datos, no una por cliente)']],
+        [['Encryption', 'Cifrado'], ['TLS in transit; secrets, tokens and connection credentials encrypted with AES-256-GCM under a per-organisation key; optional customer-held key (BYOK) in Office; passwords hashed (Argon2id in Office)', 'TLS en tránsito; secretos, tokens y credenciales de conexión cifrados con AES-256-GCM bajo una llave por organización; llave propia del cliente (BYOK) opcional en Oficinas; contraseñas con hash (Argon2id en Oficinas)']],
+        [['Access', 'Acceso'], ['Role-based permissions, SSO (SAML/OIDC), SCIM, optional or enforced second factor, hashed API tokens shown once', 'Permisos por rol, SSO (SAML/OIDC), SCIM, segundo factor opcional u obligatorio, tokens de API con hash mostrados una vez']],
+        [['Traceability', 'Trazabilidad'], ['Hash-chained audit trail with integrity verification and export', 'Registro de auditoría con cadena de hashes, verificación de integridad y exportación']],
+        [['Data minimisation toward AI', 'Minimización hacia la IA'], ['Masking of credentials, cards and selected identifiers before text reaches a model; zero-retention requirement per provider; allowed providers and regions set by the organisation', 'Enmascaramiento de credenciales, tarjetas e identificadores seleccionados antes de que el texto llegue a un modelo; exigencia de retención cero por proveedor; proveedores y regiones permitidos fijados por la organización']],
+        [['Backups and deletion', 'Copias y borrado'], ['Nightly backups on the same server, kept 14 days; data deleted from the database can remain in backups up to 14 days', 'Copias nocturnas en el mismo servidor, conservadas 14 días; los datos borrados de la base pueden permanecer en las copias hasta 14 días']],
+      ),
+      note(
+        'We hold no SOC 2, ISO 27001 or ISO 42001 certification today (in preparation), the hosted evaluation runs on one shared server without a tested disaster-recovery plan, and an off-server backup copy is not yet in place. See [compliance status](/docs/office/trust/compliance-status/). That is a further reason to use sample data in the evaluation.',
+        'Hoy no tenemos certificación SOC 2, ISO 27001 ni ISO 42001 (en preparación), la evaluación alojada funciona en un único servidor compartido sin un plan de recuperación ante desastres probado, y aún no hay copia fuera del servidor. Véase el [estado de cumplimiento](/docs/office/trust/compliance-status/). Es una razón más para usar datos de muestra en la evaluación.',
+      ),
+    ),
+    sec('subprocessors', 'Subprocessors', 'Subencargados',
+      p(
+        'The customer gives general authorisation for the subprocessors on the [subprocessors page](/docs/office/trust/subprocessors/): the hosting provider and, only if AI is enabled with a key, the model provider, plus optional services (SMTP, push, web search, object storage) when configured. We bind each by contract to obligations no less protective than this addendum and remain responsible for them. We will tell customers by e-mail, with reasonable notice, before adding a subprocessor; the customer may object on reasonable data-protection grounds within that notice period and, if we cannot accommodate it, may stop using the evaluation and have its data deleted. Services the organisation connects itself (Microsoft 365, Google, Slack…) and AI providers it contracts with its own keys are not our subprocessors.',
+        'El cliente otorga autorización general para los subencargados de la [página de subencargados](/docs/office/trust/subprocessors/): el proveedor de alojamiento y, solo si se activa la IA con una clave, el proveedor del modelo, además de servicios opcionales (SMTP, push, búsqueda web, almacenamiento de objetos) cuando están configurados. Vinculamos a cada uno por contrato con obligaciones no menos protectoras que este anexo y seguimos siendo responsables de ellos. Avisaremos a los clientes por correo, con antelación razonable, antes de añadir un subencargado; el cliente puede oponerse por motivos razonables de protección de datos dentro de ese plazo y, si no podemos atenderlo, puede dejar de usar la evaluación y pedir el borrado de sus datos. Los servicios que la organización conecta por su cuenta (Microsoft 365, Google, Slack…) y los proveedores de IA que contrata con sus propias claves no son nuestros subencargados.',
+      ),
+    ),
+    sec('transfers', 'International transfers', 'Transferencias internacionales',
+      p(
+        'The provider is in Costa Rica and the data may be processed in other countries. For personal data subject to GDPR or UK GDPR, the parties incorporate the standard contractual clauses (Decision 2021/914) — module two (controller to processor) or module three (processor to processor) as applicable — and the UK Addendum, with the customer as exporter and the provider as importer; the details of this addendum complete their annexes, and in a conflict the clauses prevail. For data under the laws of Costa Rica and other Latin American countries, this addendum is the contractual safeguard that those laws require for transfers and for the use of an “encargado”.',
+        'El proveedor está en Costa Rica y los datos pueden tratarse en otros países. Para los datos personales sujetos al RGPD o al RGPD del Reino Unido, las partes incorporan las cláusulas contractuales tipo (Decisión 2021/914) —módulo dos (responsable a encargado) o módulo tres (encargado a encargado), según corresponda— y el Anexo del Reino Unido, con el cliente como exportador y el proveedor como importador; los datos de este anexo completan sus apéndices y, en caso de conflicto, prevalecen las cláusulas. Para los datos sujetos a las leyes de Costa Rica y de otros países latinoamericanos, este anexo es la garantía contractual que esas leyes exigen para las transferencias y para el uso de un «encargado».',
+      ),
+    ),
+    sec('end', 'End of service and deletion', 'Fin del servicio y borrado',
+      p(
+        'The customer can export all of its data at any time (Office: Settings, Data & privacy, a ZIP; Labs: account export) and delete it (Office: delete the organisation, executed after 7 days; Labs: delete the account). Office trial accounts are purged 7 days after they expire. After deletion we remove the data from the live system and, within 14 days, from backups, unless the law requires us to keep it. A legal hold set by the customer in Office prevents deletion of the data it covers until the customer lifts it.',
+        'El cliente puede exportar todos sus datos en cualquier momento (Oficinas: Ajustes, Datos y privacidad, un ZIP; Laboratorio: exportación de la cuenta) y borrarlos (Oficinas: borrar la organización, que se ejecuta a los 7 días; Laboratorio: borrar la cuenta). Las cuentas de prueba de Oficinas se purgan 7 días después de caducar. Tras el borrado eliminamos los datos del sistema activo y, en un máximo de 14 días, de las copias, salvo que la ley nos obligue a conservarlos. Una conservación legal fijada por el cliente en Oficinas impide borrar los datos que cubre hasta que el cliente la levante.',
+      ),
+    ),
+    sec('liability', 'Liability, order of precedence and law', 'Responsabilidad, prelación y ley',
+      p(
+        'Liability under this addendum is subject to the limits of the [terms of use](/legal/terms/) (or of the license agreement for licensed customers), except where the law does not allow it. If this addendum and a signed agreement conflict, the signed agreement prevails on commercial matters and the standard contractual clauses on transfers. Governing law and courts: {{governingLaw}}; {{courts}}, without prejudice to the clauses and to mandatory rights.',
+        'La responsabilidad bajo este anexo está sujeta a los límites de los [términos de uso](/legal/terms/) (o del contrato de licencia para clientes con licencia), salvo donde la ley no lo permita. Si este anexo y un contrato firmado entran en conflicto, prevalece el contrato firmado en lo comercial y las cláusulas contractuales tipo en las transferencias. Ley y tribunales: {{governingLaw}}; {{courts}}, sin perjuicio de las cláusulas y de los derechos irrenunciables.',
+      ),
+      p(
+        'Questions or a signed copy for your records: {{legalEmail}} and {{privacyEmail}}.',
+        'Preguntas o una copia firmada para sus registros: {{legalEmail}} y {{privacyEmail}}.',
+      ),
+    ),
+  ],
+};

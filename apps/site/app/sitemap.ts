@@ -6,6 +6,8 @@
 import type { MetadataRoute } from 'next';
 
 import { allSlugs, docHref, getDoc, hasTranslation } from '@/lib/docs/content';
+import { LEGAL_UPDATED } from '@/lib/legal-entity';
+import { LEGAL_SLUGS } from '@/lib/legal';
 import { LOCALES } from '@/lib/i18n';
 import { SITE_URL as SITE } from '@/lib/site-url';
 
@@ -29,6 +31,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
         lastModified: new Date(),
         changeFrequency: 'monthly',
         priority: base === '/features' ? 0.8 : 0.9,
+        alternates: { languages: { en: `${SITE}${base}/`, es: `${SITE}/es${base}/` } },
+      });
+    }
+  }
+  for (const base of ['/legal', ...LEGAL_SLUGS.map((s) => `/legal/${s}`)]) {
+    for (const p of [base, `/es${base}`]) {
+      out.push({
+        url: `${SITE}${p}/`,
+        lastModified: new Date(LEGAL_UPDATED),
+        changeFrequency: 'yearly',
+        priority: 0.4,
         alternates: { languages: { en: `${SITE}${base}/`, es: `${SITE}/es${base}/` } },
       });
     }

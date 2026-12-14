@@ -22,10 +22,13 @@ export function SiteFooter() {
     { href: `${prefix}/#contact`, label: d.contact },
     { href: SALES_URL, label: SALES_EMAIL },
     { href: PORTAL_URL, label: d.enter },
-    // Legal pages and service status are those of the Labs app (the Office demo has none of its own).
-    { href: `${LABS_URL}/legal/terms`, label: d.terms },
-    { href: `${LABS_URL}/legal/privacy`, label: d.privacy },
-    { href: `${LABS_URL}/legal/cookies`, label: d.cookies },
+    // One set of legal pages for both products, served by this site. Service status is the Labs app's.
+    { href: `${prefix}/legal/terms/`, label: d.terms },
+    { href: `${prefix}/legal/privacy/`, label: d.privacy },
+    { href: `${prefix}/legal/cookies/`, label: d.cookies },
+    { href: `${prefix}/legal/imprint/`, label: d.legalNotice },
+    { href: `${prefix}/legal/dpa/`, label: d.dpa },
+    { href: `${prefix}/legal/ai/`, label: d.aiUse },
     { href: `${LABS_URL}/status`, label: d.status },
   ];
   return (

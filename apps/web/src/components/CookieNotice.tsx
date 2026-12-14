@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { legalUrl } from '@/legal/legalUrl';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 export const COOKIE_NOTICE_KEY = 'pycaret.cookieNotice.dismissed';
@@ -62,9 +63,9 @@ export function CookieNotice() {
       >
         <p className="min-w-0 flex-1 text-xs text-ink-700 dark:text-ink-300 md:text-sm">
           {t('cookieNotice.body')}{' '}
-          <Link to="/legal/cookies" className="text-accent-600 hover:underline">
+          <a href={legalUrl('cookies')} target="_blank" rel="noopener noreferrer" className="text-accent-600 hover:underline">
             {t('cookieNotice.policyLink')}
-          </Link>
+          </a>
         </p>
         <button
           type="button"

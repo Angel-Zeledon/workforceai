@@ -19,6 +19,10 @@ components/mdx/              MDX kit, identical copy in apps/learn (check: apps/
 components/docs/             sidebar, search, TOC, page
 components/                  SiteHeader, SiteFooter, LocaleSwitcher, Wordmark
 lib/app-url.ts               APP_URL, LEARN_URL, LOGIN_URL, SALES_URL, LICENSE_PRICE
+lib/legal-entity.ts          who is behind mymlflow (name, tax id, address, emails, DPO, authority, law, courts)
+lib/legal/                   the six legal documents (terms, privacy, cookies, imprint, dpa, ai), en+es side by side
+components/legal/            renderer of those documents; routes app/legal/, app/es/legal/
+scripts/check-legal.mjs      `npm run check:legal` (also runs before `npm run build`)
 scripts/i18n.mjs             translation status / stamp
 ```
 
@@ -51,3 +55,29 @@ scripts/i18n.mjs             translation status / stamp
 - A docs page in the nav must have `content/docs/en/<slug>.mdx` or the build fails.
 - Turbopack rejects a `node_modules` junction that points outside the
   project: build with a real `npm ci` (or `next build --webpack` locally).
+
+## Legal pages (one set for both products)
+
+- `/legal`, `/legal/{terms,privacy,cookies,imprint,dpa,ai}` and the same under `/es`. Slugs are English in both
+  languages. Content lives in `lib/legal/*.ts` with `en` and `es` next to each other; `{{key}}` inserts a value
+  from `lib/legal-entity.ts`. Edit the entity there, never in the text.
+- Be exact: no certification is claimed (SOC 2, ISO 27001 and ISO 42001 are "in preparation", see the trust
+  centre); subprocessors, retention periods and security measures must match the Office trust-center pages and the
+  code. When the product changes (a new cookie, a new subprocessor, a new retention period), change the page.
+- `legal-entity.ts` holds defaults decided by the owner (Costa Rica). `NEXT_PUBLIC_LEGAL_STRICT=1 npm run build`
+  fails if a field is empty or still a «[...]» marker; use «[...]» for anything unknown, never invent data.
+- No cookie banner on purpose: every cookie and storage item is strictly necessary or a choice the user makes
+  (see the inventory in `lib/legal/cookies.ts`). Adding any non-essential cookie or analytics needs a consent
+  banner (reject as easy as accept) and an update of the cookie page first.
+- The Labs app (`apps/web`) redirects its old `/legal/*` routes here and links to these pages.
+
+### Still to do in other branches
+
+- `apps/learn` (footer in `components/LearnChrome.tsx`): add links to `${SITE_URL}${prefix}/legal/{terms,privacy,cookies}/`
+  (SITE_URL = https://mymlflow.com). The learner academy account (token in localStorage) is already covered in the
+  cookie page; if the academy sign-up has a terms checkbox, point it to the same pages.
+- `apps/portal` (`components/PortalView.tsx`): add the same footer links; its two localStorage keys
+  (`mymlflow.portal.last`, `mymlflow.portal.auto`) are listed in the cookie page.
+- `workforceai` (Office app): link its sign-in and trial screens to https://mymlflow.com/legal/ (`/es/legal/` in Spanish)
+  and its `/.well-known/security.txt` and trust pages to `security@`/`privacy@` once those mailboxes exist.
+- If any of those apps adds a cookie, localStorage key or analytics, update `lib/legal/cookies.ts` in this app.

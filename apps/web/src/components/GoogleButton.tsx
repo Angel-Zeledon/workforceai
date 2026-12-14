@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { legalUrl } from '@/legal/legalUrl';
 
 /**
  * Google's multi-colour "G" mark, unmodified (brand guidelines: never
@@ -55,16 +55,18 @@ export function GoogleButton({ intent }: { intent: 'login' | 'signup' }) {
           i18nKey="google.terms"
           components={{
             terms: (
-              <Link
-                to="/legal/terms"
+              <a
+                href={legalUrl('terms')}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="text-accent-700 underline hover:no-underline dark:text-accent-400"
               />
             ),
             privacy: (
-              <Link
-                to="/legal/privacy"
+              <a
+                href={legalUrl('privacy')}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="text-accent-700 underline hover:no-underline dark:text-accent-400"
               />
             ),
