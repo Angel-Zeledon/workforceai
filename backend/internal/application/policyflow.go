@@ -415,6 +415,9 @@ func applyPricing(v *PolicyVerdict, g *policy.Governance, in PolicyInput) {
 	}
 	if v.Allowed() {
 		v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), pc.Rule, pc.Reason
+		if pc.Card != "" {
+			v.Reason += "\n" + pc.Card
+		}
 		v.RequiredApprovals, v.NoSelfApproval = max(v.RequiredApprovals, 1), g.SelfApprovalForbidden()
 	}
 	v.Trace = append(v.Trace, pc.Rule)
