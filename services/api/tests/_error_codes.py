@@ -104,6 +104,9 @@ EXTRA = {
     "agent_tool_args_invalid": "The agent sent arguments that do not match the tool's schema.",
     "agent_output_invalid": "The final answer did not match the required format.",
     "agent_tool_rejected": "A person rejected this action.",
+    # agents-ship: stored on an evaluation step / evaluation run, never raised as an ApiError.
+    "agent_eval_simulated": "Evaluation run: this action was recorded but not executed.",
+    "agent_eval_failed": "The evaluation could not be scored because of an unexpected error.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.

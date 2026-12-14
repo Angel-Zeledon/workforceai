@@ -138,7 +138,10 @@ READ_ONLY = {
     "list_audit_sinks",
     "list_model_comments",
     "list_deployment_comments",
+    "list_published_agents",  # agents-ship
 }
+#: agents-ship: asking a published agent (an ``agent`` / ``llm`` / ``write`` key).
+AGENT_TOOLS = {"ask_agent"}
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
     "start_training_run",
@@ -173,7 +176,7 @@ def test_tool_catalogue_and_annotations():
 
     tools = {t.name: t for t in asyncio.run(go())}
     lookups = READ_ONLY | PREDICT_LOOKUPS
-    assert set(tools) == lookups | REQUIRES_CONFIRM | DEV_PATH | {"upload_dataset", "predict"}
+    assert set(tools) == lookups | REQUIRES_CONFIRM | DEV_PATH | AGENT_TOOLS | {"upload_dataset", "predict"}
     for name, tool in tools.items():
         assert tool.description and tool.input_schema["type"] == "object"
         assert "ctx" not in tool.input_schema["properties"]

@@ -159,6 +159,9 @@ TOOL_SCOPES = {
     "list_rag_pipelines": "read",
     "get_rag_pipeline": "read",
     "query_rag_pipeline": "read",
+    # agents-ship: published AI agents (asking one needs an ``agent``, ``llm`` or ``write`` key).
+    "list_published_agents": "read",
+    "ask_agent": "agent",
     "list_rag_runs": "read",
     "get_rag_run": "read",
     "get_guardrails": "read",
@@ -294,6 +297,11 @@ gateway guardrails of an endpoint (PII, toxicity, jailbreak, JSON-schema output)
 they caught. list_sessions -> get_session read multi-turn conversations found in traces,
 with judge scores; get_tool_metrics reads tool-call counts, errors and latency. All of
 these only read, and judge scores are advisory.
+
+Published AI agents: list_published_agents shows the agents a workspace published for MCP
+(alias, version); ask_agent sends one message and returns the agent's answer, or says it waits
+for a person to approve an action (run id). Its answer is advisory text; anything it wants to
+change waits for an approver in the workspace.
 
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
@@ -3809,6 +3817,51 @@ def build_server(
         }
 
     # --------------------------------------------- RAG pipelines, guardrails, sessions
+
+    # --------------------------------------------- published AI agents (agents-ship)
+
+    @tool(title="List published agents", annotations=read_only)
+    def list_published_agents(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """The AI agents a workspace published for MCP clients: alias, agent name, pinned
+        version. Ask one with ask_agent."""
+        with sdk(ctx) as c:
+            rows = c.request("GET", f"/workspaces/{workspace_id}/agent-publications")
+        return {
+            "agents": [
+                {"alias": p.get("alias"), "agent": p.get("agent_name"), "version": p.get("version")}
+                for p in (rows or [])[:100]
+                if p.get("enabled") and p.get("mcp")
+            ]
+        }
+
+    @tool(
+        title="Ask a published agent",
+        annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False, idempotent_hint=False),
+    )
+    def ask_agent(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        alias: Annotated[str, Field(description="Alias, from list_published_agents.", pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")],
+        message: Annotated[str, Field(description="What to ask.", min_length=1, max_length=4000)],
+        thread: Annotated[
+            str | None,
+            Field(description="Conversation id to continue (any short text).", max_length=100),
+        ] = None,
+    ) -> dict[str, Any]:
+        """One message to a published agent; returns its final answer (status succeeded), or
+        waiting_approval when an action it asked for needs a person (nothing changes until
+        then), with the run id. The answer is advisory text written by a model."""
+        with sdk(ctx) as c:
+            body: dict[str, Any] = {"message": message}
+            if thread:
+                body["thread"] = thread
+            r = c.request("POST", f"/workspaces/{workspace_id}/agent-chat/{alias}", json=body)
+        return {
+            "status": r.get("status"),
+            "answer": clean_text(str(r.get("content") or ""), 8000),
+            "run_id": r.get("run_id"),
+            "thread": r.get("thread"),
+        }
 
     @tool(title="List RAG pipelines", annotations=read_only)
     def list_rag_pipelines(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:

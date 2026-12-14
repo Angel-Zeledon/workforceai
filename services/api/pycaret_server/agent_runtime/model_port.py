@@ -140,6 +140,47 @@ class WorkspaceModelPort:
         return d
 
 
+class EndpointModelPort:
+    """An LLM endpoint alias of the workspace through the gateway's own path (agents-ship):
+    the alias's budget, rate limits, concurrency, guardrails and usage rows all apply."""
+
+    def __init__(self, workspace_id: str, user_id: str, alias: str) -> None:
+        self.workspace_id, self.user_id, self.alias = workspace_id, user_id, alias
+
+    def decide(self, *, system: str, user: str) -> Decision:
+        import asyncio
+
+        from pycaret_server.agent_runtime.platform import get_app
+        from pycaret_server.errors import ApiError
+        from pycaret_server.llm_endpoints import internal
+
+        messages = [
+            {"role": "system", "content": system + "\nAnswer with the JSON object only."},
+            {"role": "user", "content": user},
+        ]
+        try:
+            out = asyncio.run(internal.chat_once(
+                get_app(), self.user_id, self.workspace_id, self.alias, messages,
+                max_tokens=1024, source="agent", guard=True,
+            ))  # fmt: skip
+        except ApiError as exc:
+            if exc.status_code == 402:
+                raise AgentError("agent_limit_cost", "The endpoint's budget is used up.",
+                                 endpoint=self.alias) from exc  # fmt: skip
+            raise AgentError("agent_model_failed", f"The model call failed: {exc.code}",
+                             reason=exc.code) from exc  # fmt: skip
+        except RuntimeError as exc:  # called inside a running loop
+            raise AgentError("agent_model_failed", "The model call failed.", reason="loop") from exc
+        text = out.content.strip()
+        if text.startswith("```"):
+            text = text.strip("`")
+            text = text[text.find("{"):] if "{" in text else text
+        d = parse(text)
+        d.tokens_in, d.tokens_out, d.cost_micro = out.tokens_in, out.tokens_out, out.cost_micro
+        d.provider, d.model = "endpoint", self.alias
+        return d
+
+
 PortFactory = Callable[[Session, str], ModelPort]
 _factory: PortFactory | None = None
 

@@ -31,6 +31,9 @@ class ToolContext:
     client: PlatformClient
     workspace_id: str
     idem_key: str
+    #: agents-ship: the run calling the tool (memory and child-agent tools need it).
+    run_id: str | None = None
+    spec: dict[str, Any] | None = None
 
 
 @dataclass
@@ -141,6 +144,137 @@ def _rollback_deployment(ctx: ToolContext, args: dict[str, Any]) -> Any:
     return _ok(r, "rollback_deployment")
 
 
+# ------------------------------------------------------------------ agents-ship tools
+
+
+def _remember(ctx: ToolContext, args: dict[str, Any]) -> Any:
+    from pycaret_server.agent_runtime import memory
+    from pycaret_server.agent_runtime.models import AgentRtAgent, AgentRtRun
+    from pycaret_server.db import get_session
+
+    db = get_session()
+    try:
+        run = db.get(AgentRtRun, ctx.run_id) if ctx.run_id else None
+        agent = db.get(AgentRtAgent, run.agent_id) if run is not None else None
+        if agent is None:
+            raise AgentError("agent_tool_failed", "The tool remember failed.", tool="remember")
+        mem = (ctx.spec or {}).get("memory") or {}
+        if not mem.get("long_term"):
+            raise AgentError("agent_memory_off", "Long-term memory is off for this agent.")
+        try:
+            row = memory.remember(db, agent, args["text"], retention_days=mem.get("retention_days"),
+                                  run_id=run.id, user_id=run.initiated_by)  # fmt: skip
+        except Exception as exc:  # noqa: BLE001 - a plan cap surfaces as a coded tool error
+            code = getattr(exc, "code", None) or "agent_tool_failed"
+            db.rollback()
+            raise AgentError(code, "The memory item was not stored.", tool="remember") from exc
+        db.commit()
+        return {"memory_id": row.id, "expires_at": row.expires_at.isoformat() if row.expires_at else None}
+    finally:
+        db.close()
+
+
+def _recall(ctx: ToolContext, args: dict[str, Any]) -> Any:
+    from pycaret_server.agent_runtime import memory
+    from pycaret_server.agent_runtime.models import AgentRtRun
+    from pycaret_server.db import get_session
+
+    db = get_session()
+    try:
+        run = db.get(AgentRtRun, ctx.run_id) if ctx.run_id else None
+        if run is None:
+            return {"items": []}
+        k = int(args.get("k") or 5)
+        return {"items": memory.recall(db, run.agent_id, args["query"], k)}
+    finally:
+        db.close()
+
+
+def _rag_query(pipeline_id: str, query: str, top_k: int, ctx: ToolContext, tool: str) -> Any:
+    r = ctx.client.request("POST", f"/ragops/pipelines/{pipeline_id}/query",
+                           json={"query": query[:2000], "top_k": top_k})  # fmt: skip
+    body = _ok(r, tool)
+    keep = ("document", "page", "text", "score")
+    return {"passages": [{k: p.get(k) for k in keep} for p in (body.get("passages") or [])]}
+
+
+def rag_tool(pipeline_id: str) -> Tool:
+    name = f"rag:{pipeline_id}"
+
+    def handler(ctx: ToolContext, args: dict[str, Any]) -> Any:
+        return _rag_query(pipeline_id, args["query"], int(args.get("top_k") or 4), ctx, name)
+
+    return Tool(name, f"Passages of the RAG pipeline {pipeline_id} most relevant to a query.",
+                {"type": "object", "properties": {
+                    "query": {"type": "string", "minLength": 1, "maxLength": 2000},
+                    "top_k": {"type": "integer", "minimum": 1, "maximum": 10}},
+                 "required": ["query"], "additionalProperties": False},
+                "read", handler, replay_safe=True)  # fmt: skip
+
+
+def ask_data_tool(data_source_id: str) -> Tool:
+    name = f"ask_data:{data_source_id}"
+
+    def handler(ctx: ToolContext, args: dict[str, Any]) -> Any:
+        r = ctx.client.request("POST", f"/llm/data-sources/{data_source_id}/ask",
+                               json={"question": args["question"]})  # fmt: skip
+        body = _ok(r, name)
+        if not isinstance(body, dict):
+            return {"answer": body}
+        keep = ("summary", "answer", "result", "metric_info", "plan")
+        return {k: body.get(k) for k in keep if k in body}
+
+    return Tool(name, ("A governed question about the data source " + data_source_id +
+                       " (its metrics and row security apply); the platform plans and runs it."),
+                {"type": "object", "properties": {
+                    "question": {"type": "string", "minLength": 1, "maxLength": 1000}},
+                 "required": ["question"], "additionalProperties": False},
+                "read", handler, replay_safe=True)  # fmt: skip
+
+
+def saved_query_tool(query_id: str) -> Tool:
+    name = f"saved_query:{query_id}"
+
+    def handler(ctx: ToolContext, args: dict[str, Any]) -> Any:
+        r = ctx.client.request(
+            "POST", f"/workspaces/{ctx.workspace_id}/queries/saved/{query_id}/run",
+            json={"params": args.get("params") or {}, "limit": int(args.get("limit") or 100)},
+        )
+        if r.status == 404 and not _has_saved_queries():
+            raise AgentError("agent_tool_unavailable", f"The tool {name} is not available right now.",
+                             tool=name)  # fmt: skip
+        return _ok(r, name)
+
+    return Tool(name, f"Run the saved query {query_id} (its row security applies) with parameters.",
+                {"type": "object", "properties": {
+                    "params": {"type": "object"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 500}},
+                 "additionalProperties": False},
+                "read", handler, replay_safe=True)  # fmt: skip
+
+
+def _has_saved_queries() -> bool:
+    """Seam: analyst saved queries (``pycaret_server.queries``) are installed."""
+    import importlib.util
+
+    return importlib.util.find_spec("pycaret_server.queries") is not None
+
+
+def agent_tool(agent_name: str) -> Tool:
+    name = f"agent:{agent_name}"
+
+    def handler(ctx: ToolContext, args: dict[str, Any]) -> Any:
+        from pycaret_server.agent_runtime.dispatch import run_child
+
+        return run_child(ctx.run_id or "", agent_name, args.get("input"), idem_key=ctx.idem_key)
+
+    return Tool(name, (f"Ask the agent '{agent_name}' to do a task; returns its final answer "
+                       "(its own tools, limits and approvals apply)."),
+                {"type": "object", "properties": {"input": {}}, "required": ["input"],
+                 "additionalProperties": False},
+                "write", handler)  # fmt: skip
+
+
 _SLUG = {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_-]+$"}
 _ID = {"type": "string", "minLength": 1, "maxLength": 64}
 _ROWS = {"type": "array", "minItems": 1, "maxItems": MAX_PREDICT_ROWS, "items": {"type": "object"}}
@@ -229,6 +363,26 @@ BUILTINS: dict[str, Tool] = {
             _comment_on_run,
         ),
         Tool(
+            "remember",
+            "Store a short fact in the agent's long-term memory (kept for the retention period).",
+            {"type": "object", "properties": {
+                "text": {"type": "string", "minLength": 1, "maxLength": 4000}},
+             "required": ["text"], "additionalProperties": False},  # fmt: skip
+            "write",
+            _remember,
+        ),
+        Tool(
+            "recall",
+            "Search the agent's long-term memory for items relevant to a query.",
+            {"type": "object", "properties": {
+                "query": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "k": {"type": "integer", "minimum": 1, "maximum": 10}},
+             "required": ["query"], "additionalProperties": False},  # fmt: skip
+            "read",
+            _recall,
+            replay_safe=True,
+        ),
+        Tool(
             "rollback_deployment",
             "Point a deployment back at another model version of the same family.",
             {
@@ -286,4 +440,8 @@ def resolve(name: str, client: PlatformClient | None = None) -> Tool:
                     tool=name,
                 )
         return deployment_tool(slug, manifest)
+    for prefix, make in (("rag:", rag_tool), ("ask_data:", ask_data_tool),
+                         ("saved_query:", saved_query_tool), ("agent:", agent_tool)):  # fmt: skip
+        if name.startswith(prefix):
+            return make(name[len(prefix):])
     raise AgentError("agent_tool_unknown", f"There is no tool named {name}.", tool=name)

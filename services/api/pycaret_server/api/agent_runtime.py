@@ -103,6 +103,8 @@ class AgentCreate(BaseModel):
 class AgentPatch(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     status: Literal["active", "archived"] | None = None
+    #: agents-ship: spend cap per UTC month (USD); 0 or a negative value removes it.
+    monthly_budget_usd: float | None = Field(default=None, le=1_000_000)
 
 
 class VersionCreate(BaseModel):
@@ -114,6 +116,8 @@ class RunCreate(BaseModel):
     input: Any = None
     #: A pinned version; the latest when omitted.
     version: int | None = Field(default=None, ge=1)
+    #: agents-ship: a conversation thread key (the run sees and extends its messages).
+    thread: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class Decision(BaseModel):
@@ -145,6 +149,9 @@ class AgentRead(BaseModel):
     updated_at: datetime
     spec: dict[str, Any] | None = None
     runs_total: int = 0
+    # agents-ship: monthly budget and this month's spend (USD).
+    monthly_budget_usd: float | None = None
+    month_spent_usd: float = 0.0
 
 
 class RunRead(BaseModel):
@@ -160,6 +167,10 @@ class RunRead(BaseModel):
     error_params: dict[str, Any] | None
     initiated_by: str | None
     trigger: dict[str, Any] | None
+    thread_id: str | None = None
+    publication_id: str | None = None
+    eval_run_id: str | None = None
+    parent_run_id: str | None = None
     trace_id: str
     steps: int
     tool_calls: int
@@ -214,6 +225,12 @@ class ApprovalRead(BaseModel):
 
 def _agent_out(db: Session, a: AgentRtAgent, *, with_spec: bool = False) -> dict[str, Any]:
     out = {c: getattr(a, c) for c in AgentRead.model_fields if hasattr(a, c) and c != "spec"}
+    from pycaret_server.agent_runtime.ship import month_spent
+
+    out["monthly_budget_usd"] = (
+        round(a.monthly_budget_micro / 1e6, 6) if a.monthly_budget_micro is not None else None
+    )
+    out["month_spent_usd"] = round(month_spent(db, a.id) / 1e6, 6)
     out["runs_total"] = (
         db.scalar(select(func.count()).select_from(AgentRtRun).where(AgentRtRun.agent_id == a.id))
         or 0
@@ -244,6 +261,10 @@ def _new_version(db: Session, a: AgentRtAgent, raw: dict[str, Any], note: str | 
         spec = spec_mod.normalize(raw, tools.risks())
     except AgentError as exc:
         raise _spec_error(exc) from None
+    if (spec.get("model") or {}).get("backend") == "endpoint":
+        from pycaret_server.ragops.judges import check_endpoint
+
+        check_endpoint(db, a.workspace_id, spec["model"]["alias"])
     a.latest_version += 1
     v = AgentRtVersion(
         agent_id=a.id,
@@ -266,8 +287,13 @@ def agent_catalog(workspace_id: str, user: CurrentUser, db: Db) -> dict[str, Any
     """Built-in tools with their JSON schemas and risk class. Every deployed model is also a
     tool, ``deployment:<endpoint>``, described by ``GET /deployments/{slug}/tool-manifest``."""
     reader(user, db, workspace_id)
+    from pycaret_server.agent_runtime.catalog import resources
+
     return {
         "tools": tools.catalogue(),
+        # agents-ship: typed tool families and what this workspace has for each.
+        "families": spec_mod.FAMILIES,
+        "resources": resources(db, user, workspace_id),
         "deployment_tool_prefix": "deployment:",
         "defaults": {
             "limits": spec_mod.DEFAULT_LIMITS,
@@ -325,6 +351,10 @@ def patch_agent(
         a.description = body.description
     if body.status is not None:
         a.status = body.status
+    if body.monthly_budget_usd is not None:
+        a.monthly_budget_micro = (
+            int(round(body.monthly_budget_usd * 1_000_000)) if body.monthly_budget_usd > 0 else None
+        )
     db.commit()
     return _agent_out(db, a, with_spec=True)
 
@@ -367,7 +397,16 @@ def start_run(
         raise ApiError(status.HTTP_404_NOT_FOUND, "agent_version_not_found",
                        f"Version {number} of this agent does not exist.", version=number)  # fmt: skip
     limits.check_new_run(db, workspace_id)
-    run = dispatch.start_run(db, a, v, user, body.input, trigger={"kind": "manual"})
+    from pycaret_server.agent_runtime import memory, ship
+
+    ship.check_budget(db, a)
+    thread_id = None
+    if body.thread:
+        thread = memory.thread_for(db, a, f"manual:{body.thread}", user.id)
+        memory.append(db, thread, "user", body.input if body.input is not None else "", None)
+        thread_id = thread.id
+    run = dispatch.start_run(db, a, v, user, body.input, trigger={"kind": "manual"},
+                             thread_id=thread_id)  # fmt: skip
     db.refresh(run)
     return _run_out(db, run)
 

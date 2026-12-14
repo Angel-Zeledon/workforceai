@@ -165,7 +165,20 @@ TAGS: list[dict[str, str]] = [
         "name": "agent-runtime",
         "description": "AI agents: versioned specs, a tool registry with risk classes, runs with "
         "step budgets and timeouts, human approval of write and destructive tool calls, and a "
-        "trace per run.",
+        "trace per run; triggers, publishing with a regression gate, conversation and long-term "
+        "memory, task-set evaluations, an optional identity of the agent, and cost per agent.",
+    },
+    {
+        "name": "agent-hooks",
+        "description": "Inbound webhooks that start an agent, authenticated by the trigger's secret.",
+    },
+    {
+        "name": "agent-gateway",
+        "description": "Published agents in the OpenAI chat format (base URL /llm/v1/agents/{alias}).",
+    },
+    {
+        "name": "agent-public",
+        "description": "Hosted chat page and embeddable widget of a published agent (embed token).",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
     {

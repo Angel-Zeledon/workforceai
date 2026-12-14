@@ -39,7 +39,7 @@ from pycaret_server.db import User
 from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
-API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track"})
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track", "agent"})
 
 #: Pseudo-scope of routes that refuse API keys altogether.
 SESSION_ONLY = "session"
@@ -54,6 +54,8 @@ _EXPANDS = {
     "track": {"track"},
     # Paid LLM calls through /llm/v1 only; ``write`` does not imply it.
     "llm": {"llm"},
+    # agents-ship: chat with published agents only (``/llm/v1/agents/...``).
+    "agent": {"agent"},
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
 #: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
@@ -82,6 +84,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/deployments/{endpoint_slug}/tool-manifest"): frozenset({"read", "predict"}),
+    # agents-ship: a published agent answers an ``agent`` key (or an ``llm`` key).
+    ("POST", "/llm/v1/agents/{alias}/chat/completions"): frozenset({"agent", "llm"}),
+    ("GET", "/llm/v1/agents/{alias}/models"): frozenset({"agent", "llm", "read"}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/agent-chat/{alias}"): frozenset({"agent", "llm", "write"}),
     # Reports of tracked runs: editing needs ``write`` (a logging-only ``track`` key cannot);
     # reading accepts ``read``.
     ("PUT", "/api/v1/tracking/reports/{report_id}"): frozenset({"write"}),

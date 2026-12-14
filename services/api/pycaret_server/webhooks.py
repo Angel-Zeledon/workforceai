@@ -84,6 +84,13 @@ def fire_event(event_type: str, payload: dict, *, actions: bool = True) -> int:
             dispatch_event(event_type, payload)
         except Exception:  # noqa: BLE001 - an action must never break the event
             _log.exception("action rules for %s failed", event_type)
+    # agents-ship: agents with an event trigger on ``event_type`` (stub until the activity bus).
+    try:
+        from pycaret_server.agent_runtime.triggers import on_platform_event
+
+        on_platform_event(event_type, payload)
+    except Exception:  # noqa: BLE001 - an agent trigger must never break the event
+        _log.exception("agent event triggers for %s failed", event_type)
     return notified
 
 

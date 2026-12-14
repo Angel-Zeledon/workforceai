@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -98,6 +98,12 @@ class UsageItem(BaseModel):
         "feature_stream_ingests",
         "feature_transforms",
         "quarantined_rows",
+        # agents-ship
+        "ai_agents",
+        "agent_runs_today",
+        "agent_triggers",
+        "agent_publications",
+        "agent_memory_items",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -215,6 +221,11 @@ class PlanLimitsRead(BaseModel):
     max_agents: int | None = None
     max_agent_runs_per_day: int | None = None
     max_agent_steps: int | None = None
+    # agents-ship
+    max_agent_triggers: int | None = None
+    max_agent_publications: int | None = None
+    max_agent_memory_items: int | None = None
+    max_agent_eval_cases: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -475,6 +486,24 @@ def _billing_page_url(workspace_id: str, query: str = "") -> str:
     return f"{_web_base_url()}/workspaces/{workspace_id}/billing{query}"
 
 
+
+def _agent_usage(db: Session, workspace_id: str, cap: Any) -> list[UsageItem]:
+    """agents-ship: AI agents, runs today, triggers, published aliases, memory items."""
+    from pycaret_server.agent_runtime.limits import usage_counts
+
+    n = usage_counts(db, workspace_id)
+    rows = (
+        ("ai_agents", "AI agents", "max_agents", None),
+        ("agent_runs_today", "AI agent runs today", "max_agent_runs_per_day", "day"),
+        ("agent_triggers", "AI agent triggers", "max_agent_triggers", None),
+        ("agent_publications", "Published AI agents", "max_agent_publications", None),
+        ("agent_memory_items", "AI agent memory items", "max_agent_memory_items", None),
+    )
+    return [
+        UsageItem(key=key, label=label, current=n[key], max=cap(attr), unit="count", period=period)
+        for key, label, attr, period in rows
+    ]
+
 @router.get("/workspaces/{workspace_id}/billing", response_model=BillingOverview)
 def get_billing(
     workspace_id: str,
@@ -699,6 +728,7 @@ def get_billing(
                 unit="count",
                 period="day",
             ),
+            *_agent_usage(db, ws.id, cap),
             UsageItem(
                 key="cost_budgets",
                 label="Cost budgets",
