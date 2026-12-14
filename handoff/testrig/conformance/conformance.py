@@ -53,7 +53,7 @@ def bootstrap() -> str:
     key = _http(
         "POST",
         "/api/v1/auth/api-keys",
-        {"name": "conformance", "scopes": ["track"], "workspace_id": ws},
+        {"name": "conformance", "scopes": ["write"], "workspace_id": ws},
         token=admin,
     )
     return key["token"]
