@@ -2,6 +2,37 @@
 
 Todo está en `main`. Desde la otra máquina: `git pull`, y luego estos pasos.
 
+## 0. Lo último (marca mymlflow, dominios y lo añadido después del primer traspaso)
+
+**Historia reescrita (2026-12-14):** se quitó de la historia de `main` un ejecutable compilado de 73 MB (`backend/server`)
+y se hizo push forzado. Si esta copia ya tenía `main` antes, en lugar de `git pull`:
+`git fetch origin && git reset --hard origin/main`.
+
+**Migraciones nuevas desde el primer traspaso:** 1630 (reglas de herramientas MCP), 1631 (confirmaciones MCP) y
+1640 (ajustes de voz). Corren solas con `deploy.sh`. Los almacenes Snowflake/BigQuery/Databricks no traen migración.
+
+**Dominios (antes de `deploy.sh`):**
+1. DNS: `office.mymlflow.com` (esta app), `labs.mymlflow.com` (Laboratorio, repo mlflow), `app.mymlflow.com` (portal,
+   repo mlflow) y `learning.mymlflow.com` apuntando a sus servidores. `workforceai.es`, `www.workforceai.es` y
+   `app.workforceai.es` se quedan apuntando a este VPS: Caddy los redirige (308) a mymlflow.com/es/office y a
+   office.mymlflow.com.
+2. `deploy/vps/activate-caddy.sh` exige que el DNS de office.mymlflow.com ya resuelva.
+3. Variables del frontend (si no se dan, usan estos valores): `NEXT_PUBLIC_SITE_URL=https://mymlflow.com`,
+   `NEXT_PUBLIC_LEARNING_URL=https://learning.mymlflow.com`, `NEXT_PUBLIC_APP_PORTAL_URL=https://app.mymlflow.com`.
+   En on-premise, `NEXT_PUBLIC_LANDING_URL=` (vacío) apaga todos los enlaces a nuestros sitios.
+4. `UI_BASE_URL` y `ALLOWED_ORIGINS` del backend con `https://office.mymlflow.com`.
+5. Correo: sigue saliendo de `no-reply@workforceai.es` con el nombre «mymlflow Office» (decisión del dueño: se deja
+   así por ahora).
+
+**Laboratorio (repo mlflow, lo despliega su propio traspaso), decisiones ya tomadas:**
+- Pasa de app. a labs. y app.mymlflow.com queda para el portal, que redirige 308 a labs. cualquier ruta vieja
+  (`/go/*`, `/login`, `/api/*`…).
+- **Passkeys:** en el `.env` del servidor alojado poner `PYCARET_WEBAUTHN_RP_ID=mymlflow.com` y
+  `PYCARET_WEBAUTHN_ORIGINS=https://labs.mymlflow.com`. Las passkeys creadas en app. dejan de valer una vez (se
+  vuelven a crear tras entrar con contraseña); las nuevas sobreviven a futuros cambios de subdominio. No se pone en
+  `.env.example` porque ese archivo lo copian los clientes on-premise, que usan su dominio.
+- Volver a registrar con labs. las direcciones de vuelta de SAML/Google OAuth y las URL de webhooks de pago.
+
 ## 1. Qué entra
 
 Olas A–D completas, la segunda tanda de las auditorías, los 17 huecos de la especificación de seguridad, la interfaz por
