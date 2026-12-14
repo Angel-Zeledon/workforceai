@@ -110,9 +110,10 @@ def test_wandb_name_validation():
 def test_databricks_sql_guard_accepts_select_rejects_write():
     from pycaret_server.datasources import sql_guard
 
-    sql_guard.limited_select("databricks", "SELECT 1", 10)
-    with pytest.raises(Exception):  # noqa: B017
-        sql_guard.limited_select("databricks", "DROP TABLE t", 10)
+    # ``limited_select`` only wraps; the read-only check is ``validate_readonly_query``.
+    sql_guard.limited_select("databricks", sql_guard.validate_readonly_query("SELECT 1", dialect="databricks"), 10)
+    with pytest.raises(sql_guard.QueryRejectedError):
+        sql_guard.validate_readonly_query("DROP TABLE t", dialect="databricks")
 
 
 def test_type_mapping_normalise_frame_is_noop_on_plain_frames():

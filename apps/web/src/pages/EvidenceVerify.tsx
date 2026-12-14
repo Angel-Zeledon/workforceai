@@ -111,10 +111,10 @@ export function EvidenceVerify() {
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label htmlFor="evidence-file" className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-              {t('evidence.verify.file')}
+            <div className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+              <label htmlFor="evidence-file">{t('evidence.verify.file')}</label>
               <HelpTip id="deploy.evidenceManifest" />
-            </label>
+            </div>
             <input
               id="evidence-file"
               type="file"

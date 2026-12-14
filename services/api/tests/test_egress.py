@@ -326,6 +326,11 @@ def _captured_connect_args(url: str, monkeypatch, table: dict[str, list[str]]) -
     """Build a guarded engine, run its connect hooks, return the DBAPI args."""
     from sqlalchemy import create_engine, event
 
+    if url.startswith("mssql"):
+        try:
+            import pyodbc  # noqa: F401 - needs unixODBC, which the production image installs
+        except ImportError as exc:
+            pytest.skip(f"pyodbc needs the unixODBC library (not in this test image): {exc}")
     fake_dns(monkeypatch, table)
     eng = egress.guard_sql_engine(create_engine(url))
     seen: dict = {}

@@ -510,7 +510,7 @@ def test_budget_blocks_new_runs_with_402(stage) -> None:
     _spend(w.ws, w.project, 2_000_000)
     r = _dispatch(w, ds, a["id"])
     assert r.status_code == 402, r.text
-    assert r.json()["code"] == "cost_budget_blocks_new_jobs" and r.json()["name"] == "Hard cap"
+    assert r.json()["code"] == "cost_budget_blocks_new_jobs" and r.json()["params"]["name"] == "Hard cap"
     row = w.client.get(base, headers=w.h("admin")).json()[0]
     assert row["blocking"] is True
     # Reproducing is a new run too.

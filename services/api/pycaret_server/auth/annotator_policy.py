@@ -75,8 +75,8 @@ def enforce(request: Request, db: Session, user: Any) -> None:
     if not roles:
         return
     workspace_id = (request.scope.get("path_params") or {}).get("workspace_id")
-    if workspace_id is not None:
-        restricted = roles.get(workspace_id) == ROLE
+    if workspace_id is not None and workspace_id in roles:
+        restricted = roles[workspace_id] == ROLE
     else:
         restricted = all(r == ROLE for r in roles.values())
     if restricted:

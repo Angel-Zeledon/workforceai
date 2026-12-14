@@ -147,7 +147,7 @@ describe('object storage fields', () => {
   it('has every label translated in en and es', () => {
     for (const lng of ['en', 'es']) {
       for (const k of ['provider', 'accountId', 'format', 'writeAccess', 'writePrefix']) {
-        expect(i18n.t(`connectionForm.fields.${k}`, { ns: 'settings', lng })).not.toContain('connectionForm');
+        expect(i18n.t(`connectionForm.fields.${k}` as 'connectionForm.fields.provider', { ns: 'settings', lng })).not.toContain('connectionForm');
       }
     }
   });

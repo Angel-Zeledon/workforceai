@@ -12,6 +12,26 @@ export default [
   { ignores: ['dist', 'node_modules', 'src/api/schema.ts', 'src/integrations/fixtures'] },
   js.configs.recommended,
   {
+    // Plain browser scripts (notebook bridge iframe code, pre-paint theme init).
+    files: ['notebook-bridge/**/*.js', 'public/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        localStorage: 'readonly',
+        matchMedia: 'readonly',
+        setTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        btoa: 'readonly',
+        TextEncoder: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2022,

@@ -37,7 +37,10 @@ def fairness_summary(db: Session, trial: Any) -> dict[str, Any]:
 
         out = fsum.build_summary(db, trial)
         if isinstance(out, dict):
-            return {**out, "source": "fairness_summary"}
+            # The stable summary nests the per-attribute rows under ``assessments``; the RAI
+            # overview and scorecard read a flat ``attributes`` list (group-parity rows).
+            parity = (out.get("assessments") or {}).get("group_parity") or {}
+            return {"attributes": list(parity.get("attributes") or []), **out, "source": "fairness_summary"}
     except ImportError:
         pass
     except Exception:  # noqa: BLE001 - fall back to the stored group analysis

@@ -368,7 +368,7 @@ function Review({ project }: { project: Project }) {
       <div className="flex gap-2 text-sm">
         {['conflict', 'open', 'agreed', 'adjudicated'].map((s) => (
           <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={`rounded-md border px-2 py-1 ${status === s ? 'font-semibold' : ''}`}>
-            {t(`labeling.itemStatus.${s}`)}
+            {t(`labeling.itemStatus.${s}` as 'labeling.itemStatus.open')}
           </button>
         ))}
       </div>
@@ -427,7 +427,7 @@ function Progress({ project }: { project: Project }) {
       <Card header={<span className="inline-flex items-center gap-1">{t('labeling.progress.agreement')} <HelpTip id="data.labelingKappa" /></span>}>
         <p className="text-sm">
           {t('labeling.progress.percentAgreement')}: {pct(a.percent_agreement)} · Fleiss: {a.fleiss_kappa?.toFixed(2) ?? '-'} · Cohen:{' '}
-          {a.cohen_kappa_mean?.toFixed(2) ?? '-'} {band ? `(${t(`labeling.band.${band}`)})` : ''}
+          {a.cohen_kappa_mean?.toFixed(2) ?? '-'} {band ? `(${t(`labeling.band.${band}` as 'labeling.band.slight')})` : ''}
         </p>
       </Card>
       <Card header={t('labeling.progress.people')}>

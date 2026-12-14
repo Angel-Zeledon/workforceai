@@ -1334,6 +1334,7 @@ def log_inputs(
 
     s = get_settings()
     added: list[TrackingInput] = []
+    seen: set[tuple[str, str, str]] = set()  # autoflush is off: rows added above are not queryable yet
     have = int(
         db.scalar(
             select(func.count()).select_from(TrackingInput).where(TrackingInput.run_id == tr.run_id)
@@ -1369,6 +1370,9 @@ def log_inputs(
                 max=256,
             )
         context = _short(item.get("context"), 64)
+        if (name, digest, context) in seen:
+            continue
+        seen.add((name, digest, context))
         existing = db.scalar(
             select(TrackingInput).where(
                 TrackingInput.run_id == tr.run_id,

@@ -120,6 +120,7 @@ describe('tabs', () => {
       'Sample datasets',
       'Synthetic copy',
       'Connect a database',
+      'Hugging Face',
     ]);
   });
 
