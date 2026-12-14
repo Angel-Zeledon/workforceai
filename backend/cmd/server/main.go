@@ -515,6 +515,7 @@ func run(log *slog.Logger) error {
 	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireHRLegal(ctx, log, pg, store, rec, &deps, orch, officesSvc, intakeSvc, rehearsalSvc, houseRulesSvc, pushSvc, cw.vault, ws.drive) // RR. HH. and Legal work (internal/hrlegal, migration 1490)
+	wireOpsIT(ctx, log, pg, store, rec, &deps, orch, officesSvc, authStore, pushSvc) // Operations and IT work: capture, forms, procedures, IT window, access, changes (internal/opsit, migration 1540)
 	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
 	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps, cfg.UIBaseURL) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)

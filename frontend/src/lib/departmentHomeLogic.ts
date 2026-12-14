@@ -11,7 +11,9 @@ export interface DeptViewer { admin: boolean }
 export const DEPT_TABS = ["summary", "calendar", "work", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
 /** The tabs only a finance or procurement department gets (purchase to pay): the matrix of authority, purchases and expenses. */
 export const FINANCE_TABS = ["authority", "purchases", "expenses"] as const;
-export type DeptTab = (typeof DEPT_TABS)[number] | (typeof FINANCE_TABS)[number];
+/** The tabs of Operations and IT departments (by name): frontline, procedures and counts; the IT window, access and changes. */
+export const OPSIT_TABS = ["ops", "it"] as const;
+export type DeptTab = (typeof DEPT_TABS)[number] | (typeof FINANCE_TABS)[number] | (typeof OPSIT_TABS)[number];
 
 const ALIAS: Record<string, DeptTab> = {
   resumen: "summary", personas: "people", agentes: "agents", carpetas: "folders", archivos: "folders",
@@ -29,10 +31,17 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export const isFinanceDept = (name: string): boolean => { const n = fold(name || ""); return FINANCE_WORDS.some((w) => n.includes(w)); };
 
 
+/** Departments whose «Mi departamento» gets the Operations tab / the IT tab. By name, like Legal and RR. HH. */
+const OPS = /(^|\s)(operaci[oó]n(es)?|opera[cç][oõ]es|operations|log[ií]stica|logistics|log[ií]stic[ao]|almac[eé]n|armaz[eé]m|warehouse|manufactura|manufacturing|producci[oó]n|produ[cç][aã]o|production|mantenimiento|manuten[cç][aã]o|maintenance|cadena de suministro|supply chain|comercio exterior|aduana)(\s|$|[›>])/i;
+const IT = /(^|\s)(ti|it|tecnolog[ií]a|tecnologia|sistemas|inform[aá]tica|infraestructura|infrastructure|mesa de ayuda|help ?desk|service ?desk|tecnologia da informa[cç][aã]o)(\s|$|[›>])/i;
+
+export const isOperationsOffice = (name: string): boolean => OPS.test(name.trim());
+export const isItOffice = (name: string): boolean => IT.test(name.trim());
+
 /** `?tab=` of the address: names in Spanish or English; anything else opens the summary. */
 export function resolveDeptTab(raw: string | null | undefined): DeptTab {
   const k = String(raw ?? "").trim().toLowerCase();
-  if ((DEPT_TABS as readonly string[]).includes(k) || (FINANCE_TABS as readonly string[]).includes(k)) return k as DeptTab;
+  if ((DEPT_TABS as readonly string[]).includes(k) || (FINANCE_TABS as readonly string[]).includes(k) || (OPSIT_TABS as readonly string[]).includes(k)) return k as DeptTab;
   return ALIAS[k] ?? "summary";
 }
 
@@ -41,7 +50,8 @@ export function resolveDeptTab(raw: string | null | undefined): DeptTab {
 export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { name?: string; general?: boolean; champion?: boolean }, v: DeptViewer): DeptTab[] {
   // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General
   const all: DeptTab[] = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
-  if (o.can_manage || v.admin) return [...all, ...(!o.general && isFinanceDept(o.name ?? "") ? FINANCE_TABS : [])];
+  const opsit: DeptTab[] = o.general ? [] : [...(isOperationsOffice(o.name ?? "") ? ["ops" as const] : []), ...(isItOffice(o.name ?? "") ? ["it" as const] : [])];
+  if (o.can_manage || v.admin) return [...all, ...(!o.general && isFinanceDept(o.name ?? "") ? FINANCE_TABS : []), ...opsit];
   // a champion who does not manage the department gets only their own screen: «Arranque» with the champion board
   if (o.champion && !o.general) return ["start"];
   return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "calendar" && k !== "start");

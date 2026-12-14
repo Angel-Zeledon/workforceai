@@ -23,6 +23,9 @@ type Service struct {
 	// Notify tells the asker that a person answered their question (live event). May be nil.
 	Notify func(ctx context.Context, org string, q Question)
 	Now    func() time.Time
+	// InForce reports whether a published document is past its review date or was replaced: expired=true means the
+	// agent must never cite it. May be nil (every document counts as in force).
+	InForce func(ctx context.Context, org, path string) (expired bool)
 }
 
 func (s *Service) now() time.Time {
@@ -175,6 +178,18 @@ func (s *Service) answer(ctx context.Context, org string, st Settings, officeNam
 	}
 	if len(docs) == 0 {
 		return AnswerOutput{}, ReasonNoDocs
+	}
+	if s.InForce != nil {
+		live := make([]Doc, 0, len(docs))
+		for _, d := range docs {
+			if !s.InForce(ctx, org, d.Path) {
+				live = append(live, d)
+			}
+		}
+		if len(live) == 0 {
+			return AnswerOutput{}, ReasonExpired
+		}
+		docs = live
 	}
 	passages := Passages(docs, text)
 	if len(passages) == 0 {

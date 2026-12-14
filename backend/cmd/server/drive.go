@@ -174,7 +174,7 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 	}
 	if cw.gw != nil {
 		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, FinMappings: finMaps, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
-			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
+			Vision: drive.VisionLimitsFromEnv(), Chunks: validityChunks(doc), Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
 			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store), AILabel: aiLabel.Deck,
 			Templates: docHook, Terms: docHook}, Suspects: cw.sus, // «Mi plantilla» and the glossary (doc_templates.go)
 			CustomerOf: customerOf(cust), // B12: fs.* of a customer-scoped request stay inside that customer
@@ -330,4 +330,14 @@ func (d driveFileResolver) ResolveFile(ctx context.Context, org, path string) (d
 		return domain.FileRef{}, false
 	}
 	return domain.FileRef{FileID: f.ID, Path: f.Path, Name: f.Name, Mime: f.Mime, Size: f.Size, Version: f.CurrentVersion}, true
+}
+
+// validityChunks gives the agents' passage search the validity filter of Operations and IT: a document past its review
+// date is never cited (opsit.ValiditySearcher; wireOpsIT binds the service later).
+func validityChunks(doc *docindex.Service) drive.ChunkSearcher {
+	if doc == nil {
+		return nil
+	}
+	opsValidity.Inner = doc
+	return opsValidity
 }

@@ -28,6 +28,8 @@ import { ActivityTab } from "./ActivityTab";
 import { StartTab } from "./StartTab";
 import { BudgetTab, SubsTab } from "./BranchTabs";
 import { CalendarTab } from "./CalendarTab";
+import { OpsTab } from "../opsit/OpsTab";
+import { ItTab } from "../opsit/ItTab";
 import { WorkTab } from "../bizwork/WorkTab";
 import { SalesTab } from "./sales/SalesTab";
 import { isSalesDept } from "@/lib/salesLogic";
@@ -173,6 +175,8 @@ function Home({ id }: { id?: string }) {
       <div role="tabpanel" id={`dept-panel-${tab}`} aria-labelledby={`dept-tab-${tab}`} className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
         {tab === "summary" && <SummaryTab office={o} branch={branch} onGo={(k) => pick(k)} />}
         {tab === "calendar" && <CalendarTab office={o} />}
+        {tab === "ops" && <OpsTab office={o} />}
+        {tab === "it" && <ItTab office={o} />}
         {tab === "work" && <WorkTab office={{ id: o.id, name: name, general: o.general }} branch={branch.map((b) => ({ id: b.id, name: b.general ? t("offices.general") : b.name }))} admin={admin} canManage={o.can_manage || admin} />}
         {tab === "sales" && <SalesTab office={o} base={base} />}
         {(tab === "treasury" || tab === "compliance" || tab === "quality") && <TradesTab trade={tab} office={o} base={base} people={people} />}

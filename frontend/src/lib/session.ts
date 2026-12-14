@@ -215,11 +215,16 @@ export async function mfaDisable(password: string, code: string): Promise<void> 
 /** Ends the session on every device (the current one included). */
 export async function logoutEverywhere() {
   const tok = await accessToken();
+  wipeDrafts();
   clear();
   try { await post("/auth/logout-all", {}, tok); } catch { /* already gone */ }
 }
 
+/** The offline drafts of the frontline view never outlive the session that wrote them (lib/outbox.ts). */
+function wipeDrafts() { void import("./outbox").then((m) => m.clearOutbox()).catch(() => undefined); }
+
 export async function logout() {
+  wipeDrafts();
   clear();
   // The backend revokes the token family and clears the cookie.
   try { await post("/auth/logout", {}); } catch { /* already gone */ }
