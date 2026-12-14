@@ -11,6 +11,7 @@ import { errorMessage } from '@/api/client';
 import { genaiApi } from '@/api/genai';
 import type { PromptContent, PromptKind, PromptMessage, PromptRole, PromptVersion } from '@/api/genai';
 import { braced, contentVariables, parseSettings } from './helpers';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 const ROLES: PromptRole[] = ['system', 'user', 'assistant', 'tool'];
 
@@ -235,10 +236,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
           )}
         </div>
 
-        <label className="block text-xs font-medium">
-          <span className="inline-flex items-center gap-1">
-            {t('editor.settings')} <HelpTip id="workspace.genaiModelSettings" />
-          </span>
+        <HelpLabel help="workspace.genaiModelSettings" label={<span className="inline-flex items-center gap-1">{t('editor.settings')}</span>} className="block text-xs font-medium">
           <textarea
             className="input mt-1 w-full font-mono text-xs"
             rows={3}
@@ -250,7 +248,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
           {!parseSettings(settings).ok && (
             <span className="error mt-1 block">{t('editor.settingsInvalid')}</span>
           )}
-        </label>
+        </HelpLabel>
 
         <label className="block text-xs font-medium">
           {t('editor.commit')}

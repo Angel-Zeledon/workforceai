@@ -39,7 +39,10 @@ function mount(last: LoadTestReport | null, canWrite = true, onDone = vi.fn()) {
   return onDone;
 }
 
-beforeEach(() => loadTestMock.mockReset());
+// Braces: returning the mock from beforeEach would make vitest call it as a cleanup after each test.
+beforeEach(() => {
+  loadTestMock.mockReset();
+});
 
 describe('LoadTestCard', () => {
   it('runs a load test with requests and concurrency and shows the report', async () => {

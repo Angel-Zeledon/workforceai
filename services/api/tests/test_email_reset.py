@@ -399,6 +399,7 @@ def test_preference_defaults_and_update(client):
         "run_finished": False,
         "run_failed": True,
         "drift_alert": False,
+        "cost_alert": True,  # added with the cost budgets; on by default like run_failed
         "email_enabled": True,
     }
     put = client.put(

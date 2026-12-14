@@ -204,7 +204,12 @@ def test_preview_counts_and_writes_nothing(world: World) -> None:
     assert c["rows_read"] == N and c["opted_out"] == 1 and c["control"] > 0
     assert c["to_write"] == N - 1 and c["skipped"] == 0
     assert len(body["sample"]) == 10 and body["has_rule"] is True
-    assert body["fields"] == {"score": "mymlflow_score", "decision": "mymlflow_decision"}
+    # ``reasons`` came with the reason codes: None unless the request names a field for it.
+    assert body["fields"] == {
+        "score": "mymlflow_score",
+        "decision": "mymlflow_decision",
+        "reasons": None,
+    }
     s = _db()
     try:
         assert s.query(CrmPushRun).count() == 0 and s.query(ScoredRow).count() == 0

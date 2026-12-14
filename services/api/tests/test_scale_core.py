@@ -183,7 +183,7 @@ def test_pushdown_builds_quoted_sql_and_rejects_unknown_columns():
     assert '"a"' in sql and "IN ('x', 'y')" in sql and "> 3" in sql
     with pytest.raises(ScaleError) as e:
         extract.parse_pushdown({"columns": ["nope"]}, ["a"])
-    assert e.value.code == "scale_pushdown_invalid"
+    assert e.value.code == "scale_column_not_found"
 
 
 def test_pushdown_aggregation_needs_a_group_and_values_are_safe_literals():
@@ -394,15 +394,15 @@ def test_dedupe_is_deterministic_and_follows_a_sort_before_it(builder):
 
 def _asof_setup(b, con):
     con.execute(
-        "CREATE TABLE ev AS SELECT * FROM (VALUES "
+        "CREATE TABLE ev_t AS SELECT * FROM (VALUES "
         "(1, DATE '2024-01-10'), (1, DATE '2024-01-20'), (2, DATE '2024-03-01')) v(cid, d)"
     )
     con.execute(
-        "CREATE TABLE px AS SELECT * FROM (VALUES "
+        "CREATE TABLE px_t AS SELECT * FROM (VALUES "
         "(1, DATE '2024-01-08', 10), (1, DATE '2024-01-22', 20), (2, DATE '2023-01-01', 99)) v(cid, rd, price)"
     )
-    b.view("ev", "SELECT * FROM ev")
-    b.view("px", "SELECT * FROM px")
+    b.view("ev", "SELECT * FROM ev_t")
+    b.view("px", "SELECT * FROM px_t")
 
 
 def _join_step(direction, tolerance=None, how="left"):

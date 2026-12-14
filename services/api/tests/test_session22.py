@@ -292,7 +292,8 @@ def test_prediction_log_written_on_error(client: TestClient) -> None:
         json={"rows": [{"unrelated_column": 1}]},
         headers=headers,
     )
-    assert bad.status_code == 400, bad.text
+    # Coded 422 ``predict_missing_columns`` since the input-schema check (test_predict_schema).
+    assert bad.status_code == 422, bad.text
 
     logs = client.get(
         f"/api/v1/deployments/{dep_id}/prediction-logs?status_filter=error",

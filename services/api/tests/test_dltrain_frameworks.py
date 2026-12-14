@@ -124,7 +124,8 @@ def test_onnx_graph(world: World) -> None:
     x = _frame()
     model = _serve_and_load(world, proto.SerializeToString(), flavor="onnx", filename="model.onnx")
     expected = (x.to_numpy(dtype=np.float32) @ weights).tolist()
-    assert model.predict(x) == pytest.approx(expected)
+    got = np.asarray(model.predict(x), dtype=float).ravel().tolist()
+    assert got == pytest.approx(np.asarray(expected).ravel().tolist())
 
 
 def test_pytorch_torchscript(world: World) -> None:

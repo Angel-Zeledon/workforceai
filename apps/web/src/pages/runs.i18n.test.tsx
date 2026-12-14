@@ -59,6 +59,8 @@ vi.mock('@/components/PipelineDiagram', () => ({ PipelineDiagram: () => null }))
 vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
 vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }));
+vi.mock('@/components/RunReproCard', () => ({ RunReproCard: () => null })); // ask their own APIs
+vi.mock('@/components/automl/LeaderboardInsights', () => ({ LeaderboardInsights: () => null }));
 
 import { RunPage } from './RunDetail';
 import { ModelCard } from './ModelCard';

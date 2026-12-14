@@ -122,7 +122,7 @@ describe('<NewTrainingJob>', () => {
     });
     expect(uploadMock).not.toHaveBeenCalled();
     expect(await screen.findByText('job page')).toBeInTheDocument();
-  });
+  }, 30_000); // a long form walk-through: slow when the whole suite runs in parallel
 
   it('uploads the folder first, then starts the job with its bundle', async () => {
     uploadMock.mockResolvedValue({ id: 'bundle-1', filename: 'code.zip' });

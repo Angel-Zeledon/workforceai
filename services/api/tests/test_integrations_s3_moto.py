@@ -78,8 +78,8 @@ def test_write_requires_opt_in_and_prefix(s3):
 
 
 def test_missing_bucket_is_a_coded_failure(s3):
-    from pycaret_server.datasources.connect_errors import classify
+    from pycaret_server.datasources.connect_errors import classify_connect_error
 
     with pytest.raises(Exception) as exc:
         ObjectStorageDriver().check_connection(config={**CFG, "bucket": "nope"}, secret_value=None)
-    assert classify(exc.value).code in {"bucket_not_found", "permission_denied", "unknown"}
+    assert classify_connect_error(exc.value).code in {"bucket_not_found", "permission_denied", "unknown"}

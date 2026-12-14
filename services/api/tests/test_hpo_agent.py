@@ -161,7 +161,7 @@ def test_agent_study_needs_a_model_and_a_usable_agent(world: World) -> None:
         json={"spec": {"space": SPACE, "objectives": [{"metric": "m"}]}, "agent_id": aid},
         headers=world.h("admin"),
     )
-    assert r.json()["detail"]["code"] == "hpo_agent_needs_model"
+    assert r.json()["code"] == "hpo_agent_needs_model"
     r = world.client.post(
         f"{API}/projects/{world.project}/optimization-studies",
         json={"source_trial_id": world.trial, "spec": {"space": SPACE}, "agent_id": "nope"},

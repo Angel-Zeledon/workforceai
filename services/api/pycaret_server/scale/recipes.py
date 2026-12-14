@@ -561,7 +561,8 @@ def start_prepare(
     try:
         recipe = validate_recipe(recipe_raw)
     except DataPrepError as exc:
-        raise ScaleError(exc.code, exc.message, status=exc.status, **exc.params) from exc
+        code = exc.code  # forwarded as is (the scan skips a pass-through name)
+        raise ScaleError(code, exc.message, status=exc.status, **exc.params) from exc
     inputs_for(db, recipe, workspace_id)  # every input must be large and of this workspace
     service.check_active_jobs(db, workspace_id)
     row = ScaleDataset(

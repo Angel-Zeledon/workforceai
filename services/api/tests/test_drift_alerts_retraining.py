@@ -1482,6 +1482,7 @@ def test_no_margin_reads_as_the_default_and_an_explicit_zero_is_kept():
         "margin": 0.03,
         "margin_type": "absolute",
         "timeout_hours": 6.0,
+        "exclude_acted": True,
     }
 
 
