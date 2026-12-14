@@ -94,6 +94,12 @@ type Handler struct {
 	// them (the introspection of agent credentials, the metrics). need(scope) is the scope guard of the API: the route
 	// runs only for a token that holds the scope, and the organization of the request is the one of the token.
 	PublicExtra func(r chi.Router, need func(scope string) func(http.Handler) http.Handler)
+	// PublicAuthExtra (optional) authenticates the bearers the token service does not know (the keys and OAuth tokens of
+	// the apps of internal/publicapi). handled=false: not one of theirs, the token service decides.
+	PublicAuthExtra func(ctx context.Context, bearer string) (org string, t APIToken, handled bool, err error)
+	// PublicIntercept (optional) may answer an authenticated request itself (a sandbox key answers with sample data and never
+	// reaches the organization's data). true = answered.
+	PublicIntercept func(w http.ResponseWriter, r *http.Request, org string, t APIToken) bool
 }
 
 // reports is the ledger the console reads: by department it follows the real office of each agent.

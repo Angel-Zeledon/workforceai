@@ -53,6 +53,8 @@ var PersonOwned = map[string]PersonRule{
 	"extdocs_oauth_state":      {"t.user_id = $1", "their in-flight document-account sign-ins"},
 	"connection_user_tokens":   {"t.user_id = $1", "their own tokens for MCP and custom API connections"},
 	"m365_refs":                {"t.user_id = $1", "where to reach them in Teams (conversation reference)"},
+	"api_oauth_codes":          {"t.user_id = $1", "their pending OAuth codes for an API app"},
+	"api_oauth_tokens":         {"t.user_id = $1", "the API tokens an app holds on their behalf"},
 	"m365_user_links":          {"t.user_id = $1", "the link between their account and their Microsoft identity"},
 	"my_tasks":                 {"t.owner = $1", "their own scheduled tasks (shared copies stop with them)"},
 	"member_kinds":             {"t.user_id = $1", "their kind of membership"},
@@ -98,7 +100,8 @@ type AttribRule struct {
 
 // PersonAttribs: records the company keeps, de-attributed.
 var PersonAttribs = map[string][]AttribRule{
-	"invitations":              {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}}, // the invitation stays; who sponsored it is de-attributed
+	"api_apps":                 {{Cols: []string{"on_behalf_users"}, Where: "$1 = ANY(t.on_behalf_users)", Array: true}}, // the app stays; the person leaves its list
+	"invitations":              {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}},                             // the invitation stays; who sponsored it is de-attributed
 	"academy_certificates":     {{Cols: []string{"user_id", "full_name"}, Where: "t.user_id = $1"}},
 	"academy_training_records": {{Cols: []string{"user_id"}, Where: "t.user_id = $1"}},
 	"access_review_items": {

@@ -21,6 +21,8 @@ const DefaultAPIBase = "https://slack.com/api"
 type Client struct {
 	Base string // default DefaultAPIBase (tests point it to a fake)
 	HTTP *http.Client
+	// FileURLOK (tests) replaces the check of the host files are downloaded from.
+	FileURLOK func(raw string) bool
 }
 
 func (c *Client) base() string {
@@ -151,11 +153,19 @@ func (c *Client) UserInfo(ctx context.Context, token, user string) (SlackUser, e
 
 // PostMessage posts m to a channel and returns where it landed (channel id, message ts).
 func (c *Client) PostMessage(ctx context.Context, token, channel string, m Msg) (string, string, error) {
+	return c.PostReply(ctx, token, channel, "", m)
+}
+
+// PostReply posts m in a thread (threadTS "" = not in a thread).
+func (c *Client) PostReply(ctx context.Context, token, channel, threadTS string, m Msg) (string, string, error) {
 	var out struct {
 		Channel string `json:"channel"`
 		TS      string `json:"ts"`
 	}
 	body := map[string]any{"channel": channel, "text": m.Text, "unfurl_links": false, "unfurl_media": false}
+	if threadTS != "" {
+		body["thread_ts"] = threadTS
+	}
 	if len(m.Blocks) > 0 {
 		body["blocks"] = m.Blocks
 	}
@@ -206,4 +216,47 @@ func (c *Client) Respond(ctx context.Context, responseURL string, body map[strin
 		return &APIError{Code: fmt.Sprintf("http_%d", res.StatusCode)}
 	}
 	return nil
+}
+
+// ValidFileURL accepts only Slack's file host over https: a forged event cannot make the server fetch an internal
+// address, and the bot token is never sent anywhere else.
+func ValidFileURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), "files.slack.com") && strings.HasPrefix(u.EscapedPath(), "/")
+}
+
+// Download fetches a file shared in Slack with the bot token (files:read), bounded to max bytes. Redirects are not
+// followed (the token must not travel to another host).
+func (c *Client) Download(ctx context.Context, token, raw string, max int) ([]byte, error) {
+	ok := ValidFileURL
+	if c != nil && c.FileURLOK != nil {
+		ok = c.FileURLOK
+	}
+	if !ok(raw) {
+		return nil, errors.New("slack: file url not allowed")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := c.client().Do(req)
+	if err != nil {
+		return nil, errors.New("slack: file unreachable")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return nil, &APIError{Code: fmt.Sprintf("http_%d", res.StatusCode)}
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, int64(max)+1))
+	if err != nil {
+		return nil, errors.New("slack: file unreadable")
+	}
+	if len(b) > max {
+		return nil, errors.New("slack: file too big")
+	}
+	return b, nil
 }

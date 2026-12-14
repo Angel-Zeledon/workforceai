@@ -17,7 +17,7 @@ const (
 
 // DefaultCommand is the slash command suggested in the setup (the admin may register another name in Slack;
 // the replies use the name Slack sends).
-const DefaultCommand = "/oficina"
+const DefaultCommand = "/workforce"
 
 // text holds the words of the Slack messages in the three languages of the product.
 var text = map[string]map[string]string{
@@ -300,4 +300,89 @@ func closedLine(loc string, ap domain.Approval) string {
 // ephemeral is a reply only the clicking / typing person sees.
 func ephemeral(s string) map[string]any {
 	return map[string]any{"response_type": "ephemeral", "replace_original": false, "text": s}
+}
+
+// askText holds the words of the assistant entry (@mention, direct message, slash command) in the three languages.
+var askText = map[string]map[string]string{
+	"es": {
+		"aAskOff":       "El asistente en Slack no está activado para esta organización. Usa la app.",
+		"aEmpty":        "Escribe tu pregunta después de la mención.",
+		"aNoOffice":     "Ningún departamento tiene activado el asistente en Slack. Pide a quien administra la plataforma que lo active.",
+		"aNoAgent":      "Ningún agente de los departamentos habilitados en Slack puede atender eso. Pruébalo en la app.",
+		"aLimit":        "Llegaste a un límite de uso (tu cuota o el presupuesto del departamento). Mira la app o pide que lo amplíen.",
+		"aDLP":          "No lo envié: contiene datos que la empresa no permite sacar de sus sistemas.",
+		"aPaused":       "El interruptor de emergencia está activo: los agentes no responden por ahora.",
+		"aFail":         "No pude atender eso ahora. Inténtalo de nuevo o usa la app.",
+		"aPending":      "Lo recibí y sigue en curso. La respuesta aparecerá en la app.",
+		"aPendingBy":    "%s lo recibió y sigue en curso. La respuesta aparecerá en la app.",
+		"aBy":           "Respondió *%s*",
+		"aSources":      "Fuentes",
+		"aTrace":        "Ver traza",
+		"aWorking":      "Un momento, estoy buscando quién puede ayudarte…",
+		"aTooManyFiles": "Solo leo los 3 primeros archivos.",
+		"aFileBig":      "«%s» pesa demasiado y no se adjuntó.",
+		"aFileFail":     "No pude leer «%s».",
+		"rejectReason":  "Rechazar con motivo",
+		"reasonTitle":   "Motivo del rechazo",
+		"reasonLabel":   "¿Por qué la rechazas?",
+		"reasonSend":    "Rechazar",
+	},
+	"en": {
+		"aAskOff":       "The Slack assistant is not turned on for this organization. Use the app.",
+		"aEmpty":        "Write your question after the mention.",
+		"aNoOffice":     "No department has the Slack assistant turned on. Ask your platform administrator to enable it.",
+		"aNoAgent":      "No agent of the departments enabled in Slack can handle that. Try it in the app.",
+		"aLimit":        "You reached a usage limit (your quota or the department budget). Check the app or ask for more.",
+		"aDLP":          "I did not send it: it contains data the company does not allow out of its systems.",
+		"aPaused":       "The kill switch is on: agents are not answering for now.",
+		"aFail":         "I could not handle that now. Try again or use the app.",
+		"aPending":      "Received and still in progress. The answer will appear in the app.",
+		"aPendingBy":    "%s received it and it is still in progress. The answer will appear in the app.",
+		"aBy":           "Answered by *%s*",
+		"aSources":      "Sources",
+		"aTrace":        "View trace",
+		"aWorking":      "One moment, I am finding who can help you…",
+		"aTooManyFiles": "I only read the first 3 files.",
+		"aFileBig":      "“%s” is too big and was not attached.",
+		"aFileFail":     "I could not read “%s”.",
+		"rejectReason":  "Reject with a reason",
+		"reasonTitle":   "Reason for rejecting",
+		"reasonLabel":   "Why are you rejecting it?",
+		"reasonSend":    "Reject",
+	},
+	"pt": {
+		"aAskOff":       "O assistente no Slack não está ativado para esta organização. Use o app.",
+		"aEmpty":        "Escreva sua pergunta depois da menção.",
+		"aNoOffice":     "Nenhum departamento tem o assistente no Slack ativado. Peça a quem administra a plataforma que o ative.",
+		"aNoAgent":      "Nenhum agente dos departamentos habilitados no Slack pode atender isso. Tente no app.",
+		"aLimit":        "Você atingiu um limite de uso (sua cota ou o orçamento do departamento). Veja o app ou peça ampliação.",
+		"aDLP":          "Não enviei: contém dados que a empresa não permite sair de seus sistemas.",
+		"aPaused":       "O interruptor de emergência está ativo: os agentes não respondem por enquanto.",
+		"aFail":         "Não consegui atender isso agora. Tente de novo ou use o app.",
+		"aPending":      "Recebi e continua em andamento. A resposta aparecerá no app.",
+		"aPendingBy":    "%s recebeu e continua em andamento. A resposta aparecerá no app.",
+		"aBy":           "Respondeu *%s*",
+		"aSources":      "Fontes",
+		"aTrace":        "Ver rastro",
+		"aWorking":      "Um momento, estou buscando quem pode ajudar…",
+		"aTooManyFiles": "Só leio os 3 primeiros arquivos.",
+		"aFileBig":      "“%s” é grande demais e não foi anexado.",
+		"aFileFail":     "Não consegui ler “%s”.",
+		"rejectReason":  "Rejeitar com motivo",
+		"reasonTitle":   "Motivo da rejeição",
+		"reasonLabel":   "Por que você rejeita?",
+		"reasonSend":    "Rejeitar",
+	},
+}
+
+func init() {
+	for loc, m := range askText {
+		for k, v := range m {
+			text[loc][k] = v
+		}
+	}
+	// The help line names the question form too.
+	text["es"]["help"] = "Escribe `%[1]s <tu pregunta>` o menciona al bot para preguntar. Otros comandos: `%[1]s estado`, `%[1]s pendientes` (aprobaciones por decidir), `%[1]s vincular <código>` (vincula tu cuenta) y `%[1]s desvincular`."
+	text["en"]["help"] = "Type `%[1]s <your question>` or mention the bot to ask. Other commands: `%[1]s status`, `%[1]s pending` (approvals to decide), `%[1]s link <code>` (link your account) and `%[1]s unlink`."
+	text["pt"]["help"] = "Escreva `%[1]s <sua pergunta>` ou mencione o bot para perguntar. Outros comandos: `%[1]s estado`, `%[1]s pendentes` (aprovações a decidir), `%[1]s vincular <código>` (vincula sua conta) e `%[1]s desvincular`."
 }

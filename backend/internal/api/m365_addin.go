@@ -123,7 +123,7 @@ func (s *server) addinGo(w http.ResponseWriter, r *http.Request, next http.Handl
 		addinDenied(w, http.StatusForbidden, "m365_other_company", msgAddinOrg)
 		return
 	}
-	req, err := s.personRequest(r.Context(), who.Org, who.Member, "addin")
+	req, err := s.m365PersonRequest(r.Context(), who.Org, who.Member, "addin")
 	if err != nil {
 		addinDenied(w, http.StatusForbidden, "m365_no_account", msgAddinNoUser)
 		return
@@ -160,7 +160,7 @@ type addinMeOut struct {
 
 func (s *server) addinMe(w http.ResponseWriter, r *http.Request) {
 	who := addinOf(r.Context())
-	req, err := s.personRequest(r.Context(), who.Org, who.Member, "addin")
+	req, err := s.m365PersonRequest(r.Context(), who.Org, who.Member, "addin")
 	if err != nil {
 		s.fail(w, err)
 		return

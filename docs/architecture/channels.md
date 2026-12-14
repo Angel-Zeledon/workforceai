@@ -9,9 +9,12 @@ Status:
 | **Slack, two-way** (Approve / Reject buttons, slash command) | **implemented** (A6), not yet tried against a real workspace | `backend/internal/slackapp`, `08-api.md` section 35, migration 801 |
 | WhatsApp Business | design only (needs the owner's Meta business account) | this document, last section |
 
-**v1:** the two-way Slack channel is OFF unless the operator sets `VENDOR_INTEGRATIONS=on` (or a list that includes
-`slack`): its request URLs are not mounted and its settings endpoint answers `{available: false}`; the Security center
-hides the card. See `integrations-credentials.md`, section "v1: solo importaciones genéricas".
+**Default (owner decision 2026-12-13):** Slack and Gmail are available by default (`VENDOR_INTEGRATIONS` empty). Nothing is
+active until each organization's platform administrator installs the channel and enables it per department; `off`
+switches every vendor connector, Slack and Gmail included, off for a deployment. WhatsApp stays out. Besides the
+approvals channel, people now **ask the assistant from Slack** (@mention, DM, `/workforce`) and from a **Gmail add-on**
+(`backend/internal/gmailaddon`), and companies with their own app use the **public API** (`backend/internal/publicapi`,
+OpenAPI 3.1 at `/api/public/openapi.json`, SDKs in `sdk/`). Setup: `docs/runbooks/slack-y-gmail.md`.
 
 The two-way Slack channel is a different thing from the **Slack connector of the agents**
 (`backend/internal/connections/slack`, a tool an agent uses through the Tool Gateway with its own vaulted credential and

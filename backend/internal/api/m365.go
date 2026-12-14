@@ -314,8 +314,8 @@ func (s *server) auditDownload(r *http.Request, what string) {
 // m365Assistant runs a question as a person exactly like their own chat (/asistente) would.
 type m365Assistant struct{ s *server }
 
-// personRequest is the request a Microsoft 365 call is made as: the person's principal as of NOW, their company and their name.
-func (s *server) personRequest(ctx context.Context, org string, who m365.Member, host string) (*http.Request, error) {
+// m365PersonRequest is the request a Microsoft 365 call is made as: the person's principal as of NOW, their company and their name.
+func (s *server) m365PersonRequest(ctx context.Context, org string, who m365.Member, host string) (*http.Request, error) {
 	prin := auth.Principal{UserID: who.UserID, OrgID: org, Role: auth.Role(who.Role)}
 	if s.Auth != nil && s.AuthEnabled {
 		p, err := s.Auth.PrincipalOf(ctx, org, who.UserID)
@@ -403,7 +403,7 @@ func answerOf(m domain.Message, name string) m365.Answer {
 
 // Ask implements m365.Assistant.
 func (a m365Assistant) Ask(ctx context.Context, org string, who m365.Member, text, host string, enabled []string, key string, wait time.Duration) (m365.Answer, error) {
-	r, err := a.s.personRequest(ctx, org, who, host)
+	r, err := a.s.m365PersonRequest(ctx, org, who, host)
 	if err != nil {
 		return m365.Answer{}, err
 	}
@@ -412,7 +412,7 @@ func (a m365Assistant) Ask(ctx context.Context, org string, who m365.Member, tex
 
 // Poll implements m365.Assistant.
 func (a m365Assistant) Poll(ctx context.Context, org string, who m365.Member, agent, turn string) (m365.Answer, error) {
-	r, err := a.s.personRequest(ctx, org, who, "poll")
+	r, err := a.s.m365PersonRequest(ctx, org, who, "poll")
 	if err != nil {
 		return m365.Answer{}, err
 	}

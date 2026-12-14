@@ -24,10 +24,10 @@ func (p *PG) GetRecord(ctx context.Context, org string) (Record, bool, error) {
 	found := false
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `SELECT enabled, signing_secret_enc, bot_token_enc, token_last4, team_id, team_name, bot_user_id, channel_id,
-				min_risk, locale, email_matching, high_risk_in_app, verified_at, updated_by, updated_at
+				min_risk, locale, email_matching, high_risk_in_app, verified_at, updated_by, updated_at, ask_enabled, office_ids
 			FROM slack_app_settings WHERE org_id = $1`, org).
 			Scan(&r.Enabled, &r.SigningSecretEnc, &r.BotTokenEnc, &r.TokenLast4, &r.TeamID, &r.TeamName, &r.BotUserID, &r.ChannelID,
-				&r.MinRisk, &r.Locale, &r.EmailMatching, &r.HighRiskInApp, &r.VerifiedAt, &r.UpdatedBy, &r.UpdatedAt)
+				&r.MinRisk, &r.Locale, &r.EmailMatching, &r.HighRiskInApp, &r.VerifiedAt, &r.UpdatedBy, &r.UpdatedAt, &r.AskEnabled, &r.OfficeIDs)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -40,15 +40,15 @@ func (p *PG) GetRecord(ctx context.Context, org string) (Record, bool, error) {
 func (p *PG) PutRecord(ctx context.Context, r Record) error {
 	return p.DB.WithOrgTx(ctx, r.OrgID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO slack_app_settings (org_id, enabled, signing_secret_enc, bot_token_enc, token_last4, team_id, team_name,
-				bot_user_id, channel_id, min_risk, locale, email_matching, high_risk_in_app, verified_at, updated_by, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+				bot_user_id, channel_id, min_risk, locale, email_matching, high_risk_in_app, verified_at, updated_by, updated_at, ask_enabled, office_ids)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 			ON CONFLICT (org_id) DO UPDATE SET enabled=EXCLUDED.enabled, signing_secret_enc=EXCLUDED.signing_secret_enc,
 				bot_token_enc=EXCLUDED.bot_token_enc, token_last4=EXCLUDED.token_last4, team_id=EXCLUDED.team_id, team_name=EXCLUDED.team_name,
 				bot_user_id=EXCLUDED.bot_user_id, channel_id=EXCLUDED.channel_id, min_risk=EXCLUDED.min_risk, locale=EXCLUDED.locale,
 				email_matching=EXCLUDED.email_matching, high_risk_in_app=EXCLUDED.high_risk_in_app, verified_at=EXCLUDED.verified_at,
-				updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
+				updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at, ask_enabled=EXCLUDED.ask_enabled, office_ids=EXCLUDED.office_ids`,
 			r.OrgID, r.Enabled, r.SigningSecretEnc, r.BotTokenEnc, r.TokenLast4, r.TeamID, r.TeamName, r.BotUserID, r.ChannelID,
-			r.MinRisk, r.Locale, r.EmailMatching, r.HighRiskInApp, r.VerifiedAt, r.UpdatedBy, r.UpdatedAt.UTC())
+			r.MinRisk, r.Locale, r.EmailMatching, r.HighRiskInApp, r.VerifiedAt, r.UpdatedBy, r.UpdatedAt.UTC(), r.AskEnabled, nonNil(r.OfficeIDs))
 		return err
 	})
 }
@@ -184,4 +184,11 @@ func (p *PG) GetMessage(ctx context.Context, org, approvalID string) (string, st
 		return "", "", ErrNotFound
 	}
 	return ch, ts, err
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

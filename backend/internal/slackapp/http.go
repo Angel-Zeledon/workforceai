@@ -161,6 +161,26 @@ func (s *Service) CommandsHandler(orgOf func(*http.Request) string) http.Handler
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if q := commandQuestion(form.Get("text")); q != "" && rec.Enabled && s.Ask != nil {
+			// A question: acknowledge now (Slack allows 3 s) and answer later through the response_url, only to the asker.
+			rurl, user := form.Get("response_url"), form.Get("user_id")
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(ephemeral(tr(rec.Locale, "aWorking")))
+			ctx := context.WithoutCancel(r.Context())
+			s.spawn(func() {
+				c, cancel := context.WithTimeout(ctx, askWait+30*time.Second)
+				defer cancel()
+				m := s.ask(c, org, rec, bot, team, user, q, nil, "cmd:"+form.Get("trigger_id"))
+				out := map[string]any{"response_type": "ephemeral", "replace_original": false, "text": m.Text}
+				if len(m.Blocks) > 0 {
+					out["blocks"] = m.Blocks
+				}
+				if err := s.Slack.Respond(c, rurl, out); err != nil {
+					s.log().Warn("slackapp: respond", "org", org, "err", slackCode(err))
+				}
+			})
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2500*time.Millisecond)
 		defer cancel()
 		out := s.Command(ctx, org, rec, bot, team, form.Get("user_id"), form.Get("command"), form.Get("text"))

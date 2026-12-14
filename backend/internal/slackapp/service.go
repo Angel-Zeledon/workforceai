@@ -112,6 +112,9 @@ type Service struct {
 	Slack     *Client
 	Directory Directory // nil (accounts off): nobody can be mapped, every decision is refused
 	Approvals Approvals
+	// Ask (optional) answers the questions people write in Slack as the person they map to. Nil: the channel only
+	// carries approvals and commands.
+	Ask Asker
 	// Controls returns the kill-switch level ("" / "none" = off) and whether the organization is in read-only mode.
 	Controls func(ctx context.Context, org string) (kill string, readOnly bool)
 	Status   func(ctx context.Context, org string) (OfficeStatus, error)
@@ -270,6 +273,8 @@ type View struct {
 	Locale           string     `json:"locale"`
 	EmailMatching    bool       `json:"email_matching"`
 	HighRiskInApp    bool       `json:"high_risk_in_app"`
+	AskEnabled       bool       `json:"ask_enabled"`
+	OfficeIDs        []string   `json:"office_ids"`
 	VerifiedAt       *time.Time `json:"verified_at,omitempty"`
 	UpdatedBy        string     `json:"updated_by,omitempty"`
 	UpdatedAt        *time.Time `json:"updated_at,omitempty"`
@@ -277,6 +282,7 @@ type View struct {
 	// deployment does not know its public address.
 	InteractionsURL string `json:"interactions_url"`
 	CommandsURL     string `json:"commands_url"`
+	EventsURL       string `json:"events_url"`
 	Command         string `json:"command"`
 	// Scopes the bot token needs.
 	Scopes            []string `json:"scopes"`
@@ -295,10 +301,13 @@ type Input struct {
 	Locale        *string `json:"locale"`
 	EmailMatching *bool   `json:"email_matching"`
 	HighRiskInApp *bool   `json:"high_risk_in_app"`
+	AskEnabled    *bool   `json:"ask_enabled"`
+	// OfficeIDs replaces the list of departments whose agents answer in Slack (an empty list answers nobody).
+	OfficeIDs *[]string `json:"office_ids"`
 }
 
 // RequiredScopes are the bot token scopes the channel uses.
-var RequiredScopes = []string{"chat:write", "commands", "users:read", "users:read.email"}
+var RequiredScopes = []string{"chat:write", "commands", "users:read", "users:read.email", "app_mentions:read", "im:history", "files:read"}
 
 var (
 	reSigning = regexp.MustCompile(`^[A-Za-z0-9]{16,128}$`)
@@ -320,7 +329,8 @@ func (s *Service) view(r Record) View {
 	v := View{Enabled: r.Enabled, SigningSecretSet: len(r.SigningSecretEnc) > 0, BotTokenSet: len(r.BotTokenEnc) > 0,
 		BotTokenLast4: r.TokenLast4, TeamID: r.TeamID, TeamName: r.TeamName, ChannelID: r.ChannelID, MinRisk: r.MinRisk,
 		Locale: r.Locale, EmailMatching: r.EmailMatching, HighRiskInApp: r.HighRiskInApp, VerifiedAt: r.VerifiedAt, UpdatedBy: r.UpdatedBy,
-		InteractionsURL: in, CommandsURL: cmd, Command: DefaultCommand, Scopes: RequiredScopes,
+		AskEnabled: r.AskEnabled, OfficeIDs: append([]string{}, r.OfficeIDs...),
+		InteractionsURL: in, CommandsURL: cmd, EventsURL: eventsURL(s.PublicURL, r.OrgID), Command: DefaultCommand, Scopes: RequiredScopes,
 		VaultAvailable: s.vaultOn(), AccountsAvailable: s.Directory != nil}
 	v.Configured = v.SigningSecretSet && v.BotTokenSet && r.TeamID != ""
 	if !r.UpdatedAt.IsZero() {
@@ -421,6 +431,18 @@ func (s *Service) Save(ctx context.Context, org, actor string, in Input) (View, 
 		r.HighRiskInApp = *in.HighRiskInApp
 		changed = append(changed, "high_risk_in_app")
 	}
+	if in.AskEnabled != nil {
+		r.AskEnabled = *in.AskEnabled
+		changed = append(changed, "ask_enabled")
+	}
+	if in.OfficeIDs != nil {
+		ids, err := cleanOffices(*in.OfficeIDs)
+		if err != nil {
+			return View{}, err
+		}
+		r.OfficeIDs = ids
+		changed = append(changed, "office_ids")
+	}
 	if in.Enabled != nil {
 		if *in.Enabled && (len(r.SigningSecretEnc) == 0 || len(r.BotTokenEnc) == 0 || r.TeamID == "") {
 			return View{}, fmt.Errorf("%w: paste the signing secret and the bot token before turning the channel on", domain.ErrInvalid)
@@ -434,7 +456,8 @@ func (s *Service) Save(ctx context.Context, org, actor string, in Input) (View, 
 	}
 	s.audit(ctx, org, domain.AuditLog{Actor: actor, Action: "channel.slack.settings_updated", Entity: "slack_app", EntityID: org,
 		Details: map[string]any{"channel": "slack", "changed": changed, "enabled": r.Enabled, "team_id": r.TeamID, "bot_token_last4": r.TokenLast4,
-			"channel_id": r.ChannelID, "email_matching": r.EmailMatching, "high_risk_in_app": r.HighRiskInApp}})
+			"channel_id": r.ChannelID, "email_matching": r.EmailMatching, "high_risk_in_app": r.HighRiskInApp,
+			"ask_enabled": r.AskEnabled, "office_ids": r.OfficeIDs}})
 	return s.view(r), nil
 }
 

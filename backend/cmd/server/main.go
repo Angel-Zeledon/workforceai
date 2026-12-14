@@ -419,6 +419,8 @@ func run(log *slog.Logger) error {
 	deps.Slack = slackSvc
 	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
 	deps.M365, deps.M365Config = m365Svc, m365Cfg
+	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)             // Gmail add-on (internal/gmailaddon)
+	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.Goals = goalsSvc
 	wireBizWork(&deps, pg, rec, officesSvc, ws.drive) // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
@@ -428,7 +430,7 @@ func run(log *slog.Logger) error {
 	deps.AgentFolders = agentFolders(ws)                                                                // folder access per agent (folder_access.go)
 	orch.SetHelperFileCheck(helperFileCheck(deps.AgentFolders))                                         // temporary helpers never read what their responsible cannot
 	deps.LinkImports = wireLinkImports(ctx, cfg, log, pg, rec, cw, ws.drive, custSvc, orgLister(store)) // import from a link (single line)
-	deps.VendorIntegrations = &cfg.VendorIntegrations                                                   // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default off)
+	deps.VendorIntegrations = &cfg.VendorIntegrations                                                   // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default Slack and Gmail)
 	// Client portal (B13): read-only share links of a project with the firm's branding.
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.

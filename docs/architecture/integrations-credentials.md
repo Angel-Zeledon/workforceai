@@ -28,7 +28,8 @@ El código de los conectores de proveedor **se conserva** y se apaga con un inte
 
 | `VENDOR_INTEGRATIONS` | Efecto |
 |---|---|
-| vacío / `off` / `false` / `0` (por defecto) | todos apagados |
+| vacío (por defecto, decisión del dueño 2026-12-13) | **Slack y Gmail disponibles**; el resto de conectores de proveedor, apagados. Nada funciona hasta que la administración de la plataforma de cada empresa los instale y los habilite por departamento |
+| `off` / `false` / `0` / `none` | todos apagados (también Slack y Gmail) |
 | `on` / `true` / `1` / `all` | todos encendidos (comportamiento anterior a v1) |
 | lista, p. ej. `github,slack` | solo esos (`slack` cubre también el canal de dos vías) |
 

@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { slackApi, statusOf, type SlackInput, type SlackLink, type SlackSettings } from "@/lib/slackApi";
 import { Btn, Card } from "../ui";
 import { ErrorLine, inputCls } from "../connections/shared";
+import { DepartmentChecklist } from "../settings/DepartmentChecklist";
 
 const label = "block text-[11px] font-semibold uppercase tracking-wide text-mute";
 
@@ -60,7 +61,7 @@ export function SlackChannelCard() {
   };
   const save = (patch: SlackInput) => run(async () => { apply(await slackApi.save(patch)); setNote(t("slack.saved")); });
   const submit = () => cfg && save({
-    channel_id: cfg.channel_id, min_risk: cfg.min_risk, locale: cfg.locale, email_matching: cfg.email_matching, high_risk_in_app: cfg.high_risk_in_app,
+    channel_id: cfg.channel_id, min_risk: cfg.min_risk, locale: cfg.locale, email_matching: cfg.email_matching, high_risk_in_app: cfg.high_risk_in_app, ask_enabled: cfg.ask_enabled, office_ids: cfg.office_ids,
     ...(signing.trim() ? { signing_secret: signing.trim() } : {}), ...(token.trim() ? { bot_token: token.trim() } : {}),
   });
   const test = () => run(async () => {
@@ -94,6 +95,7 @@ export function SlackChannelCard() {
                 <li>{t("slack.step.scopes", { scopes: cfg.scopes.join(", ") })}</li>
                 <li>{t("slack.step.interactivity")}<CopyField value={cfg.interactions_url} testId="slack-interactions-url" /></li>
                 <li>{t("slack.step.command", { command: cfg.command })}<CopyField value={cfg.commands_url} testId="slack-commands-url" /></li>
+                <li>{t("slack.step.events")}<CopyField value={cfg.events_url} testId="slack-events-url" /></li>
                 <li>{t("slack.step.install")}</li>
                 <li>{t("slack.step.channel")}</li>
               </ol>
@@ -139,6 +141,18 @@ export function SlackChannelCard() {
                   onChange={(e) => setCfg({ ...cfg, high_risk_in_app: e.target.checked })} />
                 <span><span className="font-semibold">{t("slack.highRisk")}</span> <span className="text-mute">{t("slack.highRisk.help")}</span></span>
               </label>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" data-testid="slack-ask" checked={cfg.ask_enabled} disabled={busy}
+                  onChange={(e) => setCfg({ ...cfg, ask_enabled: e.target.checked })} />
+                <span><span className="font-semibold">{t("slack.ask")}</span> <span className="text-mute">{t("slack.ask.help")}</span></span>
+              </label>
+              {cfg.ask_enabled && (
+                <div className="space-y-1" data-testid="slack-ask-offices">
+                  <p className={label}>{t("slack.ask.departments")}</p>
+                  <p className="text-mute">{t("slack.ask.departments.help")}</p>
+                  <DepartmentChecklist value={cfg.office_ids} disabled={busy} onChange={(v) => setCfg({ ...cfg, office_ids: v })} />
+                </div>
+              )}
               <p className="text-mute">{t("slack.rules")}</p>
 
               <div className="flex flex-wrap items-center gap-2">

@@ -2,11 +2,11 @@
 package api
 
 import (
-	"aiworkforce/backend/internal/contentops"
-	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
+	"aiworkforce/backend/internal/contentops"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
@@ -74,6 +74,7 @@ import (
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/glossary"
+	"aiworkforce/backend/internal/gmailaddon"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/hrlegal"
@@ -102,6 +103,7 @@ import (
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/projectteams"
 	"aiworkforce/backend/internal/promotion"
+	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
 	"aiworkforce/backend/internal/reorg"
@@ -442,6 +444,13 @@ type Deps struct {
 	// Slack serves the two-way Slack channel for humans (slack_mount.go): the signed public request URLs, the
 	// settings card and the account link. Optional: nil leaves the routes unmounted.
 	Slack *slackapp.Service
+	// Gmail serves the Gmail add-on (gmail_mount.go): the identity-token authenticated calls of the side panel and the
+	// settings card. Optional: nil leaves the routes unmounted.
+	Gmail *gmailaddon.Service
+	// PublicApps are the apps of the public API (public_apps.go); PublicDirectory resolves the person a service key acts
+	// for. Optional: nil leaves them off (the legacy API tokens keep working).
+	PublicApps      *publicapi.Service
+	PublicDirectory publicapi.Directory
 	// VendorIntegrations is the v1 switch of vendor-specific integrations (VENDOR_INTEGRATIONS, internal/integrations):
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
@@ -481,6 +490,13 @@ func NewRouter(d Deps) http.Handler {
 	if d.M365 != nil {
 		d.M365.Assistant = m365Assistant{s} // the router of /asistente run as a person (m365.go)
 	}
+	// The channels that bring a person's question in answer through the same router as the employee chat.
+	if d.Slack != nil {
+		d.Slack.Ask = s.EntryAsker()
+	}
+	if d.Gmail != nil {
+		d.Gmail.Ask, d.Gmail.Requests, d.Gmail.Files = s.EntryAsker(), s.EntryRequester(), s.EntryDeliverables()
+	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer, s.cors)
@@ -518,6 +534,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
 		s.mountM365Public(r)      // Microsoft 365: the Teams bot endpoint and the Office add-ins (m365.go)
+		s.mountGmailPublic(r)     // Gmail add-on: calls authenticated by the Google identity token of the person
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
@@ -636,9 +653,11 @@ func NewRouter(d Deps) http.Handler {
 			s.mountChannels(r)   // entry points: admin routes (channels.go)
 			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
-			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
-			s.mountSlack(r)  // Slack channel: settings card and account link
-			s.mountM365(r)   // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
+			s.mountNotify(r)     // approvals-notify: channel settings, plan usage, daily goal
+			s.mountSlack(r)      // Slack channel: settings card and account link
+			s.mountM365(r)       // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
+			s.mountGmail(r)      // Gmail add-on: settings card
+			s.mountPublicApps(r) // apps of the public API: keys, scopes, OAuth consent
 			s.mountV2(r)
 			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)
