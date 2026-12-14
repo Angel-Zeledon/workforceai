@@ -527,6 +527,19 @@ Migration `7141635a6d88` (down `18ee2bef8677`, the head of int22 when merged). O
 - INTERNAL: migration `c56ac0cde771` (down `e56a92c1cb12`): tables in `ragops/sources_models.py` and `llm_endpoints/optimizer_models.py`; no new dependencies (cross-encoder is an optional Apache-2.0 extra loaded lazily, not added to pyproject).
 - TESTS: `test_ragops_sources.py`, `test_llm_optimizer.py`, `OptimizerPanel.test.tsx`, `SourcesCard.test.tsx`.
 
+## genai-compat (WAVE 2, personas): code-first agent engineers (`feat/w2-genai-compat`)
+
+- ADDED: MLflow-protocol traces. `/api/3.0/mlflow/traces` (start, get, search, tags, assessments, delete-traces) and the legacy `/api/2.0/mlflow/traces` (start, end, info, search, tags, delete). Filter language: `trace.name|status|timestamp_ms|execution_time_ms`, `tags.*`, `metadata.*`, `span.name|type`, `feedback.*`, `expectation.*`; order, paging, max 5000 rows scanned per search.
+- ADDED: trace data as `traces.json` through the artifact service (`<exp>/traces/<trace id>/artifacts/traces.json`): uploads become ordinary GenAI spans (masking, cost, retention, daily cap, judges, explorer); downloads are rebuilt from the stored spans.
+- ADDED: prompt registry through the registered-model routes (prompt tag `mlflow.prompt.is_prompt`): create, get, update, delete, search, versions (text and chat, model config tag), aliases, tags, version search; same rows as the GenAI prompt registry. Differences: lowercase names, identical text returns the latest version, no rename, no stages.
+- ADDED: OTLP at the usual paths: `POST /v1/traces` (JSON or protobuf, gzip; header `x-mlflow-experiment-id` places traces in an experiment), `/v1/metrics` and `/v1/logs` accepted and dropped.
+- CHANGED: span ingest reads MLflow span attributes (`mlflow.spanType|spanInputs|spanOutputs|llm.model|chat.tokenUsage`), OpenLLMetry `traceloop.*`, `gen_ai.conversation.id`, `gen_ai.tool.call.*`, `gen_ai.operation.name` `invoke_workflow|retrieval`.
+- ADDED: SDK `mlflow_es.instrument`: `LangChainCallback` (LangGraph / LangChain), `AgentsTraceProcessor` (OpenAI Agents SDK), `LlamaIndexCallback`, `otlp_env`; no framework dependency, never raises into user code.
+- ADDED: red team: `GET /ragops/red-team/attacks`, `POST /workspaces/{ws}/ragops/red-team-runs` (run kind `redteam`): 21 attacks in 4 categories, deterministic detectors, per-attack report, pass/fail gate (`fail_threshold`), custom attacks, budget; SDK `client.agent_eval.red_team`.
+- ADDED: tables `genai_compat_traces`, `genai_compat_assessments`, `genai_compat_tags`; migration `6e7e7e2b9ea5` (down `e56a92c1cb12`). No new settings, no new dependencies (the `mlflow` client exists only in the throwaway conformance image).
+- CHANGED: key scopes, RBAC (tag `genai-compat`, `traces/search` is a read), upload gate and demo restrictions cover `/api/3.0/mlflow/` and `/v1/`.
+- DOCS: `api/mlflow-protocol`, `api/llm-tracing` (framework handlers), `api/agent-evaluation` (red team), en+es. Coded errors `genai_compat_*`, `genai_trace_daily_cap`, `ragops_redteam_invalid` en+es.
+- TESTS: `services/api/tests/test_genai_compat.py`, `test_redteam.py`, SDK `test_genai.py` / `test_ragops.py` additions, conformance checks `genai.traces_manage|prompts_manage|otlp` (harness fixes: macOS tar copy, mounted script).
 ## WAVE1 pred-to-data: predictions and model health as data (`feat/w1-pred-to-data`)
 
 Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged into the branch (trackcompat `Dashboards` page renamed `RunBoards`, route `/runboards`; nav-personas names it "Run charts", the integrator picks one). Migration `18ee2bef8677` merges the five open heads (`b3d5f7a9c1e2`, `c4e6a8b0d2f1`, `c4e8a2d6f0b7`, `d5f7a9c1e3b5`, `e7b3d9f1a5c8`) and adds the tables below.

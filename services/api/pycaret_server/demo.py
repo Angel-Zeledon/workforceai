@@ -383,13 +383,14 @@ RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/llm/", _LLM),
     *((m, p, _DLTRAIN) for m in ("POST", "PUT", "PATCH", "DELETE")
       for p in ("/training-", "/model-packages/", "/package-batches/")),
-    *((m, p, _TRACKING) for m in ("POST", "PUT", "PATCH", "DELETE") for p in ("/tracking/", "/api/2.0/mlflow/")),
+    *((m, p, _TRACKING) for m in ("POST", "PUT", "PATCH", "DELETE") for p in ("/tracking/", "/api/2.0/mlflow/", "/api/3.0/mlflow/")),
     *(
         (m, p, _TRACKING)
         for m in ("POST", "PUT", "PATCH", "DELETE")
         for p in (
             "/tracking/",
             "/api/2.0/mlflow/",
+            "/api/3.0/mlflow/",
             "/api/2.0/mlflow-artifacts/",
             # Reports and imports of runs logged from code.
             "/workspaces/{workspace_id}/tracking/",
@@ -404,6 +405,7 @@ RESTRICTION_EXEMPT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/2.0/mlflow/runs/search"),
         ("POST", "/api/2.0/mlflow/experiments/search"),
         ("POST", "/api/2.0/mlflow/logged-models/search"),
+        ("POST", "/api/3.0/mlflow/traces/search"),
     }
 )
 

@@ -175,7 +175,7 @@ _EXEMPT_ROUTES: frozenset[tuple[str, str]] = frozenset(
     }
 )
 #: Non-``/api/v1`` families that ARE workspace actions.
-_CLASSIFIED_ROOTS: tuple[str, ...] = (f"{_API}/", "/api/2.0/mlflow/", "/llm/v1/")
+_CLASSIFIED_ROOTS: tuple[str, ...] = (f"{_API}/", "/api/2.0/mlflow/", "/api/3.0/mlflow/", "/v1/", "/llm/v1/")
 
 #: ``(method, path) -> permission`` exceptions to the rules below.
 OVERRIDES: dict[tuple[str, str], str] = {
@@ -192,6 +192,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/ragops/traces/{{trace_id}}/tool-check"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
+    ("POST", f"{_API}/genai/prompts/{{prompt_id}}/render"): "workspace.read",  # fills variables, stores nothing
+    ("POST", "/api/3.0/mlflow/traces/search"): "workspace.read",  # genai-compat: a search is a read
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
     # perm-coherence: groups are managed by member managers; access of one resource by its owner.
     # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).
@@ -482,6 +484,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "text": "data.write",
         "tracking": "experiment.write",
         "tracking-compat": "experiment.write",
+        "genai-compat": "experiment.write",
         "trials": "experiment.write",
         "use-case-templates": "experiment.write",
         "webhooks": "connection.manage",

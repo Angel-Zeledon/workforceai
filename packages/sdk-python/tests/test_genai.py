@@ -199,3 +199,84 @@ def test_online_evaluation_reads(client):
     )
     assert client.traces.online_alerts("w1", status="all") == []
     assert alerts.calls[0].request.url.params["status"] == "all"
+
+
+# ------------------------------------------------------------------ framework handlers (no framework installed)
+
+
+def _sent(client):
+    sent: list[dict] = []
+    tracer = client.tracer("w1", service="app")
+    tracer._send = lambda spans: sent.append(tracer.otlp_payload(spans))  # type: ignore[method-assign]
+    return tracer, sent
+
+
+def _spans(sent):
+    return [s for p in sent for rs in p["resourceSpans"] for ss in rs["scopeSpans"] for s in ss["spans"]]
+
+
+def test_langchain_callback_builds_one_trace_with_children(client):
+    from types import SimpleNamespace as NS
+
+    from mlflow_es.instrument import LangChainCallback
+
+    tracer, sent = _sent(client)
+    cb = LangChainCallback(tracer, session="s1")
+    cb.on_chain_start({"name": "graph"}, {"q": "hi"}, run_id="a")
+    cb.on_chat_model_start({"name": "chat"}, [[NS(type="human", content="hi")]], run_id="b", parent_run_id="a")
+    resp = NS(generations=[[NS(text="hello")]], llm_output={"model_name": "m1", "token_usage": {"prompt_tokens": 3, "completion_tokens": 2}})
+    cb.on_llm_end(resp, run_id="b")
+    cb.on_tool_start({"name": "search"}, "x", run_id="c", parent_run_id="a")
+    cb.on_tool_error(ValueError("boom"), run_id="c")
+    assert not sent  # the root has not ended
+    cb.on_chain_end({"a": 1}, run_id="a")
+    spans = _spans(sent)
+    assert len(sent) == 1 and len(spans) == 3
+    assert len({s["traceId"] for s in spans}) == 1
+    by = {s["name"]: s for s in spans}
+    assert by["chat"]["parentSpanId"] == by["graph"]["spanId"] and "parentSpanId" not in by["graph"]
+    assert by["search"]["status"]["code"] == 2
+    keys = {a["key"] for a in by["chat"]["attributes"]}
+    assert {"gen_ai.usage.input_tokens", "gen_ai.request.model", "session.id"} <= keys
+
+
+def test_agents_processor_groups_spans_by_trace(client):
+    from types import SimpleNamespace as NS
+
+    from mlflow_es.instrument import AgentsTraceProcessor
+
+    tracer, sent = _sent(client)
+    p = AgentsTraceProcessor(tracer)
+    p.on_trace_start(NS(trace_id="t1", name="workflow"))
+    p.on_span_start(NS(span_id="s1", trace_id="t1", parent_id=None, span_data=NS(type="agent", name="triage")))
+    p.on_span_start(NS(span_id="s2", trace_id="t1", parent_id="s1", span_data=NS(type="generation", model="m", input=[{"role": "user", "content": "hi"}], output=["ok"], usage={"input_tokens": 4, "output_tokens": 1})))
+    p.on_span_end(NS(span_id="s2", trace_id="t1", span_data=NS(type="generation", model="m", output=["ok"], usage={"input_tokens": 4, "output_tokens": 1}), error=None))
+    p.on_span_end(NS(span_id="s1", trace_id="t1", span_data=NS(type="agent", name="triage"), error=None))
+    p.on_trace_end(NS(trace_id="t1"))
+    spans = _spans(sent)
+    assert len(sent) == 1 and len(spans) == 3
+    assert len({s["traceId"] for s in spans}) == 1
+    assert sorted(s["name"] for s in spans) == ["llm", "triage", "workflow"]
+
+
+def test_llamaindex_callback_nests_events(client):
+    from types import SimpleNamespace as NS
+
+    from mlflow_es.instrument import LlamaIndexCallback
+
+    tracer, sent = _sent(client)
+    cb = LlamaIndexCallback(tracer)
+    cb.on_event_start(NS(value="query"), {"query_str": "what?"}, event_id="e1", parent_id="root")
+    cb.on_event_start(NS(value="retrieve"), {"query_str": "what?"}, event_id="e2", parent_id="e1")
+    cb.on_event_end(NS(value="retrieve"), {"nodes": [NS(text="doc")]}, event_id="e2")
+    cb.on_event_end(NS(value="query"), {"response": NS(response="answer")}, event_id="e1")
+    spans = _spans(sent)
+    assert len(spans) == 2 and {s["name"] for s in spans} == {"query", "retrieve"}
+
+
+def test_otlp_env_points_a_stock_exporter_at_the_server():
+    from mlflow_es.instrument import otlp_env
+
+    env = otlp_env("https://x.test/", "pck_1", experiment_id="7")
+    assert env["OTEL_EXPORTER_OTLP_ENDPOINT"] == "https://x.test"
+    assert "x-mlflow-experiment-id=7" in env["OTEL_EXPORTER_OTLP_HEADERS"]

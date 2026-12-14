@@ -21,13 +21,13 @@ echo "LABEL $LABEL HEAD $(git -C "$WT" rev-parse --short HEAD) client=$SPEC $(da
 docker create --name "$SRV" --network "$NET" --network-alias server --memory 2500m "$TAG" bash -c \
   "cd /src && uv sync --frozen --inexact --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text -q && python handoff/testrig/conformance/serve.py 8020" >/dev/null
 (cd "$WT" && git ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
-  | tar --null -cf - -T - -s ',^,src/,' 2>/dev/null || true) | docker cp - "$SRV:/" 
+  | COPYFILE_DISABLE=1 tar --no-xattrs --null -cf - -T - -s ',^,src/,' 2>/dev/null || true) | docker cp - "$SRV:/" 
 docker start "$SRV" >/dev/null
 for i in $(seq 1 180); do
   docker run --rm --network "$NET" --entrypoint python "$TAGC" -c "import urllib.request as u;u.urlopen('http://server:8020/healthz',timeout=2)" >/dev/null 2>&1 && break
   sleep 2
 done
-docker run --rm --network "$NET" -e CONF_URL=http://server:8020 -e "CONF_TARGETS=${CONF_TARGETS:-}" "$TAGC" >> "$LOG" 2>&1
+docker run --rm --network "$NET" -v "$HERE/conformance.py:/conf/conformance.py:ro" -e CONF_URL=http://server:8020 -e "CONF_TARGETS=${CONF_TARGETS:-}" "$TAGC" >> "$LOG" 2>&1
 RC=$?
 docker logs "$SRV" 2>&1 | tail -n ${SERVER_LOG_LINES:-150} > "$HERE/../logs/conf-$LABEL-server.txt"
 echo "EXIT $RC" >> "$LOG"; tail -25 "$LOG"; exit $RC

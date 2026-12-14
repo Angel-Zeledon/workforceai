@@ -49,6 +49,7 @@ from pycaret_server.db import (
     RegisteredModelVersion,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.genai_compat import registry_hooks as ph
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.tracking import registry_compat as rc
 from pycaret_server.tracking import search as srch
@@ -321,6 +322,10 @@ def models_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ 
     body = _need(payload, "name")
     _writes(request, user)
     ws = _writer(db, user)
+    if (hit := ph.create_model(db, user, ws, body)) is not None:
+        return hit
+    if ph.model_exists_as_prompt(db, ws, body["name"]):
+        raise ApiError(409, "registered_model_name_already_exists_in_workspac", "registered model already exists in workspace")
     name = clean_model_name(body["name"])
     tags = rc.clean_tags(_pairs(body.get("tags")))
     rm = RegisteredModel(
@@ -353,7 +358,10 @@ def models_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ 
 
 @router.get("/registered-models/get", summary="One registered model")
 def models_get(user: BearerKeyUser, db: Db, name: Text = None) -> dict[str, Any]:
-    rm = _find_model(db, svc.workspace_for_user(db, user), name)
+    ws = svc.workspace_for_user(db, user)
+    if (hit := ph.get_model(db, ws, name)) is not None:
+        return hit
+    rm = _find_model(db, ws, name)
     return {"registered_model": _model_view(db, rm)}
 
 
@@ -362,6 +370,7 @@ def models_rename(user: BearerKeyUser, db: Db, request: Request, payload: Body_ 
     body = _need(payload, "name", "new_name")
     _writes(request, user)
     ws = _writer(db, user)
+    ph.rename_model(db, ws, body)
     rm = _find_model(db, ws, body["name"])
     new = clean_model_name(body["new_name"])
     if new != rm.name:
@@ -391,7 +400,10 @@ def models_rename(user: BearerKeyUser, db: Db, request: Request, payload: Body_ 
 def models_update(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.update_model(db, user, ws, body)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     if "description" in body:
         rm.description = _description(body["description"])
         rc.touch(rm)
@@ -404,7 +416,10 @@ def models_update(user: BearerKeyUser, db: Db, request: Request, payload: Body_ 
 def models_delete(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(_args(request, payload), "name")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.delete_model(db, user, ws, body)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     from pycaret_server.api.registry import delete_model
 
     delete_model(rm.id, user, db)  # same rules as the app: no production version, no deployments
@@ -421,6 +436,15 @@ def models_search(
     page_token: Annotated[str | None, Query(max_length=512)] = None,
 ) -> dict[str, Any]:
     ws = svc.workspace_for_user(db, user)
+    if max_results < 1 or max_results > _MAX_RESULTS:
+        raise ApiError(400, "tracking_key_invalid", "max_results must be 1 to 1000", kind="max_results", max=1000)
+    pfp = srch._fingerprint(["prompts", ws], filter_, order_by, "active")
+    poff = srch._decode_token(page_token, pfp) if page_token and ph.is_prompt_search(filter_) else 0
+    if (hit := ph.search_models(db, ws, filter_, max_results, poff)) is not None:
+        out_p = dict(hit["_page"])
+        if hit["_more"]:
+            out_p["next_page_token"] = srch._encode_token(poff + max_results, pfp)
+        return out_p
     clauses = _parse_filter(filter_, frozenset({"name"}))
     order = _parse_order(order_by, frozenset({"name", "creation_timestamp", "last_updated_timestamp"}), "name ASC")
     models = list(db.scalars(select(RegisteredModel).where(RegisteredModel.workspace_id == ws).order_by(RegisteredModel.name)))
@@ -481,20 +505,29 @@ def _latest(db: Session, rm: RegisteredModel, stages: Any) -> dict[str, Any]:
 def models_latest_get(
     user: BearerKeyUser, db: Db, name: Text = None, stages: Annotated[list[str] | None, Query()] = None
 ) -> dict[str, Any]:
-    return _latest(db, _find_model(db, svc.workspace_for_user(db, user), name), stages)
+    ws = svc.workspace_for_user(db, user)
+    if (hit := ph.latest_versions(db, ws, name)) is not None:
+        return hit
+    return _latest(db, _find_model(db, ws, name), stages)
 
 
 @router.post("/registered-models/get-latest-versions", summary="Latest version of each stage")
 def models_latest_post(user: BearerKeyUser, db: Db, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name")
-    return _latest(db, _find_model(db, svc.workspace_for_user(db, user), body["name"]), body.get("stages"))
+    ws = svc.workspace_for_user(db, user)
+    if (hit := ph.latest_versions(db, ws, body["name"])) is not None:
+        return hit
+    return _latest(db, _find_model(db, ws, body["name"]), body.get("stages"))
 
 
 @router.post("/registered-models/set-tag", summary="Set a tag of a registered model")
 def models_set_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name", "key")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.set_tag(db, user, ws, body, delete=False)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     rm.kv_tags = rc.merge_tags(rm.kv_tags, rc.clean_tags([(body["key"], body.get("value"))]))
     rc.touch(rm)
     db.commit()
@@ -505,7 +538,10 @@ def models_set_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_
 def models_delete_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(_args(request, payload), "name", "key")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.set_tag(db, user, ws, body, delete=True)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     rm.kv_tags = {k: v for k, v in (rm.kv_tags or {}).items() if k != body["key"]}
     rc.touch(rm)
     db.commit()
@@ -519,7 +555,10 @@ def models_delete_tag(user: BearerKeyUser, db: Db, request: Request, payload: Bo
 def alias_set(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name", "alias", "version")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.alias(db, user, ws, body, delete=False)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     alias = rc.check_alias(body["alias"])
     v = _find_version(db, rm, body["version"])
     row = db.get(RegisteredModelAlias, (rm.id, alias))
@@ -545,7 +584,10 @@ def alias_set(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = No
 def alias_delete(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(_args(request, payload), "name", "alias")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.alias(db, user, ws, body, delete=True)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     row = db.get(RegisteredModelAlias, (rm.id, str(body["alias"]).strip()))
     if row is None:
         raise ApiError(
@@ -559,7 +601,10 @@ def alias_delete(user: BearerKeyUser, db: Db, request: Request, payload: Body_ =
 
 @router.get("/registered-models/alias", summary="The version an alias points at")
 def alias_get(user: BearerKeyUser, db: Db, name: Text = None, alias: Text = None) -> dict[str, Any]:
-    rm = _find_model(db, svc.workspace_for_user(db, user), name)
+    ws = svc.workspace_for_user(db, user)
+    if (hit := ph.get_alias(db, ws, name, alias)) is not None:
+        return hit
+    rm = _find_model(db, ws, name)
     row = db.get(RegisteredModelAlias, (rm.id, (alias or "").strip()))
     if row is None:
         raise ApiError(
@@ -579,7 +624,10 @@ def versions_create(user: BearerKeyUser, db: Db, request: Request, payload: Body
     if not body.get("source") and not body.get("model_id"):
         raise ApiError(400, "tracking_key_invalid", "source is required", kind="source", max=1024)
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.create_version(db, user, ws, body)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     v = rc.create_version(
         db,
         user,
@@ -595,7 +643,10 @@ def versions_create(user: BearerKeyUser, db: Db, request: Request, payload: Body
 
 @router.get("/model-versions/get", summary="One model version")
 def versions_get(user: BearerKeyUser, db: Db, name: Text = None, version: Text = None) -> dict[str, Any]:
-    rm = _find_model(db, svc.workspace_for_user(db, user), name)
+    ws = svc.workspace_for_user(db, user)
+    if (hit := ph.get_version(db, ws, name, version)) is not None:
+        return hit
+    rm = _find_model(db, ws, name)
     return {"model_version": _version_view(db, rm, _find_version(db, rm, version))}
 
 
@@ -603,7 +654,10 @@ def versions_get(user: BearerKeyUser, db: Db, name: Text = None, version: Text =
 def versions_update(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name", "version")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.update_version(db, user, ws, body)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     v = _find_version(db, rm, body["version"])
     if "description" in body:
         v.notes = _description(body["description"])
@@ -617,7 +671,10 @@ def versions_update(user: BearerKeyUser, db: Db, request: Request, payload: Body
 def versions_delete(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(_args(request, payload), "name", "version")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.delete_version(db, user, ws, body)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     v = _find_version(db, rm, body["version"])
     if v.status == "production":
         raise ApiError(
@@ -651,6 +708,15 @@ def versions_search(
     page_token: Annotated[str | None, Query(max_length=512)] = None,
 ) -> dict[str, Any]:
     ws = svc.workspace_for_user(db, user)
+    if max_results < 1 or max_results > _MAX_RESULTS:
+        raise ApiError(400, "tracking_key_invalid", "max_results must be 1 to 1000", kind="max_results", max=1000)
+    pfp = srch._fingerprint(["prompt-versions", ws], filter_, order_by, "active")
+    poff = srch._decode_token(page_token, pfp) if page_token and ph.is_prompt_version_search(db, ws, filter_) else 0
+    if (hit := ph.search_versions(db, ws, filter_, max_results, poff)) is not None:
+        out_p = dict(hit["_page"])
+        if hit["_more"]:
+            out_p["next_page_token"] = srch._encode_token(poff + max_results, pfp)
+        return out_p
     clauses = _parse_filter(filter_, frozenset({"name", "run_id", "source_path"}))
     order = _parse_order(
         order_by,
@@ -729,7 +795,10 @@ def versions_transition(user: BearerKeyUser, db: Db, request: Request, payload: 
 def versions_set_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(payload, "name", "version", "key")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.version_tag(db, user, ws, body, delete=False)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     v = _find_version(db, rm, body["version"])
     v.kv_tags = rc.merge_tags(v.kv_tags, rc.clean_tags([(body["key"], body.get("value"))]))
     rc.touch(v)
@@ -741,7 +810,10 @@ def versions_set_tag(user: BearerKeyUser, db: Db, request: Request, payload: Bod
 def versions_delete_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = None) -> dict[str, Any]:
     body = _need(_args(request, payload), "name", "version", "key")
     _writes(request, user)
-    rm = _find_model(db, _writer(db, user), body["name"])
+    ws = _writer(db, user)
+    if (hit := ph.version_tag(db, user, ws, body, delete=True)) is not None:
+        return hit
+    rm = _find_model(db, ws, body["name"])
     v = _find_version(db, rm, body["version"])
     v.kv_tags = {k: val for k, val in (v.kv_tags or {}).items() if k != body["key"]}
     rc.touch(v)

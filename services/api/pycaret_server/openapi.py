@@ -424,6 +424,12 @@ TAGS: list[dict[str, str]] = [
         "Compatibility is descriptive: this is not an MLflow server.",
     },
     {
+        "name": "genai-compat",
+        "description": "Traces for clients that speak the MLflow REST protocol (/api/3.0/mlflow and "
+        "/api/2.0/mlflow: start, search, tags, assessments, delete; trace data as traces.json) and "
+        "OpenTelemetry OTLP at /v1/traces. Prompts use the registered-model routes of tracking-compat.",
+    },
+    {
         "name": "tracking-import",
         "description": "Bring runs in from a server that speaks the MLflow REST protocol, or from "
         "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "

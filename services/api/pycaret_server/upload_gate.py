@@ -43,7 +43,13 @@ GATED_CONTENT_TYPES = frozenset(
 API_PREFIX = "/api/v1/"
 #: Tracking bodies are gated whatever their content type (a raw file can claim to be JSON),
 #: on the native routes and on the MLflow-protocol routes.
-TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")
+TRACKING_PREFIXES = (
+    "/api/v1/tracking/",
+    "/api/2.0/mlflow/",
+    "/api/3.0/mlflow/",
+    "/api/2.0/mlflow-artifacts/",
+    "/v1/",
+)
 
 #: Routes that accept such bodies WITHOUT a user credential (they have their own
 #: gate: none, a deployment key, a payment signature or a learner account).
@@ -269,7 +275,7 @@ class UploadGateMiddleware:
         from pycaret_server.errors import api_error_handler
 
         exc.headers = {**(exc.headers or {}), "Connection": "close"}
-        if scope["path"].startswith(("/api/2.0/mlflow/", "/api/2.0/mlflow-artifacts/")):
+        if scope["path"].startswith(("/api/2.0/mlflow/", "/api/3.0/mlflow/", "/api/2.0/mlflow-artifacts/")):
             # The protocol's own error body for the clients that speak it.
             from pycaret_server.api.tracking_compat import _error
 

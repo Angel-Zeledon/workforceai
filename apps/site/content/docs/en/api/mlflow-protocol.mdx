@@ -2,7 +2,7 @@
 title: "Use clients that speak the MLflow REST protocol"
 description: "mymlflow is compatible with clients that speak the MLflow REST protocol: point the tracking address at your server and use an API key as the token."
 status: complete
-updated: "2026-12-09"
+updated: "2026-12-14"
 lessons: []
 ---
 
@@ -59,11 +59,27 @@ The search filter and `order_by` use the language described in [Track experiment
 | Production | `production` (only a workspace admin can do this, like promoting in the app) |
 | Archived | `archived` |
 
+## Traces, prompts and OpenTelemetry
+
+The same API keys work for the GenAI calls of the protocol, so code that already traces an agent or loads prompts needs only the address and the token.
+
+| Group | What works |
+|---|---|
+| Traces | start, get, search (filter on `trace.name`, `trace.status`, `trace.timestamp_ms`, `trace.execution_time_ms`, `tags.<name>`, `metadata.<name>`, `span.name`, `span.type`, `feedback.<name>`, `expectation.<name>`), set and delete tag, delete, under `/api/3.0/mlflow/traces` and the older `/api/2.0/mlflow/traces` |
+| Trace data | the spans a client uploads as `traces.json` are stored as ordinary spans: they show in the trace explorer with cost, feedback, judges and masking rules |
+| Assessments | feedback and expectations on a trace: create, get, update, delete |
+| Prompts | register a prompt and its versions, aliases, tags, search, load by version or alias, delete, through the registered-model routes. Text and chat prompts, and the model settings tag, are kept |
+| OpenTelemetry | `POST /v1/traces` (JSON or protobuf, gzip) with the key as bearer token; add the header `x-mlflow-experiment-id` to place the traces in an experiment. `/v1/metrics` and `/v1/logs` are accepted and dropped, so a stock exporter pointed at the base address works. GenAI semantic conventions (`gen_ai.*`), OpenInference and MLflow span attributes are understood |
+
+Prompts are the same prompts you see in the app under GenAI, with the same versions and aliases. Differences: a prompt name uses lowercase letters, digits, `.`, `_` and `-` (80 at most); saving the same text as the latest version returns that version instead of a new one; a prompt cannot be renamed; versions have no stages.
+
+A trace with an experiment follows the access of the experiment's project; traces sent without one (plain OTLP) stay visible to the workspace as before.
+
 ## Not supported
 
 - Basic authentication: use the bearer token.
 - Very large files: multipart uploads are supported, but the total size of one file is still capped (50 MB on a default server).
-- Features outside tracking and the registry, for example the protocol's model serving or prompt management.
+- Features outside tracking, traces, prompts and the registry, for example the protocol's model serving.
 - Anything the server would have to run from your files: it never loads uploaded model files.
 - A model's `log-model` call is kept as a tag on the run (a description of the model), not as a stored file.
 

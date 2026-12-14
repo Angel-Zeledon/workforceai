@@ -277,7 +277,7 @@ def test_migration_is_reversible_and_the_single_head(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'mig.db'}"
     monkeypatch.setenv("ALEMBIC_URL", url)
     engine = sa.create_engine(url)
-    mine = {n for n in Base.metadata.tables if n.startswith("genai_")}
+    mine = {n for n in Base.metadata.tables if n.startswith("genai_") and not n.startswith("genai_compat_")}
     assert len(mine) == 13
     Base.metadata.create_all(
         engine, tables=[t for n, t in Base.metadata.tables.items() if n not in mine]
