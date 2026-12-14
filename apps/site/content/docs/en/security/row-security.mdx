@@ -1,0 +1,48 @@
+---
+title: "Row security"
+description: "Control which rows of a data source each viewer sees: rules, member attributes, the view-as preview, and what happens when a rule cannot be applied."
+status: complete
+updated: "2026-12-13"
+---
+
+Row security lets one data source serve many viewers while each of them sees only their own rows: a sales rep sees their region, a client sees their own orders. The rule is checked where the query runs, so it applies to every way of reading the data: the query builder, ask your data, saved queries, pivots, dashboards, reports and embedded views.
+
+## How a rule works
+
+A rule is attached to a data source and says: a row is visible when `column` is equal to, or one of, some values. The values come from one of four places:
+
+- an **attribute** of the viewer, for example their `region`;
+- the viewer's **role** or their **user id**;
+- a **fixed list** you type in the rule.
+
+A rule also says who it covers: roles, individual users, groups or embeds. Several rules can cover the same viewer. They add up: a row is visible when any covering rule allows it.
+
+## Who is filtered
+
+Viewers, service accounts and everything that reaches the data through an embed token are filtered. Owners, admins and editors can already read the data, so they are not filtered. When an admin uses "view as", the member they preview is filtered exactly like the member.
+
+## It fails closed
+
+Once a data source has a rule, it is protected. These cases refuse the request, they never show everything:
+
+- No rule covers the viewer: `rls_no_policy`.
+- A rule covers the viewer but they have no value for its attribute: `rls_attribute_missing`.
+- The rule's column is not in the data: `rls_column_missing`.
+- A rule that says "equals" gets more than one value for the viewer.
+
+Pages that return the raw data, such as the dataset profile or the data checks, are also closed to filtered viewers on a protected data source: they use a query instead, which shows only their rows.
+
+Values are never run as code or placed in SQL text. Filters and counts are computed on the allowed rows only, so even the column summaries (smallest value, sample values, row count) do not reveal a hidden row.
+
+## Set it up
+
+1. Open **Settings > Security > Row security**.
+2. Give each member the attributes the rules need, as `name=value` lines. The name `group` lists the groups a member belongs to.
+3. Add a rule: pick the data source, the column, the comparison, where the value comes from and who it covers.
+4. Use **View as** to check a member before you rely on the rule.
+
+Evaluation accounts can keep a limited number of rules; the limit is shown in Usage.
+
+## View as
+
+**View as** shows, for a member and a data source, which rules apply and how many rows the member gets, or why they are refused. Nothing is saved and the member is not notified. Admins can also pass the member to the query endpoints with `view_as=<user id>` to run a real query as that member; those runs are not stored in your history.

@@ -65,6 +65,10 @@ BILLING_ROLES = frozenset({"owner", "admin"})
 Provider = Literal["stripe", "onvo"]
 
 
+from pycaret_server.bi_security.embed import active_count as bi_embed_active  # noqa: E402
+from pycaret_server.bi_security.service import policy_count as bi_policy_count  # noqa: E402
+
+
 class UsageItem(BaseModel):
     key: Literal[
         "datasets",
@@ -99,6 +103,8 @@ class UsageItem(BaseModel):
         "feature_transforms",
         "quarantined_rows",
         "saved_queries",
+        "rls_policies",
+        "embed_tokens",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -135,6 +141,8 @@ class PlanLimitsRead(BaseModel):
     max_cost_budgets: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
+    max_rls_policies: int | None = None
+    max_embed_tokens: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -742,6 +750,20 @@ def get_billing(
                 label="Saved queries",
                 current=_saved_queries(db, ws.id),
                 max=cap("max_saved_queries"),
+                unit="count",
+            ),
+            UsageItem(
+                key="rls_policies",
+                label="Row-security policies",
+                current=bi_policy_count(db, ws.id),
+                max=cap("max_rls_policies"),
+                unit="count",
+            ),
+            UsageItem(
+                key="embed_tokens",
+                label="Active embed tokens",
+                current=bi_embed_active(db, ws.id),
+                max=cap("max_embed_tokens"),
                 unit="count",
             ),
         ]

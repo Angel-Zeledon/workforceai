@@ -646,5 +646,82 @@
   "quotaQuarantinedRows": {
     "title": "Quarantined rows",
     "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
+  },
+  "quotaRlsPolicies": {
+    "title": "Row-security policies",
+    "body": "How many row-security policies this workspace can keep in the evaluation. Delete one you no longer need to add another."
+  },
+  "quotaEmbedTokens": {
+    "title": "Active embed tokens",
+    "body": "How many signed embed tokens can be active at once in the evaluation. Revoke one you no longer use to create another."
+  },
+  "rlsPolicy": {
+    "title": "Row-security policy",
+    "body": "A rule that decides which rows of a data source each viewer sees. Once a data source has a policy it is protected: anyone the rules do not cover sees nothing, never everything.",
+    "example": "Example: sales reps see only the rows of their own region."
+  },
+  "rlsDataSource": {
+    "title": "Protected data source",
+    "body": "The data source this rule filters. It applies to every query on it: the query builder, ask your data, dashboards and embedded views."
+  },
+  "rlsColumn": {
+    "title": "Column to filter",
+    "body": "The column whose value must match for a row to be visible. It has to exist in the data; if it does not, the viewer is refused instead of seeing everything.",
+    "example": "Example: region"
+  },
+  "rlsOperator": {
+    "title": "Comparison",
+    "body": "'Equals' needs exactly one value. 'Is one of' accepts several. Rows with an empty value in the column never match. Values are always compared as data, never run as code."
+  },
+  "rlsValueSource": {
+    "title": "Where the value comes from",
+    "body": "An attribute of the viewer (for example their region), their role, their user id, or a fixed list you type here. With an attribute, each viewer gets their own rows.",
+    "example": "Example: attribute 'region' on each member."
+  },
+  "rlsSubjects": {
+    "title": "Who it applies to",
+    "body": "The roles, people, groups or embeds this rule covers. A viewer matched by several rules sees the rows any of them allows. Owners, admins and editors are never filtered; viewers and embeds are."
+  },
+  "rlsEnabled": {
+    "title": "Rule on or off",
+    "body": "Turn a rule off to stop applying it. If you turn off the last rule of a data source, that data source is no longer protected."
+  },
+  "rlsAttributes": {
+    "title": "Member attributes",
+    "body": "Facts about a member that rules can use, written as name=value (several values separated by commas). The name 'group' lists the groups the member belongs to.",
+    "example": "Example: region=north, south"
+  },
+  "rlsViewAs": {
+    "title": "View as",
+    "body": "Shows what a member would see on a data source: which rules apply, how many rows they get, or why they are refused. Nothing is saved and the member is not notified."
+  },
+  "embedToken": {
+    "title": "Embed token",
+    "body": "A signed link credential that lets a page on another site show a view of your data. It expires, can be revoked, and only works from the sites you allow. Row security applies to it."
+  },
+  "embedOrigins": {
+    "title": "Allowed sites",
+    "body": "The addresses of the sites that may show this embed, such as https://app.example.com (no paths, no wildcards). Browsers refuse to show it anywhere else.",
+    "example": "Example: https://app.example.com"
+  },
+  "embedLifetime": {
+    "title": "Token lifetime",
+    "body": "How long the token works. After that it stops and you must make a new one. Shorter is safer; you can also revoke it earlier."
+  },
+  "embedAttrs": {
+    "title": "Viewer attributes in the token",
+    "body": "The attributes row security reads for this embed, for example region=north. They are signed into the token, so the visitor cannot change them."
+  },
+  "embedLabel": {
+    "title": "Label",
+    "body": "A note for you, such as the customer or the page that uses this token. It is not part of the token."
+  },
+  "embedStatus": {
+    "title": "Token status",
+    "body": "Active works now. Expired passed its lifetime. Revoked was cancelled by someone. Neither of the last two can be used again."
+  },
+  "embedShownOnce": {
+    "title": "Shown only once",
+    "body": "The token is not stored and cannot be read again. Copy it now into the place that will use it. If you lose it, revoke it and make another."
   }
 }

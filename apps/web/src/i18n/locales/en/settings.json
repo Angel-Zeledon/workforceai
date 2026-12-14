@@ -382,7 +382,9 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "rlsPolicies": "Row-security policies",
+      "embedTokens": "Active embed tokens"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -632,6 +634,117 @@
       "revokeTitle": "Revoke this key",
       "revokeBody": "Anything using it will stop working at once. This cannot be undone.",
       "revokeConfirm": "Revoke"
+    },
+    "rls": {
+      "title": "Row security",
+      "intro": "Decide which rows of a data source each viewer sees. A protected data source never shows everything by accident: if no rule covers a viewer, they see nothing.",
+      "policies": "Policies",
+      "none": "No rules yet. Data sources without rules show all rows to everyone who can read them.",
+      "name": "Name",
+      "namePlaceholder": "Reps see their own region",
+      "dataSource": "Data source",
+      "pickSource": "Choose a data source",
+      "column": "Column",
+      "columnPlaceholder": "region",
+      "op": "Comparison",
+      "ops": {
+        "eq": "Equals",
+        "in": "Is one of"
+      },
+      "valueSource": "Value",
+      "vs": {
+        "attr": "Attribute of the viewer",
+        "role": "Role of the viewer",
+        "user": "Id of the viewer",
+        "literal": "Fixed values"
+      },
+      "attrName": "Attribute name",
+      "attrPlaceholder": "region",
+      "literal": "Values",
+      "literalPlaceholder": "north, south",
+      "subjectType": "Applies to",
+      "subjects": {
+        "role": "Roles",
+        "user": "Users (ids)",
+        "group": "Groups",
+        "embed": "Embeds"
+      },
+      "subjectIds": "Names or ids",
+      "subjectPlaceholder": "viewer",
+      "add": "Add rule",
+      "adding": "Adding",
+      "delete": "Delete",
+      "deleteTitle": "Delete this rule?",
+      "deleteBody": "Viewers it covered lose the rows it gave them. If it was the last rule of the data source, the data source stops being protected.",
+      "deleteConfirm": "Delete rule",
+      "enabled": "On",
+      "appliesTo": "Applies to",
+      "matches": "Value",
+      "attributes": "Member attributes",
+      "attributesIntro": "Attributes feed the rules. Write one per line as name=value, several values separated by commas.",
+      "member": "Member",
+      "pickMember": "Choose a member",
+      "attributesText": "Attributes",
+      "attributesPlaceholder": "region=north, south\ngroup=emea",
+      "saveAttributes": "Save attributes",
+      "saved": "Saved",
+      "viewAs": "View as",
+      "viewAsIntro": "See what a member gets on a data source. Nothing is saved.",
+      "preview": "Preview",
+      "previewing": "Checking",
+      "visible": "{{visible}} rows visible",
+      "refused": "Refused",
+      "refusal": {
+        "rls_no_policy": "No rule covers this member.",
+        "rls_attribute_missing": "The member has no value for the attribute the rules use.",
+        "rls_column_missing": "The filter column is not in the data."
+      },
+      "notProtected": "This data source has no rules: the member sees every row they can read.",
+      "filter": "Filter",
+      "limitHint": "Rules count against the evaluation limit shown in Usage."
+    },
+    "embed": {
+      "title": "Embedded views",
+      "intro": "Let a page on another site show a view of your data. Each token is signed, expires, only works from the sites you list, and applies row security.",
+      "none": "No tokens yet.",
+      "label": "Label",
+      "labelPlaceholder": "Customer portal",
+      "kind": "Shows",
+      "kinds": {
+        "data_source": "A data source",
+        "dashboard": "A dashboard (id)"
+      },
+      "object": "Data source or id",
+      "origins": "Allowed sites",
+      "originsPlaceholder": "https://app.example.com",
+      "lifetime": "Lifetime",
+      "hours": {
+        "1": "1 hour",
+        "8": "8 hours",
+        "24": "1 day",
+        "168": "7 days",
+        "720": "30 days"
+      },
+      "attrs": "Viewer attributes",
+      "attrsPlaceholder": "region=north",
+      "create": "Create token",
+      "creating": "Creating",
+      "token": "Your token",
+      "tokenNote": "Copy it now: it is not stored and cannot be shown again.",
+      "copy": "Copy",
+      "frameAncestors": "Frame header",
+      "status": "Status",
+      "statuses": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "expires": "Expires",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this token?",
+      "revokeBody": "Pages using it stop showing the data at once. This cannot be undone.",
+      "revokeConfirm": "Revoke token",
+      "dismiss": "Done"
     }
   },
   "validation": {
