@@ -376,6 +376,17 @@ def create_embed_token(
         ds = db.get(DataSource, body.object_id)
         if ds is None or ds.workspace_id != workspace_id:
             raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    if body.kind in ("data_source", "dashboard"):
+        # Embedding publishes the object outside the app: the caller must be able to edit it, and it
+        # must be one of this workspace's (a restricted dashboard is a 404 for people it is hidden from).
+        from pycaret_server.perms import service as perms
+
+        target = perms.load(db, body.kind, body.object_id)
+        if target is not None:
+            if target.workspace_id != workspace_id:
+                raise perms.not_found(body.kind)
+            perms.require_level(db, user, body.kind, target, perms.EDITOR)
+            perms.require_sources_readable(db, user, body.kind, target)
     token, row = embed.mint(
         db,
         workspace_id=workspace_id,

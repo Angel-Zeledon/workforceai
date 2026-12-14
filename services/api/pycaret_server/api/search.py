@@ -134,7 +134,11 @@ def entity_lineage(
     info = _found(db, user, workspace_id, kind, entity_id)
     start = (kind, entity_id)
     g = lineage.build(db, workspace_id)
-    entity_graph.apply_visibility(g, visible_project_ids(db, user, workspace_id))
+    from pycaret_server.perms import service as perms
+
+    entity_graph.apply_visibility(
+        g, visible_project_ids(db, user, workspace_id), perms.hidden_nodes(db, user, workspace_id)
+    )
     out = entity_graph.neighborhood(g, start, depth)
     out["entity"] = info
     out["impact"] = lineage.impact(g, start)["summary"]

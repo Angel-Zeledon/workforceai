@@ -147,6 +147,11 @@ def list_pipelines(
 ) -> dict[str, Any]:
     _require_access(user, db, workspace_id)
     q = select(PipedagPipeline).where(PipedagPipeline.workspace_id == workspace_id)
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "workflow")
+    if hidden:
+        q = q.where(PipedagPipeline.id.notin_(sorted(hidden)))
     total = int(db.scalar(select(func.count()).select_from(q.subquery())) or 0)
     rows = db.scalars(q.order_by(PipedagPipeline.name).limit(limit).offset(offset)).all()
     return _page(total, [svc.pipeline_json(db, p) for p in rows])
@@ -176,6 +181,11 @@ def list_runs(
 ) -> dict[str, Any]:
     _require_access(user, db, workspace_id)
     q = select(PipedagRun).where(PipedagRun.workspace_id == workspace_id)
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "workflow")
+    if hidden:
+        q = q.where(PipedagRun.pipeline_id.notin_(sorted(hidden)))
     if status_filter:
         q = q.where(PipedagRun.status == status_filter)
     if pipeline_id:

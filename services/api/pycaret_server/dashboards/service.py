@@ -181,11 +181,32 @@ def _check_pivot(db: Session, workspace_id: str, panel: dict[str, Any]) -> str |
     return saved.data_source_id
 
 
+def _require_visible_sources(db: Session, user: Any, spec: dict[str, Any]) -> None:
+    """A panel may only read a dataset or saved query the author can see (restricted items are not probed)."""
+    from pycaret_server.perms import service as perms
+
+    for panel in spec["panels"]:
+        for kind, key in (("data_source", "data_source_id"), ("query", "saved_query_id")):
+            rid = panel.get(key)
+            if not isinstance(rid, str):
+                continue
+            try:
+                perms.require_viewer_of(db, user, kind, rid)
+            except ApiError as exc:
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "dashboard_source_invalid",
+                    f"the data source of panel {panel['id']!r} is not available in this workspace",
+                    panel=panel["id"],
+                ) from exc
+
+
 def deep_validate(db: Session, user: Any, workspace_id: str, spec: dict[str, Any]) -> None:
     """Check every data panel against its real data source (raises :class:`ApiError`)."""
     from pycaret_server.pivot import spec as pivspec
 
     seen: dict[str, tuple[list[dsl.Column], dict[str, str]]] = {}
+    _require_visible_sources(db, user, spec)
     for panel in spec["panels"]:
         if panel["kind"] == "text" or "saved_query_id" in panel or "kpi_source" in panel:
             continue

@@ -220,6 +220,10 @@ def validate(db: Session, user: Any, workspace_id: str, raw: Any) -> dict[str, A
         for e in raw.get("entities") or []:
             if isinstance(e, dict) and isinstance(e.get("data_source_id"), str):
                 ds_ids.add(e["data_source_id"])
+    from pycaret_server.perms import service as perms
+
+    for ds_id in ds_ids:
+        perms.require_viewer_of(db, user, "data_source", ds_id)  # an author reads only what they can see
     schemas = schemas_for(db, user, ds_ids, workspace_id)
     return specmod.normalise_spec(raw, schemas, catalogs_for(db, workspace_id, ds_ids))
 

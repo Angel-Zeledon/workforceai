@@ -67,11 +67,19 @@ class SavedPivotPatch(BaseModel):
 # ------------------------------------------------------------------ helpers
 
 
-def _dataset(db: Session, user: Any, workspace_id: str, data_source_id: str) -> DataSource:
+def _dataset(
+    db: Session, user: Any, workspace_id: str, data_source_id: str, *, check_access: bool = True
+) -> DataSource:
     _require_access(user, db, workspace_id)
     ds = _data_source(db, user, data_source_id)
     if ds.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    if check_access:
+        # A restricted dataset is a 404 for people it is hidden from. Running a pivot someone shared
+        # with you is the exception (check_access=False): sharing a pivot shares its result.
+        from pycaret_server.perms import service as perms
+
+        perms.require_level(db, user, "data_source", ds, perms.VIEWER)
     return ds
 
 
@@ -212,6 +220,10 @@ def _may_edit(user: Any, db: Session, p: SavedPivot) -> None:
     m = require_workspace_writer(user, db, p.workspace_id)
     if user.is_superuser or p.owner_id == user.id or (m is not None and m.role in ADMIN_ROLES):
         return
+    from pycaret_server.perms import service as perms
+
+    if perms.can_edit(db, user, "pivot", p):  # an editor / owner grant on this pivot
+        return
     raise ApiError(
         status.HTTP_403_FORBIDDEN,
         "pivot_owner_only",
@@ -308,6 +320,11 @@ def list_pivots(
 ) -> list[dict[str, Any]]:
     _require_access(user, db, workspace_id)
     q = select(SavedPivot).where(SavedPivot.workspace_id == workspace_id)
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "pivot")
+    if hidden:
+        q = q.where(SavedPivot.id.notin_(sorted(hidden)))
     if data_source_id:
         q = q.where(SavedPivot.data_source_id == data_source_id)
     rows = db.scalars(q.order_by(SavedPivot.updated_at.desc()).limit(500)).all()
@@ -440,6 +457,6 @@ def run_saved_pivot(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     p = _saved(db, workspace_id, pivot_id)
-    ds = _dataset(db, user, workspace_id, p.data_source_id)
+    ds = _dataset(db, user, workspace_id, p.data_source_id, check_access=False)
     _rate_limit(request, user)
     return {"pivot": service.serialise(db, p), **_run(db, ds, user, p.spec)}

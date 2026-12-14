@@ -2,6 +2,7 @@
  * /workspaces/:wsId/dashboards/:dashboardId: view a dashboard with its global filters; writers edit the
  * document (panels, filters), save it as a new version, restore older versions and create read-only links.
  */
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -221,6 +222,7 @@ export function DashboardPage() {
               <MessageSquare className="h-4 w-4" aria-hidden />
               {t2('comments.button', { count: commentList.length })}
             </button>
+            <AccessButton wsId={wsId} kind="dashboard" resourceId={dashboardId} />
             <span className="inline-flex items-center gap-1">
               <button type="button" className="btn-secondary" onClick={() => setVersionsOpen(true)}>
                 {t('versions')}

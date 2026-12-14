@@ -310,6 +310,11 @@ def list_agents(
     q = select(AgentRtAgent).where(AgentRtAgent.workspace_id == workspace_id)
     if not include_archived:
         q = q.where(AgentRtAgent.status == "active")
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "agent")
+    if hidden:
+        q = q.where(AgentRtAgent.id.notin_(sorted(hidden)))
     rows = db.scalars(q.order_by(AgentRtAgent.name)).all()
     return [_agent_out(db, a) for a in rows]
 
@@ -429,6 +434,11 @@ def list_runs(
         q = q.where(AgentRtRun.agent_id == agent_id)
     if run_status:
         q = q.where(AgentRtRun.status == run_status)
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "agent")
+    if hidden:
+        q = q.where(AgentRtRun.agent_id.notin_(sorted(hidden)))
     rows = db.scalars(q.order_by(AgentRtRun.created_at.desc(), AgentRtRun.id).limit(limit)).all()
     names = dict(db.execute(select(AgentRtAgent.id, AgentRtAgent.name)
                             .where(AgentRtAgent.workspace_id == workspace_id)).all())  # fmt: skip

@@ -8,6 +8,7 @@
  * sample.
  */
 
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -95,6 +96,7 @@ export function Datasets() {
   return (
     <div className="space-y-6">
       <PageHeader
+        actions={<AccessButton wsId={wsId} kind="data_source" resourceId={dataSourceId} />}
         title={dataSource.data?.name ?? t('datasets.fallbackTitle')}
         meta={
           <>

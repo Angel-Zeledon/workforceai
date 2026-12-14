@@ -443,7 +443,9 @@
       "dashboardTemplates": "Plantillas de panel de control",
       "dashboardExports": "Exportaciones de paneles de control hoy",
       "ragSources": "Fuentes de documentos RAG",
-      "gatewayCacheEntries": "Entradas de caché del gateway"
+      "gatewayCacheEntries": "Entradas de caché del gateway",
+      "accessGroups": "Grupos de acceso",
+      "resourceGrants": "Permisos de acceso"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

@@ -443,7 +443,9 @@
       "dashboardTemplates": "Dashboard templates",
       "dashboardExports": "Dashboard exports today",
       "ragSources": "RAG document sources",
-      "gatewayCacheEntries": "Gateway cache entries"
+      "gatewayCacheEntries": "Gateway cache entries",
+      "accessGroups": "Access groups",
+      "resourceGrants": "Access grants"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

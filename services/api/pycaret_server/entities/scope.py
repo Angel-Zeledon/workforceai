@@ -47,9 +47,19 @@ class Plan:
             stmt = stmt.join(table, on)
         return stmt
 
-    def in_workspace(self, workspace_id: str, visible_projects: set[str] | None, *, listing: bool = True) -> Any:
-        """WHERE clause: the workspace, the caller's readable projects, and (listing) no archived rows."""
+    def in_workspace(
+        self,
+        workspace_id: str,
+        visible_projects: set[str] | None,
+        *,
+        listing: bool = True,
+        hidden_ids: set[str] | None = None,
+    ) -> Any:
+        """WHERE clause: the workspace, the caller's readable projects, no restricted rows the caller
+        cannot see (``hidden_ids``), and (listing) no archived rows."""
         clauses = [self.workspace_col == workspace_id]
+        if hidden_ids:
+            clauses.append(self.model.id.notin_(sorted(hidden_ids)))
         if visible_projects is not None and self.project_col is not None:
             if visible_projects:
                 clauses.append(or_(self.project_col.in_(sorted(visible_projects)), self.project_col.is_(None)))
@@ -122,7 +132,12 @@ def _scope(spec: EntityKind) -> tuple[list[tuple[Any, Any]], Any, Any | None] | 
 
 
 def rows_by_id(
-    db: Session, spec: EntityKind, workspace_id: str, ids: list[str], visible_projects: set[str] | None = None
+    db: Session,
+    spec: EntityKind,
+    workspace_id: str,
+    ids: list[str],
+    visible_projects: set[str] | None = None,
+    hidden_ids: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """``{id: {values..., "_project_id", "_parent_id"}}`` of the rows of ``ids`` that are in the workspace."""
     plan = plan_for(spec)
@@ -132,7 +147,8 @@ def rows_by_id(
     for i in range(0, len(ids), 400):
         chunk = ids[i : i + 400]
         stmt = plan.select().where(
-            plan.in_workspace(workspace_id, visible_projects, listing=False), plan.model.id.in_(chunk)
+            plan.in_workspace(workspace_id, visible_projects, listing=False, hidden_ids=hidden_ids),
+            plan.model.id.in_(chunk),
         )
         for row in db.execute(stmt).mappings():
             out[row["_id"]] = dict(row)

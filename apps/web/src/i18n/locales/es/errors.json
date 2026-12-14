@@ -2825,7 +2825,21 @@
     "collab_ticket_invalid": "El permiso de edición conjunta falta o caducó. Al reconectar se pedirá uno nuevo.",
     "collab_rooms_full": "Hay demasiados cuadernos abiertos para edición conjunta ahora mismo. Inténtalo en unos minutos.",
     "collab_room_full": "Este cuaderno ya tiene el máximo de personas que admite. Pide a alguien que salga e inténtalo de nuevo.",
-    "collab_access_revoked": "Se quitó tu acceso a este cuaderno."
+    "collab_access_revoked": "Se quitó tu acceso a este cuaderno.",
+    "resource_role_insufficient": "Puedes ver este elemento, pero tu acceso no permite esta acción (requiere {{needed}}).",
+    "resource_kind_unsupported": "Este tipo de elemento no tiene lista de acceso.",
+    "acl_principal_invalid": "Esa persona o grupo no forma parte de este espacio de trabajo.",
+    "acl_role_invalid": "El rol de acceso debe ser lector, editor o propietario.",
+    "acl_role_exceeds_workspace_role": "El rol de esa persona en el espacio de trabajo solo permite ver este tipo de elemento, así que no puede ser editora ni propietaria.",
+    "acl_grant_not_found": "Ese permiso de acceso no existe.",
+    "acl_visibility_invalid": "La visibilidad debe ser espacio de trabajo o restringida.",
+    "group_not_found": "Grupo de acceso no encontrado.",
+    "group_member_invalid": "Todos los miembros del grupo deben ser miembros de este espacio de trabajo.",
+    "group_name_required": "Ponle un nombre al grupo.",
+    "group_name_taken": "Ya existe un grupo con este nombre.",
+    "access_group_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} grupos de acceso permitidos. Elimina uno que ya no uses.",
+    "resource_grant_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} permisos de acceso permitidos. Quita uno que ya no necesites.",
+    "share_requires_source_access": "Solo puedes compartir un elemento cuyos datos puedas leer tú mismo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

@@ -6,6 +6,7 @@
  * travel as typed parameters; the server pastes none of them into the text as raw SQL.
  */
 
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -429,6 +430,7 @@ export function Queries() {
                   <>
                     <MaterializeButton wsId={wsId} source={{ kind: 'query', id: active.id, name: active.name }} />
                     <AskDataScienceButton wsId={wsId} context={{ kind: 'query', id: active.id, name: active.name }} />
+                    <AccessButton wsId={wsId} kind="query" resourceId={active.id} />
                   </>
                 ) : null}
               </div>

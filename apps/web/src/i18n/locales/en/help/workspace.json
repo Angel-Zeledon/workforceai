@@ -1601,5 +1601,37 @@
   "collabCellType": {
     "title": "Cell type",
     "body": "Code runs, text shows formatted notes, raw is left as typed. Everyone sees the change at once."
+  },
+  "accessVisibility": {
+    "title": "Visibility",
+    "body": "Whole workspace: every member opens it by role, as before. Restricted: only the owner, people and groups you add, and workspace admins. Others get a not found, in lists, search and lineage too."
+  },
+  "accessRoles": {
+    "title": "Viewer, editor, owner",
+    "body": "Viewers open it, editors also change it, owners also manage who has access. A grant never exceeds the person's workspace role: a workspace viewer stays a viewer."
+  },
+  "accessWhoHas": {
+    "title": "Who has access",
+    "body": "Everyone who can open this item now, with the reason: admin, owner, workspace role or a grant by name or through a group. Editors and owners see it all; viewers see only their own level."
+  },
+  "accessGroups": {
+    "title": "Access groups",
+    "body": "A named set of workspace members. Share an item with the group once instead of with each person; changing the group changes who has access. Managed by members managers."
+  },
+  "accessDefaultVisibility": {
+    "title": "Default visibility",
+    "body": "What a new dashboard, query, pivot, semantic model, agent, workflow, notebook or dataset starts as. Restricted: only its creator and workspace admins see it until they share it. Items that already exist do not change."
+  },
+  "accessSharedResults": {
+    "title": "Sharing shares results",
+    "body": "People you share with see the item's results even if they cannot open its dataset, but always under their own row-level rules, never yours. Only someone who can read the data can share the item."
+  },
+  "quotaAccessGroups": {
+    "title": "Access groups",
+    "body": "Named sets of members you can share dashboards, queries and other items with. This workspace may keep this many. Delete one you no longer use to free a slot."
+  },
+  "quotaResourceGrants": {
+    "title": "Access grants",
+    "body": "Each person or group given access to one item counts as one grant. This workspace may keep this many. Remove a grant you no longer need to free a slot."
   }
 }

@@ -9,6 +9,7 @@
  * "Add data". The iframe only ever receives notebook JSON and CSV bytes.
  */
 
+import { AccessButton } from '@/components/access/AccessPanel';
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -372,6 +373,7 @@ export function NotebookEditor() {
           {t('notebooks.lite.back')}
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h1>
+        <AccessButton wsId={wsId} kind="notebook" resourceId={notebookId} />
         <span
           role="status"
           aria-live="polite"

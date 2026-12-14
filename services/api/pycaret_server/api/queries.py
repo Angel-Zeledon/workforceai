@@ -483,7 +483,11 @@ def _can_edit(user: Any, db: Session, q: SavedQuery) -> bool:
     if user.is_superuser or q.owner_id == user.id:
         return True
     m = _require_access(user, db, q.workspace_id)
-    return m is not None and m.role in ADMIN_ROLES
+    if m is not None and m.role in ADMIN_ROLES:
+        return True
+    from pycaret_server.perms import service as perms
+
+    return perms.can_edit(db, user, "query", q)  # an editor / owner grant on this query
 
 
 def _serialise(q: SavedQuery, *, detail: bool = True) -> dict[str, Any]:
@@ -565,6 +569,11 @@ def list_saved(
     """Saved queries of the workspace, newest first (any member may read them)."""
     _require_access(user, db, workspace_id)
     stmt = select(SavedQuery).where(SavedQuery.workspace_id == workspace_id)
+    from pycaret_server.perms import service as perms
+
+    hidden = perms.hidden_ids(db, user, workspace_id, "query")
+    if hidden:
+        stmt = stmt.where(SavedQuery.id.notin_(sorted(hidden)))
     if q and q.strip():
         like = "%" + q.strip().lower().replace("%", "").replace("_", "") + "%"
         stmt = stmt.where(func.lower(SavedQuery.name).like(like))

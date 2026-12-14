@@ -32,6 +32,13 @@ from pycaret_server.db.platform_models import (
     WorkspaceSamlConfig,
     WorkspaceSecurityPolicy,
 )
+from pycaret_server.perms.models import (  # perm-coherence
+    PermGroup,
+    PermGroupMember,
+    PermSettings,
+    ResourceAcl,
+    ResourceGrant,
+)
 from pycaret_server.pred_sink.models import (  # pred-to-data
     PredSink,
     PredSinkDestination,
@@ -230,6 +237,11 @@ from pycaret_server.db.session import (
 )
 
 __all__ = [
+    "PermGroup",
+    "PermGroupMember",
+    "PermSettings",
+    "ResourceAcl",
+    "ResourceGrant",
     "PredSink",
     "PredSinkDestination",
     "PredSinkRow",

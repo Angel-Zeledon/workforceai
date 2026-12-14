@@ -5,6 +5,7 @@
  * use the workspace's approved metrics as measures. Saved explorations are
  * specs only, so they always show the data as it is now.
  */
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -419,6 +420,7 @@ export function Explore() {
                         : { kind: 'dataset', id: dataSourceId, name: sources.data?.find((d) => d.id === dataSourceId)?.name }
                     }
                   />
+                  {activePivot ? <AccessButton wsId={wsId} kind="pivot" resourceId={activePivot.id} /> : null}
                   {canWrite ? (
                     <>
                       {activePivot ? (

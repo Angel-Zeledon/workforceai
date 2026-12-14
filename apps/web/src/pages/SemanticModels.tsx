@@ -3,6 +3,7 @@
  * (aggregates, governed metrics, formulas with time helpers) and hierarchies, plus a preview
  * that runs a query on the saved model. The spec is plain data; nothing typed here is run as code.
  */
+import { AccessButton } from '@/components/access/AccessPanel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -400,6 +401,7 @@ export function SemanticModels() {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button icon={Pencil} onClick={() => setEditing({ open: true, id: m.id })}>{canWrite ? t('semantic.edit') : t('semantic.open')}</Button>
+                  <AccessButton wsId={wsId} kind="semantic_model" resourceId={m.id} />
                   {canWrite ? <Button variant="ghost" icon={Trash2} onClick={() => setToRemove(m)}>{t('semantic.remove')}</Button> : null}
                 </div>
               </Card>

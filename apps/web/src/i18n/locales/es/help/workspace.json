@@ -1601,5 +1601,37 @@
   "collabCellType": {
     "title": "Tipo de celda",
     "body": "Código se ejecuta, texto muestra notas con formato, sin formato se deja tal cual. Todos ven el cambio al instante."
+  },
+  "accessVisibility": {
+    "title": "Visibilidad",
+    "body": "Todo el espacio: cualquier miembro lo abre según su rol, como siempre. Restringido: solo el propietario, las personas y grupos que añadas y los administradores. Para el resto no existe, ni en listas, búsqueda o linaje."
+  },
+  "accessRoles": {
+    "title": "Lector, editor, propietario",
+    "body": "Los lectores lo abren, los editores también lo cambian y los propietarios también gestionan quién tiene acceso. Un permiso nunca supera el rol de la persona: quien es lector en el espacio sigue siendo lector."
+  },
+  "accessWhoHas": {
+    "title": "Quién tiene acceso",
+    "body": "Todas las personas que pueden abrir este elemento ahora, con el motivo: administrador, propietario, rol del espacio o permiso por nombre o por grupo. Editores y propietarios lo ven todo; los lectores solo su nivel."
+  },
+  "accessGroups": {
+    "title": "Grupos de acceso",
+    "body": "Un conjunto con nombre de miembros del espacio de trabajo. Comparte un elemento con el grupo una vez en lugar de con cada persona; cambiar el grupo cambia quién tiene acceso. Lo gestionan quienes administran miembros."
+  },
+  "accessDefaultVisibility": {
+    "title": "Visibilidad por defecto",
+    "body": "Con qué visibilidad empieza un panel, consulta, tabla dinámica, modelo semántico, agente, flujo, cuaderno o dataset nuevo. Restringido: solo lo ven quien lo crea y los administradores hasta que lo comparta. Lo que ya existe no cambia."
+  },
+  "accessSharedResults": {
+    "title": "Compartir comparte resultados",
+    "body": "Quienes reciben el elemento ven sus resultados aunque no puedan abrir su dataset, pero siempre con sus propias reglas de filas, nunca las tuyas. Solo quien puede leer los datos puede compartir el elemento."
+  },
+  "quotaAccessGroups": {
+    "title": "Grupos de acceso",
+    "body": "Conjuntos con nombre de miembros con los que puedes compartir paneles, consultas y otros elementos. Este espacio puede tener este número. Elimina uno que no uses para liberar espacio."
+  },
+  "quotaResourceGrants": {
+    "title": "Permisos de acceso",
+    "body": "Cada persona o grupo con acceso a un elemento cuenta como un permiso. Este espacio puede tener este número. Quita un permiso que no necesites para liberar espacio."
   }
 }
