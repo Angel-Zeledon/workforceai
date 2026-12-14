@@ -48,6 +48,8 @@ from .models import (
     RunTrace,
     ExtractRequest,
     ExtractResponse,
+    TranscribeRequest,
+    TranscribeResponse,
     SummarizeRequest,
     SummarizeResponse,
     ContextSizesResponse,
@@ -302,6 +304,42 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         req, pm = pii_begin(req)  # identifiers are masked for the model and given back in the values (mode permitting)
         resp = await guarded(eng_for(req).extract(req))
         return pii_end(resp, pm)
+
+    @app.post("/v1/transcribe", response_model=TranscribeResponse, response_model_exclude_none=True)
+    async def transcribe_endpoint(req: TranscribeRequest):
+        """Dictation. The audio is only in this request's memory: not logged, not stored, not cached."""
+        from .engine import estimate_cost
+        from .pii import PiiMasker, PolicyBlocked
+        from .providers import configured_providers, policy_from_request
+        from .transcribe import audio_candidates, decode_audio, transcribe
+
+        configs = [] if simulation_forced() else configured_providers()
+        policy = policy_from_request(req, "transcribe")
+        if req.dry_run:  # may this department use platform transcription at all? (no audio involved)
+            try:
+                audio_candidates(configs, policy)
+            except ProviderError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+            return TranscribeResponse(available=True)
+        try:
+            audio = decode_audio(req.audio_b64, req.mime)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail={"code": "bad_audio", "message": str(exc)}) from exc
+        text, usage = await guarded(transcribe(audio, req.mime, req.lang, configs, policy, estimate_cost))
+        del audio
+        m = PiiMasker(getattr(req, "pii_mode", "") or "", req.dlp_rules)
+        if m.active:
+            # the department's rules apply to what comes back too: a blocked kind of data is not handed over; in strict
+            # mode personal identifiers come back as markers (the other modes give the person their own words)
+            try:
+                masked = m.mask(text)
+            except PolicyBlocked as exc:
+                raise HTTPException(status_code=422, detail={
+                    "code": "data_policy_blocked", "kinds": exc.kinds, "retryable": False,
+                    "message": "Una regla de protección de datos de tu departamento impide dictar este contenido."}) from exc
+            if m.mode == "strict":
+                text = masked
+        return TranscribeResponse(text=text, usage=usage, provider=usage.provider, model=usage.model)
 
     @app.post("/v1/context-sizes", response_model=ContextSizesResponse)
     async def context_sizes_endpoint(req: RunTaskRequest):

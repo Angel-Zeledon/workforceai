@@ -202,12 +202,20 @@ func TestExtractionsAreForTheLeadersOnly(t *testing.T) {
 	e.json("POST", api1+"/offices/"+co+"/extractions", ana, bad, 400) // another department's folder
 }
 
-type paTranscriber struct{ called *bool }
+type paTranscriber struct{ called, zero *bool }
 
-func (paTranscriber) Provider() string { return "gemini" }
-func (p paTranscriber) Transcribe(context.Context, []byte, string, string) (string, error) {
+func (paTranscriber) Provider() string { return "runtime" }
+func (p paTranscriber) Transcribe(context.Context, string, string, []byte, string, string) (string, error) {
 	*p.called = true
 	return "hola", nil
+}
+
+// Check is what the runtime answers about the department's provider policy.
+func (p paTranscriber) Check(context.Context, string, string) string {
+	if p.zero != nil && *p.zero {
+		return voice.ReasonZeroRetention
+	}
+	return ""
 }
 
 func TestDictationRespectsZeroRetention(t *testing.T) {
@@ -215,10 +223,8 @@ func TestDictationRespectsZeroRetention(t *testing.T) {
 	zero := false
 	e := newEnv(t, opts{auth: true, orgchart: true, deps: func(d *api.Deps) {
 		paDeps(d)
-		d.Voice = &api.VoiceDeps{Transcriber: paTranscriber{&called},
-			Policy: func(context.Context, string, string) (voice.Policy, bool) {
-				return voice.Policy{ZeroRetentionRequired: zero}, false
-			},
+		d.Voice = &api.VoiceDeps{Transcriber: paTranscriber{&called, &zero},
+			Policy: func(context.Context, string, string) (voice.Policy, bool) { return voice.Policy{}, false },
 			Member: func(context.Context, string, string, string) bool { return true }}
 	}})
 	owner := e.register("owner-vo@example.com", "OwnerVO")

@@ -11525,6 +11525,7 @@
   "auto.voice.why.zero_retention": "Your department requires that no provider keeps data and the voice one does not guarantee it. Type your message.",
   "auto.voice.why.region": "Your company limits the region where data is processed and the voice provider does not meet that rule. Type your message.",
   "auto.voice.why.policy_unavailable": "We could not check your department's data rules, so voice is off for safety.",
+  "auto.voice.why.data_policy": "A data-protection rule of your department does not allow dictating this content. Type your message.",
   "auto.voice.why.paused": "The company paused the agents' work, so voice is off for now.",
   "auto.voice.why.unknown": "Voice is not available right now. Type your message.",
   "siem.title": "Audit trail to your SIEM",

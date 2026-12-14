@@ -3,8 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"errors"
 	"io"
-	"os"
 	"strings"
 
 	"aiworkforce/backend/internal/api"
@@ -164,18 +165,16 @@ func wireExtractions(cfg config.Config, pg *postgres.Store, rec *application.Rec
 }
 
 // wireVoice builds dictation: the platform transcribes only when the department's data rules allow it.
-func wireVoice(cfg config.Config, cw connWiring, guard *dataguard.Service, of *offices.Service) *api.VoiceDeps {
+func wireVoice(cfg config.Config, cw connWiring, guard *dataguard.Service, of *offices.Service, orch *application.Orchestrator) *api.VoiceDeps {
 	d := &api.VoiceDeps{}
-	if key := strings.TrimSpace(os.Getenv("VOICE_GEMINI_API_KEY")); key != "" {
-		d.Transcriber = voice.Gemini{Key: key, Model: os.Getenv("VOICE_GEMINI_MODEL")}
-	} else if key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY")); key != "" {
-		d.Transcriber = voice.Gemini{Key: key, Model: os.Getenv("VOICE_GEMINI_MODEL")}
+	if orch != nil { // the runtime applies the company's provider policy: own keys, allowed providers, region, zero retention
+		d.Transcriber = runtimeTranscriber{orch: orch}
 	}
 	d.Policy = func(ctx context.Context, org, office string) (voice.Policy, bool) {
 		p := voice.Policy{}
 		if guard != nil {
 			e := guard.Effective(ctx, org, officeOrEmpty(office))
-			p = voice.Policy{ZeroRetentionRequired: e.ZeroRetentionRequired, ZDRAttested: e.ZDRAttested, DataRegions: e.DataRegions, ProviderRegions: e.ProviderRegions}
+			// zero retention, region and providers are decided by the runtime (Check/Transcribe); here only "the rules cannot be read"
 			if len(e.DataRegions) == 1 && e.DataRegions[0] == "unavailable" {
 				p.Unreadable = true
 			}
@@ -205,3 +204,65 @@ func officeOrEmpty(o string) string {
 }
 
 var _ = bytes.MinRead
+
+// runtimeTranscriber is dictation through the agent runtime (POST /v1/transcribe): the audio goes only to the runtime, which
+// applies the provider policy of the department (own keys, allowed providers, region, zero retention) and the personal-data
+// mode to the text that comes back; the cost goes to the ledger like any other call.
+type runtimeTranscriber struct{ orch *application.Orchestrator }
+
+func (runtimeTranscriber) Provider() string { return "runtime" }
+
+func (t runtimeTranscriber) ctx(ctx context.Context, org, office string) context.Context {
+	ctx = application.WithOrg(ctx, org)
+	return application.WithRequestOffice(application.WithoutRequestOffice(ctx), officeOrEmpty(office))
+}
+
+// Check says why the department cannot use platform transcription ("" = it can).
+func (t runtimeTranscriber) Check(ctx context.Context, org, office string) string {
+	switch t.orch.TranscribeAvailable(t.ctx(ctx, org, office)) {
+	case "":
+		return ""
+	case "zero_retention":
+		return voice.ReasonZeroRetention
+	case "region":
+		return voice.ReasonRegion
+	case "data_policy":
+		return voice.ReasonDataPolicy
+	}
+	return voice.ReasonNoProvider
+}
+
+func (t runtimeTranscriber) Transcribe(ctx context.Context, org, office string, audio []byte, mime, lang string) (string, error) {
+	if len(audio) == 0 {
+		return "", voice.ErrUnreadable
+	}
+	if len(audio) > voice.MaxAudioBytes {
+		return "", voice.ErrTooBig
+	}
+	in := application.TranscribeRequest{AudioB64: base64.StdEncoding.EncodeToString(audio), Mime: mime, Lang: lang}
+	out, err := t.orch.Transcribe(t.ctx(ctx, org, office), in, len(audio)/4096)
+	var blocked *application.TranscribeBlocked
+	var ex *application.Exceeded
+	switch {
+	case errors.As(err, &blocked):
+		return "", &voice.Blocked{Reason: voiceReason(blocked.Reason)}
+	case errors.As(err, &ex):
+		return "", voice.ErrBudget
+	case err != nil:
+		return "", err
+	}
+	return voice.CleanText(out.Text), nil
+}
+
+// voiceReason maps the application's refusal reason to the one the microphone explains.
+func voiceReason(reason string) string {
+	switch reason {
+	case "zero_retention":
+		return voice.ReasonZeroRetention
+	case "region":
+		return voice.ReasonRegion
+	case "data_policy":
+		return voice.ReasonDataPolicy
+	}
+	return voice.ReasonNoProvider
+}
