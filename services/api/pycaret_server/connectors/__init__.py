@@ -20,6 +20,11 @@ import importlib
 import logging
 from typing import Any
 
+# Import order: ``datasources`` builds the driver registry and calls ``register_all`` from here.
+# Importing it first, whichever connectors module a caller touches first, keeps the modules of
+# this package from importing each other while one of them is half-initialised.
+import pycaret_server.datasources  # noqa: E402, F401
+
 _log = logging.getLogger(__name__)
 
 #: Driver modules; each exposes ``build() -> dict[kind, driver instance]``.
