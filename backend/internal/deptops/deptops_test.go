@@ -568,7 +568,9 @@ func TestQuoteComparisonRules(t *testing.T) {
 	s, _ := newSvc(t)
 	q := []Quote{quote("A", 100, 10, 7, 30, "a"), quote("B", 90, 20, 6, 15, "b"), quote("C", 120, 5, 9, 45, "c")}
 	cases := map[string]func(*ComparisonInput){
-		"weights_sum":           func(i *ComparisonInput) { i.Criteria = []Criterion{{"price", CritLower, 60}, {"delivery_days", CritLower, 30}} },
+		"weights_sum": func(i *ComparisonInput) {
+			i.Criteria = []Criterion{{"price", CritLower, 60}, {"delivery_days", CritLower, 30}}
+		},
 		"quotes_count":          func(i *ComparisonInput) { i.Quotes = i.Quotes[:1] },
 		"fewer_reason_required": func(i *ComparisonInput) { i.Quotes = i.Quotes[:2] },
 		"quote_source_required": func(i *ComparisonInput) { i.Quotes[1].Source.Ref = "" },
@@ -679,4 +681,77 @@ func TestNothingExposedAcrossOffices(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	_ = strconv.Itoa
+}
+
+func TestCompanyWideSupplierFileIsReusedByDepartments(t *testing.T) {
+	s, now := newSvc(t)
+	admin := biztest.Owner
+	// only the keepers of the file (here: an administrator) create or change a company-wide supplier
+	if _, err := s.SaveSupplier(ctx, org, member, "", SupplierInput{OfficeID: "", Name: "Global SA", Country: "MX", TaxID: "GLO010101AB1"}); code(err) != "org_file_only" {
+		t.Fatalf("a department member kept the company file: %v", err)
+	}
+	g, err := s.SaveSupplier(ctx, org, admin, "", SupplierInput{OfficeID: "", Name: "Global SA", Country: "MX", TaxID: "GLO010101AB1", NeedInsurance: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDoc(ctx, org, admin, g.ID, DocInput{Type: DocTax, Expires: "2027-06-30"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDoc(ctx, org, member, g.ID, DocInput{Type: DocInsurance, Expires: "2027-06-30"}); code(err) != "org_file_only" {
+		t.Fatalf("%v", err)
+	}
+	l, err := s.OrgSuppliers(ctx, org, other)
+	if err != nil || len(l) != 1 {
+		t.Fatalf("every person reads the company file: %v %v", err, l)
+	}
+	// a department links it: name and tax id come from the file, its documents count, the insurance requirement too
+	d, err := s.SaveSupplier(ctx, org, member, "", SupplierInput{OfficeID: off, OrgSupplierID: g.ID})
+	if err != nil || d.Name != "Global SA" || d.OrgSupplierID != g.ID {
+		t.Fatalf("%v %+v", err, d)
+	}
+	if _, err := s.SaveSupplier(ctx, org, member, "", SupplierInput{OfficeID: off, OrgSupplierID: g.ID}); code(err) != "supplier_linked" {
+		t.Fatalf("linked twice: %v", err)
+	}
+	r, _ := s.PlaceOrder(ctx, org, member, order(d, 100, ""))
+	if r.Committed || r.Reasons[0].Code != "doc_missing" { // the insurance is not on the company file yet
+		t.Fatalf("%+v", r)
+	}
+	// the department adds its own insurance document: it covers it, and the inherited tax certificate is there too
+	if _, err := s.AddDoc(ctx, org, member, d.ID, DocInput{Type: DocInsurance, Expires: "2027-06-30"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.PlaceOrder(ctx, org, member, order(d, 100, "")); err != nil || !r.Committed {
+		t.Fatalf("%v %+v", err, r)
+	}
+	got, _ := s.Supplier(ctx, org, member, d.ID)
+	inherited := 0
+	for _, x := range got.Docs {
+		if x.Inherited {
+			inherited++
+		}
+	}
+	if inherited != 1 || len(got.Docs) != 2 {
+		t.Fatalf("%+v", got.Docs)
+	}
+	// the department cannot remove the inherited document, and its stored file never carries it
+	if sp, _ := s.RemoveDoc(ctx, org, member, d.ID, got.Docs[len(got.Docs)-1].ID); len(sp.Docs) != 2 {
+		t.Fatalf("an inherited document was removed: %+v", sp.Docs)
+	}
+	// the tax certificate on the company file expires: every linked department is stopped at once
+	*now = time.Date(2027, 7, 1, 9, 0, 0, 0, time.UTC)
+	if r, _ := s.PlaceOrder(ctx, org, member, order(d, 100, "")); r.Committed || r.Reasons[0].Code != "doc_expired" {
+		t.Fatalf("%+v", r)
+	}
+	// a block on the company file blocks the department
+	*now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	if _, err := s.SetBlocked(ctx, org, admin, g.ID, true, "auditoría"); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := s.PlaceOrder(ctx, org, member, order(d, 100, "")); r.Committed || r.Reasons[0].Code != "supplier_blocked" {
+		t.Fatalf("%+v", r)
+	}
+	// a company-wide supplier is not ordered from directly
+	if r, err := s.PlaceOrder(ctx, org, member, order(g, 100, "")); err == nil && r.Committed {
+		t.Fatal("ordered straight from the company file")
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"aiworkforce/backend/internal/api"
@@ -20,7 +21,7 @@ import (
 // wireDeptOps builds the Finanzas and Compras records (internal/deptops: month close, FP&A, supplier file, frameworks,
 // orders, quotation table, spend) over the same record store as the rest of the departments (bizrec, migration 1500). The
 // hourly scan sends the reminders (tasks of the close that are late, supplier documents that expire).
-func wireDeptOps(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *postgres.Store, rec *application.Recorder, store application.Store, officesSvc *offices.Service, pushSvc *push.Service) {
+func wireDeptOps(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *postgres.Store, rec *application.Recorder, store application.Store, officesSvc *offices.Service, pushSvc *push.Service, orgCfg *application.OrgConfig) {
 	var st bizrec.Store = bizrec.NewMemStore()
 	if pg != nil {
 		st = &postgres.BizRecStore{S: pg}
@@ -60,13 +61,27 @@ func wireDeptOps(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *post
 			return out
 		}
 	}
+	// the company-wide supplier file is kept by the leaders of Compras and Finanzas (and the administrators)
+	if officesSvc != nil {
+		svc.OrgFile = func(c context.Context, org string, a bizrec.Actor) bool {
+			m, err := officesSvc.Model(c, org)
+			if err != nil || m == nil {
+				return false
+			}
+			for _, o := range m.Offices() {
+				n := bizrec.Fold(o.Name)
+				for _, w := range []string{"compras", "procurement", "abastecimiento", "purchasing", "suprimentos", "finanzas", "finance", "financas", "contabilidad"} {
+					if strings.Contains(n, w) && !o.General && m.IsLead(a.ID, o.ID) {
+						return true
+					}
+				}
+			}
+			return false
+		}
+	}
 	if pushSvc != nil {
 		svc.Notify = func(c context.Context, org string, n deptops.Notice) {
-			title := n.Title
-			if n.Body != "" {
-				title += ": " + n.Body
-			}
-			pushSvc.NotifyUsers(c, org, push.Message{Type: "deptops.notice", Title: title, URL: n.URL}, n.To)
+			pushSvc.NotifyUsers(c, org, push.Message{Type: "deptops.notice", Title: noticeTitle(c, orgCfg, org, n.Title, n.Body), URL: n.URL}, n.To)
 		}
 	}
 	deps.DeptOps = svc

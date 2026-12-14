@@ -14754,5 +14754,22 @@
   "hl.fm.cfdi_period_mismatch": "El CFDI paga el mes {a} y la revisión es del periodo {b}.",
   "hl.fm.below_band": "El salario está por debajo de la banda de compensación de su puesto. Solo RR. HH. ve la banda.",
   "hl.fm.above_band": "El salario está por encima de la banda de compensación de su puesto. Solo RR. HH. ve la banda.",
-  "hl.fm.band_not_found": "Su puesto no tiene banda de compensación cargada: no se puede comparar el salario. Solo RR. HH. ve las bandas."
+  "hl.fm.band_not_found": "Su puesto no tiene banda de compensación cargada: no se puede comparar el salario. Solo RR. HH. ve las bandas.",
+  "bz.sec.hraccess": "Quién ve las bandas",
+  "dops.hra.title": "Quién ve las bandas salariales",
+  "dops.hra.hint": "Las personas de RR. HH. que leen las bandas y los resultados de NOM-035, además de los responsables de nómina. Solo la dirección o cumplimiento lo cambia, y cada cambio queda en la auditoría.",
+  "dops.hra.noPeople": "No pude cargar a las personas de la empresa.",
+  "dops.hra.count": "{n} personas con acceso",
+  "dops.org.title": "Expediente de la empresa",
+  "dops.org.hint": "Proveedores que toda la empresa comparte. Al usar uno en tu departamento, sus documentos valen aquí y tú puedes agregar los tuyos.",
+  "dops.org.empty": "Todavía no hay proveedores en el expediente de la empresa.",
+  "dops.org.use": "Usar en este departamento",
+  "dops.org.linked": "Ya se usa aquí",
+  "dops.org.keep": "Agregar al expediente de la empresa",
+  "dops.org.keepHint": "Solo lo hacen quienes llevan el expediente (líderes de Compras y Finanzas y administradores).",
+  "dops.org.add": "Agregar",
+  "dops.org.inherited": "de la empresa",
+  "dops.err.org_file_only": "Solo quienes llevan el expediente de proveedores de la empresa pueden hacerlo.",
+  "dops.err.supplier_linked": "Este proveedor de la empresa ya se usa en tu departamento.",
+  "dops.err.hr_confidential_too_many": "Son demasiadas personas para este acceso."
 }

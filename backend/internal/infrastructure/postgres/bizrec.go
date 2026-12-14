@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
 	"aiworkforce/backend/internal/bizrec"
 )
 
@@ -51,4 +53,18 @@ func (s *BizRecStore) List(ctx context.Context, org, kind string) ([]bizrec.Reco
 		return many(ctx, s.S, org, scanBiz, `SELECT `+bizCols+` FROM work_records WHERE org_id=$1 ORDER BY created_at DESC, id DESC`, org)
 	}
 	return many(ctx, s.S, org, scanBiz, `SELECT `+bizCols+` FROM work_records WHERE org_id=$1 AND kind=$2 ORDER BY created_at DESC, id DESC`, org, kind)
+}
+
+var _ bizrec.RowLocker = (*BizRecStore)(nil)
+
+// WithRowLock holds SELECT ... FOR UPDATE on one record while fn runs. Whoever else asks for the same record waits for
+// the transaction to end, on this server or any other, so what fn checks and writes is not raced.
+func (s *BizRecStore) WithRowLock(ctx context.Context, org, id string, fn func(ctx context.Context) error) error {
+	return s.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		var got string
+		if err := tx.QueryRow(ctx, `SELECT id FROM work_records WHERE org_id=$1 AND id=$2 FOR UPDATE`, org, id).Scan(&got); err != nil {
+			return mapErr(err)
+		}
+		return fn(ctx)
+	})
 }

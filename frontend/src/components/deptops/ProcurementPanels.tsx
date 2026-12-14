@@ -16,10 +16,13 @@ const DOC_TYPES = ["tax_certificate", "insurance", "repse", "contract", "bank_ce
 export function SuppliersPanel({ officeId }: { officeId: string }) {
   const { t } = useT();
   const { data, err, reload } = useLoad(() => deptopsApi.suppliers(officeId), [officeId]);
+  const org = useLoad(() => deptopsApi.orgSuppliers(), []);
+  const [of, setOf] = useState({ name: "", country: "MX", tax_id: "" });
   const act = useAction();
   const [f, setF] = useState({ name: "", country: "MX", tax_id: "", services: false, need_insurance: false, need_contract: false });
   const [doc, setDoc] = useState({ supplier: "", type: "tax_certificate", number: "", expires: "", ref: "" });
-  const run = (fn: () => Promise<unknown>) => act.run(async () => { await fn(); reload(); });
+  const run = (fn: () => Promise<unknown>) => act.run(async () => { await fn(); reload(); org.reload(); });
+  const linked = new Set((data?.suppliers ?? []).map((x) => x.org_supplier_id).filter(Boolean));
   return (
     <div className="grid gap-5" data-testid="dops-suppliers">
       <section>
@@ -39,7 +42,30 @@ export function SuppliersPanel({ officeId }: { officeId: string }) {
           <DopsError err={act.err} />
         </Card>
       </section>
-      <DopsError err={err} onRetry={reload} />
+      <section>
+        <PanelHead title={t("dops.org.title")} hint={t("dops.org.hint")} />
+        {org.data?.suppliers.length === 0 && <Empty>{t("dops.org.empty")}</Empty>}
+        <ul className="grid gap-1.5">
+          {org.data?.suppliers.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line px-3 py-2 text-[13px]" data-testid="dops-org-row">
+              <span>{o.name} <span className="text-mute">· {o.country} · {o.tax_id}</span></span>
+              <span className="flex items-center gap-1.5">
+                <Pill tone={o.blocked ? "bad" : o.usable ? "ok" : "warn"}>{o.blocked ? t("dops.sup.blocked") : o.usable ? t("dops.sup.usable") : t("dops.sup.notUsable")}</Pill>
+                {linked.has(o.id) ? <Pill tone="info">{t("dops.org.linked")}</Pill> : <button type="button" className={btnGhost} disabled={act.busy} onClick={() => run(() => deptopsApi.linkSupplier(officeId, o.id))}>{t("dops.org.use")}</button>}
+              </span>
+            </li>))}
+        </ul>
+        <details className="mt-2"><summary className="cursor-pointer text-[12.5px] text-accent">{t("dops.org.keep")}</summary>
+          <Card className="mt-2 flex flex-wrap items-end gap-2.5" testid="dops-org-form">
+            <Field label={t("dops.sup.name")}><input value={of.name} onChange={(e) => setOf({ ...of, name: e.target.value })} className={inputCls} /></Field>
+            <Field label={t("dops.sup.country")}><input value={of.country} maxLength={2} onChange={(e) => setOf({ ...of, country: e.target.value.toUpperCase() })} className={`${inputCls} w-20`} /></Field>
+            <Field label={t("dops.sup.taxId")}><input value={of.tax_id} onChange={(e) => setOf({ ...of, tax_id: e.target.value })} className={inputCls} /></Field>
+            <button type="button" className={btnPrimary} disabled={!of.name.trim() || !of.tax_id.trim() || act.busy} onClick={() => run(async () => { await deptopsApi.saveSupplier({ office_id: "", ...of }); setOf({ ...of, name: "", tax_id: "" }); })}>{t("dops.org.add")}</button>
+          </Card>
+          <p className="mt-1 text-[11.5px] text-mute">{t("dops.org.keepHint")}</p>
+        </details>
+      </section>
+      <DopsError err={err ?? org.err} onRetry={reload} />
       {!data && !err && <Loading rows={3} />}
       {data && data.suppliers.length === 0 && <Empty>{t("dops.sup.empty")}</Empty>}
       {data?.suppliers.map((s) => (
@@ -62,8 +88,8 @@ export function SuppliersPanel({ officeId }: { officeId: string }) {
           <ul className="grid gap-1 text-[12.5px]">
             {s.docs.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t(`dops.doc.${d.type}`)}{d.number ? ` · ${d.number}` : ""}{d.expires ? ` · ${d.expires}` : ""}</span>
-                <span className="flex items-center gap-1.5"><Pill tone={docTone(d.status)}>{t(`dops.doc.s.${d.status ?? "valid"}`)}</Pill><button type="button" className="text-[12px] text-mute underline" onClick={() => run(() => deptopsApi.removeDoc(s.id, d.id))}>{t("dops.remove")}</button></span>
+                <span>{t(`dops.doc.${d.type}`)}{d.number ? ` · ${d.number}` : ""}{d.expires ? ` · ${d.expires}` : ""}{d.inherited ? ` · ${t("dops.org.inherited")}` : ""}</span>
+                <span className="flex items-center gap-1.5"><Pill tone={docTone(d.status)}>{t(`dops.doc.s.${d.status ?? "valid"}`)}</Pill>{!d.inherited && <button type="button" className="text-[12px] text-mute underline" onClick={() => run(() => deptopsApi.removeDoc(s.id, d.id))}>{t("dops.remove")}</button>}</span>
               </li>
             ))}
           </ul>

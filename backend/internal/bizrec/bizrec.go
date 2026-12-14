@@ -98,6 +98,12 @@ type Store interface {
 	List(ctx context.Context, org, kind string) ([]Record, error)
 }
 
+// RowLocker is implemented by a store that can hold a lock on one record while fn runs, across server instances (Postgres:
+// SELECT ... FOR UPDATE). The purchase ceilings use it; a store without it falls back to an in-process mutex.
+type RowLocker interface {
+	WithRowLock(ctx context.Context, org, id string, fn func(ctx context.Context) error) error
+}
+
 // MemStore keeps the records in memory (no DATABASE_URL, tests).
 type MemStore struct {
 	mu sync.RWMutex

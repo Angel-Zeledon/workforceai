@@ -59,6 +59,8 @@ type SupplierDoc struct {
 	// filled when reading
 	Status   string `json:"status,omitempty"`
 	DaysLeft int    `json:"days_left,omitempty"`
+	// Inherited: the document comes from the company-wide supplier file (read-only in the department).
+	Inherited bool `json:"inherited,omitempty"`
 }
 
 // Supplier is a supplier file.
@@ -68,7 +70,10 @@ type Supplier struct {
 	Name     string `json:"name"`
 	Country  string `json:"country"` // ISO
 	TaxID    string `json:"tax_id"`
-	OwnerID  string `json:"owner_id,omitempty"` // the buyer who answers for the file: the one told when a document is about to expire
+	// OrgSupplierID links a department file to the company-wide one (OfficeID ""): its documents count here too and a
+	// block there blocks here. The department can still add its own documents.
+	OrgSupplierID string `json:"org_supplier_id,omitempty"`
+	OwnerID       string `json:"owner_id,omitempty"` // the buyer who answers for the file: the one told when a document is about to expire
 	// Services: the supplier provides services or specialised works. In Mexico that is what makes its REPSE registration
 	// a document to keep (revisa con tu asesor): the company says it, the file does not decide it.
 	Services      bool          `json:"services"`
@@ -88,6 +93,7 @@ type Supplier struct {
 
 // SupplierInput creates or updates a supplier (documents are added apart).
 type SupplierInput struct {
+	OrgSupplierID string `json:"org_supplier_id"` // reuse the company-wide file: name, country and tax id come from it
 	OfficeID      string `json:"office_id"`
 	Name          string `json:"name"`
 	Country       string `json:"country"`
@@ -186,11 +192,78 @@ func (s *Service) Evaluate(ctx context.Context, sp Supplier, on time.Time) Suppl
 	return sp
 }
 
+// evaluate is Evaluate over the file as the department sees it: the documents of the company-wide file it links to are
+// added (never stored here), a block there blocks here, and what the company-wide file requires is required here.
+func (s *Service) evaluate(ctx context.Context, org string, sp Supplier, on time.Time) Supplier {
+	if sp.OrgSupplierID != "" {
+		if r, err := s.Store.Get(ctx, org, sp.OrgSupplierID); err == nil && r.Kind == KindSupplier && r.OfficeID == "" {
+			o := supplierOf(r)
+			docs := append([]SupplierDoc(nil), sp.Docs...)
+			for _, d := range o.Docs {
+				d.Inherited = true
+				docs = append(docs, d)
+			}
+			sp.Docs = docs
+			sp.Services, sp.NeedInsurance, sp.NeedContract = sp.Services || o.Services, sp.NeedInsurance || o.NeedInsurance, sp.NeedContract || o.NeedContract
+			if o.Blocked {
+				sp.Blocked = true
+				if sp.BlockedReason == "" {
+					sp.BlockedReason = o.BlockedReason
+				}
+			}
+		}
+	}
+	return s.Evaluate(ctx, sp, on)
+}
+
+// orgFileOK: who keeps the company-wide supplier file (the hook of the wiring, else the administrators).
+func (s *Service) orgFileOK(ctx context.Context, org string, a bizrec.Actor) bool {
+	if s.OrgFile != nil {
+		return s.OrgFile(ctx, org, a) || a.Admin
+	}
+	return s.View(ctx, org).Lead(a, "")
+}
+
+// canEdit: members of the department, or the keepers of the company-wide file for a company-wide supplier.
+func (s *Service) canEdit(ctx context.Context, org string, a bizrec.Actor, office string, lead bool) error {
+	if office == "" {
+		if !s.orgFileOK(ctx, org, a) {
+			return forbidden("org_file_only")
+		}
+		return nil
+	}
+	if lead {
+		_, err := s.leadOf(ctx, org, a, office)
+		return err
+	}
+	_, err := s.memberOf(ctx, org, a, office)
+	return err
+}
+
 // SaveSupplier creates or updates a supplier file. Members of the department. A tax id with a wrong shape is kept but
 // the file shows it; it never silently passes as checked.
 func (s *Service) SaveSupplier(ctx context.Context, org string, a bizrec.Actor, id string, in SupplierInput) (Supplier, error) {
-	if _, err := s.memberOf(ctx, org, a, in.OfficeID); err != nil {
+	if err := s.canEdit(ctx, org, a, in.OfficeID, false); err != nil {
 		return Supplier{}, err
+	}
+	if in.OrgSupplierID != "" {
+		if in.OfficeID == "" {
+			return Supplier{}, invalid("office_required")
+		}
+		r, err := s.Store.Get(ctx, org, in.OrgSupplierID)
+		if err != nil || r.Kind != KindSupplier || r.OfficeID != "" {
+			return Supplier{}, notFound("supplier_not_found")
+		}
+		o := supplierOf(r)
+		in.Name, in.Country, in.TaxID = o.Name, o.Country, o.TaxID
+		if id == "" {
+			existing, _ := s.Store.List(ctx, org, KindSupplier)
+			for _, x := range existing {
+				if e := supplierOf(x); e.OfficeID == in.OfficeID && e.OrgSupplierID == in.OrgSupplierID {
+					return Supplier{}, conflict("supplier_linked")
+				}
+			}
+		}
 	}
 	name, err := s.Clean("name", in.Name, 160, true)
 	if err != nil {
@@ -212,12 +285,15 @@ func (s *Service) SaveSupplier(ctx context.Context, org string, a bizrec.Actor, 
 		sp = old
 	}
 	sp.Name, sp.Country, sp.TaxID = name, cc, finrules.NormalizeTaxID(in.TaxID)
+	if id == "" {
+		sp.OrgSupplierID = in.OrgSupplierID
+	}
 	sp.OwnerID, sp.Services, sp.NeedInsurance, sp.NeedContract = strings.TrimSpace(in.OwnerID), in.Services, in.NeedInsurance, in.NeedContract
 	if err := s.putSupplier(ctx, org, a, sp); err != nil {
 		return Supplier{}, err
 	}
 	s.Log(ctx, org, a, "deptops.supplier.save", sp.ID, map[string]any{"country": cc})
-	return s.Evaluate(ctx, sp, today(s.Core)), nil
+	return s.evaluate(ctx, org, sp, today(s.Core)), nil
 }
 
 func (s *Service) supplierFor(ctx context.Context, org string, a bizrec.Actor, id string) (Supplier, error) {
@@ -243,7 +319,7 @@ func (s *Service) AddDoc(ctx context.Context, org string, a bizrec.Actor, suppli
 	if err != nil {
 		return Supplier{}, err
 	}
-	if _, err := s.memberOf(ctx, org, a, sp.OfficeID); err != nil {
+	if err := s.canEdit(ctx, org, a, sp.OfficeID, false); err != nil {
 		return Supplier{}, err
 	}
 	if !docTypes[in.Type] {
@@ -283,7 +359,7 @@ func (s *Service) AddDoc(ctx context.Context, org string, a bizrec.Actor, suppli
 		return Supplier{}, err
 	}
 	s.Log(ctx, org, a, "deptops.supplier.doc", sp.ID, map[string]any{"type": d.Type})
-	return s.Evaluate(ctx, sp, today(s.Core)), nil
+	return s.evaluate(ctx, org, sp, today(s.Core)), nil
 }
 
 // RemoveDoc takes a document out of the file.
@@ -292,7 +368,7 @@ func (s *Service) RemoveDoc(ctx context.Context, org string, a bizrec.Actor, sup
 	if err != nil {
 		return Supplier{}, err
 	}
-	if _, err := s.memberOf(ctx, org, a, sp.OfficeID); err != nil {
+	if err := s.canEdit(ctx, org, a, sp.OfficeID, false); err != nil {
 		return Supplier{}, err
 	}
 	kept := sp.Docs[:0]
@@ -306,7 +382,7 @@ func (s *Service) RemoveDoc(ctx context.Context, org string, a bizrec.Actor, sup
 		return Supplier{}, err
 	}
 	s.Log(ctx, org, a, "deptops.supplier.doc_remove", sp.ID, nil)
-	return s.Evaluate(ctx, sp, today(s.Core)), nil
+	return s.evaluate(ctx, org, sp, today(s.Core)), nil
 }
 
 // SetBlocked blocks or unblocks a supplier. Leaders only; blocking needs the reason (a code or a short text).
@@ -315,7 +391,7 @@ func (s *Service) SetBlocked(ctx context.Context, org string, a bizrec.Actor, su
 	if err != nil {
 		return Supplier{}, err
 	}
-	if _, err := s.leadOf(ctx, org, a, sp.OfficeID); err != nil {
+	if err := s.canEdit(ctx, org, a, sp.OfficeID, true); err != nil {
 		return Supplier{}, err
 	}
 	r, err := s.Clean("reason", reason, 300, blocked)
@@ -330,7 +406,7 @@ func (s *Service) SetBlocked(ctx context.Context, org string, a bizrec.Actor, su
 		return Supplier{}, err
 	}
 	s.Log(ctx, org, a, "deptops.supplier.block", sp.ID, map[string]any{"blocked": blocked})
-	return s.Evaluate(ctx, sp, today(s.Core)), nil
+	return s.evaluate(ctx, org, sp, today(s.Core)), nil
 }
 
 // Suppliers lists the supplier files of a department, those that need attention first.
@@ -345,7 +421,7 @@ func (s *Service) Suppliers(ctx context.Context, org string, a bizrec.Actor, off
 	out := []Supplier{}
 	for _, r := range all {
 		if sp := supplierOf(r); sp.OfficeID == office {
-			out = append(out, s.Evaluate(ctx, sp, today(s.Core)))
+			out = append(out, s.evaluate(ctx, org, sp, today(s.Core)))
 		}
 	}
 	sortBy(out, func(x, y Supplier) bool {
@@ -357,13 +433,30 @@ func (s *Service) Suppliers(ctx context.Context, org string, a bizrec.Actor, off
 	return out, nil
 }
 
+// OrgSuppliers lists the company-wide supplier files the departments can reuse. Everybody in the company may read them
+// (names, tax ids and the validity of the documents); only the keepers of the file change them.
+func (s *Service) OrgSuppliers(ctx context.Context, org string, a bizrec.Actor) ([]Supplier, error) {
+	all, err := s.Store.List(ctx, org, KindSupplier)
+	if err != nil {
+		return nil, err
+	}
+	out := []Supplier{}
+	for _, r := range all {
+		if sp := supplierOf(r); sp.OfficeID == "" {
+			out = append(out, s.Evaluate(ctx, sp, today(s.Core)))
+		}
+	}
+	sortBy(out, func(x, y Supplier) bool { return bizrec.Fold(x.Name) < bizrec.Fold(y.Name) })
+	return out, nil
+}
+
 // Supplier returns one file.
 func (s *Service) Supplier(ctx context.Context, org string, a bizrec.Actor, id string) (Supplier, error) {
 	sp, err := s.supplierFor(ctx, org, a, id)
 	if err != nil {
 		return Supplier{}, err
 	}
-	return s.Evaluate(ctx, sp, today(s.Core)), nil
+	return s.evaluate(ctx, org, sp, today(s.Core)), nil
 }
 
 // ScanSuppliers tells the owner of a supplier file (and the leaders of the department, through Leads) once per

@@ -13,8 +13,8 @@ import (
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
-	"aiworkforce/backend/internal/hrlegal"
 	"aiworkforce/backend/internal/houserules"
+	"aiworkforce/backend/internal/hrlegal"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/legalhold"
@@ -30,7 +30,7 @@ import (
 // person) and push (reminders). The hourly scan sends the contract reminders.
 func wireHRLegal(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder, deps *api.Deps,
 	orch *application.Orchestrator, officesSvc *offices.Service, intakeSvc *intake.Service, rehearsal *application.RehearsalService,
-	rules *houserules.Service, pushSvc *push.Service, v *vault.Vault, dr *drive.Service) {
+	rules *houserules.Service, pushSvc *push.Service, v *vault.Vault, dr *drive.Service, orgCfg *application.OrgConfig) {
 	var st hrlegal.Store = hrlegal.NewMem()
 	if pg != nil {
 		st = &hrlegal.PG{DB: pg}
@@ -44,11 +44,7 @@ func wireHRLegal(ctx context.Context, log *slog.Logger, pg *postgres.Store, stor
 	}
 	if pushSvc != nil {
 		svc.Notify = func(c context.Context, org string, n hrlegal.Notice) {
-			title := n.Title
-			if n.Body != "" {
-				title += ": " + n.Body
-			}
-			pushSvc.NotifyUsers(c, org, push.Message{Type: "hrlegal.notice", Title: title, URL: n.URL}, n.To)
+			pushSvc.NotifyUsers(c, org, push.Message{Type: "hrlegal.notice", Title: noticeTitle(c, orgCfg, org, n.Title, n.Body), URL: n.URL}, n.To)
 		}
 	}
 	if deps.Governance != nil && deps.Governance.Holds != nil {
@@ -190,10 +186,10 @@ func (h hrDocs) Save(ctx context.Context, _, folder, name string, data []byte, b
 
 // hrFacts reads what the platform knows about an agent: its ficha, department and the house rules that apply.
 type hrFacts struct {
-	store application.Store
-	off   *offices.Service
+	store  application.Store
+	off    *offices.Service
 	intake *intake.Service
-	rules *houserules.Service
+	rules  *houserules.Service
 }
 
 func (h *hrFacts) AllFacts(ctx context.Context, org string) ([]hrlegal.AgentFacts, error) {

@@ -60,7 +60,9 @@ type Service struct {
 	Holidays func(ctx context.Context, org string) map[string]bool
 	// Leads names the leaders of a department (the ones told when nobody owns what is late). nil = nobody.
 	Leads func(ctx context.Context, org, office string) []string
-	mu    sync.Mutex // serialises the commitments of purchase orders: the ceiling of a framework is checked and consumed in one step
+	// OrgFile says who keeps the company-wide supplier file (besides the administrators). nil = administrators only.
+	OrgFile func(ctx context.Context, org string, a bizrec.Actor) bool
+	mu      sync.Mutex // serialises the commitments of purchase orders: the ceiling of a framework is checked and consumed in one step
 }
 
 // New builds the service over a record core.

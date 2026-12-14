@@ -14754,5 +14754,22 @@
   "hl.fm.cfdi_period_mismatch": "The CFDI pays month {a} and the review is for period {b}.",
   "hl.fm.below_band": "The salary is below the compensation band of the position. Only HR sees the band.",
   "hl.fm.above_band": "The salary is above the compensation band of the position. Only HR sees the band.",
-  "hl.fm.band_not_found": "The position has no compensation band loaded: the salary can't be compared. Only HR sees the bands."
+  "hl.fm.band_not_found": "The position has no compensation band loaded: the salary can't be compared. Only HR sees the bands.",
+  "bz.sec.hraccess": "Who sees the bands",
+  "dops.hra.title": "Who sees the salary bands",
+  "dops.hra.hint": "The HR people who read the bands and the NOM-035 results, besides the payroll owners. Only the direction or compliance can change it, and every change is audited.",
+  "dops.hra.noPeople": "I could not load the people of the company.",
+  "dops.hra.count": "{n} people with access",
+  "dops.org.title": "Company supplier file",
+  "dops.org.hint": "Suppliers the whole company shares. When you use one in your department, its documents count here and you can add your own.",
+  "dops.org.empty": "No suppliers in the company file yet.",
+  "dops.org.use": "Use in this department",
+  "dops.org.linked": "Already used here",
+  "dops.org.keep": "Add to the company file",
+  "dops.org.keepHint": "Only the people who keep the file can do this (leaders of Procurement and Finance, and administrators).",
+  "dops.org.add": "Add",
+  "dops.org.inherited": "from the company",
+  "dops.err.org_file_only": "Only the people who keep the company supplier file can do this.",
+  "dops.err.supplier_linked": "This company supplier is already used in your department.",
+  "dops.err.hr_confidential_too_many": "That is too many people for this access."
 }

@@ -14755,5 +14755,22 @@
   "hl.fm.cfdi_period_mismatch": "O CFDI paga o mês {a} e a revisão é do período {b}.",
   "hl.fm.below_band": "O salário está abaixo da faixa de remuneração do cargo. Só o RH vê a faixa.",
   "hl.fm.above_band": "O salário está acima da faixa de remuneração do cargo. Só o RH vê a faixa.",
-  "hl.fm.band_not_found": "O cargo não tem faixa de remuneração cadastrada: não é possível comparar o salário. Só o RH vê as faixas."
+  "hl.fm.band_not_found": "O cargo não tem faixa de remuneração cadastrada: não é possível comparar o salário. Só o RH vê as faixas.",
+  "bz.sec.hraccess": "Quem vê as faixas",
+  "dops.hra.title": "Quem vê as faixas salariais",
+  "dops.hra.hint": "As pessoas de RH que leem as faixas e os resultados da NOM-035, além dos responsáveis pela folha. Só a direção ou o compliance altera, e cada mudança fica na auditoria.",
+  "dops.hra.noPeople": "Não consegui carregar as pessoas da empresa.",
+  "dops.hra.count": "{n} pessoas com acesso",
+  "dops.org.title": "Dossiê da empresa",
+  "dops.org.hint": "Fornecedores que toda a empresa compartilha. Ao usar um no seu departamento, seus documentos valem aqui e você pode adicionar os seus.",
+  "dops.org.empty": "Ainda não há fornecedores no dossiê da empresa.",
+  "dops.org.use": "Usar neste departamento",
+  "dops.org.linked": "Já é usado aqui",
+  "dops.org.keep": "Adicionar ao dossiê da empresa",
+  "dops.org.keepHint": "Só quem mantém o dossiê pode fazer isso (líderes de Compras e Finanças e administradores).",
+  "dops.org.add": "Adicionar",
+  "dops.org.inherited": "da empresa",
+  "dops.err.org_file_only": "Só quem mantém o dossiê de fornecedores da empresa pode fazer isso.",
+  "dops.err.supplier_linked": "Este fornecedor da empresa já é usado no seu departamento.",
+  "dops.err.hr_confidential_too_many": "São pessoas demais para este acesso."
 }

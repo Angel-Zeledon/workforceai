@@ -348,8 +348,42 @@ func (s *Service) PutSettings(ctx context.Context, org string, a Actor, in Setti
 		return Settings{}, err
 	}
 	s.audit(ctx, org, a.ID, "hrlegal.settings", "hrlegal", "main", map[string]any{"payroll_owners": len(in.PayrollOwners),
-		"legal_contacts": len(in.LegalContacts), "channels": len(in.Channels), "require_pack": in.RequirePack})
+		"legal_contacts": len(in.LegalContacts), "channels": len(in.Channels), "require_pack": in.RequirePack,
+		"hr_confidential": len(in.HRConfidential), "hr_confidential_before": len(old.HRConfidential)})
 	return in, nil
+}
+
+// SetHRConfidential names the HR people who read the compensation bands and the NOM-035 aggregates (besides the payroll
+// owners). Only the direction or compliance, and it is audited with who was added and who was removed (counts, not salaries).
+func (s *Service) SetHRConfidential(ctx context.Context, org string, a Actor, people []string) (Settings, error) {
+	if !a.manages() {
+		return Settings{}, forbidden("Estas opciones las fija la dirección de negocio o cumplimiento.")
+	}
+	st, err := s.Settings(ctx, org)
+	if err != nil {
+		return Settings{}, err
+	}
+	next := uniq(people)
+	if len(next) > 200 {
+		return Settings{}, coded(domain.ErrInvalid, "hr_confidential_too_many")
+	}
+	added, removed := 0, 0
+	for _, p := range next {
+		if !slices.Contains(st.HRConfidential, p) {
+			added++
+		}
+	}
+	for _, p := range st.HRConfidential {
+		if !slices.Contains(next, p) {
+			removed++
+		}
+	}
+	st.HRConfidential = next
+	if err := s.put(ctx, org, KindSettings, "main", "", "", a.ID, st); err != nil {
+		return Settings{}, err
+	}
+	s.audit(ctx, org, a.ID, "hrlegal.hr_confidential", "hrlegal", "main", map[string]any{"added": added, "removed": removed, "total": len(next)})
+	return st, nil
 }
 
 func uniq(in []string) []string {
