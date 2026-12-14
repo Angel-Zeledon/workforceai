@@ -169,6 +169,12 @@ services:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
       SANDBOX_MAX_RUNTIME_SECONDS: ${SANDBOX_MAX_RUNTIME_SECONDS:-60}
       SANDBOX_MAX_RUNS_PER_DAY: ${SANDBOX_MAX_RUNS_PER_DAY:-20}
+      # Audit evidence package (docs/compliance/evidencia-automatica.md): Ed25519 seed from `server ctl evidence-keygen`, only in
+      # ./.env. Empty = the export is off. EVIDENCE_INPUTS_DIR is where deploy/vps/evidence-inputs.sh leaves the backup log and git history.
+      EVIDENCE_SIGNING_KEY: ${EVIDENCE_SIGNING_KEY:-}
+      EVIDENCE_INPUTS_DIR: /evidence-inputs
+    volumes:
+      - /opt/workforceai/evidence-inputs:/evidence-inputs:ro
     mem_limit: 256m
     networks: [internal, edge]
 

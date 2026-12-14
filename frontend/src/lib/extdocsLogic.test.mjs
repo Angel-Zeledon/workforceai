@@ -37,10 +37,10 @@ test("Google needs an administrator address and a service account key that reads
 
 test("an empty secret is not sent, so the server keeps the saved one", () => {
   const f = { ...emptyForm(), tenant_id: " t ", client_id: "c", sites: "s1\ns2" };
-  assert.deepEqual(connectBody("m365", f), { tenant_id: "t", client_id: "c", site_ids: ["s1", "s2"], drive_ids: [] });
+  assert.deepEqual(connectBody("m365", f), { tenant_id: "t", client_id: "c", site_ids: ["s1", "s2"], drive_ids: [], auth_mode: "prefer" });
   assert.equal(connectBody("m365", { ...f, client_secret: " x " }).client_secret, "x");
   const g = { ...emptyForm(), sync_user: "a@b.co", domain: "b.co", label_ids: "L1, L2" };
-  assert.deepEqual(connectBody("google", g), { sync_user: "a@b.co", domain: "b.co", label_ids: ["L1", "L2"] });
+  assert.deepEqual(connectBody("google", g), { sync_user: "a@b.co", domain: "b.co", label_ids: ["L1", "L2"], auth_mode: "prefer", oauth_client_id: "" });
   assert.equal(connectBody("google", { ...g, service_account_json: "{}" }).service_account_json, "{}");
 });
 

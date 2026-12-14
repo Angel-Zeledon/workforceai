@@ -532,4 +532,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/trust/subprocessors/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/confianza/subprocesadores/"/>
   </url>
+  <url>
+    <loc>https://workforceai.es/confianza/estado-de-cumplimiento/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/confianza/estado-de-cumplimiento/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/trust/compliance-status/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/confianza/estado-de-cumplimiento/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/trust/compliance-status/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/confianza/estado-de-cumplimiento/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/trust/compliance-status/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/confianza/estado-de-cumplimiento/"/>
+  </url>
 </urlset>

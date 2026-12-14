@@ -15,6 +15,7 @@ import (
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/scim"
 )
 
 // wireDirectory connects the directory from the identity provider (internal/directory, migration 1230) and the access
@@ -64,7 +65,38 @@ func wireDirectory(ctx context.Context, log *slog.Logger, deps *api.Deps, pg *po
 			return n, nil
 		}
 	}
+	if conns != nil {
+		// a leaver's own logins to MCP servers and custom APIs are closed at the server and deleted
+		prevC := dir.RevokeCredentials
+		dir.RevokeCredentials = func(c context.Context, org, user string) (int, error) {
+			n := 0
+			if prevC != nil {
+				var err error
+				if n, err = prevC(c, org, user); err != nil {
+					return n, err
+				}
+			}
+			k, err := conns.RevokeUser(c, org, user)
+			return n + k, err
+		}
+	}
+	if ex := deps.ExtDocs; ex != nil {
+		// a leaver's personal accounts (Microsoft 365, Google Drive) are closed at the source and deleted
+		prev := dir.RevokeCredentials
+		dir.RevokeCredentials = func(c context.Context, org, user string) (int, error) {
+			n := 0
+			if prev != nil {
+				var err error
+				if n, err = prev(c, org, user); err != nil {
+					return n, err
+				}
+			}
+			k, err := ex.RevokeUser(c, org, user)
+			return n + k, err
+		}
+	}
 	idw.scim.SetDirectory(dir)
+	idw.scim.SetAccess(scim.OfficeAccess{Offices: officesSvc, Auth: authStore}) // what the custom SCIM groups grant
 	idw.sso.SetClaimNames(func(c context.Context, org string) (string, string) {
 		s, err := dir.GetSettings(c, org)
 		if err != nil {

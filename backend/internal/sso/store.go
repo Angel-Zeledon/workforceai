@@ -34,6 +34,32 @@ type Config struct {
 	CreatedAt, UpdatedAt time.Time
 }
 
+// SAMLConfig is the SAML 2.0 setup of one organization. It holds nothing secret: the identity provider's metadata
+// carries only public certificates, and the service provider side needs no key (assertions must be signed by the IdP).
+type SAMLConfig struct {
+	OrgID       string
+	Enabled     bool
+	IdPEntityID string
+	IdPMetadata []byte // the metadata XML as uploaded or fetched
+	MetadataURL string // where it was fetched from (empty when uploaded); lets the administrator refresh it
+	// Attribute names of the assertion that carry each field ("" = the usual names, see samlAttrCandidates).
+	EmailAttr, NameAttr, DepartmentAttr, ManagerAttr string
+	DefaultRole                                      auth.Role
+	JIT                                              bool
+	// AllowIDPInitiated accepts a login that starts at the identity provider's portal (no request of ours). Off by
+	// default: a response nobody asked for is the weaker flow.
+	AllowIDPInitiated bool
+	// SPKeyEnc / SPKeyPrevEnc are the service provider's RSA decryption keys, sealed (see saml_crypto.go); SPCertPEM is the
+	// public certificate of the current one. MetadataCertPEM is the certificate the administrator pinned to verify the
+	// metadata signature; MetadataSigned says the stored metadata passed a signature check when it was loaded.
+	SPKeyEnc, SPKeyPrevEnc []byte
+	SPCertPEM              string
+	MetadataCertPEM        string
+	MetadataSigned         bool
+	UpdatedBy              string
+	CreatedAt, UpdatedAt   time.Time
+}
+
 // Policy is the per-organization sign-in policy (auth.OrgPolicy plus its audit fields).
 type Policy struct {
 	OrgID      string
@@ -76,6 +102,8 @@ func (d Domain) Verified() bool { return !d.VerifiedAt.IsZero() }
 const (
 	KindState    = "state"    // between /sso/start and the provider's redirect to /sso/callback
 	KindExchange = "exchange" // between /sso/callback and POST /auth/sso/exchange
+	// KindAssertion records a SAML assertion id already redeemed: the second presentation of the same assertion is refused.
+	KindAssertion = "saml_assertion"
 )
 
 // Pending is a single-use record. Only the SHA-256 of the secret value is stored.
@@ -94,6 +122,12 @@ type Store interface {
 	GetConfig(ctx context.Context, orgID string) (Config, error) // ErrNotFound
 	PutConfig(ctx context.Context, c Config) error
 	DeleteConfig(ctx context.Context, orgID string) error
+
+	GetSAML(ctx context.Context, orgID string) (SAMLConfig, error) // ErrNotFound
+	PutSAML(ctx context.Context, c SAMLConfig) error
+	DeleteSAML(ctx context.Context, orgID string) error
+	// ClaimOnce records (kind, hash) until expiresAt and reports true; false when it is already recorded (and not expired).
+	ClaimOnce(ctx context.Context, kind, hash, orgID string, now, expiresAt time.Time) (bool, error)
 
 	GetPolicy(ctx context.Context, orgID string) (Policy, error) // zero Policy when none
 	PutPolicy(ctx context.Context, p Policy) error
@@ -134,12 +168,13 @@ type MemStore struct {
 	verified map[string]string
 	pending  map[[2]string]Pending
 	autoJoin map[string]AutoJoin
+	saml     map[string]SAMLConfig
 }
 
 // NewMemStore builds an empty MemStore.
 func NewMemStore() *MemStore {
 	return &MemStore{configs: map[string]Config{}, policies: map[string]Policy{}, domains: map[[2]string]Domain{},
-		verified: map[string]string{}, pending: map[[2]string]Pending{}, autoJoin: map[string]AutoJoin{}}
+		verified: map[string]string{}, pending: map[[2]string]Pending{}, autoJoin: map[string]AutoJoin{}, saml: map[string]SAMLConfig{}}
 }
 
 func (m *MemStore) GetConfig(_ context.Context, org string) (Config, error) {
@@ -347,4 +382,42 @@ func (m *MemStore) PutAutoJoin(_ context.Context, a AutoJoin) error {
 	defer m.mu.Unlock()
 	m.autoJoin[a.OrgID] = a
 	return nil
+}
+
+func (m *MemStore) GetSAML(_ context.Context, org string) (SAMLConfig, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.saml[org]
+	if !ok {
+		return SAMLConfig{}, ErrNotFound
+	}
+	return c, nil
+}
+
+func (m *MemStore) PutSAML(_ context.Context, c SAMLConfig) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if old, ok := m.saml[c.OrgID]; ok {
+		c.CreatedAt = old.CreatedAt
+	}
+	m.saml[c.OrgID] = c
+	return nil
+}
+
+func (m *MemStore) DeleteSAML(_ context.Context, org string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.saml, org)
+	return nil
+}
+
+func (m *MemStore) ClaimOnce(_ context.Context, kind, hash, _ string, now, expiresAt time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := [2]string{kind, hash}
+	if p, ok := m.pending[k]; ok && now.Before(p.ExpiresAt) {
+		return false, nil
+	}
+	m.pending[k] = Pending{Kind: kind, Hash: hash, ExpiresAt: expiresAt}
+	return true, nil
 }

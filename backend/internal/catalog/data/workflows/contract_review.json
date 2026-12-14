@@ -7,15 +7,76 @@
   "description_key": "tpl.description",
   "request_key": "tpl.request",
   "params": [
-    { "key": "counterparty", "label_key": "param.counterparty", "required": true }
+    {
+      "key": "counterparty",
+      "label_key": "param.counterparty",
+      "required": true
+    }
   ],
   "steps": [
-    { "key": "intake", "title_key": "step.intake.title", "description_key": "step.intake.desc", "agent_role": "assistant", "depends_on": [] },
-    { "key": "legal_review", "title_key": "step.legal_review.title", "description_key": "step.legal_review.desc", "agent_role": "legal", "depends_on": ["intake"] },
-    { "key": "economic_impact", "title_key": "step.economic_impact.title", "description_key": "step.economic_impact.desc", "agent_role": "accounting", "depends_on": ["legal_review"] },
-    { "key": "operational_feasibility", "title_key": "step.operational_feasibility.title", "description_key": "step.operational_feasibility.desc", "agent_role": "operations", "depends_on": ["legal_review"] },
-    { "key": "risk_summary", "title_key": "step.risk_summary.title", "description_key": "step.risk_summary.desc", "agent_role": "analyst", "depends_on": ["economic_impact", "operational_feasibility"] },
-    { "key": "counterparty_notes", "title_key": "step.counterparty_notes.title", "description_key": "step.counterparty_notes.desc", "agent_role": "legal", "depends_on": ["risk_summary"] }
+    {
+      "key": "intake",
+      "title_key": "step.intake.title",
+      "description_key": "step.intake.desc",
+      "agent_role": "assistant",
+      "depends_on": []
+    },
+    {
+      "key": "legal_review",
+      "title_key": "step.legal_review.title",
+      "description_key": "step.legal_review.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "intake"
+      ]
+    },
+    {
+      "key": "playbook_redline",
+      "title_key": "step.playbook_redline.title",
+      "description_key": "step.playbook_redline.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "legal_review"
+      ]
+    },
+    {
+      "key": "economic_impact",
+      "title_key": "step.economic_impact.title",
+      "description_key": "step.economic_impact.desc",
+      "agent_role": "accounting",
+      "depends_on": [
+        "legal_review"
+      ]
+    },
+    {
+      "key": "operational_feasibility",
+      "title_key": "step.operational_feasibility.title",
+      "description_key": "step.operational_feasibility.desc",
+      "agent_role": "operations",
+      "depends_on": [
+        "legal_review"
+      ]
+    },
+    {
+      "key": "risk_summary",
+      "title_key": "step.risk_summary.title",
+      "description_key": "step.risk_summary.desc",
+      "agent_role": "analyst",
+      "depends_on": [
+        "economic_impact",
+        "operational_feasibility",
+        "playbook_redline"
+      ]
+    },
+    {
+      "key": "counterparty_notes",
+      "title_key": "step.counterparty_notes.title",
+      "description_key": "step.counterparty_notes.desc",
+      "agent_role": "legal",
+      "depends_on": [
+        "risk_summary"
+      ]
+    }
   ],
   "i18n": {
     "es": {
@@ -34,7 +95,9 @@
       "step.risk_summary.title": "Resumen de riesgos y recomendación",
       "step.risk_summary.desc": "Resumir los riesgos legales, económicos y operativos con {{counterparty}} y recomendar aceptar, negociar o rechazar.",
       "step.counterparty_notes.title": "Observaciones para {{counterparty}}",
-      "step.counterparty_notes.desc": "Preparar las observaciones para {{counterparty}} a partir de la revisión. No se envían sin aprobación."
+      "step.counterparty_notes.desc": "Preparar las observaciones para {{counterparty}} a partir de la revisión. No se envían sin aprobación.",
+      "step.playbook_redline.title": "Comparación con el playbook y revisión marcada",
+      "step.playbook_redline.desc": "Leer el playbook de cláusulas del departamento (playbook get) y comparar cada cláusula del contrato con {{counterparty}} con su posición estándar, sus alternativas aceptables y sus líneas rojas. Entregar la tabla de hallazgos (cláusula, riesgo, desviación, texto sugerido, página) y la revisión con cambios controlados y comentarios (fs redline), citando siempre la cláusula y la página. Si el departamento no tiene playbook, decirlo y revisar solo con criterio general."
     },
     "en": {
       "tpl.name": "Contract review",
@@ -52,7 +115,9 @@
       "step.risk_summary.title": "Risk summary and recommendation",
       "step.risk_summary.desc": "Summarize legal, economic and operational risks with {{counterparty}} and recommend accepting, negotiating or rejecting.",
       "step.counterparty_notes.title": "Notes for {{counterparty}}",
-      "step.counterparty_notes.desc": "Prepare the notes for {{counterparty}} based on the review. Not sent without approval."
+      "step.counterparty_notes.desc": "Prepare the notes for {{counterparty}} based on the review. Not sent without approval.",
+      "step.playbook_redline.title": "Playbook comparison and redline",
+      "step.playbook_redline.desc": "Read the department's clause playbook (playbook get) and compare each clause of the contract with {{counterparty}} against its standard position, acceptable fallbacks and red lines. Deliver the issues table (clause, risk, deviation, suggested text, page) and the redline with tracked changes and comments (fs redline), always citing the clause and page. If the department has no playbook, say so and review with general judgement only."
     }
   }
 }

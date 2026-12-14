@@ -131,6 +131,7 @@ func wireDepartments(w departmentWiring) *offices.Service {
 	if svc == nil {
 		return nil
 	}
+	wireDocAssetsOffices(docAssets(w.PG), svc) // the playbook and the PowerPoint template follow the department tree
 	if w.Conns != nil {
 		w.Conns.AgentOffice = agentOffices{svc: svc}.AgentOffice // D3: a department's connections serve its agents only
 	}

@@ -118,9 +118,11 @@ func EditKind(name string) string {
 	switch strings.ToLower(path.Ext(name)) {
 	case ".docx":
 		return FormatDOCX
+	case ".pptx":
+		return FormatPPTX
 	case ".xlsx":
 		return FormatXLSX
-	case ".pdf", ".pptx", ".png", ".jpg", ".jpeg", ".gif", ".webp":
+	case ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return ""
 	}
 	return "text"
@@ -130,11 +132,18 @@ func EditKind(name string) string {
 // the extension is an allowed text type (the drive decides; pass true for
 // text-like names). It returns the new bytes; the input is never modified.
 func Edit(name string, data []byte, ops []Op) ([]byte, *EditError) {
+	return EditWith(name, data, ops, EditOptions{})
+}
+
+// EditWith is Edit with the options of tracked changes (author, date, tracked by default).
+func EditWith(name string, data []byte, ops []Op, o EditOptions) ([]byte, *EditError) {
 	switch EditKind(name) {
 	case FormatDOCX:
-		return editDOCX(data, ops)
+		return editDOCX(data, ops, o)
 	case FormatXLSX:
 		return editXLSX(data, ops)
+	case FormatPPTX:
+		return editPPTX(data, ops)
 	case "text":
 		if len(data) > MaxEditTextBytes {
 			return nil, &EditError{Code: CodeTooLarge, Msg: fmt.Sprintf("the file is larger than %d MB: too large to edit with operations", MaxEditTextBytes>>20)}
@@ -151,7 +160,7 @@ func Edit(name string, data []byte, ops []Op) ([]byte, *EditError) {
 		}
 		return []byte(out), nil
 	}
-	return nil, &EditError{Code: CodeUnsupported, Msg: "this file type cannot be edited with operations (text, docx and xlsx can)"}
+	return nil, &EditError{Code: CodeUnsupported, Msg: "this file type cannot be edited with operations (text, docx, xlsx and pptx can)"}
 }
 
 // ---- argument helpers ----
