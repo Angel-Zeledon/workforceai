@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { AutoRefreshState } from '@/api/types';
-import { DataRefreshCard } from './DataRefreshCard';
+import { DataRefreshCard, ageHours, parseSla } from './DataRefreshCard';
 
 const m = vi.hoisted(() => ({
   get: vi.fn(),
@@ -222,5 +222,92 @@ describe('DataRefreshCard', () => {
     expect(screen.getByLabelText('At (UTC hour)')).toHaveValue('4');
     expect(screen.getByText('Added vip')).toBeInTheDocument();
     expect(screen.getByText('When added')).toBeInTheDocument();
+  });
+});
+
+describe('freshness limit', () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000 - 60_000).toISOString();
+  const withSla = (hours: number | null, over: Partial<AutoRefreshState> = {}) => {
+    const base = state();
+    return state({ settings: { ...base.settings, freshness_sla_hours: hours }, ...over });
+  };
+
+  it('parses the box: empty is no limit, 1 to 8760 is valid, the rest is not', () => {
+    expect(parseSla('')).toEqual({ value: null, valid: true });
+    expect(parseSla(' 24 ')).toEqual({ value: 24, valid: true });
+    expect(parseSla('0').valid).toBe(false);
+    expect(parseSla('8761').valid).toBe(false);
+    expect(parseSla('1.5').valid).toBe(false);
+    expect(parseSla('abc').valid).toBe(false);
+    expect(ageHours(null)).toBeNull();
+    expect(ageHours('2026-01-01T00:00:00Z', Date.parse('2026-01-01T05:30:00Z'))).toBe(5);
+  });
+
+  it('says how old the data is next to the limit, with no badge while it is within it', async () => {
+    m.get.mockResolvedValue(withSla(24, { last_refreshed_at: hoursAgo(3) }));
+    renderCard();
+    const line = await screen.findByTestId('freshness-status');
+    expect(line).toHaveTextContent(/\(3 h ago\), limit 24 h/);
+    expect(screen.queryByText('Stale')).toBeNull();
+    expect(line).toHaveTextContent(/data_source\.stale/);
+    expect(screen.getByLabelText(/Freshness limit/)).toHaveValue('24');
+  });
+
+  it('shows an amber Stale badge once past the limit', async () => {
+    m.get.mockResolvedValue(withSla(12, { last_refreshed_at: hoursAgo(30) }));
+    renderCard();
+    expect(await screen.findByText('Stale')).toBeInTheDocument();
+    expect(screen.getByTestId('freshness-status')).toHaveTextContent(/limit 12 h/);
+  });
+
+  it('shows no badge and says so when there is no limit', async () => {
+    m.get.mockResolvedValue(withSla(null, { last_refreshed_at: hoursAgo(500) }));
+    renderCard();
+    expect(await screen.findByTestId('freshness-status')).toHaveTextContent(/no limit set/);
+    expect(screen.queryByText('Stale')).toBeNull();
+  });
+
+  it('shows the failure code in red when the last refresh failed', async () => {
+    m.get.mockResolvedValue(
+      withSla(24, { last_status: 'error', last_error_code: 'source_empty', failures_in_a_row: 2 }),
+    );
+    renderCard();
+    expect(await screen.findByText('Last refresh failed (source_empty)')).toBeInTheDocument();
+  });
+
+  it('saves a new limit, and sends null to remove it', async () => {
+    m.get.mockResolvedValue(withSla(24));
+    m.put.mockResolvedValue(withSla(48));
+    const user = userEvent.setup();
+    renderCard();
+    const box = await screen.findByLabelText(/Freshness limit/);
+    await user.clear(box);
+    await user.type(box, '48');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(m.put).toHaveBeenCalledTimes(1));
+    expect(m.put.mock.calls[0][1]).toMatchObject({ freshness_sla_hours: 48 });
+
+    m.put.mockClear();
+    m.put.mockResolvedValue(withSla(null));
+    await user.clear(await screen.findByLabelText(/Freshness limit/));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(m.put).toHaveBeenCalledTimes(1));
+    expect(m.put.mock.calls[0][1]).toMatchObject({ freshness_sla_hours: null });
+  });
+
+  it('does not send the limit when it did not change, and blocks an invalid one', async () => {
+    m.get.mockResolvedValue(withSla(24));
+    m.put.mockResolvedValue(withSla(24));
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(m.put).toHaveBeenCalledTimes(1));
+    expect(m.put.mock.calls[0][1]).not.toHaveProperty('freshness_sla_hours');
+
+    const box = screen.getByLabelText(/Freshness limit/);
+    await user.clear(box);
+    await user.type(box, '99999');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText(/whole number of hours from 1 to 8760/)).toBeInTheDocument();
   });
 });

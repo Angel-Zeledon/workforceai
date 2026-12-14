@@ -1,0 +1,85 @@
+---
+title: "Dashboards in depth"
+description: "Sixteen chart kinds, calculated fields, conditional colours, cross-filtering and drill-through, themes, templates, a mobile layout, comments on panels, PNG and PDF export, and a freshness badge."
+status: complete
+updated: "2026-12-14"
+---
+
+This page goes beyond the basics in [Dashboards](/docs/modeling/dashboards/). Everything below is part of the dashboard document: it is saved, versioned and shared like the rest, and none of it runs text as code.
+
+## Chart kinds
+
+A panel has one of these kinds. Kinds marked *grouped* need one calculation grouped by one column.
+
+| Kind | Shows |
+|---|---|
+| Number (`kpi`), Gauge | One value. A gauge draws it between a minimum and a maximum (default 0 to 100). |
+| Table | Rows of a calculation, a saved question, a pivot or a semantic query. |
+| Bar, Line, Pie, Area, Stacked bar, Stacked area (*grouped*) | A calculation by a column. A pie holds at most 12 slices. |
+| Combo (*grouped*) | Bars and lines on the same axis: name the series that are drawn as lines (up to 6). |
+| Funnel (*grouped*) | Steps with the share of the first step and of the previous one. |
+| Scatter | Two numeric columns as points, with an optional label column. |
+| Heatmap | A calculation grouped by exactly two columns. |
+| Map (*grouped*) | A choropleth by country or by US state. Choose **world** or **us**; the cells match a two or three letter code, or a name. Labels that match no region are counted and reported. |
+| Retention | A cohort pivot as a heat table. |
+| Text | Plain text. |
+
+Besides an approved metric, a saved question or a saved query, a panel can read a **semantic model** (a measures-by-dimensions request, see [Semantic models](/docs/guides/data/semantic-models/)) or a **pivot** (a saved one, or an inline spec on a data source: pivot, segment compare, cohort or funnel).
+
+## Calculated fields
+
+A dashboard can hold up to 10 **calculations**: a label, a formula, optional decimals and a unit (count, money, percent or other). A panel lists up to 5 of them and they are added as numeric columns to its result, row by row.
+
+A formula uses the column **slug** of the panel's result: the name in lower case with every run of other characters turned into `_`, so *Net sales* is `net_sales`. It allows numbers, `+ - * /`, brackets and the functions `abs`, `round`, `coalesce`, `min`, `max` and `safe_div`. Time functions are not available. A division by zero gives an empty cell. A formula that names a column the panel does not have fails that panel only and says which column is missing.
+
+## Conditional formatting
+
+A panel may carry up to 6 **formatting rules**, and the first rule that matches wins. A rule is a comparison (`>`, `>=`, `<`, `<=`, `=`, `!=` or *between* two values), an optional column and a tone: good, warning, bad, info or muted. A number or a gauge takes the tone of the first matching rule, a table tints the cells it matches, and a chart colours the marks it matches.
+
+## Cross-filter and drill-through
+
+Set **On click** on a categorical chart:
+
+- **Cross-filter**: clicking a bar, slice or cell filters every other panel that has that column. Up to 4 columns with up to 20 values each can be selected at once. The clicked panel itself keeps showing everything, so you can pick another value.
+- **Drill**: clicking goes to the target you chose: the **rows** behind the mark (up to 100 rows and 14 columns, with the same filters applied), the data in **Explore**, or another **dashboard**.
+
+Rows are available for panels built on a metric or a plan; panels over saved SQL queries, semantic models, pivots or deployment numbers have no source rows and say so. Row-level security applies exactly as everywhere else.
+
+## Themes and accent
+
+Pick a **theme**: Default, Ocean, Forest, Sunset, Monochrome or High contrast. Each has eight series colours, and an optional **accent** colour replaces the first one. The app, the public snapshot and the exported files use the same colours.
+
+## Templates
+
+**Templates** start a dashboard from a layout instead of from nothing.
+
+- Three are built in: *Sales overview*, *Activity and retention* and *Geographic overview*.
+- Pick a template, then a data source, and map each slot of the template to a column of that source (for example the date, the category and the amount). The new dashboard is created ready to open.
+- **Keep as template** saves an existing dashboard. Its data source becomes a placeholder, so you choose another source with the same columns when you use it.
+
+Evaluation accounts can keep up to **10** saved templates per workspace; the built-in ones do not count. The number is on the **Usage** page.
+
+## Mobile layout
+
+On narrow screens panels stack in a single column. For each panel, including text panels, you can set a **mobile order** from 1 to 99 and **hide on mobile**. The public snapshot follows the same settings (it switches below 720 px).
+
+## Comments and annotations
+
+The comments of a dashboard live next to it. A comment can be attached to a **panel**, and a comment on a chart can point at a spot on its axis (for example `2026-03`) as an annotation. Mention a colleague with `@` and they are told in the inbox. Anyone who can read the dashboard can read the thread; people who can edit dashboards can write. Comments on a dashboard appear in the activity feed as *New comment* on the dashboard, with a link back to it.
+
+## Export as PNG or PDF
+
+**Export** draws the dashboard with the filters you have set, in English or Spanish, as a **PNG** or a **PDF**. The API can also export an older saved version. The picture is drawn on the server by a bounded process (limited in time and memory, one at a time), so a big dashboard cannot slow the rest of the app; if it cannot be drawn you get a coded message, not a broken file. Every export counts against a daily cap: evaluation accounts can export **50** dashboards per workspace per day (UTC), shown on the **Usage** page.
+
+## Freshness badge
+
+Each panel shows when its data was last refreshed. A panel is marked **Stale** when that is older than its limit, and marked as failed when the last scheduled refresh of the source failed. The limit comes from two places and the stricter one applies:
+
+- the **Freshness limit** of the data source, in [Connect a database](/docs/guides/data/connections/);
+- a **stale after (hours)** setting on the panel, from 1 to 8760.
+
+With no limit set, no stale badge appears, only the time of the last refresh. A public snapshot carries the stale flag and the "as of" time of each panel, and nothing else about the source.
+
+## API
+
+New routes under the `dashboards` tag: `GET /api/v1/dashboard-schema`, `GET /api/v1/dashboard-maps/{region}`, `GET/POST /api/v1/workspaces/{id}/dashboard-templates`, `DELETE .../dashboard-templates/{template_id}`, `POST /api/v1/workspaces/{id}/dashboards/from-template`, `POST /api/v1/dashboards/{id}/panels/{panel}/rows`, `POST /api/v1/dashboards/{id}/export` and `GET/POST /api/v1/dashboards/{id}/comments`. The render route accepts a `cross` entry in its `filters`.

@@ -51,6 +51,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/data/connect-huggingface',
       'guides/data/connect-wandb-comet',
       'guides/data/connect-snowflake-bigquery',
+      'guides/data/connect-google-sheets',
       'guides/data/explore',
       'guides/data/pivot-tables',
       'guides/data/classify-images',
@@ -130,6 +131,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'modeling/compare-runs',
       'modeling/extra-models-and-metrics',
       'modeling/dashboards',
+      'modeling/dashboards-in-depth',
     ],
   },
   {

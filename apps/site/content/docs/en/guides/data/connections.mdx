@@ -31,6 +31,7 @@ Two things make this possible:
 | HubSpot | Experimental |
 | Klaviyo | Experimental |
 | Holded | Beta |
+| Google Sheets | Experimental ([guide](/docs/guides/data/connect-google-sheets/)) |
 
 **Beta** (Holded) means it follows the vendor's documented API but some answers are still assumed: compare its numbers with your own. **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
 
@@ -230,6 +231,15 @@ Enter a **Data source name** and select **Add data source**. The new data source
 </Steps>
 
 To get newer data later, open **Versions** on the data source and select **Refresh now**. This runs the table read or the query again and saves a new version, so runs keep a record of exactly which data they used.
+
+## Keep data fresh
+
+A data source that comes from a link or a connection can be refreshed on a schedule: open it and use **Keep this data up to date** to pick every hour, day or week. Two things tell you when it stops being current:
+
+- **Freshness limit (hours, optional).** The longest a copy may go without a good refresh, from 1 to 8760 hours. Leave it empty for no limit. The card shows *Last refreshed ..., N h ago, limit M h* and an amber **Stale** badge once the copy is older than the limit. Dashboards that read the source show the same badge on their panels.
+- **A failed refresh.** The card shows *Last refresh failed* with the error code, and the previous copy stays in use.
+
+The owner is told once per problem, in the inbox and by e-mail, and a webhook event fires if you have one set up: `data_source.stale` when the limit is passed and `data_source.refresh_failed` when a scheduled refresh fails. It starts again only after the next good refresh. Only workspace administrators can change the limit.
 
 ## Limits
 

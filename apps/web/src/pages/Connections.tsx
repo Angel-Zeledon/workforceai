@@ -25,7 +25,9 @@ import { ShopifyRedirectHint } from '@/components/ShopifyRedirectHint';
 import {
   buildConnectionConfig,
   missingRequiredFields,
+  kindUsesSecret,
   needsShopifyAuthorization,
+  secretIsRequired,
   secretKindFor,
   useKindLabel,
   useMaturity,
@@ -541,6 +543,7 @@ const NEW_CONNECTION_KINDS = [
   'hubspot',
   'klaviyo',
   'holded',
+  'google_sheets',
   'http',
   'csv_upload',
 ];
@@ -569,11 +572,11 @@ function NewConnectionDialog({
     mutationFn: async () => {
       let sid = secretId;
       let createdSecret: string | null = null;
-      if (!sid && newPassword) {
+      if (!sid && newPassword && kindUsesSecret(kind, values)) {
         const secret = await secretsApi.create(wsId, {
           name: `${name.trim()}-credentials`,
           value: newPassword,
-          kind: secretKindFor(kind),
+          kind: secretKindFor(kind, values),
         });
         sid = secret.id;
         createdSecret = secret.id;
@@ -583,7 +586,7 @@ function NewConnectionDialog({
           name: name.trim(),
           kind,
           config: buildConnectionConfig(kind, values),
-          secret_id: sid || undefined,
+          secret_id: kindUsesSecret(kind, values) ? sid || undefined : undefined,
         });
       } catch (err) {
         // Don't leave an orphan secret behind; a retry would stack duplicates.
@@ -601,6 +604,7 @@ function NewConnectionDialog({
   });
 
   const missing = missingRequiredFields(kind, values);
+  const needsKey = secretIsRequired(kind, values) && !secretId && !newPassword.trim();
   const missingHint =
     missing.length > 0
       ? t('connections.create.missing', {
@@ -658,7 +662,7 @@ function NewConnectionDialog({
           <button
             type="button"
             className="btn-primary"
-            disabled={!name.trim() || missing.length > 0 || save.isPending}
+            disabled={!name.trim() || missing.length > 0 || needsKey || save.isPending}
             title={missingHint}
             onClick={() => save.mutate()}
           >

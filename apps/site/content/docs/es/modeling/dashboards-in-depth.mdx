@@ -1,0 +1,86 @@
+---
+sourceHash: "43e9c5374093"
+title: "Paneles de control en profundidad"
+description: "Dieciséis tipos de gráfico, campos calculados, colores condicionales, filtro cruzado y detalle de filas, temas, plantillas, diseño móvil, comentarios en paneles, exportación a PNG y PDF e indicador de frescura."
+status: complete
+updated: "2026-12-14"
+---
+
+Esta página va más allá de lo básico de [Paneles](/docs/modeling/dashboards/). Todo lo de abajo forma parte del documento del panel de control: se guarda, se versiona y se comparte como el resto, y nada se ejecuta como código.
+
+## Tipos de gráfico
+
+Un panel tiene uno de estos tipos. Los marcados *agrupados* necesitan un cálculo agrupado por una columna.
+
+| Tipo | Muestra |
+|---|---|
+| Número (`kpi`), Indicador | Un valor. El indicador lo dibuja entre un mínimo y un máximo (por defecto 0 a 100). |
+| Tabla | Filas de un cálculo, una pregunta guardada, una tabla dinámica o una consulta semántica. |
+| Barras, Líneas, Sectores, Área, Barras apiladas, Área apilada (*agrupados*) | Un cálculo por una columna. Un gráfico de sectores tiene como máximo 12 porciones. |
+| Combinado (*agrupado*) | Barras y líneas sobre el mismo eje: indica las series que se dibujan como líneas (hasta 6). |
+| Embudo (*agrupado*) | Pasos con el porcentaje del primero y del anterior. |
+| Dispersión | Dos columnas numéricas como puntos, con una columna de etiqueta opcional. |
+| Mapa de calor | Un cálculo agrupado por exactamente dos columnas. |
+| Mapa (*agrupado*) | Un mapa coroplético por país o por estado de EE. UU. Elige **world** o **us**; las celdas coinciden con un código de dos o tres letras, o con un nombre. Las etiquetas que no coinciden con ninguna región se cuentan y se avisa. |
+| Retención | Una tabla dinámica de cohortes como tabla de calor. |
+| Texto | Texto plano. |
+
+Además de una métrica aprobada, una pregunta guardada o una consulta guardada, un panel puede leer un **modelo semántico** (una petición de medidas por dimensiones, ver [Modelos semánticos](/docs/guides/data/semantic-models/)) o una **tabla dinámica** (una guardada, o una especificación en línea sobre una fuente de datos: dinámica, comparación de segmentos, cohortes o embudo).
+
+## Campos calculados
+
+Un panel de control puede tener hasta 10 **cálculos**: una etiqueta, una fórmula, decimales opcionales y una unidad (recuento, dinero, porcentaje u otra). Un panel puede usar hasta 5 de ellos y se añaden como columnas numéricas a su resultado, fila a fila.
+
+Una fórmula usa el **slug** de columna del resultado del panel: el nombre en minúsculas con cada serie de otros caracteres convertida en `_`, así *Ventas netas* es `ventas_netas`. Admite números, `+ - * /`, paréntesis y las funciones `abs`, `round`, `coalesce`, `min`, `max` y `safe_div`. No hay funciones de tiempo. Una división por cero da una celda vacía. Una fórmula que nombra una columna que el panel no tiene falla solo en ese panel e indica qué columna falta.
+
+## Formato condicional
+
+Un panel puede llevar hasta 6 **reglas de formato**, y gana la primera que coincide. Una regla es una comparación (`>`, `>=`, `<`, `<=`, `=`, `!=` o *entre* dos valores), una columna opcional y un tono: bueno, aviso, malo, informativo o apagado. Un número o un indicador toma el tono de la primera regla que coincide, una tabla tiñe las celdas que coinciden y un gráfico colorea las marcas que coinciden.
+
+## Filtro cruzado y detalle de filas
+
+Pon **Al hacer clic** en un gráfico de categorías:
+
+- **Filtro cruzado**: hacer clic en una barra, porción o celda filtra todos los demás paneles que tienen esa columna. Se pueden seleccionar a la vez hasta 4 columnas con hasta 20 valores cada una. El propio panel pulsado sigue mostrándolo todo, para que puedas elegir otro valor.
+- **Detalle**: al hacer clic se va al destino elegido: las **filas** detrás de la marca (hasta 100 filas y 14 columnas, con los mismos filtros), los datos en **Explorar**, u otro **panel de control**.
+
+Las filas están disponibles para paneles basados en una métrica o en un plan; los paneles sobre consultas SQL guardadas, modelos semánticos, tablas dinámicas o cifras de despliegues no tienen filas de origen y lo dicen. La seguridad por filas se aplica igual que en el resto.
+
+## Temas y color de acento
+
+Elige un **tema**: Predeterminado, Océano, Bosque, Atardecer, Monocromo o Alto contraste. Cada uno tiene ocho colores de serie, y un **color de acento** opcional sustituye al primero. La aplicación, la instantánea pública y los archivos exportados usan los mismos colores.
+
+## Plantillas
+
+Las **plantillas** crean un panel de control a partir de un diseño en lugar de desde cero.
+
+- Hay tres incluidas: *Resumen de ventas*, *Actividad y retención* y *Vista geográfica*.
+- Elige una plantilla, luego una fuente de datos, y asigna cada hueco de la plantilla a una columna de esa fuente (por ejemplo la fecha, la categoría y el importe). El nuevo panel de control se crea listo para abrir.
+- **Guardar como plantilla** guarda un panel de control existente. Su fuente de datos pasa a ser un marcador de posición, así que eliges otra fuente con las mismas columnas al usarla.
+
+Las cuentas de evaluación pueden guardar hasta **10** plantillas por espacio de trabajo; las incluidas no cuentan. El número está en la página **Uso**.
+
+## Diseño móvil
+
+En pantallas estrechas los paneles se apilan en una sola columna. Para cada panel, también los de texto, puedes fijar un **orden en móvil** de 1 a 99 y **ocultar en móvil**. La instantánea pública sigue los mismos ajustes (cambia por debajo de 720 px).
+
+## Comentarios y anotaciones
+
+Los comentarios de un panel de control viven junto a él. Un comentario se puede asociar a un **panel**, y un comentario sobre un gráfico puede señalar un punto de su eje (por ejemplo `2026-03`) como anotación. Menciona a un compañero con `@` y se le avisa en la bandeja de entrada. Quien puede leer el panel de control puede leer el hilo; quien puede editar paneles de control puede escribir. Los comentarios aparecen en el registro de actividad como *Nuevo comentario* en el panel de control, con un enlace de vuelta.
+
+## Exportar a PNG o PDF
+
+**Exportar** dibuja el panel de control con los filtros que has puesto, en inglés o español, como **PNG** o **PDF**. La API también puede exportar una versión guardada anterior. La imagen se dibuja en el servidor con un proceso acotado (limitado en tiempo y memoria, de uno en uno), así que un panel grande no puede frenar el resto de la aplicación; si no se puede dibujar recibes un mensaje con código, no un archivo roto. Cada exportación cuenta para un tope diario: las cuentas de evaluación pueden exportar **50** paneles de control por espacio de trabajo y día (UTC), que se muestra en la página **Uso**.
+
+## Indicador de frescura
+
+Cada panel muestra cuándo se actualizaron por última vez sus datos. Un panel se marca como **Obsoleto** cuando eso es más antiguo que su límite, y como fallido cuando la última actualización programada de la fuente falló. El límite viene de dos sitios y se aplica el más estricto:
+
+- el **Límite de frescura** de la fuente de datos, en [Conectar una base de datos](/docs/guides/data/connections/);
+- un ajuste **obsoleto tras (horas)** en el panel, de 1 a 8760.
+
+Sin ningún límite no aparece la insignia de obsoleto, solo la hora de la última actualización. Una instantánea pública lleva la marca de obsoleto y la hora "a fecha de" de cada panel, y nada más de la fuente.
+
+## API
+
+Rutas nuevas bajo la etiqueta `dashboards`: `GET /api/v1/dashboard-schema`, `GET /api/v1/dashboard-maps/{region}`, `GET/POST /api/v1/workspaces/{id}/dashboard-templates`, `DELETE .../dashboard-templates/{template_id}`, `POST /api/v1/workspaces/{id}/dashboards/from-template`, `POST /api/v1/dashboards/{id}/panels/{panel}/rows`, `POST /api/v1/dashboards/{id}/export` y `GET/POST /api/v1/dashboards/{id}/comments`. La ruta de render acepta una entrada `cross` en sus `filters`.

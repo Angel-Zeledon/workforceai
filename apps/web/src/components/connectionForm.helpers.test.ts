@@ -3,6 +3,11 @@ import { i18n } from '@/i18n';
 import {
   buildConnectionConfig,
   kindLabel,
+  kindUsesSecret,
+  secretIsRequired,
+  serviceAccountEmail,
+  sheetsAuthMode,
+  KIND_SCHEMAS,
   missingRequiredFields,
   needsShopifyAuthorization,
   readOnlyLoginHint,
@@ -150,5 +155,73 @@ describe('object storage fields', () => {
         expect(i18n.t(`connectionForm.fields.${k}` as 'connectionForm.fields.provider', { ns: 'settings', lng })).not.toContain('connectionForm');
       }
     }
+  });
+});
+
+describe('Google Sheets', () => {
+  const tr = (key: string, lng = 'en') => i18n.t(key, { ns: 'settings', lng });
+
+  it('has its own fields and label', () => {
+    expect(kindLabel('google_sheets')).toBe('Google Sheets');
+    expect(KIND_SCHEMAS.google_sheets.map((f) => f.key)).toEqual(['spreadsheet', 'sheet', 'range', 'auth']);
+    for (const f of KIND_SCHEMAS.google_sheets) {
+      expect(tr(`connectionForm.fields.${f.label}`), f.key).not.toMatch(/^connectionForm/);
+      expect(tr(`connectionForm.fields.${f.label}`, 'es'), `es ${f.key}`).not.toMatch(/^connectionForm/);
+    }
+  });
+
+  it('needs the spreadsheet and nothing else', () => {
+    expect(missingRequiredFields('google_sheets', {})).toEqual(['sheetsSpreadsheet']);
+    expect(missingRequiredFields('google_sheets', { spreadsheet: 'https://docs.google.com/spreadsheets/d/abc' })).toEqual([]);
+    expect(
+      buildConnectionConfig('google_sheets', { spreadsheet: 'x', sheet: 'Sales', range: 'A1:F200', auth: 'api_key' }),
+    ).toEqual({ spreadsheet: 'x', sheet: 'Sales', range: 'A1:F200', auth: 'api_key' });
+    expect(buildConnectionConfig('google_sheets', { spreadsheet: 'x', auth: '' })).toEqual({ spreadsheet: 'x' });
+  });
+
+  it('asks for a key only when the sheet is not shared by link', () => {
+    expect(sheetsAuthMode({})).toBe('link');
+    expect(sheetsAuthMode({ auth: 'service_account' })).toBe('service_account');
+    expect(kindUsesSecret('google_sheets', {})).toBe(false);
+    expect(kindUsesSecret('google_sheets', { auth: 'api_key' })).toBe(true);
+    expect(secretIsRequired('google_sheets', {})).toBe(false);
+    expect(secretIsRequired('google_sheets', { auth: 'api_key' })).toBe(true);
+    expect(secretIsRequired('google_sheets', { auth: 'service_account' })).toBe(true);
+    expect(secretIsRequired('bigquery', {})).toBe(false);
+    // The other kinds keep their rules.
+    expect(kindUsesSecret('postgres')).toBe(true);
+    expect(kindUsesSecret('http')).toBe(false);
+  });
+
+  it('stores the right kind of secret and labels it per mode', () => {
+    expect(secretKindFor('google_sheets', { auth: 'api_key' })).toBe('api_key');
+    expect(secretKindFor('google_sheets', { auth: 'service_account' })).toBe('opaque');
+    expect(tr(secretLabel('google_sheets', { auth: 'api_key' }))).toMatch(/API key/);
+    expect(tr(secretLabel('google_sheets', { auth: 'service_account' }))).toMatch(/JSON key/);
+  });
+
+  it('has a how-to hint per mode in English and Spanish, and mode choices', () => {
+    for (const mode of ['link', 'api_key', 'service_account'] as const) {
+      const key = storeKeyHint('google_sheets', mode === 'link' ? {} : { auth: mode })!;
+      expect(key).toBe(`connectionForm.sheetsHints.${mode}`);
+      expect(tr(key).length).toBeGreaterThan(40);
+      expect(tr(key, 'es').length).toBeGreaterThan(40);
+    }
+    expect(tr(storeKeyHint('google_sheets', { auth: 'service_account' })!)).toMatch(/e-mail as Viewer/);
+    const choices = selectChoices('auth', 'google_sheets');
+    expect(choices.help).toBe('bidata.sheetsAuth');
+    expect(choices.options.map((o) => o.value)).toEqual(['', 'api_key', 'service_account']);
+    for (const o of choices.options) expect(tr(o.label, 'es')).not.toMatch(/^connectionForm/);
+    // Shopify keeps its own auth choices.
+    expect(selectChoices('auth', 'shopify').help).toBe('data.shopifyAuth');
+    expect(selectChoices('auth').help).toBe('data.shopifyAuth');
+  });
+
+  it('reads only the e-mail out of a pasted service account key', () => {
+    const key = JSON.stringify({ client_email: 'bot@proj.iam.gserviceaccount.com', private_key: 'secret' });
+    expect(serviceAccountEmail(key)).toBe('bot@proj.iam.gserviceaccount.com');
+    expect(serviceAccountEmail('not json')).toBeUndefined();
+    expect(serviceAccountEmail('{"client_email": "nope"}')).toBeUndefined();
+    expect(serviceAccountEmail('{}')).toBeUndefined();
   });
 });
