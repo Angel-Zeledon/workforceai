@@ -13,8 +13,8 @@ import (
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
-	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/hrlegal"
+	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/legalhold"
@@ -190,10 +190,10 @@ func (h hrDocs) Save(ctx context.Context, _, folder, name string, data []byte, b
 
 // hrFacts reads what the platform knows about an agent: its ficha, department and the house rules that apply.
 type hrFacts struct {
-	store  application.Store
-	off    *offices.Service
+	store application.Store
+	off   *offices.Service
 	intake *intake.Service
-	rules  *houserules.Service
+	rules *houserules.Service
 }
 
 func (h *hrFacts) AllFacts(ctx context.Context, org string) ([]hrlegal.AgentFacts, error) {

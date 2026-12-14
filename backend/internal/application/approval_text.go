@@ -2,8 +2,8 @@ package application
 
 import (
 	"aiworkforce/backend/internal/sanitize"
-	"fmt"
 	"regexp"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -227,10 +227,7 @@ func humanTaskTitle(title string) string {
 }
 
 // internalWords maps the machinery's names that a model leaks into client-facing text to plain words (longest first).
-var internalWords = []struct {
-	re *regexp.Regexp
-	to string
-}{
+var internalWords = []struct{ re *regexp.Regexp; to string }{
 	{regexp.MustCompile(`(?i)bloques? (?:marcados? como |de )?DATOS NO CONFIABLES`), "contenido externo"},
 	{regexp.MustCompile(`(?i)DATOS NO CONFIABLES`), "contenido externo"},
 	{regexp.MustCompile(`(?i)\buntrusted[_ ]data\b`), "contenido externo"},

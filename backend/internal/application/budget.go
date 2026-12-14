@@ -425,7 +425,7 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 			act.Payload = map[string]any{"scope": x.scope, "scope_id": x.id, "pct": math.Round(pct*10) / 10}
 		}
 		if x.scope == domain.ScopeDepartment {
-			act.Text = fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del periodo ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
+			act.Text =fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del periodo ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
 			if level >= 100 && x.mode == domain.CapModeWarn {
 				act.Text = fmt.Sprintf("El departamento %s superó su presupuesto del periodo: lleva $%.2f de $%.2f (%.0f%%). El trabajo sigue.", x.id, x.spent, x.cap, pct)
 			}

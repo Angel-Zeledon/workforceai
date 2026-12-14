@@ -286,7 +286,11 @@ func (x *executor) callTool(ctx context.Context, src connections.Source, c conne
 		if res.IsError {
 			return connections.ExecResult{BytesIn: s.bytesIn, ResourceRef: ref}, &connections.ProviderError{Code: connections.CodeProviderError}
 		}
-		return connections.ExecResult{BytesIn: s.bytesIn, ResourceRef: ref, Summary: "tool " + name + " executed"}, nil
+		out := connections.ExecResult{BytesIn: s.bytesIn, ResourceRef: ref, Summary: "tool " + name + " executed"}
+		if tr := ticketRef(res); tr != "" {
+			out.Data = map[string]any{"ticket_ref": tr} // a short validated id (an ITSM ticket number), never the text of the answer
+		}
+		return out, nil
 	}
 	items := resultItems(res, name, c.MaxItems)
 	return connections.ExecResult{Items: items, BytesIn: s.bytesIn, ResourceRef: ref, Summary: fmt.Sprintf("%d item(s)", len(items))}, nil
@@ -372,4 +376,39 @@ func simulatedCall(tool, action string) connections.ExecResult {
 	return connections.ExecResult{ResourceRef: "tool:" + tool, Summary: "1 item(s)", Items: []connections.Item{{ID: "0",
 		Meta:  map[string]any{"format": "text", "tool": tool, "simulated": true},
 		Texts: []connections.Text{{Name: "body", Value: "simulated result: connect the real server to see real data"}}}}}
+}
+
+var (
+	refKeys   = []string{"number", "ticket_number", "ticketNumber", "key", "issue_key", "issueKey", "display_id", "displayId", "id"}
+	refInText = regexp.MustCompile(`\b(INC\d{5,}|REQ\d{5,}|RITM\d{5,}|CHG\d{5,}|[A-Z][A-Z0-9]{1,9}-\d{1,8})\b`)
+	refShape  = regexp.MustCompile(`^[A-Za-z0-9#._-]{1,40}$`)
+)
+
+// ticketRef takes the reference an ITSM gave back for a ticket it just created: a named field of the structured answer
+// (number, key, id...), else a ticket-shaped token in the text (INC0012345, ITSD-123). It is a short id that passes a strict
+// shape check; the text of the answer itself is never passed on.
+func ticketRef(res callResult) string {
+	if len(res.StructuredContent) > 0 {
+		var m map[string]any
+		if json.Unmarshal(res.StructuredContent, &m) == nil {
+			for _, k := range refKeys {
+				switch v := m[k].(type) {
+				case string:
+					if refShape.MatchString(strings.TrimSpace(v)) {
+						return strings.TrimSpace(v)
+					}
+				case float64:
+					if v > 0 && v < 1e12 {
+						return fmt.Sprintf("%.0f", v)
+					}
+				}
+			}
+		}
+	}
+	for _, c := range res.Content {
+		if m := refInText.FindString(c.Text); m != "" {
+			return m
+		}
+	}
+	return ""
 }

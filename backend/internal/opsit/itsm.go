@@ -2,6 +2,7 @@ package opsit
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -16,6 +17,19 @@ import (
 // action through the connection (mcp.act), which always asks a person, and the profile guarantees that the tool that
 // creates a ticket is a write (never markable as read-only). A record of the hand-off keeps what was proposed, who confirmed
 // it and the reference the ITSM gave back.
+
+// ITSMSender creates the ticket in the company's ITSM through the connection gateway, once the person confirmed the text (their
+// confirmation is the approval of this exact call). It answers ErrITSMManual when the connection is not there, not active, not
+// allowed to write or the tool is out of its grant: the person then records the number by hand, as before.
+type ITSMSender interface {
+	Send(ctx context.Context, org string, a Actor, h Handoff) (ref string, err error)
+}
+
+// ErrITSMManual: the ticket cannot be created from here; the manual flow («record the number») applies. Reason is a code the
+// screen renders: not_connected, no_write, tool_not_allowed, blocked.
+type ErrITSMManual struct{ Reason string }
+
+func (e *ErrITSMManual) Error() string { return "itsm manual: " + e.Reason }
 
 // Statuses of a hand-off.
 const (
@@ -53,6 +67,8 @@ type Handoff struct {
 	Call         *ProposedCall `json:"call"`
 	Status       string        `json:"status"`
 	ITSMRef      string        `json:"itsm_ref,omitempty"`
+	SentBy       string        `json:"sent_by,omitempty"`     // "platform": created through the gateway; "person": the number was typed in
+	SendReason   string        `json:"send_reason,omitempty"` // why the platform did not create it (a code), when it did not
 	ConfirmedAt  *time.Time    `json:"confirmed_at,omitempty"`
 	CreatedAt    time.Time     `json:"created_at"`
 }
@@ -219,14 +235,14 @@ func (s *Service) MarkSent(ctx context.Context, org string, a Actor, id, ref str
 	if err != nil {
 		return h, err
 	}
-	if h.Status != HandoffConfirmed {
+	if !(h.Status == HandoffConfirmed || h.Status == HandoffSent && h.ITSMRef == "") {
 		return h, invalid("Primero confirma el texto del ticket: lo que no se confirmó no se registra como enviado.")
 	}
 	ref = clean(ref, 80)
 	if ref == "" {
 		return h, invalid("Escribe el número que te dio el sistema de TI.")
 	}
-	h.Status, h.ITSMRef = HandoffSent, ref
+	h.Status, h.ITSMRef, h.SentBy, h.SendReason = HandoffSent, ref, "person", ""
 	if err := s.put(ctx, org, KindHandoff, h.ID, s.itDept(ctx, org), h.By, a.ID, h); err != nil {
 		return h, err
 	}
@@ -237,6 +253,58 @@ func (s *Service) MarkSent(ctx context.Context, org string, a Actor, id, ref str
 		}
 	}
 	s.audit(ctx, org, a.ID, "opsit.handoff_sent", "handoff", h.ID, nil)
+	return h, nil
+}
+
+// SendHandoff creates the ticket in the ITSM through the gateway after the person confirmed the text, and records the number it
+// gave back. The confirmation (by the person who prepared it, never by IT on their behalf) is the approval of this exact call;
+// the gateway still applies the connection's controls, the grant and the data rules. With no sender, no connection or no
+// write permission the hand-off stays confirmed and the answer carries the reason, so the screen offers the manual flow.
+// Idempotent: a hand-off already sent is returned as it is.
+func (s *Service) SendHandoff(ctx context.Context, org string, a Actor, id string) (Handoff, error) {
+	h, err := s.handoffFor(ctx, org, a, id)
+	if err != nil {
+		return h, err
+	}
+	if h.Status == HandoffSent {
+		return h, nil
+	}
+	if h.By != a.ID {
+		return h, forbidden("Solo quien lo preparó lo envía.")
+	}
+	if h.Status != HandoffConfirmed || h.Call == nil {
+		return h, invalid("Primero confirma el texto del ticket: lo que no se confirmó no se envía.")
+	}
+	manual := func(reason string) (Handoff, error) {
+		h.SendReason = reason
+		if err := s.put(ctx, org, KindHandoff, h.ID, s.itDept(ctx, org), h.By, a.ID, h); err != nil {
+			return h, err
+		}
+		s.audit(ctx, org, a.ID, "opsit.handoff_manual", "handoff", h.ID, map[string]any{"reason": reason})
+		return h, nil
+	}
+	if s.ITSM == nil {
+		return manual("not_connected")
+	}
+	ref, err := s.ITSM.Send(ctx, org, a, h)
+	if err != nil {
+		var m *ErrITSMManual
+		if errors.As(err, &m) {
+			return manual(m.Reason)
+		}
+		return manual("failed")
+	}
+	h.Status, h.ITSMRef, h.SentBy, h.SendReason = HandoffSent, clean(ref, 80), "platform", ""
+	if err := s.put(ctx, org, KindHandoff, h.ID, s.itDept(ctx, org), h.By, a.ID, h); err != nil {
+		return h, err
+	}
+	if h.TicketID != "" && h.ITSMRef != "" {
+		if t, ok, _ := load[Ticket](ctx, s, org, KindTicket, h.TicketID); ok {
+			t.ITSMRef = h.ITSMRef
+			_ = s.saveTicket(ctx, org, a.ID, t)
+		}
+	}
+	s.audit(ctx, org, a.ID, "opsit.handoff_sent", "handoff", h.ID, map[string]any{"by": "platform", "ref_known": h.ITSMRef != ""})
 	return h, nil
 }
 

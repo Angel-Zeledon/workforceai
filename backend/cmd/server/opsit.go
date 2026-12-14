@@ -51,6 +51,9 @@ func wireOpsIT(ctx context.Context, log *slog.Logger, pg *postgres.Store, store 
 			pushSvc.NotifyUsers(c, org, push.Message{Type: "opsit.notice", Title: title, URL: n.URL}, n.To)
 		}
 	}
+	if deps.Gateway != nil && deps.Conns != nil {
+		svc.ITSM = itsmGateway{gw: deps.Gateway, conns: deps.Conns} // a confirmed hand-off creates the ticket through the gateway
+	}
 	deps.OpsIT = svc
 	opsValidity.V = svc
 	if orch != nil {

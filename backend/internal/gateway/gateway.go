@@ -562,7 +562,7 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 	}
 
 	var out application.GatewayOutcome
-	if side && t.spec.AlwaysApproval {
+	if side && t.spec.AlwaysApproval && !c.Immediate {
 		// Only reachable with an approval for this exact call: defer the send.
 		out = g.schedule(ctx, c, t, cd, rcpt)
 	} else {
@@ -864,6 +864,9 @@ func (g *Gateway) run(ctx context.Context, c application.GatewayCall, t target, 
 		// Structured, trusted ids only (draft id); never message text.
 		if id, _ := res.Data["draft_id"].(string); id != "" {
 			out.Summary = "draft created (not sent): " + id
+		}
+		if ref, _ := res.Data["ticket_ref"].(string); ref != "" {
+			out.Ref = ref
 		}
 		for _, k := range []string{"event_id", "issue_url", "comment_url", "message_ts"} {
 			if id, _ := res.Data[k].(string); id != "" {

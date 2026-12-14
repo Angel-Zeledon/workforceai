@@ -51,9 +51,7 @@ func TestUsageOffice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.waitFor("done", func() bool {
-		return h.tasks(id)["Responder"].Status == domain.TaskDone || h.tasks(id)["Responder correos"].Status == domain.TaskDone
-	})
+	h.waitFor("done", func() bool { return h.tasks(id)["Responder"].Status == domain.TaskDone || h.tasks(id)["Responder correos"].Status == domain.TaskDone })
 	us, _ := h.store.ListUsage(application.WithOrg(context.Background(), org), org)
 	found := false
 	for _, u := range us {

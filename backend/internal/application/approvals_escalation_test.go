@@ -19,9 +19,9 @@ type threeLevels struct{}
 func (threeLevels) CanDecide(context.Context, string, string, domain.Approval) (bool, error) {
 	return true, nil
 }
-func (threeLevels) Sees(context.Context, string, string, domain.Approval) bool  { return true }
+func (threeLevels) Sees(context.Context, string, string, domain.Approval) bool   { return true }
 func (threeLevels) Approvers(context.Context, string, domain.Approval) []string { return nil }
-func (threeLevels) Levels(context.Context, string, domain.Approval) int         { return 3 }
+func (threeLevels) Levels(context.Context, string, domain.Approval) int          { return 3 }
 
 func newEscApprovals(t *testing.T, timeout time.Duration) (*application.Approvals, *memory.Store) {
 	t.Helper()
@@ -113,11 +113,11 @@ func TestEscalationLevelFollowsTheClock(t *testing.T) {
 		now  time.Time
 		want int
 	}{
-		{time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 0}, // Saturday: the weekend does not count
-		{time.Date(2026, 12, 7, 11, 0, 0, 0, time.UTC), 0}, // Monday 11:00 = 23 business hours
-		{time.Date(2026, 12, 7, 13, 0, 0, 0, time.UTC), 1}, // 25
-		{time.Date(2026, 12, 8, 13, 0, 0, 0, time.UTC), 2}, // 49
-		{time.Date(2027, 1, 20, 13, 0, 0, 0, time.UTC), 2}, // never past the last level
+		{time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 0},  // Saturday: the weekend does not count
+		{time.Date(2026, 12, 7, 11, 0, 0, 0, time.UTC), 0},  // Monday 11:00 = 23 business hours
+		{time.Date(2026, 12, 7, 13, 0, 0, 0, time.UTC), 1},  // 25
+		{time.Date(2026, 12, 8, 13, 0, 0, 0, time.UTC), 2},  // 49
+		{time.Date(2027, 1, 20, 13, 0, 0, 0, time.UTC), 2},  // never past the last level
 	} {
 		if got := appr.EscalationLevelAt(ap, c.now); got != c.want {
 			t.Errorf("%v: level %d, want %d", c.now, got, c.want)

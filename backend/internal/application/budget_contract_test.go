@@ -71,9 +71,7 @@ func TestContractPoolBillExcessNeverBlocksNorAsks(t *testing.T) {
 // Without a contract pool the budget behaves as before.
 func TestNoContractPoolChangesNothing(t *testing.T) {
 	b, _ := contractHarness(t, domain.CapModeApprove)
-	b.ContractPoolFor = func(context.Context, string) (application.ContractPool, bool) {
-		return application.ContractPool{}, false
-	}
+	b.ContractPoolFor = func(context.Context, string) (application.ContractPool, bool) { return application.ContractPool{}, false }
 	res, ex, _ := b.Reserve(context.Background(), "", "sales", 0.20)
 	if ex != nil {
 		t.Fatalf("%+v", ex)

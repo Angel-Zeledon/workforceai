@@ -22,10 +22,10 @@ type Config struct {
 	MaxDepth          int
 	// MaxPlanDepth is the longest dependency chain of a free-form request plan
 	// (0: MaxDepth). Raise it for long sequential plans; cycles stay rejected.
-	MaxPlanDepth int
-	TaskTimeout  time.Duration // per runtime call attempt
-	MaxRetries   int           // total attempts per runtime call
-	RetryBase    time.Duration // backoff base (doubles each attempt)
+	MaxPlanDepth    int
+	TaskTimeout     time.Duration // per runtime call attempt
+	MaxRetries      int           // total attempts per runtime call
+	RetryBase       time.Duration // backoff base (doubles each attempt)
 	// ApprovalTimeout is how long each level of an approval waits, as plain clock time. 0 (the default) means the
 	// rule's own deadline in business hours (24 by default, see policy.DefaultDeadlineHours): an approval nobody
 	// answers goes up one level per deadline and only expires after the last one.

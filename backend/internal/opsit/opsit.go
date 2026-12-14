@@ -106,7 +106,9 @@ type Service struct {
 	Notify func(ctx context.Context, org string, n Notice)
 	People People
 	Reader OCR
-	Now    func() time.Time
+	// ITSM creates the ticket through the connection gateway after a person confirmed it (nil: the number is recorded by hand).
+	ITSM ITSMSender
+	Now  func() time.Time
 }
 
 func (s *Service) now() time.Time {

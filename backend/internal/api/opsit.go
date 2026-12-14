@@ -89,6 +89,7 @@ func (s *server) mountOpsIT(r chi.Router) {
 		r.Post("/handoffs", s.opHandoffNew)
 		r.Post("/handoffs/{id}/confirm", s.opHandoffConfirm)
 		r.Post("/handoffs/{id}/sent", s.opHandoffSent)
+		r.Post("/handoffs/{id}/send", s.opHandoffSend)
 
 		r.Post("/inventory/assets", s.opAssetsImport)
 		r.Post("/inventory/licenses", s.opLicensesImport)
@@ -694,6 +695,15 @@ func (s *server) opHandoffConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	opDo(s, w, r, func(org string, a opsit.Actor) (opsit.Handoff, error) {
 		return s.OpsIT.ConfirmHandoff(r.Context(), org, a, chi.URLParam(r, "id"), in.Title, in.Description)
+	})
+}
+
+// opHandoffSend creates the ticket in the ITSM through the gateway after the person confirmed it. When it cannot (no
+// connection, no write permission) the answer is the same hand-off with send_reason (a code) and the screen offers the
+// manual flow; it is not an error.
+func (s *server) opHandoffSend(w http.ResponseWriter, r *http.Request) {
+	opDo(s, w, r, func(org string, a opsit.Actor) (opsit.Handoff, error) {
+		return s.OpsIT.SendHandoff(r.Context(), org, a, chi.URLParam(r, "id"))
 	})
 }
 

@@ -3,8 +3,8 @@ package api_test
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"strings"
+	"net/url"
 	"testing"
 
 	"aiworkforce/backend/internal/api"
@@ -229,6 +229,6 @@ func TestDeptStartChampionLibraryScope(t *testing.T) {
 	e.json("POST", api1+"/request-library/"+id+"/restore", colleague, nil, 404) // a retired request does not exist for them
 	e.json("POST", api1+"/request-library/"+id+"/restore", champ, nil, 200)
 	e.json("POST", api1+"/request-library/"+id+"/restore", champ, nil, 409) // it is not retired any more
-	e.json("POST", api1+"/request-library", champ, req(p.dep), 403)         // another department
-	e.json("POST", api1+"/request-library", champ, req("general"), 403)     // nor the company's
+	e.json("POST", api1+"/request-library", champ, req(p.dep), 403)     // another department
+	e.json("POST", api1+"/request-library", champ, req("general"), 403) // nor the company's
 }
