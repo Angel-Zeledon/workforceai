@@ -706,17 +706,26 @@ def get_version(
     return _version_row(_get_version(db, _get(db, workspace_id, query_id), version))
 
 
-@router.post("/workspaces/{workspace_id}/queries/saved/{query_id}/run")
-def run_saved(
+def run_saved_query(
+    db: Session,
+    user: Any,
+    request: Request,
     workspace_id: str,
     query_id: str,
-    body: SavedRunBody,
-    request: Request,
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+    params: dict[str, Any] | None = None,
+    *,
+    limit: int | None = None,
     version: int | None = None,
-) -> dict:
-    """Run a saved query (the current or an older ``version``) with parameter values bound by type."""
+) -> dict[str, Any]:
+    """Run a saved query by id and return the result payload.
+
+    Stable entry point for other features (dashboard panels, scheduled reports).
+    The caller must be a member of ``workspace_id``; the same guard, row cap,
+    timeout and typed binding as an interactive run apply. Result keys:
+    ``columns`` ([{name, type}]), ``rows``, ``row_count``, ``truncated``,
+    ``row_limit``, ``elapsed_ms``, ``source``, ``mode``, ``sql``, ``saved_query``.
+    Raises ``ApiError`` (coded) on any failure.
+    """
     _require_access(user, db, workspace_id)
     q = _get(db, workspace_id, query_id)
     row: Any = q if version is None or version == q.version else _get_version(db, q, version)
@@ -738,8 +747,22 @@ def run_saved(
         sql=row.sql_text if row.mode == "sql" else None,
         spec=row.spec if row.mode == "visual" else None,
         parameters=row.parameters or [],
-        params=body.params,
-        limit=body.limit,
+        params=params or {},
+        limit=limit,
     )
     out["saved_query"] = {"id": q.id, "name": q.name, "version": row.version}
     return out
+
+
+@router.post("/workspaces/{workspace_id}/queries/saved/{query_id}/run")
+def run_saved(
+    workspace_id: str,
+    query_id: str,
+    body: SavedRunBody,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    version: int | None = None,
+) -> dict:
+    """Run a saved query (the current or an older ``version``) with parameter values bound by type."""
+    return run_saved_query(db, user, request, workspace_id, query_id, body.params, limit=body.limit, version=version)

@@ -43,7 +43,9 @@
       "list_text": "Lista de textos",
       "list_integer": "Lista de números enteros",
       "list_number": "Lista de números"
-    }
+    },
+    "add": "Añadir parámetro",
+    "addPlaceholder": "nombre"
   },
   "results": {
     "title": "Resultados",
@@ -54,6 +56,7 @@
     "sourceCut": "El archivo es más grande de lo que se puede consultar aquí, así que solo se usaron sus primeras filas.",
     "elapsed": "{{ms}} ms",
     "copyCsv": "Copiar como CSV",
+    "downloadCsv": "Descargar CSV",
     "copied": "Copiado"
   },
   "schema": {

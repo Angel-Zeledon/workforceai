@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Copy } from 'lucide-react';
+import { Copy, Download } from 'lucide-react';
 import type { QueryResult } from '@/api/queryTypes';
 import { Button } from '@/components/ui/Button';
 import { formatInteger, formatNumber } from '@/i18n/format';
@@ -16,10 +16,21 @@ export function ResultsGrid({ result }: { result: QueryResult | null }) {
   const { t } = useTranslation('queries');
   const [copied, setCopied] = useState(false);
   if (!result) return <p className="text-sm text-ink-500">{t('results.empty')}</p>;
-  const copy = () => {
+  const csv = () => {
     const lines = [result.columns.map((c) => csvCell(c.name)).join(',')];
     for (const r of result.rows) lines.push(r.map(csvCell).join(','));
-    void navigator.clipboard?.writeText(lines.join('\n')).then(() => setCopied(true));
+    return lines.join('\n');
+  };
+  const copy = () => {
+    void navigator.clipboard?.writeText(csv()).then(() => setCopied(true));
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv()], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'query-results.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   };
   return (
     <div className="space-y-2">
@@ -27,9 +38,14 @@ export function ResultsGrid({ result }: { result: QueryResult | null }) {
         <span>{t('results.rows', { n: formatInteger(result.row_count) })}</span>
         <span>{t('results.elapsed', { ms: formatInteger(result.elapsed_ms) })}</span>
         {result.rows.length > 0 ? (
-          <Button icon={Copy} onClick={copy}>
-            {copied ? t('results.copied') : t('results.copyCsv')}
-          </Button>
+          <>
+            <Button icon={Download} onClick={download}>
+              {t('results.downloadCsv')}
+            </Button>
+            <Button icon={Copy} onClick={copy}>
+              {copied ? t('results.copied') : t('results.copyCsv')}
+            </Button>
+          </>
         ) : null}
       </div>
       {result.truncated ? (

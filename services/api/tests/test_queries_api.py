@@ -468,3 +468,24 @@ def test_openapi_documents_the_queries_tag(client):
     assert tags.get("queries")
     used = {t for path in spec["paths"].values() for op in path.values() for t in op.get("tags", [])}
     assert "queries" in used
+
+
+def test_saved_query_writes_are_blocked_for_demo_accounts():
+    from pycaret_server.demo import route_restriction
+
+    base = "/api/v1/workspaces/{workspace_id}/queries/saved"
+    assert route_restriction("POST", base)
+    assert route_restriction("PATCH", base + "/{query_id}")
+    assert route_restriction("DELETE", base + "/{query_id}")
+    # Running stays open to demo accounts.
+    assert route_restriction("POST", "/api/v1/workspaces/{workspace_id}/queries/run") is None
+
+
+def test_run_saved_query_is_a_stable_entry_point():
+    import inspect
+
+    from pycaret_server.api.queries import run_saved_query
+
+    sig = inspect.signature(run_saved_query)
+    assert list(sig.parameters)[:6] == ["db", "user", "request", "workspace_id", "query_id", "params"]
+    assert {"limit", "version"} <= set(sig.parameters)

@@ -43,7 +43,9 @@
       "list_text": "List of text",
       "list_integer": "List of whole numbers",
       "list_number": "List of numbers"
-    }
+    },
+    "add": "Add parameter",
+    "addPlaceholder": "name"
   },
   "results": {
     "title": "Results",
@@ -54,6 +56,7 @@
     "sourceCut": "The file is larger than what can be queried here, so only its first rows were used.",
     "elapsed": "{{ms}} ms",
     "copyCsv": "Copy as CSV",
+    "downloadCsv": "Download CSV",
     "copied": "Copied"
   },
   "schema": {
