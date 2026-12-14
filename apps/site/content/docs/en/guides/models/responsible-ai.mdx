@@ -176,6 +176,11 @@ The scorecard documents how a model behaves; it is not legal advice and does not
 
 Assistants connected through the [MCP server](/docs/mcp/server/) can read the overview and the scorecard of a model.
 
+## What the model relies on, and files from the compute agent
+
+- **Overview tab, "What the model relies on".** The stored permutation importance of each column on held-out rows, with its spread, and the overfitting signal (score on training rows against rows the model never saw). It is computed when training finishes; without it the card says so (`GET /trials/{id}/explain`).
+- **Artifact tab, "Files from the compute agent".** The files your agent uploaded for a model and what became of each: quarantined (never opened on the server), verified, rejected or not checked. Only a verified ONNX graph has a download button (`GET /runs/{run}/trials/{trial}/agent-artifacts`).
+
 <CardGrid>
 <Card title="Read a run" href="/docs/guides/runs/read-a-run/">Metrics and plots of a candidate model.</Card>
 <Card title="Who it helps" href="/docs/guides/runs/uplift/">Estimate what an action really changes.</Card>

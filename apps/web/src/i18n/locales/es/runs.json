@@ -1715,7 +1715,13 @@
       "turnOff": "Desactivar",
       "checkNow": "Revisar ahora",
       "checking": "Revisando...",
-      "needTestOnly": "Elige primero arriba el archivo aparte y sus columnas."
+      "needTestOnly": "Elige primero arriba el archivo aparte y sus columnas.",
+      "history": "Comprobaciones pasadas",
+      "loadMore": "Cargar más",
+      "source": {
+        "manual": "manual",
+        "schedule": "programada"
+      }
     }
   },
   "fairness": {
@@ -2020,5 +2026,68 @@
     "close": "Cerrar",
     "done": "Exportada ({{points}} puntos de métricas).",
     "menu": "Exportar a W&B o Comet"
+  },
+  "agentArtifacts": {
+    "title": "Archivos del agente de cómputo",
+    "lead": "Lo que tu agente de cómputo envió para este modelo y lo que el servidor hizo con cada archivo. El archivo del modelo nunca se abre en el servidor.",
+    "download": "Descargar ONNX",
+    "status": {
+      "quarantined": "En cuarentena",
+      "verified": "Verificado",
+      "rejected": "Rechazado",
+      "unverified": "Sin comprobar"
+    },
+    "hint": {
+      "quarantined": "Se guarda como archivo que nadie abre en el servidor. Queda del lado de tu agente.",
+      "verified": "Se leyó de forma segura y es válido. Se puede descargar.",
+      "rejected": "La comprobación encontró un problema, así que no se usa.",
+      "unverified": "Guardado pero aún sin comprobar."
+    }
+  },
+  "trialExplain": {
+    "title": "En qué se apoya el modelo",
+    "lead": "Cuánto baja la puntuación en filas apartadas al barajar una columna. Barra más larga, más depende el modelo de esa columna.",
+    "none": "No se guardó explicación para este modelo. Se calcula al terminar el entrenamiento de una ejecución y puede faltar en modelos muy pequeños o personalizados.",
+    "state": {
+      "failed": "No se pudo calcular la explicación de este modelo.",
+      "skipped": "Se omitió la explicación de este modelo."
+    },
+    "overfitOk": "{{metric}}: {{train}} en filas de entrenamiento y {{holdout}} en filas apartadas. Sin señales de sobreajuste.",
+    "overfitFlag": "{{metric}}: {{train}} en filas de entrenamiento pero {{holdout}} en filas apartadas. El modelo podría estar memorizando los datos de entrenamiento.",
+    "shapNote": "También hay guardado un resumen SHAP por variable de este modelo."
+  },
+  "fairnessSummary": {
+    "title": "Resumen para informes",
+    "lead": "La evidencia de equidad guardada para este modelo en un formato estable, el que leen los informes de validación y los paquetes de evidencia. Aquí no se recalcula nada. Es evidencia de cribado, no una determinación legal.",
+    "overall": "En conjunto:",
+    "generated": "Generado {{date}}",
+    "parity": "Paridad entre grupos",
+    "decision": "En la decisión",
+    "monitoring": "Seguimiento",
+    "monitoringLine": "Última comprobación: {{status}}. {{count}} comprobaciones guardadas.",
+    "air": "razón más baja {{value}}",
+    "flags": "{{count}} alertas",
+    "empty": "Todavía no se ha hecho ningún análisis de equidad de este modelo.",
+    "download": "Descargar JSON",
+    "value": {
+      "flag": "Alerta",
+      "inconclusive": "No concluyente",
+      "ok": "Correcto",
+      "insufficient": "Pocas filas",
+      "not_assessed": "Sin evaluar",
+      "review": "Revisar",
+      "risk": "En riesgo"
+    },
+    "advisory": {
+      "review_cutoff": "Revisa el punto de corte.",
+      "check_labels": "Revisa las etiquetas con las que aprendió el modelo.",
+      "human_review": "Que una persona revise las decisiones.",
+      "collect_more_data": "Reúne más datos y vuelve a comprobar."
+    },
+    "limit": {
+      "screening_not_legal_determination": "Evidencia de cribado, no una determinación legal.",
+      "holdout_or_recent_decisions_only": "Basado solo en las filas apartadas o en decisiones recientes.",
+      "protected_attributes_supplied_by_customer": "Los atributos protegidos los aportas tú."
+    }
   }
 }

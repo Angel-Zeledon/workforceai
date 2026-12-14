@@ -117,7 +117,39 @@ export interface CreateJobBody {
   acknowledge_license?: boolean;
 }
 
+export interface HubLookup {
+  hub_id?: string;
+  name?: string;
+  license?: string;
+  license_url?: string;
+  commercial_use: CommercialUse;
+  non_commercial: boolean;
+  gated?: boolean;
+  in_catalog: boolean;
+}
+
+export interface DeployJobBody {
+  endpoint_name: string;
+  base_url?: string;
+  api_key?: string;
+  server_kind?: string;
+}
+
+export interface EvaluateJobBody {
+  base_endpoint: string;
+  tuned_endpoint: string;
+  checks?: Array<Record<string, unknown>>;
+}
+
 export const finetuneApi = {
+  lookup: (ws: string, hubId: string) =>
+    api
+      .get<HubLookup>(`/workspaces/${ws}/foundation-models/lookup`, { params: { hub_id: hubId } })
+      .then((r) => r.data),
+  deployJob: (id: string, body: DeployJobBody) =>
+    api.post<{ endpoint: { id?: string; name?: string }; provider_id: string }>(`/finetune/jobs/${id}/deploy`, body).then((r) => r.data),
+  evaluateJob: (id: string, body: EvaluateJobBody) =>
+    api.post<{ eval_run_id: string; set_id: string; rows: number }>(`/finetune/jobs/${id}/evaluate`, body).then((r) => r.data),
   models: (ws: string, f: CatalogFilters = {}) =>
     api
       .get<{ items: FoundationModel[]; total: number; checked_at: string }>(

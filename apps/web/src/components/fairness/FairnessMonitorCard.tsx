@@ -3,10 +3,12 @@
  * that serves this model. Re-uses the choices made in the panel above.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { deploymentsApi, fairnessMonitorApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/errors';
+import { trialInsightsApi, type FairnessCheckRow } from '@/api/trialInsights';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
@@ -107,6 +109,7 @@ export function FairnessMonitorCard({
               {!draft && <span className="text-xs text-ink-500">{t('fairnessDecision.monitor.needTestOnly')}</span>}
             </div>
           )}
+          <ChecksHistory deploymentId={dep.id} refreshKey={last?.id ?? ''} />
           {(save.error || check.error) && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {errorMessage(save.error ?? check.error)}
@@ -115,5 +118,50 @@ export function FairnessMonitorCard({
         </div>
       )}
     </Card>
+  );
+}
+
+const PAGE = 10;
+
+/** Past checks of the deployment, newest first, ten at a time. */
+export function ChecksHistory({ deploymentId, refreshKey }: { deploymentId: string; refreshKey: string }) {
+  const { t } = useTranslation('runs');
+  const text = t as unknown as (k: string, o?: Record<string, unknown>) => string;
+  const [extra, setExtra] = useState<FairnessCheckRow[]>([]);
+  const first = useQuery({
+    queryKey: ['fairness-checks', deploymentId, refreshKey],
+    queryFn: () => trialInsightsApi.fairnessChecks(deploymentId, PAGE, 0),
+    retry: false,
+  });
+  const more = useMutation({
+    mutationFn: () => trialInsightsApi.fairnessChecks(deploymentId, PAGE, PAGE + extra.length),
+    onSuccess: (r) => setExtra((e) => [...e, ...r.items]),
+  });
+  const rows = [...(first.data?.items ?? []), ...extra];
+  const total = first.data?.total ?? 0;
+  if (first.isPending || rows.length === 0) return null;
+  return (
+    <div>
+      <h4 className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-ink-500">
+        {t('fairnessDecision.monitor.history')}
+        <HelpTip id="runs.fairnessChecksHistory" />
+      </h4>
+      <ul className="mt-1 divide-y divide-ink-100 dark:divide-ink-800">
+        {rows.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-2 py-1 text-xs">
+            <span>{formatDateTime(c.created_at)}</span>
+            <span className="pill-neutral">{text(`fairnessDecision.status.${c.status}`)}</span>
+            <span>{t('fairnessDecision.monitor.flagsNow', { count: c.flags.length })}</span>
+            <span className="text-ink-500">{text(`fairnessDecision.monitor.source.${c.source === 'manual' ? 'manual' : 'schedule'}`)}</span>
+          </li>
+        ))}
+      </ul>
+      {rows.length < total && (
+        <Button disabled={more.isPending} onClick={() => more.mutate()}>
+          {t('fairnessDecision.monitor.loadMore')}
+        </Button>
+      )}
+      {more.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMessage(more.error)}</p>}
+    </div>
   );
 }

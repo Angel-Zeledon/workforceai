@@ -49,3 +49,11 @@ La cuenta de evaluación puede iniciar 3 trabajos de ajuste fino al mes. Cuentan
 | `GET /finetune/jobs/{id}/compare` | Base frente a ajustado |
 
 El cliente de Python los expone como `client.foundation_models` y `client.finetuning` (`create`, `wait`, `compare`). Las herramientas del asistente `list_foundation_models` y `list_finetune_jobs` leen los mismos datos.
+
+## En la app
+
+En el panel de ajuste fino, un trabajo terminado tiene más botones:
+
+- **Servir por la pasarela** (`POST /finetune/jobs/{id}/deploy`) crea un endpoint LLM. Un trabajo alojado solo necesita el nombre del endpoint. Un modelo que entrenaste tú necesita la dirección del servidor compatible con OpenAI que ejecutas, y una clave opcional.
+- **Evaluar con una prueba LLM** (`POST /finetune/jobs/{id}/evaluate`, trabajos alojados) puntúa las filas de evaluación del trabajo con un endpoint base y uno ajustado. Los resultados aparecen en endpoints LLM.
+- **Consultar un modelo del hub** (`GET /workspaces/{id}/foundation-models/lookup?hub_id=propietario/nombre`) muestra la licencia, si hay que pedir acceso y si el modelo está en el catálogo, antes de importarlo.

@@ -8,6 +8,7 @@ import { finetuneApi } from '@/api/finetune';
 import type { FineTuneJob, FineTuneMode, FoundationModel } from '@/api/finetune';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { DeployJobDialog, EvaluateJobDialog, HubLookup } from './JobDialogs';
 
 const MODES: FineTuneMode[] = ['classification', 'ner', 'llm_lora', 'llm_qlora', 'hosted'];
 
@@ -20,6 +21,8 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
   const [creating, setCreating] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [importing, setImporting] = useState<FoundationModel | null>(null);
+  const [deploying, setDeploying] = useState<FineTuneJob | null>(null);
+  const [evaluating, setEvaluating] = useState<FineTuneJob | null>(null);
 
   const models = useQuery({
     queryKey: ['foundation-models', wsId, kind, q, commercialOnly],
@@ -68,7 +71,8 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
         {jobs.data && jobs.data.length === 0 && <p className="text-sm text-neutral-500">{t('finetune.noJobs')}</p>}
         <ul className="space-y-2">
           {(jobs.data ?? []).map((j) => (
-            <JobRow key={j.id} job={j} onAct={(op) => act.mutate({ id: j.id, op })} onCompare={() => setCompareId(j.id)} />
+            <JobRow key={j.id} job={j} onAct={(op) => act.mutate({ id: j.id, op })} onCompare={() => setCompareId(j.id)}
+              onDeploy={() => setDeploying(j)} onEvaluate={() => setEvaluating(j)} />
           ))}
         </ul>
         {act.error && <p role="alert" className="text-sm text-red-600">{errorMessage(act.error)}</p>}
@@ -76,6 +80,7 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
 
       <div className="space-y-3">
         <h3 className="font-medium">{t('finetune.catalog')}</h3>
+        <HubLookup wsId={wsId} />
         <div className="flex flex-wrap items-center gap-3">
           <input className="input max-w-xs" aria-label={t('finetune.search')} placeholder={t('finetune.search')}
             value={q} onChange={(e) => setQ(e.target.value)} />
@@ -132,15 +137,19 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
         <CreateDialog wsId={wsId} models={models.data?.items ?? []} initial={creating} onClose={() => setCreating(null)}
           onCreated={() => { setCreating(null); void invalidate(); }} />
       )}
+      {deploying && <DeployJobDialog wsId={wsId} job={deploying} onClose={() => setDeploying(null)} />}
+      {evaluating && <EvaluateJobDialog wsId={wsId} job={evaluating} onClose={() => setEvaluating(null)} />}
       {compareId && <CompareDialog id={compareId} onClose={() => setCompareId(null)} />}
     </section>
   );
 }
 
-function JobRow({ job, onAct, onCompare }: {
+function JobRow({ job, onAct, onCompare, onDeploy, onEvaluate }: {
   job: FineTuneJob;
   onAct: (op: 'cancel' | 'refresh' | 'remove') => void;
   onCompare: () => void;
+  onDeploy: () => void;
+  onEvaluate: () => void;
 }) {
   const { t } = useTranslation('models');
   const active = job.status === 'queued' || job.status === 'running';
@@ -158,6 +167,8 @@ function JobRow({ job, onAct, onCompare }: {
         {job.mode === 'hosted' && active && <button type="button" className="btn-secondary text-xs" onClick={() => onAct('refresh')}>{t('finetune.refresh')}</button>}
         {active && <button type="button" className="btn-secondary text-xs" onClick={() => onAct('cancel')}>{t('finetune.cancel')}</button>}
         {job.status === 'succeeded' && <button type="button" className="btn-secondary text-xs" onClick={onCompare}>{t('finetune.compare')}</button>}
+        {job.status === 'succeeded' && (job.mode === 'hosted' || job.mode === 'llm_lora' || job.mode === 'llm_qlora') && <button type="button" className="btn-secondary text-xs" onClick={onDeploy}>{t('finetune.deploy.open_btn')}</button>}
+        {job.status === 'succeeded' && job.mode === 'hosted' && <button type="button" className="btn-secondary text-xs" onClick={onEvaluate}>{t('finetune.evaluate.open_btn')}</button>}
         {!active && <button type="button" className="btn-secondary text-xs" onClick={() => onAct('remove')}>{t('finetune.delete')}</button>}
       </div>
     </li>

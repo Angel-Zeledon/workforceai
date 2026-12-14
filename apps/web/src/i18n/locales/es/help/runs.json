@@ -841,5 +841,65 @@
   "metricPreview": {
     "title": "Probar una métrica",
     "body": "Evalúa la expresión con las dos listas cortas que escribes, para ver su valor antes de guardarla. No se guarda nada ni se leen datos tuyos."
+  },
+  "ftDeployName": {
+    "title": "Nombre del endpoint",
+    "body": "El nombre con el que se llama a este modelo en la pasarela. Letras, números y guiones. Debe ser único en el espacio de trabajo."
+  },
+  "ftDeployUrl": {
+    "title": "Dirección del servidor",
+    "body": "La URL base del servidor compatible con OpenAI que ejecuta tu modelo ajustado (por ejemplo un servidor vLLM). La pasarela envía allí las peticiones."
+  },
+  "ftDeployKey": {
+    "title": "Clave del servidor",
+    "body": "Solo hace falta si tu servidor pide una clave. Se guarda cifrada y no se vuelve a mostrar."
+  },
+  "ftDeployKind": {
+    "title": "Tipo de servidor",
+    "body": "Qué tipo de servidor responde en esa dirección. Decide detalles menores de cómo le habla la pasarela. Si dudas, elige la opción compatible con OpenAI."
+  },
+  "ftEvalBase": {
+    "title": "Endpoint del modelo base",
+    "body": "El endpoint de la pasarela que sirve el modelo original. Se puntúa con las mismas filas que el ajustado."
+  },
+  "ftEvalTuned": {
+    "title": "Endpoint del modelo ajustado",
+    "body": "El endpoint de la pasarela que sirve tu modelo ajustado. Si no aparece en la lista, despliega antes el trabajo."
+  },
+  "ftEvalCheck": {
+    "title": "Cómo puntuar",
+    "body": "La regla que decide si una respuesta es correcta. Igual al texto esperado sirve para respuestas cortas; JSON válido sirve para salidas estructuradas."
+  },
+  "ftHubLookup": {
+    "title": "Modelo del hub",
+    "body": "Escribe propietario/nombre de un modelo que no está en el catálogo para leer su licencia y si hay que pedir acceso, antes de importarlo."
+  },
+  "agentArtifacts": {
+    "title": "Archivos del agente de cómputo",
+    "body": "Archivos que tu agente de cómputo subió para este modelo. El modelo queda en cuarentena; solo se puede descargar un grafo ONNX verificado."
+  },
+  "agentArtifactSha": {
+    "title": "SHA-256",
+    "body": "Una huella del archivo. Si lo descargas o lo mueves, la misma huella demuestra que no ha cambiado."
+  },
+  "trialExplain": {
+    "title": "En qué se apoya el modelo",
+    "body": "Importancia por permutación: se baraja cada columna en filas apartadas y se mide cuánto baja la puntuación. Una bajada grande indica que el modelo depende de esa columna."
+  },
+  "trialOverfit": {
+    "title": "Señal de sobreajuste",
+    "body": "Compara la puntuación en filas de entrenamiento con la de filas que el modelo nunca vio. Una diferencia grande indica que memorizó los datos de entrenamiento."
+  },
+  "fairnessSummary": {
+    "title": "Resumen para informes",
+    "body": "Los resultados de equidad guardados en un formato fijo que leen los informes y los paquetes de evidencia. Es evidencia de cribado, no una determinación legal."
+  },
+  "fairnessSummaryStatus": {
+    "title": "Estado general",
+    "body": "El resultado más serio entre la paridad por grupos, la equidad en la decisión y el seguimiento. Alerta significa que una persona debe mirarlo."
+  },
+  "fairnessChecksHistory": {
+    "title": "Comprobaciones pasadas",
+    "body": "Cada comprobación programada o manual de las decisiones recientes del despliegue que sirve este modelo, de la más reciente a la más antigua."
   }
 }
