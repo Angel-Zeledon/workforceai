@@ -172,6 +172,8 @@ func validLocale(v string) (string, error) {
 		return "es", nil
 	case "en":
 		return "en", nil
+	case "pt", "pt-br":
+		return "pt", nil
 	}
 	return "", fmt.Errorf("%w: unsupported locale %q", domain.ErrInvalid, v)
 }
@@ -641,6 +643,9 @@ func (s *OrgConfig) Catalog() *catalog.Catalog { return s.cat() }
 // else the organization language, else Spanish.
 func (s *OrgConfig) Locale(ctx context.Context, explicit string) string {
 	if explicit != "" {
+		if loc := ApprovalLocale(explicit); loc == "pt" {
+			return "pt"
+		}
 		return catalog.NormalizeLocale(explicit)
 	}
 	if st, err := s.Store.GetOrgSettings(ctx, s.org(ctx)); err == nil && st.Locale != "" {

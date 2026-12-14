@@ -92,7 +92,9 @@ def normalize_desk(res: _DeskLLM, req: ChatReplyRequest) -> tuple[str, list[str]
 
 
 def _escalate_text(req: ChatReplyRequest) -> str:
-    dept = _one_line(req.desk.department if req.desk else "", 120) or ("the department" if req.locale == "en" else "el departamento")
+    dept = _one_line(req.desk.department if req.desk else "", 120) or {"en": "the department", "pt": "o departamento"}.get(req.locale, "el departamento")
+    if req.locale == "pt":
+        return f"Não encontrei isso nos documentos publicados, então estou encaminhando a sua pergunta a uma pessoa de {dept}."
     if req.locale == "en":
         return f"I could not find that in the published documents, so I am passing your question to a person of {dept}."
     return f"No encuentro eso en los documentos publicados, así que le paso tu pregunta a una persona de {dept}."
@@ -124,5 +126,5 @@ def sim_desk_reply(req: ChatReplyRequest) -> tuple[str, list[str], bool]:
         return _escalate_text(req), [], True
     name, text = best
     sentence = next((s.strip() for s in re.split(r"(?<=[.!?])\s+|\n", text) if q & _words(s)), text[:200])
-    lead = f"According to {name}: " if req.locale == "en" else f"Según {name}: "
+    lead = {"en": f"According to {name}: ", "pt": f"Segundo {name}: "}.get(req.locale, f"Según {name}: ")
     return (lead + sentence)[:MAX_ANSWER_CHARS], [name], False

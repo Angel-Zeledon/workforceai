@@ -466,6 +466,9 @@ func cmdLanguage(c *cmdCall) (*cmdResult, *cmdFail) {
 		return nil, c.serviceFail(err)
 	}
 	// the confirmation is in the language that was just chosen
+	if loc == "pt" {
+		return msgResult("Idioma alterado", "O idioma da organização agora é português.", map[string]any{"locale": loc}), nil
+	}
 	if loc == "en" {
 		return msgResult("Language changed", "The organization language is now English.", map[string]any{"locale": loc}), nil
 	}

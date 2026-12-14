@@ -82,7 +82,7 @@ func (s *server) nyPilot(r *http.Request, v nyViewer) needsyou.Source {
 			return nil, err
 		}
 		dir := s.pilotDirection(r)
-		lang := s.orgLang(ctx)
+		lang := s.orgLocaleCode(ctx)
 		now := s.Pilots.NowUTC()
 		var out []needsyou.Item
 		for _, p := range ps {
@@ -105,6 +105,17 @@ func pilotUrgency(left int) string {
 }
 
 func pilotDueText(lang string, left int) string {
+	if lang == "pt" {
+		switch {
+		case left < 0:
+			return "A data de decisão passou: prorrogue, converta ou encerre o piloto."
+		case left == 0:
+			return "A decisão é hoje: prorrogue, converta ou encerre o piloto."
+		case left == 1:
+			return "Falta 1 dia para decidir: prorrogue, converta ou encerre o piloto."
+		}
+		return "Faltam " + strconv.Itoa(left) + " dias para decidir: prorrogue, converta ou encerre o piloto."
+	}
 	if lang == "en" {
 		switch {
 		case left < 0:
@@ -347,11 +358,11 @@ func (s *server) pilotDecideFail(w http.ResponseWriter, r *http.Request, err err
 	var be *pilots.BlockedError
 	switch {
 	case errors.Is(err, pilots.ErrOwnerOnly):
-		codeMsg(w, http.StatusForbidden, "pilot_owner_only", pilotMsg(s.orgLang(r.Context()), "owner", nil))
+		codeMsg(w, http.StatusForbidden, "pilot_owner_only", pilotMsg(s.orgLocaleCode(r.Context()), "owner", nil))
 	case errors.Is(err, pilots.ErrNameMismatch):
-		codeMsg(w, http.StatusBadRequest, "pilot_confirm_name", pilotMsg(s.orgLang(r.Context()), "name", nil))
+		codeMsg(w, http.StatusBadRequest, "pilot_confirm_name", pilotMsg(s.orgLocaleCode(r.Context()), "name", nil))
 	case errors.As(err, &be):
-		codeMsg(w, http.StatusConflict, "pilot_delete_blocked", pilotMsg(s.orgLang(r.Context()), "blocked", be.Reasons))
+		codeMsg(w, http.StatusConflict, "pilot_delete_blocked", pilotMsg(s.orgLocaleCode(r.Context()), "blocked", be.Reasons))
 	default:
 		s.fail(w, err)
 	}
@@ -366,11 +377,26 @@ var pilotBlockText = map[string]map[string]string{
 		pilots.BlockDepartments: "hay departamentos fuera del piloto que se usan", pilots.BlockUnverified: "no se pudo comprobar si la empresa se usa fuera del piloto"},
 	"en": {pilots.BlockConverted: "a pilot already became a contract", pilots.BlockOtherPilot: "another pilot is open", pilots.BlockPaidPlan: "the company has a paid plan",
 		pilots.BlockDepartments: "departments outside the pilot are in use", pilots.BlockUnverified: "it could not be checked whether the company is used outside the pilot"},
+	"pt": {pilots.BlockConverted: "um piloto já virou contrato", pilots.BlockOtherPilot: "há outro piloto aberto", pilots.BlockPaidPlan: "a empresa tem um plano pago",
+		pilots.BlockDepartments: "há departamentos fora do piloto que estão em uso", pilots.BlockUnverified: "não foi possível verificar se a empresa é usada fora do piloto"},
 }
 
 func pilotMsg(lang, kind string, reasons []string) string {
-	if lang != "en" {
+	if lang != "en" && lang != "pt" {
 		lang = "es"
+	}
+	if lang == "pt" {
+		switch kind {
+		case "owner":
+			return "Somente o dono da empresa pode encerrar um piloto cujos dados são apagados. Peça a ele que faça isso."
+		case "name":
+			return "Para encerrar um piloto cujos dados são apagados, digite o nome exato da empresa."
+		}
+		parts := make([]string, 0, len(reasons))
+		for _, r := range reasons {
+			parts = append(parts, pilotBlockText[lang][r])
+		}
+		return "Não é possível apagar as informações da empresa porque ela é usada fora do piloto: " + strings.Join(parts, "; ") + ". Altere o tratamento dos dados para conservá-los ou resolva isso primeiro."
 	}
 	es := lang == "es"
 	switch kind {

@@ -139,9 +139,12 @@ func capItems(in []Item) []Item {
 
 // ---- texts (organization language: es default, en) ----
 
-func tr(loc, es, en string) string {
-	if loc == "en" {
+func tr(loc, es, en, pt string) string {
+	switch loc {
+	case "en":
 		return en
+	case "pt":
+		return pt
 	}
 	return es
 }
@@ -150,7 +153,7 @@ func quoteList(items []Item, loc string, render func(Item) string) string {
 	parts := make([]string, 0, len(items))
 	for _, it := range items {
 		if it.Status == "more" {
-			parts = append(parts, tr(loc, it.Title+" más", it.Title+" more"))
+			parts = append(parts, tr(loc, it.Title+" más", it.Title+" more", it.Title+" a mais"))
 			continue
 		}
 		parts = append(parts, render(it))
@@ -158,39 +161,39 @@ func quoteList(items []Item, loc string, render func(Item) string) string {
 	return strings.Join(parts, "; ")
 }
 
-func q(loc, s string) string { return tr(loc, "«"+s+"»", "“"+s+"”") }
+func q(loc, s string) string { return tr(loc, "«"+s+"»", "“"+s+"”", "“"+s+"”") }
 
 // standupLines renders the 2 or 3 sentences of a stand-up entry (blockers only when there are some).
 func standupLines(e Entry, loc string) []string {
 	var did, will string
 	if len(e.Done) == 0 {
-		did = tr(loc, "Hice: sin tareas terminadas desde el último stand-up.", "Did: no finished tasks since the last stand-up.")
+		did = tr(loc, "Hice: sin tareas terminadas desde el último stand-up.", "Did: no finished tasks since the last stand-up.", "Fiz: nenhuma tarefa concluída desde o último stand-up.")
 	} else {
-		did = tr(loc, "Hice: ", "Did: ") + quoteList(e.Done, loc, func(it Item) string {
+		did = tr(loc, "Hice: ", "Did: ", "Fiz: ") + quoteList(e.Done, loc, func(it Item) string {
 			if it.Status == ItemFailed {
-				return q(loc, it.Title) + tr(loc, " (falló)", " (failed)")
+				return q(loc, it.Title) + tr(loc, " (falló)", " (failed)", " (falhou)")
 			}
 			return q(loc, it.Title)
 		}) + "."
 	}
 	if len(e.Next) == 0 {
-		will = tr(loc, "Haré: nada asignado; disponible para nuevo trabajo.", "Next: nothing assigned; available for new work.")
+		will = tr(loc, "Haré: nada asignado; disponible para nuevo trabajo.", "Next: nothing assigned; available for new work.", "Farei: nada atribuído; disponível para novo trabalho.")
 	} else {
-		will = tr(loc, "Haré: ", "Next: ") + quoteList(e.Next, loc, func(it Item) string {
+		will = tr(loc, "Haré: ", "Next: ", "Farei: ") + quoteList(e.Next, loc, func(it Item) string {
 			if it.Status == ItemRunning {
-				return q(loc, it.Title) + tr(loc, " (en curso)", " (in progress)")
+				return q(loc, it.Title) + tr(loc, " (en curso)", " (in progress)", " (em andamento)")
 			}
 			return q(loc, it.Title)
 		}) + "."
 	}
 	lines := []string{did, will}
 	if len(e.Blockers) > 0 {
-		lines = append(lines, tr(loc, "Bloqueos: ", "Blockers: ")+quoteList(e.Blockers, loc, func(it Item) string {
+		lines = append(lines, tr(loc, "Bloqueos: ", "Blockers: ", "Bloqueios: ")+quoteList(e.Blockers, loc, func(it Item) string {
 			switch it.Status {
 			case ItemBlocked:
-				return q(loc, it.Title) + tr(loc, " está bloqueada", " is blocked")
+				return q(loc, it.Title) + tr(loc, " está bloqueada", " is blocked", " está bloqueada")
 			default:
-				return tr(loc, "espero aprobación de ", "waiting for approval of ") + q(loc, it.Title)
+				return tr(loc, "espero aprobación de ", "waiting for approval of ", "aguardo a aprovação de ") + q(loc, it.Title)
 			}
 		})+".")
 	}
@@ -237,7 +240,7 @@ func retroEntry(a domain.Agent, d *agentData, from, to time.Time, qs QualitySnap
 			st.Rejected++
 			line := q(loc, clipTitle(ap.Title))
 			if n := strings.TrimSpace(ap.Note); n != "" {
-				line += tr(loc, " — motivo: ", " — reason: ") + clipTitle(n)
+				line += tr(loc, " — motivo: ", " — reason: ", " — motivo: ") + clipTitle(n)
 			}
 			rejected = append(rejected, line)
 		}
@@ -255,16 +258,18 @@ func retroEntry(a domain.Agent, d *agentData, from, to time.Time, qs QualitySnap
 	var cands []cand
 	if st.Rejected >= minSignalCount {
 		cands = append(cands, cand{st.Rejected, Proposal{Kind: ProposalInstructionNote, Signal: SignalRejected,
-			Title: tr(loc, "Explicar mejor mis solicitudes de aprobación", "Explain my approval requests better"),
+			Title: tr(loc, "Explicar mejor mis solicitudes de aprobación", "Explain my approval requests better", "Explicar melhor meus pedidos de aprovação"),
 			Text: tr(loc, fmt.Sprintf("Antes de pedir una aprobación, explica en una línea por qué la acción es necesaria, qué datos usaste y qué pasa si se rechaza; confirma destinatarios, importes y fechas. (Retro: %d aprobaciones rechazadas en la semana.)", st.Rejected),
-				fmt.Sprintf("Before asking for an approval, explain in one line why the action is needed, which data you used and what happens if it is rejected; double-check recipients, amounts and dates. (Retro: %d approvals rejected this week.)", st.Rejected)),
+				fmt.Sprintf("Before asking for an approval, explain in one line why the action is needed, which data you used and what happens if it is rejected; double-check recipients, amounts and dates. (Retro: %d approvals rejected this week.)", st.Rejected),
+				fmt.Sprintf("Antes de pedir uma aprovação, explique em uma linha por que a ação é necessária, quais dados você usou e o que acontece se ela for rejeitada; confirme destinatários, valores e datas. (Retro: %d aprovações rejeitadas na semana.)", st.Rejected)),
 			Evidence: firstN(rejected, maxEvidence)}})
 	}
 	if st.Reworks >= minSignalCount {
 		cands = append(cands, cand{st.Reworks, Proposal{Kind: ProposalInstructionNote, Signal: SignalReworks,
-			Title: tr(loc, "Revisar mi entrega antes de terminar", "Check my work before finishing"),
+			Title: tr(loc, "Revisar mi entrega antes de terminar", "Check my work before finishing", "Revisar minha entrega antes de concluir"),
 			Text: tr(loc, fmt.Sprintf("Antes de dar una tarea por terminada, compara tu entrega con lo que se pidió y con los criterios de aceptación, punto por punto. (Retro: la revisión pidió rehacer %d entregas en la semana.)", st.Reworks),
-				fmt.Sprintf("Before marking a task as done, compare your work with what was asked and with the acceptance criteria, point by point. (Retro: the review asked to redo %d deliverables this week.)", st.Reworks)),
+				fmt.Sprintf("Before marking a task as done, compare your work with what was asked and with the acceptance criteria, point by point. (Retro: the review asked to redo %d deliverables this week.)", st.Reworks),
+				fmt.Sprintf("Antes de dar uma tarefa por concluída, compare sua entrega com o que foi pedido e com os critérios de aceitação, ponto a ponto. (Retro: a revisão pediu para refazer %d entregas na semana.)", st.Reworks)),
 			Evidence: firstN(reworked, maxEvidence)}})
 	}
 	if st.TasksFailed >= minSignalCount {
@@ -273,26 +278,30 @@ func retroEntry(a domain.Agent, d *agentData, from, to time.Time, qs QualitySnap
 			ev = append(ev, q(loc, f))
 		}
 		cands = append(cands, cand{st.TasksFailed, Proposal{Kind: ProposalInstructionNote, Signal: SignalFailed,
-			Title: tr(loc, "Pedir lo que me falta al empezar", "Ask for what I am missing up front"),
+			Title: tr(loc, "Pedir lo que me falta al empezar", "Ask for what I am missing up front", "Pedir o que me falta logo no início"),
 			Text: tr(loc, fmt.Sprintf("Si te falta un dato, un archivo o un permiso, dilo al empezar y pide lo que necesitas en lugar de seguir; si no puedes terminar, explica en una línea por qué. (Retro: %d tareas fallidas en la semana.)", st.TasksFailed),
-				fmt.Sprintf("If you are missing a piece of data, a file or a permission, say so at the start and ask for it instead of carrying on; if you cannot finish, explain why in one line. (Retro: %d failed tasks this week.)", st.TasksFailed)),
+				fmt.Sprintf("If you are missing a piece of data, a file or a permission, say so at the start and ask for it instead of carrying on; if you cannot finish, explain why in one line. (Retro: %d failed tasks this week.)", st.TasksFailed),
+				fmt.Sprintf("Se faltar um dado, um arquivo ou uma permissão, diga logo no início e peça o que precisa em vez de seguir adiante; se não puder concluir, explique em uma linha por quê. (Retro: %d tarefas com falha na semana.)", st.TasksFailed)),
 			Evidence: firstN(ev, maxEvidence)}})
 	}
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].n > cands[j].n })
 	if hasQuality && qs.Score != nil && (qs.Level == quality.LevelFair || qs.Level == quality.LevelNeedsWork || qs.Trend == quality.TrendDown) {
 		ev := []string{tr(loc, fmt.Sprintf("Puntaje de calidad %d (%s), tendencia %s", *qs.Score, qs.Level, qs.Trend),
-			fmt.Sprintf("Quality score %d (%s), trend %s", *qs.Score, qs.Level, qs.Trend))}
+			fmt.Sprintf("Quality score %d (%s), trend %s", *qs.Score, qs.Level, qs.Trend),
+			fmt.Sprintf("Pontuação de qualidade %d (%s), tendência %s", *qs.Score, qs.Level, qs.Trend))}
 		if bestDone != "" {
 			cands = append(cands, cand{0, Proposal{Kind: ProposalSkillSuggestion, Signal: SignalQuality,
-				Title: tr(loc, "Guardar como habilidad mi mejor procedimiento", "Save my best procedure as a skill"),
+				Title: tr(loc, "Guardar como habilidad mi mejor procedimiento", "Save my best procedure as a skill", "Salvar como habilidade meu melhor procedimento"),
 				Text: tr(loc, "Guarda como habilidad (borrador que revisa un administrador) cómo se resolvió la tarea que salió bien, para repetir el mismo procedimiento en las próximas.",
-					"Save as a skill (a draft an administrator reviews) how the task that went well was solved, to repeat the same procedure next time."),
+					"Save as a skill (a draft an administrator reviews) how the task that went well was solved, to repeat the same procedure next time.",
+					"Salve como habilidade (rascunho que um administrador revisa) como a tarefa que deu certo foi resolvida, para repetir o mesmo procedimento nas próximas."),
 				Evidence: append(ev, q(loc, bestDone))}})
 		} else {
 			cands = append(cands, cand{0, Proposal{Kind: ProposalInstructionNote, Signal: SignalQuality,
-				Title: tr(loc, "Confirmar el objetivo antes de empezar", "Confirm the goal before starting"),
+				Title: tr(loc, "Confirmar el objetivo antes de empezar", "Confirm the goal before starting", "Confirmar o objetivo antes de começar"),
 				Text: tr(loc, "Antes de empezar, resume en una línea qué te pidieron y cómo sabrás que está bien hecho; si algo no está claro, pregúntalo.",
-					"Before starting, sum up in one line what you were asked and how you will know it is done well; if something is unclear, ask."),
+					"Before starting, sum up in one line what you were asked and how you will know it is done well; if something is unclear, ask.",
+					"Antes de começar, resuma em uma linha o que foi pedido e como você saberá que está bem feito; se algo não estiver claro, pergunte."),
 				Evidence: ev}})
 		}
 	}
@@ -322,13 +331,13 @@ func firstN(in []string, n int) []string {
 func levelText(level, loc string) string {
 	switch level {
 	case quality.LevelExcellent:
-		return tr(loc, "excelente", "excellent")
+		return tr(loc, "excelente", "excellent", "excelente")
 	case quality.LevelGood:
-		return tr(loc, "bueno", "good")
+		return tr(loc, "bueno", "good", "bom")
 	case quality.LevelFair:
-		return tr(loc, "regular", "fair")
+		return tr(loc, "regular", "fair", "regular")
 	case quality.LevelNeedsWork:
-		return tr(loc, "necesita atención", "needs attention")
+		return tr(loc, "necesita atención", "needs attention", "precisa de atenção")
 	}
 	return level
 }
@@ -336,16 +345,18 @@ func levelText(level, loc string) string {
 func retroLines(e Entry, proposals int, loc string) []string {
 	st := e.Retro
 	week := tr(loc, fmt.Sprintf("Semana: %d tareas hechas, %d fallidas, %d aprobaciones rechazadas, %d retrabajos.", st.TasksDone, st.TasksFailed, st.Rejected, st.Reworks),
-		fmt.Sprintf("Week: %d tasks done, %d failed, %d approvals rejected, %d reworks.", st.TasksDone, st.TasksFailed, st.Rejected, st.Reworks))
+		fmt.Sprintf("Week: %d tasks done, %d failed, %d approvals rejected, %d reworks.", st.TasksDone, st.TasksFailed, st.Rejected, st.Reworks),
+		fmt.Sprintf("Semana: %d tarefas concluídas, %d com falha, %d aprovações rejeitadas, %d retrabalhos.", st.TasksDone, st.TasksFailed, st.Rejected, st.Reworks))
 	if st.Score != nil {
-		week += tr(loc, fmt.Sprintf(" Puntaje de calidad %d (%s).", *st.Score, levelText(st.Level, loc)), fmt.Sprintf(" Quality score %d (%s).", *st.Score, levelText(st.Level, loc)))
+		week += tr(loc, fmt.Sprintf(" Puntaje de calidad %d (%s).", *st.Score, levelText(st.Level, loc)), fmt.Sprintf(" Quality score %d (%s).", *st.Score, levelText(st.Level, loc)), fmt.Sprintf(" Pontuação de qualidade %d (%s).", *st.Score, levelText(st.Level, loc)))
 	}
-	prop := tr(loc, "Sin propuestas: ninguna señal se repitió en la semana.", "No proposals: no signal repeated this week.")
+	prop := tr(loc, "Sin propuestas: ninguna señal se repitió en la semana.", "No proposals: no signal repeated this week.", "Sem propostas: nenhum sinal se repetiu na semana.")
 	if proposals == 1 {
-		prop = tr(loc, "Propongo 1 mejora a mi trabajo (pendiente de que una persona la acepte).", "I propose 1 improvement to my work (pending a person's decision).")
+		prop = tr(loc, "Propongo 1 mejora a mi trabajo (pendiente de que una persona la acepte).", "I propose 1 improvement to my work (pending a person's decision).", "Proponho 1 melhoria no meu trabalho (pendente da aceitação de uma pessoa).")
 	} else if proposals > 1 {
 		prop = tr(loc, fmt.Sprintf("Propongo %d mejoras a mi trabajo (pendientes de que una persona las acepte).", proposals),
-			fmt.Sprintf("I propose %d improvements to my work (pending a person's decision).", proposals))
+			fmt.Sprintf("I propose %d improvements to my work (pending a person's decision).", proposals),
+			fmt.Sprintf("Proponho %d melhorias no meu trabalho (pendentes da aceitação de uma pessoa).", proposals))
 	}
 	return []string{week, prop}
 }
@@ -363,7 +374,8 @@ func deterministicSummary(r Ritual, proposals int, loc string) string {
 			}
 		}
 		return tr(loc, fmt.Sprintf("Retrospectiva semanal con %d agentes: %d tareas hechas, %d fallidas, %d aprobaciones rechazadas, %d retrabajos; %d propuestas de mejora pendientes de decisión.", present, done, failed, rejected, reworks, proposals),
-			fmt.Sprintf("Weekly retrospective with %d agents: %d tasks done, %d failed, %d approvals rejected, %d reworks; %d improvement proposals awaiting a decision.", present, done, failed, rejected, reworks, proposals))
+			fmt.Sprintf("Weekly retrospective with %d agents: %d tasks done, %d failed, %d approvals rejected, %d reworks; %d improvement proposals awaiting a decision.", present, done, failed, rejected, reworks, proposals),
+			fmt.Sprintf("Retrospectiva semanal com %d agentes: %d tarefas concluídas, %d com falha, %d aprovações rejeitadas, %d retrabalhos; %d propostas de melhoria pendentes de decisão.", present, done, failed, rejected, reworks, proposals))
 	}
 	var done, next, blocked, quiet int
 	for _, e := range r.Entries {
@@ -373,7 +385,8 @@ func deterministicSummary(r Ritual, proposals int, loc string) string {
 		}
 	}
 	return tr(loc, fmt.Sprintf("Stand-up con %d agentes: %d tareas terminadas, %d por hacer, %d bloqueos; %d sin novedades.", present, done, next, blocked, quiet),
-		fmt.Sprintf("Stand-up with %d agents: %d tasks finished, %d to do, %d blockers; %d with nothing new.", present, done, next, blocked, quiet))
+		fmt.Sprintf("Stand-up with %d agents: %d tasks finished, %d to do, %d blockers; %d with nothing new.", present, done, next, blocked, quiet),
+		fmt.Sprintf("Stand-up com %d agentes: %d tarefas concluídas, %d a fazer, %d bloqueios; %d sem novidades.", present, done, next, blocked, quiet))
 }
 
 // realCount counts the items of a list, expanding the "+N" marker.
@@ -395,9 +408,9 @@ func realCount(items []Item) int {
 func chatNote(r Ritual, loc string) string {
 	var b strings.Builder
 	if r.Kind == KindRetro {
-		b.WriteString(tr(loc, "Retrospectiva semanal", "Weekly retrospective"))
+		b.WriteString(tr(loc, "Retrospectiva semanal", "Weekly retrospective", "Retrospectiva semanal"))
 	} else {
-		b.WriteString(tr(loc, "Stand-up diario", "Daily stand-up"))
+		b.WriteString(tr(loc, "Stand-up diario", "Daily stand-up", "Stand-up diário"))
 	}
 	b.WriteString("\n" + r.Summary + "\n")
 	var quiet []string
@@ -412,14 +425,14 @@ func chatNote(r Ritual, loc string) string {
 		}
 	}
 	if len(quiet) > 0 {
-		b.WriteString("\n" + tr(loc, "Sin novedades: ", "Nothing new: ") + strings.Join(quiet, ", ") + "\n")
+		b.WriteString("\n" + tr(loc, "Sin novedades: ", "Nothing new: ", "Sem novidades: ") + strings.Join(quiet, ", ") + "\n")
 	}
 	if len(r.Absent) > 0 {
 		names := make([]string, 0, len(r.Absent))
 		for _, a := range r.Absent {
 			names = append(names, a.Name)
 		}
-		b.WriteString(tr(loc, "En pausa (no participan): ", "Paused (not taking part): ") + strings.Join(names, ", ") + "\n")
+		b.WriteString(tr(loc, "En pausa (no participan): ", "Paused (not taking part): ", "Em pausa (não participam): ") + strings.Join(names, ", ") + "\n")
 	}
 	return strings.TrimSpace(b.String())
 }

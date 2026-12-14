@@ -30,12 +30,14 @@ class HouseRules(_Base):
     templates: str = ""
 
 
-Locale = Literal["es", "en"]
+Locale = Literal["es", "en", "pt"]
 
 
 def normalize_locale(value: Any) -> str:
-    """Map "en", "en-US", "EN_us" -> "en"; anything else (or empty) -> "es"."""
+    """Map "en", "en-US", "EN_us" -> "en"; "pt", "pt-BR", "pt_BR" -> "pt"; anything else (or empty) -> "es"."""
     v = str(value or "").strip().lower().replace("_", "-")
+    if v == "pt" or v.startswith("pt-"):
+        return "pt"
     return "en" if v == "en" or v.startswith("en-") else "es"
 
 

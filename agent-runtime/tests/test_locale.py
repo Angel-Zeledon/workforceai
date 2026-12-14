@@ -30,23 +30,25 @@ def test_locale_defaults_to_spanish_and_normalizes():
     assert PlanRequest(request_text="x").locale == "es"
     assert PlanRequest(request_text="x", locale="en-US").locale == "en"
     assert PlanRequest(request_text="x", locale="fr").locale == "es"
+    assert PlanRequest(request_text="x", locale="pt-BR").locale == "pt"
+    assert PlanRequest(request_text="x", locale="PT_br").locale == "pt"
     assert RunTaskRequest(**run_req()).locale == "es"
     assert ConsultRequest(from_agent_id="a", to_agent_id="b", question="q", locale="EN").locale == "en"
     assert SynthesizeRequest(request_text="x").locale == "es"
 
 
-@pytest.mark.parametrize("locale,title_word", [("es", "Analizar"), ("en", "Analyze")])
+@pytest.mark.parametrize("locale,title_word", [("es", "Analizar"), ("en", "Analyze"), ("pt", "Analisar")])
 def test_plan_locale(locale, title_word):
     agents = [PlanAgent(**a) for a in AGENTS]
-    plan = run(engine().plan(PlanRequest(request_text=ES_REQ if locale == "es" else EN_REQ,
+    plan = run(engine().plan(PlanRequest(request_text=EN_REQ if locale == "en" else ES_REQ,
                                          agents=agents, locale=locale)))
     assert plan.tasks[0].title.startswith(title_word)
     assert plan.tasks[0].key == "ventas"  # task keys are stable across locales
 
 
-@pytest.mark.parametrize("locale,expected", [("es", "El cliente encaja"), ("en", "The client fits")])
+@pytest.mark.parametrize("locale,expected", [("es", "El cliente encaja"), ("en", "The client fits"), ("pt", "O cliente se encaixa")])
 def test_run_task_locale(locale, expected):
-    body = run_req("sales", request_text=ES_REQ if locale == "es" else EN_REQ)
+    body = run_req("sales", request_text=EN_REQ if locale == "en" else ES_REQ)
     body["locale"] = locale
     res = run(engine().run_task(RunTaskRequest(**body)))
     assert res.output.summary.startswith(expected)
@@ -58,14 +60,14 @@ def test_run_task_without_locale_is_spanish():
     assert res.output.summary.startswith("El cliente encaja")
 
 
-@pytest.mark.parametrize("locale,marker", [("es", "No, los $38,000"), ("en", "No, the $38,000")])
+@pytest.mark.parametrize("locale,marker", [("es", "No, los $38,000"), ("en", "No, the $38,000"), ("pt", "Não, os $38.000")])
 def test_consult_locale(locale, marker):
     req = ConsultRequest(from_agent_id="analyst", to_agent_id="accounting", question="q",
-                         context=ES_REQ if locale == "es" else EN_REQ, locale=locale)
+                         context=EN_REQ if locale == "en" else ES_REQ, locale=locale)
     assert run(engine().consult(req)).answer.startswith(marker)
 
 
-@pytest.mark.parametrize("locale,heading", [("es", "Resumen ejecutivo"), ("en", "Executive summary")])
+@pytest.mark.parametrize("locale,heading", [("es", "Resumen ejecutivo"), ("en", "Executive summary"), ("pt", "Resumo executivo")])
 def test_synthesize_locale(locale, heading):
     out = SynthOutput(task_id="t", agent_id="sales", title="T", output={"summary": "s", "confidence": 0.5})
     res = run(engine().synthesize(SynthesizeRequest(request_text=ES_REQ, outputs=[out], locale=locale)))

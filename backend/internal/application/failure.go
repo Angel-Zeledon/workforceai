@@ -226,10 +226,13 @@ func FailureReason(err error, lang string) string {
 	return Phrase(Classify(err), lang)
 }
 
-// LangOf reduces a locale ("en", "en-US", "es", "") to the two languages of the catalog.
+// LangOf reduces a locale ("en", "en-US", "pt-BR", "es", "") to the three languages of the catalog.
 func LangOf(locale string) string {
-	if strings.HasPrefix(strings.ToLower(locale), "en") {
+	switch l := strings.ToLower(locale); {
+	case strings.HasPrefix(l, "en"):
 		return "en"
+	case strings.HasPrefix(l, "pt"):
+		return "pt"
 	}
 	return "es"
 }
@@ -241,6 +244,9 @@ const (
 
 // Phrase is what a person reads about f: what happens and what to do. It never contains the raw error.
 func Phrase(f Failure, lang string) string {
+	if LangOf(lang) == "pt" {
+		return phrasePT(f)
+	}
 	en := LangOf(lang) == "en"
 	pick := func(es, enT string) string {
 		if en {

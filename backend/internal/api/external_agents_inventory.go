@@ -17,6 +17,8 @@ func init() {
 			"work.paused": "En pausa", "work.killed": "Detenido", "work.ext": "Trabajo real (agente externo)"},
 		"en": {"ext.label": "External · %s", "ext.a2a": "A2A agent (agent card)", "ext.mcp": "MCP server", "ext.webhook": "HTTP endpoint",
 			"work.paused": "Paused", "work.killed": "Stopped", "work.ext": "Real work (external agent)"},
+		"pt": {"ext.label": "Externo · %s", "ext.a2a": "Agente A2A (cartão de agente)", "ext.mcp": "Servidor MCP", "ext.webhook": "Endpoint HTTP",
+			"work.paused": "Em pausa", "work.killed": "Interrompido", "work.ext": "Trabalho real (agente externo)"},
 	} {
 		for k, v := range add {
 			intakeWords[lang][k] = v

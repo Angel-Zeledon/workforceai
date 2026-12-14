@@ -4,6 +4,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 	"unicode"
@@ -15,12 +16,24 @@ type L struct {
 	EN string `json:"en"`
 }
 
-// Pick returns the text of a language ("en" -> EN, anything else -> ES).
+// Pick returns the text of a language ("en" -> EN, "pt" -> PT, anything else -> ES).
 func (l L) Pick(lang string) string {
-	if lang == "en" {
+	switch lang {
+	case "en":
 		return l.EN
+	case "pt":
+		return l.PT()
 	}
 	return l.ES
+}
+
+// MarshalJSON adds the Portuguese text next to es and en.
+func (l L) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		ES string `json:"es"`
+		EN string `json:"en"`
+		PT string `json:"pt"`
+	}{l.ES, l.EN, l.PT()})
 }
 
 // Aliases are the names a command answers to, per language. A name may be in

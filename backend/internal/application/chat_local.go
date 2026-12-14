@@ -287,15 +287,15 @@ func topicLabel(loc, topic string) string {
 	if l := topicLabels[loc][topic]; l != "" {
 		return l
 	}
-	return topicLabels[loc]["general"]
+	if l := topicLabels[loc]["general"]; l != "" {
+		return l
+	}
+	return topicLabels["es"]["general"]
 }
 
 // localRoute is the deterministic router of the backend.
 func localRoute(in RouteRequest) RouteResponse {
-	loc := "es"
-	if strings.HasPrefix(strings.ToLower(in.Locale), "en") {
-		loc = "en"
-	}
+	loc := ApprovalLocale(in.Locale)
 	byRole := map[string]RouteAgent{}
 	byID := map[string]RouteAgent{}
 	names := map[string]bool{}
@@ -691,13 +691,19 @@ func defaultAssignReason(locale string, a domain.Agent) string {
 		return r
 	}
 	if t, ok := roles.Get(a.Role); ok {
-		if loc == "en" {
+		switch loc {
+		case "en":
 			return "handles " + t.Text(loc).Area
+		case "pt":
+			return "cuida de " + t.Text(loc).Area
 		}
 		return "se ocupa de " + t.Text(loc).Area
 	}
-	if loc == "en" {
+	switch loc {
+	case "en":
 		return "is the best fit for this work"
+	case "pt":
+		return "é quem melhor se encaixa neste trabalho"
 	}
 	return "es quien mejor encaja con este trabajo"
 }

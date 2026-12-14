@@ -94,6 +94,8 @@ _TEXT = {
            "Pedido simple: un solo agente lo resuelve, sin descomponer en varias tareas."),
     "en": ("Direct request", "Resolve the request with a single owner.",
            "Simple request: one agent handles it, no decomposition into several tasks."),
+    "pt": ("Pedido direto", "Resolver o pedido com um único responsável.",
+           "Pedido simples: um único agente resolve, sem dividir em várias tarefas."),
 }
 
 
@@ -106,7 +108,7 @@ def try_fast_plan(req: PlanRequest) -> PlanResponse | None:
     agent = best_fit_agent(req.request_text, req.agents)
     if agent is None:
         return None
-    title_fallback, objective, reason = _TEXT.get(req.locale, _TEXT["en"])
+    title_fallback, objective, reason = _TEXT.get(req.locale, _TEXT["es"])
     text = req.request_text.strip()
     title = text if len(text) <= 80 else text[:77].rstrip() + "..."
     task = PlanTask(key="t1", title=title or title_fallback, description=text, agent_id=agent.id, depends_on=[],

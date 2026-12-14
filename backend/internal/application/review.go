@@ -132,8 +132,11 @@ func reviewerAgent(rs *run, locale string) (RunAgentInfo, string) {
 	}
 	persona := "Revisor neutral: compara el entregable con los criterios de aceptación, sin favorecer a nadie y sin inventar datos."
 	title := "Revisor"
-	if locale == "en" {
+	switch ApprovalLocale(locale) {
+	case "en":
 		persona, title = "Neutral reviewer: compares the deliverable with the acceptance criteria, without favoring anyone and without inventing data.", "Reviewer"
+	case "pt":
+		persona, title = "Revisor neutro: compara a entrega com os critérios de aceitação, sem favorecer ninguém e sem inventar dados.", "Revisor"
 	}
 	return RunAgentInfo{ID: "reviewer", Role: "reviewer", Title: title, Persona: persona, Responsibilities: []string{}, Tools: []string{}}, assistantID
 }
@@ -385,6 +388,10 @@ func tallyQuality(tasks []domain.Task) qualityTally {
 
 // text is the short, deterministic summary used both as synthesis input and as report section.
 func (q qualityTally) text(locale string) (title, summary string) {
+	if ApprovalLocale(locale) == "pt" {
+		return "Revisão de qualidade", fmt.Sprintf("Resultados revisados: %d. Aprovados: %d, aprovados após refazer: %d, ainda por refazer: %d, reprovados: %d. "+
+			"Auditorias: %d (inconsistências encontradas: %d, sem verificar: %d).", q.Reviews, q.Pass, q.Reworked, q.Exhausted, q.Fail, q.Audits, q.Inconsistencies, q.Unverified)
+	}
 	if locale == "en" {
 		return "Quality review", fmt.Sprintf("Reviewed outputs: %d. Passed: %d, passed after rework: %d, still needing rework: %d, failed: %d. "+
 			"Audits: %d (inconsistencies found: %d, not verified: %d).", q.Reviews, q.Pass, q.Reworked, q.Exhausted, q.Fail, q.Audits, q.Inconsistencies, q.Unverified)

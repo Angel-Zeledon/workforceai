@@ -230,6 +230,8 @@ var caseReason = map[string]map[string]string{
 		feedback.ReasonInstructions: "No siguió las instrucciones.", feedback.ReasonOther: "Una persona la valoró como poco útil."},
 	"en": {feedback.ReasonIncorrect: "The answer was not correct.", feedback.ReasonIncomplete: "The answer was incomplete.",
 		feedback.ReasonInstructions: "It did not follow the instructions.", feedback.ReasonOther: "A person rated it as not useful."},
+	"pt": {feedback.ReasonIncorrect: "A resposta não estava correta.", feedback.ReasonIncomplete: "A resposta estava incompleta.",
+		feedback.ReasonInstructions: "Não seguiu as instruções.", feedback.ReasonOther: "Uma pessoa a avaliou como pouco útil."},
 }
 
 func (s *server) feedbackToCase(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +262,7 @@ func (s *server) feedbackToCase(w http.ResponseWriter, r *http.Request) {
 		codeErr(w, http.StatusConflict, "already_converted", "this feedback is already a test case")
 		return
 	}
-	lang := s.orgLang(r.Context())
+	lang := s.orgLocaleCode(r.Context())
 	mustNot := cmp.Or(strings.TrimSpace(v.Comment), caseReason[lang][v.Reason])
 	title := feedback.Clip(v.Prompt)
 	if rs := []rune(title); len(rs) > 60 {

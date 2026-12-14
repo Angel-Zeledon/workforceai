@@ -58,7 +58,46 @@ func (p Params) tr(es, en string) string {
 	if p.en() {
 		return en
 	}
+	if strings.HasPrefix(strings.ToLower(p.Locale), "pt") {
+		if v, ok := ptLabels[es]; ok {
+			return v
+		}
+	}
 	return es
+}
+
+// ptLabels are the short labels of the sample data in Brazilian Portuguese, by their Spanish text. A long text that
+// is not here (the markdown briefs) stays in Spanish: the data is practice material and the file names do not change.
+var ptLabels = map[string]string{
+	"Acceso a sistemas": "Acesso a sistemas", "Administración": "Administração", "Ajuste de alcance (tarifa fija)": "Ajuste de escopo (tarifa fixa)",
+	"Alta de clientes": "Cadastro de clientes", "Antilavado": "Prevenção à lavagem de dinheiro", "Arrendamiento": "Arrendamento", "Cierre contable": "Fechamento contábil",
+	"Cliente": "Cliente", "Cobro de cliente": "Recebimento de cliente", "Comercial": "Comercial", "Compras": "Compras", "Contraparte": "Contraparte",
+	"Control de ejemplo ": "Controle de exemplo ", "Distribución": "Distribuição", "Distribuidores": "Distribuidores", "Entidad A": "Entidade A", "Entidad B": "Entidade B",
+	"España": "Espanha", "Filial 1": "Filial 1", "Filial 2": "Filial 2", "Financiamiento": "Financiamento", "Finanzas": "Finanças", "Fiscal": "Fiscal",
+	"Gestión de contratos": "Gestão de contratos", "Histórico": "Histórico", "Inventario": "Estoque", "Laboral": "Trabalhista", "Licencia": "Licença",
+	"Maestros": "Cadastros mestres", "Matriz": "Matriz", "México": "México", "Nómina": "Folha de pagamento", "Objetivo": "Alvo", "Operaciones": "Operações",
+	"Pago a proveedor": "Pagamento a fornecedor", "Pagos a proveedores": "Pagamentos a fornecedores", "Propiedad intelectual": "Propriedade intelectual",
+	"Proveedor": "Fornecedor", "Recursos humanos": "Recursos humanos", "Responsable de ": "Responsável por ", "Retail": "Varejo", "Saldo inicial": "Saldo inicial",
+	"Servicios": "Serviços", "Suministro": "Fornecimento", "Tecnología": "Tecnologia", "Tienda en línea": "Loja virtual", "Transacciones abiertas": "Transações em aberto",
+	"Ventas": "Vendas", "alta": "alta", "anual": "anual", "baja": "baixa", "faltante": "ausente", "ganada": "ganha", "implementado": "implementado", "media": "média",
+	"mensual": "mensal", "parcial": "parcial", "perdida": "perdida", "sí": "sim", "trimestral": "trimestral",
+	"Datos de ejemplo: auditoría de cierre de año":               "Dados de exemplo: auditoria de fechamento do ano",
+	"Datos de ejemplo: cierre de caja":                           "Dados de exemplo: fechamento de caixa",
+	"Datos de ejemplo: cumplimiento":                             "Dados de exemplo: conformidade",
+	"Datos de ejemplo: due diligence":                            "Dados de exemplo: due diligence",
+	"Datos de ejemplo: expansión a nuevos mercados":              "Dados de exemplo: expansão para novos mercados",
+	"Datos de ejemplo: integración posterior a la fusión":        "Dados de exemplo: integração pós-fusão",
+	"Datos de ejemplo: lanzamiento de producto":                  "Dados de exemplo: lançamento de produto",
+	"Datos de ejemplo: migración de ERP":                         "Dados de exemplo: migração de ERP",
+	"Datos de ejemplo: presupuesto anual":                        "Dados de exemplo: orçamento anual",
+	"Datos de ejemplo: propuesta de USD 50,000":                  "Dados de exemplo: proposta de USD 50,000",
+	"- Datos de mercado y competidores por país.":                "- Dados de mercado e concorrentes por país.",
+	"- Organigrama resumido por entidad y traslape de sistemas.": "- Organograma resumido por entidade e sobreposição de sistemas.",
+	"- Tamaño de mercado y costos por canal.":                    "- Tamanho de mercado e custos por canal.",
+	"- Una balanza de comprobación por entidad (debe = haber).":  "- Um balancete por entidade (débito = crédito).",
+	fictionalES: "Dados FICTÍCIOS gerados para praticar: não correspondem a nenhuma empresa real.",
+	"Saldo por cobrar / por pagar de servicios entre filiales":                   "Saldo a receber / a pagar de serviços entre filiais",
+	"Ventas de servicios del trimestre (ingreso del acreedor, costo del deudor)": "Vendas de serviços do trimestre (receita do credor, custo do devedor)",
 }
 
 // File is one generated file. Input is the key of the template input it

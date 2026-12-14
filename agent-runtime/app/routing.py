@@ -104,6 +104,18 @@ def detect_locale(text: str, default: str) -> str:
     Only used by scripted (simulation) replies: a user who writes English to a Spanish workspace gets English back.
     """
     raw = (text or "").lower()
+    if default == "pt":
+        # Portuguese workspace: only clear Spanish marks or English-only words switch the reply language.
+        if re.search(r"[ñ¿¡]", raw):
+            return "es"
+        if re.search(r"[ãõçâêô]", raw):
+            return "pt"
+        toks = re.findall(r"[a-z']+", raw)
+        if any(t in _EN_WORDS for t in toks) and not any(t in _ES_WORDS for t in toks):
+            return "en"
+        return "pt"
+    if re.search(r"[ãõç]", raw) and not re.search(r"[ñ¿¡]", raw):
+        return "pt"
     if re.search(r"[áéíóúñü¿¡]", raw):
         return "es"
     toks = re.findall(r"[a-z']+", raw)

@@ -537,7 +537,7 @@ func (s *Service) ImportStatement(ctx context.Context, actor Actor, in Statement
 		return Artifact{}, err
 	}
 	locale := in.Locale
-	if locale != "en" {
+	if locale != "en" && locale != "pt" {
 		locale = "es"
 	}
 	title := strings.TrimSpace(in.Title)

@@ -87,8 +87,11 @@ func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount
 	now := s.now()
 	exp := now.Add(s.cfg.TrialTTL)
 	orgName, userName := "Empresa de prueba", "Invitado"
-	if normLocale(locale) == "en" {
+	switch normLocale(locale) {
+	case "en":
 		orgName, userName = "Sample company", "Guest"
+	case "pt":
+		orgName, userName = "Empresa de teste", "Convidado"
 	}
 	for attempt := 0; ; attempt++ {
 		email := "prueba-" + randomHex(4) + "@" + s.cfg.TrialEmailDomain

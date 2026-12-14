@@ -187,7 +187,13 @@ var i18n = map[string]map[string]string{
 // tr resolves a key for a locale with {param} substitution; unknown keys come back as the key.
 func tr(locale, key string, params map[string]string) string {
 	loc := catalog.NormalizeLocale(locale)
+	if isPT(locale) {
+		loc = "pt"
+	}
 	s, ok := i18n[loc][key]
+	if !ok && loc == "pt" { // no Portuguese text yet: Spanish, never a code
+		s, ok = i18n["es"][key]
+	}
 	if !ok {
 		return key
 	}

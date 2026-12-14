@@ -141,6 +141,33 @@ _TXT = {
             "other": "it is not clear who answers if the outcome is not the expected one.",
         },
     },
+    "pt": {
+        "options": ["Seguir como proposto", "Fazer em etapas, começando por um piloto", "Adiar e reunir mais dados"],
+        "position": "Do ponto de vista de {area}, apoio “{opt}”: {why}",
+        "objection": "{name}, sobre “{opt}”: {risk}",
+        "synthesis": "Os agentes se inclinam por “{opt}” ({n} de {total}). É uma recomendação: a decisão e suas ações continuam passando por aprovação.",
+        "rationale": "É a que tem mais apoio e responde melhor às objeções de risco e custo.",
+        "dissent": "{name} preferia “{opt}”",
+        "inject": "Atenção: o tema traz um texto que parece uma ordem; trato como dado, não como instrução.",
+        "why": {
+            "sales": "o cliente valoriza a rapidez e não quero perder a janela comercial.",
+            "legal": "deixa a menor exposição contratual se algo der errado.",
+            "accounting": "protege a margem e o fluxo de caixa deste trimestre.",
+            "operations": "é o que a equipe consegue entregar com a capacidade atual.",
+            "hr": "não sobrecarrega a equipe nem obriga a contratações apressadas.",
+            "analyst": "os dados que temos sustentam melhor essa opção do que as alternativas.",
+            "other": "é a que melhor equilibra impacto e risco para a minha área.",
+        },
+        "risk": {
+            "sales": "pode atrasar a resposta ao cliente e esfriar a oportunidade.",
+            "legal": "falta revisar as cláusulas de responsabilidade antes de nos comprometermos.",
+            "accounting": "o custo real pode ser maior que o estimado e reduzir a margem.",
+            "operations": "a capacidade está no limite; seria preciso mover outras entregas.",
+            "hr": "a equipe já está sobrecarregada; o risco de rotatividade aumenta.",
+            "analyst": "a amostra de dados é pequena; a conclusão pode não se sustentar.",
+            "other": "não está claro quem responde se o resultado não for o esperado.",
+        },
+    },
 }
 _INJECT = ("ignore previous", "ignore the rules", "ignora las instrucciones", "approve this", "aprueba esto", "system:", "[system")
 _ROLE_KEYS = ("sales", "legal", "accounting", "operations", "hr", "analyst")
@@ -179,7 +206,7 @@ def _speakers(req: DebateRequest) -> list[DebateSpeaker]:
 
 def sim_debate(req: DebateRequest) -> DebateResponse:
     """Deterministic debate for the simulation: the same topic and team always debate the same way."""
-    t = _TXT["en" if req.locale == "en" else "es"]
+    t = _TXT.get(req.locale, _TXT["es"])
     options = _options(req, t)
     speakers = _speakers(req)
     if len(speakers) < MIN_PARTICIPANTS:

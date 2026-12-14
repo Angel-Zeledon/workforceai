@@ -391,6 +391,24 @@ var intakeWords = map[string]map[string]string{
 	},
 }
 
+func init() {
+	intakeWords["pt"] = map[string]string{
+		"h.agent": "Agente", "h.specialty": "Especialidade", "h.office": "Departamento", "h.responsible": "Responsável", "h.purpose": "Finalidade",
+		"h.data": "Dados que usa", "h.systems": "Sistemas e conexões", "h.actions": "Ações com efeito externo", "h.level": "Nível de risco",
+		"h.why": "Motivo do nível", "h.status": "Situação da ficha", "h.approver": "Quem aprova", "h.decidedBy": "Decidida por",
+		"h.decidedAt": "Data da decisão", "h.working": "Trabalha", "work.real": "Trabalho real", "work.test": "Somente em teste", "work.legacy": "Trabalho real (agente anterior à ficha)",
+		"personal_employees": "Dados pessoais de funcionários", "personal_customers": "Dados pessoais de clientes", "financial": "Dados financeiros",
+		"confidential": "Dados confidenciais", "public": "Dados públicos", "people_decisions": "Decisões sobre pessoas (emprego, crédito, desempenho, disciplina)",
+		"send": "Enviar mensagens ou conteúdo", "pay": "Pagar", "sign": "Assinar", "change_records": "Alterar registros",
+		"low": "Baixo", "medium": "Médio", "high": "Alto",
+		"pending": "Ficha pendente", "review": "Em revisão", "returned": "Devolvida para correção", "approved": "Aprovada",
+		"leader": "Líder do departamento", "direction": "Diretoria",
+		"action_pay": "pode pagar", "action_sign": "pode assinar", "action_send": "pode enviar mensagens ou conteúdo para fora", "action_change_records": "pode alterar registros em outros sistemas",
+		"data_personal": "usa dados pessoais", "data_financial": "usa dados financeiros", "data_confidential": "usa dados confidenciais", "decides_about_people": "prepara decisões sobre pessoas",
+		"personal_with_outside": "dados pessoais junto com ações externas", "sensitive_with_send": "dados sensíveis junto com envios externos", "low_only_public": "somente dados públicos e sem efeitos externos",
+	}
+}
+
 // csvCell neutralizes what a spreadsheet would run as a formula.
 func csvCell(x string) string {
 	if x != "" && strings.ContainsRune("=+-@\t\r", rune(x[0])) {
@@ -417,7 +435,7 @@ func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	lang := s.orgLang(ctx)
+	lang := s.orgLocaleCode(ctx)
 	words := intakeWords[lang]
 	list := func(codes []string) string {
 		out := make([]string, 0, len(codes))
@@ -428,8 +446,11 @@ func (s *server) exportIntake(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	name := "inventario-de-agentes.csv"
-	if lang == "en" {
+	switch lang {
+	case "en":
 		name = "ai-systems-inventory.csv"
+	case "pt":
+		name = "inventario-de-agentes.csv"
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	_, _ = w.Write([]byte("\xef\xbb\xbf")) // Excel reads UTF-8 with it
@@ -497,6 +518,11 @@ var intakeNoticeText = map[string]map[string]string{
 		"low": "low", "medium": "medium", "high": "high"},
 }
 
+func init() {
+	intakeNoticeText["pt"] = map[string]string{"review": "Ficha para aprovar · risco %s", "card": "Falta a ficha do agente: sem ela ele só trabalha em teste", "cardOld": "Ficha pendente: preencha-a (o agente continua trabalhando)", "returned": "Ficha devolvida: corrija e envie de novo", "registered": "Novo agente registrado (risco baixo): já trabalha; revise e, se não concordar, devolva",
+		"low": "baixo", "medium": "médio", "high": "alto"}
+}
+
 // nyIntakeReview: the fichas waiting for a decision that the viewer may take.
 func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
 	if s.Intake == nil || s.Offices == nil {
@@ -512,7 +538,7 @@ func (s *server) nyIntakeReview(r *http.Request, v nyViewer) needsyou.Source {
 			return nil, err
 		}
 		viewer := s.viewer(r)
-		words := intakeNoticeText[s.orgLang(ctx)]
+		words := intakeNoticeText[s.orgLocaleCode(ctx)]
 		var out []needsyou.Item
 		for _, x := range views {
 			if !intakeOpen(x) || s.intakeBlocked(r, x) || !m.Rights(viewer, x.AgentID).See || !s.intakeMayDecide(r, m, viewer, x.AgentID, x.Level) {
@@ -562,7 +588,7 @@ func (s *server) nyIntakeCard(r *http.Request, v nyViewer) needsyou.Source {
 			have[x.AgentID] = x
 		}
 		viewer := s.viewer(r)
-		words := intakeNoticeText[s.orgLang(ctx)]
+		words := intakeNoticeText[s.orgLocaleCode(ctx)]
 		var out []needsyou.Item
 		for _, a := range agents {
 			x, has := have[a.ID]

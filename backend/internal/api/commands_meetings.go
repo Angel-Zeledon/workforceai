@@ -94,11 +94,11 @@ func cmdRoom(c *cmdCall) (*cmdResult, *cmdFail) {
 	if m, err = c.s.Meetings.Start(c.ctx, c.org, c.actor, m.ID, false, c.lang); err != nil {
 		return nil, c.meetingFail(err)
 	}
-	text := c.t("La sala está abierta; entra con el enlace de video.", "The room is open; join with the video link.")
+	text := c.t3("La sala está abierta; entra con el enlace de video.", "The room is open; join with the video link.", "A sala está aberta; entre pelo link de vídeo.")
 	if len(names) > 0 {
-		text = fmt.Sprintf(c.t("Sala abierta con %s. Entra con el enlace de video.", "Room open with %s. Join with the video link."), strings.Join(names, ", "))
+		text = fmt.Sprintf(c.t3("Sala abierta con %s. Entra con el enlace de video.", "Room open with %s. Join with the video link.", "Sala aberta com %s. Entre pelo link de vídeo."), strings.Join(names, ", "))
 	}
-	res := navResult("/meetings?open="+url.QueryEscape(m.ID), c.t("Reunión abierta: ", "Meeting open: ")+m.Title, text)
+	res := navResult("/meetings?open="+url.QueryEscape(m.ID), c.t3("Reunión abierta: ", "Meeting open: ", "Reunião aberta: ")+m.Title, text)
 	res.Data = map[string]any{"meeting_id": m.ID, "room": m.Room, "join_url": m.JoinURL}
 	return res, nil
 }
@@ -117,7 +117,7 @@ func cmdSchedule(c *cmdCall) (*cmdResult, *cmdFail) {
 	if len(ids) > 0 {
 		q.Set("agents", strings.Join(ids, ","))
 	}
-	return navResult("/meetings?"+q.Encode(), c.t("Agendar una reunión", "Schedule a meeting"), ""), nil
+	return navResult("/meetings?"+q.Encode(), c.t3("Agendar una reunión", "Schedule a meeting", "Agendar uma reunião"), ""), nil
 }
 
 // ---- /minutes ----
@@ -174,12 +174,12 @@ func cmdMinutes(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err != nil {
 		return nil, c.meetingFail(err)
 	}
-	text := fmt.Sprintf(c.t("Acta de «%s»: %d decisiones y %d acciones.", "Minutes of “%s”: %d decisions and %d action items."), target.Title, len(min.Decisions), len(min.ActionItems))
+	text := fmt.Sprintf(c.t3("Acta de «%s»: %d decisiones y %d acciones.", "Minutes of “%s”: %d decisions and %d action items.", "Ata de «%s»: %d decisões e %d ações."), target.Title, len(min.Decisions), len(min.ActionItems))
 	if min.FilePath != "" {
-		text += c.t(" Guardada en ", " Saved in ") + min.FilePath + "."
+		text += c.t3(" Guardada en ", " Saved in ", " Salva em ") + min.FilePath + "."
 	}
-	text += c.t(" Ábrela para revisar las acciones y crear las tareas.", " Open it to review the action items and create the tasks.")
-	res := msgResult(c.t("Acta lista", "Minutes ready"), text, map[string]any{"meeting_id": target.ID, "href": "/meetings?open=" + url.QueryEscape(target.ID) + "&tab=minutes",
+	text += c.t3(" Ábrela para revisar las acciones y crear las tareas.", " Open it to review the action items and create the tasks.", " Abra-a para revisar as ações e criar as tarefas.")
+	res := msgResult(c.t3("Acta lista", "Minutes ready", "Ata pronta"), text, map[string]any{"meeting_id": target.ID, "href": "/meetings?open=" + url.QueryEscape(target.ID) + "&tab=minutes",
 		"decisions": len(min.Decisions), "action_items": len(min.ActionItems), "file_path": min.FilePath, "summary_source": min.SummarySource})
 	return res, nil
 }

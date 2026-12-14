@@ -98,8 +98,13 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) locale(ctx context.Context) string {
-	if s.cfg.Locale != nil && s.cfg.Locale(ctx) == "en" {
-		return "en"
+	if s.cfg.Locale != nil {
+		switch l := strings.ToLower(s.cfg.Locale(ctx)); {
+		case strings.HasPrefix(l, "en"):
+			return "en"
+		case strings.HasPrefix(l, "pt"):
+			return "pt"
+		}
 	}
 	return "es"
 }
@@ -437,9 +442,9 @@ func (s *Service) modelSummary(ctx context.Context, org string, r *Ritual, actor
 	if len(msgs) == 0 {
 		return
 	}
-	topic := tr(r.Locale, "Stand-up diario: qué hizo cada uno, qué hará y qué lo bloquea", "Daily stand-up: what each one did, will do and what blocks them")
+	topic := tr(r.Locale, "Stand-up diario: qué hizo cada uno, qué hará y qué lo bloquea", "Daily stand-up: what each one did, will do and what blocks them", "Stand-up diário: o que cada um fez, vai fazer e o que o bloqueia")
 	if r.Kind == KindRetro {
-		topic = tr(r.Locale, "Retrospectiva semanal: resultados de la semana y mejoras propuestas", "Weekly retrospective: results of the week and proposed improvements")
+		topic = tr(r.Locale, "Retrospectiva semanal: resultados de la semana y mejoras propuestas", "Weekly retrospective: results of the week and proposed improvements", "Retrospectiva semanal: resultados da semana e melhorias propostas")
 	}
 	res, err := s.cfg.Summarize(ctx, application.SummarizeRequest{Mode: "meeting", Topic: topic, Participants: names, Messages: msgs, Locale: r.Locale})
 	if err != nil || strings.TrimSpace(res.Text) == "" {
@@ -485,9 +490,9 @@ func (s *Service) announce(ctx context.Context, r Ritual, actor string, proposal
 		ids = append(ids, e.AgentID)
 	}
 	if s.cfg.Emit != nil {
-		text := tr(r.Locale, "Stand-up diario en la sala de reuniones", "Daily stand-up in the meeting room")
+		text := tr(r.Locale, "Stand-up diario en la sala de reuniones", "Daily stand-up in the meeting room", "Stand-up diário na sala de reunião")
 		if r.Kind == KindRetro {
-			text = tr(r.Locale, "Retrospectiva semanal en la sala de reuniones", "Weekly retrospective in the meeting room")
+			text = tr(r.Locale, "Retrospectiva semanal en la sala de reuniones", "Weekly retrospective in the meeting room", "Retrospectiva semanal na sala de reunião")
 		}
 		s.cfg.Emit(ctx, application.Action{Type: "ritual.held", Entity: "ritual", EntityID: r.ID, SkipAudit: true, Text: text,
 			Payload: map[string]any{"ritual_id": r.ID, "kind": r.Kind, "origin": r.Origin, "agent_ids": ids, "proposals": proposals}})

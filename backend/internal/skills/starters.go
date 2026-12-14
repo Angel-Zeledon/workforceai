@@ -23,22 +23,38 @@ var builtinFS embed.FS
 
 // Starters returns the starter packages of a language ("es" default, "en").
 func Starters(lang string) ([]Package, error) {
-	if !strings.HasPrefix(lang, "en") {
-		lang = "es"
-	} else {
+	switch l := strings.ToLower(lang); {
+	case strings.HasPrefix(l, "en"):
 		lang = "en"
+	case strings.HasPrefix(l, "pt"):
+		lang = "pt"
+	default:
+		lang = "es"
 	}
 	root := "builtin/" + lang
+	// Portuguese ships only some skills: each one it lacks comes from the Spanish folder.
+	names := map[string]string{}
+	if lang == "pt" {
+		if es, err := fs.ReadDir(builtinFS, "builtin/es"); err == nil {
+			for _, e := range es {
+				if e.IsDir() {
+					names[e.Name()] = "builtin/es"
+				}
+			}
+		}
+	}
 	entries, err := fs.ReadDir(builtinFS, root)
-	if err != nil {
+	if err != nil && lang != "pt" {
 		return nil, err
 	}
-	var out []Package
 	for _, e := range entries {
-		if !e.IsDir() {
-			continue
+		if e.IsDir() {
+			names[e.Name()] = root
 		}
-		dir := root + "/" + e.Name()
+	}
+	var out []Package
+	for name, base := range names {
+		dir := base + "/" + name
 		raw, err := fs.ReadFile(builtinFS, dir+"/SKILL.md")
 		if err != nil {
 			return nil, err

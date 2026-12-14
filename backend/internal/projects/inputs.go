@@ -432,6 +432,13 @@ func inputsHint(r Record) string {
 	if !provided && !waived {
 		return ""
 	}
+	if isPT(r.Locale) {
+		if waived {
+			return "\n\nO projeto foi iniciado SEM todos os dados de entrada exigidos (faltam: " + strings.Join(r.InputsWaived.Missing, ", ") +
+				"): use os insumos que existirem e rotule como PREMISSA qualquer outro valor."
+		}
+		return "\n\nO projeto tem dados de entrada (pasta " + r.InputsFolder + ", veja ESPAÇO DE TRABALHO > ENTRADAS DO PROJETO): calcule a partir desses arquivos e cite arquivo e linhas."
+	}
 	if r.Locale == "en" {
 		if waived {
 			return "\n\nThe project was launched WITHOUT all the required input data (missing: " + strings.Join(r.InputsWaived.Missing, ", ") +

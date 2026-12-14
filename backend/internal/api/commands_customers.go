@@ -20,7 +20,7 @@ func init() {
 
 func cmdCustomer(c *cmdCall) (*cmdResult, *cmdFail) {
 	if c.s.Customers == nil {
-		return nil, unavailable(c.t("Los clientes", "Customers"))
+		return nil, unavailable(c.t3("Los clientes", "Customers", "Os clientes"))
 	}
 	cs, err := c.s.Customers.List(c.ctx, false)
 	if err != nil {
@@ -38,9 +38,8 @@ func cmdCustomer(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err != nil {
 		return nil, c.serviceFail(err)
 	}
-	return &cmdResult{Kind: "request", RequestID: id, Title: fmt.Sprintf(c.t("Pedido para %s", "Request for %s"), cust.Name),
-		Text: fmt.Sprintf(c.t("Lo puse en marcha para %s: sus tareas solo ven la memoria y los archivos de este cliente.",
-			"It is under way for %s: its tasks only see this customer's memory and files."), cust.Name),
+	return &cmdResult{Kind: "request", RequestID: id, Title: fmt.Sprintf(c.t3("Pedido para %s", "Request for %s", "Pedido para %s"), cust.Name),
+		Text: fmt.Sprintf(c.t3("Lo puse en marcha para %s: sus tareas solo ven la memoria y los archivos de este cliente.", "It is under way for %s: its tasks only see this customer's memory and files.", "Coloquei em andamento para %s: as tarefas só veem a memória e os arquivos deste cliente."), cust.Name),
 		Data: map[string]any{"customer_id": cust.ID}}, nil
 }
 

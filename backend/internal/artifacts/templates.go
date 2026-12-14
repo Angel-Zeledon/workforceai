@@ -10,8 +10,11 @@ import (
 // plain data in the canonical aiw.<kind>/1 format.
 
 func L(locale, es, en string) string {
-	if locale == "en" {
+	switch locale {
+	case "en":
 		return en
+	case "pt":
+		return ptOf(es)
 	}
 	return es
 }

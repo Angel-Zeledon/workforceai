@@ -243,7 +243,7 @@ func (s *server) nyHelperEnding(r *http.Request, v nyViewer) needsyou.Source {
 			return nil, err
 		}
 		viewer := s.viewer(r)
-		lang := s.orgLang(ctx)
+		lang := s.orgLocaleCode(ctx)
 		agents := map[string]domain.Agent{}
 		if list, err := s.Store.ListAgents(ctx, s.org(r)); err == nil {
 			for _, a := range list {
@@ -275,6 +275,7 @@ func (s *server) nyHelperEnding(r *http.Request, v nyViewer) needsyou.Source {
 var monthNames = map[string][12]string{
 	"es": {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"},
 	"en": {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
+	"pt": {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"},
 }
 
 // longDate writes a date as "31 de diciembre" / "December 31".
@@ -290,12 +291,17 @@ func longDate(lang, iso string) string {
 	if lang == "en" {
 		return fmt.Sprintf("%s %d", names[d.Month()-1], d.Day())
 	}
+	// es and pt both write "31 de dezembro"
 	return fmt.Sprintf("%d de %s", d.Day(), names[d.Month()-1])
 }
 
 func helperEndingText(lang string, st tenure.View) string {
 	date := longDate(lang, st.EndsOn)
 	switch {
+	case st.Status == tenure.StatusEnded && lang == "pt":
+		return "Ajudante temporário · terminou em " + date + " e não recebe mais trabalho novo. Prorrogue o prazo se ainda precisar dele."
+	case lang == "pt" && st.Status != tenure.StatusEnded:
+		return "Ajudante temporário · termina em " + date + ". Prorrogue o prazo ou deixe terminar."
 	case st.Status == tenure.StatusEnded && lang == "en":
 		return strings.TrimSpace("Temporary helper · ended on " + date + " and takes no new work. Extend it if you still need it.")
 	case st.Status == tenure.StatusEnded:

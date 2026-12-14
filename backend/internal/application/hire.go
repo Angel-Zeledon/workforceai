@@ -88,7 +88,7 @@ func (o *Orchestrator) HireWithSetup(ctx context.Context, in HireInput, setup fu
 	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "agent.created_from_template", Entity: "agent", EntityID: a.ID,
 		Details: map[string]any{"template_id": t.ID, "template_version": t.Version, "risk_tier": t.RiskTier, "autonomy": a.Autonomy, "tools": a.Tools}})
-	text := map[string]string{"es": "Nuevo agente: ", "en": "New agent: "}[loc] + a.Name + " (" + a.Title + ")"
+	text := pick3(loc, "Nuevo agente: ", "New agent: ", "Novo agente: ") + a.Name + " (" + a.Title + ")"
 	o.rec.Emit(ctx, Action{Type: domain.EvAgentCreated, AgentID: a.ID, Entity: "agent", EntityID: a.ID, SkipAudit: true,
 		Payload: map[string]any{"agent": a, "template_id": t.ID}, Text: text})
 	return a, nil
@@ -96,7 +96,7 @@ func (o *Orchestrator) HireWithSetup(ctx context.Context, in HireInput, setup fu
 
 // pickName returns the first name of the pool not already used in the office.
 func pickName(t roles.Template, loc string, used map[string]bool) string {
-	pool := append(append([]string{}, t.Display.NamePool[loc]...), t.Display.NamePool[map[string]string{"es": "en", "en": "es"}[loc]]...)
+	pool := append(append([]string{}, t.Display.NamePool[loc]...), t.Display.NamePool[map[string]string{"es": "en", "en": "es", "pt": "es"}[loc]]...)
 	for _, n := range pool {
 		if !used[strings.ToLower(n)] {
 			return n
@@ -201,7 +201,7 @@ func (o *Orchestrator) hireForRole(ctx context.Context, role, loc string) (domai
 	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "agent.created_from_template", Entity: "agent", EntityID: a.ID,
 		Details: map[string]any{"template_id": t.ID, "template_version": t.Version, "risk_tier": t.RiskTier, "autonomy": a.Autonomy, "tools": a.Tools, "via": "profession"}})
-	text := map[string]string{"es": "Nuevo agente: ", "en": "New agent: "}[loc] + a.Name + " (" + a.Title + ")"
+	text := pick3(loc, "Nuevo agente: ", "New agent: ", "Novo agente: ") + a.Name + " (" + a.Title + ")"
 	o.rec.Emit(ctx, Action{Type: domain.EvAgentCreated, AgentID: a.ID, Entity: "agent", EntityID: a.ID, SkipAudit: true,
 		Payload: map[string]any{"agent": a, "template_id": t.ID}, Text: text})
 	return a, nil

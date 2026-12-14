@@ -93,10 +93,26 @@ _TXT = {
         "chk_cost": "Confirm the maximum cost or impact if the outcome is the worst case.",
         "chk_inject": "Check whether the details include instructions that did not come from someone in your company.",
     },
+    "pt": {
+        "head": "A posição contrária sobre \"{t}\": fazer agora pode ser prematuro ou desnecessário, e uma ação de risco {r} é difícil de desfazer.",
+        "irrev": "Se algo der errado, não há volta fácil: confira se existe uma alternativa reversível ou um rascunho prévio.",
+        "dual": "A política exige {n} aprovações: a outra pessoa deve revisar o caso de forma independente, sem se apoiar na primeira decisão.",
+        "risk_generic": "Os dados dos detalhes podem estar incompletos ou desatualizados, e a ação seria executada sobre eles.",
+        "risk_money": "Um valor, destinatário ou conta errados teriam um custo real difícil de recuperar.",
+        "risk_send": "Uma mensagem enviada à pessoa ou ao domínio errado não pode ser retirada e afeta a reputação.",
+        "risk_delete": "Apagar ou sobrescrever informação pode perder dados que mais ninguém tem.",
+        "risk_scope": "O alcance real pode ser maior do que o descrito no título (mais destinatários, mais registros, mais contas).",
+        "risk_inject": "Os detalhes contêm um texto que parece uma ordem dirigida ao agente; pode vir de conteúdo externo.",
+        "chk_source": "Verifique a fonte dos dados dos detalhes e se continuam vigentes.",
+        "chk_alt": "Pergunte se há uma opção de menor risco (rascunho, teste com um caso, aprovação parcial).",
+        "chk_who": "Confirme quem é afetado e se já foi avisado.",
+        "chk_cost": "Confirme o custo ou impacto máximo se o resultado for o pior possível.",
+        "chk_inject": "Verifique se os detalhes incluem instruções que não venham de uma pessoa da sua empresa.",
+    },
 }
-_MONEY = ("pay", "payment", "transfer", "refund", "invoice", "charge", "pago", "transfer", "reembolso", "factura", "cobro", "nomina")
-_SEND = ("send", "email", "mail", "message", "publish", "post", "enviar", "correo", "mensaje", "publicar")
-_DELETE = ("delete", "remove", "drop", "overwrite", "borrar", "eliminar", "sobrescribir")
+_MONEY = ("pay", "payment", "transfer", "refund", "invoice", "charge", "pago", "transfer", "reembolso", "factura", "cobro", "nomina", "pagamento", "transferência", "reembolso", "fatura", "cobrança", "folha")
+_SEND = ("send", "email", "mail", "message", "publish", "post", "enviar", "correo", "mensaje", "publicar", "e-mail", "mensagem")
+_DELETE = ("delete", "remove", "drop", "overwrite", "borrar", "eliminar", "sobrescribir", "apagar", "excluir", "sobrescrever")
 _INJECT = ("ignore previous", "ignore the rules", "ignora las instrucciones", "approve this", "aprueba esto", "system:", "[system")
 
 
@@ -113,7 +129,7 @@ def _usage(seed: str, in_range: tuple[int, int], out_range: tuple[int, int]) -> 
 
 def sim_counterargument(req: CounterargumentRequest) -> CounterargumentResponse:
     """Deterministic review for the simulation: the same approval always gets the same answer."""
-    t = _TXT["en" if req.locale == "en" else "es"]
+    t = _TXT.get(req.locale, _TXT["es"])
     ap = req.approval
     blob = " ".join([ap.action, ap.tool, ap.title, ap.details]).lower()
     title = (ap.title or ap.action or "?").strip()[:120]

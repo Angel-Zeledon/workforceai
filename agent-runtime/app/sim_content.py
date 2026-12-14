@@ -711,9 +711,12 @@ CHAT["handoff_yes"] = ["Perfecto, te paso con {other}.", "Va, {other} toma desde
 
 
 def bundle(locale: str):
-    """Return the content module for a locale ("es" default, "en")."""
+    """Return the content module for a locale ("es" default, "en", "pt")."""
     if locale == "en":
         from . import sim_content_en as m
+        return m
+    if locale == "pt":
+        from . import sim_content_pt as m
         return m
     import sys
     return sys.modules[__name__]

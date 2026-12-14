@@ -91,7 +91,7 @@ func cmdCompact(c *cmdCall) (*cmdResult, *cmdFail) {
 		if err != nil {
 			return nil, c.serviceFail(err)
 		}
-		return msgResult(c.t("Resumen", "Summary"), res.Text, map[string]any{"source": res.Source, "mode": "text"}), nil
+		return msgResult(c.t3("Resumen", "Summary", "Resumo"), res.Text, map[string]any{"source": res.Source, "mode": "text"}), nil
 	}
 	// D3: like /export, the chat with an agent is the person's own thread (when they may chat with it or already
 	// have one), never the history shared before private threads when they do not see the agent's work
@@ -136,11 +136,11 @@ func cmdCompact(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err := c.s.Orch.SaveConvContext(c.ctx, cc); err != nil {
 		return nil, c.serviceFail(err)
 	}
-	notice := fmt.Sprintf(c.t("— Conversación resumida: %d → %d tokens aprox. Desde ahora el modelo recibe el resumen —", "— Conversation compacted: %d → %d tokens approx. From now on the model receives the summary —"), before, after)
+	notice := fmt.Sprintf(c.t3("— Conversación resumida: %d → %d tokens aprox. Desde ahora el modelo recibe el resumen —", "— Conversation compacted: %d → %d tokens approx. From now on the model receives the summary —", "— Conversa resumida: %d → %d tokens aprox. A partir de agora o modelo recebe o resumo —"), before, after)
 	if err := c.s.Orch.PostSystemNotice(c.ctx, c.conv, notice); err != nil {
 		c.s.Log.Warn("compact notice", "err", err)
 	}
-	return msgResult(c.t("Conversación resumida", "Conversation compacted"), res.Text,
+	return msgResult(c.t3("Conversación resumida", "Conversation compacted", "Conversa resumida"), res.Text,
 		map[string]any{"tokens_before": before, "tokens_after": after, "messages": len(msgs), "source": res.Source, "conversation_id": c.conv}), nil
 }
 
@@ -197,10 +197,10 @@ func cmdContext(c *cmdCall) (*cmdResult, *cmdFail) {
 		rows = append(rows, []string{segLabel(c.lang, s), fmt.Sprint(s.Tokens), fmt.Sprintf("%.1f%%", pct(s.Tokens, window))})
 	}
 	fill := pct(total, window)
-	rows = append(rows, []string{c.t("Total", "Total"), fmt.Sprint(total), fmt.Sprintf("%.1f%%", fill)})
-	return tableResult(fmt.Sprintf(c.t("Contexto de %s", "Context of %s"), a.Name),
-		[]string{c.t("Parte", "Part"), c.t("Tokens aprox.", "Approx. tokens"), c.t("% de la ventana", "% of window")}, rows,
-		fmt.Sprintf(c.t("Ventana asumida: %d tokens (%s).", "Assumed window: %d tokens (%s)."), window, model),
+	rows = append(rows, []string{c.t3("Total", "Total", "Total"), fmt.Sprint(total), fmt.Sprintf("%.1f%%", fill)})
+	return tableResult(fmt.Sprintf(c.t3("Contexto de %s", "Context of %s", "Contexto de %s"), a.Name),
+		[]string{c.t3("Parte", "Part", "Parte"), c.t3("Tokens aprox.", "Approx. tokens", "Tokens aprox."), c.t3("% de la ventana", "% of window", "% da janela")}, rows,
+		fmt.Sprintf(c.t3("Ventana asumida: %d tokens (%s).", "Assumed window: %d tokens (%s).", "Janela assumida: %d tokens (%s)."), window, model),
 		map[string]any{"agent_id": a.ID, "total_tokens": total, "window_tokens": window, "fill_pct": fill, "model": model}), nil
 }
 
@@ -305,15 +305,15 @@ func cmdUsage(c *cmdCall) (*cmdResult, *cmdFail) {
 	}
 	usd := func(v float64) string { return fmt.Sprintf("$%.4f", v) }
 	rows := [][]string{
-		{c.t("Hoy", "Today"), usd(today), ""},
-		{c.t("Este mes", "This month"), usd(thisMonth), ""},
-		{c.t("Esta conversación (chat)", "This conversation (chat)"), usd(conv), ""},
-		{c.t("Total acumulado", "All time"), usd(total), ""},
+		{c.t3("Hoy", "Today", "Hoje"), usd(today), ""},
+		{c.t3("Este mes", "This month", "Este mês"), usd(thisMonth), ""},
+		{c.t3("Esta conversación (chat)", "This conversation (chat)", "Esta conversa (chat)"), usd(conv), ""},
+		{c.t3("Total acumulado", "All time", "Total acumulado"), usd(total), ""},
 	}
 	data := map[string]any{"today_usd": today, "month_usd": thisMonth, "conversation_usd": conv, "total_usd": total}
 	if st, err := c.s.Orch.Budget().Status(c.ctx); err == nil && st.Org.BudgetUSD > 0 {
 		left := st.Org.BudgetUSD - st.Org.UsedUSD - st.Org.ReservedUSD
-		rows = append(rows, []string{c.t("Presupuesto restante", "Budget left"), usd(left), fmt.Sprintf(c.t("de $%.2f (%.0f%% usado)", "of $%.2f (%.0f%% used)"), st.Org.BudgetUSD, st.Org.UsedUSD*100/st.Org.BudgetUSD)})
+		rows = append(rows, []string{c.t3("Presupuesto restante", "Budget left", "Orçamento restante"), usd(left), fmt.Sprintf(c.t3("de $%.2f (%.0f%% usado)", "of $%.2f (%.0f%% used)", "de $%.2f (%.0f%% usado)"), st.Org.BudgetUSD, st.Org.UsedUSD*100/st.Org.BudgetUSD)})
 		data["budget_usd"], data["budget_left_usd"] = st.Org.BudgetUSD, left
 	}
 	ids := make([]string, 0, len(byAgent))
@@ -337,10 +337,10 @@ func cmdUsage(c *cmdCall) (*cmdResult, *cmdFail) {
 		if a := c.agentRef(id); a != nil {
 			name = a.Name
 		}
-		rows = append(rows, []string{c.t("Agente: ", "Agent: ") + name, usd(byAgent[id]), c.t("este mes", "this month")})
+		rows = append(rows, []string{c.t3("Agente: ", "Agent: ", "Agente: ") + name, usd(byAgent[id]), c.t3("este mes", "this month", "este mês")})
 	}
 	if v, ok := byAgent[otherAgents]; ok {
-		rows = append(rows, []string{c.t("Otros agentes", "Other agents"), usd(v), c.t("este mes", "this month")})
+		rows = append(rows, []string{c.t3("Otros agentes", "Other agents", "Outros agentes"), usd(v), c.t3("este mes", "this month", "este mês")})
 	}
 	if c.s.Projects != nil {
 		if ps, err := c.s.Projects.List(c.ctx); err == nil {
@@ -349,18 +349,18 @@ func cmdUsage(c *cmdCall) (*cmdResult, *cmdFail) {
 					continue // D3: a project that is only a private department's work is left out (fails closed)
 				}
 				if p.SpentUSD > 0 || p.BudgetUSD > 0 {
-					rows = append(rows, []string{c.t("Proyecto: ", "Project: ") + p.Name, usd(p.SpentUSD), fmt.Sprintf(c.t("de $%.2f", "of $%.2f"), p.BudgetUSD)})
+					rows = append(rows, []string{c.t3("Proyecto: ", "Project: ", "Projeto: ") + p.Name, usd(p.SpentUSD), fmt.Sprintf(c.t3("de $%.2f", "of $%.2f", "de $%.2f"), p.BudgetUSD)})
 				}
 			}
 		}
 	}
 	if c.s.Rewards != nil {
 		if st, err := c.s.Rewards.State(c.ctx, c.org); err == nil {
-			rows = append(rows, []string{c.t("Monedas ganadas", "Coins earned"), fmt.Sprint(st.Wallet.EarnedTotal), fmt.Sprintf(c.t("saldo %d", "balance %d"), st.Wallet.Balance)})
+			rows = append(rows, []string{c.t3("Monedas ganadas", "Coins earned", "Moedas ganhas"), fmt.Sprint(st.Wallet.EarnedTotal), fmt.Sprintf(c.t3("saldo %d", "balance %d", "saldo %d"), st.Wallet.Balance)})
 			data["coins_earned"], data["coins_balance"] = st.Wallet.EarnedTotal, st.Wallet.Balance
 		}
 	}
-	return tableResult(c.t("Uso y costo", "Usage and cost"), []string{c.t("Concepto", "Item"), "USD", c.t("Detalle", "Detail")}, rows, "", data), nil
+	return tableResult(c.t3("Uso y costo", "Usage and cost", "Uso e custo"), []string{c.t3("Concepto", "Item", "Item"), "USD", c.t3("Detalle", "Detail", "Detalhe")}, rows, "", data), nil
 }
 
 // ---- model ----
@@ -385,19 +385,19 @@ func cmdModel(c *cmdCall) (*cmdResult, *cmdFail) {
 	val := c.str("value")
 	if val == "" {
 		rows := [][]string{
-			{c.t("Proveedor por defecto", "Default provider"), view.DefaultProvider},
-			{c.t("Configurados", "Configured"), strings.Join(view.ConfiguredProviders, ", ")},
-			{c.t("Orden preferido", "Preferred order"), strings.Join(view.Policy.PreferredProviders, ", ")},
-			{c.t("Permitidos", "Allowed"), strings.Join(view.Policy.AllowedProviders, ", ")},
+			{c.t3("Proveedor por defecto", "Default provider", "Provedor padrão"), view.DefaultProvider},
+			{c.t3("Configurados", "Configured", "Configurados"), strings.Join(view.ConfiguredProviders, ", ")},
+			{c.t3("Orden preferido", "Preferred order", "Ordem preferida"), strings.Join(view.Policy.PreferredProviders, ", ")},
+			{c.t3("Permitidos", "Allowed", "Permitidos"), strings.Join(view.Policy.AllowedProviders, ", ")},
 		}
 		for role, p := range view.Policy.RoleProviders {
-			rows = append(rows, []string{c.t("Rol ", "Role ") + role, strings.Join(p, ", ")})
+			rows = append(rows, []string{c.t3("Rol ", "Role ", "Papel ") + role, strings.Join(p, ", ")})
 		}
 		for role, m := range view.Policy.RoleModels {
-			rows = append(rows, []string{c.t("Modelo del rol ", "Role model ") + role, m})
+			rows = append(rows, []string{c.t3("Modelo del rol ", "Role model ", "Modelo do papel ") + role, m})
 		}
-		return tableResult(c.t("Modelo", "Model"), []string{c.t("Ajuste", "Setting"), c.t("Valor", "Value")}, rows,
-			c.t("Cambia con /modelo <proveedor> [@agente].", "Change with /model <provider> [@agent]."),
+		return tableResult(c.t3("Modelo", "Model", "Modelo"), []string{c.t3("Ajuste", "Setting", "Ajuste"), c.t3("Valor", "Value", "Valor")}, rows,
+			c.t3("Cambia con /modelo <proveedor> [@agente].", "Change with /model <provider> [@agent].", "Mude com /modelo <provedor> [@agente]."),
 			map[string]any{"default_provider": view.DefaultProvider, "preferred": view.Policy.PreferredProviders}), nil
 	}
 	if f := c.need("org:manage"); f != nil {
@@ -414,8 +414,8 @@ func cmdModel(c *cmdCall) (*cmdResult, *cmdFail) {
 			}
 			return nil, c.serviceFail(err)
 		}
-		return msgResult(c.t("Modelo cambiado", "Model changed"),
-			fmt.Sprintf(c.t("Ahora la organización trabaja con «%s».", "The organization now works with “%s”."), byo), map[string]any{"provider": byo}), nil
+		return msgResult(c.t3("Modelo cambiado", "Model changed", "Modelo alterado"),
+			fmt.Sprintf(c.t3("Ahora la organización trabaja con «%s».", "The organization now works with “%s”.", "Agora a organização trabalha com «%s»."), byo), map[string]any{"provider": byo}), nil
 	}
 	prov, ok := providerWords[commands.Fold(val)]
 	if !ok && c.s.cmds.Models != nil {
@@ -430,7 +430,7 @@ func cmdModel(c *cmdCall) (*cmdResult, *cmdFail) {
 		return nil, fail(http.StatusBadRequest, "invalid_args", fmt.Sprintf("No conozco el modelo «%s».", val), fmt.Sprintf("I do not know the model “%s”.", val))
 	}
 	pol := view.Policy
-	target := c.t("la organización", "the organization")
+	target := c.t3("la organización", "the organization", "a organização")
 	if ref := c.str("agent"); ref != "" || c.agentID != "" {
 		a, f := c.targetAgent("")
 		if f != nil {
@@ -440,7 +440,7 @@ func cmdModel(c *cmdCall) (*cmdResult, *cmdFail) {
 			pol.RoleProviders = map[string][]string{}
 		}
 		pol.RoleProviders[a.Role] = []string{prov}
-		target = fmt.Sprintf(c.t("el rol de %s", "the role of %s"), a.Name)
+		target = fmt.Sprintf(c.t3("el rol de %s", "the role of %s", "o papel de %s"), a.Name)
 	} else {
 		rest := []string{prov}
 		for _, p := range pol.PreferredProviders {
@@ -453,8 +453,8 @@ func cmdModel(c *cmdCall) (*cmdResult, *cmdFail) {
 	if _, err := c.s.ModelPolicy.Put(c.ctx, pol); err != nil {
 		return nil, c.serviceFail(err)
 	}
-	return msgResult(c.t("Modelo cambiado", "Model changed"),
-		fmt.Sprintf(c.t("Ahora %s usa primero «%s».", "Now %s uses “%s” first."), target, prov), map[string]any{"provider": prov}), nil
+	return msgResult(c.t3("Modelo cambiado", "Model changed", "Modelo alterado"),
+		fmt.Sprintf(c.t3("Ahora %s usa primero «%s».", "Now %s uses “%s” first.", "Agora %s usa primeiro «%s»."), target, prov), map[string]any{"provider": prov}), nil
 }
 
 // ---- memory ----
@@ -540,8 +540,8 @@ func cmdMemory(c *cmdCall) (*cmdResult, *cmdFail) {
 		for _, m := range list {
 			rows = append(rows, []string{m.scope, m.key, trunc(m.value, 160)})
 		}
-		return tableResult(fmt.Sprintf(c.t("Memoria de %s", "Memory of %s"), a.Name), []string{c.t("Ámbito", "Scope"), c.t("Clave", "Key"), c.t("Valor", "Value")}, rows,
-			fmt.Sprintf(c.t("%d recuerdos.", "%d memories."), len(rows)), map[string]any{"agent_id": a.ID, "count": len(rows)}), nil
+		return tableResult(fmt.Sprintf(c.t3("Memoria de %s", "Memory of %s", "Memória de %s"), a.Name), []string{c.t3("Ámbito", "Scope", "Escopo"), c.t3("Clave", "Key", "Chave"), c.t3("Valor", "Value", "Valor")}, rows,
+			fmt.Sprintf(c.t3("%d recuerdos.", "%d memories.", "%d lembranças."), len(rows)), map[string]any{"agent_id": a.ID, "count": len(rows)}), nil
 	}
 	if f := c.need("memories:write"); f != nil {
 		return nil, f
@@ -566,8 +566,8 @@ func cmdMemory(c *cmdCall) (*cmdResult, *cmdFail) {
 			}
 		}
 	}
-	return msgResult(c.t("Memoria actualizada", "Memory updated"),
-		fmt.Sprintf(c.t("%s olvidó %d recuerdos.", "%s forgot %d memories."), a.Name, n), map[string]any{"agent_id": a.ID, "deleted": n}), nil
+	return msgResult(c.t3("Memoria actualizada", "Memory updated", "Memória atualizada"),
+		fmt.Sprintf(c.t3("%s olvidó %d recuerdos.", "%s forgot %d memories.", "%s esqueceu %d lembranças."), a.Name, n), map[string]any{"agent_id": a.ID, "deleted": n}), nil
 }
 
 // ---- pause / resume / stop ----
@@ -633,10 +633,10 @@ func cmdPauseResume(c *cmdCall, what string) (*cmdResult, *cmdFail) {
 		if err != nil {
 			return nil, c.serviceFail(err)
 		}
-		return msgResult(a.Name, fmt.Sprintf(c.t("%s quedó %s.", "%s was %s."), a.Name, verbs[what].Pick(c.lang)), map[string]any{"agent_id": a.ID}), nil
+		return msgResult(a.Name, fmt.Sprintf(c.t3("%s quedó %s.", "%s was %s.", "%s ficou %s."), a.Name, verbWord(c, verbs[what], what)), map[string]any{"agent_id": a.ID}), nil
 	}
 	if c.s.Projects == nil {
-		return nil, unavailable(c.t("Los proyectos", "Projects"))
+		return nil, unavailable(c.t3("Los proyectos", "Projects", "Os projetos"))
 	}
 	if f := c.need("tasks:manage"); f != nil {
 		return nil, f
@@ -645,7 +645,7 @@ func cmdPauseResume(c *cmdCall, what string) (*cmdResult, *cmdFail) {
 	if _, err := c.s.Projects.Control(c.ctx, pid, action); err != nil {
 		return nil, c.serviceFail(err)
 	}
-	return msgResult(pname, fmt.Sprintf(c.t("El proyecto «%s» quedó %s.", "The project “%s” was %s."), pname, verbs[what].Pick(c.lang)), map[string]any{"project_id": pid}), nil
+	return msgResult(pname, fmt.Sprintf(c.t3("El proyecto «%s» quedó %s.", "The project “%s” was %s.", "O projeto «%s» ficou %s."), pname, verbWord(c, verbs[what], what)), map[string]any{"project_id": pid}), nil
 }
 
 // ---- status ----
@@ -680,8 +680,8 @@ func cmdStatus(c *cmdCall) (*cmdResult, *cmdFail) {
 		a = c.work.liveAgent(a) // D3: busy, not for whom
 		rows = append(rows, []string{a.Name, string(a.State), trunc(a.Activity, 80), fmt.Sprint(running[a.ID])})
 	}
-	text := fmt.Sprintf(c.t("%d tareas en curso, %d aprobaciones pendientes.", "%d tasks running, %d approvals pending."), nRun, len(appr))
-	return tableResult(c.t("Estado de los agentes", "Agent status"), []string{c.t("Agente", "Agent"), c.t("Estado", "State"), c.t("Haciendo", "Doing"), c.t("Tareas", "Tasks")}, rows, text,
+	text := fmt.Sprintf(c.t3("%d tareas en curso, %d aprobaciones pendientes.", "%d tasks running, %d approvals pending.", "%d tarefas em andamento, %d aprovações pendentes."), nRun, len(appr))
+	return tableResult(c.t3("Estado de los agentes", "Agent status", "Estado dos agentes"), []string{c.t3("Agente", "Agent", "Agente"), c.t3("Estado", "State", "Estado"), c.t3("Haciendo", "Doing", "Fazendo"), c.t3("Tareas", "Tasks", "Tarefas")}, rows, text,
 		map[string]any{"running_tasks": nRun, "pending_approvals": len(appr), "tasks_awaiting_approval": waiting}), nil
 }
 
@@ -719,8 +719,8 @@ func cmdTrace(c *cmdCall) (*cmdResult, *cmdFail) {
 	if len(trs) == 0 {
 		return nil, fail(http.StatusUnprocessableEntity, "nothing_to_do", "Ese agente todavía no tiene trazas.", "That agent has no traces yet.")
 	}
-	return navResult(fmt.Sprintf("/office?agent=%s&trace=%s", agentID, trs[0].ID), c.t("Última traza", "Last trace"),
-		fmt.Sprintf(c.t("Abriendo la traza de la tarea %s.", "Opening the trace of task %s."), trs[0].TaskID)), nil
+	return navResult(fmt.Sprintf("/office?agent=%s&trace=%s", agentID, trs[0].ID), c.t3("Última traza", "Last trace", "Último rastro"),
+		fmt.Sprintf(c.t3("Abriendo la traza de la tarea %s.", "Opening the trace of task %s.", "Abrindo o rastro da tarefa %s."), trs[0].TaskID)), nil
 }
 
 // ---- export ----
@@ -751,17 +751,17 @@ func cmdExport(c *cmdCall) (*cmdResult, *cmdFail) {
 	if len(msgs) == 0 {
 		return nil, fail(http.StatusUnprocessableEntity, "nothing_to_do", "No hay nada que exportar todavía.", "There is nothing to export yet.")
 	}
-	names := map[string]string{"user": c.t("Tú", "You"), "system": c.t("Sistema", "System")}
+	names := map[string]string{"user": c.t3("Tú", "You", "Você"), "system": c.t3("Sistema", "System", "Sistema")}
 	for _, a := range c.loadAgents() {
 		names[a.ID] = a.Name
 	}
-	title := c.t("Conversación: ", "Conversation: ") + c.conv
+	title := c.t3("Conversación: ", "Conversation: ", "Conversa: ") + c.conv
 	if a := c.agentRef(strings.TrimPrefix(c.conv, domain.ChatAgentPrefix)); a != nil && c.conv != domain.ChatOffice {
-		title = c.t("Conversación con ", "Conversation with ") + a.Name
+		title = c.t3("Conversación con ", "Conversation with ", "Conversa com ") + a.Name
 	} else if c.conv == domain.ChatOffice {
-		title = c.t("Conversación de la oficina", "Office conversation")
+		title = c.t3("Conversación de la oficina", "Office conversation", "Conversa do escritório")
 	}
-	doc := officedoc.Doc{Title: title, Blocks: []officedoc.Block{{Type: "paragraph", Text: c.t("Exportada el ", "Exported on ") + time.Now().UTC().Format("2006-01-02 15:04 UTC")}}}
+	doc := officedoc.Doc{Title: title, Blocks: []officedoc.Block{{Type: "paragraph", Text: c.t3("Exportada el ", "Exported on ", "Exportada em ") + time.Now().UTC().Format("2006-01-02 15:04 UTC")}}}
 	for _, m := range msgs {
 		who := names[m.From]
 		if who == "" {
@@ -783,7 +783,7 @@ func cmdExport(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err != nil {
 		return nil, c.driveErr(err)
 	}
-	return &cmdResult{Kind: "download", Title: title, Text: c.t("Guardado en el drive: ", "Saved in the drive: ") + res.File.Path,
+	return &cmdResult{Kind: "download", Title: title, Text: c.t3("Guardado en el drive: ", "Saved in the drive: ", "Salvo no drive: ") + res.File.Path,
 		URL: "/api/v1/drive/files/" + res.File.ID + "/content", Filename: res.File.Name,
 		Data: map[string]any{"path": res.File.Path, "file_id": res.File.ID, "messages": len(msgs), "format": format}}, nil
 }
@@ -796,4 +796,12 @@ func (c *cmdCall) driveErr(err error) *cmdFail {
 		}
 	}
 	return c.serviceFail(err)
+}
+
+// verbWord is the past participle of /pause, /resume and /stop in the language of the call.
+func verbWord(c *cmdCall, l commands.L, what string) string {
+	if c.pt {
+		return map[string]string{"pause": "pausado", "resume": "retomado", "stop": "interrompido"}[what]
+	}
+	return l.Pick(c.lang)
 }

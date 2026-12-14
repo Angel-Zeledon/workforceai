@@ -531,13 +531,8 @@ func NormLang(l string) string {
 	return "es"
 }
 
-// RuntimeLocale is the locale the model runtime understands (es | en).
-func RuntimeLocale(l string) string {
-	if NormLang(l) == "en" {
-		return "en"
-	}
-	return "es"
-}
+// RuntimeLocale is the locale the model runtime understands (es | en | pt).
+func RuntimeLocale(l string) string { return NormLang(l) }
 
 // mdEscape keeps third-party text from becoming markdown structure or HTML.
 func mdEscape(s string) string {

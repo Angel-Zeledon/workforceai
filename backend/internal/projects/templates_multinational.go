@@ -37,6 +37,9 @@ var countries = [][2]string{
 
 func countryName(i int, locale string) string {
 	c := countries[i%len(countries)]
+	if isPT(locale) {
+		return countriesPT[i%len(countries)]
+	}
 	if locale == "en" {
 		return c[1]
 	}

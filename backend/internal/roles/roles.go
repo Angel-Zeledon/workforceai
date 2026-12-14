@@ -301,10 +301,15 @@ func All() []Template { ensure(); return slices.Clone(all) }
 // Get returns a template by id.
 func Get(id string) (Template, bool) { ensure(); t, ok := byID[id]; return t, ok }
 
-// Locale normalizes to "es" (default) or "en".
+// Locale normalizes to "es" (default), "en" or "pt". The templates and starter files are written in es and en: pt
+// reads the Spanish ones (Text and Content fall back), while the fixed words (Activity) have their own pt.
 func Locale(loc string) string {
-	if strings.HasPrefix(strings.ToLower(loc), "en") {
+	l := strings.ToLower(loc)
+	switch {
+	case strings.HasPrefix(l, "en"):
 		return "en"
+	case strings.HasPrefix(l, "pt"):
+		return "pt"
 	}
 	return "es"
 }
@@ -339,7 +344,7 @@ func Instantiate(t Template, loc, id, name string) domain.Agent {
 	x := t.Text(loc)
 	return domain.Agent{
 		ID: id, Name: name, Role: t.ID, Title: x.Title, Description: x.Description,
-		State: domain.StateIdle, Activity: map[string]string{"es": "Disponible", "en": "Available"}[Locale(loc)],
+		State: domain.StateIdle, Activity: map[string]string{"es": "Disponible", "en": "Available", "pt": "Disponível"}[Locale(loc)],
 		Tools: slices.Clone(t.Tools), Permissions: slices.Clone(t.Permissions), Autonomy: t.Autonomy.Default,
 		Persona: x.Persona, Responsibilities: slices.Clone(x.Responsibilities),
 	}
