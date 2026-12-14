@@ -33,6 +33,7 @@ import { formatBytes, formatInteger } from '@/i18n/format';
 import { isImageDataSource } from '@/api/imageEndpoints';
 import type { DataSource } from '@/api/types';
 import { useProjectQuery } from '@/nav/useProjectQuery';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -181,6 +182,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             </>
           }
           nextStep={{ label: t('sources.emptyNextStep'), to: `/workspaces/${workspaceId}` }}
+          extra={<EmptyNext wsId={workspaceId} />}
           action={
             canWrite ? { label: t('sources.addData'), onClick: () => openAdd() } : undefined
           }

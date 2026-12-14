@@ -20,6 +20,7 @@ import { Layers, Tags, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 export function AllDatasets() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -36,6 +37,7 @@ export function AllDatasets() {
           { label: t('featureStore.open'), icon: Layers, to: `/workspaces/${wsId}/feature-store` },
         ]}
       />
+      <PageTour id="datasets" />
 
       <DataSourcesSection workspaceId={wsId} />
     </div>

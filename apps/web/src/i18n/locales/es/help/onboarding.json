@@ -1,0 +1,122 @@
+{
+  "guide": {
+    "title": "Inicio guiado",
+    "body": "Una lista corta de primeros pasos según a qué te dedicas. Un paso se marca solo cuando tu espacio de trabajo tiene lo que pide, lo haya creado quien sea. Puedes omitir cualquier paso, ocultar la tarjeta y volver a mostrarla."
+  },
+  "samplePack": {
+    "title": "Paquete de ejemplo",
+    "body": "Unos pocos elementos pequeños con nombres fijos (por ejemplo una fuente de datos, un proyecto o un prompt) para probar el producto antes de usar tus datos. Cargarlo otra vez no duplica nada y no cambia nada de lo que tienes."
+  },
+  "tour": {
+    "title": "Recorrido de la página",
+    "body": "Un paseo corto por la página en unas pocas tarjetas. No se cambia nada mientras lo haces. Puedes cerrarlo cuando quieras y no se vuelve a ofrecer cuando lo terminas o lo cierras."
+  },
+  "learnLink": {
+    "title": "Sitio de aprendizaje",
+    "body": "Abre en una pestaña nueva la lección que enseña este paso. Las lecciones empiezan por la tarea y terminan con una comparación breve para quien viene de otras herramientas."
+  },
+  "skipStep": {
+    "title": "No es para mí",
+    "body": "Marca el paso como no relevante para tu trabajo. Cuenta como cubierto, pero no aparece como hecho. Si lo haces más tarde se marca como hecho y puedes volver a añadirlo cuando quieras."
+  },
+  "stepSource": {
+    "title": "Fuente de datos",
+    "body": "Un archivo, tabla o consulta, con versiones, perfil e historial. Todo trabajo posterior parte de una fuente que puedes nombrar y volver a leer."
+  },
+  "stepCheck": {
+    "title": "Comprobaciones de datos",
+    "body": "Reglas que los datos deben cumplir, como ids únicos o valores en rango. Una regla rota puede avisarte o bloquear la actualización, y las filas malas pueden apartarse."
+  },
+  "stepTransform": {
+    "title": "Transformación",
+    "body": "Un modelo SQL o visual que convierte fuentes en una tabla limpia y con nombre. Se ejecuta donde viven los datos y conserva su linaje."
+  },
+  "stepWorkflow": {
+    "title": "Flujo de trabajo",
+    "body": "Un grafo de pasos, como actualizar, comprobar, transformar y entrenar. Un paso se ejecuta cuando termina aquello de lo que depende."
+  },
+  "stepSchedule": {
+    "title": "Calendario",
+    "body": "Una programación que inicia sola una actualización o un flujo, para que los datos estén al día sin que nadie lo recuerde."
+  },
+  "stepFeatures": {
+    "title": "Vista de variables",
+    "body": "Columnas definidas una vez y compartidas, para que el entrenamiento y el servicio las calculen igual y los conjuntos de entrenamiento no filtren el futuro."
+  },
+  "stepDataset": {
+    "title": "Conjunto de datos",
+    "body": "La tabla con la que entrenas. Cada actualización crea una versión, así que una ejecución siempre dice qué datos usó."
+  },
+  "stepPipeline": {
+    "title": "Pipeline",
+    "body": "Una receta con el objetivo, los pasos de preparación y los algoritmos. Guardarla no entrena nada; ejecutarla sí."
+  },
+  "stepTrain": {
+    "title": "Ejecución de entrenamiento",
+    "body": "Entrena los modelos de tu pipeline y conserva cada resultado. Las ejecuciones se listan con sus datos, ajustes y métricas."
+  },
+  "stepReview": {
+    "title": "Clasificación",
+    "body": "Los modelos de una ejecución ordenados por la métrica que elegiste. Abre uno para ver por qué funciona y dónde es débil."
+  },
+  "stepRegister": {
+    "title": "Modelo registrado",
+    "body": "Un modelo con nombre y versiones numeradas. Registrar conserva el vínculo con la ejecución y los datos de los que viene."
+  },
+  "stepAsk": {
+    "title": "Pregunta a tus datos",
+    "body": "Escribe una pregunta con tus palabras. Obtienes una tabla o un gráfico y puedes ver la consulta que lo produjo."
+  },
+  "stepPivot": {
+    "title": "Pivote o consulta",
+    "body": "Agrupa y compara los datos y guarda la vista. Guardar conserva la definición, no una copia de las cifras."
+  },
+  "stepDashboard": {
+    "title": "Panel",
+    "body": "Una página guardada de gráficos y cifras. Cada panel es una pregunta sobre tus datos, así que se mantiene al día."
+  },
+  "stepShare": {
+    "title": "Enlace para compartir",
+    "body": "Un enlace a una instantánea de un panel, con caducidad. La seguridad por filas sigue aplicándose a lo que está en vivo."
+  },
+  "stepTrainMle": {
+    "title": "Modelo entrenado",
+    "body": "Una ejecución que terminó con éxito, o un modelo que trajiste. Para desplegar hace falta uno."
+  },
+  "stepDeploy": {
+    "title": "Despliegue",
+    "body": "Publica una versión concreta del modelo como endpoint. La dirección nunca cambia en silencio a otra versión."
+  },
+  "stepMonitor": {
+    "title": "Monitorización",
+    "body": "Sigue la calidad, la deriva y el tráfico de un modelo en marcha y puede avisarte cuando algo se mueve."
+  },
+  "stepAutomate": {
+    "title": "Puntuación programada",
+    "body": "Puntúa datos nuevos en un calendario y escribe los resultados donde los necesites. El reentrenamiento puede decidirse con los resultados reales."
+  },
+  "stepEndpoint": {
+    "title": "Endpoint de modelo",
+    "body": "Una dirección gobernada para un modelo de lenguaje. Las llamadas pasan por ella, así que claves, límites y costes quedan en un solo sitio."
+  },
+  "stepPrompt": {
+    "title": "Prompt",
+    "body": "Una plantilla con nombre, variables y versiones numeradas. Las apps piden un alias como producción."
+  },
+  "stepKnowledge": {
+    "title": "Pipeline de conocimiento",
+    "body": "Divide tus documentos, los indexa y encuentra los pasajes que responden a una pregunta, para que las respuestas citen sus fuentes."
+  },
+  "stepAgent": {
+    "title": "Agente",
+    "body": "Un modelo con instrucciones, herramientas y presupuesto. Todo lo que cambia algo espera a que una persona lo apruebe."
+  },
+  "stepEvaluate": {
+    "title": "Evaluación",
+    "body": "Puntúa las respuestas con un conjunto de ejemplos antes de publicar, para juzgar un cambio con números."
+  },
+  "stepTrace": {
+    "title": "Traza",
+    "body": "El registro de una petición: cada paso, llamada, número de tokens y coste. Así descubres por qué una respuesta salió mal."
+  }
+}

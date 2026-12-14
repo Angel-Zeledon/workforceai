@@ -47,6 +47,8 @@ import { formatDate, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useRunLabels } from '@/components/runLabels';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 interface TaskOption {
   value: TaskType;
@@ -137,6 +139,7 @@ export function PipelineStudioList() {
           ],
         }}
       />
+      <PageTour id="studio" />
 
       {specs.isLoading && <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>}
       {specs.error && (
@@ -148,6 +151,7 @@ export function PipelineStudioList() {
           icon={Workflow}
           title={t('list.emptyTitle')}
           description={t('list.emptyBody')}
+          extra={<EmptyNext wsId={wsId} />}
           action={{ label: t('list.emptyCta'), icon: Plus, onClick: () => setCreateOpen(true) }}
           nextStep={
             noData

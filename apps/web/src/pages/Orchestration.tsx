@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 type Tab = 'pipelines' | 'runs' | 'scheduler';
 
@@ -71,6 +72,7 @@ export function Orchestration() {
           />
         }
       />
+      <PageTour id="orchestration" />
       {tab === 'pipelines' && (
         <section className="space-y-4">
           {access.canWrite && (

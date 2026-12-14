@@ -27,6 +27,7 @@ import enGenai from '@/i18n/locales/en/genai.json';
 import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enInbox from '@/i18n/locales/en/inbox.json';
+import enOnboarding from '@/i18n/locales/en/onboarding.json';
 import enText from '@/i18n/locales/en/text.json';
 import enTraining from '@/i18n/locales/en/training.json';
 import enHelpAccount from '@/i18n/locales/en/help/account.json';
@@ -37,6 +38,7 @@ import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpInbox from '@/i18n/locales/en/help/inbox.json';
+import enHelpOnboarding from '@/i18n/locales/en/help/onboarding.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpEntities from '@/i18n/locales/en/help/entities.json';
 import enHelpRagops from '@/i18n/locales/en/help/ragops.json';
@@ -83,6 +85,7 @@ import esGenai from '@/i18n/locales/es/genai.json';
 import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esInbox from '@/i18n/locales/es/inbox.json';
+import esOnboarding from '@/i18n/locales/es/onboarding.json';
 import esText from '@/i18n/locales/es/text.json';
 import esTraining from '@/i18n/locales/es/training.json';
 import esHelpAccount from '@/i18n/locales/es/help/account.json';
@@ -93,6 +96,7 @@ import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpInbox from '@/i18n/locales/es/help/inbox.json';
+import esHelpOnboarding from '@/i18n/locales/es/help/onboarding.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpEntities from '@/i18n/locales/es/help/entities.json';
 import esHelpRagops from '@/i18n/locales/es/help/ragops.json';
@@ -138,6 +142,7 @@ export const en = {
   dashboards: enDashboards,
   images: enImages,
   inbox: enInbox,
+  onboarding: enOnboarding,
   text: enText,
   studio: enStudio,
   tracking: enTracking,
@@ -172,6 +177,7 @@ export const en = {
     automl: enHelpAutoml,
     data: enHelpData,
     inbox: enHelpInbox,
+    onboarding: enHelpOnboarding,
     deploy: enHelpDeploy,
     entities: enHelpEntities,
     ragops: enHelpRagops,
@@ -201,6 +207,7 @@ export const es: Record<Namespace, ResourceKey> = {
   dashboards: esDashboards,
   images: esImages,
   inbox: esInbox,
+  onboarding: esOnboarding,
   text: esText,
   studio: esStudio,
   tracking: esTracking,
@@ -235,6 +242,7 @@ export const es: Record<Namespace, ResourceKey> = {
     automl: esHelpAutoml,
     data: esHelpData,
     inbox: esHelpInbox,
+    onboarding: esHelpOnboarding,
     deploy: esHelpDeploy,
     entities: esHelpEntities,
     ragops: esHelpRagops,

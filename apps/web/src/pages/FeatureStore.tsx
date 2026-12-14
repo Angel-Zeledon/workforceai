@@ -23,6 +23,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export function FeatureStore() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -68,6 +70,7 @@ export function FeatureStore() {
           canWrite ? [{ label: t('featureStore.buildSet'), icon: Table2, onClick: () => setSetOpen(true) }] : undefined
         }
       />
+      <PageTour id="features" />
 
       {built ? (
         <p role="status" className="rounded-lg bg-success-50 px-3 py-2 text-sm text-success-700 dark:bg-success-500/15 dark:text-success-400">
@@ -82,6 +85,7 @@ export function FeatureStore() {
           icon={Layers}
           title={t('featureStore.emptyTitle')}
           description={t('featureStore.emptyBody')}
+          extra={<EmptyNext wsId={wsId} />}
           action={canWrite ? { label: t('featureStore.newView'), icon: Plus, onClick: () => setCreateOpen(true) } : undefined}
         />
       ) : (

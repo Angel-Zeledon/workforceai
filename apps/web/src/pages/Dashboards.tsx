@@ -20,6 +20,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export function Dashboards() {
   const { t } = useTranslation('dashboards');
@@ -76,6 +78,7 @@ export function Dashboards() {
           ) : undefined
         }
       />
+      <PageTour id="dashboards" />
 
       {list.isLoading ? (
         <p className="text-sm text-ink-500">{tc('states.loading')}</p>
@@ -86,6 +89,7 @@ export function Dashboards() {
           icon={LayoutDashboard}
           title={t('emptyTitle')}
           description={t('emptyBody')}
+          extra={<EmptyNext wsId={wsId} />}
           action={writable ? { label: t('new'), onClick: () => setCreating(true), icon: Plus } : undefined}
         />
       ) : (
