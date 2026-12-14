@@ -106,3 +106,8 @@ Each run is a trace: the run is an `agent` span, each decision an `llm` span and
 ## Limits
 
 On the hosted evaluation account: 5 agents per workspace, 50 runs per workspace per UTC day and 12 steps per run. A license for your own server has no such limits; a server administrator can still set ceilings with `PYCARET_AGENTRT_MAX_STEPS` (default 50) and `PYCARET_AGENTRT_MAX_TIMEOUT_SECONDS` (default 1800). `PYCARET_AGENTRT_WORKERS` sets how many runs advance at once in the API process when Redis is not used (default 2), and `PYCARET_AGENTRT_TOOL_OUTPUT_CHARS` how much of one tool result the model sees (default 8000).
+
+## Next
+
+- [Publish an AI agent](/docs/api/agent-publishing/): an OpenAI-compatible endpoint, a hosted chat page and an MCP tool behind a regression gate.
+- [Agent triggers, memory and evaluation](/docs/api/agent-operations/): schedules, webhooks, events and pipeline steps; conversation and long-term memory; task sets; the agent's own identity; budgets.

@@ -1,0 +1,68 @@
+---
+sourceHash: "5f3570690a74"
+title: "Publicar un agente de IA"
+description: "Sirve una versión fija de un agente con un alias estable: un endpoint compatible con OpenAI, una página de chat alojada con un widget para incrustar y una herramienta MCP, detrás de una compuerta de regresión."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Publicar le da a una versión de un agente un nombre estable, el **alias**, para que otras personas y programas lo usen sin saber cuál es la versión actual. Un alias siempre apunta a una versión, y las versiones nunca cambian, así que un agente publicado solo se comporta distinto cuando alguien mueve el alias a propósito.
+
+Una publicación se puede usar de tres formas a la vez. Cada una ejecuta la versión fijada con los mismos pasos, comprobaciones y aprobaciones que una ejecución iniciada a mano.
+
+## Endpoint compatible con OpenAI
+
+Cualquier cliente que hable el formato de chat de OpenAI puede llamar a un agente publicado. Apúntalo a `https://<tu servidor>/llm/v1/agents/<alias>` y usa el nombre de modelo `agent:<alias>`:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="https://mlflow.example.com/llm/v1/agents/support",
+                api_key="pck_...")  # una clave con el alcance "agent" (o "llm")
+reply = client.chat.completions.create(
+    model="agent:support",
+    messages=[{"role": "user", "content": "¿Qué ejecuciones fallaron hoy?"}],
+    user="ticket-1234",  # opcional: el hilo de conversación
+)
+print(reply.choices[0].message.content)
+```
+
+- El último mensaje del usuario es la tarea. Los mensajes anteriores viajan con él, o nombra un hilo con `user` (o la cabecera `X-Thread-Id`) y el agente guarda la conversación.
+- La llamada espera la respuesta hasta un minuto. Si el agente necesita que una persona apruebe una acción, o sigue trabajando, la respuesta lo dice y `mymlflow.run_id` indica la ejecución a seguir.
+- `stream: true` devuelve la respuesta como un único evento enviado por el servidor.
+- En el gateway principal también puedes enviar `model="agent:<alias>"` a `/llm/v1/chat/completions` con una clave `llm`.
+- Los miembros del espacio, el SDK de Python (`client.agents.ask`) y el servidor MCP usan `POST /workspaces/{ws}/agent-chat/{alias}`.
+
+Las claves de API tienen un alcance nuevo, **agent**, que solo permite hablar con agentes publicados.
+
+## Página de chat alojada y widget
+
+Activa **Página de chat** para obtener un token de inserción. La página está en `/a/<token>` y funciona dentro de un iframe en tu propio sitio:
+
+```html
+<iframe src="https://mlflow.example.com/a/age_..." style="width:380px;height:560px;border:0"></iframe>
+```
+
+- Los visitantes no inician sesión. Sus mensajes se ejecutan como la persona que publicó el agente.
+- Toda herramienta que no sea de solo lectura **espera a un aprobador**, permita lo que permita la versión. Un visitante anónimo nunca cambia nada por su cuenta.
+- Indica en **Orígenes permitidos** los sitios que pueden incrustar la página. Las peticiones de otros sitios se rechazan.
+- Se aplican un límite diario de mensajes y un límite de frecuencia por dirección. Crear un token nuevo detiene el anterior al instante.
+
+## Herramienta MCP
+
+Activa **MCP** y el agente aparece en el servidor MCP de la plataforma: `list_published_agents` lo lista y `ask_agent` le envía un mensaje.
+
+## Compuerta de regresión
+
+Una publicación puede usar un **conjunto de tareas de evaluación** como compuerta. Entonces, mover el alias a otra versión necesita:
+
+1. una evaluación terminada de esa versión con ese conjunto,
+2. una puntuación igual o superior al umbral (el del conjunto o el mínimo propio de la publicación), y
+3. ninguna puntuación inferior a la de la versión que reemplaza.
+
+Si algo falla, el cambio se rechaza con `agent_gate_failed` y la publicación guarda el motivo para que veas qué corregir. Consulta [Disparadores, memoria y evaluación de agentes](/docs/api/agent-operations/) para los conjuntos de tareas.
+
+## Límites
+
+En la cuenta de evaluación alojada, un espacio puede publicar hasta 3 alias (`max_agent_publications`). Las llamadas a agentes publicados cuentan en las ejecuciones diarias de agentes.
