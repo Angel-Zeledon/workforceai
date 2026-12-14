@@ -121,6 +121,7 @@ export function DryRunPanel({ deploymentId, endpointSlug, active }: DryRunPanelP
           <textarea
             className="input min-h-[10rem] w-full font-mono text-xs"
             aria-label={t('dryRun.body')}
+            data-i18n-ignore
             spellCheck={false}
             value={text}
             onChange={(e) => {

@@ -15,7 +15,7 @@ import { HelpField } from '@/components/HelpField';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
 import {
   DTYPES,

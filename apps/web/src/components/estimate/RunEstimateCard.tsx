@@ -9,7 +9,6 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Timer } from 'lucide-react';
 import { costsApi, formatMoney } from '@/api/costs';
-import { errorMessage } from '@/api/errors';
 import { runInsightsApi } from '@/api/runInsights';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { settingsPath } from '@/nav/settingsSections';
@@ -78,7 +77,7 @@ export function RunEstimateCard({ workspaceId, task, rows, cols, kinds = ['compa
         <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">{t('estimate.needData')}</p>
       ) : est.isError ? (
         <p role="status" className="mt-1 text-sm text-ink-600 dark:text-ink-300">
-          {t('estimate.unavailable')} <span className="text-ink-500">{errorMessage(est.error)}</span>
+          {t('estimate.unavailable')}
         </p>
       ) : est.data ? (
         <div className="mt-2 space-y-1 text-sm text-ink-800 dark:text-ink-100" aria-live="polite">

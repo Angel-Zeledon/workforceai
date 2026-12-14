@@ -44,7 +44,7 @@ describe('DryRunPanel', () => {
     setup();
     expect(await screen.findByText('age')).toBeTruthy();
     expect(screen.getByText('int64')).toBeTruthy();
-    const box = (await screen.findByLabelText('Payload')) as HTMLTextAreaElement;
+    const box = (await screen.findByRole('textbox', { name: 'Payload' })) as HTMLTextAreaElement;
     await waitFor(() => expect(box.value).toContain('"age": 30'));
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
     expect(await screen.findByTestId('dry-run-result')).toBeTruthy();
@@ -57,7 +57,7 @@ describe('DryRunPanel', () => {
 
   it('refuses invalid JSON before calling the server', async () => {
     setup();
-    const box = await screen.findByLabelText('Payload');
+    const box = await screen.findByRole('textbox', { name: 'Payload' });
     await userEvent.clear(box);
     await userEvent.type(box, 'not json');
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
@@ -70,14 +70,14 @@ describe('DryRunPanel', () => {
       response: { status: 409, data: { code: 'artifact_integrity_failed', detail: 'x', params: {} } },
     });
     setup();
-    await screen.findByLabelText('Payload');
+    await screen.findByRole('textbox', { name: 'Payload' });
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
     expect(await screen.findByText(/failed its signature check/i)).toBeTruthy();
   });
 
   it('cannot run on a deployment that is not active', async () => {
     setup(false);
-    await screen.findByLabelText('Payload');
+    await screen.findByRole('textbox', { name: 'Payload' });
     expect((screen.getByRole('button', { name: /run dry run/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

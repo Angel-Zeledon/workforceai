@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ function setup() {
 }
 
 describe('ContractCheckCard', () => {
+  beforeEach(() => check.mockReset());
   it('starts from the dataset, checks it and lists broken rules with errors first', async () => {
     check.mockResolvedValue({
       data_source_id: 'ds1',

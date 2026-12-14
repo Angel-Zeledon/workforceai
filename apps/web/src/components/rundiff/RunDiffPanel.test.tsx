@@ -53,6 +53,7 @@ describe('RunDiffPanel', () => {
         <RunDiffPanel runId="r1" experimentId="e1" />
       </QueryClientProvider>,
     );
+    await screen.findByRole('option', { name: /r2abcd/ });
     const select = await screen.findByLabelText('Compare with');
     await userEvent.selectOptions(select, 'r2abcdef');
     await waitFor(() => expect(screen.getByTestId('run-diff-body')).toBeTruthy());
