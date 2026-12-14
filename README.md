@@ -1,5 +1,7 @@
 # AI Workforce OS
 
+Plataforma on-premise de agentes de IA para corporativos, con licencia (no suscripción): cada empresa conecta el modelo que quiera, con sus propias claves o un modelo local. El sitio alojado es una demo. Qué hay hecho y qué tan real es: [docs/estado-del-producto-2026-12.md](docs/estado-del-producto-2026-12.md).
+
 ## Para quién es
 
 **Solo corporativos con varios departamentos.** Cada departamento es una oficina (la Central y RR. HH., Ventas, Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra oficina. El comprador es la empresa y la administran sus responsables.
@@ -34,7 +36,7 @@ flowchart LR
   RT -. modo live .-> AN[Anthropic API]
 ```
 
-Documentación adicional de arquitectura: [docs/architecture/](docs/architecture/).
+Documentación adicional de arquitectura: [docs/architecture/](docs/architecture/). Índice de toda la documentación: [docs/README.md](docs/README.md).
 
 ## Cómo levantar
 
@@ -90,7 +92,7 @@ agent-runtime/    Python FastAPI + CrewAI (reemplazable; modo simulación)
 frontend/         Next.js + React Three Fiber
 e2e/              Playwright (UI + contrato WebSocket); convención data-testid en e2e/README.md
 scripts/          smoke.sh / smoke.ps1
-docs/             SPEC.md y architecture/
+docs/             índice en README.md, estado del producto, SPEC.md y architecture/
 docker-compose.yml, Makefile, .env.example
 ```
 
