@@ -1,0 +1,66 @@
+---
+title: "Build an agent, or bring one from another platform"
+description: "Describe an agent in plain words, try it on practice data, send it to your leader, or import an existing one from a custom GPT, Copilot Studio, a Gem or a list of prompts."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should see a draft in the Drafts list that went through the seven steps, a practice answer that says which tools it would have used (nothing ran), and an agent that is born in testing, not in production."
+---
+
+In this step you will turn a job your team repeats into an agent, or rescue one that already lives in another tool. It matters because a data team that waits for someone else to build every agent ends up with a pile of unofficial copies, and here every agent, built or imported, starts under the same rules.
+
+## The idea
+
+The **Create an agent** screen is a guided builder for any member of a department. You describe the job in plain words; you do not write code. What you save is a **draft**, which is only a description. Turning a draft into an agent is a separate decision that belongs to the leader of the department, and the new agent is born **in testing**: it does not do real work yet and still goes through its record, the evaluations and the approval of the department (next step of this course).
+
+Three rules make this safe to open to a whole company:
+
+- The tools you can pick are only the ones your department already allows. A tool that only reads or prepares drafts is offered to everyone; one that changes data is offered only to a leader; one that deletes or pays is never offered here.
+- The agent's autonomy can never go above the ceiling of its department.
+- If you are an employee, your draft is a **proposal**. It becomes an agent only when a leader other than you approves it.
+
+The same builder receives agents that come from elsewhere. **Bring from another platform** reads an export of a custom GPT, a Copilot Studio agent, a Microsoft 365 agent manifest, a Gem or a list of prompts, and turns each one into a draft. Nothing is switched on by the import: instructions, example requests and the list of knowledge files come over; the model, the autonomy, the sharing and the permissions do not, because each company chooses its own.
+
+Agents also start from a **starting point** (the field is called that) and, once they exist, from a **kit**: a ready bundle of skills, tools and suggested connections for a profession. There are thirteen kits, one for each of these professions: Accounting, Compliance and audit, Management, People, IT and service desk, Legal, Marketing, Operations, Procurement, Quality and safety, Sales, Customer support and Treasury. There is no kit with the name of a data profession, so a data team usually starts from IT and service desk or Operations and then trims what it does not need.
+
+## Step by step
+
+<Steps>
+
+1. Open **Create an agent**. Choose the **Department** (a leader creates here; an employee proposes). The tabs are **Drafts**, **New agent** and **Bring from another platform**.
+2. In **New agent**, fill the seven steps shown in **Steps to create the agent**: **What it does** (the agent name, an optional role, **What does it do?** and **How it should work**, written as if you explained the job to a new colleague), **Example requests**, **Folders**, **Tools**, **Autonomy**, **Who uses it** and **Review and create**. Use **Next** and **Back**, and **Save draft** whenever you want to stop.
+3. For **Folders**, tick only the folders the agent must read: what you do not tick, the agent does not see. For **Tools**, tick only what the job needs. Each tool is labelled **Only reads**, **Prepares drafts** or **Changes data**, and the ones that change something say **asks for approval**.
+4. For **Autonomy**, pick **How much freedom it has**, from **Only suggests; a person does everything** to **Works on its own**. If your department has a ceiling, the screen tells you it cannot be passed. Anything that changes something or leaves the company asks for approval whatever you choose.
+5. Under **Try it with practice data**, write an example request and select **Try it**. The data is fictional and nothing is sent; the answer says which tools the agent **would have used**, and the draft allows a limited number of tries.
+6. Read **Text worth reviewing**. If a sentence tries to ignore rules, enable tools or work without approvals, the builder blocks the draft until you rewrite it.
+7. In **Review and create**, a leader selects **Create the agent**; an employee selects **Send to my leader**. The leader finds the proposal in **Drafts** (status **Waiting for the leader**), opens it with **Review** and chooses **Approve and create** or **Send back** with a reason. Nobody can approve their own proposal. The new agent is **Created, in testing**.
+8. To bring an agent from elsewhere, open **Bring from another platform**, leave **File type** on **Detect it automatically** (or choose it), pick the **File** and select **Import**. Read the result: **What came over**, **Files to upload to a folder** (nothing is downloaded from the other platform; you upload those files to your department folder), **Actions that asked to connect** (proposals for an administrator, never switched on by themselves) and **What could not be brought over**. Then select **Open in the builder** and continue from step 2.
+9. After the agent exists, open its panel and the **What it can do** tab, where **Capabilities** lists its skills, tools and **Suggested connections** for its profession. Turn off what it does not need. What the company or a department forbids shows as **Locked**. The **Catalog of skills and connections** link opens profiles of known systems; **Add to my company** only registers your own address, an administrator approves it, and a person connects it with their own credentials.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account. Practice data is fictional, so you can try as much as the draft allows without touching real records.
+</Note>
+
+## For your role
+
+- **Data engineers.** You are usually the person who decides which folders and which connections a data agent may touch. Pick the narrowest folders, remember that suggested connections are inactive until someone connects them, and treat the list of **Files to upload to a folder** from an import as a small ingestion job: nothing arrives by itself.
+- **Data scientists.** Write **How it should work** like a specification: steps, tone and what the agent must never do. Use **Example requests** as your first test cases; you will reuse the same ideas in the evaluations of the next step.
+- **Data analysts.** You will most often be the employee who proposes. Describe the report or the question in your own words, tick only the folders you already use, and expect your leader to read the practice answer, so make it a good one.
+
+## Common mistakes
+
+- Treating an import as a copy-and-go. It brings text, not power: tools, model, autonomy and sharing are chosen again here, on purpose.
+- Ticking every folder and every tool "just in case". A broad agent is harder to approve and harder to evaluate.
+- Reading the practice answer as proof that it works in production. Practice data is fictional and no tool runs; real quality is checked in the next step.
+- Pasting instructions that say "ignore the rules" or "send this to an outside address". The builder blocks them, which is the point.
+- Hoping the draft can approve itself. A leader other than the author always decides.
+
+## If you come from…
+
+- **Custom GPTs.** There you build a bot for yourself or a share list. Here a draft is scoped to one department, picks tools only from what the department allows, and an employee's draft is a proposal that a leader must approve. The import brings the instructions and the list of knowledge files, not the files themselves.
+- **Copilot Studio.** Topics and flows do not convert: this builder is instruction-based and says so in **What could not be brought over**. What you gain is that the agent's tools and autonomy are capped by the department instead of by whoever publishes it.
+- **The MLflow model registry.** A registry holds versions of a model and stages for them. Here the builder is the front door and the environments (next step) are the stages, but the thing being versioned is an agent with instructions, folders, tools and an autonomy level, not a set of weights.
+- **Notebook templates.** A starting point or a kit is like a project template: it gives you sensible defaults, and you still decide what to keep.

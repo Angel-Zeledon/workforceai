@@ -1,0 +1,62 @@
+---
+sourceHash: "48a797abec36"
+title: "Protege los datos sensibles antes de que lleguen a un modelo"
+description: "Enmascara datos personales, exige retención cero, elige dónde se procesan los datos, usa tu propia llave y fija cuánto se conserva cada documento."
+kind: concept
+minutes: 9
+theory: []
+docs: []
+checkpoint: "Deberías poder decir qué se enmascara antes de que el texto llegue al modelo, qué reglas del proveedor bloquean un pedido y quién puede conservar, exportar o borrar los datos de una persona."
+---
+
+En este paso verás los controles que se interponen entre los datos de tu empresa y el modelo que los lee. Importa porque la primera pregunta de cualquier revisión de seguridad es qué sale, adónde va y cuánto tiempo se queda allí.
+
+## La idea
+
+La protección funciona por capas, y cada capa la decide la empresa, no el agente:
+
+- **Enmascarado de datos personales.** Antes de que el texto llegue al modelo, los identificadores como el RFC, la CURP, el DNI, las cuentas bancarias y los números de seguro social se cambian por marcas estables como `[CURP-1]`. El mismo valor recibe la misma marca dentro de un pedido, de modo que el modelo puede razonar con él. Cuando vuelve la respuesta, las marcas se reponen para quien la pidió. Solo se enmascaran los valores que pasan una validación estricta; un número que solo se parece a uno se deja intacto. No entiende texto libre como un diagnóstico escrito en una frase, ni nombres ni domicilios: para eso, limita qué departamentos lo manejan y usa un contrato con el proveedor que prohíba la retención.
+- **Tres modos por departamento.** **Proteger (recomendado)** enmascara y repone. **Proteger y dejar las marcas** enmascara y deja las marcas en el resultado. **Usar los datos completos** envía todo tal cual, para trabajos como la nómina que lo necesitan. El líder de un departamento puede pedir un cambio; la administración de la plataforma o cumplimiento decide, y cada cambio queda en la auditoría.
+- **Reglas de protección de datos (DLP).** Una regla vigila lo que un agente envía a un conector o lo que el conector responde, busca números de cuenta, tarjetas, documentos de identidad, correos, claves o palabras reservadas, y oculta el dato o bloquea la llamada entera. Las reglas bajan por el árbol de departamentos y siempre manda la más estricta.
+- **Retención cero.** La empresa puede exigir que ningún proveedor guarde lo que se le envía. En algunos proveedores el propio pedido puede solicitarlo; en los demás la empresa debe confirmar que su contrato lo incluye, y esa confirmación queda en la auditoría. Un proveedor que no puede garantizarlo se bloquea con un motivo claro: el pedido nunca se envía por otra vía. Un departamento puede exigirla para sí y sus subdepartamentos, nunca relajarla.
+- **Residencia de datos.** La empresa define su región, las regiones permitidas y dónde corre cada proveedor. Un proveedor fuera de las regiones permitidas, o de región desconocida, no se usa, ni siquiera como respaldo. Un modelo local hereda la región que declares para tu instalación.
+- **Tu propia llave (BYOK).** Los archivos y secretos se cifran con una llave que la empresa controla mediante su servicio de llaves. Si la empresa la revoca, esos datos dejan de poder leerse y la plataforma se detiene en lugar de seguir sin protección.
+- **Conservación y derecho al olvido.** Cumplimiento define cuánto se conserva cada tipo de documento; una **conservación legal** siempre impide borrar; y los datos de una persona se pueden descargar o borrar cuando lo pide, con cada paso en la auditoría.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Protección de datos** (aparece para la administración de la plataforma y para cumplimiento). En **Retención cero**, lee qué proveedores cubre y marca **Exigir retención cero en toda la empresa** si tu política lo pide. Para un proveedor que necesita tu contrato, marca **Confirmo que nuestro contrato incluye retención cero**; la etiqueta **Bloqueado: falta confirmar el contrato** desaparece.
+2. En la misma pantalla, en **Dónde se procesan los datos**, elige la **Región de la empresa**, las **Regiones permitidas** y, para cada proveedor, **Dónde corre el proveedor**. Un proveedor marcado **Bloqueado por región** no recibirá datos hasta que amplíes las regiones o indiques dónde corre.
+3. Todavía en **Protección de datos**, la tarjeta **Llave propia de la empresa** muestra el **Servicio de llaves** y el **Identificador de la llave**. Pulsa **Activar llave propia**. Para cortar el acceso, usa **Revocar la llave…**; **Restaurar la llave** la devuelve.
+4. Abre un departamento, luego la pestaña **Reglas y aprobaciones**, y mira bajo **Reglas de la casa**. **Datos personales del departamento** muestra el modo: elige uno y pulsa **Guardar** o, si diriges el departamento, escribe **Para qué lo necesita el departamento** y pulsa **Pedir el cambio**. El cambio rige desde el próximo trabajo.
+5. En el mismo lugar, **Protección de datos** lista las reglas que vigilan los conectores. Pulsa **Crear regla**, elige **Qué vigila** (salida, entrada o ambas), **Qué datos busca** y **Qué hace al encontrarlo**: **Ocultar el dato** o **Bloquear la llamada**. Las reglas heredadas aparecen de solo lectura en **Reglas heredadas**.
+6. Como cumplimiento, abre el área **Empresa**, luego **Seguridad y plataforma**, y **Conservación y retención legal**. Usa **Conservación de documentos por tipo** para fijar **Conservar al menos (días)** y **Borrar como máximo a los (días)** de cada tipo, y luego **Ver qué se borraría** antes de **Borrar ahora lo vencido**. Activa **Aplicar cada día automáticamente** cuando confíes en las reglas.
+7. En la misma pantalla, **Conservación legal** tiene **Abrir conservación** (una persona, un departamento o toda la empresa, con un motivo). Mientras esté abierta, la retención no borra nada de lo que cubre. **Datos de una persona** tiene **Descargar sus datos** y **Borrar sus datos personales**; borrar pide escribir el nombre para confirmar y se rechaza mientras haya una conservación abierta.
+
+</Steps>
+
+<Note>
+Haz esto primero en una empresa de prueba. Borrar los datos de una persona y revocar la llave de la empresa no se pueden deshacer desde las pantallas, así que lee cada confirmación como si fuera definitiva.
+</Note>
+
+## Para tu rol
+
+- **Ingenieros de datos.** La retención cero, la región y el servicio de llaves son propiedades de tu infraestructura: el servicio de llaves, el proxy y la red son tuyos. Comprueba que la región que declaras sea cierta, porque un modelo local sin región declarada se considera no conforme cuando la empresa permite solo una lista cerrada de regiones.
+- **Científicos de datos.** El modelo ve marcas, no los identificadores reales, así que un prompt que necesite el valor real de un RFC no funcionará en modo **Proteger**. Pide al departamento que use **Usar los datos completos** solo si el trabajo realmente lo necesita, y conserva la traza enmascarada cuando revises una salida: muestra exactamente lo que vio el modelo.
+- **Analistas de datos.** Recibes el resultado con los valores reales ya repuestos, así que tu tabla es utilizable. Si un pedido se bloquea, el mensaje nombra la regla o el proveedor: llévalo a tu responsable en lugar de pegar los datos en otra herramienta.
+
+## Errores comunes
+
+- Tratar el enmascarado como una promesa sobre todo. Reconoce identificadores con formato válido; un número mal escrito o un nombre en texto libre no se enmascara.
+- Marcar la regla de retención cero antes de confirmar los contratos de los proveedores. Los proveedores sin confirmación dejan de responder, y la pantalla lista cuáles.
+- Fijar un plazo de conservación más corto que el legal. Si dos niveles se contradicen gana el plazo de conservación más largo y el choque queda para cumplimiento, así que no se borra nada por sorpresa.
+- Olvidar abrir una conservación legal antes de una limpieza programada. La retención es automática una vez activada.
+
+## Si vienes de…
+
+- **Microsoft Purview DLP.** Purview clasifica y etiqueta datos en Microsoft 365. Las reglas de aquí están en el camino entre un agente y un conector o un modelo, y ocultan o bloquean, con la regla más estricta del árbol de departamentos ganando.
+- **Azure OpenAI con la supervisión de abuso desactivada.** Allí el acuerdo de retención es un contrato con la nube. Aquí ese contrato es una confirmación registrada por proveedor, y un pedido a un proveedor sin ella se detiene en lugar de enviarse.
+- **Gestión de llaves en la nube (KMS) con llaves del cliente.** La idea es la misma: la llave de datos está envuelta por una llave que tú controlas. Revocarla vuelve ilegibles los archivos protegidos y la plataforma falla cerrada.
+- **Solicitudes de derechos del RGPD.** El acceso y la supresión suelen tramitarse a mano entre varios sistemas. Aquí son dos botones en una pantalla, con la comprobación de la conservación legal y la entrada de auditoría incluidas.

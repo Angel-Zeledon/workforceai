@@ -1,0 +1,58 @@
+---
+title: "Talk to the platform and let it drive the screens"
+description: "Use voice mode, understand the interface assistant with its previews, undo and confirmations, and set the company's voice switches."
+kind: concept
+minutes: 7
+theory: []
+docs: []
+checkpoint: "You should be able to open voice mode, ask for a screen or a filled form, undo a preview, and know which voice switches belong to the company and which to you."
+---
+
+In this step you will talk to the platform instead of typing, and let it take you to screens and fill forms for you. It matters because much data work is hands-busy and repetitive, and because the same words that save time must never approve or save anything by themselves.
+
+## The idea
+
+There are two pieces, and both follow your permissions:
+
+- **Voice mode** is a full-screen conversation. A circle (the orb) shows the state: idle, listening, thinking, speaking. What you say appears as a live transcript, the agent that answers is the same one the chat would choose, and the answer is both shown with its sources and spoken as a short summary. A long answer or a table is not read out: it stays on screen. You can interrupt by tapping the orb. Speech recognition runs on your device when the browser supports it, and only if it does not, and the company allows it, does the platform transcribe. No audio is stored; what you say becomes the text of your request.
+- **The interface assistant** turns a sentence into a plan. It understands the intent, goes through several pages in one go, opens the right tab, and fills fields as a **preview** that you can review and **Undo**. It never saves or approves anything: any write or destructive action becomes a question that you answer with **Yes, do it** or **No**. A server checks the plan against the screens you may open and the fields that exist, so words hidden in an email or a file cannot make it do something else. Passwords, keys and bank numbers are never filled.
+
+The company decides whether voice exists at all.
+
+## Step by step
+
+<Steps>
+
+1. Select **Talk to the assistant** to open **Voice mode**. The orb says **Tap the circle to talk**. Tap it and speak when it says **I'm listening**.
+2. For a question, just ask it. The orb shows **Thinking…**, the answer appears on screen and a short version is spoken. When it says **Tap to interrupt**, tap the orb to cut it. If the details are on screen, it says so.
+3. For an action, say what you want: the hint suggests phrases like «go to budget» or «invite a person». The orb shows **Doing it…** and a trail such as **Doing: A › B › C** shows the pages it crosses.
+4. When it fills a form it says how many fields it filled and asks you to review them before saving. The filled fields are highlighted. Select **Keep** to leave them, or **Undo** to put every field back.
+5. When an action would write something, it asks **Do you confirm?**. Answer **Yes, do it** or **No**, or say yes or no. A no ends with **Okay, I did not do it.**
+6. If the microphone is not available, type in **Or type here** and select **Send**. Select **Finish** to leave voice mode.
+7. To set it up, open **Settings**, then **Voice and assistant**. Under **For you on this device** choose **Read answers aloud**, **Language when speaking** and **Voice**, and select **Try the voice**. Under **The company**, only platform administration or compliance can change **Allow voice**, **Interface assistant** and **Platform voice**. The last one reads answers with your model provider's voice and the answer text leaves your computer for that provider; if it is off, only the browser's own voice is used.
+
+</Steps>
+
+<Note>
+If a switch is greyed out, it is the company's choice, not a fault. For dictation, the button also explains why it is off, for example when your department requires zero retention or limits the region of processing.
+</Note>
+
+## For your role
+
+- **Data engineers.** The assistant is a quick way to move between consoles (connections, budgets, traces) without hunting through menus, and its turned-on switches are part of the company's data policy: platform voice sends text to the model provider, so check it against your region and retention rules.
+- **Data scientists.** Voice is good for dictating a prompt or a review note and for opening a trace while your hands are in a notebook. Keep technical details, numbers and code for the screen; speech is a summary.
+- **Data analysts.** Say «fill in the report name and the month» and read the preview before saving. It is the fastest way to use a long form, and Undo is one tap away.
+
+## Common mistakes
+
+- Expecting voice to approve or save. It cannot: every write ends in a question that you answer yourself.
+- Dictating sensitive data in an open room. Voice is a convenience, not a privacy layer; use the same judgment as with the screen.
+- Turning on platform voice without telling the security team. It is the only voice setting that sends text outside your computer.
+- Assuming the spoken answer is the whole answer. The sources and tables are on screen.
+
+## If you come from…
+
+- **ChatGPT voice mode.** Similar full-screen conversation with an orb, with two differences here: answers come from the department agents with sources under your permissions, and the same words can also move you through the app.
+- **Siri or other phone assistants.** They launch apps and read short facts. This one navigates your company's screens, fills forms as a preview and asks before it writes.
+- **Power BI Q&A or Copilot prompts.** Those turn a sentence into a visual or a query. Here a sentence becomes a validated list of steps on screens, each one checked by the server.
+- **Browser dictation.** A plain microphone fills one text box. Here it can also run a multi-page task, with the same record as a typed request.
