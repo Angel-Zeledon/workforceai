@@ -97,20 +97,20 @@ def test_defaults_gauge_and_map_options_and_theme():
 def test_sources_are_exclusive_and_checked():
     ds = "ds1"
     sem = {"model_id": "m1", "request": {"measures": ["revenue"]}}
-    ok = {"id": "p", "kind": "table", "semantic": sem}
+    ok = {"id": "p", "kind": "table", "title": "T", "semantic": sem}
     assert specmod.validate(doc(ds, [ok]))["panels"][0]["semantic"] == sem
     for bad in (
         {**ok, "data_source_id": ds},
         {**ok, "metric": "x"},
-        {"id": "p", "kind": "table", "semantic": {"model_id": "m1"}},
-        {"id": "p", "kind": "table", "pivot_id": "a", "pivot_spec": {}, "data_source_id": ds},
-        {"id": "p", "kind": "table", "pivot_id": "a", "data_source_id": ds},
-        {"id": "p", "kind": "table", "pivot_spec": {"kind": "cohort"}},  # no data source
-        {"id": "p", "kind": "retention", "semantic": sem},
+        {"id": "p", "kind": "table", "title": "T", "semantic": {"model_id": "m1"}},
+        {"id": "p", "kind": "table", "title": "T", "pivot_id": "a", "pivot_spec": {}, "data_source_id": ds},
+        {"id": "p", "kind": "table", "title": "T", "pivot_id": "a", "data_source_id": ds},
+        {"id": "p", "kind": "table", "title": "T", "pivot_spec": {"kind": "cohort"}},  # no data source
+        {"id": "p", "kind": "retention", "title": "T", "semantic": sem},
     ):
         with pytest.raises(SpecError):
             specmod.validate(doc(ds, [bad]))
-    assert specmod.validate(doc(ds, [{"id": "r", "kind": "retention", "pivot_id": "abc"}]))["panels"][0]["pivot_id"] == "abc"
+    assert specmod.validate(doc(ds, [{"id": "r", "kind": "retention", "title": "T", "pivot_id": "abc"}]))["panels"][0]["pivot_id"] == "abc"
 
 
 def test_calculations_grammar():
