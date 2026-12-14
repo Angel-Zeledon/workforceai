@@ -571,7 +571,7 @@
   },
   "predSinkExtra": {
     "title": "Columnas extra",
-    "body": "Columnas de entrada copiadas junto a cada predicción como attr_<nombre> (hasta 10), por ejemplo región o segmento. La seguridad por filas y los filtros de los paneles pueden usarlas."
+    "body": "Columnas de entrada copiadas junto a cada predicción con el prefijo attr_ (hasta 10), por ejemplo región o segmento. La seguridad por filas y los filtros de los paneles pueden usarlas."
   },
   "predSinkRetention": {
     "title": "Retención (días)",

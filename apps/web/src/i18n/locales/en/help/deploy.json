@@ -571,7 +571,7 @@
   },
   "predSinkExtra": {
     "title": "Extra columns",
-    "body": "Input columns copied next to each prediction as attr_<name> (up to 10), for example region or segment. Row security and dashboard filters can then use them."
+    "body": "Input columns copied next to each prediction with the prefix attr_ (up to 10), for example region or segment. Row security and dashboard filters can then use them."
   },
   "predSinkRetention": {
     "title": "Retention (days)",
