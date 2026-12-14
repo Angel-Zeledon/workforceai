@@ -9,7 +9,7 @@
   },
   "sheetsTab": {
     "title": "Pestaña de la hoja",
-    "body": "La pestaña que se lee, tal como aparece abajo en la hoja. Déjala vacía para leer la primera pestaña. Cada pestaña de la hoja también aparece como tabla al añadir datos."
+    "body": "La pestaña que se lee, tal como aparece abajo en la hoja. Vacía lee la primera pestaña. Con clave o cuenta de servicio, cada pestaña se ofrece como tabla al añadir datos; con enlace compartido, solo la pestaña indicada aquí."
   },
   "sheetsRange": {
     "title": "Rango",

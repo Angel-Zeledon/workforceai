@@ -9,7 +9,7 @@
   },
   "sheetsTab": {
     "title": "Sheet tab",
-    "body": "The tab to read, as written at the bottom of the sheet. Leave it empty to read the first tab. Each tab of the spreadsheet also shows up as a table when you add data."
+    "body": "The tab to read, as written at the bottom of the sheet. Empty reads the first tab. With a key or a service account, every tab is offered as a table when you add data; with link sharing, only the tab named here."
   },
   "sheetsRange": {
     "title": "Range",
