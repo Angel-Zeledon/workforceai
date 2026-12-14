@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"aiworkforce/backend/internal/agentbuilder"
 	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/config"
@@ -11,6 +12,14 @@ import (
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 )
+
+// agentBuilderStore keeps the drafts of "Crear un agente": Postgres when there is one, memory in the open demo.
+func agentBuilderStore(pg *postgres.Store) agentbuilder.Store {
+	if pg != nil {
+		return &postgres.AgentBuilderStore{S: pg}
+	}
+	return agentbuilder.NewMemStore()
+}
 
 // wireAgentCatalog builds the company catalog of agents. Its quality gate is the agent's latest employee test, so it
 // is off when employee tests are.

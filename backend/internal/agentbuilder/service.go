@@ -454,6 +454,54 @@ func (s *Service) load(ctx context.Context, id string) (string, Draft, error) {
 	return org, d, err
 }
 
+// Options is what the builder offers in a department to the person: only what the department allows (destructive tools never,
+// write tools only to a leader).
+type Options struct {
+	Tools   []Tool   `json:"tools"`
+	Folders []Folder `json:"folders"`
+	Ceiling Ceiling  `json:"ceiling"`
+}
+
+func (s *Service) Options(ctx context.Context, a Actor, officeID string) (Options, error) {
+	org := s.org(ctx)
+	if !s.cfg.Policy.OfficeExists(ctx, org, officeID) {
+		return Options{}, invalid(CodeOfficeUnknown, "unknown department")
+	}
+	if !a.Member && !a.Leads {
+		return Options{}, domain.ErrNotFound
+	}
+	ts, err := s.cfg.Policy.Tools(ctx, org, officeID)
+	if err != nil {
+		return Options{}, err
+	}
+	out := Options{Tools: []Tool{}}
+	for _, t := range ts {
+		switch {
+		case t.Class == ClassDestructive:
+		case t.Class != ClassRead && t.Class != ClassDraft && !a.Leads:
+		default:
+			out.Tools = append(out.Tools, t)
+		}
+	}
+	if out.Folders, err = s.cfg.Policy.Folders(ctx, org, officeID); err != nil {
+		return Options{}, err
+	}
+	if out.Folders == nil {
+		out.Folders = []Folder{}
+	}
+	if out.Ceiling, err = s.cfg.Policy.Ceiling(ctx, org, officeID); err != nil {
+		return Options{}, err
+	}
+	return out, nil
+}
+
+// OfficeOf is the department of a draft, for the API to work out what the person may do there (it reveals nothing else;
+// every other call checks that the person may see the draft).
+func (s *Service) OfficeOf(ctx context.Context, id string) (string, error) {
+	_, d, err := s.load(ctx, id)
+	return d.OfficeID, err
+}
+
 // canSee: the author sees their draft, the leader sees every draft of the department. Other people see nothing (not found).
 func canSee(a Actor, d Draft) bool { return d.CreatedBy == a.UserID || a.Leads }
 
