@@ -136,7 +136,7 @@ def test_filters_and_meta_validation():
 
 
 def test_object_source_syncs_incrementally(rc, store):
-    p = make_pipeline(rc, "kb")
+    p = make_pipeline(rc, "kb", chunking={"strategy": "paragraph", "size": 100, "overlap": 0})
     conn = make_connection(rc)
     r = new_source(rc, p["id"], "s3", {"prefix": "docs/", "extensions": ["txt", "md"], "tags": ["handbook"]}, connection_id=conn)
     assert r.status_code == 201, r.text

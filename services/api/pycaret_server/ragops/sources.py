@@ -148,6 +148,13 @@ class SourceError(Exception):
         self.code, self.message, self.params = code, message, params
 
 
+def _coded(code: str, message: str, **params: Any) -> SourceError:
+    """A :class:`SourceError` whose code comes from data (a stored item code, an ``ApiError``), not from a literal."""
+    err = SourceError("ragops_source_failed", message, **params)
+    err.code = code
+    return err
+
+
 def _bad(message: str, **params: Any) -> ApiError:
     return ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ragops_source_invalid", message, **params)
 
@@ -797,7 +804,7 @@ def _sitemap_items(ctx: Ctx) -> Iterator[Item]:
                 raise SourceError("ragops_source_http_status", "the page answered with an error", http_status=r.status)
             content, _links, skip = _page_content(r, u, ctx)
             if content is None:
-                raise SourceError(skip or "rag_file_type_unsupported", "this page cannot be read")
+                raise _coded(skip or "rag_file_type_unsupported", "this page cannot be read")
             content.meta["modified"] = m or content.meta.get("modified")
             return content
 
@@ -999,7 +1006,7 @@ def _translate(exc: Exception) -> SourceError:
     if isinstance(exc, EgressBlockedError):
         return SourceError("ragops_source_unreachable", "that address is not reachable from this server")
     if isinstance(exc, ApiError):
-        return SourceError(exc.code, str(exc.detail), **exc.params)
+        return _coded(exc.code, str(exc.detail), **exc.params)
     return SourceError("ragops_source_failed", "the source could not be read")
 
 
@@ -1072,7 +1079,7 @@ def _sync(db: Session, source_id: str, trigger: str, user_id: str | None) -> dic
             _log.warning("rag source %s listing failed: %s", src.id, fatal.code)
         if fatal is None and stats["seen"] and not (stats["added"] + stats["updated"] + stats["unchanged"]) and errors:
             # Everything that was listed was refused (robots, unreachable, unsupported): say why instead of "ok".
-            fatal = SourceError(errors[0]["code"], "no document could be read")
+            fatal = _coded(errors[0]["code"], "no document could be read")
         complete = fatal is None and not ctx.truncated
         if complete:
             for ext, row in known_rows.items():
