@@ -59,5 +59,31 @@
     "title": "Revoke the ingestion key?",
     "body": "The system that sends records for {{name}} will be refused until you create a new key with Rotate key. Records already stored stay.",
     "confirm": "Revoke"
+  },
+  "pool": {
+    "label": "Compute pool",
+    "none": "No pool of this workspace is meant for serving.",
+    "pick": "Choose a pool",
+    "run": "Run on this pool",
+    "remove": "Remove from the pool",
+    "running": "Runs on the pool {{name}}.",
+    "idle": "Not placed on a pool.",
+    "done": "The runtime was sent to the pool."
+  },
+  "quality": {
+    "title": "Data quality overview",
+    "lead": "The latest result of every validation suite of this workspace, so a failing dataset is visible before it reaches a model.",
+    "pass": "Passing",
+    "warn": "Warnings",
+    "fail": "Failing",
+    "error": "Could not run",
+    "never": "Never run",
+    "none": "No validation suite yet. Open a dataset and add rules to its checks.",
+    "quarantined": "Rows set aside: {{n}}",
+    "usage": "Suites: {{suites}}, runs today: {{runs}}",
+    "usageMax": "Suites: {{suites}} of {{max}}, runs today: {{runs}} of {{runsMax}}",
+    "attention": "Needs attention",
+    "open": "Open the dataset",
+    "disabled": "paused"
   }
 }

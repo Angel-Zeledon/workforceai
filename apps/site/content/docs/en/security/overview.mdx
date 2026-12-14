@@ -88,6 +88,10 @@ mymlflow records every request that changes something: creating, updating or del
 
 Secrets never reach the log. Values of secrets, passwords, tokens, connection strings and headers are replaced with a marker, and credentials inside web addresses are masked. For routes that carry secrets, only the names of the fields are kept.
 
+### Check that the log was not altered
+
+Each entry of the audit log carries a fingerprint of the one before it, so the log is a chain. On **Settings** > **General** > **Audit log**, owners, admins and validators can press **Check now**: the chain is walked and the answer is that the log is intact, that there is nothing to check yet, or that it breaks at entry number N (an entry is missing, does not point to the one before it, or its content changed). Entries written before the chain existed are counted and not covered. The same check is `GET /api/v1/workspaces/{id}/audit-chain/verify`.
+
 ## Other protections worth knowing
 
 - **Model files run code.** A model file is a program. Only load files that you trust, and prefer downloading models you trained here. The download dialog reminds you of this.

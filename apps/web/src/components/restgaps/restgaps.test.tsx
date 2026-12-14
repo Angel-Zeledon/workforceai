@@ -8,6 +8,10 @@ import { AuditChainCard } from './AuditChainCard';
 import { ValidationOverridesCard } from './ValidationOverridesCard';
 import { MyRowSecurityCard } from './MyRowSecurityCard';
 import { AgentToolCard } from './AgentToolCard';
+import { MemoryRouter } from 'react-router-dom';
+import { DataQualityOverviewCard } from './DataQualityOverviewCard';
+import { RuntimePoolControl } from '@/components/serving/RuntimePoolControl';
+import type { ServingRuntime } from '@/api/types';
 
 const m = vi.hoisted(() => ({
   auditChain: vi.fn(),
@@ -15,6 +19,10 @@ const m = vi.hoisted(() => ({
   myRowSecurity: vi.fn(),
   toolManifest: vi.fn(),
   list: vi.fn(),
+  overview: vi.fn(),
+  validationSummary: vi.fn(),
+  deployServing: vi.fn(),
+  undeployServing: vi.fn(),
 }));
 
 vi.mock('@/api/restGaps', async (orig) => ({
@@ -24,6 +32,7 @@ vi.mock('@/api/restGaps', async (orig) => ({
 vi.mock('@/api/endpoints', async (orig) => ({
   ...(await orig<typeof import('@/api/endpoints')>()),
   dataSourcesApi: { list: m.list },
+  computePoolsApi: { overview: m.overview },
 }));
 
 function wrap(ui: ReactNode) {
@@ -134,6 +143,60 @@ describe('AgentToolCard', () => {
     render(wrap(<AgentToolCard slug="churn" active={false} />));
     expect(screen.getByText('Only an active deployment can be used as a tool.')).toBeInTheDocument();
     expect(m.toolManifest).not.toHaveBeenCalled();
+  });
+});
+
+describe('RuntimePoolControl', () => {
+  const runtime = { id: 'r1', name: 'fast', compute_pool_id: null } as unknown as ServingRuntime;
+  it('runs a runtime on a serving pool', async () => {
+    m.overview.mockResolvedValue({
+      pools: [
+        { id: 'p1', name: 'gpu-serving', purposes: ['serving'] },
+        { id: 'p2', name: 'train-only', purposes: ['training'] },
+      ],
+    });
+    m.deployServing.mockResolvedValue({});
+    const changed = vi.fn();
+    render(wrap(<RuntimePoolControl runtime={runtime} wsId="w1" onChanged={changed} />));
+    const select = await screen.findByRole('combobox', { name: 'Compute pool' });
+    expect(screen.queryByRole('option', { name: 'train-only' })).toBeNull();
+    await userEvent.selectOptions(select, 'p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Run on this pool' }));
+    await waitFor(() => expect(m.deployServing).toHaveBeenCalledWith('w1', 'r1', 'p1'));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+  });
+
+  it('shows nothing when there is no serving pool', async () => {
+    m.overview.mockResolvedValue({ pools: [{ id: 'p2', name: 'train-only', purposes: ['training'] }] });
+    render(wrap(<RuntimePoolControl runtime={runtime} wsId="w1" onChanged={() => {}} />));
+    await waitFor(() => expect(m.overview).toHaveBeenCalled());
+    expect(screen.queryByTestId('runtime-pool')).toBeNull();
+  });
+});
+
+describe('DataQualityOverviewCard', () => {
+  it('lists failing suites first and links to the dataset', async () => {
+    m.validationSummary.mockResolvedValue({
+      suites: [
+        { id: 's1', data_source_id: 'd1', data_source_name: 'Orders', name: 'ids', enabled: true, quarantined_open: 0, last_run: { status: 'pass' } },
+        { id: 's2', data_source_id: 'd2', data_source_name: 'Users', name: 'ranges', enabled: true, quarantined_open: 4, last_run: { status: 'fail' } },
+      ],
+      counts: { pass: 1, warn: 0, fail: 1, error: 0, never: 0 },
+      usage: { suites: 2, suites_max: 10, runs_today: 3, runs_per_day_max: 50, quarantined_rows: 4, quarantined_rows_max: 1000 },
+    });
+    render(wrap(<MemoryRouter><DataQualityOverviewCard wsId="w1" /></MemoryRouter>));
+    expect(await screen.findByText('ranges')).toBeInTheDocument();
+    expect(screen.queryByText('ids')).toBeNull();
+    expect(screen.getByText('Rows set aside: 4')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the dataset' })).toHaveAttribute('href', '/workspaces/w1/datasets/d2/profile');
+    expect(screen.getByText('Suites: 2 of 10, runs today: 3 of 50')).toBeInTheDocument();
+  });
+
+  it('shows nothing when there is no suite', async () => {
+    m.validationSummary.mockResolvedValue({ suites: [], counts: {}, usage: {} });
+    render(wrap(<MemoryRouter><DataQualityOverviewCard wsId="w1" /></MemoryRouter>));
+    await waitFor(() => expect(m.validationSummary).toHaveBeenCalled());
+    expect(screen.queryByTestId('data-quality-overview')).toBeNull();
   });
 });
 

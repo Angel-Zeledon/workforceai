@@ -19,6 +19,7 @@ import { useParams } from 'react-router-dom';
 import { Layers, Tags, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import { DataQualityOverviewCard } from '@/components/restgaps/DataQualityOverviewCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AllDatasets() {
@@ -37,6 +38,7 @@ export function AllDatasets() {
         ]}
       />
 
+      <DataQualityOverviewCard wsId={wsId} />
       <DataSourcesSection workspaceId={wsId} />
     </div>
   );

@@ -49,6 +49,8 @@ The ingestion key is separate from your personal API keys. It starts with `pcm_`
 
 If a key is revoked or wrong, the ingestion address answers `401`.
 
+To stop a system from sending records at once, press **Revoke key** on its row (after a confirmation). Ingestion is refused with `401` until you create a new key with **Rotate key**. Records already stored stay. The route is `DELETE /external-deployments/{id}/key`.
+
 ## Send predictions and actuals
 
 Call the REST API from any language with any HTTP client.

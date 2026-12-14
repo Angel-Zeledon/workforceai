@@ -146,5 +146,13 @@
   "revokeKey": {
     "title": "Ingestion key",
     "body": "The secret an outside system uses to send predictions and real outcomes of an external model. Revoking stops new records at once; rotating gives you a new key."
+  },
+  "servingPool": {
+    "title": "Run on a compute pool",
+    "body": "Places this serving runtime on a pool of your Kubernetes cluster, which creates its deployment, service and autoscaler. Removing it from the pool stops those workloads; the runtime itself stays."
+  },
+  "validationOverview": {
+    "title": "Validation suites",
+    "body": "A suite is a list of rules a dataset must satisfy, such as no empty ids or values in range. Each run ends passing, with warnings or failing, and a failing suite can block training or scoring."
   }
 }

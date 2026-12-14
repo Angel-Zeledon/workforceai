@@ -44,6 +44,8 @@ Tools call the platform's own API as the person who started the run, with a toke
 
 `GET /api/v1/deployments/{endpoint}/tool-manifest` describes a deployed model as one tool: `name`, `description`, `risk`, `input_schema` (a JSON schema of `{"rows": [...]}` with one property per input column, categories as `enum` when the column has few repeated values), `output_schema` and `invoke` (the method, path and API key scope to call it). No row of the training data is included. A key with only the `predict` scope may read it, so any agent framework can load your models as tools.
 
+The deployment page shows the same definition in the **Use this model as an agent tool** card, with a copy button and a JSON download. Only an active deployment has one.
+
 ## The agent definition
 
 ```json

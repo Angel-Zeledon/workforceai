@@ -51,7 +51,30 @@ export interface ToolManifest {
   invoke: { method: string; path: string; auth: string; scope: string };
 }
 
+export interface ValidationSummary {
+  suites: Array<{
+    id: string;
+    data_source_id: string;
+    data_source_name: string | null;
+    name: string;
+    enabled: boolean;
+    quarantined_open: number;
+    last_run: { status: 'pass' | 'warn' | 'fail' | 'error'; created_at?: string | null; stage?: string } | null;
+  }>;
+  counts: { pass: number; warn: number; fail: number; error: number; never: number };
+  usage: {
+    suites: number;
+    suites_max: number | null;
+    runs_today: number;
+    runs_per_day_max: number | null;
+    quarantined_rows: number;
+    quarantined_rows_max: number | null;
+  };
+}
+
 export const restGapsApi = {
+  validationSummary: (wsId: string) =>
+    api.get<ValidationSummary>(`/workspaces/${wsId}/validation/summary`).then((r) => r.data),
   auditChain: (wsId: string) =>
     api.get<AuditChainResult>(`/workspaces/${wsId}/audit-chain/verify`).then((r) => r.data),
   validationOverrides: (wsId: string, limit = 100) =>
@@ -68,6 +91,13 @@ export const restGapsApi = {
     api
       .get<string>(`/notebooks/${notebookId}/export.py`, { responseType: 'text', transformResponse: (d) => d })
       .then((r) => r.data),
+  /** Run a serving runtime on a compute pool (Deployment + Service + autoscaler). */
+  deployServing: (wsId: string, runtimeId: string, poolId: string) =>
+    api
+      .put<Record<string, unknown>>(`/workspaces/${wsId}/compute/serving/${runtimeId}`, { pool_id: poolId })
+      .then((r) => r.data),
+  undeployServing: (wsId: string, runtimeId: string) =>
+    api.delete<void>(`/workspaces/${wsId}/compute/serving/${runtimeId}`).then(() => undefined),
   revokeExternalKey: (externalId: string) =>
     api.delete<void>(`/external-deployments/${externalId}/key`).then(() => undefined),
 };

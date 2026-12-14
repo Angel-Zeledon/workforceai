@@ -127,6 +127,7 @@ def serialise_runtime(db: Session, rt: ServingRuntime) -> dict[str, Any]:
         "cpu": rt.cpu,
         "memory_mb": rt.memory_mb,
         "max_models": rt.max_models,
+        "compute_pool_id": rt.compute_pool_id,
         "status": rt.status,
         "status_detail": rt.status_detail,
         "checked_at": _iso(rt.checked_at),

@@ -3,6 +3,7 @@
  * processes deployments can run on, how many replicas each keeps, how they
  * scale, and the manifests to run them on Kubernetes or Docker Compose.
  */
+import { RuntimePoolControl } from '@/components/serving/RuntimePoolControl';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -238,6 +239,7 @@ function RuntimeRow({
           </>
         )}
       </div>
+      {isAdmin && <RuntimePoolControl runtime={r} wsId={wsId} onChanged={onChanged} />}
       {launcher === 'external' && <p className="text-xs text-ink-500">{t('serving.runtimes.externalHint')}</p>}
       {err && <PlanLimitNotice error={err} workspaceId={wsId} />}
     </li>

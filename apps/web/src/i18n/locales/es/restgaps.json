@@ -59,5 +59,31 @@
     "title": "¿Revocar la clave de ingesta?",
     "body": "El sistema que envía registros de {{name}} será rechazado hasta que crees una clave nueva con Rotar clave. Los registros ya guardados se conservan.",
     "confirm": "Revocar"
+  },
+  "pool": {
+    "label": "Pool de cómputo",
+    "none": "Ningún pool de este espacio está pensado para servir modelos.",
+    "pick": "Elige un pool",
+    "run": "Ejecutar en este pool",
+    "remove": "Quitar del pool",
+    "running": "Se ejecuta en el pool {{name}}.",
+    "idle": "No está colocado en ningún pool.",
+    "done": "El runtime se envió al pool."
+  },
+  "quality": {
+    "title": "Resumen de calidad de datos",
+    "lead": "El último resultado de cada suite de validación de este espacio, para ver un dataset que falla antes de que llegue a un modelo.",
+    "pass": "Correctas",
+    "warn": "Con avisos",
+    "fail": "Con fallos",
+    "error": "No se pudo ejecutar",
+    "never": "Nunca ejecutadas",
+    "none": "Todavía no hay suites de validación. Abre un dataset y añade reglas a sus comprobaciones.",
+    "quarantined": "Filas apartadas: {{n}}",
+    "usage": "Suites: {{suites}}, ejecuciones hoy: {{runs}}",
+    "usageMax": "Suites: {{suites}} de {{max}}, ejecuciones hoy: {{runs}} de {{runsMax}}",
+    "attention": "Requieren atención",
+    "open": "Abrir el dataset",
+    "disabled": "en pausa"
   }
 }

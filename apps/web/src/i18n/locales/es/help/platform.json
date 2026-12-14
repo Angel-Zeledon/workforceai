@@ -146,5 +146,13 @@
   "revokeKey": {
     "title": "Clave de ingesta",
     "body": "El secreto que un sistema externo usa para enviar predicciones y resultados reales de un modelo externo. Al revocarla se detienen los registros nuevos al instante; al rotarla recibes una clave nueva."
+  },
+  "servingPool": {
+    "title": "Ejecutar en un pool de cómputo",
+    "body": "Coloca este runtime de serving en un pool de tu clúster de Kubernetes, lo que crea su despliegue, servicio y autoescalado. Quitarlo del pool detiene esas cargas; el runtime en sí se conserva."
+  },
+  "validationOverview": {
+    "title": "Suites de validación",
+    "body": "Una suite es una lista de reglas que un dataset debe cumplir, como ids sin vacíos o valores dentro de rango. Cada ejecución termina correcta, con avisos o con fallos, y una suite con fallos puede bloquear el entrenamiento o la puntuación."
   }
 }

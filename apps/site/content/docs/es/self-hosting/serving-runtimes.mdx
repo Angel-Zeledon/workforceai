@@ -117,6 +117,10 @@ Los pods usan `/healthz` como prueba de vida y `/readyz` como prueba de disponib
 
 Los ajustes de runtime guardados en la app (réplicas, autoescalado, GPU) también se pueden descargar como manifiestos listos desde **Ajustes > Runtimes de servicio > Manifiestos**, para clústeres gestionados con GitOps en lugar del chart.
 
+## Ejecutar un runtime en un pool de cómputo
+
+Cuando el espacio tiene un pool de cómputo pensado para servir (**Ajustes > Cómputo**), la tarjeta de cada runtime en **Ajustes > Runtimes de serving** muestra un selector **Pool de cómputo**. **Ejecutar en este pool** crea el despliegue, el servicio y el autoescalado del runtime en ese pool; **Quitar del pool** los detiene y conserva el runtime. Solo administradores. Las rutas son `PUT` y `DELETE /api/v1/workspaces/{id}/compute/serving/{runtime_id}`.
+
 ## Kafka
 
 Los consumidores de streams para Kafka necesitan el conector de Kafka opcional en la imagen (el extra `kafka` del paquete del servidor, que usa el cliente de Kafka con licencia Apache-2.0). Sin él no se pueden crear consumidores de Kafka; los de Redis Streams funcionan con el Redis que ya tiene la instalación.
