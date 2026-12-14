@@ -145,7 +145,7 @@ export class Outbox {
     const out: Draft[] = [];
     for (const s of await this.slots()) {
       try {
-        const plain = await subtle().decrypt({ name: "AES-GCM", iv: toBytes(s.iv) }, key, toBytes(s.data));
+        const plain = await subtle().decrypt({ name: "AES-GCM", iv: toBytes(s.iv) as BufferSource }, key, toBytes(s.data) as BufferSource);
         const j = JSON.parse(dec.decode(plain)) as { kind: DraftKind; payload: DraftPayload };
         if (!(DRAFT_KINDS as string[]).includes(j.kind)) throw new Error("kind");
         out.push({ id: s.id, kind: j.kind, at: s.at, payload: j.payload });

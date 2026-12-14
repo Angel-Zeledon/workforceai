@@ -4,13 +4,6 @@
 
 export type Tone = "ok" | "warn" | "bad" | "mute";
 
-/** Departments whose «Mi departamento» gets the Operations tab / the IT tab. By name, like Legal and RR. HH. */
-const OPS = /(^|\s)(operaci[oó]n(es)?|opera[cç][oõ]es|operations|log[ií]stica|logistics|log[ií]stic[ao]|almac[eé]n|armaz[eé]m|warehouse|manufactura|manufacturing|producci[oó]n|produ[cç][aã]o|production|mantenimiento|manuten[cç][aã]o|maintenance|cadena de suministro|supply chain|comercio exterior|aduana)(\s|$|[›>])/i;
-const IT = /(^|\s)(ti|it|tecnolog[ií]a|tecnologia|sistemas|inform[aá]tica|infraestructura|infrastructure|mesa de ayuda|help ?desk|service ?desk|tecnologia da informa[cç][aã]o)(\s|$|[›>])/i;
-
-export const isOperationsOffice = (name: string): boolean => OPS.test(name.trim());
-export const isItOffice = (name: string): boolean => IT.test(name.trim());
-
 /** The department of the person for the field view: where a capture goes. */
 export interface FieldAction { id: "count" | "delivery" | "label" | "notice" | "ticket" | "procedure"; cap?: string; photo: boolean; voice: boolean }
 export const FIELD_ACTIONS: FieldAction[] = [
@@ -30,6 +23,13 @@ const FINDING_CODES = ["missing", "not_number", "bad_date", "bad_option", "suppl
   "bad_weight", "hazmat_without_key", "hazmat_confirm", "weight_mismatch", "goods_count", "verification_only", "doc_missing", "bad_currency",
   "invoice_total_mismatch", "qty_mismatch", "origin_mismatch", "bad_hs", "hs_confirm"];
 export const findingKey = (code: string): string => (FINDING_CODES.includes(code) ? `oi.f.${code}` : "oi.f.other");
+
+/** What follows the sentence of a finding: the values that disagree, and the name of the field (never its key). */
+export function findingNote(f: Finding, labels: Record<string, string>): string {
+  const field = f.field ? (labels[f.field] ?? (/^\d+$/.test(f.field) ? `#${f.field}` : "")) : "";
+  const values = f.detail ? ` (${f.detail})` : "";
+  return `${values}${field ? ` · ${field}` : ""}`;
+}
 
 const LEVEL = { error: 0, warn: 1, info: 2 } as const;
 export const orderFindings = (fs: Finding[]): Finding[] => [...fs].map((f, i) => ({ f, i })).sort((a, b) => LEVEL[a.f.level] - LEVEL[b.f.level] || a.i - b.i).map((x) => x.f);
@@ -64,7 +64,7 @@ export const validityKey = (state: string): string => (["current", "expiring", "
 
 export const accessStatusKey = (s: string): string => (["pending_approval", "approved", "rejected", "completed", "cancelled"].includes(s) ? `oi.as.${s}` : "oi.as.pending_approval");
 export const accessKindKey = (k: string): string => (["joiner", "mover", "leaver", "extra"].includes(k) ? `oi.ak.${k}` : "oi.ak.extra");
-export const warningItemKey = (w: string): string => (["critical", "broad", "no_expiry", "conflict"].includes(w) ? `oi.iw.${w}` : "oi.iw.other");
+export const warningItemKey = (w: string): string => { const k = w.split(":")[0]; return ["critical", "broad", "no_expiry", "conflict"].includes(k) ? `oi.iw.${k}` : "oi.iw.other"; };
 
 export const completenessKey = (code: string): string => `oi.c.${code}`;
 export const rfcStatusKey = (s: string): string => (["draft", "submitted", "approved", "rejected", "implemented", "failed"].includes(s) ? `oi.rs.${s}` : "oi.rs.draft");

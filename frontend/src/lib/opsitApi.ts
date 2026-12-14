@@ -39,8 +39,8 @@ export interface AccessRequest {
   id: string; kind: string; subject_id: string; subject_name: string; status: string; items: AccessItem[]; approvals: { by: string; role: string; at: string; note?: string }[];
   created_at: string; due_at?: string; note?: string;
 }
-export interface Ghost { subject_id: string; subject_name: string; grants: { system: string; level?: string }[] }
-export interface Drift { subject_id: string; subject_name: string; system: string; removed: boolean }
+export interface Ghost { subject_id: string; name: string; grants: { system: string; level?: string }[] }
+export interface Drift { subject_id: string; system: string; removed: boolean }
 
 export interface ChangeWindow { id: string; kind: string; title: string; start: string; end: string }
 export interface Completeness { missing: string[]; problems: string[]; ready: boolean }

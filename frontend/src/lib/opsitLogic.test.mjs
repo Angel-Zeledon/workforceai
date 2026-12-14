@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  isOperationsOffice, isItOffice, findingKey, orderFindings, canClose, confirmNeeds, slaTone, metricTrend, metricText, parseRows, cleanValues, FIELD_ACTIONS, validityTone,
+  findingKey, orderFindings, canClose, confirmNeeds, slaTone, metricTrend, metricText, parseRows, cleanValues, FIELD_ACTIONS, validityTone,
 } from "./opsitLogic.ts";
+import { isOperationsOffice, isItOffice, visibleTabs } from "./departmentHomeLogic.ts";
 
 test("operations and IT departments are recognised by name, in three languages, also below another department", () => {
   for (const n of ["Operaciones", "Logística", "Almacén", "Operations", "Armazém", "Comercio exterior", "Cadena de suministro › Almacén norte"]) assert.ok(isOperationsOffice(n), n);
@@ -58,4 +59,13 @@ test("the field view offers the top actions and only photo-capable ones take a c
   assert.ok(FIELD_ACTIONS.find((a) => a.id === "notice").voice && FIELD_ACTIONS.find((a) => a.id === "notice").photo);
   assert.ok(!FIELD_ACTIONS.find((a) => a.id === "ticket").photo);
   assert.equal(validityTone("expired"), "bad");
+});
+
+test("Mi departamento adds the Operations or IT tab only to those departments, and never to General", () => {
+  const mk = (name, extra = {}) => visibleTabs({ can_manage: true, name, ...extra }, { admin: false });
+  assert.ok(mk("Operaciones").includes("ops") && !mk("Operaciones").includes("it"));
+  assert.ok(mk("Mesa de ayuda").includes("it"));
+  assert.ok(!mk("Ventas").includes("ops") && !mk("Ventas").includes("it"));
+  assert.ok(!mk("Operaciones", { general: true }).includes("ops"));
+  assert.ok(!visibleTabs({ can_manage: false, name: "Operaciones" }, { admin: false }).includes("ops"));
 });
