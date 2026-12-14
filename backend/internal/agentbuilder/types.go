@@ -184,7 +184,7 @@ type Actor struct {
 // Ceiling is the most a department allows.
 type Ceiling struct {
 	// MaxLevel is the highest autonomy ("" = approve_each).
-	MaxLevel string
+	MaxLevel string `json:"max_level"`
 	// DefaultLevel is what an agent without its own level starts with ("" = approve_each).
-	DefaultLevel string
+	DefaultLevel string `json:"default_level"`
 }
