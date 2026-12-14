@@ -403,6 +403,8 @@
       "agentMemoryItems": "AI agent memory items",
       "openRequests": "Open data-science requests",
       "materializations": "Materialised datasets",
+      "predSinks": "Prediction tables",
+      "predSinkRows": "Prediction rows kept today",
       "glossaryTerms": "Glossary terms",
       "catalogLlmToday": "Catalog suggestions today"
     },
@@ -1795,7 +1797,11 @@
       "alertGrouped": "An alert needs one number: remove the grouping.",
       "delivery": "Choose at least one recipient or turn on the webhook.",
       "savedQuery": "Choose a saved query.",
-      "dashboard": "Choose a dashboard."
+      "dashboard": "Choose a dashboard.",
+      "deployment": "Choose a deployment.",
+      "measure": "Choose a number.",
+      "kpiDays": "Days must be a whole number from 1 to 365.",
+      "alertText": "Drift status is text, so it cannot raise an alert. Choose a numeric value."
     },
     "subjectMetric": "{{metric}} from {{source}}",
     "subjectQuestion": "Saved question on {{source}}",
@@ -1842,6 +1848,11 @@
     "savedQuery": "Saved query",
     "dashboard": "Dashboard",
     "noSavedQueries": "No saved queries yet. Save one in the SQL editor.",
-    "noDashboards": "No dashboards yet. Create one under Dashboards."
+    "noDashboards": "No dashboards yet. Create one under Dashboards.",
+    "kindDeployment": "A deployment number",
+    "deployment": "Deployment",
+    "deploymentMeasure": "Number",
+    "deploymentDays": "Days to look back",
+    "subjectDeployment": "{{measure}} of a deployment"
   }
 }

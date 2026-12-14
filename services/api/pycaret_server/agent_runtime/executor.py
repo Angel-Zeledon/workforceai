@@ -312,7 +312,7 @@ def _open_approval(db: Session, run: AgentRtRun, step: AgentRtStep, tool: tools_
     approvals.notify_pending(db, run, step)
 
 
-def _deny(db: Session, step: AgentRtStep, code: str, details: Any = None) -> None:
+def _deny_step(db: Session, step: AgentRtStep, code: str, details: Any = None) -> None:
     step.status, step.error_code = "denied", code
     step.output = {"error": code, **({"details": details} if details else {})}
     step.ended_at = now()
@@ -324,21 +324,21 @@ def _judge(db: Session, run: AgentRtRun, step: AgentRtStep, spec: dict[str, Any]
     """Policy for a ``planned`` step. Returns a run stop code, ``"wait"``, or ``None`` (go on)."""
     name = step.tool or ""
     if name not in (spec.get("tools") or []):
-        _deny(db, step, "agent_tool_not_allowed")
+        _deny_step(db, step, "agent_tool_not_allowed")
         return None
     try:
         tool = tools_mod.resolve(name, client)
     except AgentError as exc:
-        _deny(db, step, exc.code)
+        _deny_step(db, step, exc.code)
         return None
     step.risk = tool.risk
     mode = spec_mod.mode_for(spec, name, tool.risk)
     if mode == "deny":
-        _deny(db, step, "agent_tool_denied")
+        _deny_step(db, step, "agent_tool_denied")
         return None
     problems = jsonschema_lite.validate(step.input or {}, tool.input_schema)
     if problems:
-        _deny(db, step, "agent_tool_args_invalid", problems)
+        _deny_step(db, step, "agent_tool_args_invalid", problems)
         return None
     if run.tool_calls >= lim["max_tool_calls"]:
         return "agent_limit_tool_calls"
@@ -370,7 +370,7 @@ def _resume_step(db: Session, run: AgentRtRun, step: AgentRtStep, spec: dict[str
     try:
         tool = tools_mod.resolve(step.tool or "", client)
     except AgentError as exc:
-        _deny(db, step, exc.code)
+        _deny_step(db, step, exc.code)
         return None
     if step.status == "approved":
         if tool.risk != "read" and run.write_calls >= lim["max_write_calls"]:

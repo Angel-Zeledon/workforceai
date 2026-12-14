@@ -202,6 +202,8 @@
     "runCharts": "Gráficas de ejecuciones",
     "runChart": "Gráfica de ejecuciones",
     "agent": "Agente",
+    "runBoards": "Gráficos de ejecuciones",
+    "runBoard": "Gráfico de ejecuciones",
     "catalog": "Catálogo de datos"
   },
   "serviceStatus": "Estado del servicio",

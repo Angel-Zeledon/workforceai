@@ -32,6 +32,12 @@ from pycaret_server.db.platform_models import (
     WorkspaceSamlConfig,
     WorkspaceSecurityPolicy,
 )
+from pycaret_server.pred_sink.models import (  # pred-to-data
+    PredSink,
+    PredSinkDestination,
+    PredSinkRow,
+    PredWriteOptIn,
+)
 from pycaret_server.db.models import (
     DataChatTurn,
     EmbedToken,
@@ -224,6 +230,10 @@ from pycaret_server.db.session import (
 )
 
 __all__ = [
+    "PredSink",
+    "PredSinkDestination",
+    "PredSinkRow",
+    "PredWriteOptIn",
     "AcademyCertificate",
     "AcademyExamStart",
     "AcademyExamAttempt",

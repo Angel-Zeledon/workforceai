@@ -339,6 +339,8 @@
       "projects": "Projects",
       "agent": "AI agent",
       "agentChat": "Chat",
+      "runBoards": "Run charts",
+      "runBoard": "Run chart",
       "catalog": "Data catalog"
     }
   },

@@ -222,6 +222,9 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/prompts" element={<PromptsPage />} />
         <Route path="/workspaces/:wsId/traces" element={<TracesPage />} />
         <Route path="/workspaces/:wsId/finetune" element={<FinetunePage />} />
+        {/* pred-to-data named the run boards /runboards: same pages as Run charts. */}
+        <Route path="/workspaces/:wsId/runboards" element={<Redirect to="/workspaces/:wsId/runs/charts" />} />
+        <Route path="/workspaces/:wsId/runboards/:dashId" element={<Redirect to="/workspaces/:wsId/runs/charts/:dashId" />} />
         <Route path="/workspaces/:wsId/reports/:reportId" element={<ReportEditor />} />
         <Route path="/workspaces/:wsId/orchestration" element={<Orchestration />} />
         <Route path="/workspaces/:wsId/orchestration/:pipelineId" element={<OrchestrationDetail />} />

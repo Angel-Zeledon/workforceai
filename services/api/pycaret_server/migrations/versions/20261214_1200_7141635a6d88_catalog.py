@@ -1,7 +1,7 @@
 """Trusted-data catalog: assets, columns, glossary terms, views.
 
 Revision ID: 7141635a6d88
-Revises: e56a92c1cb12
+Revises: 18ee2bef8677
 Create Date: 2026-12-14 12:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "7141635a6d88"
-down_revision = "e56a92c1cb12"
+down_revision = "18ee2bef8677"
 branch_labels = None
 depends_on = None
 

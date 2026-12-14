@@ -33,6 +33,8 @@ export interface DashboardPanelSpec {
   /** A saved Ask-your-data query plan. */
   plan?: Record<string, unknown>;
   date_column?: string;
+  /** A live number of a deployment (kpi, line and bar panels): no data source. */
+  kpi_source?: { deployment_id: string; measure: string; days: number };
 }
 
 export interface DashboardSpec {

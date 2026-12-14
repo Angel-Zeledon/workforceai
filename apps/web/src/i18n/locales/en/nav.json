@@ -202,6 +202,8 @@
     "runCharts": "Run charts",
     "runChart": "Run chart",
     "agent": "Agent",
+    "runBoards": "Run charts",
+    "runBoard": "Run chart",
     "catalog": "Data catalog"
   },
   "serviceStatus": "Service status",

@@ -364,6 +364,7 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             from pycaret_server.api.decision import apply_rule_frame
 
             rule_cols = apply_rule_frame(d, preds)
+            reason_frame = None
             opts = b.options or {}
             id_cols = [opts["id_column"]] if opts.get("id_column") else []
             if id_cols and id_cols[0] not in df.columns:
@@ -411,6 +412,7 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                     ) from exc
                 if made is not None:
                     reason_service.add_columns(out, made[0])
+                    reason_frame = made[0]
             # People who objected to marketing profiling leave the output file and the
             # run's monitoring (log, scored ids, drift); a marker column says which rows stayed.
             pos = "__mymlflow_row__"
@@ -435,7 +437,10 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                 scored = scored.iloc[keep_pos]
                 mon_input = model_input.iloc[keep_pos]
                 control = control.iloc[keep_pos] if control is not None else None
+            if reason_frame is not None and len(keep_pos) < len(reason_frame):
+                reason_frame = reason_frame.iloc[keep_pos]
             monitor = {
+                "reasons": reason_frame,
                 "model_input": mon_input,
                 "scored": scored,
                 "rule_cols": rule_cols,
@@ -488,6 +493,11 @@ def _monitor_batch(session: Session, b: BatchPrediction, monitor: dict) -> None:
         control=monitor["control"],
         user_id=b.created_by,
     )
+    from pycaret_server.pred_sink import hooks as sink_hooks
+
+    sunk = sink_hooks.after_scored(session, d, source="batch", source_id=b.id, monitor=monitor)
+    if sunk is not None:
+        info = {**info, "prediction_sink": {k: sunk[k] for k in ("added", "skipped", "capped")}}
     try:
         b.options = {**(b.options or {}), "monitoring": info}
         session.commit()

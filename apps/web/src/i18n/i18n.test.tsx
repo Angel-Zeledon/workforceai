@@ -39,7 +39,7 @@ describe('catalogues', () => {
     const e = flatten(en[ns] as Tree);
     // Spanish may add a `_many` plural form English does not have.
     const s = Object.fromEntries(
-      Object.entries(flatten(es[ns] as Tree)).filter(([k]) => !k.endsWith('_many')),
+      Object.entries(flatten(es[ns] as Tree)).filter(([k]) => !k.endsWith('_many') || k in e),
     );
     expect(Object.keys(s).sort()).toEqual(Object.keys(e).sort());
     for (const [k, v] of Object.entries(e)) {
