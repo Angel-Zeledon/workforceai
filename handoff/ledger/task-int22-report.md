@@ -288,3 +288,67 @@ Tests changed deliberately: App.routing / Layout / personas (former placeholders
 - `activity.links` asks `entities.url_for`, which entity-graph does not export: inbox links fall back to activity's own path table.
 - Embed page `/embed/d/<token>` has no automated test yet (manual: mint a dashboard token in Settings > Security, open it from an allowed origin).
 - Notify workforceai-9c: learn-professions (tracks + apps/learn/content/tracks-coverage.md) is integrated on feat/studio-v2-int22.
+
+---
+
+# INT22c (2026-12-14, same branch `feat/studio-v2-int22`, from e96d35a25)
+
+One `--no-ff` merge commit per branch ("INT22c: merge <branch>"), fixes as separate commits. Nothing pushed; docs/revamp untouched. `git log --oneline --first-parent e96d35a25..HEAD` lists everything.
+
+## Merged (order)
+w1-connectors, deploytargets, w2-catalog, w2-api-ui-rest, w2-bi-depth, w2-onboarding-personas, w3-ui-review, w3-pwa-mobile, w3-science-tools, then the LATER list as the controller released it: w2-rag-connectors, w3-collab-notebooks, w2-perm-coherence, w2-genai-compat, w2-ops-fleet. No merged branch has commits beyond what was merged. Reports copied to the main ledger (catalog, bi-depth (+web-c), onboarding-personas, rag-connectors, collab-notebooks, perm-coherence, genai-compat, ops-fleet).
+
+## Conflicts and decisions
+- i18n JSON: 3-way key merge (union; on a value conflict int22's wording wins), no `_many` keys anywhere.
+- **One Google Sheets kind.** w1-connectors and bi-depth both added `google_sheets`. bi-depth's `datasources/gsheets_driver.py` is canonical (shared link, API key or service account; `httpx` only, egress-guarded). The connectors catalogue entry became a legacy-form gallery spec in `catalog_core.py`, its driver is no longer registered (class kept, unit-tested); connector catalogue snapshot updated. Connection forms keep the spec path and the Sheets secret rules.
+- ui-review vs newer pages: kept the connector gallery, SavedPivots and the semantic builder; re-applied ErrorBanner and the delete confirmation on them. Terminology: nav labels already match `ui-glossary.md` (Recipes, Endpoints, Statistical tests, Workflows, Models; es too).
+- perm-coherence vs bi-depth: dashboard validation runs the visible-source check, then the semantic / pivot checks; both sets of caps kept.
+- ops-fleet vs deploytargets: runtime manifests take the GPU-pool node selector / vLLM scaler and the platform-autoscaler `controller` mode together; tick docstring and usage keys unioned.
+- Science sits in the Analyze group (nav-personas IA).
+
+## Alembic
+One linear chain, 129 revisions, single head **`033c7586aaf7`**, no merge revisions (ops-fleet's 2-parent tuple removed). Only `down_revision` / `Revises:` edited:
+`18ee2bef8677` -> b715b3d3e5b2 (deploy_targets) -> 7141635a6d88 (catalog) -> 08e28c20ab25 (bi_depth) -> 86b86dbb1d6b (onboarding_personas) -> fcb25f86b2c5 (science_tools) -> c56ac0cde771 (rag_connectors) -> 0400a4b39118 (collab_notebooks) -> 2cdeb324ffd5 (perm_coherence) -> 6e7e7e2b9ea5 (genai_compat) -> 033c7586aaf7 (ops_fleet).
+Upgrade from prod head `e8b2d4f6a1c3`, downgrade back, upgrade again: **green on Postgres 16 and SQLite**.
+
+## Deps
+`uv.lock` regenerated inside Docker (`9db22010d`): deploytargets' `deploy-*` extras had never been locked, science's `rdkit` / `pint` added. Web lock from collab-notebooks (yjs / lib0 / isomorphic.js, MIT). All recorded in `deps-int21.md` § INT22c (also copied to the main ledger).
+
+## Fixes made here
+- RBAC: tag `deploy-targets` classified (23 routes were on the fallback). Route walk: 1,778 routes, 0 fallback, 0 undeclared / duplicate OpenAPI tags, GET-non-read only the 4 admin reads, no LLM write route missing from the demo list.
+- perm-coherence seams: catalog listing, facets and search leave out datasets restricted away from the caller; science dataset reads (run body and the columns route) need viewer on the dataset (+ central rule); collab already combines project role with the notebook's resource level; science runs / sweeps / reports are creator-or-admin, not share kinds. Glossary term targets still list restricted dataset names (follow-up).
+- Error codes: chem `FormulaError` / importer `SourceError` renamed (name clash with coded exceptions); pipedag dataset output and `xls_unreadable` raised as literals; `report_rls_denied` is raised (no orphan).
+- Usage / caps: Python `UsageItem` literal was missing bi-depth's `dashboard_templates` / `dashboard_exports` (the usage endpoint would have failed); web gets `collab_docs` / `collab_comments` (label, icon, help en+es) and the 4 collab caps in `PlanLimits`.
+- ragops: the 8 base failures (coded validation for eval items and simulation turns, phone before a full stop, session-wide repeated tool calls, test drift).
+- Managed compute: the 9 base failures. `JobIn` had lost its `compute` field in an earlier merge, so every pool job fell back to agent placement; `trial_slot_wait_seconds` accepts 0; the kubeconfig test checks credentials, not the word.
+- Serving tests know deploytargets' tick part and tag. Science chem test: TPSA depends on the RDKit version.
+- Web: science namespaces were never registered in `i18n/resources.ts` (raw keys at runtime) and `useTranslation('science')` against a missing namespace drove `tsc` out of memory and into a "No error for last overload signature" crash. Registered; tsc back to 2.8 GB. Then ~40 tsc errors from the never-compiled wave 2/3 code (dynamic i18n keys, duplicate `compute_pool_id`, persona `track`, `dialog` name clash from the ui-review codemod, Webhooks icon/type clash, stray `;` in the usage union, test typing) and eslint (SW / browser globals, react-refresh disables, unused vars).
+
+## Safety run (Docker rig, labels int22c-*)
+| Label | HEAD | What | Result |
+|---|---|---|---|
+| int22c-web5 | 37b1ef28e | apps/web `tsc -b --noEmit`, `eslint . --max-warnings 0`, `npm run build` | **tsc 0, eslint 0, build OK** |
+| int22c-site2 / int22c-learn1 | 96bd96526 / ec9432a55 | apps/site and apps/learn typecheck + build | **site OK** / **learn OK** (learn unchanged since) |
+| int22c-alembic-pg2 | 37b1ef28e | Postgres 16: upgrade prod head -> head -> downgrade -> head | **OK, head 033c7586aaf7** |
+| int22c-final-py | 96bd96526 | `py_compile -W error` (350 changed .py), route walk + tags, SQLite chain, pytest guard set | **py_compile 350 OK; 1,778 routes, 0 fallback, 0 tag issues; SQLite up/down/up OK; pytest 356 passed, 0 failed** (authz_routes, error_codes, demo, migration_text_revisions, leader_lock, int21c_seams incl. PlanLimits sync, ragops api+core, serving_api, managed_compute, billing) |
+| int22c-smoke | 96bd96526 | `create_app()` boot, `/healthz`, `/readyz`, openapi | **200 / 200 / 200** (there is no `/api/v1/health` route; 404 is expected) |
+| int22c-py1..3 | various | guard + ragops + managed compute + serving + science + catalog + billing | failures fixed as listed above |
+Vitest not run (owner policy: one web build only).
+
+## Pending in prod (aggregated from every branch report; nothing below was run against a real service)
+- **Web runtime**: vitest never ran for any wave 2/3 branch (connectors, deploytargets, api-ui-rest, bi-depth, onboarding, ui-review, pwa-mobile, science, rag-connectors, collab, perm-coherence, ops-fleet). Expect test-only fixes: strings renamed by ui-review, extra `role="alert"` from ErrorBanner, tab/button counts on Deployments / ServingRuntimes.
+- **Connectors**: SFTP and native Db2 not shipped (license); new connectors read-only; real cloud sources (Athena, Cosmos, Spanner, Firestore, Bigtable, ADLS) only against fakes.
+- **Deploy targets**: adapters (Kubernetes, SageMaker, Azure ML, Vertex, Cloud Run) only against fakes; vLLM only as an image reference; edge export / quantization not checked on devices.
+- **Catalog**: certification of metrics / models and a "request access" flow not done; glossary targets show restricted dataset names.
+- **api-ui-rest**: the fine-tune, scale and extras screens were written without running; DE-8 notebook steps keep the notebook as the artifact.
+- **bi-depth**: PNG/PDF export, map charts and Google Sheets against a real sheet unverified; site docs not built on the branch.
+- **onboarding**: MLE / AE reuse dsmle/foundations lessons; some step links reach "coming soon" lessons.
+- **ui-review**: open items in `ui-review-findings.md` (Worker naming, Run vs Experiment, AdvancedSection on long forms, auth wording).
+- **pwa-mobile**: `pw-widths.mjs` never run (needs a live stack); ~130 wide tables still scroll sideways on phones; service worker only sandbox-tested.
+- **science**: area tests ran here only for chem; numeric / stats / cas / units / doe / fitting / signal / labio / api suites were not in the safety run; no 3-D molecule viewer, PDE 1-D + 2-D Poisson only; `client.science` wrapper parameter names for 10 tools are guesses.
+- **rag-connectors**: pgvector path with sources, real S3 / GCS / Azure, live web crawl and a real cross-encoder.
+- **collab-notebooks**: JupyterLite / Yjs adapter checked only against a fake (open one notebook in two browsers); rooms are in-process, so run **one API worker** with `PYCARET_COLLAB_ENABLED=true`.
+- **perm-coherence**: existing public links / embed tokens survive a restriction (shown in the panel); children of hidden parents beyond dataset versions / agent versions / workflow runs not masked in lineage; job-profile roles not added.
+- **genai-compat**: 2.x conformance rerun with the two fixes.
+- **ops-fleet**: autoscaler, pod logs and manifests only on the in-memory cluster; a real retrain on alert breach unverified; `PYCARET_FLEET_AUTOSCALER_ENABLED` is opt-in.
+- Carried from INT22 / INT22b: full API / engine / MCP / SDK suites never ran on this HEAD; real-Redis leader lock; trackcompat conformance against 2.x; many unpickle sites still without `read_verified`; embed page `/embed/d/<token>` without an automated test; `activity.emit` must not run inside an open write transaction; entity search pg_trgm / full-text path on Postgres.
