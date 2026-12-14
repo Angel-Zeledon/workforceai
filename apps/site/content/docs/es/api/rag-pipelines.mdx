@@ -1,5 +1,5 @@
 ---
-sourceHash: "63d346513ddf"
+sourceHash: "645bc06b99a1"
 title: "Pipelines RAG"
 description: "Construye un pipeline de respuestas con recuperación a partir de tus documentos: elige cómo se corta y se vectoriza el texto, busca por palabras y por vectores, mide la recuperación con recall y MRR y sirve el pipeline como modelo en el gateway de LLM."
 status: complete
@@ -291,7 +291,7 @@ Otros límites: una ejecución en segundo plano a la vez en la cuenta de evaluac
 | `409` | `ragops_generation_endpoint_missing` | el pipeline aún no tiene endpoint de generación |
 | `409` | `ragops_serve_name_taken` | otro endpoint u otro pipeline usa ese nombre |
 | `422` | `ragops_eval_items_invalid` | un conjunto de evaluación necesita preguntas, y cada pasaje esperado un `document` o `contains` |
-| `422` | `ragops_eval_too_many` | demasiadas preguntas en el conjunto |
+| `422` | `ragops_eval_limit_exceeded` | demasiadas preguntas en el conjunto |
 | `409` | `ragops_eval_set_exists` | ya existe un conjunto de evaluación con ese nombre |
 | `404` | `ragops_eval_set_not_found` | el conjunto de evaluación no existe |
 | `422` | `ragops_judge_endpoint_required` | elige el endpoint que juzga las respuestas |

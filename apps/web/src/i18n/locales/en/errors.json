@@ -1508,7 +1508,7 @@
     "ragops_generation_endpoint_missing": "Choose the gateway endpoint that writes the answers first.",
     "ragops_serve_name_taken": "Another endpoint or pipeline already uses this name.",
     "ragops_eval_items_invalid": "The evaluation set needs at least one question, and each expected passage needs a document or a text.",
-    "ragops_eval_too_many": "An evaluation set holds {{max_items}} questions at most.",
+    "ragops_eval_limit_exceeded": "An evaluation set holds {{max_items}} questions at most.",
     "ragops_eval_set_exists": "An evaluation set with this name already exists.",
     "ragops_eval_set_not_found": "Evaluation set not found.",
     "ragops_judge_endpoint_required": "Choose the endpoint that judges the answers.",

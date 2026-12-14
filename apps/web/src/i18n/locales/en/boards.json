@@ -80,7 +80,7 @@
     "yColumn": "Y column",
     "metric": "Metric",
     "columns": "Columns",
-    "columnHint": "Use params.<name>, metrics.<name> or tags.<name>.",
+    "columnHint": "Use params.NAME, metrics.NAME or tags.NAME (the key after the dot).",
     "filePath": "File path in the run",
     "filePathHint": "An image, audio, HTML page or logged table that every run saved under this path.",
     "text": "Text",

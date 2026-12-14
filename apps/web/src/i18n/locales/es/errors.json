@@ -1508,7 +1508,7 @@
     "ragops_generation_endpoint_missing": "Elige primero el endpoint del gateway que escribe las respuestas.",
     "ragops_serve_name_taken": "Otro endpoint o pipeline ya usa este nombre.",
     "ragops_eval_items_invalid": "El conjunto de evaluación necesita al menos una pregunta, y cada pasaje esperado necesita un documento o un texto.",
-    "ragops_eval_too_many": "Un conjunto de evaluación admite como máximo {{max_items}} preguntas.",
+    "ragops_eval_limit_exceeded": "Un conjunto de evaluación admite como máximo {{max_items}} preguntas.",
     "ragops_eval_set_exists": "Ya existe un conjunto de evaluación con este nombre.",
     "ragops_eval_set_not_found": "No se encontró el conjunto de evaluación.",
     "ragops_judge_endpoint_required": "Elige el endpoint que juzga las respuestas.",
