@@ -19,7 +19,10 @@
   "support",
   "treasury",
   "compliance_audit",
-  "quality_ehs"
+  "quality_ehs",
+  "data_engineering",
+  "data_science",
+  "data_analysis"
  ],
  "i18n": {
   "es": {

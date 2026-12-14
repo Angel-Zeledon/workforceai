@@ -142,5 +142,5 @@
       "en": "metric,period,value,target,source\n"
     }
   ],
-  "default_skills": ["variance-analysis", "data-cleaning-plan", "sql-query-explainer", "nps-feedback-analysis"]
+  "default_skills": ["variance-analysis", "data-cleaning-plan", "sql-query-explainer", "nps-feedback-analysis", "metric-definition", "kpi-dashboard-brief", "number-change-explainer", "recurring-report-setup", "sql-query-review", "results-presentation", "executive-summary", "data-quality-review", "ab-test-readout"]
 }

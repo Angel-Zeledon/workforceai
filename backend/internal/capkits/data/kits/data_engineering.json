@@ -1,0 +1,129 @@
+{
+ "profession": "data_engineering",
+ "pending": true,
+ "role": "data_engineer",
+ "tools": [
+  "fs",
+  "docs",
+  "spreadsheet",
+  "artifacts",
+  "calendar"
+ ],
+ "workflows": [
+  {
+   "id": "dataset_quality",
+   "skills": [
+    "data-quality-review",
+    "data-cleaning-plan"
+   ],
+   "i18n": {
+    "es": "Calidad de un conjunto de datos",
+    "en": "Dataset quality",
+    "pt": "Qualidade de um conjunto de dados"
+   }
+  },
+  {
+   "id": "source_docs",
+   "skills": [
+    "data-source-documentation",
+    "sql-query-explainer"
+   ],
+   "i18n": {
+    "es": "Documentación de tablas y fuentes",
+    "en": "Table and source documentation",
+    "pt": "Documentação de tabelas e fontes"
+   }
+  },
+  {
+   "id": "pipeline_incidents",
+   "skills": [
+    "pipeline-incident-investigation",
+    "incident-postmortem"
+   ],
+   "i18n": {
+    "es": "Incidencias de pipelines",
+    "en": "Pipeline incidents",
+    "pt": "Incidentes de pipelines"
+   }
+  },
+  {
+   "id": "schema_changes",
+   "skills": [
+    "schema-change-impact",
+    "change-request"
+   ],
+   "i18n": {
+    "es": "Cambios de esquema con su impacto",
+    "en": "Schema changes with their impact",
+    "pt": "Mudanças de esquema com seu impacto"
+   }
+  },
+  {
+   "id": "data_contracts",
+   "skills": [
+    "data-contract-draft",
+    "api-documentation"
+   ],
+   "i18n": {
+    "es": "Contratos de datos",
+    "en": "Data contracts",
+    "pt": "Contratos de dados"
+   }
+  },
+  {
+   "id": "runbooks",
+   "skills": [
+    "incident-runbook",
+    "knowledge-base-article"
+   ],
+   "i18n": {
+    "es": "Runbooks y guías de operación",
+    "en": "Runbooks and operating guides",
+    "pt": "Runbooks e guias de operação"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para leer tablas y metadatos del almacén de datos de la propia empresa, solo lectura.",
+    "en": "To read tables and metadata of the company own data warehouse, read-only.",
+    "pt": "Para ler tabelas e metadados do data warehouse da própria empresa, somente leitura."
+   }
+  },
+  {
+   "catalog": "jira_service_management",
+   "why": {
+    "es": "Para leer las incidencias y solicitudes de cambio de los pipelines.",
+    "en": "To read the incidents and change requests of the pipelines.",
+    "pt": "Para ler os incidentes e as solicitações de mudança dos pipelines."
+   }
+  },
+  {
+   "catalog": "servicenow",
+   "why": {
+    "es": "Para leer incidentes y cambios de TI que afectan a los datos.",
+    "en": "To read the IT incidents and changes that affect the data.",
+    "pt": "Para ler os incidentes e as mudanças de TI que afetam os dados."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para el catálogo y la documentación de datos con los permisos de cada persona.",
+    "en": "For the data catalog and documentation with each person permissions.",
+    "pt": "Para o catálogo e a documentação de dados com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "company_mcp",
+   "why": {
+    "es": "Para el catálogo de datos o el orquestador de la propia empresa expuesto por su MCP.",
+    "en": "For the company own data catalog or orchestrator exposed by its MCP.",
+    "pt": "Para o catálogo de dados ou o orquestrador da própria empresa exposto pelo seu MCP."
+   }
+  }
+ ]
+}

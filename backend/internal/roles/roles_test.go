@@ -62,7 +62,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 		}
 		ids[tp.ID] = true
 	}
-	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "quality_ehs", "support", "procurement", "marketing", "it_support"} {
+	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "quality_ehs", "support", "procurement", "marketing", "it_support", "data_engineer", "data_scientist"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template outside the demo org", id)
@@ -71,7 +71,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 			t.Fatalf("%s: a new role starts at approve_each, got %s", id, tp.Autonomy.Default)
 		}
 	}
-	if len(ids) != 18 {
+	if len(ids) != 20 {
 		t.Fatalf("templates = %d", len(ids))
 	}
 }
@@ -168,7 +168,7 @@ func TestOnlyResearchRolesGetTheWebTool(t *testing.T) {
 
 // Only the data roles may ask to run code (every run still needs a human approval).
 func TestOnlyDataRolesGetTheCodeTool(t *testing.T) {
-	want := map[string]bool{"data_analyst": true, "analyst": true}
+	want := map[string]bool{"data_analyst": true, "analyst": true, "data_scientist": true}
 	for _, tpl := range All() {
 		has := false
 		for _, tool := range tpl.Tools {
@@ -212,7 +212,7 @@ func TestTemplatesRecommendOnlyGenericConnections(t *testing.T) {
 // keywords, normal human skin tones, a name pool, amber tier with approval before acting.
 func TestSupportAndProcurementSpecialties(t *testing.T) {
 	skin := regexp.MustCompile(`^#[c-f][0-9a-f]{5}$`)
-	for _, id := range []string{"support", "procurement", "marketing", "it_support", "quality_ehs"} {
+	for _, id := range []string{"support", "procurement", "marketing", "it_support", "quality_ehs", "data_engineer", "data_scientist"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template", id)
