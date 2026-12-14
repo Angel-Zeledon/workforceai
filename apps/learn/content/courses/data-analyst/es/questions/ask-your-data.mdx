@@ -1,0 +1,47 @@
+---
+sourceHash: "2d657512adc0"
+title: "Pregunta a tus datos con palabras sencillas, o construye la pregunta"
+description: "Haz una pregunta a un conjunto de datos, lee la tabla, el gráfico y los pasos y reconstruye la pregunta en el constructor."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/explore", "guides/data/metric-definitions"]
+checkpoint: "Deberías ver una respuesta con una tabla, un gráfico y una lista Cómo se calculó, y la misma pregunta reconstruida en el constructor con tus propios filtros."
+---
+
+En este paso harás una pregunta a un conjunto de datos y comprobarás cómo se calculó la respuesta. Importa porque una respuesta que no puedes rastrear es solo una opinión.
+
+## La idea
+
+**Pregunta a tus datos** trabaja sobre un conjunto de datos. Preguntas con tus palabras; la pregunta se convierte en una serie de pasos (qué calcular, cómo agrupar, qué filas conservar) y el servidor calcula cada número a partir de tus datos y muestra la tabla, un gráfico y cómo se calculó. El modelo de IA, si hay uno configurado, solo escribe los pasos; nunca calcula. Sin modelo de IA, el **constructor** hace lo mismo con campos: no hace falta modelo. Si una definición de métrica aprobada coincide con una palabra de tu pregunta, se usa y se nombra.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, pulsa **Explorar** en una fuente de datos y abre la pestaña **Preguntar**.
+2. Escribe una pregunta, por ejemplo "¿qué región vende más en diciembre?", y pulsa **Preguntar**. Debajo del cuadro se ofrecen ejemplos como "¿Cuántas filas hay por mes?".
+3. Lee la respuesta: la tabla, el gráfico y **Cómo se calculó**, que lista los pasos (conservar filas donde..., agrupado por..., ordenar por...). Fíjate en **Usando la definición** o en la nota de que el número se calculó sobre la marcha.
+4. Pulsa **Editar en el constructor** para cambiarla: **Calcular** (**Número de filas**, **Total (suma)**, **Promedio**, **Mediana**, **Más bajo**, **Más alto**, **Valores distintos**), **De la columna**, **Agrupar por**, **Solo filas donde**, **Orden**, **Mostrar hasta** y **Gráfico**. Pulsa **Mostrar la respuesta**.
+5. Usa **Borrar esta respuesta** o **Borrar conversación** para ordenar. Los datos no se tocan.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Fiarse de un número calculado sobre la marcha cuando existe una métrica gobernada. La respuesta dice cuál usó; pregunta de nuevo con el nombre de la métrica.
+- Olvidar el tope de filas. Un archivo grande se responde con sus primeras filas y lo dice.
+- Enviar valores privados a un proveedor sin saberlo. La página dice qué se envía: unos pocos valores de ejemplo y las filas del resultado, nunca el archivo entero.
+
+## Si vienes de…
+
+- **Excel.** Un filtro más una tabla dinámica da el mismo tipo de respuesta. Aquí los pasos están escritos bajo cada respuesta, así que un colega puede leer exactamente lo que hiciste.
+- **Power BI.** Allí también existen cuadros de preguntas en lenguaje natural. Lo que conviene comprobar es si la respuesta muestra su cálculo y su definición; aquí siempre lo hace.
+- **Metabase.** Los campos Calcular, Agrupar por y filtros del constructor se corresponden con un constructor visual de preguntas, y el cuadro en lenguaje natural es un atajo hacia él.

@@ -1,0 +1,47 @@
+---
+sourceHash: "aef6153e9042"
+title: "Puntúa un archivo y usa las predicciones como una tabla"
+description: "Ejecuta una predicción por lotes sobre un archivo, lee las columnas del resultado y descárgalo para tus propias herramientas."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/batch-predictions", "monitoring/real-results"]
+checkpoint: "Deberías ver un trabajo terminado con Predicciones listas y un archivo descargado con tus columnas originales más columnas de predicción y probabilidad."
+---
+
+En este paso puntuarás un archivo entero con un modelo desplegado y conservarás el resultado como una tabla que puedes ordenar, filtrar y graficar. Importa porque una predicción solo ayuda si llega adonde ya trabajas.
+
+## La idea
+
+Una **predicción por lotes** puntúa un archivo con una fila por registro y devuelve el mismo archivo con las predicciones del modelo como columnas nuevas. Los archivos admitidos son CSV, Excel (.xlsx) y Parquet. El resultado tiene todas tus columnas más `prediction` y, en modelos de clasificación, una columna `probability_<clase>` por clase; con la regla de acción del despliegue activada también tiene `decision` y `rank`. Una **columna de id** permite enviar resultados reales más tarde con el mismo id. Los trabajos se ejecutan en segundo plano y quedan en **Trabajos recientes**.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Despliegues**, abre un endpoint activo y pulsa la pestaña **Probar**. Bajo **Probar una predicción** busca **Predicción por lotes**.
+2. Lee "Tu archivo necesita estas N columnas"; pulsa **Plantilla CSV** para descargar un archivo solo con encabezados que puedes rellenar. La columna objetivo no hace falta.
+3. Suelta tu archivo o pulsa **búscalo**. Deja activado **Ignorar columnas adicionales** para que los id y nombres se conserven en el resultado sin enviarse al modelo. Pulsa **Ejecutar predicción por lotes**.
+4. Sigue **Subir archivo**, **Predecir**, **Descargar**: **Esperando para empezar**, **Prediciendo**, **Hecho**. Si falla, lee el mensaje: columnas que faltan, columnas de más, un archivo ilegible o un valor de tipo equivocado.
+5. Pulsa **Descargar resultado**. El archivo se llama como el tuyo con `_predictions` añadido. Ábrelo en tu hoja de cálculo o herramienta de BI, ordena por `probability_<clase>` o `rank` y filtra por `decision`.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Puntuar un archivo con columnas renombradas. El panel lista por nombre las columnas que faltan y las que sobran.
+- Leer la probabilidad como certeza. Un 0,7 significa 70 casos de cada 100 como este, no que este vaya a ocurrir.
+- Olvidar una columna de id cuando luego querrás medir resultados.
+
+## Si vienes de…
+
+- **Excel.** Quizá estés acostumbrado a pegar datos en una pestaña y aplicar a mano los coeficientes de un modelo. Una ejecución por lotes devuelve la tabla puntuada en un paso, y la lección de fórmulas muestra cómo puntuar sin salir de la hoja.
+- **Power BI.** Las tablas puntuadas suelen llegar mediante una actualización de datos. Aquí descargas un archivo y además puedes programar la misma lista para que llegue a tu bandeja o a una hoja.
+- **Tableau.** Trata el resultado como otra fuente de datos: la clase predicha, la probabilidad, el rango y la decisión son columnas normales que puedes filtrar y graficar.

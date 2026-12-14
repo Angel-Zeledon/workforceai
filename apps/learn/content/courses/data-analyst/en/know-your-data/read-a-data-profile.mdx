@@ -1,0 +1,46 @@
+---
+title: "Read a data profile before you trust a number"
+description: "Open the profile of a dataset and read its quality score, missing values, columns and sample."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/outliers"]
+docs: ["guides/data/explore"]
+checkpoint: "You should see the Data profile with its quality score, the columns with most empty cells and a sample of rows, and you should be able to say whether the data is fit for your question."
+---
+
+In this step you will read a profile of a dataset in a few minutes. It matters because most wrong numbers come from the data, not from the formula.
+
+## The idea
+
+The **data profile** summarises a dataset in one place with fixed rules (no AI, so the same data always gives the same profile): size, what each column holds, where values are missing, which columns move together and what looks wrong. Start from the **quality score** from 0 to 100, a weighted sum of eight checks, and open the components to see why it is what it is.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data** and select **Explore** on a data source. The **Data profile** opens with six tabs: **Overview**, **Columns**, **Correlations**, **Missing**, **Quality** and **Sample**.
+2. On **Overview** read **Quality**, **Rows**, **Columns**, **Missing** and **Duplicates**, then **Top columns by missing**.
+3. Open **Columns** and read each column's type and range; look for a column that is text but should be a date or a number.
+4. Open **Quality** to see each component of the score with its penalty and weight, and **Sample** to look at real rows.
+5. Decide: is this dataset fit for the question you were asked? If not, write down what to fix and who owns the source.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Treating a high score as proof. The score checks a few things; read the sample.
+- Ignoring duplicates when you are counting rows. They count the same fact twice.
+- Profiling once and forgetting. Profiles are recalculated when the data changes.
+
+## If you come from…
+
+- **Excel.** Filters, COUNTBLANK and pivot tables get you there column by column. The profile gives one page for the whole table.
+- **Power BI.** Power Query has column quality and distribution views while you shape data. The profile page does the same for any data source in the workspace, without opening a model.
+- **Tableau.** Data preparation tools show a profile per field. Here the equivalent page also scores overall quality and lists suspicious columns.

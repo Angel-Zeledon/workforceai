@@ -1,0 +1,48 @@
+---
+sourceHash: "873451e19b2e"
+title: "Da a un cliente una vista de solo lectura de sus resultados"
+description: "Crea un cliente, ponle marca, asigna proyectos y crea un enlace de vista que caduca."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/settings/workspace-settings", "concepts/workspaces-and-projects"]
+checkpoint: "Deberías ver un cliente con logotipo y color, sus proyectos y un enlace de vista con a quién va dirigido, cuánto dura y un recuento de visitas que puedes desactivar."
+---
+
+En este paso dejarás que un cliente (o un equipo interno) vea los resultados de sus proyectos sin cuenta. Importa porque los analistas dedican tiempo real a enviar las mismas capturas cada semana.
+
+## La idea
+
+**Clientes** agrupa proyectos por cliente, pone marca a sus informes y enlaces compartidos, y da a cada cliente un **enlace de vista**: una página de solo lectura con los resultados, informes y recuentos de predicciones de sus proyectos. Un enlace se hace para una audiencia con nombre, caduca (7 días, 30 días, 90 días o un año) y se puede desactivar en cualquier momento. El cliente solo ve sus propios proyectos; el proyecto de otro cliente, uno sin asignar u otro espacio de trabajo nunca son alcanzables desde él. Una agencia también puede mostrar una línea **Preparado por** y una tabla de uso por cliente.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Clientes**, y pulsa **Añadir cliente**. Escribe el **Nombre del cliente**, la **Persona de contacto** y el **Correo de contacto**, elige un **Color de marca** y pulsa **Guardar**. Después reábrelo con **Editar** para **Subir logo** (PNG, JPEG o WebP de hasta 200 KB).
+2. Da al cliente sus proyectos desde la lista de proyectos o desde el formulario de nuevo proyecto. La fila del cliente muestra cuántos proyectos tiene.
+3. Pulsa **Enlaces de vista** del cliente. En **¿Para quién es?** escribe la audiencia (por ejemplo Equipo de finanzas), elige **Válido durante** y pulsa **Crear enlace**.
+4. Copia el enlace enseguida: **Copia este enlace ahora** dice que se muestra una sola vez. Envíalo. Después lee el estado de cada enlace, **Activo**, **Caducado** o **Desactivado**, sus visitas y **Última visita**; usa **Desactivar** para terminar uno.
+5. En **Tu agencia**, define el **Nombre de la agencia** y **Mostrar Preparado por en informes y páginas** si lo quieres. En **Uso por cliente**, elige un **Mes** y **Descargar CSV** para ver ejecuciones, modelos entrenados, tiempo de cómputo, predicciones y almacenamiento por proyecto.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Reutilizar un enlace para todos. Haz uno por audiencia para poder desactivar uno sin romper los demás.
+- Olvidar dar proyectos al cliente. El enlace no muestra nada de los proyectos sin asignar.
+- Leer la tabla de uso como una factura. Aquí no se cobra nada; está para que factures a tu manera.
+
+## Si vienes de…
+
+- **Power BI.** Compartir un informe con visores externos suele implicar cuentas de invitado. Aquí un enlace que caduca se limita a los proyectos de un cliente, en solo lectura y sin cuenta.
+- **Tableau.** Incrustar o compartir una vista con visores externos pide una cuenta o una dirección pública. Esta página te da un enlace con nombre por audiencia y un botón para revocarlo.
+- **Looker.** Compartir un panel externamente se hace por incrustación o envío programado. Un enlace de vista de cliente cubre el caso simple de una página de solo lectura con tu marca.
+- **Excel.** Enviar un libro por correo envía una copia que se queda obsoleta. Un enlace muestra los resultados actuales hasta que caduca.

@@ -1,0 +1,47 @@
+---
+title: "Schedule a list to your inbox, a sheet or a webhook"
+description: "Create a scheduled prediction that scores a source on a timetable, keeps the rows you care about and delivers the list."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/scheduled-predictions", "guides/deployments/actions-after-prediction"]
+checkpoint: "You should see a schedule with its next run, a first-20-rows preview, and a delivery by email, a private link for Google Sheets or a webhook."
+---
+
+In this step you will make a list that arrives by itself, for example every Monday at 8:00 the customers most likely to leave. It matters because a list nobody has to remember to run is the one that gets used.
+
+## The idea
+
+A **scheduled prediction** reads a data source on a timetable, scores it with a deployment, keeps the rows you choose and delivers the list. Every run reads the source again, so a database query or a web address brings new rows; an uploaded file always gives the same rows. Delivery can be **email** (summary plus CSV, only to verified members of the workspace), a **private link** that always returns the latest CSV, or a **webhook**. With the action rule on, lists carry `decision` and `rank`, and a **Control group** holds out some rows so you can measure whether acting works.
+
+## Step by step
+
+<Steps>
+
+1. Open an active deployment, the **Schedule** tab and **New schedule**. In **Data**, name it and choose the **data source** (connect a database or a link under **Data** if the rows must change).
+2. In **When**, choose **every day**, **every week** or **every month**, the time and the **time zone**; **Advanced (cron)** accepts a five-field expression such as `0 8 * * 1`.
+3. In **List**, choose **Only keep some rows** (for example `probability_churn` at least `0.7`), **Sort by** and **only the top** N, the **Columns to include** and a **Row id column**. Select **Try it on the data** to see real column names; nothing is saved or sent.
+4. In **Delivery**, choose **Email** (pick members), **Private link for a spreadsheet** or **Webhook**, then **Review** the first 20 rows and select **Create schedule**. For the link, select **Create link** and copy the `=IMPORTDATA(...)` formula at once: it is shown once.
+5. Use **Run now** to test and **Pause** to stop the timetable. All schedules also appear on the **Schedules** page. Optionally set a **Control group** (up to 50%) to hold rows out for measuring.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Scheduling an uploaded file and expecting new rows. Connect a database or a link.
+- Typing an email address. Mail only goes to verified members of the workspace, up to 10 per schedule.
+- Pasting the private link in a shared place. Anyone with it can read the CSV; recreate it if it leaks.
+
+## If you come from…
+
+- **Power BI.** Subscriptions and scheduled refreshes there deliver a report on a timetable. A schedule here delivers a scored list, with a filter and top-N, and says what changed since the last run.
+- **Tableau.** Subscriptions send views. This sends a table with the model's answer for each row, as an attachment, a link or a signed webhook.
+- **Looker.** Scheduled deliveries of a saved query are the closest match; this one adds the model score and the action rule.
+- **Excel.** Refreshing a connected query by hand each Monday becomes a schedule that has already run when you open the file.

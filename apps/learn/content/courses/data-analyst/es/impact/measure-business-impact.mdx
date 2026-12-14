@@ -1,0 +1,48 @@
+---
+sourceHash: "bee74c480ea7"
+title: "Mide si actuar según un modelo compensa"
+description: "Guarda un punto de corte de decisión, activa la regla de acción, aparta un grupo de control y envía resultados reales."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring"]
+docs: ["monitoring/real-results", "monitoring/drift-and-alerts"]
+checkpoint: "Deberías ver una regla de acción en el despliegue, una lista con columnas de decisión y control, y una tarjeta Resultados reales que compara los grupos con acción, sin acción y de control."
+---
+
+En este paso comprobarás si lo que hiciste por un modelo funcionó. Importa porque un modelo solo es útil si actuar según él compensa, y ese es el número que pide un responsable.
+
+## La idea
+
+En la pestaña **Impacto** de un modelo guardas una decisión: el punto de corte que compensa, dado lo que cuesta actuar y lo que vale un acierto. Activar **Regla de acción (sí/no)** en el **Resumen** del despliegue hace que ese único punto de corte decida en todas las salidas (API, archivos por lotes, listas programadas, hojas). Un **grupo de control** es una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con `control` = 1: no actúes sobre ellas. Más tarde, los **resultados reales** enviados por id muestran qué pasó con cada grupo. Si ambos se van al mismo ritmo, la acción no está ayudando.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre la pestaña **Impacto** del modelo, define lo que cuesta actuar y lo que vale un acierto y guarda la decisión (el punto de corte que compensa).
+2. Abre el **Resumen** del despliegue y activa **Regla de acción (sí/no)**. Los archivos por lotes y las listas programadas llevan ahora `decision` y `rank`; cuando cambia el modelo, el punto de corte se recalcula.
+3. En el panel de lotes o en el asistente de programación, define un **Grupo de control** con una **columna de id**. Los modelos de retención empiezan en el 10 %. Las personas marcadas con `control` = 1 no reciben acción.
+4. Actúa sobre el resto. Más tarde abre la pestaña **Monitor** del despliegue, pulsa **Enviar resultados** y sube un CSV con `id`, `value` y opcionalmente `observed_at`.
+5. Lee la tarjeta **Resultados reales** por lista: ids puntuados, ids con resultado real, cuántas veces acertó el modelo (o el error medio) y la tasa de la clase positiva entre quienes recibieron acción, el resto y el grupo de control.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Actuar sobre todos. Sin un grupo de control no hay forma de saber si contactar a los clientes funciona.
+- Enviar resultados con ids distintos de los puntuados. Mantén una columna de id durante todo el flujo.
+- Reentrenar con personas sobre las que actuaste. Su resultado cambió por tu acción; el reentrenamiento protegido las deja fuera.
+
+## Si vienes de…
+
+- **Excel.** Compararías dos grupos a mano en una tabla dinámica. Aquí los grupos se crean al puntuar y la comparación es una tarjeta que se actualiza según llegan los resultados.
+- **Power BI.** Un panel de resultados muestra qué pasó. Un grupo de control es lo que permite que el mismo panel diga si tu acción marcó la diferencia.
+- **Looker.** Las puntuaciones de un modelo y los resultados se pueden unir en una capa de modelado; aquí la unión viene integrada mediante el id de fila.
+- **Metabase.** Los paneles de conversión por grupo funcionan si los grupos se configuraron bien. El grupo de control aquí se elige al azar y se mantiene estable por id.

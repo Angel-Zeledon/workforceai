@@ -1,0 +1,46 @@
+---
+title: "Explain a model and check fairness"
+description: "Explain one prediction, read global importance, find where the model fails and check approval rates by group."
+kind: app
+minutes: 12
+app:
+  section: runs
+  demo: false
+theory: ["interpretability/shap", "responsible-ml/fairness"]
+docs: ["guides/models/responsible-ai", "model-validation/reason-codes", "model-validation/fairness-at-the-decision"]
+checkpoint: "You should see an explanation for one row marked Exact or Estimated, a list of error cohorts, and approval rates per group with an impact ratio and a status."
+---
+
+In this step you will open a trained model and ask why it answers as it does, where it fails and whether it treats groups alike. It matters because a good score does not tell you who the model is wrong for.
+
+## The idea
+
+The **Responsible AI** section of a trained model explains one row (the base value, the answer, which inputs push it up or down), global importance, how one input moves the answer, **Error analysis** (cohorts with the most errors) and **Counterfactual examples** (the shortest changes that give another answer). **Fairness at the decision** compares each group's approval rate at the cut-off in force, with intervals and an impact ratio. **Reason codes** turn the explanation into the reasons given for a decision.
+
+## Step by step
+
+<Steps>
+
+1. Open a trained classification or regression model and its **Responsible AI** section. Read **What the model was checked on** first.
+2. Pick a **Test row** and select **Explain this row**. Read the base value, the answer and which inputs push up or down; note whether it is **Exact** or **Estimated**. Open **Global importance** and **How one input moves the answer**.
+3. Open **Error analysis**, select **Analyze errors** and read the cohorts with most errors; add a **Heatmap input** and a **Second input** if you want. Open **Counterfactual examples**, mark inputs that cannot change and read the shortest changes.
+4. For a yes/no model open the **Fairness** tab, then **Fairness at the decision**. Read the cut-off, the favourable answer, each group's approval rate and interval, the impact ratio and the status (**Not conclusive** is not the same as fair).
+5. To test a protected column the model never sees, upload it as a separate data source with an id column; or define your own groups. On the deployment open **Overview** and the **Reason codes** card to set the reasons per decision.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading importance as cause. It describes the model, not the world.
+- Reading **Not conclusive** as passing. It means there is not enough data to tell.
+- Excluding a protected column and calling it fair. Groups can still be treated differently through other inputs; check at the decision.
+
+## If you come from…
+
+- **scikit-learn.** Permutation importance and partial dependence from the inspection tools are covered by global importance and the one-input view. SHAP-based explanations of single rows and counterfactuals are on the same page.
+- **SageMaker / Vertex AI.** Bias and explainability reports from managed services solve the same problems. Here they sit on the model page and on the deployment, and fairness is measured at the cut-off the deployment uses.
+- **Jupyter.** The analysis you would write in a notebook with SHAP and fairness libraries is a click away, and what you decide to keep becomes evidence attached to the model.

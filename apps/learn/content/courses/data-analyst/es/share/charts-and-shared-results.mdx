@@ -1,0 +1,48 @@
+---
+sourceHash: "9f2f5bd6d822"
+title: "Haz gráficos y comparte resultados con un enlace de solo lectura"
+description: "Elige un gráfico para una respuesta, revisa exactamente lo que mostrará un enlace público y compártelo."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["guides/data/explore", "guides/runs/reports"]
+checkpoint: "Deberías ver un gráfico en una respuesta, una pantalla Revisar qué será público con lo que muestra el enlace y un enlace activo con su caducidad que puedes desactivar."
+---
+
+En este paso convertirás una respuesta en un gráfico y enviarás resultados a alguien que no tiene cuenta. Importa porque el último tramo del análisis es que la otra persona lo lea de verdad.
+
+## La idea
+
+Cada respuesta de **Pregunta a tus datos** puede llevar un gráfico (**Barras**, **Línea**, **Puntos (dos números)**, **Histograma**, **Cajas**), elegido en el constructor. Los resultados de un modelo se pueden compartir con un **enlace público de solo lectura**: cualquiera con el enlace ve una copia congelada sin iniciar sesión, solo con totales y gráficos de resumen, nunca filas individuales. Tú eliges qué mostrar, revisas exactamente lo que será público y el enlace caduca o se puede desactivar. Un constructor de paneles de página completa se anuncia en Próximamente.
+
+## Paso a paso
+
+<Steps>
+
+1. En **Pregunta a tus datos**, abre **Editar en el constructor** y elige un **Gráfico**: **Barras** para categorías, **Línea** para tiempo, **Puntos** para dos números, **Histograma** o **Cajas** para la dispersión. Pulsa **Mostrar la respuesta**.
+2. Para los resultados de un modelo, abre los resultados de la ejecución y pulsa **Compartir**. En **Qué mostrar**, elige **Mostrar nombres de columnas**, **Mostrar el nombre del conjunto de datos**, **Incluir gráficos de todos los modelos** y **Mostrar nombres de clases** según necesites; vienen apagados por defecto.
+3. Fija **El enlace dura** (7 días, 30 días, 90 días o **No caduca**) y pulsa **Revisar qué será público**. Lee cada elemento bajo **Esto será público**.
+4. Pulsa **Crear enlace** y cópialo enseguida: se muestra una sola vez. Los gráficos se dibujan en segundo plano; recarga en un minuto si la página dice que se están preparando.
+5. En **Enlaces activos** ves cada enlace y puedes **Desactivar** los que ya no quieras. Si el uso compartido público está apagado en el espacio de trabajo, un administrador puede activarlo en **Ajustes**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Compartir nombres de columnas privados. Deja **Mostrar nombres de columnas** apagado si los nombres revelan algo.
+- Esperar que el enlace se actualice. Es una copia congelada hecha cuando lo creaste.
+- Perder el enlace. Se muestra una vez; desactívalo y crea otro.
+
+## Si vienes de…
+
+- **Excel.** Pegar un gráfico en un correo envía una imagen. Un enlace público envía los gráficos de resumen y los totales, con caducidad, y puedes apagarlo.
+- **Power BI.** Publicar un informe en la web allí comparte contenido en vivo. Aquí el enlace es una instantánea que muestra solo el resumen revisado.
+- **Tableau.** Las vistas públicas se comparten por dirección. Se aplica el mismo equilibrio: decide qué es seguro exponer y prefiere una caducidad.
+- **Metabase.** Allí también existen enlaces públicos. Aquí el paso de revisión lista cada elemento antes de que sea público.

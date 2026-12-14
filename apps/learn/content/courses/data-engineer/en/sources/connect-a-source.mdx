@@ -1,0 +1,46 @@
+---
+title: "Connect a database or a store"
+description: "Create a connection with its secret, test it and turn a table or a read-only query into a data source."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/connections", "guides/data/add-data"]
+checkpoint: "You should see a connection that passes its test, and a data source on the Data page built from a table or a query, with its rows and columns."
+---
+
+In this step you will connect mymlflow to a database or a store and register a table, or the result of a query, as a data source. It matters because every later job (checks, features, pipelines, training) starts from a source you can name, re-read and trust.
+
+## The idea
+
+A **connection** says where a source lives (host, port, database, user) and points to a **secret** that holds the password or key, encrypted. A **data source** is one table or one read-only `SELECT` read through a connection. The data stays in your database: mymlflow reads it to profile it and to snapshot it as a dataset version. Reads are read-only and time-limited, but the database itself should also be reached with a login that can only read.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data** and select **Add data**. Choose the **Connect a database** tab. Under **Connector** pick the source type (PostgreSQL and MySQL are the stable ones; other databases, warehouses and store connectors carry an **Experimental** badge).
+2. Choose an existing **Connection** or **Create a new connection**. Give it a **Connection name** such as `prod-warehouse`, fill in **Host**, **Port**, **Database** and **User**, and type the **Password**. It is saved as an encrypted workspace secret and never shown again. You can also pick a saved secret with **Use a saved secret**.
+3. Select **Test connection**. You should read **Connection works**; if you read **Connection failed**, the reason says what to fix.
+4. Choose the import mode. With **Table**, pick one under **Pick a table**. With **SQL query**, write one `SELECT` that filters rows, joins tables or picks columns before they reach mymlflow, and give each output column a unique name.
+5. Select **Preview rows**, type a **Data source name** and select **Add data source**. Later, manage connections and secrets in **Settings**, **Connections & secrets**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using a login that can write. Create a database user that can only read; the read-only session is a second layer, not the only one.
+- Pulling a whole table when a query with a filter would do. A query-based source stops at one million rows by default, and the error names the limit.
+- Forgetting that a deleted secret breaks every connection that uses it. Replace it instead.
+
+## If you come from…
+
+- **Fivetran.** Fivetran-style tools copy data into a warehouse on a schedule. Here a connection reads a table or a query and keeps the result as a versioned dataset inside the workspace, so it is a source for modelling and analysis rather than a warehouse loader.
+- **Airflow.** An Airflow connection stores credentials that task code uses. Here the connection and its secret feed a data source that the whole workspace can profile, check and use in pipelines, without writing a hook.
+- **dbt.** A dbt source names a table that models build on. A data source here plays the same role: a named starting point, with the difference that it is also snapshotted and versioned.

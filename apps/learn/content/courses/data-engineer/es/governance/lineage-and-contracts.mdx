@@ -1,0 +1,47 @@
+---
+sourceHash: "48824f771810"
+title: "Sigue el linaje, mide el impacto de un cambio y comprueba un contrato de datos"
+description: "Lee el grafo de linaje, haz un análisis de impacto sobre una fuente o una columna y comprueba un conjunto de datos contra un contrato."
+kind: app
+minutes: 11
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/models/lineage-and-catalogs", "guides/data/data-quality"]
+checkpoint: "Deberías ver la tarjeta Impacto de una fuente de datos con las ejecuciones, versiones de modelo y despliegues construidos a partir de ella, el impacto a nivel de columna para una columna y una comprobación de contrato que devuelve infracciones o correcto."
+---
+
+En este paso responderás "¿qué se rompe si cambio esto?" antes de cambiarlo, y dejarás por escrito lo que un conjunto de datos promete a quienes lo usan. Importa porque la ingeniera o el ingeniero de datos es quien recibe el mensaje cuando desaparece una columna.
+
+## La idea
+
+El **grafo de linaje** une una fuente de datos con sus versiones, ejecuciones, versiones de modelo y despliegues. La tarjeta **Impacto** lista lo construido a partir de un nodo. **Linaje por columna** en una versión de modelo muestra las columnas que el modelo lee tras su receta; **Impacto de una columna** va en sentido contrario, desde una columna de origen hasta las recetas, versiones de modelo y despliegues que la leen. Un **contrato de datos** es una pequeña descripción JSON de lo que promete un conjunto de datos: columnas con tipos, nulos, rangos, valores permitidos o patrones, un mínimo de filas y una antigüedad máxima. El linaje también se puede exportar como eventos OpenLineage.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre la página **Linaje** y selecciona una fuente de datos. Lee la tarjeta **Impacto**: las ejecuciones, versiones de modelo y despliegues construidos a partir de ella.
+2. En la página de linaje de la fuente elige **Impacto de una columna**, escoge una columna y lee las recetas, versiones de modelo y despliegues que la leen. Hazlo antes de renombrar o eliminar la columna en el origen.
+3. Abre una versión de modelo y elige **Linaje por columna** para leer **Entradas**, **Pasos**, **Descartadas** y **Notas** (lo que no se pudo rastrear se informa, nunca se adivina).
+4. Escribe un contrato y comprueba un conjunto de datos con la API: envía el id de la fuente y un contrato como `{"columns": [{"name": "id", "dtype": "int", "nullable": false}], "min_rows": 1000, "max_age_hours": 26, "date_column": "updated_at"}` a `POST /api/v1/data-contracts/check`. La respuesta es `ok` más una lista de infracciones, cada una con un código estable, columna, gravedad y un mensaje corto en inglés y español. No se guarda ni se cambia nada.
+5. Un administrador del espacio de trabajo puede exportar el linaje como eventos OpenLineage o enviarlos a un colector con **Enviar a un colector**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer el grafo como completo. Un paso que crea columnas por sí solo se informa en **Notas**, no se adivina.
+- Tratar una comprobación de contrato como un monitor. Es una comprobación de solo lectura; programa las mismas expectativas como un conjunto de comprobaciones para que se ejecuten con un calendario.
+- Omitir el impacto antes de borrar una fuente. Borrar una fuente no se puede deshacer.
+
+## Si vienes de…
+
+- **dbt.** Los documentos de dbt dibujan un grafo de modelos y fuentes. El grafo de aquí continúa más allá de los datos: ejecuciones, versiones de modelo y despliegues, y una columna se puede seguir hasta las entradas de un modelo.
+- **Airflow.** Airflow puede emitir eventos OpenLineage desde las tareas. Aquí la plataforma tiene su propio emisor: cada ejecución de entrenamiento que produjo una versión de modelo se convierte en un evento con la versión del conjunto de datos y una faceta de linaje de columnas.
+- **Great Expectations.** Las expectativas describen cómo deberían verse los datos. Una comprobación de contrato aquí es una versión compacta para un traspaso, y los conjuntos de comprobaciones de la lección anterior son el lugar para las reglas que se ejecutan con un calendario.

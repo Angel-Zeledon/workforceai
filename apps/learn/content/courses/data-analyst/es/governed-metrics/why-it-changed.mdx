@@ -1,0 +1,47 @@
+---
+sourceHash: "ca138a8531ec"
+title: "Explica un cambio: ¿por qué se movió el número?"
+description: "Compara dos periodos o dos grupos, lee las partes que movieron el número y guarda un resumen recurrente."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/metric-definitions", "getting-started/start-from-a-question"]
+checkpoint: "Deberías ver una cascada desde antes hasta ahora por segmento, una lista de las partes que movieron el número con su parte del cambio y un resumen guardado con un calendario."
+---
+
+En este paso responderás "¿por qué cambiaron las ventas?" con las partes de tus datos que se movieron. Importa porque la respuesta útil es una lista corta de segmentos, no un gráfico que hay que descifrar.
+
+## La idea
+
+**Por qué cambió** toma un número y dos periodos (o dos grupos) de una tabla y encuentra las partes de los datos que más lo movieron, en dinero o en unidades. Puede comparar con el periodo anterior o con el mismo periodo del año pasado, para no confundir un movimiento estacional (enero tras diciembre) con un problema. Muestra **dónde** ocurrió el cambio, no por qué: comprueba qué cambió en esas partes antes de actuar. Opcionalmente divide los ingresos en precio, volumen y mezcla de productos.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, **Explorar** en una fuente de datos y la pestaña **Por qué cambió**.
+2. En **Qué medir** elige **Número de filas**, **Suma de** una columna o una **Métrica definida** aprobada. Elige la **Columna de fecha** y **Comparar**: **Último periodo**, **Últimos días**, **Dos rangos de fechas** o **Dos grupos**.
+3. En **Desglosar por** deja todo apagado para que elija columnas con pocos valores distintos, o elige algunas; define **Combinar hasta** y **Parte mínima a mostrar** en las opciones avanzadas. Pulsa **Explicar el cambio**.
+4. Lee **De antes a ahora**, las **Partes que lo movieron** con su **Parte del cambio** y los avisos (pocas filas, la base es cero, repetición estacional). Usa **Comparar con** para pasar al mismo periodo del año pasado; usa **Precio, volumen y mezcla** para dividir los ingresos.
+5. Pulsa **Guardar como resumen periódico**: ponle nombre, elige el idioma y opcionalmente **Que lo escriba mi IA**. Los números siempre salen de la tabla; si la IA usa un número que no está en ella, se usa el texto automático.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer un segmento como la causa. Te dice dónde mirar.
+- Comparar enero con diciembre sin la opción del mismo periodo. La estación no es un hallazgo.
+- Fiarse de una parte con muy pocas filas. El aviso dice cuándo un lado es escaso.
+
+## Si vienes de…
+
+- **Power BI.** Las visualizaciones de descomposición y de factores clave desglosan un número por campos de forma interactiva. Aquí la ejecución se guarda, compara con el mismo periodo del año pasado si lo pides y el resumen se escribe a partir de la tabla.
+- **Tableau.** Las funciones del estilo explicar los datos sugieren qué marcas son inusuales. Esta responde otra pregunta: qué partes de un total lo movieron entre dos periodos.
+- **Excel.** Construirías dos tablas dinámicas y restarías a mano. Esto hace la resta sobre combinaciones de columnas y las ordena por su parte del cambio.

@@ -1,0 +1,47 @@
+---
+sourceHash: "b81b078d62a2"
+title: "Trabaja con tablas que no caben en memoria"
+description: "Prepara una fuente en particiones, entrena con una muestra repetible, reajusta con todas las filas y puntúa por particiones."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/large-data"]
+checkpoint: "Deberías ver la tarjeta Datos grandes con filas, particiones y memoria necesaria, un aviso en una ejecución que dice con cuántas filas entrenó y un trabajo de puntuación por particiones con su progreso."
+---
+
+En este paso prepararás una tabla grande para que nada tenga que cargarla entera en memoria. Importa porque la mayoría de los pasos cargan una tabla en memoria, y el servidor que los ejecuta es compartido.
+
+## La idea
+
+**Preparar para datos grandes** guarda una fuente en particiones (archivos Parquet) y lee una pieza cada vez, así que estadísticas, muestras, preparación y puntuación por lotes nunca cargan la tabla entera. Una ejecución entrena entonces con una **muestra** repetible (estratificada en clasificación, las filas más recientes en series temporales) y lo dice. **Reentrenar con todas las filas** entrena de nuevo el mejor algoritmo con todas las filas, y **Puntuar por particiones** divide un lote en piezas que se puntúan en paralelo. Las cuentas de evaluación tienen topes claros, que se ven en **Uso y límites**.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una fuente de base de datos, almacén o archivo desde **Datos** y busca la tarjeta **Datos grandes**. En **Si tiene más filas que el límite**, elige **Parar con un error** (lo seguro por defecto) o **Conservar las primeras filas**, y pulsa **Preparar para datos grandes**.
+2. Mira las filas y particiones escritas. Cuando esté lista, lee las filas, particiones, tamaño en disco y la **memoria necesaria** frente a la disponible.
+3. Usa **Ver la muestra de entrenamiento** para ver su tamaño y la mezcla de clases. Inicia una ejecución y lee el aviso: por ejemplo "Entrenado con 200 000 de 48 000 000 filas (estratificado)".
+4. En la página de la ejecución, pulsa **Reentrenar con todas las filas** para un algoritmo que lo admita; la página indica cuáles no.
+5. En un despliegue, abre **Probar**, luego **Puntuar un conjunto grande**, elige la fuente y pulsa **Puntuar por particiones**. Mira el progreso y usa **Reanudar** para reintentar solo las particiones fallidas o detenidas.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Elegir **Conservar las primeras filas** sin darte cuenta. Las primeras filas rara vez son representativas; detenerse con un error es más seguro.
+- Leer el ranking de la muestra como definitivo. Reajusta el mejor algoritmo con todas las filas antes de decidir.
+- Esperar un grupo de control en un lote por particiones. No está admitido ahí.
+
+## Si vienes de…
+
+- **Spark / Databricks.** Spark reparte un trabajo entre un clúster. Aquí el punto de partida es más pequeño: particiones en Parquet leídas pieza a pieza, con DuckDB para preparar datos a escala y motores opcionales Dask, Ray o Spark Connect que instala el operador. Databricks puede ser una fuente de datos y un destino de lotes.
+- **Dask / Ray.** Si ya ejecutas un clúster, apunta el servidor a su planificador o dirección; los reajustes de modelos con boosting y la puntuación por particiones lo usarán.
+- **Airflow.** Airflow orquesta cuándo se ejecuta el trabajo; los tamaños y particiones de aquí tratan de cómo un solo paso lee datos. Usa ambos: un pipeline DAG decide el orden y los datos grandes deciden cómo lee cada paso.
