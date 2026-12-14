@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"net/url"
 	"strings"
@@ -38,15 +37,14 @@ type Reply struct {
 type Server struct {
 	Backend Backend
 	Rules   RuleStore
-	// Secret signs the confirmation tokens of the destructive tools (random at start when empty).
-	Secret  []byte
-	Now     func() time.Time
-	Name    string
-	Version string
+	// Confirms keeps the second-confirmation codes of the destructive tools (hashed, short TTL, single use).
+	Confirms ConfirmStore
+	Now      func() time.Time
+	Name     string
+	Version  string
 
 	mu   sync.Mutex
 	hits map[string][]time.Time
-	used map[string]time.Time
 }
 
 // New makes a server.
@@ -54,10 +52,9 @@ func New(b Backend, rules RuleStore) *Server {
 	if rules == nil {
 		rules = NewMemRules()
 	}
-	sec := make([]byte, 32)
-	_, _ = rand.Read(sec)
-	return &Server{Backend: b, Rules: rules, Secret: sec, Name: "aiworkforce-os", Version: "1.0.0",
-		hits: map[string][]time.Time{}, used: map[string]time.Time{}}
+	srv := &Server{Backend: b, Rules: rules, Name: "aiworkforce-os", Version: "1.0.0", hits: map[string][]time.Time{}}
+	srv.Confirms = NewMemConfirms(srv.now)
+	return srv
 }
 
 func (s *Server) now() time.Time {

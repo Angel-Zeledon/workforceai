@@ -497,6 +497,8 @@ type Deps struct {
 	PublicDirectory publicapi.Directory
 	// MCPRules keeps the company's and departments' switches of the MCP tools (mcp_wire.go); nil = in memory.
 	MCPRules mcpserver.RuleStore
+	// MCPConfirms keeps the second-confirmation codes of the destructive MCP tools; nil = in memory.
+	MCPConfirms mcpserver.ConfirmStore
 	// VendorIntegrations is the v1 switch of vendor-specific integrations (VENDOR_INTEGRATIONS, internal/integrations):
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
@@ -552,6 +554,9 @@ func NewRouter(d Deps) http.Handler {
 	}
 	if d.PublicApps != nil {
 		s.mcp = mcpserver.New(mcpBackend{s}, d.MCPRules)
+		if d.MCPConfirms != nil {
+			s.mcp.Confirms = d.MCPConfirms
+		}
 	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()

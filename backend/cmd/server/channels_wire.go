@@ -89,6 +89,14 @@ func wireMCPRules(pg *postgres.Store) mcpserver.RuleStore {
 	return mcpserver.NewMemRules()
 }
 
+// wireMCPConfirms keeps the destructive-tool codes in Postgres (migration 1631), or in memory without a database.
+func wireMCPConfirms(pg *postgres.Store) mcpserver.ConfirmStore {
+	if pg != nil {
+		return &mcpserver.PGConfirms{DB: pgDB{pg}}
+	}
+	return nil
+}
+
 type publicDirectory struct{ d slackDirectory }
 
 func (p publicDirectory) ByVerifiedEmail(ctx context.Context, org, email string) (publicapi.Member, error) {
