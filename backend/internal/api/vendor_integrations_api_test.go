@@ -47,8 +47,14 @@ func TestVendorConnectorsOffHideAndRefuse(t *testing.T) {
 		}
 		cat.Items = arr
 	}
-	if len(cat.Items) != 3 || cat.Items[0].ID != "custom_api" || cat.Items[1].ID != "database" || cat.Items[2].ID != "mcp" {
-		t.Fatalf("catalog must only offer the generic sources (API, database and MCP): %s", raw)
+	// Generic sources stay: the own API, the company database, the read-only cloud warehouses (customer data stores
+	// like the database, not vendor apps) and the company MCP.
+	var ids []string
+	for _, it := range cat.Items {
+		ids = append(ids, it.ID)
+	}
+	if got, want := strings.Join(ids, ","), "bigquery,custom_api,database,databricks,mcp,snowflake"; got != want {
+		t.Fatalf("catalog must only offer the generic sources: got %s, want %s", got, want)
 	}
 
 	if code, c := e.createSim("", "after", "mail.read"); code != 403 || c["code"] != integrations.CodeDisabled {

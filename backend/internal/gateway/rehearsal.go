@@ -65,6 +65,7 @@ func (g *Gateway) rehearseConnection(ctx context.Context, c application.GatewayC
 	if code != "" {
 		return deny(code, "")
 	}
+	t = g.retarget(t, cd)
 	p.Account = cd.conn.AccountLabel
 	if code := g.validate(ctx, c, t, cd, false); code != "" {
 		return deny(code, cd.conn.ID)

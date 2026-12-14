@@ -155,6 +155,34 @@ type target struct {
 	spec     connections.CapabilitySpec
 }
 
+// sameToolFamily reports whether a connection of provider a can serve a call looked up on provider b. The read-only
+// SQL sources (the company database and the cloud warehouses) share the generic db.schema/db.query tools: the agent
+// picks the source with connection_alias, so a grant on any of them serves the call.
+func sameToolFamily(a, b string) bool {
+	if a == b {
+		return true
+	}
+	sql := func(p string) bool { return p == connections.DatabaseProvider || connections.IsWarehouse(p) }
+	return sql(a) && sql(b)
+}
+
+// retarget returns the target of the provider of the chosen connection (same capability), so the risk class, error
+// codes and untrusted sources are those of the system that answers, not of the first provider offering the tool.
+func (g *Gateway) retarget(t target, cd candidate) target {
+	if cd.conn.Provider == "" || cd.conn.Provider == t.provider.ID {
+		return t
+	}
+	m, ok := g.Conns.Manifests()[cd.conn.Provider]
+	if !ok {
+		return t
+	}
+	spec, ok := m.Capabilities[t.cap]
+	if !ok {
+		return t
+	}
+	return target{provider: m, cap: t.cap, spec: spec}
+}
+
 // lookup maps tool+action to a provider capability.
 func (g *Gateway) lookup(tool, action string) (target, bool) {
 	tool, action = strings.ToLower(tool), strings.ToLower(action)
@@ -276,7 +304,7 @@ func (g *Gateway) resolve(ctx context.Context, c application.GatewayCall, t targ
 			continue
 		}
 		cn, err := g.Conns.Store.GetConnection(ctx, c.Org, gr.ConnectionID)
-		if err != nil || cn.Provider != t.provider.ID {
+		if err != nil || !sameToolFamily(cn.Provider, t.provider.ID) {
 			continue
 		}
 		if !g.Conns.AgentFits(ctx, c.Org, cn, c.AgentID) {
@@ -514,6 +542,7 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 	if code != "" {
 		return g.deny(ctx, c, t, candidate{}, code)
 	}
+	t = g.retarget(t, cd)
 	if code := g.validate(ctx, c, t, cd, false); code != "" {
 		return g.deny(ctx, c, t, cd, code)
 	}

@@ -10,6 +10,7 @@
       "scopes": [],
       "tools": ["db.schema", "db.query"],
       "risk": "low",
+      "risk_class": "READ",
       "side_effects": false,
       "default": true,
       "label_key": "conn.cap.db.read",
