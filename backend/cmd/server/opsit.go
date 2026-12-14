@@ -51,8 +51,18 @@ func wireOpsIT(ctx context.Context, log *slog.Logger, pg *postgres.Store, store 
 			pushSvc.NotifyUsers(c, org, push.Message{Type: "opsit.notice", Title: title, URL: n.URL}, n.To)
 		}
 	}
+	if deps.Gateway != nil && deps.Conns != nil {
+		svc.ITSM = itsmGateway{gw: deps.Gateway, conns: deps.Conns} // a confirmed hand-off creates the ticket through the gateway
+	}
 	deps.OpsIT = svc
 	opsValidity.V = svc
+	if orch != nil {
+		// the evidence chain too: a figure that cites a procedure past its review date has no source (and the person is told why)
+		orch.SetDocValidity(func(c context.Context, org, path string) bool {
+			s, ok := svc.Lookup(c, org, path)
+			return ok && s.State == opsit.ValidityExpired
+		})
+	}
 	if deps.Desk != nil {
 		deps.Desk.InForce = func(c context.Context, org, path string) bool {
 			s, ok := svc.Lookup(c, org, path)

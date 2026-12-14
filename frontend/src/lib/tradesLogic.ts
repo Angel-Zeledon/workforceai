@@ -19,7 +19,7 @@ export function tradeOf(name: string | undefined | null): Trade | null {
   return null;
 }
 
-export type FieldKind = "text" | "area" | "number" | "money" | "date" | "select" | "person" | "file" | "pick" | "check";
+export type FieldKind = "text" | "area" | "number" | "money" | "date" | "select" | "person" | "file" | "photo" | "pick" | "check";
 export interface Field {
   name: string; kind: FieldKind; required?: boolean; options?: string[];
   /** a list of another section the value is picked from (id and label) */
@@ -33,6 +33,8 @@ export interface Action {
 export interface SectionDef {
   key: string; list: string; listKey: string; title: string[]; meta: string[]; status?: string;
   create?: { path: string; fields: Field[]; build: (v: Values, office: string) => unknown };
+  /** the section has its own screen for the list (scan review) or for creating (inspections) */
+  custom?: "scans" | "inspections";
   actions?: Action[]; leader?: boolean; hint?: boolean;
 }
 export type Row = Record<string, unknown>;
@@ -43,6 +45,11 @@ const str = (v: unknown) => String(v ?? "").trim();
 const lines = (v: unknown) => str(v).split(/\n+/).map((x) => x.trim()).filter(Boolean);
 const file64 = (v: unknown) => ((v as { data_base64?: string } | undefined)?.data_base64 ?? "");
 const num = (v: unknown) => Number(v) || 0;
+/** What the photo field holds: where the server kept the photo and the text it read in it (the person may edit it). */
+export const photoOf = (v: unknown): { path: string; text: string; reason: string } => {
+  const x = (v ?? {}) as { path?: string; text?: string; reason?: string };
+  return { path: x.path ?? "", text: String(x.text ?? "").trim(), reason: x.reason ?? "" };
+};
 const noBody = () => ({});
 const by = (id: string) => encodeURIComponent(id);
 const id = (r: Row) => String(r.id ?? "");
@@ -85,7 +92,7 @@ export const TREASURY_SECTIONS: SectionDef[] = [
       { key: "approve", path: (r) => `/treasury/forecasts/${by(id(r))}/approve`, when: st("draft"), build: noBody, lead: true },
       { key: "export", path: (r) => `/treasury/forecasts/${by(id(r))}/export`, download: true },
     ] },
-  { key: "scans", list: "/treasury/scans", listKey: "scans", title: ["created_at"], meta: ["flag_count"],
+  { key: "scans", list: "/treasury/scans", listKey: "scans", title: ["created_at"], meta: ["movements"], custom: "scans",
     create: { path: "/treasury/scans", fields: [{ name: "statement", kind: "file", required: true }, { name: "round_from", kind: "money" }],
       build: (v, office) => ({ office_id: office, statement_base64: file64(v.statement), round_from: cents(v.round_from) }) } },
 ];
@@ -153,9 +160,10 @@ export const QUALITY_SECTIONS: SectionDef[] = [
     ] },
   { key: "incidents", list: "/quality/incidents", listKey: "incidents", title: ["description"], meta: ["type", "occurred_on", "location"], status: "status",
     create: { path: "/quality/incidents", fields: [
-      { name: "type", kind: "select", options: ["near_miss", "injury", "damage", "environmental"], required: true }, { name: "occurred_on", kind: "date", required: true }, { name: "location", kind: "text", required: true },
-      { name: "description", kind: "area", required: true }, { name: "injured", kind: "number" }, { name: "photo", kind: "file" },
-    ], build: (v, office) => ({ office_id: office, site_office_id: "", type: str(v.type), occurred_on: str(v.occurred_on), location: str(v.location), description: str(v.description), injured: num(v.injured), photos: [] }) },
+      { name: "type", kind: "select", options: ["near_miss", "accident", "unsafe_condition", "environmental"], required: true }, { name: "occurred_on", kind: "date", required: true }, { name: "location", kind: "text", required: true },
+      { name: "description", kind: "area", required: true }, { name: "injured", kind: "number" }, { name: "photo", kind: "photo" },
+    ], build: (v, office) => ({ office_id: office, site_office_id: "", type: str(v.type), occurred_on: str(v.occurred_on), location: str(v.location), description: str(v.description), injured: num(v.injured),
+      photos: photoOf(v.photo).path ? [photoOf(v.photo).path] : [], photo_text: photoOf(v.photo).text }) },
     actions: [
       { key: "investigate", path: (r) => `/quality/incidents/${by(id(r))}/investigate`, when: st("reported", "open"), fields: [{ name: "cause", kind: "area", required: true }, { name: "learned", kind: "area", required: true }, { name: "lost_days", kind: "number" }],
         build: (v) => ({ cause: str(v.cause), learned: str(v.learned), lost_days: num(v.lost_days) }), lead: true },
@@ -167,7 +175,7 @@ export const QUALITY_SECTIONS: SectionDef[] = [
       { name: "effective_from", kind: "date", required: true }, { name: "valid_until", kind: "date", required: true },
     ], build: (v, office) => ({ office_id: office, code: str(v.code), title: str(v.title), version: str(v.version), owner_id: str(v.owner_id), effective_from: str(v.effective_from), valid_until: str(v.valid_until) }) },
     actions: [{ key: "approve", path: (r) => `/quality/docs/${by(id(r))}/approve`, when: st("draft"), build: noBody, lead: true }] },
-  { key: "inspections", list: "/quality/inspections", listKey: "inspections", title: ["place"], meta: ["date", "failed_count"], status: "status" },
+  { key: "inspections", list: "/quality/inspections", listKey: "inspections", title: ["checklist", "place"], meta: ["date", "failed"], status: "result", custom: "inspections" },
   { key: "competence", list: "/quality/competence", listKey: "rows", title: ["position", "course"], meta: ["valid", "expiring", "expired", "missing"],
     create: { path: "/quality/requirements", fields: [{ name: "position", kind: "text", required: true }, { name: "course", kind: "text", required: true }, { name: "validity_months", kind: "number", required: true }, { name: "basis", kind: "text" }],
       build: (v, office) => ({ office_id: office, position: str(v.position), course: str(v.course), validity_months: num(v.validity_months), basis: str(v.basis) }) } },
@@ -191,11 +199,56 @@ export function pesos(c: unknown): string {
 
 /** The tone of a status badge. */
 export function tone(status: string): "ok" | "warn" | "err" | "mute" | "accent" {
-  if (/(closed|released|verified|effective|current|approved|done|attested)/.test(status)) return "ok";
-  if (/(rejected|blocked|expired|deficient|critical|obsolete|overdue)/.test(status)) return "err";
+  if (/(closed|released|verified|effective|current|approved|done|attested|pass|clean|reviewed)/.test(status)) return "ok";
+  if (/(rejected|blocked|expired|deficient|critical|obsolete|overdue|fail|escalated)/.test(status)) return "err";
   if (/(draft|pending|submitted|open|reported|planned|verification|analysis)/.test(status)) return "warn";
   return "mute";
 }
 
 /** Where a code that came back from the server is shown: never the code itself (errors.ts renders it). */
 export const SECTION_KEYS = (t: Trade) => SECTIONS[t].map((s) => s.key);
+
+// ---- Treasury: the review of unusual movements ----
+
+export const FLAG_KINDS = ["duplicate", "non_business_day", "new_counterparty", "round_amount", "outlier"];
+export const flagKindKey = (k: string): string => (FLAG_KINDS.includes(k) ? `tr.flag.${k}` : "tr.flag.other");
+export const FLAG_DECISIONS = ["reviewed", "dismissed", "escalated"] as const;
+export type FlagDecision = (typeof FLAG_DECISIONS)[number];
+/** Reviewed needs no words; setting a flag aside or escalating it needs the reason (the server asks for it too and keeps it in the audit). */
+export const flagNeedsNote = (d: string): boolean => d !== "reviewed";
+export const flagReady = (d: string, note: string): boolean => (FLAG_DECISIONS as readonly string[]).includes(d) && (!flagNeedsNote(d) || note.trim().length >= 3);
+export interface ScanFlag { index: number; date: string; amount: number; counterparty?: string; reference?: string; kind: string; status: string; by?: string; note?: string }
+export const openFlags = (flags: ScanFlag[] | null | undefined): ScanFlag[] => (flags ?? []).filter((f) => f.status === "open");
+/** Open ones first (the work), then escalated, then the rest; stable by position in the statement. */
+export function sortFlags(flags: ScanFlag[] | null | undefined): ScanFlag[] {
+  const rank = (s: string) => (s === "open" ? 0 : s === "escalated" ? 1 : 2);
+  return [...(flags ?? [])].sort((a, b) => rank(a.status) - rank(b.status) || a.index - b.index);
+}
+
+// ---- Quality: inspections ----
+
+export interface ChecklistItem { id?: string; text: string; critical?: boolean }
+/** Checklists that come ready: the question texts are i18n ids (`tr.tpl.<key>.<n>`), written in the person's language when the checklist is created. */
+export const INSPECTION_TEMPLATES: { key: string; items: { n: number; critical?: boolean }[] }[] = [
+  { key: "ehs_walk", items: [{ n: 1 }, { n: 2, critical: true }, { n: 3 }, { n: 4, critical: true }, { n: 5 }] },
+  { key: "forklift", items: [{ n: 1, critical: true }, { n: 2, critical: true }, { n: 3 }, { n: 4 }, { n: 5 }] },
+  { key: "five_s", items: [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }, { n: 5 }] },
+];
+export function checklistFromTemplate(key: string, t: (k: string) => string): ChecklistItem[] {
+  const tpl = INSPECTION_TEMPLATES.find((x) => x.key === key);
+  return tpl ? tpl.items.map((i) => ({ text: t(`tr.tpl.${key}.${i.n}`), critical: !!i.critical })) : [];
+}
+export interface SopStep { n: number; text: string; check?: string; safety?: boolean }
+/** A procedure of the company becomes a checklist: every step is a question, a step about a hazard is critical. A step's own «verify» goes in the question. */
+export function checklistFromSop(steps: SopStep[] | null | undefined): ChecklistItem[] {
+  return (steps ?? []).filter((s) => s.text?.trim()).slice(0, 100).map((s) => ({ text: (s.check ? `${s.text.trim()} (${s.check.trim()})` : s.text.trim()).slice(0, 300), critical: !!s.safety }));
+}
+/** A procedure past its review date is not offered as the base of an inspection (nor cited by an agent). */
+export const sopUsable = (s: { status?: string; validity?: string }): boolean => s.status === "published" && s.validity !== "expired";
+export type Answer = { result: "" | "ok" | "fail" | "na"; note: string };
+export const inspectionComplete = (items: { id: string }[], a: Record<string, Answer>): boolean =>
+  items.length > 0 && items.every((i) => { const x = a[i.id]; return !!x && x.result !== "" && (x.result !== "fail" || x.note.trim().length >= 3); });
+export function inspectionBody(checklistId: string, place: string, date: string, items: { id: string }[], a: Record<string, Answer>, raiseNC: boolean, ownerId: string) {
+  return { checklist_id: checklistId, site_office_id: "", place: place.trim(), date, answers: items.map((i) => ({ item_id: i.id, result: a[i.id]?.result ?? "", note: (a[i.id]?.note ?? "").trim() })), raise_nc: raiseNC, owner_id: raiseNC ? ownerId : "" };
+}
+export const inspectionFails = (items: { id: string }[], a: Record<string, Answer>): number => items.filter((i) => a[i.id]?.result === "fail").length;

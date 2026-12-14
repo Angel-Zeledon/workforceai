@@ -65,6 +65,7 @@ export function reasonKey(reason: string | undefined): string {
     case "not_seen": return "answerSources.reason.notSeen";
     case "value_mismatch": return "answerSources.reason.valueMismatch";
     case "location_mismatch": return "answerSources.reason.locationMismatch";
+    case "document_expired": return "answerSources.reason.expired";
     case "no_such_place": return "answerSources.reason.noSuchPlace";
     case "":
     case undefined: return "answerSources.reason.none";

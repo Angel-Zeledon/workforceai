@@ -74,6 +74,10 @@ type GatewayCall struct {
 	// never executed, scheduled or held, even with an approval: the gateway only
 	// says what it would have done (GatewayOutcome.Rehearsal). Reads run normally.
 	Rehearsal bool
+	// Immediate: a person is waiting for the answer and the approval is theirs (they confirmed the exact text): the call
+	// runs now instead of waiting in the hold window, so its reference can be recorded. Set only by server code that has a
+	// person's explicit confirmation; an agent never sets it.
+	Immediate bool
 }
 
 // RehearsalPreview is what the gateway would have done with a rehearsed write
@@ -150,6 +154,8 @@ type GatewayOutcome struct {
 	Pending   *GatewayPending
 	HoldID    string
 	HoldUntil *time.Time
+	// Ref is the reference the system gave back for what an action created (an ITSM ticket number): a short validated id.
+	Ref string
 	// Rehearsal is set when Decision is DecisionRehearsed (B9).
 	Rehearsal *RehearsalPreview
 }

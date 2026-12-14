@@ -100,6 +100,10 @@ type AttribRule struct {
 
 // PersonAttribs: records the company keeps, de-attributed.
 var PersonAttribs = map[string][]AttribRule{
+	// the documents of Operations and IT hang from a person by `ref` (the asker of a ticket, the person an access request is about)
+	"opsit_docs": {{Cols: []string{"ref"}, Where: "t.ref = $1"}},
+	// who a sealed record is sealed to
+	"work_records":             {{Cols: []string{"audience"}, Where: "$1 = ANY(t.audience)", Array: true}},
 	"api_apps":                 {{Cols: []string{"on_behalf_users"}, Where: "$1 = ANY(t.on_behalf_users)", Array: true}}, // the app stays; the person leaves its list
 	"invitations":              {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}},                             // the invitation stays; who sponsored it is de-attributed
 	"academy_certificates":     {{Cols: []string{"user_id", "full_name"}, Where: "t.user_id = $1"}},

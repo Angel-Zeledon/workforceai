@@ -8,6 +8,7 @@ import { SECTIONS, resolveSection, tone, type Action, type Field, type Row, type
 import type { DeptOffice } from "@/lib/departmentHomeLogic";
 import type { PersonRef } from "@/lib/officesLogic";
 import { btnGhost } from "../../org/shared";
+import { InspectionCreate, PhotoInput, ScanReview } from "./TradesScreens";
 import { Badge, FilePick, Notice, Section, card, field, useRun } from "../sales/shared";
 
 /** The tab of «Mi departamento» for Tesorería, Cumplimiento/Riesgos/Auditoría interna and Calidad y EHS. One panel per
@@ -61,7 +62,7 @@ const TRADE_HELP: Partial<Record<string, ConceptId>> = {
 };
 
 function Panel({ def, office, people }: { def: SectionDef; office: DeptOffice; people: PersonRef[] }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState(false);
   const { busy, err, setErr, run } = useRun();
@@ -69,13 +70,14 @@ function Panel({ def, office, people }: { def: SectionDef; office: DeptOffice; p
   useEffect(load, [load]);
   const show = (r: Row, names: string[]) => names.map((n) => (r[n] == null || r[n] === "" ? "" : String(r[n]))).filter(Boolean);
   return (
-    <Section title={t(`tr.sec.${def.key}`)} help={TRADE_HELP[def.key]} hint={t(`tr.hint.${def.key}`)} actions={def.create && <button type="button" className={btnGhost} data-testid="tr-new" onClick={() => setOpen(!open)}>{t("tr.new")}</button>}>
+    <Section title={t(`tr.sec.${def.key}`)} help={TRADE_HELP[def.key]} hint={t(`tr.hint.${def.key}`)} actions={(def.create || def.custom === "inspections") && <button type="button" className={btnGhost} data-testid="tr-new" onClick={() => setOpen(!open)}>{t("tr.new")}</button>}>
       <Notice err={err} onRetry={load} />
       {open && def.create && (
-        <Form fields={def.create.fields} people={people} submitLabel={t("tr.save")} busy={busy === "create"}
+        <Form fields={def.create.fields} people={people} office={office.id} submitLabel={t("tr.save")} busy={busy === "create"}
           onSubmit={(v, done) => run("create", () => tradesApi.post(def.create!.path, def.create!.build(v, office.id)), () => { done(); setOpen(false); load(); })} />
       )}
-      {rows === null ? <p className="text-[13px] text-mute">{t("tr.loading")}</p> : rows.length === 0 ? <p className="text-[13px] text-mute" data-testid="tr-empty">{t(`tr.empty.${def.key}`)}</p> : (
+      {open && def.custom === "inspections" && <InspectionCreate office={office.id} people={people} done={() => { setOpen(false); load(); }} />}
+      {def.custom === "scans" && rows && rows.length > 0 ? <ScanReview rows={rows} reload={load} locale={locale} /> : rows === null ? <p className="text-[13px] text-mute">{t("tr.loading")}</p> : rows.length === 0 ? <p className="text-[13px] text-mute" data-testid="tr-empty">{t(`tr.empty.${def.key}`)}</p> : (
         <ul className="grid gap-2">
           {rows.map((r, i) => (
             <li key={String(r.id ?? i)} className={card} data-testid="tr-row">
@@ -113,7 +115,7 @@ function ActionButton({ a, r, people, busy, run, reload }: { a: Action; r: Row; 
   );
 }
 
-function Form({ fields, people, onSubmit, submitLabel, busy }: { fields: Field[]; people: PersonRef[]; onSubmit: (v: Values, done: () => void) => void; submitLabel: string; busy: boolean }) {
+function Form({ fields, people, office, onSubmit, submitLabel, busy }: { fields: Field[]; people: PersonRef[]; office?: string; onSubmit: (v: Values, done: () => void) => void; submitLabel: string; busy: boolean }) {
   const { t } = useT();
   const [v, setV] = useState<Values>({});
   const set = (n: string, x: unknown) => setV((p) => ({ ...p, [n]: x }));
@@ -121,9 +123,9 @@ function Form({ fields, people, onSubmit, submitLabel, busy }: { fields: Field[]
   return (
     <form className={`${card} mb-3 grid gap-2 sm:grid-cols-2`} onSubmit={(e) => { e.preventDefault(); if (ok) onSubmit(v, () => setV({})); }}>
       {fields.map((f) => (
-        <label key={f.name} className={`grid gap-1 text-[12px] text-ink2 ${f.kind === "area" ? "sm:col-span-2" : ""}`}>
+        <label key={f.name} className={`grid gap-1 text-[12px] text-ink2 ${f.kind === "area" || f.kind === "photo" ? "sm:col-span-2" : ""}`}>
           <span>{label(t, f.name)}{f.required ? " *" : ""}</span>
-          <Input f={f} value={v[f.name]} set={(x) => set(f.name, x)} people={people} />
+          <Input f={f} value={v[f.name]} set={(x) => set(f.name, x)} people={people} office={office} />
         </label>
       ))}
       <div className="sm:col-span-2"><button type="submit" disabled={!ok || busy} className="min-h-10 rounded-lg bg-accent px-4 text-[13px] font-semibold text-white disabled:opacity-50">{submitLabel}</button></div>
@@ -131,7 +133,7 @@ function Form({ fields, people, onSubmit, submitLabel, busy }: { fields: Field[]
   );
 }
 
-function Input({ f, value, set, people }: { f: Field; value: unknown; set: (x: unknown) => void; people: PersonRef[] }) {
+function Input({ f, value, set, people, office }: { f: Field; value: unknown; set: (x: unknown) => void; people: PersonRef[]; office?: string }) {
   const { t } = useT();
   const [opts, setOpts] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => {
@@ -142,6 +144,7 @@ function Input({ f, value, set, people }: { f: Field; value: unknown; set: (x: u
   }, [f]);
   const s = String(value ?? "");
   if (f.kind === "file") return <FilePick label={s ? (value as { file_name: string }).file_name : t("tr.chooseFile")} onFile={set} />;
+  if (f.kind === "photo") return <PhotoInput office={office ?? ""} value={value} set={set} />;
   if (f.kind === "check") return <input type="checkbox" checked={!!value} onChange={(e) => set(e.target.checked)} className="h-4 w-4" />;
   if (f.kind === "area") return <textarea className={field} rows={3} value={s} onChange={(e) => set(e.target.value)} />;
   if (f.kind === "select") return (

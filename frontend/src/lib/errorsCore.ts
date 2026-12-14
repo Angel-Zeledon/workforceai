@@ -45,6 +45,7 @@ export const CODE_PHRASE: Record<string, string> = {
   grc_independence: "trade_independence",
   ofi_other_office: "trade_office", ofi_not_a_department: "trade_office", ofi_office_required: "trade_office", ofi_leader_only: "trade_office",
   qe_not_ehs_office: "trade_not_ehs",
+  qe_photo_not_image: "unsupported_file", qe_photo_unavailable: "drive_unavailable", qe_photo_no_folder: "drive_unavailable", qe_photo_save: "drive_unavailable",
   qe_doc_draft: "trade_doc", qe_doc_expired: "trade_doc", qe_doc_obsolete: "trade_doc", qe_doc_not_yet: "trade_doc",
   qe_too_early: "trade_wait",
   tre_ben_blocked: "trade_payee", tre_ben_unknown: "trade_payee", tre_ben_unverified: "trade_payee", tre_blocked: "trade_payee", tre_blocked_beneficiary: "trade_payee", tre_duplicate_in_batch: "trade_payee", tre_duplicate_recent: "trade_payee", tre_no_lines: "trade_payee",

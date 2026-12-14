@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  findingKey, orderFindings, canClose, confirmNeeds, slaTone, metricTrend, metricText, parseRows, cleanValues, FIELD_ACTIONS, validityTone,
+  findingKey, orderFindings, canClose, confirmNeeds, slaTone, metricTrend, metricText, parseRows, cleanValues, FIELD_ACTIONS, validityTone, handoffReason,
 } from "./opsitLogic.ts";
 import { isOperationsOffice, isItOffice, visibleTabs } from "./departmentHomeLogic.ts";
 
@@ -68,4 +68,11 @@ test("Mi departamento adds the Operations or IT tab only to those departments, a
   assert.ok(!mk("Ventas").includes("ops") && !mk("Ventas").includes("it"));
   assert.ok(!mk("Operaciones", { general: true }).includes("ops"));
   assert.ok(!visibleTabs({ can_manage: false, name: "Operaciones" }, { admin: false }).includes("ops"));
+});
+
+test("a hand-off that could not be created from here says why with a known sentence, never the code", () => {
+  assert.equal(handoffReason("no_write"), "oi.ho.why.no_write");
+  assert.equal(handoffReason("blocked"), "oi.ho.why.blocked");
+  assert.equal(handoffReason("weird"), "oi.ho.why.not_connected");
+  assert.equal(handoffReason(undefined), "oi.ho.why.not_connected");
 });

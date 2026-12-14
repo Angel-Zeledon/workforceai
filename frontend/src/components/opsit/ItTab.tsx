@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { opsitApi, type AccessRequest, type Rfc, type Ticket } from "@/lib/opsitApi";
-import { accessKindKey, accessStatusKey, completenessKey, priorityKey, rfcStatusKey, slaTone, ticketStatusKey, warningItemKey } from "@/lib/opsitLogic";
+import { accessKindKey, accessStatusKey, completenessKey, handoffReason, priorityKey, rfcStatusKey, slaTone, ticketStatusKey, warningItemKey } from "@/lib/opsitLogic";
 import type { DeptOffice } from "@/lib/departmentHomeLogic";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 import { ErrorNote } from "../ui/ErrorNote";
@@ -78,14 +78,18 @@ function Desk() {
   );
 }
 
-/** The ticket handed to the company's ITSM: the text is written, the person reads it, and the write goes through the usual
- *  approval card. Nothing is sent from this screen. */
+/** The ticket handed to the company's ITSM: the text is written, the person reads it and confirms it; that confirmation is the
+ *  approval. If the connection with the ITSM is active and allowed to write, the ticket is created there through the gateway and
+ *  its number is kept; if not, the screen says why (a code, written in plain words) and the person records the number by hand. */
 function Handoff({ ho, setHo, onDone }: { ho: { profile: string; id?: string; title: string; description: string; ref: string; call?: string }; setHo: (h: typeof ho | null) => void; onDone: () => void }) {
   const { t } = useT();
-  const [step, setStep] = useState<"draft" | "ready">("draft");
+  const [step, setStep] = useState<"draft" | "ready" | "manual" | "created">("draft");
   const [hid, setHid] = useState("");
   const [tool, setTool] = useState("");
   const [tools, setTools] = useState("");
+  const [reason, setReason] = useState("");
+  const [made, setMade] = useState("");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   async function prepare() {
     setErr(null);
@@ -95,19 +99,41 @@ function Handoff({ ho, setHo, onDone }: { ho: { profile: string; id?: string; ti
       setHid(h.id); setTool(h.call?.tool ?? ""); setHo({ ...ho, title: h.title, description: h.description }); setStep("ready");
     } catch (e) { setErr(e); }
   }
-  async function confirm() { setErr(null); try { await opsitApi.confirmHandoff(hid, ho.title, ho.description); await opsitApi.sentHandoff(hid, ho.ref); onDone(); } catch (e) { setErr(e); } }
+  async function create() {
+    setErr(null); setBusy(true);
+    try {
+      await opsitApi.confirmHandoff(hid, ho.title, ho.description);
+      const h = await opsitApi.sendHandoff(hid);
+      if (h.status === "sent") { setMade(h.itsm_ref ?? ""); setStep("created"); } else { setReason(handoffReason(h.send_reason)); setStep("manual"); }
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  }
+  async function record() { setErr(null); try { await opsitApi.sentHandoff(hid, ho.ref); onDone(); } catch (e) { setErr(e); } }
   return (
     <Card title={t("oi.ho.title")} hint={t("oi.ho.hint")} testid="it-handoff">
-      <select className={inputCls} value={ho.profile} onChange={(e) => setHo({ ...ho, profile: e.target.value })}><option value="servicenow">ServiceNow</option><option value="jira_service_management">Jira Service Management</option><option value="freshservice">Freshservice</option></select>
+      <select className={inputCls} value={ho.profile} disabled={step !== "draft"} onChange={(e) => setHo({ ...ho, profile: e.target.value })}><option value="servicenow">ServiceNow</option><option value="jira_service_management">Jira Service Management</option><option value="freshservice">Freshservice</option></select>
       {step === "draft" && <textarea className={inputCls} value={tools} onChange={(e) => setTools(e.target.value)} placeholder={t("oi.ho.tools")} />}
-      <input className={inputCls} value={ho.title} onChange={(e) => setHo({ ...ho, title: e.target.value })} />
-      <textarea className={`${inputCls} min-h-28`} value={ho.description} onChange={(e) => setHo({ ...ho, description: e.target.value })} />
+      {step !== "created" && <input className={inputCls} value={ho.title} disabled={step === "manual"} onChange={(e) => setHo({ ...ho, title: e.target.value })} />}
+      {step !== "created" && <textarea className={`${inputCls} min-h-28`} value={ho.description} disabled={step === "manual"} onChange={(e) => setHo({ ...ho, description: e.target.value })} />}
       <ErrorNote err={err} />
-      {step === "draft" ? <button type="button" className={btnPrimary} onClick={() => void prepare()}>{t("oi.ho.prepare")}</button> : (
+      {step === "draft" && <button type="button" className={btnPrimary} onClick={() => void prepare()}>{t("oi.ho.prepare")}</button>}
+      {step === "ready" && (
         <>
           <p className="rounded-md bg-accent-soft px-2 py-1.5 text-[12.5px] text-accent">{t("oi.ho.approval", { tool })}</p>
+          <button type="button" className={btnPrimary} disabled={busy} onClick={() => void create()} data-testid="it-handoff-create">{t("oi.ho.confirmCreate")}</button>
+        </>
+      )}
+      {step === "manual" && (
+        <>
+          <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[12.5px] text-amber-800" data-testid="it-handoff-manual">{t(reason)} {t("oi.ho.manualNext")}</p>
           <input className={inputCls} value={ho.ref} onChange={(e) => setHo({ ...ho, ref: e.target.value })} placeholder={t("oi.ho.ref")} />
-          <button type="button" className={btnPrimary} disabled={!ho.ref.trim()} onClick={() => void confirm()}>{t("oi.ho.recordSent")}</button>
+          <button type="button" className={btnPrimary} disabled={!ho.ref.trim()} onClick={() => void record()}>{t("oi.ho.recordSent")}</button>
+        </>
+      )}
+      {step === "created" && (
+        <>
+          <p className="rounded-md bg-accent-soft px-2 py-1.5 text-[13px] text-accent" data-testid="it-handoff-created">{made ? t("oi.ho.created", { ref: made }) : t("oi.ho.createdNoRef")}</p>
+          {!made && <input className={inputCls} value={ho.ref} onChange={(e) => setHo({ ...ho, ref: e.target.value })} placeholder={t("oi.ho.ref")} />}
+          <button type="button" className={btnPrimary} disabled={!made && !ho.ref.trim()} onClick={() => (made ? onDone() : void record())}>{made ? t("oi.ho.done") : t("oi.ho.recordSent")}</button>
         </>
       )}
     </Card>

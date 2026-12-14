@@ -97,3 +97,6 @@ export function parseRows(text: string): string[][] {
   const sep = lines[0].includes("\t") ? "\t" : lines[0].includes(";") ? ";" : ",";
   return lines.map((l) => l.split(sep).map((c) => c.trim()));
 }
+
+/** Why the ticket was not created from here (a code of the server): the key of the sentence that says so and what to do. */
+export const handoffReason = (code: string | undefined): string => (["not_connected", "no_write", "tool_not_allowed", "blocked", "failed"].includes(code ?? "") ? `oi.ho.why.${code}` : "oi.ho.why.not_connected");

@@ -35,6 +35,13 @@ type FileLocator interface {
 // SetFileLocator installs the reader of places (nil: a citation with a place can only be verified up to the file).
 func (o *Orchestrator) SetFileLocator(l FileLocator) { o.citeLoc = l }
 
+// SetDocValidity installs the check of the validity of documents (Operations and IT: a procedure or policy past its review
+// date, or replaced). A citation to such a document is never verified: it ends «not verified» with ReasonExpired. nil: every
+// document counts as in force.
+func (o *Orchestrator) SetDocValidity(expired func(ctx context.Context, org, path string) bool) {
+	o.docExpired = expired
+}
+
 // place checks the cited place of a file: it must exist and hold the figure. It fills the place into src.
 func (v citationCheck) place(src *domain.CitationSource, fileID string, version int, a fileplace.Anchor, value string) (checked bool, reason string) {
 	if v.o.citeLoc == nil {
