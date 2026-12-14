@@ -68,20 +68,46 @@ Ya se avisó a la sesión que mantiene el repo mlflow; avisarla otra vez antes d
 
 ## 3. Lo que falta, en orden
 
-1. Integrar los arreglos de las capturas en `main`, rehacer las capturas afectadas (`shots.sh` con `ONLY=…`).
-2. Meter las capturas en la documentación (`<Screenshot src=…>` de `apps/site`) y en las lecciones (`apps/learn`),
-   Office y Labs. Sustituir las imágenes viejas de `apps/site/public/office/` (marca antigua).
-3. Revisar en navegador (Playwright en Docker) portada, `/office`, `/labs`, docs, learning y portal, en 1280 y 375 px.
-4. Integrar las tres ramas en `main` de mlflow (avisando a su sesión), push de los dos repos.
-5. Despliegue en la otra máquina siguiendo el traspaso: respaldo, DNS, despliegue de Office, Labs, portal, site y
-   learning; prueba con cuentas de prueba (`/auth/trial` en Office, «Try the demo» en Labs), nunca con datos reales.
+Hecho y en GitHub (`main`, 2026-12-14): capturas nuevas de las dos apps en documentación y learning; landing, docs,
+learning y portal unidos; páginas legales unificadas (Costa Rica como ley principal) y consentimiento en Office;
+ruteo de modelos en pantalla; confirmación MCP en «Te necesitan»; formulario de almacenes; portugués en el servidor;
+limpieza de código y de la landing vieja; todo en un solo repo (`mlflow/`).
 
-**Decisiones abiertas del dueño:** páginas legales propias de Office (hoy el pie enlaza las de Labs); contacto de
-ventas/seguridad de Office (provisional `sales@mlfly.es`); mover el correo de envío al dominio mymlflow.
+1. **Revisión en navegador** (Playwright en Docker) de mymlflow.com (portada, `/office`, `/labs`, `/legal`, docs),
+   learning y el portal, a 1280 y 375 px. Solo el portal se ha visto en pantalla.
+2. **Despliegue** en la otra máquina siguiendo `docs/plans/2026-12-14-traspaso-despliegue.md`: respaldo, DNS,
+   Office, Labs/portal/site/learning desde `mlflow/`, passkeys de Labs con RP ID `mymlflow.com`, prueba con cuentas
+   de prueba (`/auth/trial` en Office, «Try the demo» en Labs), nunca con datos reales.
 
-**Huecos de producto conocidos:** conectores del catálogo (SharePoint/Drive…) probados solo con simulación;
-almacenes sin formulario propio ni explorador de esquema; ruteo de modelos por niveles solo por configuración;
-instalación on-premise nunca hecha en el centro de datos de un cliente.
+**Decisiones o datos del dueño pendientes:**
+- Datos reales del titular para las páginas legales (`mlflow/apps/site/lib/legal-entity.ts`): razón social, cédula
+  jurídica, domicilio completo, si hay DPO, proveedor y región del VPS. Hoy: «mymlflow», «en trámite», San José.
+- Crear `privacy@`, `legal@` (y `security@`) en mymlflow.com o dar otros. Correo de envío de Office sigue en
+  `no-reply@workforceai.es` (decisión: así por ahora).
+- **Revisión por un abogado** de las páginas legales antes de publicar; en particular, si la Ley 8968 exige inscribir
+  bases de datos ante PRODHAB y la vigencia de la Ley 21.719 de Chile.
+- Marca de IA en el borrador del complemento de Gmail (hoy no la lleva).
+- Revocar el token de GitHub que se pegó en el chat cuando ya no haga falta; archivar el repo `Angel-Zeledon/mlflow`.
+
+**Huecos de producto conocidos (para próximas sesiones):**
+- Conectores del catálogo (SharePoint, Drive, Slack, Gmail…) y almacenes (Snowflake, BigQuery, Databricks, incluida
+  la firma por par de claves) probados solo contra simulaciones, nunca contra cuentas reales.
+- Instalación on-premise nunca hecha en el centro de datos de un cliente; modelo local no medido con GPU real.
+- Portugués pendiente en el servidor: las ~264 habilidades iniciales (`skills/builtin/pt` no existe), catálogos
+  grandes de plantillas de proyectos y de workflows/packs, la tienda (~975 textos), briefs largos de demodata, la
+  descripción de invitaciones de calendario, alias de comandos; la lista exacta está en la prueba
+  `internal/i18nguard`.
+- Derechos de las personas (`docs/compliance/legal-mapping.md`): falta que la persona pida su propio borrado, una
+  pantalla única de rectificación, registro de solicitudes, explicación de decisiones automatizadas y notificación
+  de brechas automatizada (hoy solo documentada).
+- La confirmación MCP en «Te necesitan» no llega en vivo (se refresca cada 2 min; dura 10).
+- Labs: 26 archivos de prueba de `mlflow/apps/web` (46 pruebas) fallan ya en el `main` anterior (no es regresión;
+  algunas por `localStorage` en jsdom con Node reciente); 38 pasos de cursos de Labs sin captura (necesitan proveedor
+  de IA configurado o datos de ejemplo); 3 notebooks de ~51 MB en la historia de `mlflow/` (se pueden purgar).
+- Capturas de Office: el modo voz no tiene captura (el navegador de pruebas no tiene micrófono); `office-mcp` sale a
+  media página.
+- Prueba intermitente por tiempo con la máquina cargada: `TestBreakingTheDisputePauseWithEuphemismsAndTricks` y
+  `TestStalledRetryRerunsTheSameExecutionOnceAndIsIdempotent` (pasan solas).
 
 ## 4. Cómo se trabaja aquí
 
@@ -90,10 +116,11 @@ instalación on-premise nunca hecha en el centro de datos de un cliente.
   app completa en local con `scripts/dev/e2e/stack.sh up` (http://localhost:58080) y recorrido `tour.sh`.
   Si otra sesión necesita Docker, coordinar. Fallback local: Go en `~/.local/toolchains/go/bin`, Node del sistema con
   `frontend/node_modules`, Python en `agent-runtime/.venv`.
-- Labs en local para capturas: receta en `handoff/testrig` del repo mlflow (contenedores `mm-shots-api` y
+- Labs en local para capturas: receta en `mlflow/handoff/testrig` (contenedores `mm-shots-api` y
   `mm-shots-web`, http://127.0.0.1:3020, «Try the demo»).
 - Push a GitHub: la credencial está en el llavero de macOS (token del dueño). El dueño la pegó en el chat: recomendar
   revocarla cuando ya no haga falta.
-- Migraciones nuevas: la última usada es 1640; reservados 1650–1669 (no usados). Seguir desde 1650.
-- Coordinación con la sesión del repo mlflow («Pull del repositorio»): no tocar sus ramas `feat/studio-*`; avisar
-  antes de integrar en su `main`; ella pidió no reescribir los cursos de Labs, solo etiquetarlos.
+- Migraciones nuevas de Office: usadas hasta la 1661 (1650 consentimiento legal, 1660 topes de modelo por
+  departamento, 1661 confirmaciones MCP). Seguir desde la 1670.
+- El repo mlflow ya está dentro de este (`mlflow/`): no se sube nada a `Angel-Zeledon/mlflow`. Los cursos de Labs
+  de learning no se reescriben, solo se etiquetan (petición de la sesión que los escribió).

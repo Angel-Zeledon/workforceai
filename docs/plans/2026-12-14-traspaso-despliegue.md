@@ -24,7 +24,13 @@ y se hizo push forzado. Si esta copia ya tenía `main` antes, en lugar de `git p
 5. Correo: sigue saliendo de `no-reply@workforceai.es` con el nombre «mymlflow Office» (decisión del dueño: se deja
    así por ahora).
 
-**Laboratorio (repo mlflow, lo despliega su propio traspaso), decisiones ya tomadas:**
+**Laboratorio, portal, landing y learning (carpeta `mlflow/` de este repo):** su código ya no está en un repo aparte.
+En el servidor se clona este repo y se despliega desde `mlflow/` siguiendo `mlflow/infra/README.md` y
+`mlflow/handoff/NEXT-SESSION.md` (§Deploy): `cd mlflow/infra/docker` y `docker compose -f docker-compose.prod.yml`
+con su `.env`. Los dominios: labs. (apps/web + API), app. (portal, que redirige 308 a labs. las rutas viejas),
+mymlflow.com (site) y learning. (learn). El repo `Angel-Zeledon/mlflow` ya no se usa.
+
+**Laboratorio, decisiones ya tomadas:**
 - Pasa de app. a labs. y app.mymlflow.com queda para el portal, que redirige 308 a labs. cualquier ruta vieja
   (`/go/*`, `/login`, `/api/*`…).
 - **Passkeys:** en el `.env` del servidor alojado poner `PYCARET_WEBAUTHN_RP_ID=mymlflow.com` y
