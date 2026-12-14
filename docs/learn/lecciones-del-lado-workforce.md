@@ -25,3 +25,18 @@ aparte, sin tocar los tres trayectos ni `curriculum.json` en paralelo. Este docu
 Cada lección: qué problema resuelve en su día a día, pasos en la app con enlace a la pantalla (`appLink`), cómo se
 parece y en qué se diferencia de lo que ya usa, y un checkpoint (sin quiz), siguiendo `apps/learn/AGENTS.md`
 (marca «mymlflow», en como fuente + es).
+
+## Estado (2026-12-14)
+
+Escritas en el repo mlflow, rama `feat/learn-workforce-lessons` (commit 8e18bebe3, sobre `feat/studio-v2-int22`): curso
+`ai-agents-for-data-teams`, 10 pasos en/es, `kind: concept` sin bloque `app` hasta que la app unida tenga rutas para
+estas pantallas. La sesión de mymlflow lo integra.
+
+Huecos de producto que salieron al escribirlas (las lecciones los cuentan tal cual, sin prometer nada):
+- Snowflake, BigQuery y Databricks no están en el catálogo; MySQL está «próximamente»; SharePoint/OneDrive/Drive y
+  los perfiles del catálogo están probados solo con simulación.
+- Volver a una versión anterior de un agente existe en el servidor (`almApi.rollback`) pero no tiene botón.
+- Las trazas (`/trazas`) no muestran la versión del agente que respondió.
+- No hay kit de capacidades para perfiles de datos (data engineer / scientist / analyst).
+- El ruteo de modelos por niveles y el orden de alternativas solo se configuran por instalación, no en pantalla.
+- La confirmación de herramientas MCP destructivas no tiene pantalla propia (solo el código en la respuesta).
