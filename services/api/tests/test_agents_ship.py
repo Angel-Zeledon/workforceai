@@ -440,7 +440,7 @@ def test_pipeline_agent_step(w):
     from pycaret_server.pipedag.steps import HANDLERS, StepContext, Waiting
 
     assert "agent" in STEP_TYPES and "agent" in HANDLERS
-    a = mk_agent(w)
+    mk_agent(w)
     port = script(final({"summary": "ok"}))
     me = w.client.get(f"{API}/auth/me", headers=w.h("editor")).json()
     with sess_mod.session_factory() as db:
