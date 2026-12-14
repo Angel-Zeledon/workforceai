@@ -108,6 +108,12 @@ def register_jobs_from_db() -> int:
     except Exception:  # noqa: BLE001 - the other schedules are already loaded
         _log.exception("failed to load scheduled predictions")
     try:
+        from pycaret_server.analyst_reports.jobs import register_from_db as register_reports
+
+        n += register_reports()
+    except Exception:  # noqa: BLE001
+        _log.exception("failed to load scheduled reports")
+    try:
         from pycaret_server.drivers.digest import register_from_db as register_digests
 
         n += register_digests()
@@ -669,6 +675,14 @@ def run_data_validation(job_id: str) -> None:
 
 
 @_emits_schedule_failed
+def run_data_contract_check(job_id: str) -> None:
+    """Scheduled check of a stored data contract (target = the contract id)."""
+    from pycaret_server.contracts.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
+@_emits_schedule_failed
 def run_fairness_check(job_id: str) -> None:
     """Check the fairness of a deployment's recent decisions (`fairness.monitor`)."""
     from pycaret_server.fairness.monitor import run_check
@@ -703,6 +717,21 @@ def run_validation_monitor(job_id: str) -> None:
     run_scheduled(job_id)
 
 
+@_emits_schedule_failed
+def run_agent_trigger(job_id: str) -> None:
+    """A schedule trigger of an AI agent (``agent_runtime.triggers``)."""
+    from pycaret_server.agent_runtime.triggers import run_schedule_tick
+
+    run_schedule_tick(job_id)
+
+
+def run_materialize(job_id: str) -> None:
+    """Scheduled run of a materialisation: a saved query or pivot kept as a dataset (requests-materialize)."""
+    from pycaret_server.requests.jobs import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -713,10 +742,14 @@ JOB_HANDLERS = {
     "validation_monitor": run_validation_monitor,
     "fairness_check": run_fairness_check,
     "data_validation": run_data_validation,
+    "data_contract_check": run_data_contract_check,
     "feature_materialize": run_feature_materialize,
     "model_monitor": run_model_monitor,
     "pipedag_run": run_pipedag,
     "notebook_run": run_notebook_run,
+    # agents-ship: schedule triggers of AI agents.
+    "agent_trigger": run_agent_trigger,
+    "materialize": run_materialize,
 }
 
 

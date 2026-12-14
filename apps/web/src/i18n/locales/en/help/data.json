@@ -624,5 +624,1095 @@
   "validationImport": {
     "title": "Import a suite",
     "body": "Converts a Great Expectations suite or a pandera schema into rules with its own parser. Checks with no equivalent are listed as skipped; custom code in the file is never executed."
+  },
+  "askCalculate": {
+    "title": "Calculate",
+    "body": "What to compute: a count, a sum, an average, a minimum or a maximum. Count needs no column."
+  },
+  "askChart": {
+    "title": "Chart",
+    "body": "How the result is drawn. Pick automatic if unsure; bars suit categories and lines suit time."
+  },
+  "askFilters": {
+    "title": "Filters",
+    "body": "Conditions that keep only some rows before calculating, such as country is Spain. All filters must hold."
+  },
+  "askGroupHow": {
+    "title": "Group by",
+    "body": "How to bucket the grouping column: use values as they are, or take a date part (month, year) or a numeric range."
+  },
+  "askLimit": {
+    "title": "Row limit",
+    "body": "The most result rows to show. Use a small number to see only the top ones."
+  },
+  "askMeasure": {
+    "title": "Column to calculate",
+    "body": "The numeric column the calculation reads, such as amount or quantity."
+  },
+  "askOrder": {
+    "title": "Order",
+    "body": "Sort the result high to low or low to high on the calculated value."
+  },
+  "drvBaselineValue": {
+    "title": "Baseline value",
+    "body": "The group you compare against, such as the usual segment. Differences are measured from it."
+  },
+  "drvCompare": {
+    "title": "What to compare",
+    "body": "Two periods in time, or two segments such as two regions. The analysis then explains why the metric moved between them."
+  },
+  "drvCompareValue": {
+    "title": "Comparison value",
+    "body": "The group whose result you want to explain, measured against the baseline group."
+  },
+  "drvDateColumn": {
+    "title": "Date column",
+    "body": "The column used to place each row in a period. Rows outside both periods are ignored."
+  },
+  "drvDays": {
+    "title": "Days to include",
+    "body": "How many recent days of data to compare. A longer window is steadier but reacts more slowly."
+  },
+  "drvDenominator": {
+    "title": "Denominator",
+    "body": "The column the rate is divided by, such as visits for a conversion rate. It makes the metric a ratio instead of a total."
+  },
+  "drvDigestDay": {
+    "title": "Day of month",
+    "body": "Which day of the month the summary is sent. Use a day up to 28 so it exists in every month."
+  },
+  "drvDigestEmail": {
+    "title": "Email the summary",
+    "body": "Sends each summary to the chosen people by email. Turn it off to keep summaries only in the app."
+  },
+  "drvDigestFrequency": {
+    "title": "Frequency",
+    "body": "How often the summary is produced: daily, weekly or monthly."
+  },
+  "drvDigestHour": {
+    "title": "Hour",
+    "body": "The hour of the day the summary is produced, in the chosen time zone."
+  },
+  "drvDigestLanguage": {
+    "title": "Language",
+    "body": "The language of the summary text and the email."
+  },
+  "drvDigestName": {
+    "title": "Summary name",
+    "body": "A short name to recognise this scheduled summary in the list and in the email subject."
+  },
+  "drvDigestWeekday": {
+    "title": "Weekday",
+    "body": "The day of the week the summary is produced."
+  },
+  "drvDigestZone": {
+    "title": "Time zone",
+    "body": "The time zone that the hour refers to, so the summary arrives when you expect it."
+  },
+  "drvPeriod": {
+    "title": "Period",
+    "body": "The start and end dates of the range. The metric is summed or averaged over these dates."
+  },
+  "drvPvmProduct": {
+    "title": "Product column",
+    "body": "The column that identifies each product. It separates the effect of price, volume and product mix."
+  },
+  "drvSegmentColumn": {
+    "title": "Segment column",
+    "body": "The column whose values define the segments to compare, such as region or channel."
+  },
+  "drvUnit": {
+    "title": "Time unit",
+    "body": "The size of each period for the comparison: day, week or month. Pick the one that matches how your data is reported."
+  },
+  "fsName": {
+    "title": "Feature view name",
+    "body": "The name used to refer to this feature view from training sets and code. Keep it short and stable."
+  },
+  "fsDescription": {
+    "title": "Feature view description",
+    "body": "What these features describe and where they come from, so teammates know when to reuse them."
+  },
+  "fsSource": {
+    "title": "Source dataset",
+    "body": "The table the features are computed from. Rebuilding the view reads it again."
+  },
+  "fsSetName": {
+    "title": "Training set name",
+    "body": "A name for the table built from the selected features, so you can find and reuse it for training."
+  },
+  "fsLabels": {
+    "title": "Labels table",
+    "body": "The table with the outcome you want to predict and the time it was known. Features are looked up as they were at that time."
+  },
+  "hfRepo": {
+    "title": "Repository",
+    "body": "The name of the dataset on Hugging Face, written as owner/name. Check its license before using the data."
+  },
+  "hfSplit": {
+    "title": "Split",
+    "body": "Which part of the dataset to download, usually train, validation or test. Pick train unless you know you need another."
+  },
+  "hfName": {
+    "title": "Data source name",
+    "body": "How the imported table will be called in your workspace."
+  },
+  "hubRepo": {
+    "title": "Destination repository",
+    "body": "Where the model is uploaded on Hugging Face, written as owner/name. It is created if it does not exist."
+  },
+  "hubPrivate": {
+    "title": "Private repository",
+    "body": "When on, only you and people you invite can see the uploaded model. Public ones can be downloaded by anyone."
+  },
+  "wandbEntity": {
+    "title": "Entity",
+    "body": "The team or user name that owns the projects in Weights & Biases, as shown in their web address."
+  },
+  "rfKeep": {
+    "title": "Versions to keep",
+    "body": "How many old versions of the refreshed data are kept. Older ones are deleted, so keep enough to go back."
+  },
+  "rfRetrain": {
+    "title": "Retrain deployments",
+    "body": "After a refresh, retrain the models of linked deployments on the new data. The result is compared before it replaces anything."
+  },
+  "rfRerun": {
+    "title": "Rerun pipelines",
+    "body": "After a refresh, run the linked pipelines again so their results use the new data."
+  },
+  "rfDrift": {
+    "title": "Check drift after refresh",
+    "body": "Compares the new data with the previous version and flags big changes in the columns."
+  },
+  "rfNotify": {
+    "title": "Notify on refresh",
+    "body": "Sends a message when a refresh finishes or fails, so you do not have to look."
+  },
+  "btDataset": {
+    "title": "Fresh data",
+    "body": "The table with newer rows and their real outcomes. The model is scored on it to see if it is still as good as when trained."
+  },
+  "btTarget": {
+    "title": "Outcome column",
+    "body": "The column with what really happened, which predictions are compared against."
+  },
+  "btPositive": {
+    "title": "Positive value",
+    "body": "The outcome that counts as a hit, such as \"yes\" or 1. Metrics like recall are measured for it."
+  },
+  "wiVary": {
+    "title": "Feature to vary",
+    "body": "The column you change step by step to see how the prediction responds, keeping the others fixed."
+  },
+  "wiClass": {
+    "title": "Class",
+    "body": "Which outcome the chart shows the probability of. Pick the one you care about."
+  },
+  "wiWantedClass": {
+    "title": "Wanted outcome",
+    "body": "The result you would like to reach. The search looks for the smallest changes that get there."
+  },
+  "wiWantedValue": {
+    "title": "Wanted value",
+    "body": "The target number for a numeric prediction. The search looks for changes that bring the prediction close to it."
+  },
+  "upOutcome": {
+    "title": "Outcome column",
+    "body": "The result you want to improve, such as bought or stayed. The effect of the treatment is measured on it."
+  },
+  "upTop": {
+    "title": "Share to contact",
+    "body": "The top share of customers, ranked by expected benefit, that you plan to act on. It sets how many are counted."
+  },
+  "upValue": {
+    "title": "Value per success",
+    "body": "What one extra success is worth to you. It turns the effect into money."
+  },
+  "upCost": {
+    "title": "Cost per contact",
+    "body": "What acting on one customer costs, such as a discount or a call. Contacting only pays off when the gain is higher."
+  },
+  "upRedeem": {
+    "title": "Redemption rate",
+    "body": "The share of contacted people who actually use the offer. It scales the expected gain."
+  },
+  "actRuleName": {
+    "title": "Rule name",
+    "body": "A name to recognise this action rule in the list, such as \"Alert sales when churn is high\"."
+  },
+  "actSample": {
+    "title": "Sample rows",
+    "body": "How many rows are checked to preview what the rule would do. The preview does not send anything."
+  },
+  "actMinRows": {
+    "title": "Minimum rows",
+    "body": "The rule only fires when at least this many rows match. It avoids messages for one odd row."
+  },
+  "srvStepMinutes": {
+    "title": "Minutes per step",
+    "body": "How long each traffic share is held before moving to the next. Longer steps give more evidence before sending more traffic."
+  },
+  "srvMinRequests": {
+    "title": "Minimum requests",
+    "body": "How many requests the new version must serve in a step before its numbers are judged. Too few makes the check unreliable."
+  },
+  "conTable": {
+    "title": "Table",
+    "body": "The table or view to read from this connection. Pick the one with the rows you want; you can add a SQL query instead for something more specific."
+  },
+  "conDescription": {
+    "title": "Description",
+    "body": "A note about what this data holds and where it comes from, so others know when to use it."
+  },
+  "conName": {
+    "title": "Connection name",
+    "body": "How this connection is listed when you add data. Use something that tells systems apart, like \"Sales warehouse\"."
+  },
+  "fsShowArchived": {
+    "title": "Show archived",
+    "body": "Includes feature views that were retired. They keep their history but are no longer refreshed."
+  },
+  "lblProjectName": {
+    "title": "Project name",
+    "body": "A name to find this labeling project later. It is only a label; it does not affect the data."
+  },
+  "lblModality": {
+    "title": "Data type",
+    "body": "What is being labeled: text, a table row or an image. It decides which tasks are available and how each item is shown to the person labeling."
+  },
+  "lblTask": {
+    "title": "Labeling task",
+    "body": "What people do with each item: pick one category, several, or another kind of answer. Choose the one that matches the question your model must answer."
+  },
+  "lblTextColumn": {
+    "title": "Text column",
+    "body": "The column that holds the text shown to the labeler. Other columns are kept but not shown."
+  },
+  "lblLabels": {
+    "title": "Labels",
+    "body": "The allowed answers, one per line. Keep them few, distinct and clearly named, because unclear labels make people disagree."
+  },
+  "lblInstructions": {
+    "title": "Instructions",
+    "body": "Guidance shown to labelers: what each label means and how to handle edge cases. Good instructions raise agreement between people."
+  },
+  "lblPerson": {
+    "title": "Person",
+    "body": "The workspace member to add to this labeling project."
+  },
+  "lblRole": {
+    "title": "Labeling role",
+    "body": "An annotator gives answers. A reviewer checks and settles disagreements, and their decision counts as final."
+  },
+  "lblExport": {
+    "title": "Export labels",
+    "body": "Saves the finished labels as a new version of the dataset so you can train on them. Only labeled items are included."
+  },
+  "lblExportColumn": {
+    "title": "Label column name",
+    "body": "The name of the new column that will hold the labels in the exported dataset. Use the name your model will treat as the target."
+  },
+  "mdName": {
+    "title": "Metric name",
+    "body": "The business name people will recognise, such as \"Monthly revenue\". Pick one name per idea so every report means the same thing."
+  },
+  "mdAggregation": {
+    "title": "Aggregation",
+    "body": "How the rows are combined into one number: sum, average, count, count of distinct values or a ratio of two metrics. It is the core of the definition."
+  },
+  "mdCountColumn": {
+    "title": "Column to count",
+    "body": "The column whose different values are counted, such as customer id. Repeated values count once."
+  },
+  "mdNumerator": {
+    "title": "Numerator",
+    "body": "The metric on top of the ratio. For a conversion rate, this is the number of orders."
+  },
+  "mdDenominator": {
+    "title": "Denominator",
+    "body": "The metric you divide by. For a conversion rate, this is the number of visits. If it is zero the result is empty, not an error."
+  },
+  "mdTimeColumn": {
+    "title": "Date column",
+    "body": "The column that places each row in time. It lets the metric be shown by day, week or month and compared across periods."
+  },
+  "mdUnit": {
+    "title": "Unit",
+    "body": "How the number is shown: plain number, percent or money. It changes only the display, not the calculation."
+  },
+  "mdCurrency": {
+    "title": "Currency",
+    "body": "The three-letter currency code, such as EUR or USD, used when the metric is money."
+  },
+  "mdDescription": {
+    "title": "Description",
+    "body": "A short sentence on what the metric means and what it leaves out. It is shown next to the number so nobody has to guess."
+  },
+  "cusColumnRole": {
+    "title": "Column meaning",
+    "body": "Tells the tool which column holds what, such as customer id, order date or amount. A wrong choice gives wrong totals, so check each one against your file."
+  },
+  "cusVatRate": {
+    "title": "VAT rate (%)",
+    "body": "The tax percentage inside your prices, for example 21. It is removed so revenue is counted without tax."
+  },
+  "prepSaveName": {
+    "title": "New dataset name",
+    "body": "The name of the dataset created from this recipe. Pick one that tells others how it was prepared."
+  },
+  "prepAddInput": {
+    "title": "Extra input",
+    "body": "Adds another dataset to the recipe so steps like joins can use it. Only datasets not yet used are listed."
+  },
+  "nbName": {
+    "title": "Notebook name",
+    "body": "A name to find the notebook in the list. You can rename it later."
+  },
+  "nbTemplate": {
+    "title": "Starter template",
+    "body": "A ready-made first notebook with example code. Pick the one closest to your task, or a blank one."
+  },
+  "nbKernel": {
+    "title": "Kernel",
+    "body": "The language engine that runs the cells: Python, R or Julia. It cannot be mixed in one notebook, so choose by the libraries you need."
+  },
+  "nbDataset": {
+    "title": "Dataset to insert",
+    "body": "The dataset whose loading code is added to the notebook. Pick the table you want to work with."
+  },
+  "repTitle": {
+    "title": "Report title",
+    "body": "The title shown at the top of the report and in the list. Say what it answers."
+  },
+  "repNote": {
+    "title": "Note",
+    "body": "A comment saved with this version of the report, explaining what changed. Helps when you look back at the history."
+  },
+  "adName": {
+    "title": "Dataset name",
+    "body": "The name you will see in lists and pickers. It does not need to match the file name."
+  },
+  "adConnectionName": {
+    "title": "Connection name",
+    "body": "A label for this saved connection, so you can reuse it for other tables without typing the credentials again."
+  },
+  "adDataSourceName": {
+    "title": "Data source name",
+    "body": "The name this table or query gets in your workspace. Name it for what it holds, not how it was read."
+  },
+  "adTable": {
+    "title": "Table",
+    "body": "The table to read from the connection. Pick a query instead if you need to filter or join first."
+  },
+  "adSynthRows": {
+    "title": "Rows to generate",
+    "body": "How many artificial rows to create. More rows give a fuller copy but take longer. The copy keeps the shape of the data, not real records."
+  },
+  "adAlsoPipeline": {
+    "title": "Also create a pipeline",
+    "body": "Besides adding the sample data, build a ready-to-run pipeline on it so you can train right away."
+  },
+  "nbJobParam": {
+    "title": "Job parameter",
+    "body": "A value passed to the notebook when it runs as a job. It replaces the default set in the notebook for this run only."
+  },
+  "mlTask": {
+    "title": "Model task",
+    "body": "Filters the model library by the kind of problem, such as classification or regression, so you only enable models that fit."
+  },
+  "lxColumn": {
+    "title": "Text column",
+    "body": "The column with the text to read. Each row is analyzed on its own."
+  },
+  "lxExamples": {
+    "title": "Examples",
+    "body": "A few sample answers showing the expected output. Good examples improve accuracy more than long instructions."
+  },
+  "lxInstruction": {
+    "title": "Instruction",
+    "body": "What to extract or decide for each row, in plain words. Be specific about edge cases."
+  },
+  "lxTruth": {
+    "title": "Known answers column",
+    "body": "A column with the correct answers for some rows. It is used to measure how well the extraction matches them."
+  },
+  "lxMaskPii": {
+    "title": "Mask personal data",
+    "body": "Hide names, emails and similar details before text is sent to the language model. Safer, though it may remove clues."
+  },
+  "lxConfirm": {
+    "title": "Confirm the run",
+    "body": "Tick it to confirm you accept the estimated cost and that the full dataset is processed."
+  },
+  "contractCheck": {
+    "title": "Data contract",
+    "body": "A list of rules a dataset must follow: columns, types, empty cells, ranges, allowed values, minimum rows and freshness. The check reports which rules the data breaks now."
+  },
+  "contractType": {
+    "title": "Column type",
+    "body": "Whole number, decimal, text, yes/no or date. A column of another type breaks the contract."
+  },
+  "contractNullable": {
+    "title": "May be empty",
+    "body": "When off, any empty cell in the column is reported as a violation."
+  },
+  "contractRange": {
+    "title": "Range",
+    "body": "Smallest and largest value allowed in a number or date column. Values outside are counted."
+  },
+  "contractAllowed": {
+    "title": "Allowed values",
+    "body": "A short list separated by commas. Any other value in the column is reported."
+  },
+  "contractRegex": {
+    "title": "Pattern",
+    "body": "A regular expression every text value must match, for example an id format."
+  },
+  "contractMinRows": {
+    "title": "Minimum rows",
+    "body": "The data must have at least this many rows, for example to catch a load that came out empty."
+  },
+  "contractFreshness": {
+    "title": "Freshness",
+    "body": "Name the date column and how many hours old its newest value may be. Older data is reported as a warning."
+  },
+  "semanticModel": {
+    "title": "Semantic model",
+    "body": "A reusable description of your tables, how they link and the measures you report. Anyone can then ask for a measure by a column and the joins are done for them, the same way every time."
+  },
+  "semanticEntity": {
+    "title": "Table",
+    "body": "One table of data (a data source) the model reads, such as orders or customers. Give it a short key to refer to it, and pick the source it comes from."
+  },
+  "semanticKey": {
+    "title": "Key",
+    "body": "A short name made of lower-case letters, digits and underscores, starting with a letter. Other parts of the model use it to point here, so choose it carefully before others depend on it."
+  },
+  "semanticRelationship": {
+    "title": "Relationship",
+    "body": "Says that a column in one table points at a column in another, such as the customer on an order. It lets a measure of orders be grouped by a customer column without you writing the join."
+  },
+  "semanticCardinality": {
+    "title": "Kind of relationship",
+    "body": "Many to one: many rows here point at one row there (orders to customers). The \"one\" side must not repeat its key. One to one: each row matches at most one row in both tables."
+  },
+  "semanticActive": {
+    "title": "Active",
+    "body": "Only one active relationship may link two tables, so the path is never ambiguous. Keep extra ones inactive; they can be switched on for a single query."
+  },
+  "semanticMeasure": {
+    "title": "Measure",
+    "body": "A named number you report, such as revenue or return rate. Define it once here and every query uses that definition. It can be an aggregate, a governed metric or a formula of other measures."
+  },
+  "semanticAggregate": {
+    "title": "Calculation",
+    "body": "What to compute over the rows of one table: a sum, an average, a count of rows or of distinct values. Give a column or a simple formula such as price * quantity. No SQL."
+  },
+  "semanticMetricRef": {
+    "title": "Governed metric",
+    "body": "The key of a metric already approved by an admin. The measure then always uses the approved version, so the number matches Ask your data and the key drivers."
+  },
+  "semanticFormula": {
+    "title": "Formula",
+    "body": "Combine other measures with + - * / and functions. Time helpers: prev_period(x), yoy(x), ytd(x), qtd(x), mtd(x), rolling(x, 3), rolling_avg(x, 3), growth(x), yoy_growth(x)."
+  },
+  "semanticHierarchy": {
+    "title": "Hierarchy",
+    "body": "An ordered set of levels you can drill through: year, quarter, month, day for a date column, or columns such as country, region, city. A query picks one level."
+  },
+  "semanticLevel": {
+    "title": "Period level",
+    "body": "How dates are grouped: by year, quarter, month or day. Time helpers such as previous period and year to date work on this level and need exactly one date grouping."
+  },
+  "semanticDimension": {
+    "title": "Group by",
+    "body": "The column to split the measures by. A column of another table works when a relationship leads to it; one that would repeat the measure's numbers is refused with a message."
+  },
+  "semanticUnit": {
+    "title": "Unit",
+    "body": "How the number is shown: money, a count, a percent (a ratio shown times 100) or plain. It changes the display only, never the calculation."
+  },
+  "semanticImport": {
+    "title": "Add governed metrics",
+    "body": "Adds one measure for every approved governed metric of the tables' data sources. Running it again adds nothing twice. Each measure keeps following the approved version."
+  },
+  "semanticPreview": {
+    "title": "Preview",
+    "body": "Runs the saved model on the current data. Pick measures and one column to group by. Numbers use the same definitions everyone else gets."
+  },
+  "dashboardBuilder": {
+    "title": "Dashboard",
+    "body": "A page of panels (numbers, tables, charts, notes) over your approved metrics and saved questions. Every save makes a new version you can restore. Numbers are computed on the server from the data when you open it."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "One number, table or chart. Base it on an approved metric, so everyone sees the same definition, or on a saved question from Ask your data. Charts need a column to group by, such as month or region."
+  },
+  "dashboardFilters": {
+    "title": "Dashboard filters",
+    "body": "A date range or a category list that applies to every panel that has that column. A panel without the column ignores the filter and says so. Defaults are saved with the dashboard; viewers can change them.",
+    "example": "Example: Region = north, south"
+  },
+  "dashboardPlan": {
+    "title": "Saved question",
+    "body": "The query plan Ask your data shows under \"How this was computed\". Paste it to reuse that exact question here. Our own code runs it on the stored data: no SQL, no scripts."
+  },
+  "dashboardShare": {
+    "title": "Read-only link",
+    "body": "A secret link to a frozen snapshot of this dashboard with the filters set now. Anyone with it can see the numbers shown, without signing in, until it expires or you turn it off. It never opens your data sources."
+  },
+  "dashboardName": {
+    "title": "Dashboard name",
+    "body": "The name shown in the list and at the top of the page. Rename it any time; each save keeps the older versions."
+  },
+  "dashboardDescription": {
+    "title": "Description",
+    "body": "One short line under the title that tells viewers what this page is for. Plain text."
+  },
+  "dashboardPanelKind": {
+    "title": "Panel kind",
+    "body": "Number shows one value; table shows rows; bar, line and pie draw a value per group; text is a note. Pick the one that answers the question fastest."
+  },
+  "dashboardWidth": {
+    "title": "Panel width",
+    "body": "How many of the 12 columns of the page this panel takes. 3 fits four numbers in a row; 12 takes the full width. Small screens show one per row."
+  },
+  "dashboardText": {
+    "title": "Panel text",
+    "body": "A note for the viewers, such as how to read the numbers. It is shown as plain text: nothing in it is run or formatted."
+  },
+  "dashboardPanelTitle": {
+    "title": "Panel title",
+    "body": "The heading of this panel. Short and specific, such as Net sales this month. Screen readers use it to name the panel."
+  },
+  "dashboardSource": {
+    "title": "Data source",
+    "body": "The table or file the panel reads. Metrics and saved questions belong to one data source, so pick it first."
+  },
+  "dashboardMode": {
+    "title": "Based on",
+    "body": "An approved metric gives everyone the same definition of a number. A saved question is a query plan from Ask your data for anything a metric does not cover."
+  },
+  "dashboardMetric": {
+    "title": "Metric",
+    "body": "An approved, versioned definition such as net sales. If the list is empty, nobody has approved a metric on this data source yet."
+  },
+  "dashboardGroup": {
+    "title": "Group by",
+    "body": "The column that splits the metric into bars, points or slices, such as region or month. Charts need one; numbers and tables do not."
+  },
+  "dashboardDatePart": {
+    "title": "Date part",
+    "body": "For a date column: group by year, quarter, month, day, weekday or hour instead of every exact value. Month turns daily rows into one bar per month."
+  },
+  "dashboardSort": {
+    "title": "Order",
+    "body": "Which groups come first: the largest value, the smallest, or alphabetical by label. Use alphabetical for months or dates."
+  },
+  "dashboardRows": {
+    "title": "Rows",
+    "body": "The most groups or rows this panel shows, up to 100. A pie shows at most 12 slices, so small ones stay readable."
+  },
+  "dashboardDateColumn": {
+    "title": "Date column",
+    "body": "The column the dashboard date filter applies to in this panel. Leave it empty to use the metric's own time column."
+  },
+  "dashboardLastDays": {
+    "title": "Last N days",
+    "body": "Shows only the most recent N days up to today, such as 30. Setting it clears the From and To dates."
+  },
+  "dashboardFrom": {
+    "title": "From date",
+    "body": "The first day to include. Leave it empty for no start. Only panels with a date column are filtered."
+  },
+  "dashboardTo": {
+    "title": "To date",
+    "body": "The last day to include. Leave it empty for no end. Only panels with a date column are filtered."
+  },
+  "dashboardCategoryFilter": {
+    "title": "Category filter",
+    "body": "Type one or more values separated by commas, such as north, south. Only rows with those values are counted in panels that have the column."
+  },
+  "dashboardFilterLabel": {
+    "title": "Filter label",
+    "body": "The name viewers see for this filter, such as Region. Plain text."
+  },
+  "dashboardFilterColumn": {
+    "title": "Filter column",
+    "body": "The column this filter acts on. For a date range, leave it empty to use each panel's own date column."
+  },
+  "dashboardFilterDefs": {
+    "title": "Filters of this dashboard",
+    "body": "The filters shown to viewers. One date range and a few category filters apply to every panel that has the column, and are saved with the dashboard."
+  },
+  "dashboardVersions": {
+    "title": "Versions",
+    "body": "Every save adds a version; the newest is current. Restoring an old one adds a new version with that content, so nothing is lost."
+  },
+  "dashboardExpiry": {
+    "title": "Link expiry",
+    "body": "After this time the link stops working. You can also turn a link off earlier from the list of active links."
+  },
+  "dashboardLinks": {
+    "title": "Active links",
+    "body": "Links that are still open. Each one shows the snapshot taken when it was created; turning it off ends access at once."
+  },
+  "dashboardUsage": {
+    "title": "Dashboards used",
+    "body": "How many dashboards this workspace keeps out of the maximum for evaluation accounts. Delete one you no longer use to make room."
+  },
+  "dashboardPanels": {
+    "title": "Panels",
+    "body": "How many panels this dashboard holds. A dashboard may have up to 24."
+  },
+  "queryReadOnly": {
+    "title": "Read-only queries",
+    "body": "The editor runs one SELECT or WITH statement at a time. Anything that writes, changes or deletes data is refused before it reaches your database, and the session is read-only with a time and row limit.",
+    "example": "Example: SELECT region, COUNT(*) FROM orders GROUP BY region"
+  },
+  "queryParams": {
+    "title": "Query parameters",
+    "body": "Write :name where a value goes, for example WHERE day >= :from. Each parameter has a type and an optional default. The value you type is checked against its type and never pasted into the SQL as text.",
+    "example": "Example: WHERE region IN (:regions) with a list of text."
+  },
+  "queryVisual": {
+    "title": "Visual builder",
+    "body": "Pick a table, columns, totals, filters, grouping and sorting without writing SQL. The design is turned into SQL for your database and checked like any other query. Use Edit as SQL to continue by hand."
+  },
+  "querySaved": {
+    "title": "Saved queries",
+    "body": "A saved query keeps its text or design, parameters and source. Every change to the query itself creates a new version you can load or run again. Anyone in the workspace can read and run it; its owner or an admin edits it."
+  },
+  "querySource": {
+    "title": "Where it runs",
+    "body": "The database connection or uploaded file the query reads. A connection runs your SQL on that database; an uploaded file is one table named data. Only read-only queries are allowed."
+  },
+  "queryMode": {
+    "title": "SQL or visual",
+    "body": "Write the SQL yourself, or design the query by choosing a table, columns, totals and filters. The visual design is turned into SQL, and you can edit that SQL by hand afterwards."
+  },
+  "queryTables": {
+    "title": "Tables and columns",
+    "body": "What the source holds. Open a table to see its columns and their types, and click a name to put it in the query."
+  },
+  "queryParamType": {
+    "title": "Parameter type",
+    "body": "How the value is read: text, number, date, true/false or a list. The value is checked against the type before it runs, so a wrong value is rejected instead of changing the query."
+  },
+  "queryParamDefault": {
+    "title": "Default value",
+    "body": "The value used when you leave the field empty. A saved query keeps its defaults so others can run it without typing anything."
+  },
+  "queryResults": {
+    "title": "Results",
+    "body": "The rows the query returned, with the type of each column. Results are capped at a row limit; when the cap is hit a notice says so. Download CSV saves every returned row."
+  },
+  "queryColumns": {
+    "title": "Columns to show",
+    "body": "The columns that appear in the result. Leave all unticked to show every column of the table."
+  },
+  "queryTotals": {
+    "title": "Totals",
+    "body": "Calculations over many rows, such as count, sum or average. Combine them with Group by to get one line per group, for example units per region."
+  },
+  "queryFilters": {
+    "title": "Filters",
+    "body": "Conditions a row must meet to be included, such as units greater than 10. A filter can read its value from a parameter so the same query works for different values."
+  },
+  "queryFilterParam": {
+    "title": "Value from a parameter",
+    "body": "Uses a named parameter instead of a typed value. The parameter is filled in each time the query runs, and in saved queries it keeps its type and default."
+  },
+  "queryGroupBy": {
+    "title": "Group by",
+    "body": "Collapses rows that share the same value in the chosen columns into one line, so totals are calculated per group."
+  },
+  "querySort": {
+    "title": "Sort by",
+    "body": "Orders the rows by a column or by the name of a total, ascending or descending."
+  },
+  "queryLimit": {
+    "title": "Row limit",
+    "body": "The most rows this query returns. The workspace may set a lower ceiling, and a notice appears when results are cut."
+  },
+  "queryName": {
+    "title": "Saved query name",
+    "body": "A short unique name in the workspace. Others find the query by it, so describe what it answers."
+  },
+  "queryNote": {
+    "title": "What changed",
+    "body": "An optional line stored with the new version, so the history says why the query changed."
+  },
+  "queryHistory": {
+    "title": "Version history",
+    "body": "Every change to the query makes a new version. Load an older one to look at it or run it again; older versions are never overwritten."
+  },
+  "querySavedUsage": {
+    "title": "Saved queries",
+    "body": "How many saved SQL queries this workspace keeps out of the maximum for evaluation accounts. Delete a query you no longer use to save another."
+  },
+  "dashboardSavedQuery": {
+    "title": "Saved SQL query",
+    "body": "A query saved in the SQL editor. Its first column labels the bars or slices and its number columns are the values. Global filters narrow the rows when the result has their column."
+  },
+  "exploreWhat": {
+    "title": "Explore",
+    "body": "Build a pivot table, compare two segments, follow cohorts or count a funnel by choosing fields from lists. Nothing is written back to your data, and approved metrics can be used as measures.",
+    "example": "Example: sales by region and month, with the top 5 products and the rest as Other."
+  },
+  "exploreEntity": {
+    "title": "Entity",
+    "body": "The thing you count once however many rows it has: a customer, a user or an order owner. Cohorts group entities by the period of their first row; funnels count how many reach each step."
+  },
+  "exploreSaved": {
+    "title": "Saved exploration",
+    "body": "A saved exploration keeps only the choices you made, not the numbers. Opening it runs it again on the data as it is now, so it never shows stale results."
+  },
+  "exploreDataset": {
+    "title": "Dataset",
+    "body": "The table you slice here. Only its columns can be used as fields. Explore reads it as it is now and never changes it."
+  },
+  "exploreShape": {
+    "title": "What to build",
+    "body": "Pivot: a table of rows by columns with measures in the cells. Compare segments: two groups side by side. Cohorts: how groups that started together stay active. Funnel: how many reach each step in turn."
+  },
+  "exploreRows": {
+    "title": "Row fields",
+    "body": "The fields that make one line per value down the left of the table. Add more than one to nest them. Dates can be grouped, numbers split into ranges and long lists cut to the top N.",
+    "example": "Example: region, then product."
+  },
+  "exploreColumns": {
+    "title": "Column fields",
+    "body": "The fields that spread across the top of the table, one column per value. Leave empty for a plain list. Few distinct values work best; use a top N for long lists."
+  },
+  "exploreGrouping": {
+    "title": "Grouping",
+    "body": "How a field is cut into members. A date can be grouped by day, week, month, quarter or year, or by a part such as weekday. A number can be split into equal ranges."
+  },
+  "exploreTopN": {
+    "title": "Top N and Other",
+    "body": "Keep only the N members with the highest first measure and group the rest into one Other line. Other is calculated on its own rows, so its averages and distinct counts are correct."
+  },
+  "exploreMeasures": {
+    "title": "Measures",
+    "body": "The numbers shown in the cells: a count, sum, average, median, minimum, maximum or distinct count of a field. You can add several."
+  },
+  "exploreMeasureKind": {
+    "title": "Measure type",
+    "body": "Calculation: a function of one field. Ratio: the sum of one field divided by the sum of another, such as revenue per unit. Approved metric: a definition your admins approved, so everyone gets the same number."
+  },
+  "explorePercent": {
+    "title": "Percent of",
+    "body": "Shows each cell as a share of its row, its column or the whole table instead of the raw value. Only sums and counts can be shown this way; other measures keep their values."
+  },
+  "exploreTotals": {
+    "title": "Totals",
+    "body": "Totals are calculated from the underlying rows, not added up from cells, so averages, medians and distinct counts stay right. Subtotals appear when there are two or more row fields."
+  },
+  "exploreFilters": {
+    "title": "Filters",
+    "body": "Rows that do not meet every condition are left out before anything is calculated. For lists, separate values with commas; dates use YYYY-MM-DD."
+  },
+  "exploreSegments": {
+    "title": "Segments",
+    "body": "A segment is a group of rows picked by conditions, such as region is north. The comparison shows each segment, the difference between them and the percent change."
+  },
+  "exploreCohortPeriod": {
+    "title": "Cohort period",
+    "body": "The size of a time step. Each entity joins the cohort of the period of its first event, then the table follows that group period by period."
+  },
+  "exploreCohortPeriods": {
+    "title": "Periods to follow",
+    "body": "How many periods after the first one are shown, from 1 to 24. A cohort has no value for periods that have not happened yet."
+  },
+  "exploreCohortValue": {
+    "title": "What to follow",
+    "body": "By default the number of distinct entities still active in each period. Choose a number field to follow its sum instead, such as revenue."
+  },
+  "exploreFunnelSteps": {
+    "title": "Funnel steps",
+    "body": "Each step is a condition on the rows. An entity reaches a step when it has a row that meets it. The table shows how many reach each step, as a share of the first and previous steps, and how many drop."
+  },
+  "exploreFunnelDate": {
+    "title": "Step order in time",
+    "body": "With a date, an entity counts at a step only if it meets it on or after the date it met the step before. Without one, order is ignored and only whether each step was ever met counts."
+  },
+  "exploreResult": {
+    "title": "Reading the result",
+    "body": "Total is calculated over all rows at that level. Other groups the members outside the top N. (empty) groups rows with no value in that field. A dash means there is nothing to show."
+  },
+  "exploreMatched": {
+    "title": "Rows matched",
+    "body": "Rows that passed your filters out of the rows read. If the evaluation row cap applies, only the first rows of the dataset were read and the result covers just those."
+  },
+  "scheduledReport": {
+    "title": "Scheduled report",
+    "body": "A metric or saved question sent by email (table plus CSV) and/or to a webhook on a timetable. An alert variant stays silent until a condition holds.",
+    "example": "Example: revenue by region, every Monday 08:00."
+  },
+  "reportSource": {
+    "title": "Report source",
+    "body": "What the report shows. A metric must be approved in Metric definitions, so everyone reads the same number. A saved question reruns its stored plan, never free-form SQL.",
+    "example": "Example: the approved metric monthly_revenue."
+  },
+  "reportAlert": {
+    "title": "Threshold alert",
+    "body": "Sends only when the single number crosses your condition, once per breach. It rearms after the value is back to normal and the quiet period has passed.",
+    "example": "Example: churn_rate greater than 5."
+  },
+  "reportCooldown": {
+    "title": "Quiet period",
+    "body": "Minutes after an alert fires during which it will not fire again, even if the condition still holds. It stops repeated messages about the same problem.",
+    "example": "Example: 1440 means at most one alert a day."
+  },
+  "reportDelivery": {
+    "title": "Delivery",
+    "body": "Email goes to workspace members with a verified email, with the table in the message and a CSV attached. The webhook sends a signed event to the workspace's webhook subscriptions.",
+    "example": "Example: two analysts by email plus a chat webhook."
+  },
+  "reportName": {
+    "title": "Report name",
+    "body": "The name you and your colleagues see in the list, the email subject and the history. Pick something that says what the number is.",
+    "example": "Example: Weekly revenue by region."
+  },
+  "reportKind": {
+    "title": "What to send",
+    "body": "A governed metric (one approved definition, so everyone gets the same number) or a question you saved in Ask your data. Both are read again at each run.",
+    "example": "Example: the metric revenue."
+  },
+  "reportDataSource": {
+    "title": "Data source",
+    "body": "The table or file the report reads. The report only sees this source, and its data is read fresh at every run.",
+    "example": "Example: orders."
+  },
+  "reportMetric": {
+    "title": "Metric",
+    "body": "An approved metric of the chosen data source. If the list is empty, approve one first in Metric definitions.",
+    "example": "Example: monthly_revenue."
+  },
+  "reportGroupBy": {
+    "title": "Group by",
+    "body": "Optional column that splits the metric into one row per value. Leave it empty for one single number. An alert needs a single number, so it cannot be grouped.",
+    "example": "Example: region."
+  },
+  "reportQuestion": {
+    "title": "Saved question",
+    "body": "A question you asked in Ask your data. Its stored plan is rerun at each report; it never runs free-form SQL.",
+    "example": "Example: Top 10 customers by revenue."
+  },
+  "reportMode": {
+    "title": "Report or alert",
+    "body": "A report is sent at every scheduled time. An alert also runs on the schedule but only sends when its condition holds.",
+    "example": "Example: alert when churn is above 5."
+  },
+  "reportLanguage": {
+    "title": "Email language",
+    "body": "Language of the email text. The CSV keeps the original column names.",
+    "example": "Example: Spanish for a team in Madrid."
+  },
+  "reportCondition": {
+    "title": "Alert condition",
+    "body": "How the value is compared with your number. The percent options compare with the value at the previous run, so they need at least two runs.",
+    "example": "Example: is greater than 1000."
+  },
+  "reportThreshold": {
+    "title": "Threshold number",
+    "body": "The number the value is compared with. For percent conditions it is a percentage above 0.",
+    "example": "Example: 5 means 5 percent."
+  },
+  "reportFrequency": {
+    "title": "Frequency",
+    "body": "How often the report runs: every day, every week, every month, or every N minutes. The shortest interval is limited by this workspace.",
+    "example": "Example: every week, Monday 08:00."
+  },
+  "reportInterval": {
+    "title": "Every N minutes",
+    "body": "Minutes between two runs. A report cannot run more often than the shortest interval this workspace allows.",
+    "example": "Example: 60 runs once an hour."
+  },
+  "reportWeekday": {
+    "title": "Day of the week",
+    "body": "The weekday the weekly report runs, in the time zone you choose below.",
+    "example": "Example: Monday."
+  },
+  "reportDayOfMonth": {
+    "title": "Day of the month",
+    "body": "The day of each month the report runs. Months that are shorter use their last day.",
+    "example": "Example: 1 for the first of every month."
+  },
+  "reportHour": {
+    "title": "Hour",
+    "body": "Hour of the day, from 0 to 23, in the chosen time zone.",
+    "example": "Example: 8 for eight in the morning."
+  },
+  "reportMinute": {
+    "title": "Minute",
+    "body": "Minute of the hour, from 0 to 59.",
+    "example": "Example: 30 for half past."
+  },
+  "reportTimezone": {
+    "title": "Time zone",
+    "body": "The time zone the schedule uses, so 08:00 means 08:00 where your readers are. It follows daylight saving time.",
+    "example": "Example: Europe/Madrid."
+  },
+  "reportRecipients": {
+    "title": "Email recipients",
+    "body": "Only members of this workspace with a verified email can receive reports, up to the limit shown. Each gets their own message.",
+    "example": "Example: the two analysts of the team."
+  },
+  "reportWebhook": {
+    "title": "Signed webhook",
+    "body": "Also posts the result as an event to this workspace's webhooks, signed so the receiver can check it came from here. Use it to feed chat or other systems.",
+    "example": "Example: post to a team chat."
+  },
+  "reportStatus": {
+    "title": "Report status",
+    "body": "Active runs on schedule. Paused does not run until you resume it. Failing means recent runs failed: open the history to see why.",
+    "example": "Example: Failing after the data source was deleted."
+  },
+  "reportBreached": {
+    "title": "Condition holds",
+    "body": "The alert's condition is true at the last check. It already sent its message and will not repeat it until the value is back to normal and the quiet period has passed.",
+    "example": "Example: churn stays above 5."
+  },
+  "reportLimits": {
+    "title": "Report limits",
+    "body": "How many scheduled reports this workspace has and may have, and how many runs it used today, scheduled and manual together. Runs reset every day at midnight UTC.",
+    "example": "Example: 2 of 10 reports."
+  },
+  "reportColWhen": {
+    "title": "Run time",
+    "body": "When the run started, and whether the schedule or a person triggered it.",
+    "example": "Example: today 08:00 (schedule)."
+  },
+  "reportColStatus": {
+    "title": "Run status",
+    "body": "Whether the run succeeded or failed. An alert tag means the condition fired and a message was sent.",
+    "example": "Example: Succeeded, alert."
+  },
+  "reportColRows": {
+    "title": "Rows",
+    "body": "How many rows the report contained. The email shows the first rows; the CSV has the rest up to a limit.",
+    "example": "Example: 120."
+  },
+  "reportColValue": {
+    "title": "Value",
+    "body": "The single number of the run, when the source gives one. Percent alerts compare it with the previous run's value.",
+    "example": "Example: 1250.5."
+  },
+  "reportColDelivered": {
+    "title": "Delivered to",
+    "body": "The people who got the email and whether the webhook event was sent. Empty means nothing was delivered, for example because an alert did not fire.",
+    "example": "Example: ana@example.com, webhook."
+  },
+  "reportColError": {
+    "title": "Error",
+    "body": "Why a run failed, in plain words. Fix the cause (for example the data source or the metric) and use Send now to check.",
+    "example": "Example: The report took longer than 60 seconds."
+  },
+  "reportSavedQuery": {
+    "title": "Saved SQL query",
+    "body": "A query saved in the SQL editor. Each run executes it with its saved parameter defaults and sends the result table. On row-protected data each recipient gets only their rows."
+  },
+  "reportDashboard": {
+    "title": "Dashboard",
+    "body": "Sends every panel of the dashboard as rows of panel, label and value. On row-protected data each recipient gets only their rows. Alerts need a single number, so they are not available here."
+  },
+  "requestWhat": {
+    "title": "Requests to data science",
+    "body": "A request is a question for the data-science team, with what you were looking at attached. The team accepts it, works on it and links the answer back, so nothing is lost in chat."
+  },
+  "requestTitle": {
+    "title": "Request title",
+    "body": "A short name the team will see in its list. Say what you want to know, not how to do it."
+  },
+  "requestQuestion": {
+    "title": "Question",
+    "body": "What you want to find out and what you will decide with the answer. The more concrete the decision, the better the team can aim the work."
+  },
+  "requestMetric": {
+    "title": "Target metric",
+    "body": "The number the answer should move or explain, for example renewal rate or monthly revenue. Optional but it helps the team choose a model."
+  },
+  "requestPriority": {
+    "title": "Priority",
+    "body": "How soon you need it. Urgent requests are shown first to the team. Use it sparingly: it is a signal, not a queue jump."
+  },
+  "requestDue": {
+    "title": "Due date",
+    "body": "The day you need the answer by. Open requests past this day are marked overdue."
+  },
+  "requestAbout": {
+    "title": "What it is about",
+    "body": "The query, pivot, dashboard or dataset you were looking at. The team opens it from the request, and a link is kept in the lineage."
+  },
+  "requestAssignee": {
+    "title": "Assign to",
+    "body": "A member who works on models. Leave it empty and the whole team is told; whoever accepts takes it."
+  },
+  "requestStatus": {
+    "title": "Request status",
+    "body": "Open: waiting for the team. Accepted: someone took it. In progress: work started. Delivered: the answer is linked. Declined or cancelled: closed without an answer."
+  },
+  "requestBrief": {
+    "title": "Brief",
+    "body": "A short work plan: the question, the metric, the data it needs and what to confirm with you. It starts from a standard template and the team edits it."
+  },
+  "requestDraft": {
+    "title": "Draft with the assistant",
+    "body": "Your own language model writes a proposal from the request. It is only a draft: nothing is saved until a person reads and saves it."
+  },
+  "requestDeliverables": {
+    "title": "What answers it",
+    "body": "The model, run, deployment or dashboard that answers the question. Linking them lets you open the answer from here and see the connection in the lineage."
+  },
+  "requestDecline": {
+    "title": "Decline reason",
+    "body": "Say why the request cannot be done as asked, so the requester can change the question or the data."
+  },
+  "requestComment": {
+    "title": "Comment",
+    "body": "Talk about the request here instead of in chat. Write @name to notify a member."
+  },
+  "requestAccept": {
+    "title": "Accept a request",
+    "body": "Accepting takes the request and can open a draft project and prepare the data as a dataset, so the work starts with the right inputs."
+  },
+  "requestProject": {
+    "title": "Draft project",
+    "body": "A new project named after the request. You own it and the requester can read it. Rename or delete it whenever you want."
+  },
+  "requestDataset": {
+    "title": "Prepare the data",
+    "body": "If the request is about a saved query or pivot, its result is kept as a versioned dataset, so the model trains on the same table the analyst saw."
+  },
+  "materializeWhat": {
+    "title": "Keep as a dataset",
+    "body": "Turns a saved query or pivot into a dataset with versions. Each run writes the next version only if the data changed, and every version stays readable."
+  },
+  "materializeName": {
+    "title": "Dataset name",
+    "body": "How the dataset is listed in Data. It must be unique in the workspace."
+  },
+  "materializeFrequency": {
+    "title": "Refresh",
+    "body": "Only now keeps one version. Hourly, daily or weekly (UTC) runs again and writes a new version when the result changed."
+  },
+  "materializeRows": {
+    "title": "Row limit",
+    "body": "The most rows one run keeps. The account limit applies too. If the result is bigger it is cut and the version says so."
+  },
+  "materializeRunAs": {
+    "title": "Runs as its owner",
+    "body": "Every run uses the owner's access, also the scheduled ones. If the owner loses access the run stops and says so. Anyone with write access can take it over."
+  },
+  "materializeRls": {
+    "title": "Row security",
+    "body": "If the source dataset limits rows per viewer, the new dataset gets the same rules. If the result lacks the column the rule needs, nothing is written."
+  },
+  "materializeVersions": {
+    "title": "Dataset versions",
+    "body": "A version never changes once written. A scheduled run whose columns changed is held until a person accepts it, so models do not break silently."
   }
 }

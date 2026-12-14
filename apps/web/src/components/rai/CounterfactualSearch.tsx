@@ -3,6 +3,7 @@
  * some inputs fixed, and list the smallest changes that reach it. Used by the
  * model's Responsible AI tab and the what-if panel.
  */
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, Lock, Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
@@ -71,7 +72,7 @@ export function CounterfactualSearch({ task, classes, features, row, current, se
     <div className="space-y-3" data-testid="counterfactual-search">
       <div className="grid gap-4 md:grid-cols-2">
         <fieldset>
-          <legend className="mb-1.5 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">{t('cf.fixedLegend')}</legend>
+          <legend className="mb-1.5 text-[12.5px] font-medium text-ink-700 dark:text-ink-300"><WithHelp id="analysis.cfFixed">{t('cf.fixedLegend')}</WithHelp></legend>
           <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
             {features.map((f) => {
               const locked = !f.changeable;
@@ -94,17 +95,23 @@ export function CounterfactualSearch({ task, classes, features, row, current, se
         <div className="space-y-3">
           {isClass ? (
             <div>
+              <div className="mb-1 flex items-center gap-1">
               <label htmlFor={`${id}-goal`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
                 {t('cf.wantedClass')}
               </label>
+              <HelpTip id="analysis.cfWanted" />
+              </div>
               <Select id={`${id}-goal`} value={wanted} options={(classes ?? []).map((c) => ({ value: c, label: c }))} onChange={(v) => { reset(); setCls(v); }} />
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-2">
               <div>
+                <div className="mb-1 flex items-center gap-1">
                 <label htmlFor={`${id}-op`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
                   {t('cf.wantedValue')}
                 </label>
+                <HelpTip id="analysis.cfWanted" />
+                </div>
                 <Select
                   id={`${id}-op`}
                   value={op}
@@ -128,9 +135,12 @@ export function CounterfactualSearch({ task, classes, features, row, current, se
             </div>
           )}
           <div>
+            <div className="mb-1 flex items-center gap-1">
             <label htmlFor={`${id}-max`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
               {t('cf.maxChanges')}
             </label>
+            <HelpTip id="analysis.cfMaxChanges" />
+            </div>
             <Select
               id={`${id}-max`}
               className="w-24"

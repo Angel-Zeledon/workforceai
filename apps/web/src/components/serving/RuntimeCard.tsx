@@ -16,7 +16,7 @@ import type {
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
@@ -101,9 +101,12 @@ export function RuntimeCard({ data, runtimes, workspaceId, canWrite, saving, onS
         {mode === 'dedicated' && (
           <div className="space-y-3">
             <div className="space-y-1">
-              <label htmlFor="srv-runtime" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="srv-runtime" className={LABEL}>
                 {t('serving.runtime.pick')}
               </label>
+                <HelpTip id="deploy.servingRuntime" />
+              </div>
               {list.length === 0 ? (
                 <p className={HINT}>
                   {t('serving.runtime.noneYet')}{' '}

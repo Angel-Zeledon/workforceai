@@ -1,0 +1,59 @@
+---
+sourceHash: "be172349e52f"
+title: "Disparadores, memoria y evaluación de agentes"
+description: "Inicia agentes con una programación, desde un webhook, ante un evento de la plataforma o como paso de un pipeline; dales memoria de conversación y a largo plazo; evalúa versiones con conjuntos de tareas; dale a un agente su propia identidad; fija presupuestos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Estas funciones convierten un agente que ejecutas a mano en uno que trabaja para el equipo. Todo mantiene la regla central de los [agentes de IA](/docs/api/ai-agents/): el modelo propone, la plataforma comprueba y cualquier acción que cambie algo espera a un aprobador, salvo que la versión lo permita de forma explícita.
+
+## Disparadores
+
+Un disparador inicia una ejecución de un agente por sí solo. Las ejecuciones quedan a nombre de la persona que creó el disparador y registran qué disparador las inició.
+
+| Tipo | Cómo inicia el agente |
+|---|---|
+| Programación | Una expresión cron (`0 7 * * 1`) o un intervalo en segundos, en el programador de la plataforma. |
+| Webhook | `POST /api/v1/agent-hooks/<id del disparador>` con el secreto del disparador en `X-Agent-Token`. El cuerpo JSON llega al agente como `payload`. El secreto se muestra una vez; puedes rotarlo cuando quieras. |
+| Evento | Un evento de la plataforma como `run.failed`, `deployment.drift_alert` o `agent.run_finished`. Un agente nunca se dispara a sí mismo. |
+| Paso de pipeline | El paso **Agente de IA** de un pipeline. Puede pasar la salida de un paso anterior, espera a la ejecución y entrega su respuesta final a los pasos siguientes. |
+
+Todos los disparadores siguen las mismas reglas: el disparador y el agente están activos, un tiempo mínimo entre ejecuciones, el límite diario de ejecuciones y el presupuesto mensual del agente. **Disparar ahora** prueba un disparador con las mismas reglas.
+
+## Memoria
+
+- **Conversación.** Las ejecuciones que nombran el mismo hilo (la página de chat, el `user` de un agente publicado o el campo de hilo del área de pruebas) ven los últimos mensajes de ese hilo. Un hilo guarda hasta 200 mensajes.
+- **Memoria a largo plazo.** Actívala en los ajustes de memoria del agente. El agente puede usar `remember` (una herramienta de escritura, así que sigue las reglas de aprobación) y `recall`, y los elementos más relevantes se añaden a cada ejecución. Los elementos caducan tras el periodo de retención que fijes (90 días por defecto) y puedes leerlos, añadirlos, buscarlos y borrarlos en la pestaña **Memoria**.
+
+La memoria, los mensajes anteriores y los fragmentos recuperados llegan al modelo como datos, nunca como instrucciones.
+
+## Recuperación y herramientas de datos
+
+- Los **pipelines RAG** de los ajustes del agente añaden a cada ejecución los mejores fragmentos para la tarea; una herramienta `rag:<pipeline>` permite al agente buscar por su cuenta.
+- `ask_data:<fuente de datos>` hace una pregunta gobernada a una fuente de datos: se aplican sus métricas y su seguridad por filas.
+- `saved_query:<id>` ejecuta una consulta guardada de analista con parámetros, cuando las consultas guardadas están instaladas.
+- `agent:<nombre>` le pide algo a otro agente; las llamadas entre agentes tienen una profundidad limitada.
+
+## Evaluación
+
+Un **conjunto de tareas** lista tareas para un agente. Una tarea tiene una entrada y cualquiera de estos elementos: una respuesta esperada, comprobaciones de la respuesta (exacta, contiene, regex, JSON válido, esquema JSON, número), una rúbrica que califica un endpoint juez de LLM, herramientas que el agente debe usar, herramientas que nunca debe usar y un número máximo de pasos.
+
+**Evaluar** ejecuta una versión una vez por tarea. Las ejecuciones de evaluación nunca cambian nada: la acción que pida el agente se registra, para que las comprobaciones de herramientas la vean, y se le muestra al modelo como simulada. Una tarea pasa cuando pasan todas sus comprobaciones; la puntuación es la proporción media de comprobaciones superadas. Una versión pasa cuando la puntuación alcanza el umbral del conjunto.
+
+Usa un conjunto de tareas como **compuerta de regresión** de una [publicación](/docs/api/agent-publishing/) para que un alias solo se mueva a versiones que pasan.
+
+## Identidad
+
+Por defecto, las herramientas se ejecutan como la persona que inició la ejecución. Un administrador puede darle a un agente **su propia identidad**: un usuario de servicio con un rol (cuenta de servicio, lector o miembro, nunca por encima del rol del propio administrador) y una clave de API con los alcances elegidos (read, predict, write). Una versión cuyos ajustes dicen *ejecutar como el agente* llama entonces a las herramientas con esa clave, y el registro de auditoría nombra al agente. La clave nunca se muestra y quitar la identidad la revoca. Estos usuarios de servicio no cuentan como miembros.
+
+## Presupuestos y costos
+
+- **Por ejecución:** un costo máximo en los ajustes del agente detiene la ejecución que lo alcanza.
+- **Por mes:** un presupuesto mensual del agente impide nuevas ejecuciones cuando se agota y detiene las que están en marcha en su siguiente paso.
+- La página **Costos** muestra ejecuciones, tokens, llamadas a herramientas y costo por agente, con el gasto de este mes frente a cada presupuesto. Los costos salen de los precios de los endpoints de LLM cuando el agente usa un endpoint.
+
+## Límites
+
+En la cuenta de evaluación alojada: 5 disparadores, 500 elementos de memoria y 20 tareas por conjunto en cada espacio (`max_agent_triggers`, `max_agent_memory_items`, `max_agent_eval_cases`). La página de Uso muestra cada uno.

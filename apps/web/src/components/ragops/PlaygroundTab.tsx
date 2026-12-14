@@ -24,6 +24,7 @@ interface Cand {
 const blank = (): Cand => ({ label: '', endpoint: '', prompt: '', vars: '', system: '' });
 
 /** `name=value` lines to an object. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function parseVars(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split('\n')) {
@@ -164,7 +165,7 @@ export function PlaygroundTab({ wsId, canWrite }: { wsId: string; canWrite: bool
           </div>
           {out.trace_id ? (
             <p className="text-[12.5px]">
-              <Link className="underline" to={`/workspaces/${wsId}/models?tab=traces&trace=${out.trace_id}`}>{tt('play.openTrace')}</Link>
+              <Link className="underline" to={`/workspaces/${wsId}/traces?trace=${out.trace_id}`}>{tt('play.openTrace')}</Link>
             </p>
           ) : null}
         </div>

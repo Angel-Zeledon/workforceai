@@ -246,6 +246,8 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
         return "not_configured"
     if kind in ("data_source_changed", "data_source_refresh_failed"):
         return _email_data_source(db, kind, payload)
+    if kind in ("data_contract_breached", "data_contract_recovered"):
+        return _email_data_contract(db, kind, payload)
     if kind == "validation_monitoring":
         return _email_validation_monitoring(db, payload)
     if kind == "data_validation_failed":
@@ -368,6 +370,29 @@ def _email_data_source(db: Session, kind: str, payload: dict[str, Any]) -> str:
     return "sent"
 
 
+def _email_data_contract(db: Session, kind: str, payload: dict[str, Any]) -> str:
+    """Mail the author of a data contract when it is breached or back to normal."""
+    user = db.get(User, payload.get("notify_user_id") or "")
+    if user is None or not user.is_active or user.email.endswith("@invalid"):
+        return "skipped"
+    name = str(payload.get("name") or "dataset")
+    if kind == "data_contract_breached":
+        subject = f"Data contract breached: {name}"
+        lines = [f"The data contract of {name} is not met."]
+        for v in [v for v in payload.get("violations") or [] if isinstance(v, dict)][:6]:
+            lines.append(f"{v.get('code')}: {v.get('message')}")
+    else:
+        subject = f"Data contract met again: {name}"
+        lines = [f"The data contract of {name} is met again."]
+    base = mailer.web_base_url()
+    link = (
+        f"{base}/workspaces/{payload.get('workspace_id')}/datasets/{payload.get('data_source_id')}" if base else None
+    )
+    text, page = mailer.notification_message(heading=subject, lines=lines, link=link, link_label="Open the dataset")
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
+
+
 def notify_run_finished(run_id: str) -> None:
     """Email the run's creator when it succeeded/failed, per their switches."""
     if not mailer.email_enabled():
@@ -400,3 +425,25 @@ def notify_run_finished(run_id: str) -> None:
         mailer.send_async(to, subject, text, page)
     except Exception:  # noqa: BLE001 - never let a notification affect the run
         _log.exception("run notification failed for run %s", run_id)
+
+
+# ------------------------------------------------------- inbox email (inbox-activity)
+
+
+def send_inbox_email(user: User, heading: str, lines: list[str], link_path: str | None) -> bool:
+    """Mail one person an inbox message (instant item or daily digest) through the shared mailer.
+
+    The address rules are the same as for run emails (active account, real address); the
+    caller decides whether the person asked for it (inbox preferences). Never raises.
+    """
+    try:
+        if not mailer.email_enabled() or not user.is_active or user.email.endswith("@invalid"):
+            return False
+        base = mailer.web_base_url()
+        link = f"{base}{link_path}" if base and link_path else (base or None)
+        text, page = mailer.notification_message(heading=heading, lines=lines, link=link, link_label="Open the inbox")
+        mailer.send_async(user.email, heading, text, page)
+        return True
+    except Exception:  # noqa: BLE001 - email is best effort
+        _log.exception("inbox email failed")
+        return False

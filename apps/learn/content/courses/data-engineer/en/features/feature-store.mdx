@@ -1,0 +1,46 @@
+---
+title: "Publish features and build training sets without leakage"
+description: "Define a feature view over a dataset, serve it online with a refresh, and build a point-in-time training set."
+kind: app
+minutes: 12
+app:
+  section: data
+  demo: false
+theory: ["features/feature-engineering", "data/data-leakage"]
+docs: ["guides/data/feature-store"]
+checkpoint: "You should see a feature view with a freshness state, its features with a drift value, and a training set saved as a dataset after a preview that counts rows with values in each view."
+---
+
+In this step you will publish reusable features and use them to build a training set that only sees the past. It matters because the same feature computed twice, once for training and once for serving, is the usual source of a model that works in the notebook and not in production.
+
+## The idea
+
+A **feature view** is a named, versioned definition over one dataset: **entity keys** (who or what a row describes), an optional **time column**, the **features** (with a type), a **lookback** and a description, owner and tags. **Build training set** joins a **label table** with one or more views and, for each row, takes the newest value at or before the label time, so nothing from the future leaks in. With **Serve online** on, a refresh publishes the newest value per entity so a deployment can read features by key.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, select **Feature store**, then **New feature view**. Name it, pick the **Dataset**, the **Entity keys**, the **Time column** (none means one current row per entity), the **Features** and the **Lookback**.
+2. Turn on **Serve online** and choose an **Automatic refresh** (every 15 minutes up to once a week), or leave it for **Refresh now**. Read **Freshness**: **Fresh**, **Stale**, **Not published yet** or **Offline only**.
+3. Select **Build training set**. Pick the **Label table**, the **Feature views**, map each entity key to a label-table column and choose the **Label time column**.
+4. Select **Preview** to read the first rows and how many rows found values in each view, then **Build training set**. It is saved as a dataset you can use in a pipeline.
+5. Open the view's **Features** tab (missing share, range, **Drift (PSI)**; 0.2 or more is marked as drifted), **Versions**, **Used by**, and **Try it** to read the values a deployment would get for a key you type.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Building a training set without a label time column. Without it the newest values are used, which is right only when the labels are about today.
+- Editing a published view in place and expecting old models to follow. A change to keys, time column or features creates a new version; the old one stays readable.
+- Treating **Offline only** as a fault. It means online serving is off and the view is for training sets only.
+
+## If you come from…
+
+- **Feast.** The ideas map closely: entities, feature views, an offline store for point-in-time joins, an online store for lookups. Here a view is defined in the app over a dataset, no repository to apply, and refresh, freshness and PSI drift are on the same page.
+- **Spark / Databricks.** A feature table in a lakehouse is often built with Spark jobs. Here the training-set builder is a join with a time rule over datasets that are already in the workspace, so a pipeline can use the result like any other dataset.
+- **dbt.** dbt can build the tables that features are read from. Use its output as the dataset a view is defined over, and keep the entity and time definitions here.

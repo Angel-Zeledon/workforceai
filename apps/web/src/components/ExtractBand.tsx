@@ -10,6 +10,7 @@ const STYLE: Record<ConfidenceBand, string> = {
 };
 
 /** Turns a reason code such as `not_in_text:who` into a sentence. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useReasonText(): (reason: string) => string {
   const { t } = useTranslation('data');
   return (reason) => {

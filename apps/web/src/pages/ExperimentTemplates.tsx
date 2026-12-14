@@ -6,6 +6,7 @@
  * can read.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -18,7 +19,6 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { WithHelp } from '@/components/ui/HelpTip';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 
@@ -218,7 +218,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
       <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50 mb-3">{t('experimentTemplates.newTitle')}</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label className="field" htmlFor="t-name">{t('experimentTemplates.nameLabel')}</label>
+          <HelpLabel htmlFor="t-name" help="studio.etName">{t('experimentTemplates.nameLabel')}</HelpLabel>
           <input
             id="t-name"
             className="input"
@@ -229,9 +229,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           />
         </div>
         <div>
-          <WithHelp id="studio.task">
-            <label className="field" htmlFor="t-task">{t('experimentTemplates.taskLabel')}</label>
-          </WithHelp>
+          <HelpLabel htmlFor="t-task" help="studio.task">{t('experimentTemplates.taskLabel')}</HelpLabel>
           <select
             id="t-task"
             className="input"
@@ -244,7 +242,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="field" htmlFor="t-desc">{t('experimentTemplates.descriptionLabel')}</label>
+          <HelpLabel htmlFor="t-desc" help="studio.etDescription">{t('experimentTemplates.descriptionLabel')}</HelpLabel>
           <input
             id="t-desc"
             className="input"
@@ -253,9 +251,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           />
         </div>
         <div className="md:col-span-2">
-          <WithHelp id="studio.setupParams">
-            <label className="field" htmlFor="t-setup">{t('experimentTemplates.setupParamsLabel')}</label>
-          </WithHelp>
+          <HelpLabel htmlFor="t-setup" help="studio.setupParams">{t('experimentTemplates.setupParamsLabel')}</HelpLabel>
           <textarea
             id="t-setup"
             className="input font-mono text-xs"

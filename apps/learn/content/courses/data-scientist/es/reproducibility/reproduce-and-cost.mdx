@@ -1,0 +1,47 @@
+---
+sourceHash: "eba9214abcf4"
+title: "Reproduce una ejecución y vigila los costes"
+description: "Lee el registro de reproducibilidad de una ejecución, reprodúcela, fija precios unitarios y presupuestos, y encuentra recursos inactivos."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/runs/reproducibility", "guides/settings/costs"]
+checkpoint: "Deberías ver una tarjeta Reproducibilidad, un resultado de Reproducciones de Reproducida o Divergente con las causas probables y una página Costes con precios unitarios, un presupuesto y recursos inactivos."
+---
+
+En este paso demostrarás que un resultado se puede repetir y verás cuánto te costó. Importa porque "en mi máquina funcionaba" no es una prueba, y una factura sorpresa es una mala forma de aprender cuánto cuesta entrenar.
+
+## La idea
+
+Cada ejecución escribe un **registro de reproducibilidad** al empezar y nunca lo edita: un hash de los datos, la fuente, la especificación del pipeline, el commit del código, el entorno, el digest de la imagen, las semillas aleatorias y el hardware. **Reproducir ejecución** entrena de nuevo con los mismos datos, ajustes y semillas y compara cada métrica dentro de una tolerancia: **Reproducida**, **Divergió** (con causas probables) o **Falló**. **Costes** muestra lo que te cuesta el cómputo que ejecutas: los precios son tuyos y empiezan en cero, el uso lo mide la plataforma. Los presupuestos pueden avisar o pausar nuevas ejecuciones.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre una ejecución terminada y la tarjeta **Reproducibilidad** en la pestaña **Entrenamiento**. Lee el **Hash de los datos (sha256)**, el **Commit del código**, el **Entorno** y las **Semillas aleatorias**, y los avisos (sin semilla, entrenamiento en GPU, un presupuesto de tiempo).
+2. Pulsa **requirements.txt**, **conda environment.yml** o **JSON** para descargar el entorno. Pulsa **Reproducir ejecución**; cuando termine lee **Reproducciones**.
+3. Si la respuesta es **Divergió**, lee las causas probables. Si los datos ya no coinciden, la repetición se rechaza; marca **Ejecutar aunque los datos hayan cambiado** para ver cuánto se mueven los resultados.
+4. Abre **Ajustes** y luego **Costes**. En **Precios unitarios** define el coste por hora de CPU, por hora de GPU y por GB-hora para cada destino (por defecto, este servidor, agentes de cómputo, sesiones de notebook, despliegues).
+5. Añade un presupuesto (espacio de trabajo, proyecto, experimento o persona) con un porcentaje de aviso; marca **Pausar nuevos entrenamientos al agotarse** si debe ser un tope firme. Lee **Recursos inactivos** para detener despliegues y notebooks que nadie usa.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Entrenar sin semilla y esperar una repetición exacta. Los avisos de la tarjeta lo dicen.
+- Reproducir en la plataforma una ejecución registrada desde tu propio código. No puede volver a ejecutarla; usa tú su commit y su entorno registrados.
+- Dejar los precios unitarios en cero y leer los totales como dinero. Empiezan en cero a propósito.
+
+## Si vienes de…
+
+- **MLflow.** La página de una ejecución contiene parámetros, métricas, etiquetas y a veces un archivo de entorno. El registro de aquí se escribe solo al empezar, nunca se edita, y **Reproducir ejecución** cierra el círculo con una comparación medida.
+- **Weights & Biases.** Las ejecuciones allí capturan información del sistema y el estado del código. Aquí los mismos hechos están en una tarjeta con un hash de las filas exactas de datos, que es lo que hace comprobable una repetición.
+- **SageMaker / Vertex AI.** Los costes suelen venir de la factura de la nube. Aquí fijas precios por destino de cómputo y ves el coste por ejecución, proyecto y persona junto al trabajo.

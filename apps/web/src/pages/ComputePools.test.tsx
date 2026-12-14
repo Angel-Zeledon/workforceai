@@ -99,7 +99,7 @@ describe('<ComputePools>', () => {
     render(wrap());
     expect(await screen.findByText('gke-prod')).toBeInTheDocument();
     expect(screen.getByText('gpu-spot')).toBeInTheDocument();
-    expect(screen.getByText('1 nodes up, 2 waiting')).toBeInTheDocument();
+    expect(screen.getByText(/1 nodes up, 2 waiting/)).toBeInTheDocument();
     expect(await screen.findByText('Churn')).toBeInTheDocument();
     expect(screen.getByText('High priority')).toBeInTheDocument();
     expect(screen.getByText('3.5 GPU hours this month')).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe('<ComputePools>', () => {
     await user.click(await screen.findByRole('button', { name: 'Connect a cluster' }));
     const form = screen.getByRole('form', { name: 'Connect a cluster' });
     await user.type(within(form).getByLabelText('Name'), 'eks');
-    await user.type(within(form).getByLabelText(/Kubeconfig/), 'apiVersion: v1');
+    await user.type(within(form).getByLabelText(/Kubeconfig/, { selector: 'textarea' }), 'apiVersion: v1');
     await user.click(within(form).getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(createClusterMock).toHaveBeenCalledTimes(1));
     expect(createClusterMock).toHaveBeenCalledWith('ws-1', {

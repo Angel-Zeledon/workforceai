@@ -53,8 +53,10 @@ import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { ActionsTab } from '@/components/actions/ActionsTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
+import { DryRunPanel } from '@/components/deploy/DryRunPanel';
 import { PublicFormCard } from '@/components/deploy/PublicFormCard';
 import { ReasonCodesCard } from '@/components/deploy/ReasonCodesCard';
 import { FeatureLookupsCard } from '@/components/featstore/FeatureLookupsCard';
@@ -349,6 +351,7 @@ export function DeploymentDetail() {
                 pipelineId={d.pipeline_id}
                 active={d.status === 'active'}
               />
+              <DryRunPanel deploymentId={d.id} endpointSlug={d.endpoint_slug} active={d.status === 'active'} />
               <BatchPredictPanel
                 deploymentId={d.id}
                 active={d.status === 'active'}
@@ -437,6 +440,7 @@ export function DeploymentDetail() {
               <CommentsPanel target="deployment" targetId={d.id} projectId={null} workspaceId={d.workspace_id} />
             </section>
           )}
+          {depTab === 'overview' && <LineageToggle wsId={d.workspace_id} kind="deployment" id={d.id} />}
           {depTab === 'versions' && (
             <DeploymentVersionsCard
               deploymentId={d.id}

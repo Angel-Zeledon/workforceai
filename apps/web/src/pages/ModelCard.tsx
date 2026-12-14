@@ -14,6 +14,7 @@
  * "No saved pipeline" detail, we replace the entire plots area
  * with a single empty state + "Promote this run" button (modal).
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -212,9 +213,9 @@ function PromoteDialog({
         className="space-y-4"
       >
         <div>
-          <label className="field" htmlFor="promote-name">
+          <HelpLabel htmlFor="promote-name" help="runs.mcPipelineName">
             {t('modelCard.pipelineName')} <span className="text-ink-500 dark:text-ink-400 font-normal">*</span>
-          </label>
+          </HelpLabel>
           <input
             id="promote-name"
             className="input"
@@ -239,9 +240,9 @@ function PromoteDialog({
           )}
         </div>
         <div>
-          <label className="field" htmlFor="promote-desc">
+          <HelpLabel htmlFor="promote-desc" help="runs.mcDescription">
             {t('fields.description', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <textarea
             id="promote-desc"
             className="input resize-none"

@@ -31,17 +31,20 @@ const ENV_FILES: Record<EnvFormat, string> = {
 };
 
 /** `seed` entries as `session_id=42` text (keys shortened to their last part). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function formatSeeds(seeds: Record<string, unknown>): string[] {
   return Object.entries(seeds).map(([k, v]) => `${k.split('.').pop()}=${String(v)}`);
 }
 
 /** Short form of a hash or commit for display. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function shortHash(value: string | null | undefined, n = 12): string {
   if (!value) return '';
   return value.replace(/^sha256:/, '').slice(0, n);
 }
 
 /** Whether a reproduction is still being waited for. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function isReproPending(r: Reproduction): boolean {
   return r.status === 'running';
 }

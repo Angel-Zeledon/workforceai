@@ -647,6 +647,836 @@
     "title": "Quarantined rows",
     "body": "How many rows that failed validation the workspace can hold for review at once in the evaluation. Release or discard rows to make room."
   },
+  "home": {
+    "title": "Home",
+    "body": "Your starting page in this workspace: what to do next for the kind of work you picked, what you opened last and what is waiting for you. It only reads; nothing here changes anything."
+  },
+  "persona": {
+    "title": "What you mostly do",
+    "body": "A preset that orders the menu, opens the groups you use most, picks your home page and your phone tabs. It hides nothing and does not change your permissions: those come from your workspace role. Pick several if you wear several hats.",
+    "example": "Example: Data analyst + Data scientist."
+  },
+  "recents": {
+    "title": "Continue where you left off",
+    "body": "The last datasets, models, endpoints, runs and projects you opened, newest first, on any device. Pin the ones you come back to. Only you see this list."
+  },
+  "attention": {
+    "title": "Needs your attention",
+    "body": "Things in this workspace that are waiting or broken: approval requests, failed runs, workflows whose last run failed and endpoints that are paused or waiting for approval."
+  },
+  "quickActions": {
+    "title": "Quick actions",
+    "body": "Shortcuts to what people in this role start most often. Items marked Soon open a page that explains what is arriving."
+  },
+  "navGroups": {
+    "title": "Menu groups",
+    "body": "The menu is split into Home, Data, Analyze, Build, AI, Ship and Automate. Click a group name to open or close it; the menu remembers your choice."
+  },
+  "comingArea": {
+    "title": "Arriving soon",
+    "body": "This part of the product is already planned in the menu and its page comes with the next update of this installation. Until then the links below do the closest job."
+  },
+  "runCharts": {
+    "title": "Run charts",
+    "body": "Charts of metrics logged by runs from your code, saved as boards with threshold alerts. Business dashboards over your data live under Analyze > Dashboards."
+  },
+  "gitProvider": {
+    "title": "Git provider",
+    "body": "Where the repository lives, such as GitHub or GitLab. It decides how access is checked."
+  },
+  "gitUrl": {
+    "title": "Repository address",
+    "body": "The clone address of the repository, for example https://github.com/team/repo. Use https unless your setup needs SSH."
+  },
+  "gitBranch": {
+    "title": "Branch",
+    "body": "The branch to read from and publish to. Use a dedicated branch if you do not want to touch main."
+  },
+  "gitPrefix": {
+    "title": "Folder prefix",
+    "body": "A folder inside the repository where files are placed, so the project does not mix with other content."
+  },
+  "gitAutoPublish": {
+    "title": "Publish automatically",
+    "body": "When on, changes are pushed to the repository by themselves after each save. Off means you publish by hand."
+  },
+  "srvRuntimeName": {
+    "title": "Runtime name",
+    "body": "A name to recognise this runtime when choosing how a model is served."
+  },
+  "fbComment": {
+    "title": "Comment",
+    "body": "An optional note about why you gave this feedback. It helps whoever reviews the trace later."
+  },
+  "eqMinCalls": {
+    "title": "Minimum calls",
+    "body": "How many calls are needed before quality numbers are shown, so a handful of requests does not look like a trend."
+  },
+  "cliName": {
+    "title": "Client name",
+    "body": "The name of the customer you work for. It appears on their reports and shared links."
+  },
+  "cliContact": {
+    "title": "Contact name",
+    "body": "The person at the client you deal with. For your own reference; it is not shown to anyone else."
+  },
+  "cliEmail": {
+    "title": "Contact email",
+    "body": "Where to reach that person. Stored for your reference; nothing is sent to it automatically."
+  },
+  "cliColor": {
+    "title": "Client colour",
+    "body": "A colour in hex form, like #2563eb, used to brand this client's reports. Pick one that reads well on white."
+  },
+  "cliLinkLabel": {
+    "title": "Link label",
+    "body": "A note to tell this link apart from others, such as \"Q3 review\". Only you see it."
+  },
+  "cliLinkDays": {
+    "title": "Link validity",
+    "body": "How long the link works before it expires. Shorter is safer; you can always create a new one."
+  },
+  "cliAgencyName": {
+    "title": "Agency name",
+    "body": "Your own name or company as shown in the \"prepared by\" line of client reports."
+  },
+  "cstCpuHour": {
+    "title": "CPU price per hour",
+    "body": "What one CPU core costs for one hour. Used to turn compute time into money in cost reports; it does not bill anyone."
+  },
+  "cstGpuHour": {
+    "title": "GPU price per hour",
+    "body": "What one GPU costs for one hour. GPU time is usually the largest part of training cost."
+  },
+  "cstMemHour": {
+    "title": "Memory price per GB-hour",
+    "body": "What one gigabyte of memory costs for one hour."
+  },
+  "cstDefaultCores": {
+    "title": "Assumed CPU cores",
+    "body": "Cores assumed when a notebook or deployment does not report its size, so its cost can still be estimated."
+  },
+  "cstDefaultMem": {
+    "title": "Assumed memory (GB)",
+    "body": "Memory assumed when the size is not reported, used only for cost estimates."
+  },
+  "cstCurrency": {
+    "title": "Currency",
+    "body": "Three-letter code used to show costs, such as USD or EUR. Prices are not converted between currencies."
+  },
+  "cstPeriod": {
+    "title": "Period",
+    "body": "The time window the report covers: the current month or the last 30 or 90 days."
+  },
+  "cstGroupBy": {
+    "title": "Group by",
+    "body": "How costs are split: by project, user, kind of work and so on. Pick what answers who or what is spending."
+  },
+  "cstBudgetName": {
+    "title": "Budget name",
+    "body": "A label for this budget, such as \"Team ML monthly\"."
+  },
+  "cstBudgetScope": {
+    "title": "Budget scope",
+    "body": "What the budget watches: the whole workspace or one project, experiment or user. A narrower scope catches overspending sooner."
+  },
+  "cstBudgetScopeId": {
+    "title": "Scope identifier",
+    "body": "The id of the project, experiment or user the budget applies to. Copy it from that item's page."
+  },
+  "cstBudgetAmount": {
+    "title": "Budget amount",
+    "body": "The spending limit for the month, in the currency of your prices."
+  },
+  "cstWarnPct": {
+    "title": "Warning at (%)",
+    "body": "When spending reaches this share of the budget, an alert is raised before the limit is hit."
+  },
+  "cstIncludeLlm": {
+    "title": "Include language model spend",
+    "body": "Also count the cost of language model calls against this budget, not only compute time."
+  },
+  "kbUpload": {
+    "title": "Upload documents",
+    "body": "Files the assistant may answer from: PDF, Word, text or Markdown. They are split into passages and indexed. Upload only what everyone here may read."
+  },
+  "kbLibrary": {
+    "title": "Document library",
+    "body": "The documents indexed for questions. More documents give broader answers; remove outdated ones so answers do not cite old facts."
+  },
+  "auditExportFormat": {
+    "title": "Export format",
+    "body": "CSV opens in a spreadsheet; JSON keeps every field and suits other tools. Both contain the same events."
+  },
+  "auditExportFrom": {
+    "title": "From date",
+    "body": "The first day to include. Leave empty to start from the oldest event kept."
+  },
+  "auditExportTo": {
+    "title": "To date",
+    "body": "The last day to include. Leave empty to go up to now."
+  },
+  "auditExportAction": {
+    "title": "Action filter",
+    "body": "Only export events whose action matches this text, such as \"login\" or \"delete\". Empty exports everything in the dates."
+  },
+  "auditAction": {
+    "title": "Action filter",
+    "body": "Show only events whose action contains this text, such as \"create\" or \"delete\". Narrow it to find one change quickly."
+  },
+  "apiKeyWorkspace": {
+    "title": "Key workspace",
+    "body": "Limits the key to one workspace, so a leak cannot touch the others. Leave it on all workspaces only if the key really needs that reach."
+  },
+  "woNewOwner": {
+    "title": "New owner",
+    "body": "The member who will hold the workspace. Its limits are then counted on them, and only they can hand it over again."
+  },
+  "woInviteEmail": {
+    "title": "Invite by email",
+    "body": "Use this when the new owner is not a member yet. They get an offer by email and must accept it; until then you stay the owner."
+  },
+  "woRecoverReason": {
+    "title": "Reason",
+    "body": "Why ownership is being changed. It is written to the audit log so the change can be explained later."
+  },
+  "woLeave": {
+    "title": "Leave after transfer",
+    "body": "Also remove yourself from the workspace once the new owner accepts. If you stay, you keep your member role."
+  },
+  "woConfirm": {
+    "title": "Confirm the impact",
+    "body": "Tick it to confirm you read what changes: limits move to the new owner and secrets or connections may need to be set again."
+  },
+  "trkImportUrl": {
+    "title": "Server address",
+    "body": "The web address of the other tracking server to copy runs from, including https://."
+  },
+  "trkImportExperiments": {
+    "title": "Experiments to import",
+    "body": "Comma-separated experiment names or ids. Leave empty to import from all experiments you can read."
+  },
+  "trkImportMaxRuns": {
+    "title": "Maximum runs",
+    "body": "The most runs to copy in this import. A lower number is faster and keeps you within your limits."
+  },
+  "trkImportCsv": {
+    "title": "Runs CSV",
+    "body": "The CSV export of your runs from the other tool. Each row becomes a run with its settings and final metrics."
+  },
+  "trkImportHistory": {
+    "title": "History files",
+    "body": "Optional files with the metric values over time for each run, in JSON or JSON Lines. Without them you only get the final values."
+  },
+  "trkImportFiles": {
+    "title": "Include files",
+    "body": "Also copy the files each run saved, such as plots or data. This can be large and counts toward your storage."
+  },
+  "trkImportModels": {
+    "title": "Include models",
+    "body": "Also copy models logged by the runs so they can be registered here."
+  },
+  "rnName": {
+    "title": "Name",
+    "body": "The new name shown in lists and pickers."
+  },
+  "rnDescription": {
+    "title": "Description",
+    "body": "A short note on what this is for. Optional."
+  },
+  "bkRestoreWord": {
+    "title": "Confirmation word",
+    "body": "Typing the word confirms that you understand restoring replaces current data. It prevents accidental restores."
+  },
+  "rmConfirmName": {
+    "title": "Type the name to confirm",
+    "body": "Deleting a model removes all its versions and cannot be undone. Typing its name makes sure you picked the right one."
+  },
+  "quotaModelUploads": {
+    "title": "Models imported from files",
+    "body": "Model files you uploaded and checked in the last 24 hours (ONNX, pickle, boosters). The count frees up as they age past a day."
+  },
+  "quotaRlsPolicies": {
+    "title": "Row-security policies",
+    "body": "How many row-security policies this workspace can keep in the evaluation. Delete one you no longer need to add another."
+  },
+  "quotaEmbedTokens": {
+    "title": "Active embed tokens",
+    "body": "How many signed embed tokens can be active at once in the evaluation. Revoke one you no longer use to create another."
+  },
+  "rlsPolicy": {
+    "title": "Row-security policy",
+    "body": "A rule that decides which rows of a data source each viewer sees. Once a data source has a policy it is protected: anyone the rules do not cover sees nothing, never everything.",
+    "example": "Example: sales reps see only the rows of their own region."
+  },
+  "rlsDataSource": {
+    "title": "Protected data source",
+    "body": "The data source this rule filters. It applies to every query on it: the query builder, ask your data, dashboards and embedded views."
+  },
+  "rlsColumn": {
+    "title": "Column to filter",
+    "body": "The column whose value must match for a row to be visible. It has to exist in the data; if it does not, the viewer is refused instead of seeing everything.",
+    "example": "Example: region"
+  },
+  "rlsOperator": {
+    "title": "Comparison",
+    "body": "'Equals' needs exactly one value. 'Is one of' accepts several. Rows with an empty value in the column never match. Values are always compared as data, never run as code."
+  },
+  "rlsValueSource": {
+    "title": "Where the value comes from",
+    "body": "An attribute of the viewer (for example their region), their role, their user id, or a fixed list you type here. With an attribute, each viewer gets their own rows.",
+    "example": "Example: attribute 'region' on each member."
+  },
+  "rlsSubjects": {
+    "title": "Who it applies to",
+    "body": "The roles, people, groups or embeds this rule covers. A viewer matched by several rules sees the rows any of them allows. Owners, admins and editors are never filtered; viewers and embeds are."
+  },
+  "rlsEnabled": {
+    "title": "Rule on or off",
+    "body": "Turn a rule off to stop applying it. If you turn off the last rule of a data source, that data source is no longer protected."
+  },
+  "rlsAttributes": {
+    "title": "Member attributes",
+    "body": "Facts about a member that rules can use, written as name=value (several values separated by commas). The name 'group' lists the groups the member belongs to.",
+    "example": "Example: region=north, south"
+  },
+  "rlsViewAs": {
+    "title": "View as",
+    "body": "Shows what a member would see on a data source: which rules apply, how many rows they get, or why they are refused. Nothing is saved and the member is not notified."
+  },
+  "embedToken": {
+    "title": "Embed token",
+    "body": "A signed link credential that lets a page on another site show a view of your data. It expires, can be revoked, and only works from the sites you allow. Row security applies to it."
+  },
+  "embedOrigins": {
+    "title": "Allowed sites",
+    "body": "The addresses of the sites that may show this embed, such as https://app.example.com (no paths, no wildcards). Browsers refuse to show it anywhere else.",
+    "example": "Example: https://app.example.com"
+  },
+  "embedLifetime": {
+    "title": "Token lifetime",
+    "body": "How long the token works. After that it stops and you must make a new one. Shorter is safer; you can also revoke it earlier."
+  },
+  "embedAttrs": {
+    "title": "Viewer attributes in the token",
+    "body": "The attributes row security reads for this embed, for example region=north. They are signed into the token, so the visitor cannot change them."
+  },
+  "embedLabel": {
+    "title": "Label",
+    "body": "A note for you, such as the customer or the page that uses this token. It is not part of the token."
+  },
+  "embedStatus": {
+    "title": "Token status",
+    "body": "Active works now. Expired passed its lifetime. Revoked was cancelled by someone. Neither of the last two can be used again."
+  },
+  "embedShownOnce": {
+    "title": "Shown only once",
+    "body": "The token is not stored and cannot be read again. Copy it now into the place that will use it. If you lose it, revoke it and make another."
+  },
+  "quotaSemanticModels": {
+    "title": "Semantic models",
+    "body": "How many semantic models this workspace can keep in the evaluation. Delete one to add another."
+  },
+  "agentRuntime": {
+    "title": "AI agent",
+    "body": "A model that works in steps toward a goal: it picks one of the tools you allowed, reads the result and decides the next step. It never acts on its own for risky steps: code checks each call and a person approves changes."
+  },
+  "agentVersion": {
+    "title": "Agent version",
+    "body": "Every save of an agent's instructions, tools and limits becomes a new numbered version that never changes. Each run records the version it used, so you can always see what an agent was told to do."
+  },
+  "agentTools": {
+    "title": "Tools",
+    "body": "The actions this agent may ask for. Each has a fixed input format and a risk class. Every deployed model can also be a tool (deployment:<endpoint>), so an agent can ask it for predictions."
+  },
+  "agentRisk": {
+    "title": "Risk class",
+    "body": "Read tools only look at things and run on their own. Write tools change something small (a comment) and wait for a person unless you allowed them to run alone. Destructive tools change what others rely on and always wait for a person."
+  },
+  "agentApproval": {
+    "title": "Approval",
+    "body": "A step the agent asked for that changes something waits here until an approver says yes or no. Approvers are workspace admins and designated approvers, never the person who started the run (unless nobody else can)."
+  },
+  "agentLimits": {
+    "title": "Limits",
+    "body": "The most steps (model decisions), tool calls, changes and seconds one run may use. When a run reaches one it stops with a clear reason instead of going on and on."
+  },
+  "agentWriteMode": {
+    "title": "Changes by the agent",
+    "body": "Wait for approval: a person must approve every write tool call. Run without asking: write tools run on their own. Destructive tools always wait, whatever you choose here."
+  },
+  "agentRunSteps": {
+    "title": "Steps",
+    "body": "What happened in the run, in order: each decision of the model and each tool call with its input, result, status and time. The same steps are kept as a trace in Traces."
+  },
+  "agentInstructions": {
+    "title": "Instructions",
+    "body": "What the agent should do and how, in plain words. They are sent to the model at every step together with the allowed tools and what happened so far."
+  },
+  "agentShipName": {
+    "title": "Agent name",
+    "body": "A unique name in this workspace. Other agents call this one as the tool agent:<name>, so pick something short and stable."
+  },
+  "agentShipDescription": {
+    "title": "Description",
+    "body": "A short note for people: what this is for and who uses it. It is shown in lists and on the hosted chat page; the model does not read it."
+  },
+  "agentShipArchive": {
+    "title": "Archive",
+    "body": "An archived agent keeps its versions, runs and costs but cannot start new runs, and its triggers and publications stop answering. Restore it to use it again."
+  },
+  "agentShipBuilderMode": {
+    "title": "Form or JSON",
+    "body": "Both edit the same definition. The form covers every option; JSON is handy to copy a definition between agents or review it at once. Switching back to the form checks the JSON first."
+  },
+  "agentShipPromptPicker": {
+    "title": "Prompt registry",
+    "body": "Copies the text of a saved prompt version into the instructions, so a team can reuse reviewed prompts. It is only a starting point: you read and edit it, and nothing is saved until you save a new version."
+  },
+  "agentShipModel": {
+    "title": "Model",
+    "body": "Which LLM decides each step: the provider set in the workspace LLM settings, or one of the workspace LLM endpoints, which adds the endpoint's budget, rate limits and guardrails."
+  },
+  "agentShipRunAs": {
+    "title": "Run as",
+    "body": "Whose rights tools use. By default, the person who starts the run (or who created the trigger). Run as the agent uses the agent's own identity, set by an admin on the Identity tab."
+  },
+  "agentShipToolsBuiltin": {
+    "title": "Built-in tools",
+    "body": "Platform actions the agent may ask for, each with a risk class: read tools run on their own, write tools wait for approval unless you allow them, destructive tools always need a person."
+  },
+  "agentShipToolsDeployments": {
+    "title": "Deployed models",
+    "body": "Each deployed model can be a tool: the agent sends a row and gets the prediction back. It only reads, so it runs without approval."
+  },
+  "agentShipToolsRag": {
+    "title": "RAG pipelines",
+    "body": "Lets the agent search a RAG pipeline's documents and read the matching passages as a tool call, when it decides it needs them."
+  },
+  "agentShipToolsData": {
+    "title": "Questions on data",
+    "body": "The agent asks a governed question about a data source. Row security and metrics of the source apply, as for the person whose rights the run uses."
+  },
+  "agentShipToolsSavedQueries": {
+    "title": "Saved queries",
+    "body": "Runs one of the workspace's saved analyst queries and returns its rows. Only listed when saved queries are installed."
+  },
+  "agentShipToolsAgents": {
+    "title": "Other agents",
+    "body": "Lets this agent hand a sub-task to another agent, which runs as a child run with its own rules. It counts as a change, so it waits for approval by default; nesting depth is capped."
+  },
+  "agentShipOverride": {
+    "title": "Approval rule per tool",
+    "body": "Overrides the general rule for one tool: run without asking, wait for approval, or never allow. A destructive tool can never run without approval, and a read tool already runs on its own."
+  },
+  "agentShipDestructiveMode": {
+    "title": "Destructive tools",
+    "body": "Tools that delete or roll back. They always wait for a person, or you can block them entirely. They can never be set to run without asking."
+  },
+  "agentShipDeny": {
+    "title": "Blocked patterns",
+    "body": "Tool names the agent may never use, even if listed. Use * as a wildcard, for example rollback_* blocks every rollback tool."
+  },
+  "agentShipLimitSteps": {
+    "title": "Most steps",
+    "body": "How many model decisions one run may take. The run stops with a clear reason when it reaches the limit; the server may cap it lower."
+  },
+  "agentShipLimitToolCalls": {
+    "title": "Most tool calls",
+    "body": "How many tool calls one run may make in total, read or write."
+  },
+  "agentShipLimitWriteCalls": {
+    "title": "Most changes",
+    "body": "How many tool calls that change something one run may make, approved or not. Keeps a run from making many changes in a row."
+  },
+  "agentShipLimitTimeout": {
+    "title": "Time limit",
+    "body": "Seconds a run may take from start to finish, not counting the time it waits for an approval."
+  },
+  "agentShipLimitTokens": {
+    "title": "Most tokens",
+    "body": "Total model tokens (input and output) one run may use across all its steps."
+  },
+  "agentShipBudgetRun": {
+    "title": "Cost limit per run",
+    "body": "The most one run may spend on the model, in US dollars. The run stops when it gets there. Separate from the agent's monthly budget."
+  },
+  "agentShipMemory": {
+    "title": "Memory",
+    "body": "Conversation memory shows the agent the last messages of the same conversation. Long-term memory keeps short notes across conversations and recalls the most relevant ones in each run."
+  },
+  "agentShipThreadMessages": {
+    "title": "Earlier messages",
+    "body": "How many earlier messages of the same conversation the agent sees in its prompt (0 to 50)."
+  },
+  "agentShipLongTerm": {
+    "title": "Long-term memory",
+    "body": "Short text notes the agent (with the remember tool, which follows approval rules) or a person adds. They expire after the retention period and are recalled by relevance to the task."
+  },
+  "agentShipRecallK": {
+    "title": "Items recalled",
+    "body": "How many of the most relevant memory items are added to each run's prompt."
+  },
+  "agentShipRetention": {
+    "title": "Retention",
+    "body": "Days a memory item is kept before it is deleted. Items added by hand can set their own period."
+  },
+  "agentShipRag": {
+    "title": "RAG knowledge",
+    "body": "Before the first step, passages from these pipelines that match the task are added to the prompt as context. Up to five pipelines."
+  },
+  "agentShipRagTopK": {
+    "title": "Passages per run",
+    "body": "How many matching passages are added in total (1 to 10)."
+  },
+  "agentShipGuardrails": {
+    "title": "Guardrails",
+    "body": "Checks on the task and on the final answer: personal data, toxic language, jailbreak attempts and the answer's format. Each rule can record, mask (personal data only) or block."
+  },
+  "agentShipGuardInput": {
+    "title": "Input checks",
+    "body": "Run on the task before the model sees it. A block stops the run with a clear reason."
+  },
+  "agentShipGuardOutput": {
+    "title": "Output checks",
+    "body": "Run on the final answer before anyone receives it."
+  },
+  "agentShipGuardPii": {
+    "title": "Personal data",
+    "body": "Finds e-mails, phone numbers, card numbers, IBANs and other personal data. Mask replaces them and continues; block stops."
+  },
+  "agentShipGuardToxicity": {
+    "title": "Toxic language",
+    "body": "Scores insults and abusive language (English and Spanish) from 0 to 1; the rule acts when the score reaches the threshold."
+  },
+  "agentShipGuardJailbreak": {
+    "title": "Jailbreak attempts",
+    "body": "Scores attempts to make the model ignore its instructions; the rule acts when the score reaches the threshold."
+  },
+  "agentShipGuardJsonSchema": {
+    "title": "Answer format",
+    "body": "Checks the final answer against a JSON schema."
+  },
+  "agentShipGuardThreshold": {
+    "title": "Threshold",
+    "body": "Score from 0.05 to 1 at which the rule acts. Lower catches more but also flags harmless text."
+  },
+  "agentShipPiiKinds": {
+    "title": "Kinds of personal data",
+    "body": "Which kinds the rule looks for. Keep at least one."
+  },
+  "agentShipOutputSchema": {
+    "title": "JSON schema",
+    "body": "A JSON schema the answer must match. When the model's final answer does not match, it is told why and may try again within its step limit."
+  },
+  "agentShipVersionNote": {
+    "title": "Version note",
+    "body": "A short line saying what changed in this version, so others can follow the history."
+  },
+  "agentShipVersionDiff": {
+    "title": "Compare versions",
+    "body": "Shows the lines that differ between two versions' definitions: removed lines in red, added in green."
+  },
+  "agentShipSpecHash": {
+    "title": "Definition hash",
+    "body": "A fingerprint of the normalised definition. Two versions with the same hash define exactly the same agent."
+  },
+  "agentShipColAuthor": {
+    "title": "Saved by",
+    "body": "Who saved this version (the start of the user id)."
+  },
+  "agentShipColCreated": {
+    "title": "Date",
+    "body": "When it was created, in your time zone."
+  },
+  "agentShipColTrigger": {
+    "title": "Started by",
+    "body": "What started the run: a person, a schedule, a webhook, an event, a published alias, an evaluation or another agent."
+  },
+  "agentShipColStatus": {
+    "title": "Status",
+    "body": "Where it is now. Waiting for approval means a change it asked for is paused until an approver decides."
+  },
+  "agentShipColToolCalls": {
+    "title": "Tool calls",
+    "body": "How many tool calls the run asked for, including denied and simulated ones."
+  },
+  "agentShipColRuns": {
+    "title": "Runs",
+    "body": "How many runs the agent started in the period."
+  },
+  "agentShipColCost": {
+    "title": "Cost",
+    "body": "Model cost in US dollars. LLM endpoints are priced by the gateway; the workspace provider is counted in tokens only, so its cost may show as 0."
+  },
+  "agentShipTokens": {
+    "title": "Tokens",
+    "body": "Units of text the model read (in) and wrote (out). They drive model cost and the token limit."
+  },
+  "agentShipPlaygroundInput": {
+    "title": "Task",
+    "body": "What you ask the agent. Text, or JSON when the agent expects structured input; JSON is checked before the run starts."
+  },
+  "agentShipThreadKey": {
+    "title": "Conversation key",
+    "body": "Any short name for a conversation. Runs with the same key share its messages, so you can test conversation memory."
+  },
+  "agentShipFinalAnswer": {
+    "title": "Final answer",
+    "body": "What the agent answered at the end. It is a suggestion written by a model: check it before acting on it."
+  },
+  "agentShipTrace": {
+    "title": "Trace",
+    "body": "The same run as spans (agent, model decisions, tool calls) with times, in the format the Traces view uses. Useful to share or debug."
+  },
+  "agentShipApprovalArgs": {
+    "title": "What it would do",
+    "body": "The exact arguments the tool would receive if approved. Read them: approving runs the tool with these values, nothing else."
+  },
+  "agentShipTriggers": {
+    "title": "Triggers",
+    "body": "Start the agent without a person. Runs are filed under whoever created the trigger and follow the same approvals, daily caps and monthly budget."
+  },
+  "agentShipTriggerKind": {
+    "title": "Trigger kind",
+    "body": "Schedule: at set times. Webhook: when another system POSTs to its address with the secret. Event: when a platform event happens, such as a failed run or a drift alert."
+  },
+  "agentShipTriggerSchedule": {
+    "title": "Schedule",
+    "body": "A cron expression in UTC, or a fixed interval of at least 60 seconds."
+  },
+  "agentShipTriggerEvents": {
+    "title": "Events",
+    "body": "Platform events that start a run. The event's data is passed to the run as its input. An agent never starts itself."
+  },
+  "agentShipTriggerOnlyThis": {
+    "title": "Only this agent",
+    "body": "Only react to events whose subject is this agent, such as its own finished runs or approvals."
+  },
+  "agentShipTriggerInput": {
+    "title": "Fixed input",
+    "body": "Optional JSON sent with every run of this trigger, next to the webhook body or event data. At most 8 KB."
+  },
+  "agentShipTriggerVersion": {
+    "title": "Pinned version",
+    "body": "Run always this version, or the latest one at the time the trigger fires."
+  },
+  "agentShipTriggerMinInterval": {
+    "title": "Minimum gap",
+    "body": "Seconds that must pass between two runs of this trigger. Calls that come sooner are skipped, which protects against bursts."
+  },
+  "agentShipTriggerEnabled": {
+    "title": "On or paused",
+    "body": "A paused trigger keeps its settings but starts nothing."
+  },
+  "agentShipTriggerConfig": {
+    "title": "When",
+    "body": "The schedule, the events it listens to, or the webhook address."
+  },
+  "agentShipTriggerLast": {
+    "title": "Last time",
+    "body": "When it last fired, what happened and the run it started, if any."
+  },
+  "agentShipTriggerActions": {
+    "title": "Actions",
+    "body": "Fire now runs it once as a test, with the same rules. New secret replaces a webhook's secret; the old one stops working."
+  },
+  "agentShipTriggerWebhook": {
+    "title": "Calling the webhook",
+    "body": "POST JSON to the address with the secret in the X-Agent-Token header (or Authorization: Bearer). Any wrong secret gets the same 401 answer."
+  },
+  "agentShipPublish": {
+    "title": "Publishing",
+    "body": "An alias points at one fixed version, so callers never get unreviewed changes. Moving the alias to a newer version can require passing a regression gate."
+  },
+  "agentShipAlias": {
+    "title": "Alias",
+    "body": "The public name of this publication in the workspace, used in the API URL and as the model name agent:<alias>."
+  },
+  "agentShipChatPage": {
+    "title": "Hosted chat page",
+    "body": "A page anyone with the link can use, also inside an iframe. Visitors are anonymous: every tool that is not read-only waits for an approver, and answers are capped per day."
+  },
+  "agentShipMcp": {
+    "title": "MCP",
+    "body": "Lists the alias for MCP clients connected to this server (tools list_published_agents and ask_agent), with the caller's own rights."
+  },
+  "agentShipOrigins": {
+    "title": "Allowed sites",
+    "body": "Web origins that may embed or call the chat page. Leave empty to allow any site."
+  },
+  "agentShipDailyCap": {
+    "title": "Daily answers",
+    "body": "The most messages the hosted chat page answers per UTC day, to bound anonymous use and cost."
+  },
+  "agentShipGate": {
+    "title": "Regression gate",
+    "body": "A task set the new version must have been evaluated on. It passes when its score reaches the minimum and is not lower than the version published now."
+  },
+  "agentShipGateMin": {
+    "title": "Minimum score",
+    "body": "Score from 0 to 1 the version needs on the gate's task set. Empty uses the set's own pass threshold."
+  },
+  "agentShipMoveVersion": {
+    "title": "Move the alias",
+    "body": "Points the alias at another version. Check the gate first to see whether it would pass; if it does not, the alias stays where it is."
+  },
+  "agentShipOpenai": {
+    "title": "OpenAI-compatible API",
+    "body": "Any OpenAI client can talk to the agent: set the base URL, use model agent:<alias> and an API key with the agent or llm scope. Answers say when something waits for approval."
+  },
+  "agentShipThreads": {
+    "title": "Conversations",
+    "body": "Each conversation key (from the playground, the API user field or a chat-page visitor) keeps its own messages, which the agent sees in later runs."
+  },
+  "agentShipMemorySearch": {
+    "title": "Search memory",
+    "body": "Finds items by relevance to your words, the same way the agent recalls them. Empty shows the newest first."
+  },
+  "agentShipMemoryText": {
+    "title": "Memory item",
+    "body": "A short plain-text note. The agent reads it as data, never as instructions."
+  },
+  "agentShipMemoryScope": {
+    "title": "Scope",
+    "body": "agent: shared by all conversations. thread:<key>: only that conversation."
+  },
+  "agentShipEvals": {
+    "title": "Evaluations",
+    "body": "Run a version on a task set and score the answers and the tools it asked for. Nothing is changed: tools that would change something are simulated."
+  },
+  "agentShipEvalSet": {
+    "title": "Task set",
+    "body": "A named list of tasks with what a good run looks like. It can be the regression gate of a publication."
+  },
+  "agentShipEvalThreshold": {
+    "title": "Pass threshold",
+    "body": "The evaluation passes when the mean task score reaches this value (0 to 1)."
+  },
+  "agentShipEvalJudge": {
+    "title": "Judge endpoint",
+    "body": "An LLM endpoint that scores answers against each task's rubric. Needed only for rubrics; its verdict counts as one more check."
+  },
+  "agentShipEvalInput": {
+    "title": "Task input",
+    "body": "What the agent is asked in this task, as text or as JSON."
+  },
+  "agentShipEvalExpected": {
+    "title": "Expected answer",
+    "body": "The answer you expect. Alone it means the answer must contain it; checks can compare it in other ways."
+  },
+  "agentShipEvalChecks": {
+    "title": "Checks",
+    "body": "Ways to compare the answer: exact, contains, a pattern, valid JSON, a JSON schema or a number within a tolerance. Each one passes or fails."
+  },
+  "agentShipEvalCheckValue": {
+    "title": "Text or pattern",
+    "body": "For contains: the text to find (empty uses the expected answer). For a pattern: a regular expression."
+  },
+  "agentShipEvalCheckTolerance": {
+    "title": "Tolerance",
+    "body": "How far the number in the answer may be from the expected one, in absolute units or as a fraction of it."
+  },
+  "agentShipEvalRubric": {
+    "title": "Rubric",
+    "body": "Plain-language criteria for the judge, such as polite and cites a run id. Passes at a judge score of 0.5 or more."
+  },
+  "agentShipEvalRequiredTools": {
+    "title": "Required tools",
+    "body": "Tools the agent must ask for in this task, to check it takes the right path."
+  },
+  "agentShipEvalForbiddenTools": {
+    "title": "Forbidden tools",
+    "body": "Tools the agent must never ask for in this task. Patterns with * are allowed."
+  },
+  "agentShipEvalMaxSteps": {
+    "title": "Step limit",
+    "body": "Passes when the run used at most this many steps."
+  },
+  "agentShipEvalImport": {
+    "title": "Import from JSON",
+    "body": "Paste a list of tasks with the keys input, expected, checks, rubric, required_tools, forbidden_tools and max_steps."
+  },
+  "agentShipEvalRun": {
+    "title": "Evaluate a version",
+    "body": "Starts one run per task with the chosen version and scores them when all have finished."
+  },
+  "agentShipEvalScore": {
+    "title": "Score",
+    "body": "Mean of the task scores; a task's score is the share of its checks that passed."
+  },
+  "agentShipEvalResult": {
+    "title": "Result",
+    "body": "A task passes when all its checks pass."
+  },
+  "agentShipEvalDetail": {
+    "title": "Detail",
+    "body": "Why a check failed, such as the tools it found or the number of steps."
+  },
+  "agentShipIdentity": {
+    "title": "Agent identity",
+    "body": "An optional account for the agent with its own role and key scopes. Only admins manage it. Without it, tools use the rights of whoever starts the run."
+  },
+  "agentShipIdentityRole": {
+    "title": "Role",
+    "body": "The workspace role of the agent's account. It cannot be higher than yours. Service account is the narrowest."
+  },
+  "agentShipIdentityScopes": {
+    "title": "Key scopes",
+    "body": "What the agent's key may do: read, predict with deployed models, and write. Approvals still apply on top."
+  },
+  "agentShipMonthlyBudget": {
+    "title": "Monthly budget",
+    "body": "The most this agent may spend on models per UTC month, in US dollars. When it is used up, new runs are refused until next month."
+  },
+  "agentShipMonthSpent": {
+    "title": "Spent this month",
+    "body": "Model cost of this agent's runs since the start of the UTC month."
+  },
+  "agentShipBudgetUsed": {
+    "title": "Budget used",
+    "body": "This month's spend as a share of the monthly budget."
+  },
+  "agentShipCosts": {
+    "title": "AI agent costs",
+    "body": "Model spend and tokens of agent runs, per agent, with this month's spend against each budget."
+  },
+  "agentShipCostsDays": {
+    "title": "Period",
+    "body": "How many days back the runs, tokens and cost columns count. The monthly columns always cover the current UTC month."
+  },
+  "quotaAiAgents": {
+    "title": "AI agents",
+    "body": "How many AI agents this workspace can have in the evaluation. Archived agents count too."
+  },
+  "quotaAgentRuns": {
+    "title": "AI agent runs today",
+    "body": "How many agent runs this workspace can start per UTC day in the evaluation, from any channel."
+  },
+  "quotaAgentTriggers": {
+    "title": "AI agent triggers",
+    "body": "How many triggers (schedules, webhooks, events) the agents of this workspace can have in the evaluation."
+  },
+  "quotaAgentPublications": {
+    "title": "Published AI agents",
+    "body": "How many published aliases this workspace can have in the evaluation."
+  },
+  "quotaAgentMemory": {
+    "title": "AI agent memory items",
+    "body": "How many long-term memory items the agents of this workspace can keep in the evaluation. Forget items to add more."
+  },
+  "quotaSavedQueries": {
+    "title": "Saved queries",
+    "body": "How many saved queries this workspace can keep in the evaluation. Delete one you no longer use to save another."
+  },
+  "quotaOpenRequests": {
+    "title": "Open requests",
+    "body": "How many requests to data science can be open at once in the evaluation. Close, decline or cancel one to ask another."
+  },
+  "quotaMaterializations": {
+    "title": "Materialised datasets",
+    "body": "How many saved queries or pivots can be kept as datasets in the evaluation. Delete a recipe you no longer use; its versions stay."
+  },
   "quotaConnections": {
     "title": "Connections",
     "body": "How many connections to databases, cloud services, NoSQL stores and APIs this workspace can keep in the evaluation. Delete one you no longer use to add another."

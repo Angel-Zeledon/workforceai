@@ -1,5 +1,5 @@
 ---
-sourceHash: "5dc0f9795428"
+sourceHash: "7a5b129010be"
 title: "Recorrido por la app"
 description: "Los dos niveles de la app, la barra lateral, las migas de pan, la búsqueda y la barra de flujo."
 status: complete
@@ -14,14 +14,9 @@ mymlflow tiene dos niveles: el **espacio de trabajo** y, dentro de él, el **pro
 
 Un **espacio de trabajo** es donde viven los datos, los modelos y los despliegues de tu equipo. Un **proyecto** agrupa el trabajo sobre un problema de machine learning: sus pipelines, sus ejecuciones, y los modelos y endpoints que salen de ellas. Puedes pertenecer a varios espacios de trabajo, y un espacio de trabajo contiene muchos proyectos. Consulta [Espacios de trabajo y proyectos](/docs/concepts/workspaces-and-projects/) para saber qué vive en cada nivel.
 
-La barra lateral cambia según el nivel en el que estés.
+La barra lateral es la misma en ambos niveles. Tiene siete grupos: **Inicio**, **Datos**, **Analizar**, **Construir**, **IA**, **Desplegar** y **Automatizar**, con **Ajustes** abajo. Los elementos que viven dentro de un proyecto (como **Recetas** y **Ejecuciones**) abren el proyecto actual, o la lista de todo el espacio de trabajo cuando no hay proyecto elegido. Tu perfil decide qué grupos van primero y empiezan abiertos; consulta [Tu menú y tu página de inicio](/docs/getting-started/menu-and-home/).
 
-| Nivel | Elementos de la barra lateral |
-|---|---|
-| Espacio de trabajo | **Proyectos**, **Datos**, **Modelos**, **Despliegues**, y **Ajustes** abajo |
-| Proyecto | **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos**, **Despliegues**, y **Ajustes** abajo |
-
-Los seis elementos del proyecto siguen el orden del trabajo: agregas **Datos**, construyes un **Pipeline**, lo entrenas para obtener **Ejecuciones**, registras el mejor resultado como **Modelo** y lo publicas como **Despliegue**. Los conjuntos de datos pertenecen al espacio de trabajo y los comparten sus proyectos, así que **Datos** muestra la misma lista en ambos niveles. En el nivel de proyecto, **Modelos** muestra solo los modelos de ese proyecto; selecciona **Mostrar todos los proyectos** para ver todo el espacio de trabajo.
+Los conjuntos de datos pertenecen al espacio de trabajo y los comparten sus proyectos, así que **Conjuntos de datos** muestra la misma lista en ambos niveles. En el nivel de proyecto, **Modelos** muestra solo los modelos de ese proyecto; selecciona **Mostrar todos los proyectos** para ver todo el espacio de trabajo.
 
 ## La barra lateral y el selector de contexto
 
@@ -33,9 +28,9 @@ Bajo el logotipo de mymlflow está el **selector de contexto**: una tarjeta con 
 
 En la lista de espacios de trabajo, en las páginas de la cuenta y en las páginas de administración de la plataforma, la tarjeta muestra **Elige un espacio de trabajo**, o conserva el último espacio de trabajo en el que estuviste.
 
-El elemento de la página en la que estás aparece resaltado. Esto también funciona en páginas con dirección plana: una ejecución mantiene resaltado **Ejecuciones**, y un despliegue mantiene resaltado **Despliegues**. Usa **Contraer barra lateral** al final para reducir la barra a iconos, y **Expandir barra lateral** para volver a mostrarla.
+El elemento de la página en la que estás aparece resaltado. Esto también funciona en páginas con dirección plana: una ejecución mantiene resaltado **Ejecuciones**, y un endpoint mantiene resaltado **Endpoints**. Pulsa el nombre de un grupo para abrirlo o cerrarlo. Usa **Contraer barra lateral** arriba para reducir la barra a un icono por grupo, y **Expandir barra lateral** para volver a mostrarla.
 
-**Ajustes** está al final de la barra lateral en ambos niveles. Abre el centro de ajustes del espacio de trabajo: general, miembros, uso y límites, conexiones y secretos, integraciones, automatización y plantillas.
+**Ajustes** está al final de la barra lateral en ambos niveles. Abre el centro de ajustes del espacio de trabajo, que solo guarda la administración: general, miembros, roles, seguridad, inicio de sesión, uso y límites, conexiones y secretos, integraciones, equipos de cómputo y entornos.
 
 <Screenshot src="/docs/img/app-shell-es.webp" alt="Una página de proyecto: la barra lateral con el selector de contexto, las migas de pan, la barra de flujo y la cabecera" />
 

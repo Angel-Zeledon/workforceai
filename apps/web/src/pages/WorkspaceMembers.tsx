@@ -50,7 +50,6 @@ const ROLE_LABEL = {
   annotator: 'roles.annotator',
   viewer: 'roles.viewer',
   service_account: 'roles.service_account',
-  annotator: 'roles.annotator',
 } as const satisfies Record<WorkspaceRole, string>;
 
 /** Invite body for a select value: a built-in role, or `custom:<id>` (sent with its base role). */

@@ -39,7 +39,7 @@ from pycaret_server.db import User
 from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
-API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track"})
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track", "agent"})
 
 #: Pseudo-scope of routes that refuse API keys altogether.
 SESSION_ONLY = "session"
@@ -54,6 +54,8 @@ _EXPANDS = {
     "track": {"track"},
     # Paid LLM calls through /llm/v1 only; ``write`` does not imply it.
     "llm": {"llm"},
+    # agents-ship: chat with published agents only (``/llm/v1/agents/...``).
+    "agent": {"agent"},
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
 #: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
@@ -65,6 +67,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Customer pack analysis only reads the orders (no model, nothing stored).
     ("POST", "/api/v1/data-sources/{data_source_id}/customers/analyze"): frozenset({"read"}),
     ("POST", "/api/v1/data-sources/{data_source_id}/customers/export"): frozenset({"read"}),
+    # Pivot tables only read the data (nothing is stored); saving a pivot needs ``write``.
+    ("POST", "/api/v1/workspaces/{workspace_id}/datasets/{data_source_id}/pivot"): frozenset({"read"}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/pivots/{pivot_id}/run"): frozenset({"read"}),
     # Checking an uploaded evidence pack only reads it (nothing is stored).
     ("POST", "/api/v1/evidence/verify"): frozenset({"read"}),
     # Deployment inference: what a ``predict`` key exists for.
@@ -81,6 +86,11 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Which models an agent holding a predict-only key may call, and how.
     ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/deployments/{endpoint_slug}/tool-manifest"): frozenset({"read", "predict"}),
+    # agents-ship: a published agent answers an ``agent`` key (or an ``llm`` key).
+    ("POST", "/llm/v1/agents/{alias}/chat/completions"): frozenset({"agent", "llm"}),
+    ("GET", "/llm/v1/agents/{alias}/models"): frozenset({"agent", "llm", "read"}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/agent-chat/{alias}"): frozenset({"agent", "llm", "write"}),
     # Reports of tracked runs: editing needs ``write`` (a logging-only ``track`` key cannot);
     # reading accepts ``read``.
     ("PUT", "/api/v1/tracking/reports/{report_id}"): frozenset({"write"}),

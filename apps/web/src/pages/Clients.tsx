@@ -3,6 +3,7 @@
  * their logo and colour, read-only view links, the "prepared by" profile and
  * the monthly usage table with its CSV export.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -150,29 +151,29 @@ function ClientDialog({
         }}
       >
         <div>
-          <label className="field" htmlFor="cl-name">
+          <HelpLabel htmlFor="cl-name" help="workspace.cliName">
             {t('agency.name')}
-          </label>
+          </HelpLabel>
           <input id="cl-name" className="input" maxLength={80} required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="field" htmlFor="cl-contact">
+            <HelpLabel htmlFor="cl-contact" help="workspace.cliContact">
               {t('agency.contactName')}
-            </label>
+            </HelpLabel>
             <input id="cl-contact" className="input" maxLength={120} value={contactName} onChange={(e) => setContactName(e.target.value)} />
           </div>
           <div>
-            <label className="field" htmlFor="cl-email">
+            <HelpLabel htmlFor="cl-email" help="workspace.cliEmail">
               {t('agency.contactEmail')}
-            </label>
+            </HelpLabel>
             <input id="cl-email" type="email" className="input" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
           </div>
         </div>
         <div>
-          <label className="field" htmlFor="cl-color">
-            <WithHelp id="workspace.client">{t('agency.color')}</WithHelp>
-          </label>
+          <HelpLabel htmlFor="cl-color" help="workspace.cliColor">
+            {t('agency.color')}
+          </HelpLabel>
           <div className="flex items-center gap-2">
             <input
               type="color"
@@ -294,15 +295,15 @@ function LinksDialog({ wsId, client, onClose }: { wsId: string; client: AgencyCl
           }}
         >
           <div className="min-w-[10rem] flex-1">
-            <label className="field" htmlFor="lk-label">
+            <HelpLabel htmlFor="lk-label" help="workspace.cliLinkLabel">
               {t('agency.linkLabel')}
-            </label>
+            </HelpLabel>
             <input id="lk-label" className="input" maxLength={80} placeholder={t('agency.linkLabelPlaceholder')} value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <div>
-            <label className="field" htmlFor="lk-days">
+            <HelpLabel htmlFor="lk-days" help="workspace.cliLinkDays">
               {t('agency.linkDays')}
-            </label>
+            </HelpLabel>
             <select id="lk-days" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={7}>{t('agency.days_7')}</option>
               <option value={30}>{t('agency.days_30')}</option>
@@ -391,9 +392,9 @@ function ProfileCard({ wsId, canEdit }: { wsId: string; canEdit: boolean }) {
       <p className="mb-3 text-[12.5px] text-ink-500 dark:text-ink-400">{t('agency.profileBody')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[12rem] flex-1">
-          <label className="field" htmlFor="ag-name">
+          <HelpLabel htmlFor="ag-name" help="workspace.cliAgencyName">
             {t('agency.profileName')}
-          </label>
+          </HelpLabel>
           <input
             id="ag-name"
             className="input"
@@ -412,6 +413,7 @@ function ProfileCard({ wsId, canEdit }: { wsId: string; canEdit: boolean }) {
             onChange={(v) => save.mutate({ show_prepared_by: v })}
           />
           <span className="text-[13px] text-ink-700 dark:text-ink-200">{t('agency.profileShow')}</span>
+          <HelpTip id="workspace.preparedBy" />
         </div>
       </div>
       {canEdit && (

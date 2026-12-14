@@ -1,8 +1,9 @@
 /**
- * Mobile navigation (spec 2.7): a 64px bottom tab bar under the md
- * breakpoint with a fixed set of four destinations (the same on every screen) and a
- * "More" tab that opens a bottom sheet with the rest (plus whatever the shell
- * puts in `sheetFooter`: account links, language, sign out).
+ * Mobile navigation (spec 2.7, nav-personas): a 64px bottom tab bar under the
+ * md breakpoint with four destinations (Home plus the persona's three groups)
+ * and a "More" tab that opens a bottom sheet with every group of the sidebar,
+ * under the same headings (plus whatever the shell puts in `sheetFooter`:
+ * account links, language, sign out).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,20 +25,30 @@ export interface TabItem {
   active: boolean;
 }
 
+/** A headed list of destinations in the More sheet (a sidebar group). */
+export interface TabGroup {
+  key: string;
+  label: string;
+  items: readonly TabItem[];
+}
+
 export interface MobileTabBarProps {
   /** Up to four tabs shown in the bar. */
   tabs: readonly TabItem[];
-  /** Destinations in the More sheet. */
-  more: readonly TabItem[];
+  /** Destinations in the More sheet, without headings. */
+  more?: readonly TabItem[];
+  /** Destinations in the More sheet under headings (the sidebar groups). */
+  moreGroups?: readonly TabGroup[];
   /** Extra sheet content below the destinations. */
   sheetFooter?: ReactNode;
 }
 
-export function MobileTabBar({ tabs, more, sheetFooter }: MobileTabBarProps) {
+export function MobileTabBar({ tabs, more = [], moreGroups = [], sheetFooter }: MobileTabBarProps) {
   const { t } = useTranslation('nav');
   const [sheetOpen, setSheetOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
-  const moreActive = more.some((m) => m.active);
+  const inTabs = (m: TabItem) => tabs.some((tab) => tab.active) && m.active;
+  const moreActive = [...more, ...moreGroups.flatMap((g) => g.items)].some((m) => m.active && !inTabs(m));
 
   return (
     <>
@@ -86,6 +97,7 @@ export function MobileTabBar({ tabs, more, sheetFooter }: MobileTabBarProps) {
       {sheetOpen && (
         <MoreSheet
           items={more}
+          groups={moreGroups}
           onClose={() => {
             setSheetOpen(false);
             moreRef.current?.focus();
@@ -100,10 +112,12 @@ export function MobileTabBar({ tabs, more, sheetFooter }: MobileTabBarProps) {
 
 function MoreSheet({
   items,
+  groups,
   onClose,
   children,
 }: {
   items: readonly TabItem[];
+  groups: readonly TabGroup[];
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -163,49 +177,61 @@ function MoreSheet({
         className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-[#ececef] bg-white px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2 shadow-soft-3 dark:border-ink-800 dark:bg-ink-900"
       >
         <div aria-hidden className="mx-auto mb-2.5 mt-1 h-1 w-9 rounded bg-ink-200 dark:bg-ink-700" />
-        {items.length > 0 && (
-          <ul>
-            {items.map((item) => {
-              const cls = `${FOCUS_RING} flex w-full items-center gap-3 rounded-[10px] p-3 text-left text-[14px] font-medium ${
-                item.active
-                  ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
-                  : 'text-ink-700 hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800'
-              }`;
-              const inner = (
-                <>
-                  <item.icon size={19} strokeWidth={1.75} aria-hidden />
-                  {item.label}
-                </>
-              );
-              if (item.to)
-                return (
-                  <li key={item.key}>
-                    <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={cls}>
-                      {inner}
-                    </Link>
-                  </li>
-                );
-              if (item.onSelect)
-                return (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      className={cls}
-                      onClick={() => {
-                        onClose();
-                        item.onSelect?.();
-                      }}
-                    >
-                      {inner}
-                    </button>
-                  </li>
-                );
-              return null;
-            })}
-          </ul>
-        )}
+        {items.length > 0 && <SheetList items={items} onClose={onClose} />}
+        {groups.map((g) => (
+          <section key={g.key} aria-label={g.label} className="mt-1">
+            <h2 className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+              {g.label}
+            </h2>
+            <SheetList items={g.items} onClose={onClose} />
+          </section>
+        ))}
         {children}
       </div>
     </div>
+  );
+}
+
+function SheetList({ items, onClose }: { items: readonly TabItem[]; onClose: () => void }) {
+  return (
+    <ul>
+      {items.map((item) => {
+        const cls = `${FOCUS_RING} flex w-full items-center gap-3 rounded-[10px] p-3 text-left text-[14px] font-medium ${
+          item.active
+            ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
+            : 'text-ink-700 hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800'
+        }`;
+        const inner = (
+          <>
+            <item.icon size={19} strokeWidth={1.75} aria-hidden />
+            {item.label}
+          </>
+        );
+        if (item.to)
+          return (
+            <li key={item.key}>
+              <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={cls}>
+                {inner}
+              </Link>
+            </li>
+          );
+        if (item.onSelect)
+          return (
+            <li key={item.key}>
+              <button
+                type="button"
+                className={cls}
+                onClick={() => {
+                  onClose();
+                  item.onSelect?.();
+                }}
+              >
+                {inner}
+              </button>
+            </li>
+          );
+        return null;
+      })}
+    </ul>
   );
 }

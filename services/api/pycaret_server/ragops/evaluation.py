@@ -24,7 +24,7 @@ def validate_items(items: Any, max_items: int) -> list[dict[str, Any]]:
     if not isinstance(items, list) or not items:
         raise ApiError(422, "ragops_eval_items_invalid", "add at least one question")
     if len(items) > max_items:
-        raise ApiError(422, "ragops_eval_too_many", f"an eval set holds {max_items} questions at most", max_items=max_items)
+        raise ApiError(422, "ragops_eval_limit_exceeded", f"an eval set holds {max_items} questions at most", max_items=max_items)
     out = []
     for it in items:
         if not isinstance(it, dict) or not isinstance(it.get("question"), str) or not it["question"].strip():

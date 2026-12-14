@@ -2273,6 +2273,47 @@ class RegisteredModelVersion(UUIDMixin, TimestampMixin, Base):
     kv_tags: Mapped[dict | None] = mapped_column(JSON)
 
 
+class ModelUpload(UUIDMixin, TimestampMixin, Base):
+    """A model file trained elsewhere and uploaded to be served here (``model_upload``).
+
+    The original bytes live under the ``byo-quarantine`` object prefix and are never loaded by
+    the server process: pickle-based and native booster files are opened only by the sandbox
+    child, ONNX files only by the ONNX checks. ``report`` is what the sandbox found (framework,
+    task, columns, classes, versions, warnings, sample outputs, ONNX conversion). Registering
+    makes a server-written Pipeline + RegisteredModelVersion (``source = "upload"``).
+    """
+
+    __tablename__ = "model_uploads"
+    __table_args__ = (Index("ix_model_uploads_ws_created", "workspace_id", "created_at"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    #: ``onnx`` | ``pickle`` | ``xgboost_json`` | ``xgboost_ubj`` | ``lightgbm_txt`` | ``catboost_cbm``
+    format: Mapped[str] = mapped_column(String(32), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    artifact_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    #: The ONNX file converted from the original when it answers the same (served instead).
+    onnx_uri: Mapped[str | None] = mapped_column(String(1024))
+    #: ``validated`` | ``failed`` | ``registered``
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="validated")
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    report: Mapped[dict | None] = mapped_column(JSON)
+    #: Up to a few hundred rows of the sample data (test-panel example and drift reference).
+    sample: Mapped[dict | None] = mapped_column(JSON)
+    pipeline_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
+    )
+    registered_model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="SET NULL"), index=True
+    )
+
+
 class GitRepository(UUIDMixin, TimestampMixin, Base):
     """Phase 5: a Git repo a project syncs Experiments / Trials / Runs to.
 
@@ -3429,6 +3470,64 @@ class DataChatTurn(UUIDMixin, TimestampMixin, Base):
     metric_info: Mapped[dict | None] = mapped_column(JSON)
 
 
+class RlsPolicy(UUIDMixin, TimestampMixin, Base):
+    """A row-level security policy: ``column op value`` evaluated for the viewer (``bi_security``).
+
+    ``value_source`` is ``{"attr": key}``, ``{"role": true}``, ``{"user": true}`` or
+    ``{"literal": [..]}``; ``subjects`` lists who the policy applies to.
+    """
+
+    __tablename__ = "rls_policies"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(16), nullable=False, default="data_source")
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    column: Mapped[str] = mapped_column(String(120), nullable=False)
+    op: Mapped[str] = mapped_column(String(8), nullable=False, default="eq")
+    value_source: Mapped[dict] = mapped_column(JSON, nullable=False)
+    subjects: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class MemberAttribute(UUIDMixin, TimestampMixin, Base):
+    """One key / values attribute of a workspace member, read by row-security policies."""
+
+    __tablename__ = "member_attributes"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", "key", name="uq_member_attr"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(40), nullable=False)
+    values: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+
+
+class EmbedToken(UUIDMixin, TimestampMixin, Base):
+    """Revocation and audit row of a signed embed token (the token itself is not stored)."""
+
+    __tablename__ = "embed_tokens"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    label: Mapped[str | None] = mapped_column(String(120))
+    origins: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    attrs: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class MetricDefinition(UUIDMixin, TimestampMixin, Base):
     """A governed business metric ("Net sales") on one data source (package ``metrics``).
 
@@ -3471,6 +3570,95 @@ class MetricVersion(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SemanticModel(UUIDMixin, TimestampMixin, Base):
+    """A workspace-scoped semantic model: tables, relationships, measures (package ``semantic``).
+
+    The content lives in :class:`SemanticModelVersion` rows (immutable); ``current_version``
+    is the one queries use unless they ask for another.
+    """
+
+    __tablename__ = "semantic_models"
+    __table_args__ = (UniqueConstraint("workspace_id", "slug", name="uq_semantic_model_slug"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    slug: Mapped[str] = mapped_column(String(48), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(400))
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SemanticModelVersion(UUIDMixin, TimestampMixin, Base):
+    """One saved version of a semantic model's spec (never edited afterwards)."""
+
+    __tablename__ = "semantic_model_versions"
+    __table_args__ = (UniqueConstraint("model_id", "version", name="uq_semantic_model_version"),)
+
+    model_id: Mapped[str] = mapped_column(
+        ForeignKey("semantic_models.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class Dashboard(UUIDMixin, TimestampMixin, Base):
+    """A workspace dashboard (package ``dashboards``): panels over governed metrics and saved queries.
+
+    The content lives in :class:`DashboardVersion` rows; every edit adds one.
+    """
+
+    __tablename__ = "dashboards"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DashboardVersion(UUIDMixin, TimestampMixin, Base):
+    """One saved document of a dashboard (title, global filters, panels)."""
+
+    __tablename__ = "dashboard_versions"
+    __table_args__ = (UniqueConstraint("dashboard_id", "version", name="uq_dashboard_version"),)
+
+    dashboard_id: Mapped[str] = mapped_column(
+        ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class DashboardShare(UUIDMixin, TimestampMixin, Base):
+    """A public read-only link to a frozen render of a dashboard (only the token's SHA-256 is stored)."""
+
+    __tablename__ = "dashboard_shares"
+
+    dashboard_id: Mapped[str] = mapped_column(
+        ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    filters: Mapped[dict | None] = mapped_column(JSON)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
 
 
 class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
@@ -5306,3 +5494,133 @@ class CostBudgetAlert(UUIDMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
+
+
+class SavedQuery(UUIDMixin, TimestampMixin, Base):
+    """A named query of the SQL editor: text or visual design, parameters, a source.
+
+    The current content lives here; every change to it also writes a
+    :class:`SavedQueryVersion`, so an older text can be read and run again.
+    The source is a connection (SQL database) or an uploaded data source.
+    """
+
+    __tablename__ = "saved_queries"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_saved_query_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("connections.id", ondelete="SET NULL"), index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    # sql | visual
+    mode: Mapped[str] = mapped_column(String(8), nullable=False)
+    sql_text: Mapped[str | None] = mapped_column(Text)
+    spec: Mapped[dict | None] = mapped_column(JSON)
+    parameters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class SavedQueryVersion(UUIDMixin, Base):
+    """One stored state of a saved query (version 1 is the first save)."""
+
+    __tablename__ = "saved_query_versions"
+    __table_args__ = (UniqueConstraint("saved_query_id", "version", name="uq_saved_query_version"),)
+
+    saved_query_id: Mapped[str] = mapped_column(
+        ForeignKey("saved_queries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    mode: Mapped[str] = mapped_column(String(8), nullable=False)
+    sql_text: Mapped[str | None] = mapped_column(Text)
+    spec: Mapped[dict | None] = mapped_column(JSON)
+    parameters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    connection_id: Mapped[str | None] = mapped_column(String(36))
+    data_source_id: Mapped[str | None] = mapped_column(String(36))
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+class ReportSchedule(UUIDMixin, TimestampMixin, Base):
+    """A scheduled report or threshold alert on a governed metric or a saved query plan.
+
+    ``source`` is ``{"kind": "metric" | "query_plan" | ..., ...}`` (see
+    ``pycaret_server.analyst_reports.sources``). ``timetable`` is a pred-schedule
+    timetable or ``{"frequency": "interval", "every_minutes": n}`` in ``timezone``.
+    ``delivery`` is ``{"email": {"enabled", "user_ids"}, "webhook": {"enabled"}}``.
+    ``mode`` ``report`` delivers every run; ``alert`` delivers only when ``alert``
+    (``{"op", "value", "cooldown_minutes"}``) breaches. ``state`` keeps
+    ``last_value`` (the previous scheduled run), ``breached`` and ``last_fired_at``.
+    ``created_by`` is the identity runs act as.
+    """
+
+    __tablename__ = "report_schedules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="en")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    mode: Mapped[str] = mapped_column(String(8), nullable=False, default="report")
+    source: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timetable: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    alert: Mapped[dict | None] = mapped_column(JSON)
+    state: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    failure_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ReportRun(UUIDMixin, TimestampMixin, Base):
+    """One run of a :class:`ReportSchedule`: what happened and who got it."""
+
+    __tablename__ = "report_runs"
+
+    schedule_id: Mapped[str] = mapped_column(
+        ForeignKey("report_schedules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    # schedule | manual
+    trigger: Mapped[str] = mapped_column(String(10), nullable=False, default="schedule")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    rows: Mapped[int | None] = mapped_column(Integer)
+    value: Mapped[float | None] = mapped_column(Float)
+    previous_value: Mapped[float | None] = mapped_column(Float)
+    alert_fired: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"email": [addresses], "webhook": n}`` of what was really delivered.
+    delivered_to: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"email": {...}, "webhook": {...}, "alert": {...}}``: per-channel status.
+    details: Mapped[dict | None] = mapped_column(JSON)

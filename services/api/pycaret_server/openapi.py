@@ -119,6 +119,9 @@ TAGS: list[dict[str, str]] = [
     {"name": "managed-compute", "description": "Kubernetes clusters, compute pools that scale to zero, spot nodes, project quotas and usage."},
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
     {"name": "training", "description": "Training from code: versioned environments, training jobs on your own compute agents (multi-GPU and multi-machine), model packages for PyTorch, TensorFlow, Hugging Face, XGBoost, LightGBM, CatBoost, scikit-learn and ONNX, imports, serving on an agent."},
+    {"name": "inbox", "description": "Your notifications (the bell), what you follow, your email settings, and the chat or paging routes of a workspace (Slack, Teams, PagerDuty)."},
+    {"name": "activity", "description": "What changed: the timeline of a workspace, a project or one item, filtered to what you can read."},
+    {"name": "approvals-inbox", "description": "Every approval waiting in a workspace in one list (model go-live, challenger promotion, validation, registry promotion, ownership transfer, agent tool calls, assistant suggestions); each item names the route that decides it."},
     {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
     {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
     {"name": "workspace-ownership", "description": "Hand a workspace to a new owner: propose, accept, decline, cancel, and the support recovery path."},
@@ -147,6 +150,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "validation", "description": "Model validation reports for credit-scoring and fraud models (discrimination, calibration by band, rank ordering, PSI/CSI stability, segments, sensitivity) and scheduled monitoring reports. Evidence for your model risk review, not a certification."},
     {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},
     {"name": "model-validation", "description": "Independent validation of a model before it goes live: validators, findings, decisions, emergency overrides and the evidence trail."},
+    {"name": "analyst-reports", "description": "Scheduled reports and threshold alerts: a governed metric or a saved question is rendered on a timetable and delivered as an HTML mail with a CSV attachment and/or a signed webhook event, with a run history, send now, pause and resume."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "images",
@@ -154,12 +158,36 @@ TAGS: list[dict[str, str]] = [
         "train a classifier and classify new photos over HTTP.",
     },
     {
+        "name": "ui-state",
+        "description": "The caller's own shell state: persona preset, recently opened items, pins and sidebar groups.",
+    },
+    {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
     },
     {
         "name": "agent-tools",
-        "description": "Deployed models an agent may call, with their columns.",
+        "description": "Deployed models an agent may call, with their columns and a "
+        "JSON-schema tool manifest per deployment.",
+    },
+    {
+        "name": "agent-runtime",
+        "description": "AI agents: versioned specs, a tool registry with risk classes, runs with "
+        "step budgets and timeouts, human approval of write and destructive tool calls, and a "
+        "trace per run; triggers, publishing with a regression gate, conversation and long-term "
+        "memory, task-set evaluations, an optional identity of the agent, and cost per agent.",
+    },
+    {
+        "name": "agent-hooks",
+        "description": "Inbound webhooks that start an agent, authenticated by the trigger's secret.",
+    },
+    {
+        "name": "agent-gateway",
+        "description": "Published agents in the OpenAI chat format (base URL /llm/v1/agents/{alias}).",
+    },
+    {
+        "name": "agent-public",
+        "description": "Hosted chat page and embeddable widget of a published agent (embed token).",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
     {
@@ -224,8 +252,28 @@ TAGS: list[dict[str, str]] = [
         "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
     },
     {
+        "name": "queries",
+        "description": "SQL editor for analysts: run read-only queries on a connection or an uploaded file, design them visually, browse the schema, and save them with typed parameters and versions.",
+    },
+    {
         "name": "ask-data",
         "description": "Plain-language questions about a data source, answered by validated query plans.",
+    },
+    {
+        "name": "bi-security",
+        "description": "Viewer row security (policies, member attributes, view-as preview) and signed expiring embed tokens with allowed parent origins.",
+    },
+    {
+        "name": "pivot",
+        "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
+    },
+    {
+        "name": "requests",
+        "description": "Requests to the data-science team: a question with its context (query, pivot, dashboard, dataset), triage, delivery links, comments and an advisory brief draft.",
+    },
+    {
+        "name": "materialize",
+        "description": "Keep a saved query or pivot as a versioned dataset, once or on a schedule, with lineage and the source's row security carried over.",
     },
     {
         "name": "llm-extract",
@@ -252,6 +300,16 @@ TAGS: list[dict[str, str]] = [
         "name": "data-contracts",
         "description": "Check a dataset against a data contract (columns, types, empty cells, ranges, "
         "allowed values, minimum rows, freshness) and get violations with stable codes.",
+    },
+    {
+        "name": "contracts",
+        "description": "Stored data contracts: schema, volume bounds and a freshness limit per dataset, checked after "
+        "every refresh and on a schedule; a breach becomes a webhook, an email and an activity event.",
+    },
+    {
+        "name": "transforms",
+        "description": "SQL models (SELECT statements that read each other, datasets and connection tables), their DAG, "
+        "runs, tests, generated docs and date-partition backfills.",
     },
     {
         "name": "text",
@@ -310,6 +368,12 @@ TAGS: list[dict[str, str]] = [
         "deployment and predictions, and impact analysis: which models are affected if a source changes.",
     },
     {
+        "name": "entity-graph",
+        "description": "Global search across every kind of entity (data, models, runs, deployments, notebooks, workflows, "
+        "prompts, RAG indexes, dashboards, agents), the entity registry, the lineage of one entity (what it came from, "
+        "what depends on it) and links added by hand between entities.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
@@ -347,6 +411,12 @@ TAGS: list[dict[str, str]] = [
         "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "
         "is used for the job only and never stored.",
     },
+    {
+        "name": "model-uploads",
+        "description": "Import models trained elsewhere (ONNX, scikit-learn pickle / joblib, XGBoost, "
+        "LightGBM, CatBoost): checked in an isolated sandbox, registered as model versions and "
+        "deployed like any other. Pickle files run code, so they need a workspace admin.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},
@@ -376,6 +446,14 @@ TAGS: list[dict[str, str]] = [
     {
         "name": "metrics",
         "description": "Governed metric definitions (net sales, orders, average order value): one agreed formula that Ask your data and the key drivers use. Drafts are approved by a workspace owner or admin; editing an approved metric makes a new version.",
+    },
+    {
+        "name": "semantic-models",
+        "description": "Semantic models: entities over data sources, relationships, measures with time helpers (previous period, year to date, rolling) and hierarchies, queried through one small JSON spec. A measure can use an approved governed metric.",
+    },
+    {
+        "name": "dashboards",
+        "description": "Dashboards: versioned documents of panels (KPI, table, bar, line, pie, text) over governed metrics or saved Ask-your-data queries, with global date and category filters computed on the server, and read-only share links that freeze a snapshot.",
     },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},

@@ -175,11 +175,9 @@ class PredictResponse(BaseModel):
         description="Only for a `columns` + `values` request: each header that was matched "
         "to a model column (`{header: model column}`).",
     )
-    dry_run: bool | None = Field(
-        default=None,
-        description="`true` only on a dry run (`?dry_run=true` or `\"dry_run\": true`): the input "
-        "was validated and scored, but nothing was recorded.",
-    )
+    # A dry run (``?dry_run=true`` or ``"dry_run": true``) also answers ``dry_run: true``:
+    # the input was validated and scored, but nothing was recorded. Absent on a normal
+    # prediction (``extra="allow"``), so the key never appears as ``null``.
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
@@ -266,6 +264,17 @@ def _validated_auth_mode(db: Session, user: User, workspace_id: str, payload: di
 # ---------------------------------------------------------------- serialise
 
 
+def _upload_version_of(db: Session, pipeline_id: str) -> tuple[str, str] | None:
+    """``(registered_model_id, version_id)`` of a model imported from a file (``model_upload``)."""
+    from pycaret_server.model_upload.service import upload_for_pipeline
+
+    up = upload_for_pipeline(db, pipeline_id)
+    if up is None or not up.registered_model_version_id:
+        return None
+    v = db.get(RegisteredModelVersion, up.registered_model_version_id)
+    return (v.registered_model_id, v.id) if v is not None else None
+
+
 def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
     # Session-56 UI merge: include the registered_model_{id,version_id}
     # for this Pipeline so the frontend can deep-link to /models/{id}
@@ -282,6 +291,8 @@ def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
             if rmv is not None:
                 rmv_id = rmv.id
                 rm_id = rmv.registered_model_id
+        if rmv_id is None:
+            rm_id, rmv_id = _upload_version_of(db, p.id) or (None, None)
     return {
         "id": p.id,
         "workspace_id": p.workspace_id,
@@ -529,6 +540,11 @@ def pipeline_input_schema(
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_access(user, db, p.workspace_id)
 
+    from pycaret_server.model_upload.service import input_schema, upload_for_pipeline
+
+    up = upload_for_pipeline(db, p.id)
+    if up is not None:
+        return input_schema(up)
     origin = p.origin_run_id
     if not origin:
         return {"columns": [], "sample_row": {}, "target": None}
@@ -644,6 +660,10 @@ def create_deployment(
         from pycaret_server.tracking import onnx_check
 
         onnx_check.require_enabled()
+    if p.model_id == "upload":
+        from pycaret_server.model_upload.service import require_servable
+
+        require_servable(str((p.params or {}).get("format", "")))
 
     slug = payload.get("endpoint_slug")
     if not isinstance(slug, str) or not _SLUG_RE.match(slug):
@@ -680,6 +700,8 @@ def create_deployment(
         if rmv is not None:
             rmv_id = rmv.id
             rm_id = rmv.registered_model_id
+    if rmv_id is None:
+        rm_id, rmv_id = _upload_version_of(db, p.id) or (None, None)
 
     validation.require_validated(
         db,
@@ -773,6 +795,14 @@ def create_deployment_from_version(
         src_trial = db.get(Trial, v.trial_id)
         if src_trial is not None and src_trial.fitted_pipeline_id:
             pipe_id = src_trial.fitted_pipeline_id
+    if pipe_id is None:
+        # A model imported from a file has no trial: its upload row links the Pipeline.
+        from pycaret_server.model_upload.service import require_servable, upload_for_version
+
+        up = upload_for_version(db, version_id)
+        if up is not None and up.pipeline_id:
+            pipe_id = up.pipeline_id
+            require_servable(up.format)
 
     validation.require_validated(
         db,
@@ -937,6 +967,11 @@ def _deployment_schema(db: Session, d: Deployment) -> dict | None:
     """``{columns, sample_row, target}`` of the data a deployment's model was trained on."""
     if not d.pipeline_id:
         return None
+    from pycaret_server.model_upload.service import input_schema, upload_for_pipeline
+
+    up = upload_for_pipeline(db, d.pipeline_id)
+    if up is not None:
+        return input_schema(up)
     pipe = db.get(Pipeline, d.pipeline_id)
     run = db.get(Run, pipe.origin_run_id) if pipe is not None and pipe.origin_run_id else None
     if run is None:
@@ -2135,6 +2170,10 @@ def list_prediction_logs(
                 "request_sample": r.request_sample,
                 "response_sample": r.response_sample,
                 "user_id": r.user_id,
+                # Audit trail (api-only-ui): which trace, which registered version, which input.
+                "trace_id": r.trace_id,
+                "model_version_id": r.model_version_id,
+                "input_hash": r.input_hash,
             }
             for r in rows
         ],

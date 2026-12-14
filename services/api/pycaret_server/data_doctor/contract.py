@@ -68,6 +68,22 @@ CODES: dict[str, tuple[str, str, str]] = {
         "The newest date in the data is older than the contract allows.",
         "La fecha más reciente de los datos es más antigua de lo que permite el contrato.",
     ),
+    # Stored contracts (``contracts/``): volume bounds and the freshness SLA.
+    "contract_too_many_rows": (
+        "error",
+        "The data has more rows than the contract allows.",
+        "Los datos tienen más filas de las que permite el contrato.",
+    ),
+    "contract_volume_change": (
+        "warn",
+        "The number of rows changed by more than the contract allows since the last check.",
+        "El número de filas cambió más de lo que permite el contrato desde la última comprobación.",
+    ),
+    "contract_sla_missed": (
+        "error",
+        "The data was not brought up to date within the freshness limit of the contract.",
+        "Los datos no se actualizaron dentro del límite de frescura del contrato.",
+    ),
 }
 
 
@@ -105,7 +121,7 @@ def validate_contract(contract: Any) -> list[str]:
                 re.compile(c["regex"])
             except (re.error, TypeError):
                 problems.append(f"column {c['name']!r}: regex does not compile")
-    for key in ("min_rows", "max_age_hours"):
+    for key in ("min_rows", "max_age_hours", "max_rows", "max_row_change_pct", "freshness_sla_hours"):
         v = contract.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0):
             problems.append(f"{key} must be a non-negative number")
@@ -143,8 +159,14 @@ def check_contract(
     now: datetime,
     *,
     total_rows: int | None = None,
+    previous_rows: int | None = None,
+    data_as_of: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """Violations of ``contract`` in ``df``; ``total_rows`` is the size before any sampling."""
+    """Violations of ``contract`` in ``df``; ``total_rows`` is the size before any sampling.
+
+    ``previous_rows`` (rows at the last check) enables ``max_row_change_pct``; ``data_as_of`` (when
+    the data was last brought up to date) enables ``freshness_sla_hours``.
+    """
     problems = validate_contract(contract)
     if problems:
         raise ValueError("; ".join(problems))
@@ -161,6 +183,38 @@ def check_contract(
                 f"Los datos tienen {n} filas y el contrato exige al menos {int(min_rows)}. Carga más datos o baja min_rows.",
             )
         )
+    max_rows = contract.get("max_rows")
+    if max_rows is not None and n > max_rows:
+        out.append(
+            _v(
+                "contract_too_many_rows", None, n,
+                f"The data has {n} rows but the contract allows at most {int(max_rows)}. Check for duplicated loads.",
+                f"Los datos tienen {n} filas y el contrato permite como máximo {int(max_rows)}. Revisa si hay cargas duplicadas.",
+            )
+        )
+    change = contract.get("max_row_change_pct")
+    if change is not None and previous_rows:
+        pct = abs(n - previous_rows) * 100.0 / previous_rows
+        if pct > change:
+            out.append(
+                _v(
+                    "contract_volume_change", None, abs(n - previous_rows),
+                    f"Rows went from {previous_rows} to {n} ({pct:.0f}%); the contract allows {change}%.",
+                    f"Las filas pasaron de {previous_rows} a {n} ({pct:.0f}%); el contrato permite {change}%.",
+                )
+            )
+    sla = contract.get("freshness_sla_hours")
+    if sla is not None and data_as_of is not None:
+        asof = data_as_of if data_as_of.tzinfo else data_as_of.replace(tzinfo=UTC)
+        age = (now - asof).total_seconds() / 3600.0
+        if age > sla:
+            out.append(
+                _v(
+                    "contract_sla_missed", None, 0,
+                    f"The data was last brought up to date {age:.1f} h ago; the contract allows {sla} h.",
+                    f"Los datos se actualizaron por última vez hace {age:.1f} h; el contrato permite {sla} h.",
+                )
+            )
     for spec in contract.get("columns", []):
         name = spec["name"]
         if name not in df.columns:

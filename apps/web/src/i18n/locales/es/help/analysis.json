@@ -1,0 +1,242 @@
+{
+  "pipeline": {
+    "title": "Pipeline",
+    "body": "Los pasos ordenados desde los datos crudos hasta un modelo entrenado: preparar datos, elegir modelos, entrenar y revisar. Al guardar se crea una versión para repetir o comparar después."
+  },
+  "runMetric": {
+    "title": "Métrica",
+    "body": "La puntuación con la que se ordenan los modelos de esta ejecución, como exactitud o error. Si es mejor más alto o más bajo depende de la métrica."
+  },
+  "hpoHistory": {
+    "title": "Progreso de la búsqueda",
+    "body": "El resultado de cada prueba en orden, con el mejor hasta ahora. Una línea que sigue mejorando indica que la búsqueda aún aprende; una plana, que más pruebas quizá no ayuden."
+  },
+  "hpoTrial": {
+    "title": "Prueba",
+    "body": "Un intento con una combinación de ajustes. La tabla lista cada prueba, sus ajustes y su resultado, para ver qué funcionó."
+  },
+  "expPlan": {
+    "title": "Plan de ejecución",
+    "body": "Qué hace la ejecución: comparar muchos modelos, entrenar uno, buscar preprocesado junto con modelos o solo preparar los datos. Comparar es el inicio habitual."
+  },
+  "expModel": {
+    "title": "Modelo",
+    "body": "El algoritmo a entrenar cuando eliges un solo modelo. Los marcados como no disponibles necesitan un paquete no instalado en este servidor."
+  },
+  "expDeleteConfirm": {
+    "title": "Escribe el nombre para confirmar",
+    "body": "Borrar elimina el experimento con todas sus ejecuciones, pruebas y comentarios, y no se deshace. Escribir su nombre evita accidentes."
+  },
+  "fcHoldout": {
+    "title": "Pronóstico vs. real",
+    "body": "El modelo predice un tramo de tiempo que no vio al entrenar y se compara con lo que realmente ocurrió. Si coinciden, pronostica bien."
+  },
+  "fcDecomposition": {
+    "title": "Descomposición",
+    "body": "Separa la serie en tendencia (dirección de largo plazo), estacionalidad (patrón que se repite) y el resto. Muestra qué mueve los números y si las estaciones son reales."
+  },
+  "fcResiduals": {
+    "title": "Residuos",
+    "body": "Las diferencias entre lo predicho y lo real. Deben parecer ruido aleatorio alrededor de cero; los patrones indican que el modelo no capta algo."
+  },
+  "fcAcf": {
+    "title": "Autocorrelación (ACF)",
+    "body": "Cuánto se parece un valor a los de pasos anteriores, por desfase. Las barras fuera de la banda muestran un vínculo real, como un ritmo semanal."
+  },
+  "fcPacf": {
+    "title": "Autocorrelación parcial (PACF)",
+    "body": "Como la ACF pero quita el efecto de los pasos intermedios, mostrando el vínculo directo con cada paso previo. Sirve para elegir cuántos valores pasados usar."
+  },
+  "startQuestion": {
+    "title": "Empieza con una pregunta",
+    "body": "Elige la pregunta de negocio que quieres responder. La app te dice qué datos necesita, entrena modelos por ti y explica la respuesta en lenguaje claro."
+  },
+  "startUseCase": {
+    "title": "Casos de uso",
+    "body": "Configuraciones listas para problemas concretos con opciones predefinidas. Úsalas si ya sabes qué tipo de modelo quieres entrenar."
+  },
+  "startColumnRole": {
+    "title": "Rol de la columna",
+    "body": "Indica a la app qué columna de tu archivo cumple este papel, como id de cliente, fecha o importe. Una elección errónea da resultados erróneos; revisa nombres y ejemplos."
+  },
+  "anColumnPair": {
+    "title": "Columna a comparar",
+    "body": "Una de las columnas que usa la prueba. Elige la que contiene los valores que quieres comparar; la prueba los lee fila por fila."
+  },
+  "anCovariates": {
+    "title": "Covariables",
+    "body": "Columnas extra que también afectan al resultado, como edad o temporada. Incluirlas quita su efecto y hace más justa la comparación principal. Separa los nombres con comas."
+  },
+  "anDateColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna con la fecha u hora de cada fila. El análisis ordena las filas con ella para seguir la serie en el tiempo."
+  },
+  "anEventColumn": {
+    "title": "Columna de evento",
+    "body": "Una columna con 1 si el evento ocurrió (por ejemplo, el cliente se fue) y 0 si aún no ocurre. Indica qué filas terminaron en el evento."
+  },
+  "anGroupColumn": {
+    "title": "Columna de grupo",
+    "body": "La columna que divide las filas en grupos para comparar, como tipo de plan o región. Déjala vacía si el análisis aplica a todas las filas juntas."
+  },
+  "anGroupingColumn": {
+    "title": "Columna de agrupación",
+    "body": "La columna de categorías que define los grupos a comparar. Cada valor distinto forma un grupo."
+  },
+  "anHorizon": {
+    "title": "Horizonte",
+    "body": "Hasta dónde pronosticar, contado en periodos de tus datos (días, semanas, meses). Un horizonte más largo es más incierto."
+  },
+  "anMeasureColumn": {
+    "title": "Columna de medida",
+    "body": "La columna numérica que quieres comparar entre grupos, como el valor del pedido o el tiempo de entrega."
+  },
+  "anName": {
+    "title": "Nombre del análisis",
+    "body": "Un nombre corto para encontrar este análisis después en la lista. No cambia el resultado."
+  },
+  "anOrder": {
+    "title": "Orden (p,d,q)",
+    "body": "Tres números enteros que dan forma a un pronóstico ARIMA: cuántos valores pasados usa, cuántas veces diferencia la serie para quitar tendencia y cuántos errores pasados usa. Si dudas, prueba 1,1,1."
+  },
+  "anParameters": {
+    "title": "Parámetros",
+    "body": "Las columnas y opciones que necesita este tipo de análisis. Las obligatorias deben completarse antes de previsualizar o guardar."
+  },
+  "anPredictors": {
+    "title": "Predictores",
+    "body": "Las columnas que se usan para explicar la columna de respuesta. Separa los nombres con comas. Usa columnas que conocerías antes de que ocurra el resultado."
+  },
+  "anResponse": {
+    "title": "Columna de respuesta",
+    "body": "La columna que quieres explicar o predecir. Las demás columnas se comparan contra ella."
+  },
+  "anSeriesColumn": {
+    "title": "Columna de serie",
+    "body": "Una columna que identifica series separadas, como una por producto o tienda. Cada valor se pronostica por separado."
+  },
+  "anTimeColumn": {
+    "title": "Columna de tiempo",
+    "body": "Cuánto tiempo se observó cada fila, hasta el evento o hasta que se dejó de observar. Usa la misma unidad en todas las filas, por ejemplo días."
+  },
+  "anValueColumn": {
+    "title": "Columna de valor",
+    "body": "La columna numérica a pronosticar, como las ventas diarias."
+  },
+  "cfFixed": {
+    "title": "Mantener fijas",
+    "body": "Variables que la búsqueda no debe cambiar. Las bloqueadas no se pueden cambiar en la realidad o están protegidas. Fijar más variables da consejos más fáciles de aplicar."
+  },
+  "cfMaxChanges": {
+    "title": "Máximo de cambios",
+    "body": "Cuántas variables puede cambiar la búsqueda a la vez. Menos cambios son más simples de aplicar, pero quizá no logren el objetivo."
+  },
+  "cfWanted": {
+    "title": "Resultado deseado",
+    "body": "El resultado que te gustaría que el modelo diera para esta fila. La búsqueda encuentra los cambios más pequeños para lograrlo."
+  },
+  "designerAction": {
+    "title": "Acción sugerida",
+    "body": "El siguiente paso que recomienda el asistente. Es solo un consejo: nada se ejecuta hasta que lo apruebes."
+  },
+  "designerConfig": {
+    "title": "Configuración sugerida",
+    "body": "Los ajustes que propone el asistente, en JSON. Revísalos; tú decides si usarlos para crear el experimento."
+  },
+  "designerDataset": {
+    "title": "Dataset",
+    "body": "La tabla que mira el asistente para diseñar el experimento. Lee nombres y tipos de columnas para sugerir ajustes."
+  },
+  "designerGoal": {
+    "title": "Objetivo",
+    "body": "Describe con palabras simples qué quieres saber o predecir. Cuanto más claro el objetivo, mejores los ajustes sugeridos."
+  },
+  "designerReasoning": {
+    "title": "Razonamiento",
+    "body": "Por qué el asistente sugiere esto. Úsalo para comprobar que entendió tu objetivo y tus datos."
+  },
+  "designerRisk": {
+    "title": "Alertas de riesgo",
+    "body": "Cosas que podrían hacer engañoso el resultado, como pocas filas o una columna que filtra la respuesta. Revísalas antes de entrenar."
+  },
+  "fairAttributeName": {
+    "title": "Nombre del conjunto",
+    "body": "Un nombre para el atributo sensible que defines, como Rango de edad. Etiqueta la comparación de grupos en el informe."
+  },
+  "fairCustomGroups": {
+    "title": "Grupos personalizados",
+    "body": "Define tus propios grupos con reglas sobre columnas, por ejemplo edad de 65 o más. El informe compara los resultados entre ellos."
+  },
+  "fairGroupLabel": {
+    "title": "Nombre del grupo",
+    "body": "El nombre que se muestra para este grupo en los resultados, como Mayores de 65."
+  },
+  "fairRule": {
+    "title": "Regla del grupo",
+    "body": "Una condición sobre una columna. Una fila pertenece al grupo si se cumplen todas sus reglas. Usa \"en\" con una lista separada por comas para varios valores."
+  },
+  "forecastRetailEvents": {
+    "title": "Eventos comerciales",
+    "body": "Agrega al pronóstico picos de compra conocidos, como Black Friday o Navidad, para que esos picos no se confundan con ruido."
+  },
+  "hpoChoices": {
+    "title": "Opciones",
+    "body": "Los valores entre los que puede elegir la búsqueda, separados por comas. Solo se prueban estos."
+  },
+  "hpoParamName": {
+    "title": "Nombre del ajuste",
+    "body": "El nombre exacto del ajuste del modelo a buscar, como learning_rate. Un nombre incorrecto hace fallar la prueba."
+  },
+  "hpoParamType": {
+    "title": "Tipo de ajuste",
+    "body": "Número decimal, número entero, lista de opciones o verdadero/falso. Decide cómo se sortean los valores."
+  },
+  "hpoRangeBound": {
+    "title": "Límite del rango",
+    "body": "El valor más bajo y más alto que puede probar la búsqueda. Un rango amplio explora más; uno estrecho converge antes."
+  },
+  "hpoSpace": {
+    "title": "Espacio de búsqueda",
+    "body": "Los ajustes que la búsqueda puede cambiar y los valores permitidos de cada uno. Solo prueba combinaciones dentro de este espacio."
+  },
+  "hpoWhen": {
+    "title": "Solo cuando",
+    "body": "Hace que este ajuste cuente solo si otro ajuste tiene ciertos valores, por ejemplo una opción de kernel solo para un algoritmo. Evita combinaciones inútiles."
+  },
+  "newExpName": {
+    "title": "Nombre del experimento",
+    "body": "Un nombre corto para encontrar este experimento después. No afecta al entrenamiento."
+  },
+  "optConstraintValue": {
+    "title": "Valor del límite",
+    "body": "El mayor valor que puede tener la métrica restringida. Las pruebas que lo superan se marcan como que rompen un límite y no se eligen como mejores."
+  },
+  "optDirection": {
+    "title": "Dirección",
+    "body": "Maximizar si un valor más alto es mejor, como la exactitud. Minimizar si uno más bajo es mejor, como el error."
+  },
+  "optMaxTrials": {
+    "title": "Máximo de pruebas",
+    "body": "El máximo de intentos que hará la búsqueda. Más pruebas pueden hallar mejores ajustes pero cuestan más tiempo."
+  },
+  "optMetric": {
+    "title": "Métrica",
+    "body": "La puntuación que la búsqueda intenta mejorar. Elige la que refleje lo que importa en tu caso."
+  },
+  "optName": {
+    "title": "Nombre del estudio",
+    "body": "Un nombre corto para encontrar esta búsqueda después en la lista."
+  },
+  "optParallelism": {
+    "title": "Pruebas en paralelo",
+    "body": "Cuántas pruebas corren a la vez. Más es más rápido pero usa más cómputo, y las pruebas siguientes aprenden menos de las anteriores."
+  },
+  "optTimeout": {
+    "title": "Límite de tiempo",
+    "body": "Los minutos máximos que puede correr la búsqueda. Se detiene al llegar a este límite o al de pruebas, lo que ocurra primero. Vacío es sin límite de tiempo."
+  },
+  "tuneIterations": {
+    "title": "Iteraciones",
+    "body": "Cuántas combinaciones aleatorias de ajustes se prueban. Más iteraciones cubren más opciones pero tardan más."
+  }
+}

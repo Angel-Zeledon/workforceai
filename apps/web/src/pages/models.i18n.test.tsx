@@ -50,6 +50,10 @@ const version = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+// INT22: the governance cards and comments (govern2) have their own tests; their API is not mocked here.
+vi.mock('@/components/govern2/AliasesCard', () => ({ AliasesCard: () => null }));
+vi.mock('@/components/govern2/TransfersCard', () => ({ TransfersCard: () => null }));
+vi.mock('@/components/govern2/CiLinksCard', () => ({ CiLinksCard: () => null }));
 vi.mock('@/api/endpoints', () => ({
   registryApi: {
     list: () => m.modelList(),
@@ -186,6 +190,11 @@ describe('no raw literals', () => {
       'Trained on Q3 data',
       '/churn-prod',
       /^[a-d]{8}…$/,
+      // the model's comments (govern2 CommentsPanel): author, avatar letter, body, timestamps
+      'A',
+      'Alice',
+      'Looks good',
+      /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M$/,
     ];
     expectNoRawLiterals(document.body, { allow });
 

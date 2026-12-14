@@ -232,6 +232,10 @@ class DeploymentRegistry:
             from pycaret_server.tracking import onnx_check
 
             onnx_check.require_enabled()
+        if type(obj).__name__ in ("UploadedModel", "UploadedClassifier"):
+            from pycaret_server.model_upload.service import require_servable
+
+            require_servable(str(getattr(obj, "fmt", "")))
         return obj
 
 

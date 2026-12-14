@@ -12,10 +12,12 @@
  * else requests a promotion.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { PushToHubDialog } from '@/components/integrations/PushToHubDialog';
 import { pushBlockedByLicense } from '@/components/integrations/integrations.helpers';
 import { Dialog } from '@/components/Dialog';
@@ -486,6 +488,7 @@ export function RegisteredModelDetail() {
           onConfirm={() => deleteModel.mutate()}
         />
       )}
+      <LineageToggle wsId={wsId} kind="registered_model" id={modelId} />
     </div>
   );
 }
@@ -716,9 +719,9 @@ function DeployDialog({
     >
       <div className="space-y-4">
         <div>
-          <label className="field" htmlFor="dep-slug">
+          <HelpLabel htmlFor="dep-slug" help="deploy.rmDeploySlug">
             {t('deployDialog.slugLabel')} <span className="text-danger-700 dark:text-danger-400" aria-hidden>*</span>
-          </label>
+          </HelpLabel>
           <input
             id="dep-slug"
             className="input"
@@ -752,9 +755,9 @@ function DeployDialog({
         </div>
 
         <div>
-          <label className="field" htmlFor="dep-auth">
+          <HelpLabel htmlFor="dep-auth" help="deploy.accessMode">
             {t('deployDialog.authLabel')}
-          </label>
+          </HelpLabel>
           <select
             id="dep-auth"
             className="input"
@@ -822,9 +825,9 @@ function DeleteModelDialog({
           </p>
         ) : (
           <div>
-            <label className="field" htmlFor="del-model-name">
+            <HelpLabel htmlFor="del-model-name" help="workspace.rmConfirmName">
               {t('modelDetail.deleteTypeName')}
-            </label>
+            </HelpLabel>
             <input
               id="del-model-name"
               className="input w-full"

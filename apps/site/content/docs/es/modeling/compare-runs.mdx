@@ -1,0 +1,31 @@
+---
+title: "Comparar ejecuciones y estimar antes de empezar"
+description: "Mira qué cambió entre dos ejecuciones y cuánto tardará y costará probablemente una nueva, antes de pulsar iniciar."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Dos pantallas que evitan adivinar: la comparación de ejecuciones y la estimación que se muestra antes de empezar.
+
+## Comparar dos ejecuciones
+
+Abre una ejecución y elige la pestaña **Cambios** (o **Ejecuciones** dentro de los resultados de un pipeline), y luego elige otra ejecución del mismo experimento. Verás:
+
+- **Métrica principal**: el valor en cada ejecución, la diferencia y si mejoró o empeoró (en los errores, menos es mejor).
+- **Qué probablemente la movió**: las áreas que cambiaron, como datos, variables, hiperparámetros, otros ajustes y la semilla aleatoria.
+- **Detalle** de cada área: filas y celdas vacías, columnas cuya media o dispersión cambió, variables añadidas o quitadas y los ajustes que difieren.
+
+El orden de las causas es una regla práctica: los cambios en los datos suelen importar más que los de variables, que suelen importar más que los de hiperparámetros. No es una prueba de que un cambio causó el movimiento. Solo cambiar la semilla puede mover un poco una métrica, así que las diferencias pequeñas pueden ser ruido.
+
+Usa **Intercambiar base y otra** para leer los cambios al revés. Los mismos datos están en `GET /api/v1/runs/{run_id}/diff/{other_run_id}`.
+
+## Estimar antes de empezar
+
+Al crear un experimento, una tarjeta sobre el botón **Crear y ejecutar** muestra un rango de tiempo y, si tu administrador definió precios, un rango de costo. El rango sale de las ejecuciones terminadas de este espacio de trabajo con la misma tarea; con menos de tres usa una estimación aproximada y lo dice. La estimación nunca impide empezar.
+
+El mismo cálculo es `POST /api/v1/runs/estimate` con las filas, columnas y tipos de modelo que piensas entrenar.
+
+## Trabajos de entrenamiento
+
+El formulario de un trabajo de entrenamiento muestra lo máximo que puede usar: nodos por GPUs o núcleos por el límite de tiempo. Es un tope, porque un trabajo que termina antes cuesta menos. Los precios vienen de **Ajustes > Costos**.

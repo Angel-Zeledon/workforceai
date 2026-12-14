@@ -153,8 +153,9 @@ def test_new_roles_are_narrow():
         ("POST", f"{API}/validation-findings/{{finding_id}}/recheck", "workspace.read"),
         ("POST", f"{API}/validation-findings/{{finding_id}}/respond", "workspace.read"),
         ("PUT", f"{API}/workspaces/{{workspace_id}}/validation-settings", "settings.manage"),
-        ("GET", f"{API}/deployments/{{deployment_id}}/evidence-packs", "audit.read"),
-        ("POST", f"{API}/workspaces/{{workspace_id}}/audit-chain/verify", "audit.read"),
+        # Evidence: membership; the handler's EVIDENCE_ROLES (admins + validator) is the gate.
+        ("GET", f"{API}/deployments/{{deployment_id}}/evidence-packs", "workspace.read"),
+        ("POST", f"{API}/workspaces/{{workspace_id}}/audit-chain/verify", "workspace.read"),
         # Platform administration.
         ("PUT", f"{API}/workspaces/{{workspace_id}}/saml", "settings.manage"),
         ("POST", f"{API}/workspaces/{{workspace_id}}/scim-tokens", "member.manage"),
@@ -229,9 +230,13 @@ def test_narrow_roles_cannot_manage_connections(client, role):  # noqa: F811
     _uid, h = add_user(ws, f"{role}@example.com", role)
     r = _secret(client, h, ws)
     assert r.status_code == 403
-    if role in ("analyst", "annotator"):
+    if role == "analyst":
         assert r.json()["code"] == "role_lacks_permission"
         assert r.json()["params"]["permission"] == "connection.manage"
+    if role == "annotator":
+        # INT22: the labeling wall (inside authz.prepare_request) answers first:
+        # an annotator reaches only labeling routes (tests/test_labeling.py).
+        assert r.json()["code"] == "annotator_access_only"
 
 
 def _upload(c, h, ws):

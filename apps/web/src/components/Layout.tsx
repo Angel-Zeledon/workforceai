@@ -2,7 +2,7 @@ import { DemoBanner } from '@/components/Demo';
 import { TransferBanner } from '@/components/TransferBanner';
 import { OfflineBanner } from '@/components/workspace/OfflineBanner';
 import { MfaRequiredBanner } from '@/components/workspace/MfaRequiredBanner';
-import { Suspense } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/state/auth';
@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Activity,
   ArrowLeft,
+  ChevronDown,
+  ChevronRight,
   CircleHelp,
   GraduationCap,
   Globe,
@@ -33,13 +35,24 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
 import { BrandMark } from '@/components/BrandMark';
 import { ContextSwitcher } from '@/components/ContextSwitcher';
-import { MobileTabBar, type TabItem } from '@/components/MobileTabBar';
+import { MobileTabBar, type TabGroup, type TabItem } from '@/components/MobileTabBar';
 import { resolveTheme, useUIPrefs } from '@/state/uiPrefs';
 import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 import { Breadcrumbs, BreadcrumbHost } from '@/nav/Breadcrumbs';
 import { useBreadcrumbs } from '@/nav/useBreadcrumbs';
 import { parentCrumb, sectionHref } from '@/nav/resolve';
-import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
+import {
+  SETTINGS_NAV,
+  groupOfSection,
+  navGroup,
+  type NavGroupId,
+  type NavItemDef,
+  type NavLevel,
+  type NavSection,
+} from '@/nav/routes';
+import { isGroupOpen, navLayoutFor } from '@/nav/personas';
+import { useNavGroupsOpen, usePersonas } from '@/state/uiState';
+import { useTrackRecents } from '@/nav/useTrackRecents';
 import { resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import { DownloadTray } from '@/components/DownloadTray';
@@ -49,7 +62,6 @@ import {
   landingPath,
   readNavMemory,
   useTrackLastProject,
-  workspaceLandingPath,
 } from '@/nav/lastProject';
 
 const FOCUS_RING =
@@ -66,20 +78,38 @@ interface ShellItem {
   icon: LucideIcon;
   to: string;
   active: boolean;
-  /** Pages listed under the item (workspace context only). */
-  children?: ShellItem[];
+  /** The page arrives with a later update (placeholder route). */
+  soon?: boolean;
 }
+
+/** One resolved sidebar group. */
+interface ShellGroup {
+  id: NavGroupId;
+  label: string;
+  icon: LucideIcon;
+  items: ShellItem[];
+  /** Shows its items (preset, the person's own choice, or holds the current page). */
+  open: boolean;
+  /** Holds the current page. */
+  active: boolean;
+}
+
+/** The notification bell (inbox-activity). */
+const InboxBell = lazy(() => import('@/components/inbox/InboxBell').then((m) => ({ default: m.InboxBell })));
 
 /**
  * Authenticated app shell (spec 2.3).
  *
  * - Sidebar (md and up, 232px, collapsible to a 56px rail): brand, context
- *   switcher (workspace -> project), the nav of that level (the same 7 items on every
- *   screen: Projects, Overview, Data, Pipelines, Runs, Models, Deployments), footer with Settings, Help and the user menu.
+ *   switcher (workspace -> project), seven groups (Home, Data, Analyze, Build,
+ *   AI, Ship, Automate; nav-personas) ordered and opened by the person's
+ *   persona preset, footer with Settings, Help and the user menu. The rail
+ *   shows one icon per group.
  * - Top bar: the registry breadcrumb, search (Ctrl K) and a theme toggle;
  *   under md also an up-arrow to the breadcrumb parent and a compact context
  *   chip.
- * - Under md a bottom tab bar replaces the sidebar (`MobileTabBar`).
+ * - Under md a bottom tab bar replaces the sidebar (`MobileTabBar`): Home
+ *   plus the persona's three groups, and "More" with every group.
  *
  * The active item comes from the route registry's section, so flat URLs
  * (`/runs/:id`, `/deployments/:id`) highlight the right item.
@@ -102,6 +132,7 @@ export function Layout() {
 
   const nav = useNavContext();
   useTrackLastProject();
+  useTrackRecents();
   usePipelinePlacesSync(nav.level === 'project' ? nav.projectId : undefined);
   const landing = useLandingRedirect(!me.isFetching);
 
@@ -124,7 +155,7 @@ export function Layout() {
     nav.entities.workspace?.name ?? workspaces.data?.find((w) => w.id === ctxWsId)?.name;
   const projectName = ctxProjectId ? nav.entities.project?.name : undefined;
 
-  // The list never changes with the screen; only the targets do.
+  // The items never change with the screen; only the targets do.
   const rememberedProjectId =
     !ctxProjectId && ctxWsId && user?.id ? readNavMemory(user.id).byWorkspace[ctxWsId] : undefined;
   // Same query as the context switcher, so it is fetched once.
@@ -135,30 +166,30 @@ export function Layout() {
     staleTime: 30_000,
   });
   const projectIds = wsProjects.data?.map((p) => p.id);
-  const items: ShellItem[] = MAIN_NAV.map((d: NavItemDef) => {
-    const target = resolveNavTarget(d, {
-      wsId: ctxWsId,
-      projectId: ctxProjectId,
-      rememberedProjectId,
-      projectIds,
-    });
+  const toItem = (d: NavItemDef): ShellItem => ({
+    key: d.section,
+    section: d.section,
+    label: t(`sections.${d.label}`),
+    icon: d.icon,
+    to: resolveNavTarget(d, { wsId: ctxWsId, projectId: ctxProjectId, rememberedProjectId, projectIds }).to,
+    active: nav.section === d.section,
+    soon: d.placeholder,
+  });
+
+  // Persona preset: group order, open groups, mobile tabs (nothing hidden).
+  const { personas } = usePersonas();
+  const layout = useMemo(() => navLayoutFor(personas), [personas]);
+  const [manualOpen, setGroupOpen] = useNavGroupsOpen();
+  const activeGroup = groupOfSection(nav.section);
+  const groups: ShellGroup[] = layout.order.map((id) => {
+    const def = navGroup(id);
     return {
-      key: d.section,
-      section: d.section,
-      label: t(`sections.${d.label}`),
-      icon: d.icon,
-      to: target.to,
-      active: nav.section === d.section,
-      children: ctxWsId
-        ? (d.children ?? []).map((c) => ({
-            key: c.key,
-            section: d.section,
-            label: t(`subItems.${c.label}`),
-            icon: c.icon,
-            to: sectionHref(c.routeId, { wsId: ctxWsId }, 'workspace') ?? '/',
-            active: nav.route?.id === c.routeId,
-          }))
-        : [],
+      id,
+      label: t(`groups.${def.label}`),
+      icon: def.icon,
+      items: def.items.map(toItem),
+      open: isGroupOpen(id, layout, manualOpen, activeGroup),
+      active: activeGroup === id,
     };
   });
   const settings: ShellItem | null = ctxWsId
@@ -171,7 +202,8 @@ export function Layout() {
         active: nav.section === 'settings',
       }
     : null;
-  const homeTo = ctxWsId ? workspaceLandingPath(user?.id, ctxWsId) : landingPath(user?.id);
+  // The brand goes to the workspace Home (role home) once there is a workspace.
+  const homeTo = ctxWsId ? `/workspaces/${ctxWsId}` : landingPath(user?.id);
 
   // Revokes the session, wipes cached data and per-user storage, and signs
   // out other tabs; the route gate then lands this tab on /login.
@@ -192,12 +224,19 @@ export function Layout() {
     />
   );
 
-  // Mobile: a fixed set of four tabs + More (the rest, Settings, account links).
-  const mobileTabs: TabItem[] = MOBILE_TAB_SECTIONS.map((sec) => items.find((i) => i.section === sec)!);
-  const mobileMore: TabItem[] = [
-    ...items.filter((i) => !MOBILE_TAB_SECTIONS.includes(i.section)),
-    ...items.flatMap((i) => i.children ?? []),
-    ...(settings ? [settings] : []),
+  // Mobile: Home + the persona's three groups, then More (every group, Settings, account links).
+  const groupTab = (g: ShellGroup): TabItem => {
+    const target = g.items.find((i) => i.active) ?? g.items[0]!;
+    return { key: `group-${g.id}`, label: g.label, icon: g.icon, to: target.to, active: g.active };
+  };
+  const homeItem = groups.find((g) => g.id === 'home')!.items[0]!;
+  const mobileTabs: TabItem[] = [
+    { ...homeItem, active: homeItem.active },
+    ...layout.mobile.map((id) => groupTab(groups.find((g) => g.id === id)!)),
+  ];
+  const mobileMore: TabGroup[] = [
+    ...groups.map((g) => ({ key: g.id, label: g.label, items: g.items })),
+    ...(settings ? [{ key: 'settings', label: settings.label, items: [settings] }] : []),
   ];
 
   return (
@@ -259,26 +298,30 @@ export function Layout() {
               collapsed ? 'flex flex-col items-center gap-1.5' : 'px-2.5'
             }`}
           >
-            <ul className={collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-0.5'}>
-              {items.map((d) => (
-                <li key={d.key}>
-                  <SidebarLink
-                    item={d}
-                    collapsed={collapsed}
-                    current={d.active && !(d.children ?? []).some((c) => c.active)}
-                  />
-                  {d.children?.length ? (
-                    <ul className={collapsed ? 'mt-1.5 flex flex-col items-center gap-1.5' : 'mt-0.5 space-y-0.5 pl-5'}>
-                      {d.children.map((c) => (
-                        <li key={c.key}>
-                          <SidebarLink item={c} collapsed={collapsed} sub />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            {collapsed ? (
+              <ul className="flex flex-col items-center gap-1.5">
+                {groups.map((g) => {
+                  const target = g.items.find((i) => i.active) ?? g.items[0]!;
+                  return (
+                    <li key={g.id}>
+                      <SidebarLink
+                        item={{ key: g.id, section: target.section, label: g.label, icon: g.icon, to: target.to, active: g.active }}
+                        collapsed
+                        current={g.active && target.active}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <ul className="space-y-1">
+                {groups.map((g) => (
+                  <li key={g.id}>
+                    <SidebarGroup group={g} onToggle={(open) => setGroupOpen(g.id, open)} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </nav>
 
           <div
@@ -350,7 +393,7 @@ export function Layout() {
 
         <MobileTabBar
           tabs={mobileTabs}
-          more={mobileMore}
+          moreGroups={mobileMore}
           sheetFooter={
             <AccountLinks
               user={user}
@@ -485,6 +528,9 @@ function TopBar({ mobileSwitcher }: { mobileSwitcher: ReactNode }) {
       <div className="md:hidden min-w-0 shrink">{mobileSwitcher}</div>
       <Breadcrumbs className="flex-1 overflow-hidden" />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <Suspense fallback={null}>
+          <InboxBell />
+        </Suspense>
         <button
           type="button"
           onClick={openPalette}
@@ -528,6 +574,19 @@ function navItemClass(active: boolean, collapsed: boolean): string {
     : `w-full flex items-center gap-2.5 rounded-[9px] px-2.5 py-[7px] text-[13.5px] font-medium transition-colors ${FOCUS_RING} ${tone}`;
 }
 
+/** "Soon" next to an item whose page arrives with a later update (visual only; the page says it in full). */
+function SoonBadge() {
+  const { t } = useTranslation('nav');
+  return (
+    <span
+      aria-hidden
+      className="ml-auto shrink-0 rounded bg-ink-100 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-500 dark:bg-ink-800 dark:text-ink-400"
+    >
+      {t('soonBadge')}
+    </span>
+  );
+}
+
 function SidebarLink({
   item,
   collapsed,
@@ -545,6 +604,7 @@ function SidebarLink({
     <>
       <item.icon size={collapsed ? 18 : sub ? 15 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
       {!collapsed && <span className="truncate">{item.label}</span>}
+      {!collapsed && item.soon && <SoonBadge />}
     </>
   );
   const cls = navItemClass(item.active, collapsed);
@@ -558,6 +618,39 @@ function SidebarLink({
     >
       {inner}
     </Link>
+  );
+}
+
+/** A sidebar group: a heading that opens / closes it, then its items. */
+function SidebarGroup({ group, onToggle }: { group: ShellGroup; onToggle: (open: boolean) => void }) {
+  const { t } = useTranslation('nav');
+  const listId = `nav-group-${group.id}`;
+  const Chevron = group.open ? ChevronDown : ChevronRight;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => onToggle(!group.open)}
+        aria-expanded={group.open}
+        aria-controls={listId}
+        title={t('groupToggle', { group: group.label })}
+        className={`flex w-full items-center gap-1.5 rounded-md px-2.5 pb-1 pt-2 text-left text-[11px] font-semibold uppercase tracking-wider transition-colors ${FOCUS_RING} ${
+          group.active ? 'text-accent-700 dark:text-accent-400' : 'text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'
+        }`}
+      >
+        <span className="flex-1 truncate">{group.label}</span>
+        <Chevron size={13} aria-hidden className="shrink-0" />
+      </button>
+      {group.open && (
+        <ul id={listId} aria-label={group.label} className="space-y-0.5">
+          {group.items.map((i) => (
+            <li key={i.key}>
+              <SidebarLink item={i} collapsed={false} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

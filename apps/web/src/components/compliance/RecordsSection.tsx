@@ -110,10 +110,8 @@ export function RecordsSection({ deploymentId, state, lang }: SectionProps) {
             {t('compliance.records.logOutputs')}
           </label>
           <div>
-            <label htmlFor="rk-retention" className={LABEL}>
-              {t('compliance.records.retention')}
-              <HelpTip id="deploy.retention" />
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="rk-retention" className={LABEL}>
+              {t('compliance.records.retention')}</label><HelpTip id="deploy.retention" /></span>
             <Select
               id="rk-retention"
               disabled={!admin}
@@ -126,10 +124,8 @@ export function RecordsSection({ deploymentId, state, lang }: SectionProps) {
             </p>
           </div>
           <div>
-            <label htmlFor="rk-masked" className={LABEL}>
-              {t('compliance.records.masked')}
-              <HelpTip id="deploy.piiMasking" />
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="rk-masked" className={LABEL}>
+              {t('compliance.records.masked')}</label><HelpTip id="deploy.piiMasking" /></span>
             <input
               id="rk-masked"
               className={INPUT}

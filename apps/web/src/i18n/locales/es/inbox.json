@@ -1,0 +1,261 @@
+{
+  "title": "Bandeja",
+  "subtitle": "Lo que te necesita, lo que cambió y lo que sigues, en un solo lugar.",
+  "tabs": {
+    "inbox": "Bandeja",
+    "approvals": "Aprobaciones",
+    "activity": "Actividad",
+    "following": "Siguiendo",
+    "settings": "Ajustes"
+  },
+  "bell": {
+    "label": "Notificaciones",
+    "labelUnread_one": "Notificaciones, {{count}} sin leer",
+    "labelUnread_other": "Notificaciones, {{count}} sin leer",
+    "empty": "Estás al día.",
+    "openInbox": "Abrir la bandeja",
+    "markAllRead": "Marcar todo como leído",
+    "loading": "Cargando...",
+    "error": "No se pudieron cargar tus notificaciones."
+  },
+  "categories": {
+    "mention": "Menciones",
+    "approval": "Aprobaciones para ti",
+    "failure": "Fallos y alertas",
+    "request": "Tus solicitudes",
+    "watch": "Elementos que sigues",
+    "system": "Sistema"
+  },
+  "all": "Todo",
+  "severity": {
+    "info": "Info",
+    "warning": "Aviso",
+    "error": "Error"
+  },
+  "reasons": {
+    "mention": "Te mencionaron",
+    "assigned": "Te necesita",
+    "owner": "Es tuyo",
+    "watch": "Lo sigues"
+  },
+  "verbs": {
+    "run": {
+      "succeeded": "Ejecución terminada",
+      "failed": "La ejecución falló",
+      "cancelled": "Ejecución cancelada"
+    },
+    "deployment": {
+      "created": "Endpoint creado",
+      "deleted": "Endpoint eliminado",
+      "rollback": "Endpoint revertido",
+      "challenger_promoted": "Retador promovido",
+      "decision_rule_recalibrated": "Regla de decisión recalibrada",
+      "slo_breached": "El endpoint no cumplió sus objetivos",
+      "slo_recovered": "El endpoint volvió a cumplir sus objetivos",
+      "rollout_started": "Despliegue gradual iniciado",
+      "rollout_completed": "Despliegue gradual completado",
+      "rollout_rolled_back": "Despliegue gradual revertido"
+    },
+    "approval": {
+      "requested": "Aprobación solicitada",
+      "approved": "Solicitud aprobada",
+      "rejected": "Solicitud rechazada"
+    },
+    "validation": {
+      "requested": "Validación solicitada",
+      "decided": "Validación decidida",
+      "override": "Excepción de emergencia",
+      "monitoring": "Informe de monitorización"
+    },
+    "drift": {
+      "alert": "Alerta de deriva"
+    },
+    "fairness": {
+      "flag": "Aviso de equidad"
+    },
+    "llm": {
+      "alert": "Alerta de LLM"
+    },
+    "genai": {
+      "alert": "Alerta de IA generativa"
+    },
+    "retrain": {
+      "decision": "Reentrenamiento decidido"
+    },
+    "schedule": {
+      "failed": "La programación falló"
+    },
+    "data_source": {
+      "changed": "Cambiaron las columnas del dataset",
+      "refresh_failed": "Falló la actualización del dataset"
+    },
+    "data_validation": {
+      "failed": "La comprobación de datos falló",
+      "warning": "Aviso en la comprobación de datos"
+    },
+    "monitor": {
+      "alert": "Alerta del monitor"
+    },
+    "registry": {
+      "version_created": "Versión de modelo creada",
+      "version_imported": "Versión de modelo importada",
+      "stage_changed": "Cambió la etapa del modelo",
+      "alias_moved": "Alias movido",
+      "alias_removed": "Alias eliminado"
+    },
+    "pipeline_run": {
+      "succeeded": "Ejecución de pipeline terminada",
+      "failed": "La ejecución del pipeline falló",
+      "cancelled": "Ejecución de pipeline cancelada"
+    },
+    "cost": {
+      "budget": {
+        "warning": "Aviso de presupuesto",
+        "exceeded": "Presupuesto superado"
+      }
+    },
+    "comment": {
+      "created": "Comentario nuevo",
+      "mentioned": "Te mencionaron"
+    },
+    "test": {
+      "message": "Mensaje de prueba"
+    }
+  },
+  "item": {
+    "by": "por {{name}}",
+    "open": "Abrir",
+    "markRead": "Marcar como leído",
+    "markUnread": "Marcar como no leído",
+    "unread": "Sin leer",
+    "system": "Sistema"
+  },
+  "list": {
+    "empty": "Aún no hay nada. Los eventos de lo que posees o sigues aparecerán aquí a medida que ocurran.",
+    "emptyUnread": "No hay elementos sin leer.",
+    "unreadOnly": "Solo sin leer",
+    "category": "Tipo",
+    "markAllRead": "Marcar todo como leído",
+    "more": "Cargar más",
+    "error": "No se pudo cargar la bandeja."
+  },
+  "approvals": {
+    "title": "Esperando una decisión",
+    "lead": "Todas las aprobaciones de este espacio de trabajo en una lista. Cada decisión se toma con las mismas reglas que en su propia página.",
+    "empty": "No hay nada esperando una decisión.",
+    "toDecide_one": "{{count}} para que decidas",
+    "toDecide_other": "{{count}} para que decidas",
+    "onlyMine": "Solo lo que puedo decidir",
+    "kind": "Tipo",
+    "allKinds": "Todos los tipos",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "open": "Abrir",
+    "requestedBy": "Solicitado por {{name}}",
+    "yours": "Lo pediste tú",
+    "cannotDecide": "Espera a otra persona",
+    "reasonTitle": "¿Por qué lo rechazas?",
+    "reasonLabel": "Motivo",
+    "reasonHint": "La persona que lo pidió lo verá.",
+    "confirmReject": "Rechazar",
+    "cancel": "Cancelar",
+    "done": "Decisión guardada.",
+    "error": "No se pudieron cargar las aprobaciones.",
+    "partial": "No se pudieron leer algunos tipos y faltan en esta lista: {{kinds}}.",
+    "kinds": {
+      "model_go_live": "Salida a producción de un modelo",
+      "deploy_canary": "Promoción de retador",
+      "pipeline_step": "Paso de pipeline",
+      "model_validation": "Validación independiente",
+      "registry_promotion": "Promoción en el registro",
+      "ownership_transfer": "Propiedad del espacio de trabajo",
+      "agent_tool_call": "Acción de un agente",
+      "llm_consultation": "Sugerencia del asistente"
+    }
+  },
+  "activity": {
+    "title": "Qué cambió",
+    "empty": "Aún no ha pasado nada aquí.",
+    "more": "Cargar más",
+    "error": "No se pudo cargar la actividad.",
+    "scopeWorkspace": "Todo el espacio de trabajo",
+    "kind": "Tipo"
+  },
+  "watch": {
+    "follow": "Seguir",
+    "following": "Siguiendo",
+    "ownerDefault": "Siguiendo (es tuyo)",
+    "level": "Qué quiero saber",
+    "levels": {
+      "all": "Todo",
+      "failures": "Solo fallos y avisos",
+      "mute": "Nada (silenciar)"
+    },
+    "stop": "Dejar de seguir",
+    "error": "No se pudo cambiar lo que sigues."
+  },
+  "following": {
+    "title": "Lo que sigues",
+    "empty": "Aún no sigues nada. Usa Seguir en una ejecución, modelo, endpoint o dataset para enterarte aquí. Lo que creas lo sigues automáticamente.",
+    "stop": "Dejar de seguir",
+    "kind": "Tipo"
+  },
+  "kinds": {
+    "workspace": "Espacio de trabajo",
+    "project": "Proyecto",
+    "experiment": "Experimento",
+    "run": "Ejecución",
+    "deployment": "Endpoint",
+    "registered_model": "Modelo",
+    "data_source": "Dataset",
+    "pipeline": "Pipeline",
+    "pipeline_run": "Ejecución de pipeline",
+    "schedule": "Programación",
+    "cost_budget": "Presupuesto",
+    "model_validation": "Validación",
+    "pipeline_spec": "Especificación de pipeline",
+    "dashboard": "Panel",
+    "agent": "Agente"
+  },
+  "prefs": {
+    "title": "Tus notificaciones",
+    "lead": "Elige qué llega a la campana y qué se envía además por correo.",
+    "digest": "Correo",
+    "digestOptions": {
+      "off": "Nunca",
+      "instant": "Un correo por evento",
+      "daily": "Un resumen al día"
+    },
+    "inApp": "En la app",
+    "email": "Por correo",
+    "category": "Tipo",
+    "emailOff": "El correo no está configurado en este servidor, así que estos ajustes aún no tienen efecto.",
+    "saved": "Guardado.",
+    "error": "No se pudieron guardar tus ajustes."
+  },
+  "routes": {
+    "title": "Rutas a chat y avisos",
+    "lead": "Envía los eventos de este espacio de trabajo a Slack, Microsoft Teams, PagerDuty o un webhook. Los destinos se crean en Acciones.",
+    "name": "Nombre",
+    "destination": "Destino",
+    "noDestination": "Elige un destino",
+    "noDestinations": "Aún no hay destinos. Crea uno (Slack, Teams, PagerDuty ...) primero en la sección Acciones de un endpoint.",
+    "kinds": "Qué eventos",
+    "allKinds": "Todos los tipos",
+    "minSeverity": "Desde la gravedad",
+    "create": "Añadir ruta",
+    "empty": "Aún no hay rutas.",
+    "enabled": "Activa",
+    "test": "Enviar una prueba",
+    "testSent": "Mensaje de prueba enviado.",
+    "testFailed": "No se entregó el mensaje de prueba.",
+    "remove": "Eliminar",
+    "sent": "{{count}} enviados",
+    "last": "Último: {{status}}",
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden gestionar rutas.",
+    "cap": "{{used}} de {{cap}} rutas usadas",
+    "error": "No se pudieron cargar las rutas."
+  }
+}

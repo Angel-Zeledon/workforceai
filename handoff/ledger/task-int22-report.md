@@ -161,6 +161,54 @@ No manifest or lock changed, so nothing was regenerated. The list is in `deps-in
 - **leaderlock**: there is no real-Redis test; agent and serving supervisors were not reviewed.
 - **RBAC**: new tag classifications were chosen by tier from handler checks and are not behaviour-tested. Watch c3 for unexpected 403s on read-style POSTs.
 
-## Docker results
+## Base fixes after the merges (coordinator requests and test runs)
 
-(pending at commit time: `int22-static2` = py_compile of the 265 changed .py files + `alembic heads` + route/OpenAPI probe; `int22-ci1` = web tsc + eslint. Both were queued behind campaign c2 slots; see the follow-up commit / logs in handoff/testrig/logs/.)
+- `55eda3498`: the `workspace-ownership` tag is classified (`workspace.read`; the handlers enforce owner/recipient checks).
+- `837c916c6`: `scale_dataset_too_large_for_memory` gets its en+es strings. A normal predict omits `dry_run`, where it used to return `null`.
+- `8d6a31d64`, ESLint and i18n:
+  - removed the unknown rule `jsx-a11y/media-has-caption` from `ArtifactBrowser`;
+  - removed the duplicate `annotator` key in `WorkspaceMembers`;
+  - renamed `ragops_eval_too_many` to `ragops_eval_limit_exceeded`, because i18next reads a `_many` suffix as a plural form;
+  - replaced the `boards` hint placeholders.
+- `bcb006d08`: annotators may read `GET /workspaces/{id}` and `/my-permissions`. A write they are refused answers `annotator_access_only`, as `test_labeling` requires.
+- `414f9bfe2`: **real bug** fixed. The authz route-permission cache was keyed by `id(route)`, and ids get reused after garbage collection, which gave results that depended on test order. It is now keyed by `(method, template, tags)`.
+- `c9f18e19f`: evidence routes are classified `workspace.read` (membership). The evidence handlers' `EVIDENCE_ROLES` (admin roles plus `validator`, 403 `evidence_role_required`) stay the gate, which `test_evidence` requires. `computeExecutor` is now declared in Helm `values.yaml`.
+- `d37775d7d` and `df18a43e6`: govern2 and feature-platform tests that had never run on their branches. Fixed fixtures (`created_by`, no `name` on Deployment), keyword-only calls, the rule shape, the UC mock catalog and the sink body style, and the migration test now walks the chain.
+- `9c1e1f576`: tsc fixes (ModelBreadthPanel Button size, govern2 catalog config type). For ESLint, `--max-warnings 0` now passes: 34 `react-refresh/only-export-components` per-line disables, the same practice the codebase already uses.
+- `64b820f39`: web vitest fixes.
+  - The `/dashboards` routes are registered.
+  - Tests that had never run now use `selectOptions` for native selects and match labels by prefix or selector.
+  - Page tests mock the govern2 cards, comments and column lineage.
+  - The RegistryPanel placeholder is localised.
+
+## Checks run and results (all in Docker via handoff/testrig)
+
+| Label | HEAD | What | Result |
+|---|---|---|---|
+| int22-static2 | b6b572834 | `py_compile -W error` on 265 changed .py; `alembic heads` | OK; single head `b3d5f7a9c1e2` |
+| int22-probe2 | b6b572834 | `create_app()` route walk plus OpenAPI tags | 1387 routes; 10 on the fallback (`workspace-ownership`, then fixed); no undocumented tags |
+| int22-py4 | d37775d7d | pytest: authz_routes, evidence, helm_chart, error_codes, labeling, predict_dry_run, int21c_seams, govern2, feature_platform | 246 passed, 3 failed (fixed in `df18a43e6`) |
+| int22-py5 | df18a43e6 | pytest: govern2, feature_platform | **62 passed, 0 failed** |
+| int22-alembic1 | 64b820f39 | SQLite: `upgrade head`, `downgrade e8b2d4f6a1c3` (prod head), `upgrade head` | **OK** (current `e8b2d4f6a1c3`, then `b3d5f7a9c1e2`) |
+| int22-ci3 | 64b820f39 | web `tsc -b`, `eslint --max-warnings 0`, full vitest | **tsc 0 errors, eslint clean**; vitest 3224 passed, **1 failed** |
+
+Remaining known failure:
+- `EnvironmentBuilds.test.tsx > shows the error when the list cannot be read`. It fails in about 15 ms, with the rejection `Error: boom` surfacing as the test's error, even when the test runs alone. Building the rejection inside the call did not help. The component code looks right (`useQuery` plus `errorMessage`), so the cause is not found.
+
+Not run (left to campaign c3):
+- the full API, engine, MCP and SDK suites;
+- Alembic upgrade/downgrade on **Postgres**;
+- `apps/site` and `apps/learn` builds.
+
+Commands (from the main checkout):
+
+```
+H=handoff/testrig; WT=$PWD/.worktrees/sv2-int22
+PRIO=1 $H/run-node.sh $WT int22-ci4 apps/web 'npm run typecheck && npm run lint && npx vitest run --poolOptions.forks.minForks=1 --poolOptions.forks.maxForks=3'
+PRIO=1 $H/run-py.sh $WT int22-api "services/api/tests -q --timeout=400"
+$H/run-sh.sh $WT int22-alembic-pg mymlflow-test 'cd services/api && PYCARET_DATABASE_URL=postgresql+psycopg://test:test@pg:5432/test uv run alembic upgrade head && uv run alembic downgrade e8b2d4f6a1c3 && uv run alembic upgrade head'
+```
+
+## Final state
+
+All work is committed on `feat/studio-v2-int22` and nothing was pushed. Alembic has one head, `b3d5f7a9c1e2`. tsc and eslint are clean.

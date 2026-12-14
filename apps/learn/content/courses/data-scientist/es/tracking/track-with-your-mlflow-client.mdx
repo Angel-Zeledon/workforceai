@@ -1,0 +1,47 @@
+---
+sourceHash: "1b7c872eb10c"
+title: "Registra ejecuciones desde tu código, incluido un cliente de MLflow existente"
+description: "Apunta un cliente que habla el protocolo REST de MLflow a mymlflow, registra una ejecución y encuéntrala, fíltrala y anótala."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["api/mlflow-protocol", "api/track-experiments", "api/api-keys", "training/autologging"]
+checkpoint: "Deberías ver en un proyecto la ejecución que registró tu script, una lista filtrada de ejecuciones con las columnas que elegiste y una pestaña Notas con tu texto."
+---
+
+En este paso registrarás una ejecución desde un script que ya tienes y la leerás en la aplicación. Importa porque cambiar de plataforma no debería significar reescribir todos los scripts de entrenamiento.
+
+## La idea
+
+mymlflow habla el protocolo REST que usan los clientes de MLflow, bajo `/api/2.0/mlflow`, así que un cliente existente puede registrar en él con dos variables de entorno. Un nombre de experimento se asigna a un proyecto y un experimento: `churn/baseline` cae en el proyecto `churn`, experimento `baseline`; un nombre sin barra cae en el proyecto **Code runs**. Una clave con el alcance `track` registra, y una con `read` solo mira. Una vez registrada, la ejecución es una ejecución normal: fíltrala con una consulta como `metrics.loss < 0.3 AND params.optimizer = 'adam'`, añade notas, compárala.
+
+## Paso a paso
+
+<Steps>
+
+1. Crea una clave de API con el alcance `track` (límitala a un espacio de trabajo si perteneces a varios). En **Cuenta**, **Claves de API**; la clave se muestra una vez.
+2. En tu terminal define `MLFLOW_TRACKING_URI` con la dirección de tu servidor sin ruta y `MLFLOW_TRACKING_TOKEN` con la clave. Ejecuta el script que ya tienes, con el experimento llamado `proyecto/experimento`, por ejemplo uno que llama a `set_experiment("churn/baseline")`, `start_run(run_name="rf-100")`, `log_param` y `log_metric`. Los valores de métricas de este ejemplo son ilustrativos.
+3. En la aplicación abre el proyecto y pulsa **Ejecuciones desde código**. Elige el **Experimento** o deja **Todos los experimentos**. En **Filtro** escribe una consulta como `metrics.auc > 0.8 AND params.model = 'rf'` y pulsa **Aplicar**; **Filtros rápidos** ofrece los más comunes.
+4. Abre **Columnas** para elegir qué atributos, parámetros y métricas se muestran, usa **Agrupar por** para agrupar ejecuciones que comparten un valor de parámetro y **Solo ejecuciones padre** para ocultar las anidadas.
+5. Abre una ejecución. Sus pestañas incluyen **Entradas**, **Modelos** y **Notas**. Escribe lo que probaste en **Notas** (Markdown) y pulsa **Guardar notas**. Cambia la lista de **Activas** a **Eliminadas** para restaurar una ejecución borrada.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Poner una ruta en la dirección de seguimiento. Usa la dirección sin ruta; los endpoints del protocolo viven bajo `/api/2.0/mlflow`.
+- Registrar la misma métrica con nombres distintos, de modo que las ejecuciones no se pueden comparar columna a columna. Acordad los nombres antes.
+- Usar una clave con más alcance del que necesita el trabajo. Una clave `track` basta para registrar.
+
+## Si vienes de…
+
+- **MLflow.** Ejecuciones, parámetros, métricas, etiquetas, ejecuciones anidadas, artefactos, modelos registrados y las llamadas del registro de modelos las cubren los endpoints compatibles, así que los scripts siguen funcionando. mymlflow es su propio servidor con su propio código; habla el protocolo, no es ese servidor.
+- **Weights & Biases.** Si tu historial vive en W&B, impórtalo desde archivos de exportación (tabla de ejecuciones y archivos de historial) y sigue registrando con el cliente que prefieras. Los paneles e informes de aquí se tratan en la siguiente lección.
+- **scikit-learn.** Hay autologging para scikit-learn, statsmodels, PyTorch y Spark ML, así que una llamada `fit` sin más puede registrar parámetros y métricas sin líneas extra.

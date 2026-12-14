@@ -1,0 +1,47 @@
+---
+sourceHash: "9f524b099c57"
+title: "Entiende a tus clientes: segmentos, mejores clientes y cohortes"
+description: "Convierte una tabla de pedidos en segmentos RFM, una lista ABC, cohortes y una lista de vencidos, sin modelo."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/customers"]
+checkpoint: "Deberías ver las pestañas Resumen, Segmentos, Mejores clientes, Cohortes y Vencidos de tus pedidos, con los ingresos netos y las notas sobre lo que se dejó fuera."
+---
+
+En este paso convertirás una fila por pedido en respuestas que un equipo de tienda o de ventas puede usar. Importa porque la primera respuesta útil suele ser aritmética sobre pedidos, no un modelo.
+
+## La idea
+
+**Mis clientes** trabaja sobre una tabla con una fila por pedido (o por línea de pedido): un id o correo del cliente, una fecha de pedido y un importe, idealmente antes de impuestos y envío. Calcula los **ingresos netos** (los pedidos cancelados, anulados, fallidos, pendientes, en borrador y de prueba no son ventas; las devoluciones se restan; los invitados recurren al correo). La primera parte es aritmética sencilla: el mismo archivo da siempre los mismos números. Opcionalmente construye después tablas y pipelines de predicción.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Conjuntos de datos** y elige **Mis clientes**. Elige el conjunto de pedidos y pulsa **Analizar mis clientes**. Revisa la elección de columnas en **Más columnas** y cámbiala si hace falta; marca **Los precios incluyen impuestos** para precios con IVA en un archivo subido.
+2. Lee **Resumen**: clientes, pedidos, ingresos, pedido medio, proporción que volvió a comprar y cuánto aporta el 10 % superior, y las notas sobre lo excluido.
+3. Abre **Segmentos** para ver a cada cliente puntuado de 1 a 5 por cuán reciente, cuán a menudo y cuánto compró; abre **Mejores clientes** para las bandas del 80 %, 15 % y 5 %.
+4. Abre **Cohortes** para ver la proporción que volvió a pedir tras 1, 2, 3 meses, y **Atrasados** para clientes recurrentes que esperaron más del doble de su intervalo habitual, los que más gastan primero.
+5. ¿No tienes pedidos a mano? Usa **Probar con una tienda de ejemplo**. Para predecir quién se irá y cuánto valdrá cada cliente, pulsa **Crear modelos de predicción**.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Mezclar monedas. Una moneda por análisis; los pedidos mezclados se rechazan con un mensaje.
+- Tratar ids de invitado como `0` o `guest` como un solo cliente. Recurren al correo y un invitado sin ninguno se deja fuera de las cifras por cliente.
+- Leer la lista de vencidos como una predicción. Es una regla sobre el ritmo propio del cliente, sin modelo.
+
+## Si vienes de…
+
+- **Excel.** Las tablas RFM y de cohortes son trabajo clásico de hoja de cálculo con muchas columnas auxiliares. Aquí las reglas de qué cuenta como venta, devoluciones e invitados se aplican por ti y se listan en las notas.
+- **Power BI.** Las visualizaciones de cohortes y valor del cliente allí necesitan medidas que escribes tú. Esta página viene lista para una tabla de pedidos y muestra lo que excluyó.
+- **Tableau.** Los análisis de cohortes son posibles con campos calculados; esta página da directamente las vistas estándar y un camino hacia tablas de predicción.

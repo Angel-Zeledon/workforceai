@@ -565,5 +565,281 @@
   "visionLicense": {
     "title": "Model licence",
     "body": "Each base model shows its licence, checked from its model card. Only models you may use commercially are listed. Models marked random weights start from nothing and need more data."
+  },
+  "registryModelName": {
+    "title": "Registered model name",
+    "body": "The name this model has in the registry. Registering again under the same name adds a new version instead of a new model."
+  },
+  "registryDescription": {
+    "title": "Registry description",
+    "body": "What this model is for and how it was built. Shown to teammates who consider using or promoting it."
+  },
+  "mcPipelineName": {
+    "title": "Pipeline name",
+    "body": "The name under which this model's pipeline is saved. Reusing an existing name adds a new version to it instead of creating a second pipeline."
+  },
+  "mcDescription": {
+    "title": "Description",
+    "body": "A short note about this model or why you promoted it. It stays with the version so others know what changed."
+  },
+  "rmName": {
+    "title": "Registered model name",
+    "body": "The name of the model in the registry. Every new version you register goes under it, so choose one that describes the use, such as \"churn-predictor\"."
+  },
+  "rmDescription": {
+    "title": "Model description",
+    "body": "What the model predicts and what it should not be used for. Read by anyone considering deploying it."
+  },
+  "tcPickTrial": {
+    "title": "Trial to compare",
+    "body": "The trial shown in this column. Pick two to see their settings and scores side by side."
+  },
+  "trkModelName": {
+    "title": "Model name",
+    "body": "The name this tracked model gets in the registry. Registering under an existing name adds a new version."
+  },
+  "rpSearch": {
+    "title": "Search runs",
+    "body": "Type part of a run name to narrow the list."
+  },
+  "cmpAxis": {
+    "title": "Axis",
+    "body": "Which logged value to draw on this axis of the chart."
+  },
+  "cmpMatrix": {
+    "title": "Confusion matrix",
+    "body": "Pick which logged matrix to show. Rows are the real classes and columns the predicted ones, so the diagonal holds the correct answers."
+  },
+  "beText": {
+    "title": "Text block",
+    "body": "Free text in Markdown for the report: findings, context or next steps. Use it to explain the charts around it."
+  },
+  "ftDataset": {
+    "title": "Training dataset",
+    "body": "The labeled examples the model will learn from. Quality and size matter more than the choice of settings."
+  },
+  "ftName": {
+    "title": "Model name",
+    "body": "The name this fine-tuned model gets once training finishes."
+  },
+  "shColumnNames": {
+    "title": "Show column names",
+    "body": "Visitors can see the names of your data columns. Turn it off if the names reveal something private."
+  },
+  "shClassLabels": {
+    "title": "Show class labels",
+    "body": "Visitors can see the names of the categories the model predicts."
+  },
+  "shDatasetName": {
+    "title": "Show dataset name",
+    "body": "Visitors can see which dataset was used. Off keeps the source private."
+  },
+  "shAllModels": {
+    "title": "Show all models",
+    "body": "Also show every model tried, not only the best. Shows more detail but reveals more."
+  },
+  "shExpiry": {
+    "title": "Link expiry",
+    "body": "When the public link stops working. A shorter time lowers the risk if the link is passed on."
+  },
+  "taTuneGoal": {
+    "title": "Goal metric",
+    "body": "The score tuning tries to improve. Pick the one that matches what matters for your use."
+  },
+  "taTrials": {
+    "title": "Number of trials",
+    "body": "How many setting combinations to try. More trials can find better settings but take longer and cost more compute."
+  },
+  "taIterations": {
+    "title": "Iterations",
+    "body": "How many combinations the search tries. Few is fast; many explores more and may find a better model."
+  },
+  "taOptimize": {
+    "title": "Metric to optimize",
+    "body": "The score the search tries to maximize. Leave on the engine default unless you care about a specific metric."
+  },
+  "taEstimators": {
+    "title": "Number of models in the ensemble",
+    "body": "How many copies of the model are built, each on a different sample. More is steadier but slower."
+  },
+  "ftColumn": {
+    "title": "Column mapping",
+    "body": "Which column of your dataset holds this part of each example, such as the input text or the expected answer. Wrong mapping teaches the model the wrong thing."
+  },
+  "runDiff": {
+    "title": "Run diff",
+    "body": "Compares two runs of one experiment: data, features, settings and seed, plus how the main metric moved. It reads what each run saved, so nothing is recomputed."
+  },
+  "runDiffBase": {
+    "title": "Base and other",
+    "body": "The base is the starting point and the other is the run you compare it with. Every change reads from the base to the other. Use Swap to flip them."
+  },
+  "runDiffMetric": {
+    "title": "Metric change",
+    "body": "The main metric of both runs and the difference. Better or worse follows the metric: for errors lower is better, for scores higher is better."
+  },
+  "runDiffImpact": {
+    "title": "What probably moved it",
+    "body": "The changed areas, ordered by how often they matter: data first, then features, settings and seed. A rule of thumb, not a proof that one change caused the move."
+  },
+  "runDiffDataset": {
+    "title": "Data change",
+    "body": "Whether the source or version differs, how the row count and share of empty cells moved, and which column averages or spreads shifted noticeably."
+  },
+  "runDiffFeatures": {
+    "title": "Feature change",
+    "body": "Columns the model used in one run and not in the other, and changes to how column types were set."
+  },
+  "runDiffHyper": {
+    "title": "Hyperparameter change",
+    "body": "Settings of the algorithm itself, such as tree depth or learning rate, that differ between the two runs."
+  },
+  "runDiffConfig": {
+    "title": "Other settings",
+    "body": "Everything else that was set for the run: task, target, the plan and the setup options, apart from seed and column types."
+  },
+  "runDiffSeed": {
+    "title": "Random seed",
+    "body": "The number that fixes the random choices. A different seed alone can move a metric a little, so small moves may be noise."
+  },
+  "estimate": {
+    "title": "Time and cost estimate",
+    "body": "A range for how long this run will take and what it costs, learned from this workspace's finished runs. It is a guide, not a promise, and never blocks the start."
+  },
+  "estimateRange": {
+    "title": "Time range",
+    "body": "Low and high are the 10th and 90th percentile of similar past runs, so most runs land between them. With few past runs the range is a wide rough guess."
+  },
+  "estimateCost": {
+    "title": "Cost estimate",
+    "body": "The time range multiplied by the compute prices your administrator set for this workspace. Without prices there is nothing to multiply."
+  },
+  "moreModels": {
+    "title": "More models and metrics",
+    "body": "Optional extras for the comparison: neural networks, metrics you defined, and estimators from your own code. Leave them off for a plain run."
+  },
+  "mitigationColumn": {
+    "title": "Group column",
+    "body": "The column that defines the groups to compare, such as sex or age band. Columns that look sensitive are listed first."
+  },
+  "mitigationBins": {
+    "title": "Cut points",
+    "body": "For a number column, where to split it into groups, for example 18, 25, 40, 60 gives under 18, 18 to 24 and so on. Up to 11 numbers."
+  },
+  "mitigationMethod": {
+    "title": "Method",
+    "body": "Reweighing retrains the model giving rows weights that balance the groups. The threshold optimizer keeps the model and sets a cut-off per group."
+  },
+  "mitigationPositive": {
+    "title": "Good outcome",
+    "body": "The answer that is good for the person, such as approved. Selection rate is how often each group gets it."
+  },
+  "mitigationCriterion": {
+    "title": "Goal",
+    "body": "Demographic parity makes every group get the good outcome equally often. Equal opportunity makes people who deserve it get it equally often."
+  },
+  "mitigationSave": {
+    "title": "Save as a new model",
+    "body": "Adds the result to this run as a separate model you can check again. The original model is never changed and nothing is deployed."
+  },
+  "visionFinetune": {
+    "title": "Fine-tune an image model",
+    "body": "Starts from a pre-trained model and trains it further on your pictures. It runs as a training job on one of your compute agents."
+  },
+  "visionTask": {
+    "title": "Task",
+    "body": "Classification gives one label per picture. Detection finds objects in a picture and draws a box around each."
+  },
+  "visionAck": {
+    "title": "Pre-trained weights terms",
+    "body": "Some weights come with no licence of their own. You confirm you checked their terms for your use before the job starts."
+  },
+  "visionDataset": {
+    "title": "Image archive",
+    "body": "A zip or tar.gz of your pictures. Classification: one folder per class inside train/. Detection: an images/ folder plus annotations.json in COCO format."
+  },
+  "visionName": {
+    "title": "Fine-tuning name",
+    "body": "How you will find this run in the list. Letters, digits, spaces, dots, dashes and underscores."
+  },
+  "visionProject": {
+    "title": "Project",
+    "body": "The project the training job belongs to. You need to be an editor of it."
+  },
+  "visionEpochs": {
+    "title": "Epochs",
+    "body": "How many times the model goes through all the training pictures. More can help up to a point, then it only overfits."
+  },
+  "visionBatch": {
+    "title": "Batch size",
+    "body": "Pictures processed together in one step. Bigger is faster but needs more GPU memory."
+  },
+  "visionImageSize": {
+    "title": "Image size",
+    "body": "Pictures are resized to this many pixels on a side. Larger keeps detail and costs memory and time."
+  },
+  "visionLearningRate": {
+    "title": "Learning rate",
+    "body": "How big each learning step is. Too high is unstable, too low is slow. The default suits most pre-trained models."
+  },
+  "visionValFraction": {
+    "title": "Validation share",
+    "body": "The part of your pictures kept aside to measure quality. They are never used for learning."
+  },
+  "visionSeed": {
+    "title": "Random seed",
+    "body": "Fixes the random choices so a run can be repeated with the same result."
+  },
+  "visionGpu": {
+    "title": "Use the GPU",
+    "body": "Fine-tuning on a CPU works but is very slow. Turn this off only for a quick test with few pictures."
+  },
+  "visionAgent": {
+    "title": "Compute agent",
+    "body": "The machine that does the training. Leave it on any to let the platform pick one that fits."
+  },
+  "visionRegister": {
+    "title": "Register as",
+    "body": "If you give a name, the trained model is saved to the registry under it when the job succeeds."
+  },
+  "visionTimeout": {
+    "title": "Time limit",
+    "body": "The job is stopped after this many minutes, from 1 to 1440. Leave blank for the default."
+  },
+  "visionMetrics": {
+    "title": "Result metrics",
+    "body": "Measured on the pictures kept for validation. Accuracy and F1 are for classification, loss for detection; for loss lower is better."
+  },
+  "estimatorCheck": {
+    "title": "Check an estimator",
+    "body": "Queues a short training job on a compute agent: it imports your class, fits a tiny table and calls predict. The result shows here; your code never runs on the server."
+  },
+  "estimatorName": {
+    "title": "Estimator name",
+    "body": "Lowercase letters, digits and underscores, starting with a letter. The model id in the leaderboard is byo_ followed by this name."
+  },
+  "estimatorDisplay": {
+    "title": "Display name",
+    "body": "How the estimator is shown in lists and in the leaderboard. Optional; the name is used when empty."
+  },
+  "estimatorTask": {
+    "title": "Estimator task",
+    "body": "Classification or regression. An estimator can only join runs of its own task."
+  },
+  "estimatorEntry": {
+    "title": "Entry point",
+    "body": "Where to find your class, as package.module:ClassName. It must follow the scikit-learn fit and predict conventions."
+  },
+  "estimatorEnv": {
+    "title": "Environment",
+    "body": "The packages your class needs, as a versioned training environment. Leave empty when the agent already has them."
+  },
+  "estimatorParams": {
+    "title": "Default parameters",
+    "body": "Arguments given to your class when it is created, as a flat JSON object such as {\"n_estimators\": 200}. Optional."
+  },
+  "metricPreview": {
+    "title": "Try a metric",
+    "body": "Evaluates the expression on the two short lists you type, so you can see its value before saving. Nothing is stored and no data of yours is read."
   }
 }

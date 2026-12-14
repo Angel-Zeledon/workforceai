@@ -31,6 +31,7 @@ const RULE_TEMPLATES = {
 } as const;
 
 /** The rules JSON with a template rule of ``kind`` appended (an unreadable text is left as it is). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function addRuleTemplate(json: string, kind: keyof typeof RULE_TEMPLATES): string {
   try {
     const list: unknown = JSON.parse(json || '[]');

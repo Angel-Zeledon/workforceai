@@ -12,7 +12,9 @@ vi.mock('@/api/training', async (importOriginal) => ({
 
 const AT = '2026-12-01T10:00:00Z';
 
-beforeEach(() => logsMock.mockReset());
+beforeEach(() => {
+  logsMock.mockReset();
+});
 
 describe('<TrainingLogsPanel>', () => {
   it('polls with the cursor, appends new lines and stops when the job is done', async () => {

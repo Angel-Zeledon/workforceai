@@ -157,7 +157,7 @@ def test_redis_store_end_to_end(w, fake_redis):
     got = w.client.post(
         f"{API}/feature-views/{fv['id']}/online", json={"entities": [{"customer_id": "C1"}]}, headers=w.h("admin")
     ).json()["results"]
-    assert got[0]["found"] is True and got[0]["values"]["orders_90d"] == 31
+    assert got[0]["status"] == "found" and got[0]["values"]["orders_90d"] == 31
     # Refresh writes a new generation and drops the old one.
     assert w.client.post(f"{API}/feature-views/{fv['id']}/materialize", headers=w.h("admin")).status_code == 200
     assert len(fake_redis.h) == 1
@@ -295,7 +295,7 @@ def test_warehouse_sql_per_dialect_passes_the_guard(dialect, q):
     assert "ROW_NUMBER() OVER (PARTITION BY" in plan.sql and "LEFT JOIN" in plan.sql
     assert q in plan.sql and "WITH " not in plan.sql
     # Fail-closed validator accepts it as one read-only query.
-    sql_guard.validate_readonly_query(plan.sql, dialect)
+    sql_guard.validate_readonly_query(plan.sql, dialect=dialect)
     assert set(plan.match_columns) == {"v1", "v2"}
 
 
@@ -341,10 +341,10 @@ def test_expression_and_aggregate_rules_and_quarantine_plan():
 
     df = pd.DataFrame({"a": [1, 2, 3, -4], "b": [10, 20, 30, 40]})
     plan = [
-        {"id": "r1", "type": "expression", "params": {"expr": "a > 0"}},
-        {"id": "r2", "type": "aggregate", "params": {"stat": "mean", "column": "b", "min": 0, "max": 100}},
+        {"id": "r1", "type": "expression", "expr": "a > 0"},
+        {"id": "r2", "type": "aggregate", "stat": "mean", "column": "b", "min": 0, "max": 100},
     ]
-    items, total, mask = rules.quarantine_plan(df, plan, 10)
+    items, total, mask = rules.quarantine_plan(df, plan, limit=10)
     assert total == 1 and mask.tolist() == [False, False, False, True]
     assert items[0]["reasons"][0]["rule_id"] == "r1"
 
@@ -371,7 +371,7 @@ def test_import_great_expectations_and_pandera_without_the_packages():
     )
     res = importers.import_suite(yml, "pandera")
     assert res.rules and not [s for s in res.skipped if "isin" in json.dumps(s)]
-    assert importers.detect(ge) == "great_expectations"
+    assert importers.detect(importers.parse_document(ge)) == "great_expectations"
     with pytest.raises(importers.ImportFailed):
         importers.import_suite("not: [valid", "pandera")
 

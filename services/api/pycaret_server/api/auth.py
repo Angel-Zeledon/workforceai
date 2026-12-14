@@ -931,6 +931,14 @@ def delete_me(
         .where(UserProjectState.user_id == user.id)
         .execution_options(synchronize_session=False)
     )
+    # nav-personas: the person's shell state (persona, recents, pins).
+    from pycaret_server.ui_state.models import UserUiState
+
+    db.execute(
+        delete(UserUiState)
+        .where(UserUiState.user_id == user.id)
+        .execution_options(synchronize_session=False)
+    )
 
     # Unlink external sign-in identities (the Google account can sign up again).
     db.execute(

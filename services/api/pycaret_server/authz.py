@@ -163,6 +163,8 @@ _EXEMPT_PREFIXES: tuple[str, ...] = (
     f"{_API}/billing/stripe/",
     f"{_API}/billing/onvo/",
     f"{_API}/describe/",
+    # inbox-activity: your own bell, settings and follows (the handlers filter by membership).
+    f"{_API}/me/",
 )
 _EXEMPT_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
@@ -191,6 +193,21 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/ragops/guardrails/test"): "llm.use",
     ("POST", f"{_API}/genai/traces/{{trace_pk}}/feedback"): "comment.write",
     ("POST", f"{_API}/runs/estimate"): "workspace.read",  # enterprise: a time estimate, stores nothing
+    # INT22b: bi-rls embed tokens (editors; the creator or an admin revokes).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/embed-tokens"): "report.share",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
+    # INT22b: dashboard share links publish a snapshot.
+    ("POST", f"{_API}/dashboards/{{dashboard_id}}/shares"): "report.share",
+    ("DELETE", f"{_API}/dashboard-shares/{{share_id}}"): "report.share",
+    # INT22b: SQL editor runs are reads (connection SQL also needs a SQL-run role in the handler).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/compile"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/saved/{{query_id}}/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/datasets/{{data_source_id}}/pivot"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/pivots/{{pivot_id}}/run"): "workspace.read",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
+    # INT22b: a semantic-model query reads (any member; row security applies to the frames).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",
@@ -230,6 +247,24 @@ OVERRIDES: dict[tuple[str, str], str] = {
     # The OpenAI-format gateway: API-key callers (service accounts included);
     # the gateway refuses viewers and key-less service accounts itself.
     ("POST", "/llm/v1/chat/completions"): "model.predict",
+    # agents-ship
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-approvals/{{approval_id}}/decision"): "approval.decide",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/publications"): "deployment.manage",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}"): "deployment.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}"): "deployment.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-publications/{{publication_id}}/embed-token"): (
+        "deployment.manage"
+    ),
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/triggers"): "schedule.manage",
+    ("PATCH", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}"): "schedule.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}"): "schedule.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}/fire"): "schedule.manage",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-triggers/{{trigger_id}}/rotate-secret"): (
+        "schedule.manage"
+    ),
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-chat/{{alias}}"): "llm.use",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/identity"): "apikey.manage",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/agents/{{agent_id}}/identity"): "apikey.manage",
     ("POST", "/llm/v1/embeddings"): "model.predict",
     # Registry: a move to production is re-checked in the handler (body-dependent).
     ("POST", f"{_API}/registered-models/{{model_id}}/versions/{{version_id}}/promote"): (
@@ -286,6 +321,19 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/connections/{{connection_id}}/push"): (
         "connection.manage"
     ),
+    # requests-materialize: the team triages; a comment needs only the comment permission;
+    # a schedule is a schedule.
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/accept"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/start"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/decline"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/deliver"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/assign"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/links"): "experiment.write",
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/comments"): "comment.write",
+    ("DELETE", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/links/{{kind}}/{{item_id}}"): "experiment.write",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/requests/{{request_id}}/brief"): "experiment.write",
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/requests/{{request_id}}/brief-draft"): "llm.use",
+    ("PUT", f"{_API}/workspaces/{{workspace_id}}/materializations/{{mat_id}}/schedule"): "schedule.manage",
 }
 
 #: Ordered ``(methods, regex on the route template, permission)``; first match
@@ -305,13 +353,17 @@ PATH_RULES: tuple[tuple[frozenset[str] | None, re.Pattern[str], str], ...] = tup
         # can hold; ``check_independent`` in the handler is the gate.
         (_W, r"^/api/v1/validations/\{[a-z_]+\}/(findings|decision)$|^/api/v1/validation-findings/\{[a-z_]+\}/(recheck|respond)$", "workspace.read"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/validation-settings$", "settings.manage"),
-        # EVIDENCE (int21): admin roles only, reads included.
-        (_W, r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
-        (frozenset({"GET"}), r"/evidence-packs(/|$)|/audit-chain/verify$", "audit.read"),
+        # EVIDENCE (int21): membership here; the handlers' EVIDENCE_ROLES gate
+        # (admin roles + the "validator" role, 403 evidence_role_required) decides.
+        # INT22: audit.read here refused the validator role and hid that code.
+        (_W, r"/evidence-packs(/|$)|/audit-chain/verify$", "workspace.read"),
         # platform administration of the workspace (this branch)
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(roles|group-mappings|scim-tokens)(/|$)", "member.manage"),
         (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/(scim-tokens)(/|$)", "member.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(saml|sso|security-policy)(/|$)", "settings.manage"),
+        # INBOX-ACTIVITY: routes to chat / paging are connections (admins); the rest of the inbox is reading.
+        (_W, r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$|^/api/v1/inbox-routes/\{route_id\}(/test)?$", "connection.manage"),
+        (frozenset({"GET"}), r"^/api/v1/workspaces/\{workspace_id\}/inbox-routes$", "workspace.read"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/members(/|$)", "member.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/billing(/|$)", "billing.manage"),
         (_W, r"^/api/v1/workspaces/\{workspace_id\}/(connections|secrets|webhooks|integrations|git-repositories)(/|$)", "connection.manage"),
@@ -361,6 +413,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "data-doctor": "data.write",
         "data-import": "data.write",
         "data-prep": "data.write",
+        "contracts": "data.write",
+        "transforms": "data.write",
         "data-refresh": "data.write",
         "data-sources": "data.write",
         "deployments": "deployment.manage",
@@ -416,6 +470,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "workspaces": "settings.manage",
         "api-keys": "apikey.manage",
         # this branch
+        # inbox-activity (reads only, or own state: see the PATH_RULES above for the routes)
+        "inbox": "comment.write",
+        "activity": "comment.write",
+        "approvals-inbox": "approval.decide",
         "workspace-roles": "member.manage",
         "workspace-security": "settings.manage",
         "saml": "settings.manage",
@@ -428,6 +486,10 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         # INT22: tags of the branches merged after this matrix was written (wave 11-14,
         # enterprise). Build / operate tiers, so no editor loses access; admin-only
         # handlers (costs prices / budgets, audit streams) keep their own admin check.
+        # requests-materialize: asking the team is an analysis action; keeping a result as a dataset
+        # writes data (the triage and schedule routes are raised in OVERRIDES).
+        "requests": "analysis.write",
+        "materialize": "data.write",
         "agent-evaluation": "experiment.write",
         "audit-streams": "settings.manage",
         "automl": "experiment.write",
@@ -449,9 +511,28 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "huggingface": "connection.manage",
         "lineage-governance": "model.register",
         "lineage-graph": "data.write",
+        # entity-graph: reads need workspace.read; adding or removing a link needs analysis.write
+        "entity-graph": "analysis.write",
+        # found unclassified on the base by test_every_route_is_classified: the handlers
+        # enforce ownership themselves (owner / recipient checks), so the matrix only requires membership
+        "workspace-ownership": "workspace.read",
         "managed-compute": "compute.manage",
         "metrics": "analysis.write",
         "model-monitoring": "monitoring.manage",
+        # bi-rls: rules, attributes and "view as" are admin (the handlers check it too);
+        # embed tokens are an editor action (overrides below).
+        "bi-security": "settings.manage",
+        "semantic-models": "analysis.write",
+        "dashboards": "analysis.write",
+        # analyst-sql: saving is a write; running is a read (overrides below).
+        "queries": "analysis.write",
+        # analyst-pivot: saving is a write; running is a read (overrides below).
+        "pivot": "analysis.write",
+        # analyst-reports: schedules send mail to others (report.share); preview reads.
+        "analyst-reports": "report.share",
+        # byomodel: members import models; pickle/joblib also need models.upload_executable,
+        # enforced by model_upload.service.require_executable (admins + operator-listed roles).
+        "model-uploads": "model.register",
         "neural-networks": "experiment.write",
         "notebook-management": "experiment.write",
         "notebook-servers": "experiment.write",
@@ -469,6 +550,11 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "training": "experiment.write",
         "validation": "experiment.write",
         "vision-finetuning": "experiment.write",
+        # agents (agentcore + agents-ship): building, running and evaluating agents is build
+        # work; the decisions, publishing, triggers and identity are pinned in OVERRIDES.
+        "agent-runtime": "experiment.write",
+        "agent-hooks": "workspace.read",  # authenticated by the trigger's secret, not a member
+        "agent-gateway": "model.predict",
     }.items()
 }
 _FALLBACK_READ = "workspace.read"
@@ -497,15 +583,19 @@ def classify(method: str, path: str, tags: Iterable[str] = ()) -> tuple[str | No
     return (_FALLBACK_WRITE if write else _FALLBACK_READ), "fallback"
 
 
-_route_cache: dict[tuple[str, int], str | None] = {}
+_route_cache: dict[tuple[str, str, tuple[str, ...]], str | None] = {}
 
 
 def route_permission(method: str, path: str, route: Any = None) -> str | None:
     """Permission the matched route needs (``None``: not a workspace action)."""
-    key = (method.upper(), id(route) if route is not None else hash(path))
+    # Keyed by what ``classify`` reads (method, template, tags), never by ``id(route)``:
+    # ids are reused after GC, so a route of a later app instance could hit an
+    # earlier instance's entry (test-order-dependent results).
+    tags = tuple(getattr(route, "tags", None) or ())
+    key = (method.upper(), path, tags)
     if key in _route_cache:
         return _route_cache[key]
-    perm, _src = classify(method, path, getattr(route, "tags", None) or ())
+    perm, _src = classify(method, path, tags)
     if len(_route_cache) < 20_000:
         _route_cache[key] = perm
     return perm

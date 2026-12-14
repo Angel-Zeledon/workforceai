@@ -154,7 +154,7 @@ describe('NotebookServers', () => {
   it('sends the pasted SSH keys when starting', async () => {
     m.start.mockResolvedValue({ ...SERVER, status: 'pending' });
     renderPage();
-    await userEvent.type(await screen.findByLabelText('SSH public keys (optional)'), KEY);
+    await userEvent.type(await screen.findByLabelText(/^SSH public keys \(optional\)/), KEY);
     await userEvent.click(screen.getByRole('button', { name: 'Start server' }));
     await waitFor(() => expect(m.start).toHaveBeenCalled());
     expect(m.start.mock.calls[0][1].ssh_public_keys).toEqual([KEY]);
@@ -163,7 +163,7 @@ describe('NotebookServers', () => {
   it('describes each flavor under the selector', async () => {
     renderPage();
     expect(await screen.findByText(/Notebooks, terminal and files in the browser/)).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Editor'), 'code-server');
+    await userEvent.selectOptions(screen.getByLabelText(/^Editor/), 'code-server');
     expect(screen.getByText(/VS Code in the browser \(open source code-server\)/)).toBeInTheDocument();
   });
 

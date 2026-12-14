@@ -41,8 +41,14 @@ VALID_EVENT_TYPES = {
     "schedule.failed",
     "prediction.completed",
     "prediction.failed",
+    "report.delivered",
+    "report.alert",
+    "report.failed",
     "data_source.changed",
     "data_source.refresh_failed",
+    "data_contract.breached",
+    "data_contract.recovered",
+    "transform.run_failed",
     "validation.monitoring",
     "data_validation.failed",
     "data_validation.warning",
@@ -60,6 +66,10 @@ VALID_EVENT_TYPES = {
     "registry.alias_removed",
     "registry.approval_requested",
     "registry.approval_decided",
+    # agents-ship: AI agent runs and the tool calls they wait on.
+    "agent.run_finished",
+    "agent.approval_requested",
+    "agent.published",
 }
 
 

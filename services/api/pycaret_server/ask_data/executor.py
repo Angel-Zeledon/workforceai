@@ -52,6 +52,10 @@ class Prepared:
     total_rows: int
     truncated: bool
     meta: dict[str, dict] = field(default_factory=dict)
+    #: Set by whoever loads a frame of a data source: it stays True until
+    #: :func:`restrict` (row security) cleared it. :func:`execute` refuses a frame that
+    #: still needs it, so a caller that forgets the seam fails closed.
+    needs_security: bool = False
 
 
 # ------------------------------------------------------------------- loading
@@ -136,6 +140,24 @@ def prepare(df: pd.DataFrame, *, truncated: bool = False) -> Prepared:
     return Prepared(df=df, columns=cols, total_rows=len(df), truncated=truncated)
 
 
+def restrict(p: Prepared, row_security: Any | None) -> Prepared:
+    """``p`` limited to the rows ``row_security`` allows, marked as secured.
+
+    ``row_security`` is a :class:`pycaret_server.bi_security.RowSecurity` or ``None`` (nothing
+    applies to this viewer). Everything computed afterwards (filters, groups, counts, column
+    facts) only ever sees the allowed rows.
+    """
+    from dataclasses import replace
+
+    if row_security is None:
+        return replace(p, needs_security=False)
+    try:
+        df = row_security.apply(p.df)
+    except ExecutionError:
+        raise
+    return replace(p, df=df, total_rows=len(df), needs_security=False)
+
+
 def check_memory(df: pd.DataFrame, limits: Limits) -> None:
     used = int(df.memory_usage(deep=True).sum()) * COPY_FACTOR
     if used > limits.max_memory_mb * 1024 * 1024:
@@ -151,6 +173,8 @@ def column_facts(p: Prepared) -> list[dict[str, Any]]:
     Sample values are given only for low-cardinality text columns (labels, not
     free text or identifiers) and are capped and cleaned.
     """
+    if p.needs_security:
+        raise ExecutionError("failed", "row security was not applied to this data")
     out: list[dict[str, Any]] = []
     n = max(len(p.df), 1)
     for c in p.columns:
@@ -327,6 +351,8 @@ class Result:
 
 def execute(p: Prepared, plan: dict, limits: Limits, metrics: dict[str, Any] | None = None) -> Result:
     """Run a validated ``plan`` on ``p``. Raises :class:`ExecutionError` past a cap."""
+    if p.needs_security:
+        raise ExecutionError("failed", "row security was not applied to this data")
     started = time.monotonic()
 
     def deadline() -> None:

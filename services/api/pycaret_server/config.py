@@ -110,6 +110,13 @@ class PlanLimits(BaseModel):
     max_prediction_schedules: int | None = Field(default=None, ge=0)
     max_prediction_rows: int | None = Field(default=None, ge=1)
     max_prediction_runs_per_day: int | None = Field(default=None, ge=0)
+    # Scheduled reports and threshold alerts (``analyst_reports``): schedules per
+    # workspace, recipients per schedule, shortest time between two runs of one
+    # schedule, and runs (scheduled + "send now") per workspace per UTC day.
+    max_report_schedules: int | None = Field(default=None, ge=0)
+    max_report_recipients: int | None = Field(default=None, ge=1)
+    min_report_interval_seconds: int | None = Field(default=None, ge=1)
+    max_report_runs_per_day: int | None = Field(default=None, ge=0)
     # Action rules and destinations (``actions``) a workspace may keep.
     max_action_rules: int | None = Field(default=None, ge=0)
     max_action_destinations: int | None = Field(default=None, ge=0)
@@ -161,6 +168,13 @@ class PlanLimits(BaseModel):
     max_validation_suites: int | None = Field(default=None, ge=0)
     max_validation_runs_per_day: int | None = Field(default=None, ge=0)
 
+    # w1-de-transforms: SQL models (all versions of a workspace), model runs per UTC day, the
+    # most partitions one backfill may hold, and stored data contracts. ``None`` = unlimited.
+    max_transform_models: int | None = Field(default=None, ge=0)
+    max_transform_runs_per_day: int | None = Field(default=None, ge=0)
+    max_backfill_partitions: int | None = Field(default=None, ge=1)
+    max_data_contracts: int | None = Field(default=None, ge=0)
+
     # Feature store: feature views (latest versions, not archived) and rows
     # held in the online store, per workspace. ``None`` = unlimited.
     max_feature_views: int | None = Field(default=None, ge=0)
@@ -176,6 +190,13 @@ class PlanLimits(BaseModel):
     max_audit_sinks: int | None = Field(default=None, ge=0)
     max_catalog_connections: int | None = Field(default=None, ge=0)
     max_model_transfers_per_day: int | None = Field(default=None, ge=0)
+
+    # inbox-activity: days an activity event is kept, events kept per workspace (the oldest go
+    # first), chat / paging routes per workspace and followed entities per workspace.
+    max_activity_retention_days: int | None = Field(default=None, ge=1)
+    max_activity_events: int | None = Field(default=None, ge=0)
+    max_inbox_routes: int | None = Field(default=None, ge=0)
+    max_watches: int | None = Field(default=None, ge=0)
 
     # LLM traces (``genai``): new traces accepted per workspace per UTC day, and the
     # longest time (days) one is kept. ``None`` = the install's settings.
@@ -196,6 +217,9 @@ class PlanLimits(BaseModel):
     max_tracking_bytes: int | None = Field(default=None, ge=0)
     # Imports from other tracking servers / W&B exports a workspace may start per day.
     max_tracking_imports_per_day: int | None = Field(default=None, ge=0)
+    # Models trained elsewhere: largest file and uploads (validations) per rolling day.
+    max_model_upload_bytes: int | None = Field(default=None, ge=1)
+    max_model_uploads_per_day: int | None = Field(default=None, ge=0)
 
     # Hyperparameter optimization studies (``hpo``): trials per study, trials that
     # run at once in one study, studies running at once and studies kept per workspace.
@@ -203,6 +227,13 @@ class PlanLimits(BaseModel):
     max_hpo_parallelism: int | None = Field(default=None, ge=1)
     max_hpo_active_studies: int | None = Field(default=None, ge=1)
     max_hpo_studies: int | None = Field(default=None, ge=1)
+
+    # Pivot tables (``pivot``): cells one result may hold and saved pivots a workspace may keep.
+    # ``None`` = unlimited (the hard ceiling of 200 000 cells still holds).
+    max_pivot_cells: int | None = Field(default=None, ge=1)
+    max_saved_pivots: int | None = Field(default=None, ge=0)
+    # Rows one pivot reads from a dataset (the rest is left out and the result says so).
+    max_pivot_rows: int | None = Field(default=None, ge=1)
 
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
@@ -228,6 +259,17 @@ class PlanLimits(BaseModel):
     # rows one import from a connector may read. ``None`` = unlimited.
     max_connections: int | None = Field(default=None, ge=0)
     max_connector_import_rows: int | None = Field(default=None, ge=1)
+    # Agent runtime (``agent_runtime``): agents a workspace may keep, agent runs it may start
+    # per UTC day, and the most steps (model decisions) one run may take. ``None`` = unlimited.
+    max_agents: int | None = Field(default=None, ge=0)
+    max_agent_runs_per_day: int | None = Field(default=None, ge=0)
+    max_agent_steps: int | None = Field(default=None, ge=1)
+    # agents-ship: triggers, published aliases, long-term memory items (workspace-wide) and
+    # tasks of one agent evaluation set. ``None`` = unlimited.
+    max_agent_triggers: int | None = Field(default=None, ge=0)
+    max_agent_publications: int | None = Field(default=None, ge=0)
+    max_agent_memory_items: int | None = Field(default=None, ge=0)
+    max_agent_eval_cases: int | None = Field(default=None, ge=1)
     # AutoML run caps: most algorithms one run may try, and the longest wall-clock
     # budget (minutes) of one run. A run that asks for more (or for no budget)
     # is cut to these and the run says so. ``None`` = no plan cap.
@@ -241,6 +283,9 @@ class PlanLimits(BaseModel):
     # cost budgets it may keep. ``None`` = unlimited.
     max_reproductions_per_day: int | None = Field(default=None, ge=0)
     max_cost_budgets: int | None = Field(default=None, ge=0)
+    # Row-security policies and active signed embed tokens per workspace. ``None`` = unlimited.
+    max_rls_policies: int | None = Field(default=None, ge=0)
+    max_embed_tokens: int | None = Field(default=None, ge=0)
 
     # Managed compute (Kubernetes): cluster connections and pools a workspace keeps, pool
     # nodes running at once (whole workspace) and GPUs one pool node may ask for.
@@ -248,6 +293,22 @@ class PlanLimits(BaseModel):
     max_compute_pools: int | None = Field(default=None, ge=0)
     max_pool_nodes: int | None = Field(default=None, ge=0)
     max_pool_gpus: int | None = Field(default=None, ge=0)
+    # entity-graph: links a person added by hand between entities (lineage), per workspace.
+    max_manual_links: int | None = Field(default=None, ge=0)
+    # Semantic models a workspace may keep, and the rows one semantic query may touch while
+    # joining and windowing. ``None`` = unlimited / the install default.
+    max_semantic_models: int | None = Field(default=None, ge=0)
+    max_semantic_join_rows: int | None = Field(default=None, ge=1)
+    # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
+    max_dashboards: int | None = Field(default=None, ge=0)
+    # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
+    max_saved_queries: int | None = Field(default=None, ge=0)
+    max_query_rows: int | None = Field(default=None, ge=1)
+    # requests-materialize: open data-science requests, materialised datasets (a query or a
+    # pivot kept as a versioned dataset) per workspace, and rows one materialisation writes.
+    max_open_requests: int | None = Field(default=None, ge=0)
+    max_materializations: int | None = Field(default=None, ge=0)
+    max_materialize_rows: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -281,6 +342,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
+        "max_report_schedules": 10,
+        "max_report_recipients": 10,
+        "min_report_interval_seconds": 15 * 60,
+        "max_report_runs_per_day": 100,
         "max_challengers": 2,
         "max_split_percent": 50,
         "max_record_retention_days": 30,
@@ -291,6 +356,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_audit_sinks": 2,
         "max_catalog_connections": 2,
         "max_model_transfers_per_day": 10,
+        "max_activity_retention_days": 30,
+        "max_activity_events": 20_000,
+        "max_inbox_routes": 3,
+        "max_watches": 500,
         "max_traces_per_day": 1_000,
         "max_trace_retention_days": 14,
         "max_online_evals_per_day": 200,
@@ -309,6 +378,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_labeling_items": 2_000,
         "max_validation_suites": 10,
         "max_validation_runs_per_day": 50,
+        "max_transform_models": 10,
+        "max_transform_runs_per_day": 50,
+        "max_backfill_partitions": 31,
+        "max_data_contracts": 10,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
         "max_feature_stream_ingests": 2,
@@ -319,10 +392,15 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_tracking_runs": 2_000,
         "max_tracking_bytes": 1 * _GB,
         "max_tracking_imports_per_day": 5,
+        "max_model_upload_bytes": 200 * _MB,
+        "max_model_uploads_per_day": 5,
         "max_hpo_trials_per_study": 50,
         "max_hpo_parallelism": 2,
         "max_hpo_active_studies": 2,
         "max_hpo_studies": 20,
+        "max_pivot_cells": 20_000,
+        "max_saved_pivots": 50,
+        "max_pivot_rows": 200_000,
         "max_serving_runtimes": 1,
         "max_runtime_replicas": 1,
         "max_stream_consumers": 2,
@@ -346,12 +424,30 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_integration_import_bytes": 200 * _MB,
         "max_connections": 15,
         "max_connector_import_rows": 250_000,
+        "max_agents": 5,
+        "max_agent_runs_per_day": 50,
+        "max_agent_steps": 12,
+        "max_agent_triggers": 5,
+        "max_agent_publications": 3,
+        "max_agent_memory_items": 500,
+        "max_agent_eval_cases": 20,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
         "max_compute_clusters": 1,
         "max_compute_pools": 2,
         "max_pool_nodes": 2,
         "max_pool_gpus": 1,
+        "max_manual_links": 500,
+        "max_rls_policies": 10,
+        "max_embed_tokens": 25,
+        "max_semantic_models": 5,
+        "max_semantic_join_rows": 5_000_000,
+        "max_dashboards": 10,
+        "max_saved_queries": 50,
+        "max_query_rows": 10_000,
+        "max_open_requests": 20,
+        "max_materializations": 10,
+        "max_materialize_rows": 50_000,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -377,6 +473,10 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
+        "max_report_schedules": 3,
+        "max_report_recipients": 5,
+        "min_report_interval_seconds": 60 * 60,
+        "max_report_runs_per_day": 20,
         "max_action_rules": 2,
         "max_action_destinations": 2,
         "max_challengers": 1,
@@ -592,6 +692,9 @@ class Settings(BaseSettings):
     autofe_max_columns: int = Field(200, ge=2)
     rate_limit_autofe: int = Field(10, ge=0)
     rate_limit_autofe_window_seconds: int = Field(600, ge=1)
+    # entity-graph: global search, requests per user per window.
+    rate_limit_search: int = Field(120, ge=0)
+    rate_limit_search_window_seconds: int = Field(60, ge=1)
 
     # Product recommender: sizes, training wall clock, per-user rate limits.
     recsys_max_interactions: int = Field(300_000, ge=100)
@@ -655,6 +758,13 @@ class Settings(BaseSettings):
     # --- public read-only share links (POST /runs/{id}/shares, GET /s/{token}) ---
     # Active (not revoked, not expired) links a workspace may hold at once.
     share_max_active_per_workspace: int = Field(50, ge=1)
+    # Row security and embedding (bi_security).
+    rls_max_attr_keys: int = Field(20, ge=1)
+    rls_max_attr_values: int = Field(50, ge=1)
+    rls_max_value_chars: int = Field(120, ge=1)
+    rls_max_subjects: int = Field(20, ge=1)
+    embed_max_ttl_seconds: int = Field(30 * 86400, ge=60)
+    embed_max_origins: int = Field(10, ge=1)
     # Rate limits of the public routes, per client address. Misses (unknown,
     # revoked or expired token) count separately and tighter.
     rate_limit_share_view_ip: int = Field(120, ge=0)
@@ -854,6 +964,22 @@ class Settings(BaseSettings):
     #: manual runs / suggestions per person per minute.
     validation_max_rows: int = Field(500_000, ge=1000)
     validation_runs_per_minute: int = Field(30, ge=0)
+    # --- Scheduled reports and alerts (pycaret_server/analyst_reports) ---
+    # Safety nets that also apply to self-hosted installs: schedules per workspace,
+    # recipients of one schedule (members only), runs and mails per workspace per
+    # UTC day, rows of one CSV, days a history row is kept, purge interval.
+    report_max_schedules_per_workspace: int = Field(100, ge=0)
+    report_max_recipients: int = Field(10, ge=1, le=50)
+    report_max_runs_per_day_per_workspace: int = Field(500, ge=0)
+    report_max_emails_per_day_per_workspace: int = Field(300, ge=0)
+    report_email_rows: int = Field(25, ge=1, le=200)
+    report_history_retention_days: int = Field(180, ge=1)
+    report_purge_interval_minutes: int = Field(60, ge=1)
+    report_min_interval_minutes: int = Field(5, ge=1)
+    #: Seconds one report query may take, and rows of the data it may read.
+    report_time_limit_seconds: float = Field(60.0, gt=0)
+    rate_limit_report_send_user: int = Field(10, ge=0)
+    rate_limit_report_send_window_seconds: int = Field(600, ge=1)
     #: Recipients of one schedule (members only, see ``pred_schedules.recipients``).
     pred_max_recipients: int = Field(10, ge=1, le=50)
     #: Largest CSV attached to a mail; bigger results get a link instead.
@@ -1475,10 +1601,16 @@ class Settings(BaseSettings):
     rate_limit_ask_user: int = Field(60, ge=0)
     rate_limit_ask_demo: int = Field(15, ge=0)
     rate_limit_ask_window_seconds: int = Field(300, ge=1)
+    # SQL editor runs per user (saved queries included) per window.
+    rate_limit_queries_user: int = Field(120, ge=0)
+    rate_limit_queries_window_seconds: int = Field(300, ge=1)
     ask_max_rows: int = Field(500_000, ge=1000)
     ask_demo_max_rows: int = Field(20_000, ge=100)
     ask_max_memory_mb: int = Field(400, ge=16)
     ask_time_limit_seconds: float = Field(8.0, gt=0)
+    # Semantic models: seconds one query may run and the most rows it may touch in joins and windows.
+    semantic_time_limit_seconds: float = Field(20.0, gt=0)
+    semantic_max_join_rows: int = Field(20_000_000, ge=1000)
     ask_history_max: int = Field(40, ge=1, le=500)
     # Turns kept per user across all data sources, model calls per workspace per day
     # (plan, retry and summary each count), how many queries may run at once in this
@@ -1489,6 +1621,17 @@ class Settings(BaseSettings):
     ask_concurrency: int = Field(2, ge=1, le=32)
     ask_wait_seconds: float = Field(3.0, ge=0)
     ask_schema_cache_seconds: int = Field(60, ge=0)
+    # Dashboards (package ``dashboards``): whole-render deadline, rows kept per panel, renders per
+    # user and window, versions kept per dashboard, public links per workspace.
+    dashboard_render_seconds: float = Field(20.0, gt=0)
+    dashboard_panel_max_rows: int = Field(100, ge=1, le=200)
+    rate_limit_dashboard_render_user: int = Field(120, ge=0)
+    rate_limit_dashboard_render_window_seconds: int = Field(300, ge=1)
+    dashboard_versions_keep: int = Field(30, ge=2, le=500)
+    dashboard_share_max_active: int = Field(25, ge=1)
+    dashboard_share_max_bytes: int = Field(1_000_000, ge=10_000)
+    # Pivot tables: hard ceiling of cells one result may hold (the account cap may be lower).
+    pivot_max_cells_ceiling: int = Field(200_000, ge=100)
     # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
     rate_limit_doctor_user: int = Field(60, ge=0)
     rate_limit_doctor_window_seconds: int = Field(300, ge=1)
@@ -1565,6 +1708,16 @@ class Settings(BaseSettings):
     ragops_hashing_dim: int = Field(384, ge=64, le=2048)
     ragops_guardrail_event_days: int = Field(30, ge=1)
     ragops_guardrail_judge_timeout_seconds: float = Field(20.0, gt=0)
+    # --- Transform layer (package ``transforms``): SQL models, incremental sync, backfill ---
+    # Kill switch (PYCARET_TRANSFORMS_ENABLED); rows a model reads / writes per run; the time one
+    # model run may take; models per workspace; partitions of one backfill.
+    transforms_enabled: bool = True
+    transform_max_input_rows: int = Field(2_000_000, ge=1)
+    transform_max_output_rows: int = Field(2_000_000, ge=1)
+    transform_timeout_seconds: int = Field(300, ge=5, le=3600)
+    transform_max_models: int = Field(500, ge=1)
+    transform_backfill_max_partitions: int = Field(366, ge=1)
+    transform_backfill_max_concurrency: int = Field(4, ge=1, le=16)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False
@@ -1690,6 +1843,24 @@ class Settings(BaseSettings):
     audit_sink_interval_seconds: int = Field(30, ge=5)
     audit_sink_batch: int = Field(500, ge=1, le=5000)
     audit_sink_lag_seconds: int = Field(5, ge=0, le=600)
+    # Agent runtime (``agent_runtime``): worker threads that run agent loops when Redis is
+    # off, characters of one tool result shown to the model, and the hard ceiling on the
+    # steps / seconds any agent spec may ask for.
+    agentrt_workers: int = Field(2, ge=1, le=32)
+    agentrt_tool_output_chars: int = Field(8000, ge=500, le=200_000)
+    agentrt_max_steps: int = Field(50, ge=1, le=500)
+    agentrt_max_timeout_seconds: int = Field(1800, ge=10, le=86_400)
+    # agents-ship: messages kept per conversation thread, long-term memory items kept per
+    # agent (oldest dropped first) and their default retention, how long a published-agent
+    # call waits for its run before answering "still working", anonymous chat-page messages
+    # per published agent per UTC day, evaluation cases per set, and the agent-call depth.
+    agentrt_thread_max_messages: int = Field(200, ge=10, le=10_000)
+    agentrt_memory_max_items: int = Field(2000, ge=10, le=100_000)
+    agentrt_memory_retention_days: int = Field(90, ge=1, le=3650)
+    agentrt_publish_wait_seconds: int = Field(60, ge=1, le=600)
+    agentrt_public_daily_cap: int = Field(200, ge=0, le=1_000_000)
+    agentrt_eval_max_cases: int = Field(50, ge=1, le=1000)
+    agentrt_max_depth: int = Field(3, ge=1, le=10)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
@@ -1731,6 +1902,23 @@ class Settings(BaseSettings):
     tracking_onnx_load_timeout_seconds: float = Field(30.0, gt=0)
     tracking_onnx_predict_timeout_seconds: float = Field(20.0, gt=0)
     tracking_onnx_max_predict_rows: int = Field(10_000, ge=1)
+    # Models trained elsewhere, uploaded and served here (``model_upload``). Pickle / joblib files
+    # are programs: they are only ever loaded in a resource-capped child process with no secrets
+    # (``sandbox``) or not accepted at all (``off``). ONNX and native booster files stay available.
+    model_upload_pickle: Literal["sandbox", "off"] = "sandbox"
+    model_upload_max_bytes: int = Field(200 * _MB, ge=1024)
+    model_upload_max_sample_bytes: int = Field(5 * _MB, ge=1024)
+    model_upload_max_per_day: int = Field(50, ge=0)
+    #: Workspace roles that hold ``models.upload_executable`` besides workspace admins (comma list).
+    model_upload_executable_roles: str = ""
+    #: Extra top-level modules a pickle may name (comma list), on top of the built-in allowlist.
+    model_upload_extra_modules: str = ""
+    model_upload_memory_mb: int = Field(3072, ge=256)
+    model_upload_inspect_timeout_seconds: float = Field(120.0, gt=0)
+    model_upload_predict_timeout_seconds: float = Field(30.0, gt=0)
+    model_upload_max_predict_rows: int = Field(10_000, ge=1)
+    #: Serving children kept alive at once (one per uploaded model in use, least recently used out).
+    model_upload_max_workers: int = Field(4, ge=1)
     # Tracking writes per user per window, and new runs per user per hour. 0 disables.
     rate_limit_tracking_writes: int = Field(1200, ge=0)
     rate_limit_tracking_writes_window_seconds: int = Field(60, ge=1)

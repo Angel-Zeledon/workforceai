@@ -1,0 +1,33 @@
+---
+sourceHash: "df88ae5fe305"
+title: "Próximamente: transformaciones SQL y reprocesos"
+description: "Marcador para modelos SQL que se referencian entre sí, se materializan como tablas, vistas o cargas incrementales y se pueden reprocesar."
+kind: concept
+minutes: 3
+theory: []
+docs: []
+---
+
+<Note title="Próximamente">
+Esta lección es un marcador de posición. Las pantallas que enseñará aún se están terminando, así que todavía no hay recorrido. Se completará cuando formen parte de la aplicación.
+</Note>
+
+Esta lección mostrará cómo escribir las transformaciones entre una fuente en bruto y una tabla que usa la gente.
+
+## Qué cubrirá
+
+- Escribir modelos `select` que se refieren entre sí y verlos compilados en un grafo de dependencias.
+- Materializar un modelo como tabla, vista o carga incremental con claves, y llevar el cálculo al origen o a DuckDB.
+- Añadir pruebas y documentación a un modelo y leer su historial de ejecuciones.
+- Reprocesar un modelo por partición o rango de fechas, con reintentos.
+
+## Qué puedes hacer hoy
+
+- Crea conjuntos derivados con las recetas de **Preparar datos** (unir, filtrar, renombrar, agrupar, ordenar) que se reconstruyen cuando se actualizan sus entradas.
+- Agrega una fuente de datos desde un `SELECT` de solo lectura sobre una conexión.
+- Ordena el trabajo con un pipeline DAG y guarda reglas en un conjunto de comprobaciones.
+
+## Si vienes de…
+
+- **dbt.** Cuando llegue, la idea de modelo y referencia te resultará familiar: un modelo es un select, una referencia crea la dependencia y la materialización decide qué se guarda. Los reprocesos cubrirán las particiones que los usuarios de dbt suelen reconstruir con una opción.
+- **Airflow.** Las dependencias entre modelos y entre pasos serán ambas grafos; la lección de pipelines ya cubre la segunda.

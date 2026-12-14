@@ -1,0 +1,46 @@
+---
+title: "Understand your customers: segments, best customers and cohorts"
+description: "Turn an orders table into RFM segments, an ABC list, cohorts and an overdue list, with no model."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/customers"]
+checkpoint: "You should see the Overview, Segments, Best customers, Cohorts and Overdue tabs for your orders, with net revenue and the notes about what was left out."
+---
+
+In this step you will turn one row per order into answers a shop or sales team can act on. It matters because the first useful answer is usually arithmetic on orders, not a model.
+
+## The idea
+
+**My customers** works on a table with one row per order (or per order line): a customer id or email, an order date and an amount, ideally before tax and shipping. It computes **net revenue** (cancelled, voided, failed, pending, draft and test orders are not sales; returns are subtracted; guests fall back to email). The first part is plain arithmetic: the same file always gives the same numbers. Optionally it then builds prediction tables and pipelines.
+
+## Step by step
+
+<Steps>
+
+1. Open **Datasets** and choose **My customers**. Pick the orders dataset and select **Analyse my customers**. Check the column choice under **More columns** and change it if needed; tick **Prices include tax** for prices with VAT in an uploaded file.
+2. Read **Overview**: customers, orders, revenue, average order, share who bought again and how much the top 10% bring, and the notes about what was excluded.
+3. Open **Segments** (RFM) to see each customer scored 1 to 5 for how recently, how often and how much they bought; open **Best customers** (ABC) for the 80%, 15% and 5% bands.
+4. Open **Cohorts** for the share who ordered again after 1, 2, 3 months, and **Overdue** for repeat customers who waited more than twice their usual gap, biggest spenders first.
+5. No orders at hand? Use **Try with an example shop**. To predict who will leave and what each customer will be worth, select **Build prediction models**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Mixing currencies. One currency per analysis; mixed orders are refused with a message.
+- Treating guest ids such as `0` or `guest` as one customer. They fall back to email and a guest with neither is left out of per-customer figures.
+- Reading the overdue list as a prediction. It is a rule on the customer's own rhythm, with no model.
+
+## If you come from…
+
+- **Excel.** RFM and cohort tables are classic spreadsheet work with a lot of helper columns. Here the rules for what counts as a sale, returns and guests are applied for you and listed in the notes.
+- **Power BI.** Cohort and customer-value visuals there need measures you write. This page is ready-made for an orders table and shows what it excluded.
+- **Tableau.** Cohort analyses are possible with calculated fields; this page gives you the standard views directly and a path to prediction tables.

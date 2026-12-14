@@ -4,6 +4,7 @@
  * from the current data of the runs they name. Saving writes a new version;
  * older versions open read-only and can be restored. Viewers only read.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -84,7 +85,6 @@ export function ReportEditor() {
     setItems((r.content?.blocks ?? []).map(withKey));
     setDirty(false);
     // withKey only bumps a counter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report.data]);
 
   useEffect(() => {
@@ -227,8 +227,8 @@ export function ReportEditor() {
       )}
 
       {canEdit && (
-        <label className="block max-w-xl text-xs text-ink-500">
-          {t('editor.title')}
+        <HelpLabel help="data.repTitle" label={t('editor.title')} className="block max-w-xl text-xs text-ink-500">
+          
           <input
             className="input mt-1 w-full text-base"
             value={title}
@@ -238,7 +238,7 @@ export function ReportEditor() {
               setDirty(true);
             }}
           />
-        </label>
+        </HelpLabel>
       )}
 
       {shown.length === 0 && <p className="text-sm text-ink-500">{canWrite ? t('editor.empty') : t('editor.emptyReadOnly')}</p>}
@@ -316,10 +316,10 @@ export function ReportEditor() {
           </div>
         }
       >
-        <label className="block text-sm">
-          {t('editor.note')}
+        <HelpLabel help="data.repNote" label={t('editor.note')} className="block text-sm">
+          
           <textarea className="input mt-1 w-full" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
+        </HelpLabel>
         <p className="mt-2 text-xs text-ink-500">{t('editor.noteHint')}</p>
         {save.isError && (
           <p role="alert" className="mt-2 text-sm text-danger-600">

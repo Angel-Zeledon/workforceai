@@ -8,7 +8,7 @@ import { errorMessage } from '@/api/client';
 import { recommendersApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { CodeBox } from '@/components/ui/CodeBox';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDate, formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
 import { RecommenderRules } from './RecommenderRules';
 import type { Recommender } from './recsysTypes';
@@ -201,9 +201,8 @@ export function RecommenderCard({
               if (customer.trim()) suggest.mutate();
             }}
           >
-            <label className="block text-[12.5px] font-medium" htmlFor={`rc-${rec.id}`}>
-              <WithHelp id="deploy.recsysColdStart">{t('recsys.try.customer')}</WithHelp>
-            </label>
+            <span className="inline-flex items-center gap-1"><label className="block text-[12.5px] font-medium" htmlFor={`rc-${rec.id}`}>
+              {t('recsys.try.customer')}</label><HelpTip id="deploy.recsysColdStart" /></span>
             <div className="flex gap-2">
               <input
                 id={`rc-${rec.id}`}

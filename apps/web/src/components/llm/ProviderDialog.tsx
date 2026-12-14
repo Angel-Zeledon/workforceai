@@ -243,9 +243,12 @@ export function ProviderDialog({ open, onClose, wsId, config, provider }: Provid
         )}
 
         <div>
-          <label htmlFor="llm-p-name" className="label">
+          <div className="flex items-center gap-1">
+            <label htmlFor="llm-p-name" className="label">
             {t('providers.name')}
           </label>
+            <HelpTip id="deploy.llmProviderName" />
+          </div>
           <input
             id="llm-p-name"
             className="input"
@@ -257,9 +260,12 @@ export function ProviderDialog({ open, onClose, wsId, config, provider }: Provid
           />
         </div>
         <div>
-          <label htmlFor="llm-p-url" className="label">
+          <div className="flex items-center gap-1">
+            <label htmlFor="llm-p-url" className="label">
             {t('providers.baseUrl')}
           </label>
+            <HelpTip id="workspace.llmBaseUrl" />
+          </div>
           <input
             id="llm-p-url"
             className="input font-mono"
@@ -273,9 +279,12 @@ export function ProviderDialog({ open, onClose, wsId, config, provider }: Provid
           <p className="hint mt-1">{t('providers.baseUrlHint')}</p>
         </div>
         <div>
-          <label htmlFor="llm-p-key" className="label">
+          <div className="flex items-center gap-1">
+            <label htmlFor="llm-p-key" className="label">
             {preset?.needs_key === false ? t('providers.apiKeyOptional') : t('providers.apiKey')}
           </label>
+            <HelpTip id="workspace.llmApiKey" />
+          </div>
           <input
             id="llm-p-key"
             className="input font-mono"

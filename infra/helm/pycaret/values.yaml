@@ -362,6 +362,18 @@ gpu:
     # "image" environments (bring your own container) need the Docker socket and
     # MLFLOW_AGENT_DOCKER=1; they are not enabled in these pods.
 
+# ----------------------------------------------------------------- computeExecutor
+# Managed compute (Workspace settings > Compute > Managed compute): a ServiceAccount,
+# Role and RoleBinding in the namespace where compute pools launch their nodes
+# (templates/compute-executor-rbac.yaml). GPU pool nodes use the same `gpu`
+# tolerations as above when the pool asks for GPUs.
+computeExecutor:
+  enabled: false
+  namespace: mymlflow-compute     # created by the operator
+  # Set to the API's service account to use in-cluster access
+  # (PYCARET_K8S_ALLOW_IN_CLUSTER=1); empty = paste a kubeconfig in the app.
+  bindApiServiceAccount: ""
+
 # ----------------------------------------------------------------- web (React UI)
 
 web:

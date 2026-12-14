@@ -257,6 +257,10 @@ def extract_preview(
     """Try the task on up to 20 rows. Rows are sent to the workspace's AI provider."""
     ds = _data_source(db, user, data_source_id)
     _require_llm_caller(request, user, db, ds.workspace_id)
+    from pycaret_server import bi_security
+
+    # The preview shows raw rows (and sends them to the model): closed under row security.
+    bi_security.guard_user_raw(db, user, ds.workspace_id, ds.id)
     s = get_settings()
     enforce_limit(request, "extract_preview", user.id, s.rate_limit_extract_preview,
                   s.rate_limit_extract_window_seconds)

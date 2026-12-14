@@ -243,12 +243,12 @@ function SwitcherMenu({
               );
             })}
           </ul>
-          <Link to={`/workspaces/${wsId}`} onClick={onNavigate} className={MENU_ITEM}>
+          <Link to={`/workspaces/${wsId}/projects`} onClick={onNavigate} className={MENU_ITEM}>
             <FolderKanban size={15} aria-hidden className="shrink-0 text-ink-500" />
             {t('context.allProjects')}
           </Link>
           {canWrite && (
-            <Link to={`/workspaces/${wsId}?new=project`} onClick={onNavigate} className={MENU_ITEM}>
+            <Link to={`/workspaces/${wsId}/projects?new=project`} onClick={onNavigate} className={MENU_ITEM}>
               <Plus size={15} aria-hidden className="shrink-0 text-ink-500" />
               {t('context.newProject')}
             </Link>

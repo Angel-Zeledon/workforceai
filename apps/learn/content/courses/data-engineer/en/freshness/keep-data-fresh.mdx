@@ -1,0 +1,46 @@
+---
+title: "Refresh data on a schedule and handle schema changes"
+description: "Schedule a refresh, choose what follows a new version and decide what happens when columns change."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["mlops/retraining"]
+docs: ["guides/data/connections", "guides/data/data-quality"]
+checkpoint: "You should see a refresh schedule saved on a data source, a Refresh history with versions and column changes, and a clear setting for what happens when columns change."
+---
+
+In this step you will keep a data source up to date without touching it. It matters because a pipeline that trains on last month's copy is quietly wrong, and a column that changed overnight should stop at the door rather than flow into training.
+
+## The idea
+
+A data source that came from a connection or a link can be **refreshed**: the table or query is read again and a new version is saved. A schedule does it for you (hourly, daily, weekly or custom, in UTC). Under **When there is new data** you choose what follows: retrain deployments (a new model replaces the live one only if it is better), rerun pipelines, check drift. If columns were removed, renamed or changed type, you choose to **hold** the new data until you accept it, or use it anyway.
+
+## Step by step
+
+<Steps>
+
+1. Open a data source that came from a database or a link, and its **Versions** tab. Select **Refresh now** once to make a version and read the **Refresh history**: version, when, rows, column changes and how (by hand, on schedule).
+2. In **Keep this data up to date**, set **How often** (**Every hour**, **Every day**, **Every week** or **Custom schedule**), the hour in UTC and the weekday.
+3. Under **When there is new data**, tick what should follow: retraining of linked deployments, rerunning pipelines that use the data, drift checks. The card lists the pipelines and deployments that use it under **Used by**.
+4. Under **If columns are removed, renamed or change type**, choose **Hold the new data until I accept it** while you are learning, and tick **Tell me when columns change or a refresh fails**.
+5. When a refresh is held, a banner says **New data is on hold**. Read the column changes and select **Use this version** only when you agree. Set **Versions to keep** to prune older files; their record stays.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Looking for a schedule on an uploaded file. A file has nothing to fetch again; add the data from a link or a database.
+- Letting new data retrain deployments before the checks block bad data. Order matters: checks, then refresh follow-ups.
+- Reading schedule hours in your own time zone. The hour is UTC.
+
+## If you come from…
+
+- **Fivetran.** Sync tools let you choose how a schema change is handled. The same idea appears here as hold or accept, with a visible list of added, removed, renamed or retyped columns before anything trains on the new copy.
+- **Airflow.** In Airflow a scheduled task reloads a table and downstream tasks follow. Here the schedule belongs to the data source and the follow-ups (retrain, rerun pipelines, drift check) are settings on it; for richer ordering use a DAG pipeline.
+- **dbt.** dbt source freshness warns when a source is late. Here freshness shows in the refresh history and in the checks, and a failed refresh notifies you.

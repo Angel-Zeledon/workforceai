@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -44,7 +44,10 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
 from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import account_limits
+from pycaret_server.activity import limits as activity_limits
 from pycaret_server.costs import limits as cost_limits
+from pycaret_server.semantic import service as semantic_service
+from pycaret_server.dashboards import limits as dashboard_limits
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -63,6 +66,10 @@ router = APIRouter(tags=["billing"])
 BILLING_ROLES = frozenset({"owner", "admin"})
 
 Provider = Literal["stripe", "onvo"]
+
+
+from pycaret_server.bi_security.embed import active_count as bi_embed_active  # noqa: E402
+from pycaret_server.bi_security.service import policy_count as bi_policy_count  # noqa: E402
 
 
 class UsageItem(BaseModel):
@@ -87,11 +94,13 @@ class UsageItem(BaseModel):
         "tracking_runs",
         "tracking_storage",
         "tracking_imports",
+        "model_uploads",
         "serving_runtimes",
         "stream_consumers",
         "online_evals",
         "reproductions",
         "cost_budgets",
+        "semantic_models",
         "integration_connections",
         "connections",
         "compute_pools",
@@ -99,6 +108,25 @@ class UsageItem(BaseModel):
         "feature_stream_ingests",
         "feature_transforms",
         "quarantined_rows",
+        "manual_links",
+        "activity_events",
+        "inbox_routes",
+        "watches",
+        "transform_models",
+        "transform_runs_today",
+        "data_contracts",
+        "rls_policies",
+        "embed_tokens",
+        "dashboards",
+        "saved_queries",
+        # agents-ship
+        "ai_agents",
+        "agent_runs_today",
+        "agent_triggers",
+        "agent_publications",
+        "agent_memory_items",
+        "open_requests",
+        "materializations",
     ]
     label: str
     # Whole numbers, except GPU hours (one decimal).
@@ -133,6 +161,16 @@ class PlanLimitsRead(BaseModel):
     max_automl_minutes_per_day: int | None = None
     max_reproductions_per_day: int | None = None
     max_cost_budgets: int | None = None
+    max_rls_policies: int | None = None
+    max_embed_tokens: int | None = None
+    max_semantic_models: int | None = None
+    max_semantic_join_rows: int | None = None
+    max_dashboards: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
+    max_open_requests: int | None = None
+    max_materializations: int | None = None
+    max_materialize_rows: int | None = None
     max_deployments: int | None = None
     max_endpoint_predictions_per_month: int | None = None
     max_training_cpu_minutes_per_month: int | None = None
@@ -148,6 +186,11 @@ class PlanLimitsRead(BaseModel):
     max_audit_sinks: int | None = None
     max_catalog_connections: int | None = None
     max_model_transfers_per_day: int | None = None
+    # inbox-activity
+    max_activity_retention_days: int | None = None
+    max_activity_events: int | None = None
+    max_inbox_routes: int | None = None
+    max_watches: int | None = None
 
     # LLM traces accepted per UTC day, and the days one is kept.
     max_traces_per_day: int | None = None
@@ -163,6 +206,9 @@ class PlanLimitsRead(BaseModel):
     max_hpo_parallelism: int | None = None
     max_hpo_active_studies: int | None = None
     max_hpo_studies: int | None = None
+    max_pivot_cells: int | None = None
+    max_saved_pivots: int | None = None
+    max_pivot_rows: int | None = None
 
     # Model serving (serving_ops).
     max_serving_runtimes: int | None = None
@@ -180,12 +226,18 @@ class PlanLimitsRead(BaseModel):
     max_compute_pools: int | None = None
     max_pool_nodes: int | None = None
     max_pool_gpus: int | None = None
+    max_manual_links: int | None = None
     max_images: int | None = None
     max_image_zip_bytes: int | None = None
     max_embed_seconds: int | None = None
     max_prediction_schedules: int | None = None
     max_prediction_rows: int | None = None
     max_prediction_runs_per_day: int | None = None
+    # Scheduled reports and threshold alerts (analyst_reports).
+    max_report_schedules: int | None = None
+    max_report_recipients: int | None = None
+    min_report_interval_seconds: int | None = None
+    max_report_runs_per_day: int | None = None
     max_action_rules: int | None = None
     max_action_destinations: int | None = None
     max_challengers: int | None = None
@@ -205,7 +257,14 @@ class PlanLimitsRead(BaseModel):
     max_labeling_items: int | None = None
     max_validation_suites: int | None = None
     max_validation_runs_per_day: int | None = None
+    # w1-de-transforms.
+    max_transform_models: int | None = None
+    max_transform_runs_per_day: int | None = None
+    max_backfill_partitions: int | None = None
+    max_data_contracts: int | None = None
     max_tracking_imports_per_day: int | None = None
+    max_model_upload_bytes: int | None = None
+    max_model_uploads_per_day: int | None = None
     max_explained_rows_per_day: int | None = None
     # INT21c: scale and cloud integrations.
     max_scale_rows: int | None = None
@@ -214,6 +273,17 @@ class PlanLimitsRead(BaseModel):
     max_integration_import_bytes: int | None = None
     max_connections: int | None = None
     max_connector_import_rows: int | None = None
+    max_saved_queries: int | None = None
+    max_query_rows: int | None = None
+    # Agent runtime: agents kept, runs started per UTC day, steps of one run.
+    max_agents: int | None = None
+    max_agent_runs_per_day: int | None = None
+    max_agent_steps: int | None = None
+    # agents-ship
+    max_agent_triggers: int | None = None
+    max_agent_publications: int | None = None
+    max_agent_memory_items: int | None = None
+    max_agent_eval_cases: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -386,9 +456,49 @@ def _online_evals_today(db: Session, workspace_id: str) -> int:
     return evals_today(db, workspace_id)
 
 
+def _transform_models(db: Session, workspace_id: str) -> int:
+    from pycaret_server.transforms.limits import model_count
+
+    return model_count(db, workspace_id)
+
+
+def _transform_runs_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.transforms.limits import runs_today
+
+    return runs_today(db, workspace_id)
+
+
+def _data_contracts(db: Session, workspace_id: str) -> int:
+    from pycaret_server.contracts.service import contract_count
+
+    return contract_count(db, workspace_id)
+
+
 def _limits_read(plan: str) -> PlanLimitsRead | None:
     limits = plan_mod.limits_for(plan)
     return None if limits is None else PlanLimitsRead(**limits.model_dump())
+
+
+def _manual_links(db: Session, workspace_id: str) -> int:
+    from pycaret_server.entities import limits as entity_limits
+
+    return entity_limits.manual_link_count(db, workspace_id)
+
+
+def _open_requests(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import open_request_count
+
+    return open_request_count(db, workspace_id)
+
+
+def _materializations(db: Session, workspace_id: str) -> int:
+    from pycaret_server.requests.limits import materialization_count
+
+    return materialization_count(db, workspace_id)
+def _saved_queries(db: Session, workspace_id: str) -> int:
+    from pycaret_server.queries.limits import saved_query_count
+
+    return saved_query_count(db, workspace_id)
 
 
 def _integration_connections(db: Session, workspace_id: str) -> int:
@@ -480,6 +590,24 @@ def _web_base_url() -> str:
 def _billing_page_url(workspace_id: str, query: str = "") -> str:
     return f"{_web_base_url()}/workspaces/{workspace_id}/billing{query}"
 
+
+
+def _agent_usage(db: Session, workspace_id: str, cap: Any) -> list[UsageItem]:
+    """agents-ship: AI agents, runs today, triggers, published aliases, memory items."""
+    from pycaret_server.agent_runtime.limits import usage_counts
+
+    n = usage_counts(db, workspace_id)
+    rows = (
+        ("ai_agents", "AI agents", "max_agents", None),
+        ("agent_runs_today", "AI agent runs today", "max_agent_runs_per_day", "day"),
+        ("agent_triggers", "AI agent triggers", "max_agent_triggers", None),
+        ("agent_publications", "Published AI agents", "max_agent_publications", None),
+        ("agent_memory_items", "AI agent memory items", "max_agent_memory_items", None),
+    )
+    return [
+        UsageItem(key=key, label=label, current=n[key], max=cap(attr), unit="count", period=period)
+        for key, label, attr, period in rows
+    ]
 
 @router.get("/workspaces/{workspace_id}/billing", response_model=BillingOverview)
 def get_billing(
@@ -625,6 +753,50 @@ def get_billing(
                 max=cap("max_quarantined_rows"),
                 unit="count",
             ),
+            # inbox-activity
+            UsageItem(
+                key="activity_events",
+                label="Activity events kept",
+                current=activity_limits.event_count(db, ws.id),
+                max=cap("max_activity_events"),
+                unit="count",
+            ),
+            UsageItem(
+                key="inbox_routes",
+                label="Chat and paging routes",
+                current=activity_limits.route_count(db, ws.id),
+                max=cap("max_inbox_routes"),
+                unit="count",
+            ),
+            UsageItem(
+                key="watches",
+                label="Followed items",
+                current=activity_limits.watch_count(db, ws.id),
+                max=cap("max_watches"),
+                unit="count",
+            ),
+            UsageItem(
+                key="transform_models",
+                label="SQL models",
+                current=_transform_models(db, ws.id),
+                max=cap("max_transform_models"),
+                unit="count",
+            ),
+            UsageItem(
+                key="transform_runs_today",
+                label="Model runs today",
+                current=_transform_runs_today(db, ws.id),
+                max=cap("max_transform_runs_per_day"),
+                unit="count",
+                period="day",
+            ),
+            UsageItem(
+                key="data_contracts",
+                label="Data contracts",
+                current=_data_contracts(db, ws.id),
+                max=cap("max_data_contracts"),
+                unit="count",
+            ),
             UsageItem(
                 key="traces",
                 label="LLM traces today",
@@ -684,6 +856,13 @@ def get_billing(
                 unit="count",
             ),
             UsageItem(
+                key="model_uploads",
+                label="Models imported today",
+                current=_model_uploads_today(db, ws.id),
+                max=_model_uploads_cap(db, ws.id),
+                unit="count",
+            ),
+            UsageItem(
                 key="serving_runtimes",
                 label="Serving runtimes",
                 current=_serving_count(db, ws.id, "runtimes"),
@@ -705,11 +884,26 @@ def get_billing(
                 unit="count",
                 period="day",
             ),
+            *_agent_usage(db, ws.id, cap),
+            UsageItem(
+                key="dashboards",
+                label="Dashboards",
+                current=dashboard_limits.dashboard_count(db, ws.id),
+                max=cap("max_dashboards"),
+                unit="count",
+            ),
             UsageItem(
                 key="cost_budgets",
                 label="Cost budgets",
                 current=cost_limits.budget_count(db, ws.id),
                 max=cap("max_cost_budgets"),
+                unit="count",
+            ),
+            UsageItem(
+                key="semantic_models",
+                label="Semantic models",
+                current=semantic_service.model_count(db, ws.id),
+                max=cap("max_semantic_models"),
                 unit="count",
             ),
             UsageItem(
@@ -738,6 +932,52 @@ def get_billing(
                 label="Pool nodes running",
                 current=_compute_count(db, ws.id, "nodes"),
                 max=cap("max_pool_nodes"),
+                unit="count",
+            ),
+            # entity-graph
+            UsageItem(
+                key="manual_links",
+                label="Links added by hand",
+                current=_manual_links(db, ws.id),
+                max=cap("max_manual_links"),
+                unit="count",
+            ),
+            # bi-rls
+            UsageItem(
+                key="rls_policies",
+                label="Row-security policies",
+                current=bi_policy_count(db, ws.id),
+                max=cap("max_rls_policies"),
+                unit="count",
+            ),
+            UsageItem(
+                key="embed_tokens",
+                label="Active embed tokens",
+                current=bi_embed_active(db, ws.id),
+                max=cap("max_embed_tokens"),
+                unit="count",
+            ),
+            # analyst-sql
+            UsageItem(
+                key="saved_queries",
+                label="Saved queries",
+                current=_saved_queries(db, ws.id),
+                max=cap("max_saved_queries"),
+                unit="count",
+            ),
+            # requests-materialize
+            UsageItem(
+                key="open_requests",
+                label="Open data-science requests",
+                current=_open_requests(db, ws.id),
+                max=cap("max_open_requests"),
+                unit="count",
+            ),
+            UsageItem(
+                key="materializations",
+                label="Materialised datasets",
+                current=_materializations(db, ws.id),
+                max=cap("max_materializations"),
                 unit="count",
             ),
         ]
@@ -1164,3 +1404,16 @@ async def onvo_webhook(
         _log.error("billing: could not read ONVO for a webhook (%s)", exc.kind)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "ONVO could not be reached") from exc
     return {"received": True, "duplicate": not processed, "outcome": outcome}
+
+
+def _model_uploads_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.model_upload.service import uploads_today
+
+    return uploads_today(db, workspace_id)
+
+
+def _model_uploads_cap(db: Session, workspace_id: str) -> int | None:
+    from pycaret_server.model_upload.service import per_day
+
+    cap = per_day(db, workspace_id)
+    return cap or None

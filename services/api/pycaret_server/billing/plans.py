@@ -66,6 +66,13 @@ LimitKey = Literal[
     "agents",
     "scale_rows",
     "scale_batch_rows",
+    "ai_agents",
+    "agent_runs_per_day",
+    # agents-ship
+    "agent_triggers",
+    "agent_publications",
+    "agent_memory_items",
+    "agent_eval_cases",
 ]
 
 LIMIT_LABELS: dict[str, str] = {
@@ -78,6 +85,12 @@ LIMIT_LABELS: dict[str, str] = {
     "agents": "Compute agents",
     "scale_rows": "Rows of a large dataset",
     "scale_batch_rows": "Rows of a partitioned batch",
+    "ai_agents": "AI agents",
+    "agent_runs_per_day": "AI agent runs today",
+    "agent_triggers": "AI agent triggers",
+    "agent_publications": "Published AI agents",
+    "agent_memory_items": "AI agent memory items",
+    "agent_eval_cases": "Tasks in an agent evaluation set",
 }
 
 # Trial / Job states that occupy a concurrency slot.
@@ -359,11 +372,19 @@ def _active_trials(db: Session, workspace_id: str) -> int:
 
 
 def _member_count(db: Session, workspace_id: str) -> int:
+    # agents-ship: the service users behind AI agent identities are not seats.
+    from pycaret_server.agent_runtime.models import AgentRtIdentity
+
     return int(
         db.scalar(
             select(func.count())
             .select_from(WorkspaceMember)
-            .where(WorkspaceMember.workspace_id == workspace_id)
+            .where(
+                WorkspaceMember.workspace_id == workspace_id,
+                WorkspaceMember.user_id.notin_(
+                    select(AgentRtIdentity.user_id).where(AgentRtIdentity.workspace_id == workspace_id)
+                ),
+            )
         )
         or 0
     )

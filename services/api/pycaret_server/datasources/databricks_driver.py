@@ -256,12 +256,16 @@ class DatabricksDriver(ProbedConnection, DatasourceDriver):
         conn = _connect(config, secret_value)
         try:
             sample = _run(conn, sql_guard.limited_select("databricks", query, int(sample_rows)), int(sample_rows))
-            count = _run(conn, sql_guard.counted_select("databricks", query), 1)
+            count = (
+                None
+                if config.get("_no_count")
+                else _run(conn, sql_guard.counted_select("databricks", query), 1)
+            )
         finally:
             conn.close()
         return SchemaDescription(
             columns=columns_from_dataframe(sample),
-            row_count=int(count.iloc[0, 0]) if len(count) else None,
+            row_count=int(count.iloc[0, 0]) if count is not None and len(count) else None,
             byte_count=None,
             sample_rows=sample_rows_from_dataframe(sample),
         )

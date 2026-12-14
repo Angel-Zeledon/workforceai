@@ -1,0 +1,46 @@
+---
+title: "Reproduce a run and keep an eye on costs"
+description: "Read a run's reproducibility record, reproduce it, set unit prices and budgets, and find idle resources."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/runs/reproducibility", "guides/settings/costs"]
+checkpoint: "You should see a Reproducibility card, a Reproductions result of Reproduced or Diverged with likely causes, and a Costs page with unit prices, a budget and idle resources."
+---
+
+In this step you will prove that a result can be repeated and see what it cost you. It matters because "it worked on my machine" is not evidence, and a surprise bill is a bad way to learn how much training costs.
+
+## The idea
+
+Every run writes a **reproducibility record** when it starts and never edits it: a data hash, the source, the pipeline spec, the code commit, the environment, the image digest, the random seeds and the hardware. **Reproduce run** trains again with the same data, settings and seeds and compares each metric within a tolerance: **Reproduced**, **Diverged** (with likely causes) or **Failed**. **Costs** shows what the compute you run costs you: the prices are yours and start at zero, usage is measured by the platform. Budgets can warn or pause new runs.
+
+## Step by step
+
+<Steps>
+
+1. Open a finished run and the **Reproducibility** card on the **Training** tab. Read the **Data hash (sha256)**, **Code commit**, **Environment** and **Random seeds**, and any warnings (no seed, GPU training, a time budget).
+2. Select **requirements.txt**, **conda environment.yml** or **JSON** to download the environment. Select **Reproduce run**; when it ends read **Reproductions**.
+3. If the answer is **Diverged**, read the likely causes. If the data no longer matches, the repeat is refused; tick **Run even if the data changed** to see how far results move.
+4. Open **Settings**, then **Costs**. In **Unit prices** set the cost per CPU-hour, GPU-hour and GB-hour for each target (default, this server, compute agents, notebook sessions, deployments).
+5. Add a budget (workspace, project, experiment or person) with a warning percentage; tick **Pause new runs when used up** if it should be a hard cap. Read **Idle resources** to stop deployments and notebooks nobody uses.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Training without a seed and expecting an exact repeat. The warnings on the card say so.
+- Reproducing a run logged from your own code on the platform. It cannot rerun it; use its recorded commit and environment yourself.
+- Leaving unit prices at zero and reading the totals as money. They start at zero on purpose.
+
+## If you come from…
+
+- **MLflow.** A run page holds params, metrics, tags and sometimes an environment file. The record here is written for you at the start, is never edited, and **Reproduce run** closes the loop with a measured comparison.
+- **Weights & Biases.** Runs there capture system information and code state. Here the same facts sit in one card with a hash of the exact data rows, which is what makes a repeat checkable.
+- **SageMaker / Vertex AI.** Costs usually come from the cloud bill. Here you set prices per compute target and see cost per run, per project and per person next to the work.

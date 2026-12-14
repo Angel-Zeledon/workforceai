@@ -39,7 +39,9 @@ function renderAt() {
   );
 }
 
-beforeEach(() => getMock.mockReset());
+beforeEach(() => {
+  getMock.mockReset();
+});
 
 describe('<TrainingJobDetail> image', () => {
   it('shows the digest of the image the job ran in, with a copy field', async () => {

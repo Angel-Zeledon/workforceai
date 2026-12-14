@@ -21,6 +21,15 @@ vi.mock('@/api/endpoints', () => ({
   ssoApi: { get: m.get, save: m.save, remove: m.remove, test: m.test },
   auditExportApi: { download: m.download, getRetention: m.getRetention, setRetention: m.setRetention },
   workspaceKeysApi: { list: m.keys, revoke: m.revoke },
+  dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
+}));
+vi.mock('@/api/rowSecurity', async (orig) => ({
+  ...(await orig<typeof import('@/api/rowSecurity')>()),
+  rowSecurityApi: {
+    policies: vi.fn().mockResolvedValue([]),
+    attributes: vi.fn().mockResolvedValue([]),
+    embedTokens: vi.fn().mockResolvedValue([]),
+  },
 }));
 vi.mock('@/api/downloads', () => ({ saveBlob: m.saveBlob }));
 

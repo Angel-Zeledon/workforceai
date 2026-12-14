@@ -149,18 +149,28 @@ _KNOWLEDGE = "Adding documents to the knowledge base is not available in the dem
 _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
+_PIVOT = "Saving explorations is not available in the demo. You can still run them."
 _BILLING = "Demo workspaces have no billing. Create a free evaluation account to keep your work."
 _BACKTEST = "Checking a model on new data is not available in the demo."
 _METRICS = "Demo accounts cannot define or approve metrics."
+_RLS = "Demo accounts cannot define row security or embed tokens."
+_DASH = "Demo accounts cannot save dashboards or share them."
+_QUERIES = "Demo accounts can run queries but not save them."
+_MATERIALIZE = "Demo accounts cannot keep query or pivot results as datasets."
 _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 _SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
 _FEATURES = "The feature store is read-only in the demo."
+_BYO = "Importing models trained elsewhere is not available in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     # Feature store: every change (definitions, online store, training sets, lookups).
+    ("POST", "/workspaces/{workspace_id}/model-uploads"): _BYO,
+    ("POST", "/model-uploads/{upload_id}/check"): _BYO,
+    ("POST", "/model-uploads/{upload_id}/register"): _BYO,
+    ("DELETE", "/model-uploads/{upload_id}"): _BYO,
     ("POST", "/workspaces/{workspace_id}/feature-views"): _FEATURES,
     ("PATCH", "/feature-views/{view_id}"): _FEATURES,
     ("DELETE", "/feature-views/{view_id}"): _FEATURES,
@@ -235,6 +245,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/llm-eval/runs/{run_id}"): _LLM,
     ("PUT", "/llm-endpoints/{endpoint_id}/monitor/settings"): _LLM,
     ("DELETE", "/llm-endpoints/{endpoint_id}/monitor/samples"): _LLM,
+    # ragops guardrails attached to a gateway endpoint (INT22b: base failure fixed).
+    ("PUT", "/llm-endpoints/{endpoint_id}/guardrails"): _LLM,
+    ("DELETE", "/llm-endpoints/{endpoint_id}/guardrails"): _LLM,
     ("POST", "/llm-alerts/{alert_id}/acknowledge"): _LLM,
     ("POST", "/monitor-alerts/{alert_id}/acknowledge"): _NOTIFY,
     ("POST", "/workspaces/{workspace_id}/llm-providers"): _CONNECT,
@@ -253,6 +266,11 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/webhooks/{webhook_id}/test"): _NOTIFY,
     ("POST", "/workspaces/{workspace_id}/alert-rules"): _NOTIFY,
     ("PATCH", "/alert-rules/{rule_id}"): _NOTIFY,
+    ("POST", "/workspaces/{workspace_id}/report-schedules"): _SCHEDULE,
+    ("POST", "/workspaces/{workspace_id}/report-schedules/preview"): _SCHEDULE,
+    ("PATCH", "/report-schedules/{schedule_id}"): _SCHEDULE,
+    ("POST", "/report-schedules/{schedule_id}/send-now"): _SCHEDULE,
+    ("POST", "/report-schedules/{schedule_id}/resume"): _SCHEDULE,
     ("POST", "/workspaces/{workspace_id}/driver-digests"): _SCHEDULE,
     ("PATCH", "/driver-digests/{digest_id}"): _SCHEDULE,
     ("POST", "/driver-digests/{digest_id}/run-now"): _SCHEDULE,
@@ -276,6 +294,25 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/data-prep"): _PREPARE,
     ("PUT", "/data-sources/{data_source_id}/recipe"): _PREPARE,
     ("POST", "/data-sources/{data_source_id}/recompute"): _PREPARE,
+    ("POST", "/workspaces/{workspace_id}/rls/policies"): _RLS,
+    ("PATCH", "/rls/policies/{policy_id}"): _RLS,
+    ("DELETE", "/rls/policies/{policy_id}"): _RLS,
+    ("PUT", "/workspaces/{workspace_id}/rls/attributes/{user_id}"): _RLS,
+    ("POST", "/workspaces/{workspace_id}/embed-tokens"): _RLS,
+    ("DELETE", "/workspaces/{workspace_id}/embed-tokens/{token_id}"): _RLS,
+    ("POST", "/workspaces/{workspace_id}/dashboards"): _DASH,
+    ("PATCH", "/dashboards/{dashboard_id}"): _DASH,
+    ("DELETE", "/dashboards/{dashboard_id}"): _DASH,
+    ("POST", "/dashboards/{dashboard_id}/restore"): _DASH,
+    ("POST", "/dashboards/{dashboard_id}/shares"): _DASH,
+    ("DELETE", "/dashboard-shares/{share_id}"): _DASH,
+    ("POST", "/workspaces/{workspace_id}/queries/saved"): _QUERIES,
+    ("PATCH", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
+    ("DELETE", "/workspaces/{workspace_id}/queries/saved/{query_id}"): _QUERIES,
+    ("POST", "/workspaces/{workspace_id}/queries/saved/{query_id}/materialize"): _MATERIALIZE,
+    ("POST", "/workspaces/{workspace_id}/pivots/{pivot_id}/materialize"): _MATERIALIZE,
+    ("POST", "/workspaces/{workspace_id}/materializations/{mat_id}/run"): _MATERIALIZE,
+    ("PUT", "/workspaces/{workspace_id}/materializations/{mat_id}/schedule"): _MATERIALIZE,
     ("POST", "/workspaces/{workspace_id}/metric-definitions"): _METRICS,
     ("PATCH", "/metric-definitions/{metric_id}"): _METRICS,
     ("POST", "/metric-definitions/{metric_id}/approve"): _METRICS,
@@ -305,6 +342,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/model-packages/import"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/pivots"): _PIVOT,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/confirm"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/cancel"): _BILLING,

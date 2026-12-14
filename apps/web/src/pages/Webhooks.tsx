@@ -49,6 +49,9 @@ const EVENT_TYPES = [
   'registry.alias_removed',
   'registry.approval_requested',
   'registry.approval_decided',
+  'agent.run_finished',
+  'agent.approval_requested',
+  'agent.published',
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */
@@ -370,9 +373,12 @@ function NewWebhookForm({
       <h2 className="mb-3 text-sm font-medium text-ink-900 dark:text-ink-50">{t('webhooks.newTitle')}</h2>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
-          <label className="field" htmlFor="url">
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="url">
             {t('webhooks.urlLabel')}
           </label>
+            <HelpTip id="deploy.webhook" />
+          </div>
           <input
             id="url"
             className="input"

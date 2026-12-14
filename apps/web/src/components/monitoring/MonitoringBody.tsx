@@ -6,6 +6,8 @@
  * refreshes every 10 s; the rule list every 15 s.
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
@@ -172,8 +174,7 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
             </>
           }
         >
-          <label className="block">
-            <span className="sr-only">{t('rules.deploymentLabel')}</span>
+          <HelpLabel help="deploy.monDeployment" label=<span className="sr-only">{t('rules.deploymentLabel')}</span> className="block">
             <select
               className="input w-full"
               value={selectedDeployment ?? ''}
@@ -186,7 +187,7 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
           {selectedDeployment ? (
             <MetricChart deploymentId={selectedDeployment} />
           ) : (
@@ -509,17 +510,17 @@ function NewRuleDialog({
   return (
     <Dialog open={open} onClose={close} title={t('rules.newTitle')} size="md">
       <div className="space-y-3">
-        <label className="field">
-          <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
+        <HelpLabel help="deploy.monRuleName" label=<span className="muted small">{t('fields.name', { ns: 'common' })}</span> className="field">
           <input
             className="input w-full"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('rules.namePlaceholder')}
           />
-        </label>
+        </HelpLabel>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <label className="field">
+          <div className="flex items-center gap-1">
+            <label className="field">
             <span className="muted small inline-flex items-center gap-1">
               {t('rules.metricLabel')}
               <InfoTooltip label={t('rules.help.metricAria')}>{t('rules.help.metric')}</InfoTooltip>
@@ -539,11 +540,12 @@ function NewRuleDialog({
               ))}
             </datalist>
           </label>
-          <label className="field">
-            <span className="muted small inline-flex items-center gap-1">
+            <HelpTip id="deploy.monMetric" />
+          </div>
+          <HelpLabel help="deploy.monComparator" label=<span className="muted small inline-flex items-center gap-1">
               {t('rules.comparatorLabel')}
               <InfoTooltip label={t('rules.help.comparatorAria')}>{t('rules.help.comparator')}</InfoTooltip>
-            </span>
+            </span> className="field">
             <select
               className="input w-full"
               value={comparator}
@@ -555,35 +557,32 @@ function NewRuleDialog({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="field">
-            <span className="muted small inline-flex items-center gap-1">
+          </HelpLabel>
+          <HelpLabel help="deploy.monThreshold" label=<span className="muted small inline-flex items-center gap-1">
               {t('rules.thresholdLabel')}
               <InfoTooltip label={t('rules.help.thresholdAria')}>{t('rules.help.threshold')}</InfoTooltip>
-            </span>
+            </span> className="field">
             <input
               className="input w-full"
               value={threshold}
               onChange={(e) => setThreshold(e.target.value)}
               type="number"
             />
-          </label>
+          </HelpLabel>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="field">
-            <span className="muted small inline-flex items-center gap-1">
+          <HelpLabel help="deploy.monitorWindow" label=<span className="muted small inline-flex items-center gap-1">
               {t('rules.windowLabel')}
               <InfoTooltip label={t('rules.help.windowAria')}>{t('rules.help.window')}</InfoTooltip>
-            </span>
+            </span> className="field">
             <input
               className="input w-full"
               value={windowSec}
               onChange={(e) => setWindowSec(e.target.value)}
               type="number"
             />
-          </label>
-          <label className="field">
-            <span className="muted small">{t('rules.deploymentOptional')}</span>
+          </HelpLabel>
+          <HelpLabel help="deploy.monDeployment" label=<span className="muted small">{t('rules.deploymentOptional')}</span> className="field">
             <select
               className="input w-full"
               value={deploymentId}
@@ -596,10 +595,9 @@ function NewRuleDialog({
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
         </div>
-        <label className="field">
-          <span className="muted small">{t('rules.destinationLabel')}</span>
+        <HelpLabel help="deploy.actionDestination" label=<span className="muted small">{t('rules.destinationLabel')}</span> className="field">
           <select
             className="input w-full"
             value={destinationKind}
@@ -611,7 +609,7 @@ function NewRuleDialog({
               </option>
             ))}
           </select>
-        </label>
+        </HelpLabel>
         <label className="field">
           <span className="muted small inline-flex items-center gap-1">
             {t(`rules.destinationValueLabel.${destinationKind}`)}

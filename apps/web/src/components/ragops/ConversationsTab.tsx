@@ -198,7 +198,7 @@ function SessionDetailPanel({ wsId, sessionId }: { wsId: string; sessionId: stri
             <p><span className="font-semibold">{tt('conv.assistant')}:</span> {t.assistant}</p>
             <p className="text-[11.5px] text-ink-500">
               {formatDateTime(t.started_at)} · {tt('conv.tokens', { count: formatInteger(t.tokens) })} ·{' '}
-              <Link className="underline" to={`/workspaces/${wsId}/models?tab=traces&trace=${t.trace_id}`}>{tt('conv.openTrace')}</Link>
+              <Link className="underline" to={`/workspaces/${wsId}/traces?trace=${t.trace_id}`}>{tt('conv.openTrace')}</Link>
             </p>
           </li>
         ))}

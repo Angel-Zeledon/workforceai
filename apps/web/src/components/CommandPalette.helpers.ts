@@ -3,6 +3,7 @@
  * `CommandPalette.test.tsx`).
  */
 import type { TFunction } from 'i18next';
+import type { EntityHit } from '@/api/entities';
 import type { Project } from '@/api/types';
 import { hrefFor } from '@/nav/resolve';
 import { SETTINGS_SECTIONS, SETTINGS_SECTION_LABELS, settingsPath } from '@/nav/settingsSections';
@@ -15,6 +16,27 @@ export interface Command {
   to?: string;
   action?: () => void;
   keywords?: string;
+  /** Header the entry is listed under (entity results and recents); pages and actions have none. */
+  section?: string;
+  /** The workspace entity this entry opens (recorded in the recents when chosen). */
+  entity?: Pick<EntityHit, 'kind' | 'id' | 'label' | 'url' | 'group'>;
+}
+
+/** Entity search hits as palette entries, one section per group. Hits without a page are dropped. */
+export function entityCommands(
+  hits: readonly EntityHit[],
+  label: { kind: (k: string) => string; group: (g: string) => string },
+): Command[] {
+  return hits
+    .filter((h) => !!h.url)
+    .map((h) => ({
+      id: `entity:${h.kind}:${h.id}`,
+      label: h.label,
+      hint: label.kind(h.kind),
+      to: h.url!,
+      section: label.group(h.group),
+      entity: { kind: h.kind, id: h.id, label: h.label, url: h.url, group: h.group },
+    }));
 }
 
 /** Extra search words per route (English; matched, never shown). */
@@ -27,20 +49,35 @@ const KEYWORDS: Record<string, string> = {
   'project.pipelines': 'pipeline studio train transformaciones entrenar',
   'project.quickTrain': 'wizard experiment new train quick asistente experimento nuevo entrenamiento rapido',
   'project.runs': 'runs experiments leaderboard results ejecuciones experimentos clasificacion resultados',
+  // nav-personas: places that left Settings / Models, and the areas arriving soon.
+  'workspace.home': 'home start dashboard overview inicio portada resumen',
+  'workspace.knowledge': 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
+  'workspace.metrics': 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
+  'workspace.costs': 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
+  'workspace.schedules': 'schedules cron retrain automation programaciones automatizacion reentrenar',
+  'workspace.templates': 'templates experiment config plantillas configuracion',
+  'workspace.modelExtensions': 'custom metric estimator neural network byo vision metrica propia estimador red neuronal',
+  'workspace.llmEndpoints': 'llm gateway provider openai anthropic budget rate limit pasarela proveedor presupuesto',
+  'workspace.prompts': 'prompt registry versions alias plantilla registro versiones',
+  'workspace.traces': 'traces spans otlp observability trazas observabilidad',
+  'workspace.finetune': 'finetune lora qlora fine-tuning ajuste fino',
+  'workspace.orchestration': 'workflow dag orchestration pipeline flujo orquestacion',
+  'workspace.queries': 'sql query editor consulta',
+  'workspace.explore': 'pivot explore tabla dinamica explorar',
+  'workspace.dashboards': 'dashboards charts bi paneles graficos',
+  'workspace.agents': 'agents tools agentes herramientas',
+  'workspace.semantic': 'semantic model tables relationships measures hierarchy year to date previous period rolling modelo semantico tablas relaciones medidas jerarquia acumulado periodo anterior',
+  'workspace.runCharts': 'run charts boards metric alerts graficas ejecuciones tableros alertas',
 };
 
 const SETTINGS_KEYWORDS: Record<string, string> = {
   connections: 'postgres s3 database backend credentials secrets password base de datos credenciales secretos contrasena claves',
   integrations: 'llm ai provider keys assistant webhooks git github gitlab yaml repository proveedor claves asistente repositorio integraciones',
-  automation: 'schedules cron retrain programaciones automatizacion reentrenar',
   usage: 'billing usage plan limits facturacion uso plan limites',
   members: 'people invite roles miembros personas invitar roles equipo',
   roles: 'roles permissions custom role rbac matrix roles permisos rol personalizado matriz',
   identity: 'saml sso single sign-on scim okta entra azure ad provisioning groups 2fa mfa two-factor policy inicio de sesion unico aprovisionamiento grupos dos pasos politica',
-  templates: 'templates plantillas',
-  costs: 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
-  knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',
-  metrics: 'metric definition net sales kpi governance approve definicion de metrica ventas netas indicador gobierno aprobar',
+  compute: 'workers agents gpu pools serving runtimes equipos computo agentes',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */
@@ -186,7 +223,7 @@ export function buildActionCommands(a: PaletteActions, t: TFunction<'nav'>): Com
       id: 'action.newProject',
       label: t('palette.newProject'),
       hint: t('palette.actions'),
-      to: `/workspaces/${a.wsId}?new=project`,
+      to: `/workspaces/${a.wsId}/projects?new=project`,
       keywords: 'create add nuevo proyecto crear anadir',
     });
   }

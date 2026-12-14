@@ -1,0 +1,47 @@
+---
+sourceHash: "fc16961eda60"
+title: "Publica variables y crea conjuntos de entrenamiento sin fugas"
+description: "Define una vista de variables sobre un conjunto de datos, sírvela en línea con una actualización y crea un conjunto de entrenamiento al momento exacto."
+kind: app
+minutes: 12
+app:
+  section: data
+  demo: false
+theory: ["features/feature-engineering", "data/data-leakage"]
+docs: ["guides/data/feature-store"]
+checkpoint: "Deberías ver una vista de variables con un estado de frescura, sus variables con un valor de deriva y un conjunto de entrenamiento guardado como conjunto de datos tras una vista previa que cuenta las filas con valores en cada vista."
+---
+
+En este paso publicarás variables reutilizables y las usarás para crear un conjunto de entrenamiento que solo ve el pasado. Importa porque calcular dos veces la misma variable, una para entrenar y otra para servir, es el origen habitual de un modelo que funciona en el notebook y no en producción.
+
+## La idea
+
+Una **vista de variables** es una definición con nombre y versión sobre un conjunto de datos: **claves de entidad** (a quién o a qué describe una fila), una **columna de tiempo** opcional, las **variables** (con su tipo), un **antigüedad máxima** y una descripción, responsable y etiquetas. **Crear conjunto de entrenamiento** une una **tabla de etiquetas** con una o más vistas y, para cada fila, toma el valor más reciente en el momento de la etiqueta o antes, de modo que nada del futuro se cuela. Con **Servir en línea** activado, una actualización publica el valor más reciente por entidad para que un despliegue lea variables por clave.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, pulsa **Almacén de variables** y luego **Nueva vista de variables**. Ponle nombre y elige el **Conjunto de datos**, las **Claves de entidad**, la **Columna de tiempo** (ninguna significa una fila actual por entidad), las **Variables** y el **Antigüedad máxima**.
+2. Activa **Servir en línea** y elige una **Actualización automática** (de cada 15 minutos a una vez por semana), o déjala para **Actualizar ahora**. Lee la **Frescura**: **Al día**, **Desactualizada**, **Aún sin publicar** o **Solo sin conexión**.
+3. Pulsa **Crear conjunto de entrenamiento**. Elige la **Tabla de etiquetas**, las **Vistas de variables**, asigna cada clave de entidad a una columna de la tabla de etiquetas y elige la **Columna de tiempo de la etiqueta**.
+4. Pulsa **Vista previa** para leer las primeras filas y cuántas encontraron valores en cada vista, y luego **Crear conjunto de entrenamiento**. Se guarda como un conjunto de datos que puedes usar en un pipeline.
+5. Abre las pestañas de la vista: **Variables** (proporción de vacíos, rango, **Deriva (PSI)**; 0,2 o más se marca como deriva), **Versiones**, **Usada por** y **Probar** para leer los valores que recibiría un despliegue para una clave que escribas.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Crear un conjunto de entrenamiento sin columna de tiempo de la etiqueta. Sin ella se usan los valores más recientes, lo cual solo es correcto cuando las etiquetas hablan de hoy.
+- Editar una vista publicada y esperar que los modelos antiguos la sigan. Un cambio en claves, columna de tiempo o variables crea una versión nueva; la anterior sigue legible.
+- Tratar **Solo sin conexión** como un fallo. Significa que el servicio en línea está apagado y que la vista es solo para conjuntos de entrenamiento.
+
+## Si vienes de…
+
+- **Feast.** Las ideas se corresponden mucho: entidades, vistas de variables, un almacén sin conexión para uniones a un instante dado y un almacén en línea para consultas. Aquí una vista se define en la aplicación sobre un conjunto de datos, sin repositorio que aplicar, y la actualización, la frescura y la deriva PSI están en la misma página.
+- **Spark / Databricks.** Una tabla de variables en un lakehouse suele construirse con trabajos de Spark. Aquí el creador de conjuntos de entrenamiento es una unión con regla de tiempo sobre conjuntos de datos que ya están en el espacio de trabajo, y un pipeline usa el resultado como cualquier otro conjunto de datos.
+- **dbt.** dbt puede construir las tablas de las que se leen las variables. Usa su salida como el conjunto de datos sobre el que se define una vista y deja aquí las definiciones de entidad y de tiempo.

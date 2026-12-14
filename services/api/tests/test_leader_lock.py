@@ -337,17 +337,19 @@ def test_backend_selection(monkeypatch):
 
 
 def test_migration_chain():
-    import re
+    """The lease-epoch migration follows prediction tracing, and the chain has one head.
+
+    (agents-ship: later revisions may merge heads with a tuple ``down_revision``, so the
+    single-head check uses Alembic's own script graph instead of a regex.)
+    """
     from pathlib import Path
 
-    d = Path(leader.__file__).parent / "migrations" / "versions"
-    revs, downs = {}, set()
-    for f in d.glob("*.py"):
-        t = f.read_text()
-        r = re.search(r'^revision = "([^"]+)"', t, re.M)
-        dr = re.search(r'^down_revision = (?:"([^"]+)"|None)', t, re.M)
-        revs[r.group(1)] = dr.group(1)
-        if dr.group(1):
-            downs.add(dr.group(1))
-    assert revs["b3d5f7a9c1e2"] == "a8c2e4f6b1d3"
-    assert [r for r in revs if r not in downs] == ["b3d5f7a9c1e2"]
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    root = Path(leader.__file__).parent
+    cfg = Config()
+    cfg.set_main_option("script_location", str(root / "migrations"))
+    script = ScriptDirectory.from_config(cfg)
+    assert script.get_revision("b3d5f7a9c1e2").down_revision == "a8c2e4f6b1d3"
+    assert len(script.get_heads()) == 1

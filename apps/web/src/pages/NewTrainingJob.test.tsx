@@ -145,7 +145,7 @@ describe('<NewTrainingJob>', () => {
     await user.selectOptions(screen.getByLabelText('Compute pool'), 'pool-1');
     expect(screen.queryByRole('checkbox', { name: /GPU box/ })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Save checkpoints/ })).toBeChecked();
-    await user.selectOptions(screen.getByLabelText(/Spot nodes/), 'prefer');
+    await user.selectOptions(screen.getByLabelText(/Spot nodes/, { selector: 'select' }), 'prefer');
     await user.click(screen.getByRole('button', { name: 'Start training job' }));
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
     const body = createMock.mock.calls[0]![1];

@@ -1,5 +1,6 @@
 /** One prompt: versions, the content of a version, aliases, comparison, a fill-in preview, lineage and the load call. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -170,7 +171,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
             if (valid) put.mutate();
           }}
         >
-          <label className="text-xs">
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('aliases.name')}
             <input
               className="input mt-1 w-40 font-mono"
@@ -180,6 +182,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
               onChange={(e) => setAlias(e.target.value.toLowerCase())}
             />
           </label>
+            <HelpTip id="workspace.genaiAlias" />
+          </div>
           <div className="flex gap-1">
             {QUICK_ALIASES.map((q) => (
               <button
@@ -193,7 +197,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
               </button>
             ))}
           </div>
-          <label className="text-xs">
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('aliases.version')}
             <select className="input mt-1" value={version} onChange={(e) => setVersion(Number(e.target.value))}>
               {prompt.versions.map((v) => (
@@ -203,6 +208,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
               ))}
             </select>
           </label>
+            <HelpTip id="workspace.genaiAlias" />
+          </div>
           <button type="submit" className="btn-primary" disabled={!valid || put.isPending}>
             {t('aliases.set')}
           </button>
@@ -238,7 +245,8 @@ function DiffSection({ prompt }: { prompt: PromptDetail }) {
         <p className="hint">{t('diff.needTwo')}</p>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs">
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('diff.from')}
             <select className="input mt-1" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
               {numbers.map((n) => (
@@ -248,7 +256,10 @@ function DiffSection({ prompt }: { prompt: PromptDetail }) {
               ))}
             </select>
           </label>
-          <label className="text-xs">
+            <HelpTip id="workspace.genaiDiff" />
+          </div>
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('diff.to')}
             <select className="input mt-1" value={to} onChange={(e) => setTo(Number(e.target.value))}>
               {numbers.map((n) => (
@@ -258,6 +269,8 @@ function DiffSection({ prompt }: { prompt: PromptDetail }) {
               ))}
             </select>
           </label>
+            <HelpTip id="workspace.genaiDiff" />
+          </div>
           <button type="button" className="btn-secondary" disabled={from === to} onClick={() => setAsked({ from, to })}>
             <GitCompare className="mr-1 inline h-4 w-4" aria-hidden />
             {t('diff.compare')}
@@ -291,8 +304,7 @@ function RenderSection({ prompt }: { prompt: PromptDetail }) {
         </h3>
         <p className="hint">{t('render.intro')}</p>
       </div>
-      <label className="block text-xs">
-        {t('render.version')}
+      <HelpLabel help="workspace.genaiPrompt" label={t('render.version')} className="block text-xs">
         <select
           className="input mt-1"
           value={version}
@@ -307,7 +319,7 @@ function RenderSection({ prompt }: { prompt: PromptDetail }) {
             </option>
           ))}
         </select>
-      </label>
+      </HelpLabel>
       {variables.length === 0 ? (
         <p className="hint">{t('render.noVariables')}</p>
       ) : (

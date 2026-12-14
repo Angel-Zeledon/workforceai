@@ -4,6 +4,7 @@
  * and Cancel. The draft belongs to the page, so leaving does not lose it.
  */
 
+import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -225,7 +226,7 @@ export function StepEditor({
         </div>
 
         <div className="divide-y divide-[#ececef] dark:divide-ink-800">
-          <Part label={t('stepEditor.operation')} id={`${uid}-op-h`}>
+          <Part help="studio.stepOperation" label={t('stepEditor.operation')} id={`${uid}-op-h`}>
             <div className="max-w-md">
               <OperationSelect
                 id={`${uid}-op`}
@@ -257,7 +258,7 @@ export function StepEditor({
             )}
           </Part>
 
-          <Part label={t('stepEditor.columns')} id={`${uid}-col-h`}>
+          <Part help="studio.stepColumns" label={t('stepEditor.columns')} id={`${uid}-col-h`}>
             <ColumnChecks
               columns={pickable}
               selected={draft.columns}
@@ -268,7 +269,7 @@ export function StepEditor({
             />
           </Part>
 
-          <Part label={t('stepEditor.settings')} id={`${uid}-set-h`}>
+          <Part help="studio.stepSettings" label={t('stepEditor.settings')} id={`${uid}-set-h`}>
             <StepParamsForm
               card={card}
               params={draft.params}
@@ -282,7 +283,7 @@ export function StepEditor({
             />
           </Part>
 
-          <Part label={t('stepEditor.result')} id={`${uid}-prev-h`}>
+          <Part help="studio.stepResult" label={t('stepEditor.result')} id={`${uid}-prev-h`}>
             <StepPreview
               onPreview={onPreview}
               stepId={step.id}
@@ -330,12 +331,15 @@ export function StepEditor({
   );
 }
 
-function Part({ label, id, children }: { label: string; id: string; children: ReactNode }) {
+function Part({ label, id, help, children }: { label: string; id: string; help: HelpId; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="px-4 py-3.5">
-      <h3 id={id} className="mb-2 text-[13px] font-semibold text-ink-800 dark:text-ink-100">
-        {label}
-      </h3>
+      <div className="mb-2 flex items-center gap-1.5">
+        <h3 id={id} className="text-[13px] font-semibold text-ink-800 dark:text-ink-100">
+          {label}
+        </h3>
+        <HelpTip id={help} />
+      </div>
       {children}
     </section>
   );

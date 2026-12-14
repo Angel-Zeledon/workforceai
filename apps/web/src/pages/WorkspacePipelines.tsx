@@ -5,6 +5,8 @@
  * endpoint (and so the same authorization) as its own pipeline list.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -54,13 +56,12 @@ export function WorkspacePipelines() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('workspaceList.title')}
+        title={<WithHelp id="analysis.pipeline">{t('workspaceList.title')}</WithHelp>}
         meta={t('workspaceList.subtitle')}
         secondary={[{ label: t('workspaceList.dagLink'), to: `/workspaces/${wsId}/orchestration` }]}
       />
 
-      <label className="field inline-flex flex-col">
-        <span className="muted small">{t('workspaceList.project')}</span>
+      <HelpLabel help="workspace.project" label={<span className="muted small">{t('workspaceList.project')}</span>} className="field inline-flex flex-col">
         <select
           className="input"
           value={projectId}
@@ -73,7 +74,7 @@ export function WorkspacePipelines() {
             </option>
           ))}
         </select>
-      </label>
+      </HelpLabel>
 
       {loading && (
         <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>

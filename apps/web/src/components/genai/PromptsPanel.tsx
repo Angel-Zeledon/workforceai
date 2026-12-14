@@ -65,7 +65,8 @@ export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
       </div>
       {!canWrite && <p className="hint">{t('prompts.readOnly')}</p>}
 
-      <label className="relative block max-w-sm">
+      <div className="flex items-center gap-1">
+        <label className="relative block max-w-sm">
         <span className="sr-only">{t('prompts.search')}</span>
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden />
         <input
@@ -77,6 +78,8 @@ export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
           onChange={(e) => setSearch(e.target.value)}
         />
       </label>
+        <HelpTip id="deploy.trcSearch" />
+      </div>
 
       {list.isLoading && <p className="hint">{t('detail.loading')}</p>}
       {list.isError && (

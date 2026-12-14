@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/errors';
 import { modelBreadthApi } from '@/api/modelBreadth';
+import { EstimatorsManager } from '@/components/breadth/EstimatorsManager';
+import { MetricPreview } from '@/components/breadth/MetricPreview';
 import { VisionFinetuneForm } from '@/components/VisionFinetuneForm';
 import { Button } from '@/components/ui/Button';
 
@@ -13,7 +15,6 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
   const qc = useQueryClient();
   const metrics = useQuery({ queryKey: ['model-metrics', wsId], queryFn: () => modelBreadthApi.metrics(wsId) });
   const neural = useQuery({ queryKey: ['neural', wsId], queryFn: () => modelBreadthApi.neural(wsId) });
-  const estimators = useQuery({ queryKey: ['custom-estimators', wsId], queryFn: () => modelBreadthApi.estimators(wsId) });
   const vision = useQuery({ queryKey: ['vision-models', wsId], queryFn: () => modelBreadthApi.visionModels(wsId) });
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
@@ -56,7 +57,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
                   <code className="text-xs">{m.kind === 'expression' ? m.expression : m.entrypoint}</code>
                   <span className="ml-2 text-ink-500">{m.greater_is_better ? t('breadth.metrics.higher') : t('breadth.metrics.lower')}</span>
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => archive.mutate(m.id)}>{t('breadth.metrics.archive')}</Button>
+                <Button variant="ghost" onClick={() => archive.mutate(m.id)}>{t('breadth.metrics.archive')}</Button>
               </li>
             ))}
           </ul>
@@ -79,6 +80,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
           <Button type="submit" disabled={!name || !expression || create.isPending}>{t('breadth.metrics.add')}</Button>
         </form>
         {create.error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(create.error)}</p> : null}
+        <MetricPreview wsId={wsId} expression={expression} />
       </div>
 
       <div className="space-y-2">
@@ -90,19 +92,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
         )}
       </div>
 
-      <div className="space-y-2">
-        <h3 className="font-medium">{t('breadth.estimators.title')}</h3>
-        <p className="text-sm text-ink-600 dark:text-ink-400">{t('breadth.estimators.help')}</p>
-        {estimators.data?.length ? (
-          <ul className="text-sm">
-            {estimators.data.map((e) => (
-              <li key={e.id}><strong>{e.name}</strong> <code className="text-xs">{e.entrypoint}</code></li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-ink-500">{t('breadth.estimators.empty')}</p>
-        )}
-      </div>
+      <EstimatorsManager wsId={wsId} />
 
       <div className="space-y-2">
         <h3 className="font-medium">{t('breadth.vision.title')}</h3>

@@ -11,7 +11,7 @@ import { dataSourcesApi, featureStoreApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatInteger } from '@/i18n/format';
 import { featPlatformApi, type JoinEngine, type TrainingSetSql } from '@/api/featPlatform';
@@ -169,9 +169,12 @@ export function TrainingSetDialog({
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="field" htmlFor="ts-name">
+            <div className="flex items-center gap-1">
+              <label className="field" htmlFor="ts-name">
               {t('featureStore.set.name')}
             </label>
+              <HelpTip id="data.fsSetName" />
+            </div>
             <input
               id="ts-name"
               className="input"
@@ -182,9 +185,12 @@ export function TrainingSetDialog({
             />
           </div>
           <div>
-            <label className="field" htmlFor="ts-labels">
+            <div className="flex items-center gap-1">
+              <label className="field" htmlFor="ts-labels">
               {t('featureStore.set.labels')}
             </label>
+              <HelpTip id="data.fsLabels" />
+            </div>
             <Select
               id="ts-labels"
               value={labelsId}
@@ -225,9 +231,12 @@ export function TrainingSetDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             {entityKeys.map((k) => (
               <div key={k}>
-                <label className="field" htmlFor={`ts-key-${k}`}>
+                <div className="flex items-center gap-1">
+                  <label className="field" htmlFor={`ts-key-${k}`}>
                   {t('featureStore.set.keyFor', { key: k })}
                 </label>
+                  <HelpTip id="data.entityKey" />
+                </div>
                 <Select
                   id={`ts-key-${k}`}
                   value={keyMap[k] ?? ''}

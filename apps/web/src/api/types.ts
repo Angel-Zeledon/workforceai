@@ -580,6 +580,8 @@ export interface RegisteredModelVersion {
   deployable?: boolean;
   logged_model_id?: string | null;
   source?: string | null;
+  /** Format / framework / task of a model imported from a file (`source === 'upload'`). */
+  kv_tags?: Record<string, string>;
 }
 
 // ─────────────────────────────────────────── Phase 10 monitoring
@@ -2189,6 +2191,14 @@ export interface ExternalDeploymentWithKey extends ExternalDeployment {
 export type PlanId = 'self_hosted' | 'evaluation' | 'free' | 'pro' | 'team';
 
 export interface PlanLimits {
+  max_report_schedules?: number | null;
+  max_report_recipients?: number | null;
+  max_report_runs_per_day?: number | null;
+  min_report_interval_seconds?: number | null;
+  max_saved_pivots?: number | null;
+  max_pivot_rows?: number | null;
+  max_pivot_cells?: number | null;
+  max_dashboards?: number | null;
   max_dataset_bytes: number | null;
   max_datasets: number | null;
   max_concurrent_trials: number | null;
@@ -2217,6 +2227,14 @@ export interface PlanLimits {
   max_catalog_connections?: number | null;
   /** Model versions copied or imported into a workspace per UTC day. */
   max_model_transfers_per_day?: number | null;
+  /** Days an activity event is kept. */
+  max_activity_retention_days?: number | null;
+  /** Activity events kept per workspace (the oldest are dropped first). */
+  max_activity_events?: number | null;
+  /** Chat or paging routes (Slack, Teams, PagerDuty) per workspace. */
+  max_inbox_routes?: number | null;
+  /** Followed items per workspace. */
+  max_watches?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */
@@ -2231,6 +2249,8 @@ export interface PlanLimits {
   max_tracking_runs?: number | null;
   max_tracking_bytes?: number | null;
   max_tracking_imports_per_day?: number | null;
+  max_model_upload_bytes?: number | null;
+  max_model_uploads_per_day?: number | null;
   max_hpo_trials_per_study?: number | null;
   max_hpo_parallelism?: number | null;
   max_hpo_active_studies?: number | null;
@@ -2248,6 +2268,7 @@ export interface PlanLimits {
   max_compute_pools?: number | null;
   max_pool_nodes?: number | null;
   max_pool_gpus?: number | null;
+  max_manual_links?: number | null;
   max_images?: number | null;
   max_image_zip_bytes?: number | null;
   max_embed_seconds?: number | null;
@@ -2273,11 +2294,25 @@ export interface PlanLimits {
   max_labeling_items?: number | null;
   max_validation_suites?: number | null;
   max_validation_runs_per_day?: number | null;
+  /** w1-de-transforms: SQL models, model runs per day, partitions of one backfill, stored data contracts. */
+  max_transform_models?: number | null;
+  max_transform_runs_per_day?: number | null;
+  max_backfill_partitions?: number | null;
+  max_data_contracts?: number | null;
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
   max_reproductions_per_day?: number | null;
   max_cost_budgets?: number | null;
+  max_rls_policies?: number | null;
+  max_embed_tokens?: number | null;
+  max_semantic_models?: number | null;
+  max_semantic_join_rows?: number | null;
+  max_saved_queries?: number | null;
+  max_query_rows?: number | null;
+  max_open_requests?: number | null;
+  max_materializations?: number | null;
+  max_materialize_rows?: number | null;
   /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
   max_projects?: number | null;
   max_dataset_rows?: number | null;
@@ -2300,6 +2335,15 @@ export interface PlanLimits {
   /** Every connection of a workspace, and rows one connector import may read. */
   max_connections?: number | null;
   max_connector_import_rows?: number | null;
+  /** Agent runtime: agents kept, runs started per UTC day, steps (model decisions) of one run. */
+  max_agents?: number | null;
+  max_agent_runs_per_day?: number | null;
+  max_agent_steps?: number | null;
+  /** agents-ship: triggers, publications and long-term memory items per workspace; tasks per evaluation set. */
+  max_agent_triggers?: number | null;
+  max_agent_publications?: number | null;
+  max_agent_memory_items?: number | null;
+  max_agent_eval_cases?: number | null;
 }
 
 export interface UsageItem {
@@ -2319,12 +2363,19 @@ export interface UsageItem {
     | 'feature_stream_ingests'
     | 'feature_transforms'
     | 'quarantined_rows'
+    | 'activity_events'
+    | 'inbox_routes'
+    | 'watches'
+    | 'transform_models'
+    | 'transform_runs_today'
+    | 'data_contracts'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'
     | 'tracking_runs'
     | 'tracking_storage'
     | 'tracking_imports'
+    | 'model_uploads'
     | 'serving_runtimes'
     | 'stream_consumers'
     | 'online_evals'
@@ -2335,7 +2386,20 @@ export interface UsageItem {
     | 'integration_connections'
     | 'connections'
     | 'compute_pools'
-    | 'pool_nodes';
+    | 'pool_nodes'
+    | 'manual_links'
+    | 'rls_policies'
+    | 'embed_tokens'
+    | 'semantic_models'
+    | 'dashboards'
+    | 'saved_queries'
+    | 'ai_agents'
+    | 'agent_runs_today'
+    | 'agent_triggers'
+    | 'agent_publications'
+    | 'agent_memory_items'
+    | 'open_requests'
+    | 'materializations';
   label: string;
   current: number;
   /** `null` means unlimited. */
@@ -3334,7 +3398,16 @@ export type ActionTrigger =
   | 'drift.alert'
   | 'retrain.finished'
   | 'deployment.error';
-export type ActionKind = 'webhook' | 'zapier' | 'make' | 'n8n' | 'slack' | 'telegram' | 'email';
+export type ActionKind =
+  | 'webhook'
+  | 'zapier'
+  | 'make'
+  | 'n8n'
+  | 'slack'
+  | 'telegram'
+  | 'email'
+  | 'teams'
+  | 'pagerduty';
 
 export interface ActionCatalog {
   triggers: ActionTrigger[];
@@ -3376,6 +3449,8 @@ export interface ActionDestinationInput {
   url?: string | null;
   secret?: string | null;
   bot_token?: string | null;
+  /** PagerDuty: the 32-character integration (routing) key of an Events API v2 service. */
+  routing_key?: string | null;
   chat_id?: string | null;
   user_ids?: string[] | null;
   enabled?: boolean;

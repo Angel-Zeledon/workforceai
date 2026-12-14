@@ -1,0 +1,47 @@
+---
+sourceHash: "316a062f7ab2"
+title: "Perfila un conjunto de datos y pasa el doctor de datos"
+description: "Lee el perfil y la puntuación de calidad y usa el doctor de datos para encontrar fugas, identificadores y huecos antes de entrenar."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["data/exploratory-data-analysis", "data/data-leakage"]
+docs: ["guides/data/explore", "guides/data/data-doctor"]
+checkpoint: "Deberías ver un Perfil de datos con una puntuación de calidad y seis pestañas, y una lista del doctor de datos con hallazgos, cada uno con su gravedad y una corrección propuesta que aún no has aplicado."
+---
+
+En este paso perfilarás una fuente de datos y leerás lo que dice el doctor de datos. Importa porque el lugar más barato para detectar una columna con fuga o un origen vacío es antes de que llegue a un modelo o a un panel.
+
+## La idea
+
+El **perfil de datos** resume una fuente con reglas fijas, así que los mismos datos dan siempre el mismo perfil. Empieza con una **puntuación de calidad** de 0 a 100 construida con hasta ocho comprobaciones ponderadas (valores vacíos, fuga del objetivo, duplicados, columnas constantes o tipo identificador, valores atípicos, pares correlacionados, equilibrio de clases) y lista cada una para que veas por qué la puntuación es la que es. El **doctor de datos** va un paso más allá y nombra lo que probablemente hará que un modelo luzca bien y falle en uso real, cada hallazgo con una corrección propuesta que espera a que la pulses.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos** y pulsa **Explorar** en una fuente. Se abre la página **Perfil de datos** con **Resumen**, **Columnas**, **Correlaciones**, **Vacíos**, **Calidad** y **Muestra**.
+2. En **Resumen**, lee **Calidad**, **Filas**, **Vacíos** y **Duplicados**. Abre **Calidad** para ver cada componente de la puntuación con su penalización y su peso.
+3. Abre **Vacíos** y **Columnas** para encontrar columnas vacías, constantes o con un valor distinto en cada fila (un identificador).
+4. Lee la lista del **doctor de datos** sobre las pestañas: fugas, columnas que solo se conocen tras el resultado, identificadores, celdas vacías, clases raras, duplicados, texto que en realidad es una fecha o un número. Pulsa la **?** de un hallazgo para leer por qué importa.
+5. Elige **Ignorar** en un hallazgo solo con un motivo escrito; lo oculta para ti y nunca cambia el entrenamiento. Los hallazgos sin corrección de un clic, como las filas duplicadas, los corriges tú en el origen.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Tratar la puntuación como un veredicto. Lee los componentes: una fuga grave puede importar más que diez avisos pequeños.
+- Ignorar un hallazgo para acortar la lista. El motivo que escribes queda guardado con él.
+- Perfilar una sola vez. Los perfiles se guardan por versión de los datos, así que perfila de nuevo tras cada actualización.
+
+## Si vienes de…
+
+- **Great Expectations.** GX puede perfilar un lote para sugerir expectativas. El perfil y el doctor aquí son reglas fijas sin IA, orientadas a lo que daña a un modelo (fugas, identificadores, clases raras); convertir un hallazgo en regla es la siguiente lección.
+- **Spark / Databricks.** Una llamada de resumen o describe da recuentos y momentos por columna. El perfil añade mapas de vacíos, correlaciones, una muestra y las comprobaciones de calidad puntuadas en la misma página, sin código.
+- **dbt.** dbt documenta y prueba modelos que tú escribiste. Esta página no necesita ningún modelo: lee cualquier fuente y te dice qué probar.

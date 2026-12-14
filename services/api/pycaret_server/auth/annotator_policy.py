@@ -47,6 +47,10 @@ ALLOWED_PREFIXES = ("/api/v1/labeling/", "/api/v1/auth/")
 ALLOWED_ROUTES = (
     ("GET", re.compile(r"^/api/v1/workspaces$")),
     ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}/labeling/projects$")),
+    # INT22 (central RBAC): the workspace itself and the caller's own permissions,
+    # which the app shell reads for every member (role matrix: workspace.read).
+    ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}$")),
+    ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}/my-permissions$")),
 )
 
 

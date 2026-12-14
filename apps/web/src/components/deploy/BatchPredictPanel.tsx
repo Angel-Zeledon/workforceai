@@ -428,7 +428,8 @@ function PickStep({
 
   return (
     <div className="space-y-3">
-      <label
+      <div className="flex items-center gap-1">
+        <label
         htmlFor={inputId}
         onDragOver={(e) => {
           e.preventDefault();
@@ -468,6 +469,8 @@ function PickStep({
           }}
         />
       </label>
+        <HelpTip id="deploy.bpFormats" />
+      </div>
 
       {file && (
         <div className="flex items-center gap-2.5 rounded-lg border border-[#ececef] px-3 py-2 dark:border-ink-800">
@@ -516,10 +519,8 @@ function PickStep({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor={idColId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
-            {t('batchPredict.idColumn')}
-            <HelpTip id="deploy.realResults" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor={idColId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
+            {t('batchPredict.idColumn')}</label><HelpTip id="deploy.realResults" /></span>
           <input
             id={idColId}
             value={idColumn}
@@ -532,10 +533,8 @@ function PickStep({
           <p className="mt-1 text-[12px] text-ink-500">{t('batchPredict.idColumnHint')}</p>
         </div>
         <div>
-          <label htmlFor={controlId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
-            {t('batchPredict.controlPct')}
-            <HelpTip id="deploy.controlGroup" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor={controlId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
+            {t('batchPredict.controlPct')}</label><HelpTip id="deploy.controlGroup" /></span>
           <div className="flex items-center gap-2">
             <input
               id={controlId}

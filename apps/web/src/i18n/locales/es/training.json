@@ -1,4 +1,13 @@
 {
+  "estimate": {
+    "title": "Lo máximo que puede usar este trabajo",
+    "needTimeout": "Define un límite de tiempo para ver lo máximo que puede usar este trabajo.",
+    "upTo": "Hasta {{gpu}} horas de GPU y {{cpu}} horas de CPU.",
+    "cost": "Hasta {{cost}} con tus precios.",
+    "noPrices": "Este espacio de trabajo no tiene precios definidos.",
+    "setPrices": "Definir precios",
+    "ceilingNote": "Cuenta todos los nodos durante todo el límite de tiempo. Un trabajo que termina antes cuesta menos."
+  },
   "jobs": {
     "title": "Trabajos de entrenamiento",
     "subtitle": "Ejecuta tu propio código de entrenamiento en tus máquinas, con sus registros, sus métricas y el modelo que guarda.",
@@ -170,7 +179,19 @@
     "timeoutValue": "{{minutes}} min",
     "none": "Ninguno",
     "image": "Imagen",
-    "imageNone": "Sin imagen de contenedor (corrió con el Python de la máquina)"
+    "imageNone": "Sin imagen de contenedor (corrió con el Python de la máquina)",
+    "nodeFilter": "Ver el registro de",
+    "allNodes": "Todos los nodos",
+    "nodeChip": "Nodo {{rank}}",
+    "nodeState": {
+      "queued": "en cola",
+      "running": "en curso",
+      "succeeded": "listo",
+      "failed": "fallido",
+      "cancelled": "cancelado",
+      "unknown": "desconocido"
+    },
+    "logsEmptyNode": "Aún no hay salida del nodo {{node}}."
   },
   "env": {
     "title": "Entornos",
@@ -269,7 +290,8 @@
       "removed": "Registro eliminado.",
       "none": "No hay registro: las imágenes se quedan en la máquina que las construyó.",
       "active": "Los agentes suben las imágenes nuevas a {{url}}.",
-      "required": "La primera vez hacen falta dirección, usuario y contraseña."
+      "required": "La primera vez hacen falta dirección, usuario y contraseña.",
+      "urlPlaceholder": "registry.example.com/equipo"
     }
   },
   "pkg": {

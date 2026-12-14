@@ -6,17 +6,20 @@
  * written from that result. "How this was computed" lists the plan. Without
  * an AI model only the guided builder is offered; it sends the same plans.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ChevronRight, Send, Sparkles, Trash2, TriangleAlert, Wrench } from 'lucide-react';
 import { askDataApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { AskChartType, AskColumn, AskFn, AskMetricInfo, AskSchema, AskTurn } from '@/api/askTypes';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
+import { AskDataScienceButton } from '@/components/requests/AskDataScienceButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatInteger, formatNumber } from '@/i18n/format';
 import {
@@ -44,6 +47,7 @@ export interface AskDataPanelProps {
 export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
   const { t } = useTranslation('data');
   const qc = useQueryClient();
+  const { wsId } = useParams<{ wsId: string }>();
   const [question, setQuestion] = useState('');
   const [builder, setBuilder] = useState<BuilderState>(EMPTY_BUILDER);
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -242,6 +246,19 @@ export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
       {list.length === 0 && !turns.isPending && (
         <p className="px-1 text-sm text-ink-500 dark:text-ink-400">{t('ask.empty')}</p>
       )}
+      {wsId && list.length > 0 ? (
+        <div className="flex justify-end">
+          <AskDataScienceButton
+            wsId={wsId}
+            context={{
+              kind: 'question',
+              name: list[list.length - 1]?.question ?? undefined,
+              extra: { text: list[list.length - 1]?.question ?? '', data_source_id: dataSourceId },
+            }}
+            defaultQuestion={list[list.length - 1]?.question ?? undefined}
+          />
+        </div>
+      ) : null}
       <ol className="space-y-4" aria-label={t('ask.historyAria')}>
         {list.map((turn) => (
           <li key={turn.id}>
@@ -310,9 +327,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="field" htmlFor="ask-fn">
+          <HelpLabel htmlFor="ask-fn" help="data.askCalculate">
             {t('ask.builder.calculate')}
-          </label>
+          </HelpLabel>
           <Select
             id="ask-fn"
             value={state.fn}
@@ -322,9 +339,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
         </div>
         {needsColumn && (
           <div>
-            <label className="field" htmlFor="ask-measure">
+            <HelpLabel htmlFor="ask-measure" help="data.askMeasure">
               {t('ask.builder.ofColumn')}
-            </label>
+            </HelpLabel>
             <Select
               id="ask-measure"
               value={state.measure}
@@ -350,9 +367,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
         </div>
         {byCol && (byCol.kind === 'datetime' || byCol.kind === 'numeric') && (
           <div>
-            <label className="field" htmlFor="ask-how">
+            <HelpLabel htmlFor="ask-how" help="data.askGroupHow">
               {t('ask.builder.how')}
-            </label>
+            </HelpLabel>
             <Select
               id="ask-how"
               value={state.byHow}
@@ -369,7 +386,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="field">{t('ask.builder.filters')}</legend>
+        <legend className="field">
+          <WithHelp id="data.askFilters">{t('ask.builder.filters')}</WithHelp>
+        </legend>
         {state.filters.map((f, i) => {
           const col = byName.get(f.column);
           const kind = f.part ? 'numeric' : (col?.kind ?? 'categorical');
@@ -462,9 +481,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <label className="field" htmlFor="ask-order">
+          <HelpLabel htmlFor="ask-order" help="data.askOrder">
             {t('ask.builder.order')}
-          </label>
+          </HelpLabel>
           <Select
             id="ask-order"
             value={state.order}
@@ -477,9 +496,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
           />
         </div>
         <div>
-          <label className="field" htmlFor="ask-limit">
+          <HelpLabel htmlFor="ask-limit" help="data.askLimit">
             {t('ask.builder.limit')}
-          </label>
+          </HelpLabel>
           <Select
             id="ask-limit"
             value={String(state.limit)}
@@ -488,9 +507,9 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
           />
         </div>
         <div>
-          <label className="field" htmlFor="ask-chart">
+          <HelpLabel htmlFor="ask-chart" help="data.askChart">
             {t('ask.builder.chart')}
-          </label>
+          </HelpLabel>
           <Select
             id="ask-chart"
             value={state.chart}

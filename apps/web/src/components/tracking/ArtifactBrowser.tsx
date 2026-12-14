@@ -399,7 +399,6 @@ function AudioPreview({ runId, path }: { runId: string; path: string }) {
       </p>
     );
   if (!src) return <p className="text-sm text-ink-500">{t('artifacts.loadingPreview')}</p>;
-  // eslint-disable-next-line jsx-a11y/media-has-caption -- logged audio has no captions to offer
   return <audio controls src={src} aria-label={path} className="w-full" />;
 }
 

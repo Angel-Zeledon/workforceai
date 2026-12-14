@@ -4,7 +4,7 @@
  * records every promoted / kept / failed / skipped retrain with its numbers.
  */
 
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -178,10 +178,13 @@ function ScheduleCard({
     >
       <fieldset disabled={!canAdmin} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
+          <div className="flex items-center gap-1">
+            <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
             <Switch checked={enabled} onChange={setEnabled} aria-label={t('retrain.switchAria')} />
             {t('retrain.switch')}
           </label>
+            <HelpTip id="deploy.monAutoRetrain" />
+          </div>
           <span className="text-[12px] text-ink-500">
             {settings.last_run_at
               ? t('retrain.lastRun', { date: formatDateTime(settings.last_run_at) })

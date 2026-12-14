@@ -3,6 +3,7 @@
  * live run charts and tables). Writers create, delete and import runs;
  * viewers only open.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -65,7 +66,7 @@ export function Reports() {
         actions={
           canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/workspaces/${wsId}/dashboards`} className="btn-secondary">
+              <Link to={`/workspaces/${wsId}/runs/charts`} className="btn-secondary">
                 {t('list.dashboards')}
               </Link>
               <button type="button" className="btn-secondary inline-flex items-center gap-1.5" onClick={() => setImporting(true)}>
@@ -154,14 +155,14 @@ export function Reports() {
             if (title.trim() && !create.isPending) create.mutate();
           }}
         >
-          <label className="block text-sm">
-            {t('list.titleField')}
+          <HelpLabel help="data.repTitle" label={t('list.titleField')} className="block text-sm">
+            
             <input className="input mt-1 w-full" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-          </label>
+          </HelpLabel>
           <div>
-            <label htmlFor="rep-project" className="mb-1 block text-sm">
+            <HelpLabel htmlFor="rep-project" help="workspace.project">
               {t('list.projectField')}
-            </label>
+            </HelpLabel>
             <Select
               id="rep-project"
               value={project}

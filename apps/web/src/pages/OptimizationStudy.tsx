@@ -200,7 +200,7 @@ export function OptimizationStudy() {
           <ImportanceBars importance={analysis.data?.importance ?? {}} />
         </Card>
       </div>
-      <Card header={<span className="inline-flex items-center gap-1">{t('detail.history')}</span>}>
+      <Card header={<span className="inline-flex items-center gap-1">{t('detail.history')} <HelpTip id="analysis.hpoHistory" /></span>}>
         <HistoryPlot history={analysis.data?.history ?? []} metric={s.objectives[0]?.metric} />
       </Card>
       {multi && analysis.data ? (
@@ -226,7 +226,7 @@ export function OptimizationStudy() {
           />
         </Card>
       ) : null}
-      <Card header={t('detail.trialsTitle')}>
+      <Card header={<span className="inline-flex items-center gap-1">{t('detail.trialsTitle')} <HelpTip id="analysis.hpoTrial" /></span>}>
         <TrialsTable trials={trials.data ?? []} />
       </Card>
       {s.kind === 'external' ? (

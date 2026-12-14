@@ -1,0 +1,94 @@
+---
+title: "Import models trained elsewhere"
+description: "Upload a model you trained outside the app (ONNX, scikit-learn pickle or joblib, XGBoost, LightGBM, CatBoost), check it in a sandbox, register it and deploy it."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+You do not have to train a model here to serve it here. If you trained one in a notebook, on a laptop or on another platform, you can upload the file. It is checked in an isolated sandbox, registered as a new model version and then deployed like any other model: endpoint, test panel, prediction logs, monitoring, drift and rollback all work the same way.
+
+<Note>
+Importing needs a workspace role that can write. Pickle and joblib files need a workspace admin (see the security note below).
+</Note>
+
+## Supported files
+
+| File | Format | Who can import it | Notes |
+|---|---|---|---|
+| `.onnx` | ONNX | Members who can write | Goes through the same ONNX checks as models logged from code |
+| `.pkl`, `.pickle`, `.joblib`, `.sav` | scikit-learn estimator or pipeline (also the scikit-learn wrappers of XGBoost, LightGBM and CatBoost) | Workspace admins, plus roles the operator allows | Runs code when opened: only ever opened in the sandbox |
+| `.json`, `.ubj` | XGBoost booster | Members who can write | Needs XGBoost installed on the server |
+| `.txt` | LightGBM booster | Members who can write | Needs LightGBM installed on the server |
+| `.cbm` | CatBoost model | Members who can write | Needs CatBoost installed on the server |
+
+Folders in the MLflow model format are brought in with [Import runs](/docs/guides/runs/import-runs/), not here. PyTorch and Keras files are not supported yet.
+
+## Import a model
+
+<Steps>
+
+### Open the import dialog
+
+Select **Models** in the sidebar, then **Import model**.
+
+### Choose the file and, ideally, sample data
+
+Pick the model file. Add a few example rows if you can (a CSV file with a header row, or JSON rows): the check runs them through the model to prove that it works, and they become the example in the test panel and the first reference for drift. Without a sample, rows of zeros are used.
+
+If the model does not record its input column names, type them separated by commas. For booster files that only store class positions (0, 1, 2), type the class labels in order.
+
+### Check
+
+Select **Check model**. The report shows the format, the framework and model type found in the file, the task (classification or regression), the input columns, the classes, the predictions on the sample, the library versions and any warnings. Fix the task, columns or classes if needed and select **Check again with these details**.
+
+### Register and deploy
+
+Give the model a name and select **Register model**. It becomes a new version (in `staging`) of the model with that name. Then type an endpoint name and select **Deploy**, or deploy later from the model's page.
+
+</Steps>
+
+## What the check does
+
+- It loads the file in a separate process and reads what kind of model it is, its input columns and its classes.
+- It runs `predict` (and `predict_proba` when the model has it) on the sample.
+- It compares the library versions the file was saved with (when the file records them) with the ones installed here, and warns when they differ.
+- For scikit-learn models it also tries to convert the model to ONNX. When the converted model gives the same answers on the sample, the ONNX model is what serves (faster and safer); your original file is kept.
+- If the file needs a Python module that is not installed, you get an error that names the module. Nothing is ever installed automatically.
+
+<Warning title="Pickle and joblib files run code">
+Opening a pickle file can run any program its author put in it. Only import files you trust. This server never opens an uploaded pickle in the app itself. It opens it only in a sandbox process that has no passwords or keys, cannot start programs, open network connections or write outside its own scratch folder, may only name the classes of known machine-learning libraries, and runs with memory, CPU-time and file limits. A process that breaks a rule or a limit is stopped and the file is refused.
+</Warning>
+
+## From the SDK
+
+```python
+from mlflow_es import Client
+
+client = Client("https://your-server", api_key="pck_...")
+out = client.models.upload(
+    "WORKSPACE_ID",
+    "churn.joblib",
+    name="churn-from-notebook",
+    sample="sample.csv",          # optional: CSV path, DataFrame or bytes
+)
+print(out["upload"]["report"]["warnings"], out["registered_model_version_id"])
+```
+
+Without `name`, `upload` only checks the file and returns the report. `client.models.uploads(workspace_id)` lists recent imports; AI assistants connected with the MCP server can read them with `list_uploaded_models`.
+
+## For operators
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PYCARET_MODEL_UPLOAD_PICKLE` | `sandbox` | `off` refuses pickle and joblib files and stops serving the ones already imported |
+| `PYCARET_MODEL_UPLOAD_EXECUTABLE_ROLES` | empty | Workspace roles that may import pickle files besides admins, for example `member` |
+| `PYCARET_MODEL_UPLOAD_MAX_BYTES` | 200 MB | Largest model file |
+| `PYCARET_MODEL_UPLOAD_MAX_PER_DAY` | 50 | Imports per workspace in 24 hours (0 = no limit) |
+| `PYCARET_MODEL_UPLOAD_MEMORY_MB` | 3072 | Memory limit of each sandbox process |
+| `PYCARET_MODEL_UPLOAD_MAX_WORKERS` | 4 | Sandbox processes kept alive to serve imported models |
+| `PYCARET_MODEL_UPLOAD_EXTRA_MODULES` | empty | Extra top-level Python modules a pickle may name |
+
+Evaluation accounts can import models with a limit of 200 MB per file and 5 imports a day.
+
+The sandbox is a child process of the API with the same user id. It is strong against what a pickle normally does, but native code that escapes the Python level could reach what that user can reach. If you accept pickle files from people you do not fully trust, set `PYCARET_MODEL_UPLOAD_PICKLE=off` and ask for ONNX files instead.

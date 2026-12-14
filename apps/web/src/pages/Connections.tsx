@@ -10,6 +10,7 @@
  * pull them from a `/connections/schema/{kind}` endpoint instead.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -39,7 +40,7 @@ import {
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -431,9 +432,12 @@ function BrowseTablesDialog({
         )}
         {tables.data && tables.data.tables.length > 0 && (
           <div>
-            <label className="field" htmlFor="table">
+            <div className="flex items-center gap-1">
+              <label className="field" htmlFor="table">
               {t('connections.browse.tableLabel')}
             </label>
+              <HelpTip id="data.conTable" />
+            </div>
             <select
               id="table"
               className="input w-full"
@@ -459,9 +463,12 @@ function BrowseTablesDialog({
         {selected && (
           <>
             <div>
-              <label className="field" htmlFor="ds-name">
+              <div className="flex items-center gap-1">
+                <label className="field" htmlFor="ds-name">
                 {t('connections.browse.nameLabel')}
               </label>
+                <HelpTip id="data.hfName" />
+              </div>
               <input
                 id="ds-name"
                 className="input w-full"
@@ -471,9 +478,12 @@ function BrowseTablesDialog({
               />
             </div>
             <div>
-              <label className="field" htmlFor="ds-desc">
+              <div className="flex items-center gap-1">
+                <label className="field" htmlFor="ds-desc">
                 {t('connections.browse.descriptionLabel')}
               </label>
+                <HelpTip id="data.conDescription" />
+              </div>
               <textarea
                 id="ds-desc"
                 className="input w-full"
@@ -631,8 +641,7 @@ function NewConnectionDialog({
   return (
     <Dialog open={open} onClose={onClose} title={t('connections.create.title')} size="md">
       <div className="space-y-3">
-        <label className="field">
-          <span className="muted small">{t('connections.create.nameLabel')}</span>
+        <HelpLabel help="data.conName" label=<span className="muted small">{t('connections.create.nameLabel')}</span> className="field">
           <input
             className="input w-full"
             value={name}
@@ -640,7 +649,7 @@ function NewConnectionDialog({
             placeholder={t('connections.create.namePlaceholder')}
             autoFocus
           />
-        </label>
+        </HelpLabel>
         {isFull && connectable ? (
           <ConnectorGallery
             catalog={connectable}
@@ -652,8 +661,7 @@ function NewConnectionDialog({
             }}
           />
         ) : (
-          <label className="field">
-            <span className="muted small">{t('connections.create.kindLabel')}</span>
+          <HelpLabel help="data.connector" label={<span className="muted small">{t('connections.create.kindLabel')}</span>} className="field">
             <select
               className="input w-full"
               value={kind}
@@ -669,7 +677,7 @@ function NewConnectionDialog({
               ))}
             </select>
             <MaturityBadge maturity={maturityOf(kind)} />
-          </label>
+          </HelpLabel>
         )}
         {useSpec && spec ? (
           <ConnectorForm

@@ -139,8 +139,8 @@ describe('<ExperimentDesignerModal>', () => {
     await waitFor(() =>
       expect(screen.getByRole('option', { name: /iris\.csv/i })).toBeInTheDocument(),
     );
-    await user.selectOptions(screen.getByLabelText(/dataset/i), 'd-1');
-    await user.type(screen.getByLabelText(/goal/i), 'predict iris species');
+    await user.selectOptions(screen.getByLabelText(/^dataset/i), 'd-1');
+    await user.type(screen.getByLabelText(/^goal/i), 'predict iris species');
     await user.click(screen.getByRole('button', { name: /design experiment/i }));
 
     await waitFor(() =>

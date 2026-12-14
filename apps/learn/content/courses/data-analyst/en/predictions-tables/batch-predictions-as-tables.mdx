@@ -1,0 +1,46 @@
+---
+title: "Score a file and use the predictions as a table"
+description: "Run a batch prediction on a file, read the result columns and download it for your own tools."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/batch-predictions", "monitoring/real-results"]
+checkpoint: "You should see a finished job with Predictions ready, and a downloaded file with your original columns plus prediction and probability columns."
+---
+
+In this step you will score a whole file with a deployed model and keep the result as a table you can sort, filter and chart. It matters because a prediction only helps if it lands where you already work.
+
+## The idea
+
+A **batch prediction** scores a file with one row per record and returns the same file with the model's predictions as new columns. Accepted files are CSV, Excel (.xlsx) and Parquet. The result has all your columns plus `prediction` and, for classification models, one `probability_<class>` column per class; with the deployment's action rule on it also has `decision` and `rank`. An **id column** lets you send real results later by the same id. Jobs run in the background and stay listed under **Recent jobs**.
+
+## Step by step
+
+<Steps>
+
+1. Open **Deployments**, open an active endpoint and select the **Test** tab. Below **Test a prediction** find **Batch predict**.
+2. Read "Your file needs these N columns"; select **Template CSV** to download a header-only file to fill in. The target column is not needed.
+3. Drop your file or select **browse**. Leave **Ignore extra columns** on so IDs and names are kept in the result but not sent to the model. Select **Run batch prediction**.
+4. Follow **Upload file**, **Predict**, **Download**: **Waiting to start**, **Predicting**, **Done**. If it fails, read the message: missing columns, extra columns, an unreadable file or a wrong kind of value.
+5. Select **Download result**. The file is named after yours with `_predictions` added. Open it in your spreadsheet or BI tool, sort by `probability_<class>` or `rank` and filter by `decision`.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Scoring a file with columns renamed. The panel lists the missing and extra columns by name.
+- Reading probability as certainty. A 0.7 means 70 cases in 100 like it, not that this one will happen.
+- Forgetting an id column when you will want to measure outcomes later.
+
+## If you come from…
+
+- **Excel.** You may be used to pasting data into a tab and applying a model's coefficients by hand. A batch run returns the scored table in one step, and the formulas lesson shows how to score without leaving the sheet.
+- **Power BI.** Scored tables usually arrive through a data refresh. Here you download a file and can also schedule the same list to land in your inbox or a sheet.
+- **Tableau.** Treat the result as another data source: the predicted class, probability, rank and decision are plain columns you can filter and chart.

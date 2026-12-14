@@ -121,7 +121,12 @@ describe('<WorkspaceMembers> with custom roles', () => {
     ]);
     mount();
     const user = userEvent.setup();
-    const roleSelect = document.getElementById('inv-role') as HTMLSelectElement;
+    // The invite form renders once the caller's role has loaded.
+    const roleSelect = await waitFor(() => {
+      const el = document.getElementById('inv-role') as HTMLSelectElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
     await waitFor(() => expect(within(roleSelect).getByRole('option', { name: ROLE.name })).toBeInTheDocument());
     await user.type(document.getElementById('inv-email') as HTMLInputElement, 'carol@example.com');
     await user.selectOptions(roleSelect, `custom:${ROLE.id}`);

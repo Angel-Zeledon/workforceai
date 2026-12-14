@@ -453,6 +453,16 @@ def _handle_evidence_pack(job: Job, session) -> None:
 register_handler("evidence_pack", _handle_evidence_pack)
 
 
+def _handle_agent_run(job: Job, session) -> None:
+    """Advance one agent run (``pycaret_server.agent_runtime``) until it ends or waits."""
+    from pycaret_server.agent_runtime.dispatch import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("agent_run", _handle_agent_run)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job
@@ -555,6 +565,16 @@ def _handle_autofe(job: Job, session) -> None:
     from pycaret_server.autofe.service import handle_job
 
     handle_job(job, session)
+
+
+def _handle_transform_run(job: Job, session) -> None:
+    """Run the SQL models of a transform run (``pycaret_server.transforms``)."""
+    from pycaret_server.transforms.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("transform_run", _handle_transform_run)
 
 
 def _handle_dataprep_run(job: Job, session) -> None:

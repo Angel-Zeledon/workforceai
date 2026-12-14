@@ -24,6 +24,7 @@ HELPERS = {
     "_bad",
     "_too_large",
     "_forbidden",
+    "_deny",
     "_auth_error",
     "AnalysisProcedureError",
     "NormalizeError",
@@ -40,7 +41,10 @@ HELPERS = {
     "FormulaError",
     "MetricExprError",
     "StepError",
+    "TransformError",
+    "RefError",
     "InteropError",
+    "AgentError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -88,6 +92,24 @@ EXTRA = {
     "mfa_token_expired": "The sign-in step expired. Sign in again.",
     "webauthn_invalid": "The security key answer could not be verified.",
     "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
+    # Stored on an agent run / step (``agent_runtime.executor``), never raised as an ApiError.
+    "agent_cancelled": "The run was cancelled.",
+    "agent_limit_steps": "The run reached its maximum number of steps.",
+    "agent_limit_tool_calls": "The run reached its maximum number of tool calls.",
+    "agent_limit_write_calls": "The run reached its maximum number of actions that change something.",
+    "agent_limit_tokens": "The run used up its token budget.",
+    "agent_limit_timeout": "The run took longer than its time limit.",
+    "agent_tool_outcome_unknown": "The server stopped while an action was running, so its outcome is unknown. Check it before running the agent again.",
+    "agent_initiator_unavailable": "The person who started this run no longer has an active account.",
+    "agent_run_crashed": "The run stopped because of an unexpected error.",
+    "agent_tool_not_allowed": "The agent asked for a tool it was not given.",
+    "agent_tool_denied": "This tool is blocked for this agent.",
+    "agent_tool_args_invalid": "The agent sent arguments that do not match the tool's schema.",
+    "agent_output_invalid": "The final answer did not match the required format.",
+    "agent_tool_rejected": "A person rejected this action.",
+    # agents-ship: stored on an evaluation step / evaluation run, never raised as an ApiError.
+    "agent_eval_simulated": "Evaluation run: this action was recorded but not executed.",
+    "agent_eval_failed": "The evaluation could not be scored because of an unexpected error.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.
@@ -114,6 +136,10 @@ EXTRA = {
     "contract_dates_unparseable": "A date column has values that cannot be read as dates.",
     "contract_too_few_rows": "The data has fewer rows than the contract requires.",
     "contract_stale_data": "The newest date in the data is older than the contract allows.",
+    "contract_too_many_rows": "The data has more rows than the contract allows.",
+    "contract_volume_change": "The number of rows changed by more than the contract allows since the last check.",
+    "contract_sla_missed": "The data was not brought up to date within the freshness limit of the contract.",
+    "contract_unreadable": "The dataset could not be read for the check.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``

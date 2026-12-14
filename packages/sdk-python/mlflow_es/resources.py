@@ -11,6 +11,7 @@ import hashlib
 import hmac
 
 import io
+import json
 import math
 import os
 import tempfile
@@ -840,6 +841,64 @@ class Models(_Resource):
         return list(
             paginate(self._http, f"/registered-models/{registered_model_id}/versions", lambda d: d)
         )
+
+    def upload(
+        self,
+        workspace_id: str,
+        path: FileInput,
+        *,
+        name: str | None = None,
+        sample: FileInput | None = None,
+        task: str | None = None,
+        columns: Sequence[str] | None = None,
+        classes: Sequence[Any] | None = None,
+        description: str | None = None,
+        register: bool = True,
+        filename: str | None = None,
+        timeout: float = 600.0,
+    ) -> dict[str, Any]:
+        """Import a model trained elsewhere (``.onnx``, ``.pkl`` / ``.joblib``, XGBoost
+        ``.json`` / ``.ubj``, LightGBM ``.txt``, CatBoost ``.cbm``).
+
+        The server checks the file in an isolated sandbox (pickle files run code: they need
+        a workspace admin) and returns its report. With ``register`` (default) and a
+        ``name`` the checked upload becomes a new registry version, deployable like any
+        other; the answer then holds ``registered_model_id`` / ``registered_model_version_id``
+        next to ``upload``. ``sample`` (CSV path, DataFrame or bytes) is run through the model
+        and kept as the test-panel example and first drift reference.
+        """
+        file_factory, fname = _file_factory(path, filename)
+        sample_factory = None
+        if sample is not None:
+            sample_factory, _sample_name = _file_factory(sample, None)
+        data: dict[str, Any] = {}
+        if task:
+            data["task"] = task
+        if columns:
+            data["columns"] = json.dumps(list(columns))
+        if classes:
+            data["classes"] = json.dumps(list(classes))
+
+        def files() -> dict[str, Any]:
+            out = dict(file_factory())
+            if sample_factory is not None:
+                out["sample"] = sample_factory()["file"]
+            return out
+
+        upload = self._http.json(
+            "POST", f"/workspaces/{workspace_id}/model-uploads", data=data, files=files, timeout=timeout
+        )
+        if not register or not name:
+            return {"upload": upload}
+        body: dict[str, Any] = {"name": name}
+        if description:
+            body["description"] = description
+        return dict(self._http.json("POST", f"/model-uploads/{upload['id']}/register", json=body, timeout=timeout))
+
+    def uploads(self, workspace_id: str, *, registered: bool | None = None) -> list[dict[str, Any]]:
+        """Recent model uploads of the workspace and their check reports."""
+        params = {"registered": "true"} if registered else None
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/model-uploads", params=params) or [])
 
 
 # ---------------------------------------------------- foundation models

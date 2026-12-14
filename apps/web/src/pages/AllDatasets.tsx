@@ -14,6 +14,7 @@
  * lockstep with the project-page version.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useParams } from 'react-router-dom';
 import { Layers, Tags, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +28,7 @@ export function AllDatasets() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('allDatasets.title')}
+        title={<WithHelp id="data.dataSource">{t('allDatasets.title')}</WithHelp>}
         meta={<span>{t('allDatasets.subtitle')}</span>}
         secondary={[
           { label: t('customers.open'), icon: Users, to: `/workspaces/${wsId}/customers` },

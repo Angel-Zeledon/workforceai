@@ -1,0 +1,47 @@
+---
+sourceHash: "696991805df1"
+title: "Deja que AutoML y Autopilot busquen, y lee el ranking"
+description: "Elige un modo de búsqueda, fija presupuestos, inicia una ejecución y lee el ranking y el registro de la búsqueda."
+kind: app
+minutes: 10
+app:
+  section: pipelines
+  demo: false
+theory: ["tuning/search-strategies", "evaluation/cross-validation"]
+docs: ["guides/runs/automl-modes", "modeling/algorithms"]
+checkpoint: "Deberías ver la tarjeta Búsqueda de algoritmos con un modo y presupuestos, y un ranking de los modelos que eligió el modo, con los modelos reentrenados con todas las filas clasificados juntos."
+---
+
+En este paso dejarás que la plataforma busque algoritmos por ti y leerás lo que hizo. Importa porque el mejor algoritmo rara vez se conoce de antemano, y una búsqueda con presupuesto es más barata que adivinar.
+
+## La idea
+
+Un **modo de AutoML** es una política sobre cuán profunda es la búsqueda. **Rápido** entrena una lista corta de algoritmos rápidos y fuertes con 3 particiones. **Autopilot** prueba los algoritmos habituales con parte de las filas y reentrena los mejores con todas las filas y una pequeña búsqueda. **Exhaustivo** prueba todos los algoritmos con todas las filas y ajusta más los mejores. **Manual** entrena exactamente lo que eliges. Los presupuestos (máximo de modelos, máximo de minutos, parar antes) limitan el gasto. El muestreo de la primera etapa de Autopilot es un intercambio: mucho más rápido, con un pequeño riesgo de ordenar distinto que con todos los datos, por eso la segunda etapa usa todas las filas.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Pipeline Studio**, elige o crea un pipeline y ve al paso **Modelos**. Busca la tarjeta **Búsqueda de algoritmos** y elige **Rápido**, **Autopilot**, **Exhaustivo** o **Manual**.
+2. Define **Máximo de modelos**, **Máximo de minutos** y **Parar antes tras** (modelos seguidos sin mejora). Si tu cuenta permite menos, la tarjeta indica que la ejecución usará el límite.
+3. Para un modelo de sí o no con un resultado raro, abre **Clase rara** y elige un método. Revisa el pipeline e inicia la ejecución.
+4. En la página de la ejecución abre el **Ranking**. Solo los modelos reentrenados con todas las filas se comparan de forma justa; lee el registro de la búsqueda para ver qué probó cada etapa.
+5. Usa las acciones de Mejorar un modelo sobre un candidato prometedor, o un **estudio de optimización** (siguiente lección) para buscar sus ajustes.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar Exhaustivo como primer vistazo. Empieza con Rápido y dedica tiempo donde compensó.
+- No fijar ningún presupuesto. Un presupuesto es una decisión sobre el coste tomada antes de la ejecución, no después.
+- Leer el ranking de la primera etapa como definitivo.
+
+## Si vienes de…
+
+- **scikit-learn.** Esto es selección de modelos con validación cruzada que de otro modo escribirías a mano con una lista de estimadores y una clase de búsqueda. Los modos deciden la lista y los presupuestos, y cada resultado es un pipeline normal de scikit-learn.
+- **SageMaker / Vertex AI.** Los productos de AutoML gestionados también aceptan un presupuesto de tiempo o de modelos y devuelven una lista ordenada. Aquí los modos, la etapa de muestreo y el reajuste con todas las filas se ven en la página, y el ganador es un modelo que puedes registrar como cualquier otro.
+- **MLflow.** Cada prueba es una ejecución que puedes comparar y registrar, así que la búsqueda deja el mismo rastro que los experimentos escritos a mano.

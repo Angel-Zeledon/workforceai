@@ -7,15 +7,15 @@
     "apply": "Aplicar"
   },
   "tabs": {
-    "dashboards": "Paneles",
+    "dashboards": "Gráficas de ejecuciones",
     "alerts": "Alertas",
-    "aria": "Paneles y alertas"
+    "aria": "Gráficas de ejecuciones y alertas"
   },
   "list": {
-    "title": "Paneles",
+    "title": "Gráficas de ejecuciones",
     "subtitle": "Tableros de gráficos sobre las ejecuciones y métricas de un proyecto. Cada panel lee datos en vivo.",
-    "new": "Nuevo panel",
-    "newTitle": "Nuevo panel",
+    "new": "Nueva gráfica de ejecuciones",
+    "newTitle": "Nueva gráfica de ejecuciones",
     "nameField": "Nombre",
     "projectField": "Proyecto",
     "pickProject": "Elige un proyecto",
@@ -80,7 +80,7 @@
     "yColumn": "Columna Y",
     "metric": "Métrica",
     "columns": "Columnas",
-    "columnHint": "Usa params.<nombre>, metrics.<nombre> o tags.<nombre>.",
+    "columnHint": "Usa params.NOMBRE, metrics.NOMBRE o tags.NOMBRE (la clave después del punto).",
     "filePath": "Ruta del archivo en la ejecución",
     "filePathHint": "Una imagen, audio, página HTML o tabla registrada que cada ejecución guardó en esta ruta.",
     "text": "Texto",

@@ -243,6 +243,7 @@ export function PrepareData() {
               })}
             </ul>
             {recipe.inputs.length < MAX_INPUTS && unusedChoices.length > 0 && (
+              <div className="flex items-center gap-1.5">
               <Select
                 aria-label={t('prepare.inputs.add')}
                 value=""
@@ -254,6 +255,8 @@ export function PrepareData() {
                 ]}
                 className="sm:max-w-xs"
               />
+              <HelpTip id="data.prepAddInput" />
+              </div>
             )}
           </div>
         )}
@@ -363,7 +366,7 @@ export function PrepareData() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <div className="space-y-3">
               {!editing && (
-                <Field label={t('prepare.save.name')}>
+                <Field label={t('prepare.save.name')} help="data.prepSaveName">
                   <input
                     className={INPUT}
                     aria-label={t('prepare.save.name')}
@@ -374,12 +377,13 @@ export function PrepareData() {
                   />
                 </Field>
               )}
-              <label className="flex items-center gap-2.5 text-[12.5px] text-ink-700 dark:text-ink-200">
-                <Switch checked={autoRecompute} onChange={setAutoRecompute} disabled={!canWrite} aria-label={t('prepare.save.auto')} />
-                <span>
-                  {t('prepare.save.auto')} <HelpTip id="data.autoRecompute" className="align-middle" />
-                </span>
-              </label>
+              <div className="flex items-center gap-2.5 text-[12.5px] text-ink-700 dark:text-ink-200">
+                <label className="flex items-center gap-2.5">
+                  <Switch checked={autoRecompute} onChange={setAutoRecompute} disabled={!canWrite} aria-label={t('prepare.save.auto')} />
+                  <span>{t('prepare.save.auto')}</span>
+                </label>
+                <HelpTip id="data.autoRecompute" />
+              </div>
             </div>
             <Button
               variant="primary"

@@ -13,6 +13,7 @@ import { formatInteger } from '@/i18n/format';
 export type TT = (key: string, options?: Record<string, unknown>) => string;
 
 /** `t` for the ragops namespace without compile-time key checks (keys are checked by the catalogue tests). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useT(): TT {
   const { t } = useTranslation('ragops');
   return t as unknown as TT;
@@ -58,11 +59,13 @@ export function ErrorLine({ error }: { error: unknown }) {
 }
 
 /** A stored `error_code` of a run as a sentence. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function codeText(code: string | null | undefined): string | null {
   return code ? (localizeCode(code, null, code) ?? code) : null;
 }
 
 /** Polls a run every 2 s while it is queued or running. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useRun<R = Record<string, unknown>>(runId: string | null | undefined) {
   return useQuery({
     queryKey: ['ragops', 'run', runId],
@@ -101,4 +104,5 @@ export function RunBanner({ run, onCancel }: { run: RagRun<object>; onCancel?: (
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const fmtMetric = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(3));

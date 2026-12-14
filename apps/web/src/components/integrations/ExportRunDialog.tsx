@@ -1,4 +1,5 @@
 /** Send one tracked run (params, tags, metric history, final values) to Weights & Biases or Comet. */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
@@ -76,14 +77,12 @@ export function ExportRunDialog({ workspaceId, runId, open, onClose }: ExportRun
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="field">{t('trackerExport.project')}</span>
+          <HelpLabel help="data.trackerExport" label=<span className="field">{t('trackerExport.project')}</span> className="block">
             <input className="input w-full" value={project} maxLength={128} onChange={(e) => setProject(e.target.value)} />
-          </label>
-          <label className="block">
-            <span className="field">{t('trackerExport.entity')}</span>
+          </HelpLabel>
+          <HelpLabel help="data.trackerExport" label=<span className="field">{t('trackerExport.entity')}</span> className="block">
             <input className="input w-full" value={entity} maxLength={128} onChange={(e) => setEntity(e.target.value)} />
-          </label>
+          </HelpLabel>
         </div>
         <p className="text-xs text-ink-500">{t('trackerExport.note')}</p>
         {send.error && (

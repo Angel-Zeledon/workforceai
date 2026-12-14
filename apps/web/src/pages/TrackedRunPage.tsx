@@ -7,6 +7,7 @@
  * Notes and "Log from your code" (copy-paste HTTP examples). The run polls
  * every 4 s while it is running, so a training loop can be watched live.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -38,7 +39,6 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useUrlTab } from '@/nav/useUrlTab';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 type TabId = 'metrics' | 'params' | 'inputs' | 'models' | 'files' | 'notes' | 'howto';
 
@@ -197,10 +197,13 @@ function MetricsPanel({
           </span>
           <Slider min={0} max={0.99} step={0.01} value={smoothing} onChange={setSmoothing} aria-label={tt('chart.smoothing')} />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={logY} onChange={setLogY} aria-label={tt('chart.logY')} />
-          <WithHelp id="runs.trackingLogScale">{tt('chart.logY')}</WithHelp>
-        </label>
+        <div className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <Switch checked={logY} onChange={setLogY} aria-label={tt('chart.logY')} />
+            {tt('chart.logY')}
+          </label>
+          <HelpTip id="runs.trackingLogScale" />
+        </div>
         <div>
           <span className="muted small">
             <WithHelp id="runs.trackingXAxis">{tt('chart.xAxis')}</WithHelp>
@@ -345,10 +348,10 @@ function RegisterDialog({ run, file, onClose }: { run: TrackingRunV2; file: { na
         <p className="text-sm">{t('tracking.registered', { name: m.data.name, version: m.data.version })}</p>
       ) : (
         <div className="space-y-3">
-          <label className="field">
-            <span className="muted small">{t('tracking.modelName')}</span>
+          <HelpLabel help="runs.trkModelName" label={<span className="muted small">{t('tracking.modelName')}</span>} className="field">
+            
             <input className="input" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
-          </label>
+          </HelpLabel>
           <HelpLabel help="runs.trackingColumns" label={<span className="muted small">{t('tracking.inputColumns')}</span>} className="field">
             <input
               className="input"

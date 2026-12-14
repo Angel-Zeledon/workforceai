@@ -290,7 +290,7 @@ Other limits: 1 background run at a time on the evaluation account (4 elsewhere)
 | `409` | `ragops_generation_endpoint_missing` | the pipeline has no generation endpoint yet |
 | `409` | `ragops_serve_name_taken` | another endpoint or pipeline uses that name |
 | `422` | `ragops_eval_items_invalid` | an evaluation set needs questions, and each expected passage a `document` or `contains` |
-| `422` | `ragops_eval_too_many` | too many questions in the set |
+| `422` | `ragops_eval_limit_exceeded` | too many questions in the set |
 | `409` | `ragops_eval_set_exists` | an evaluation set with that name exists |
 | `404` | `ragops_eval_set_not_found` | the evaluation set does not exist |
 | `422` | `ragops_judge_endpoint_required` | choose the endpoint that judges the answers |

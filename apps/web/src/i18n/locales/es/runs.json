@@ -1,4 +1,70 @@
 {
+  "estimate": {
+    "title": "Tiempo y costo antes de empezar",
+    "needData": "Elige un conjunto de datos para ver cuánto tardará probablemente esta ejecución.",
+    "unavailable": "No hay estimación para esta ejecución.",
+    "time": "Tiempo:",
+    "range": "de {{low}} a {{high}}",
+    "expected": "(lo más probable {{value}})",
+    "cost": "Costo:",
+    "noPrices": "Este espacio de trabajo no tiene precios definidos.",
+    "setPrices": "Definir precios",
+    "basisHistory": "Medido en {{n}} ejecuciones terminadas de este espacio de trabajo.",
+    "basisHeuristic": "Una estimación aproximada: este espacio de trabajo tiene muy pocas ejecuciones terminadas para medir.",
+    "loading": "Estimando..."
+  },
+  "rundiff": {
+    "title": "Comparar con otra ejecución",
+    "lead": "Mira qué cambió entre dos ejecuciones de este experimento y cómo se movió la métrica principal.",
+    "pick": "Comparar con",
+    "pickPlaceholder": "Elige una ejecución",
+    "swap": "Intercambiar base y otra",
+    "noOthers": "Este experimento aún no tiene otra ejecución con la que comparar.",
+    "loading": "Comparando las ejecuciones...",
+    "legend": "Base: ejecución {{base}}. Otra: ejecución {{other}}. Los cambios se leen de la base a la otra.",
+    "whatChanged": "Qué cambió entre las dos ejecuciones",
+    "metric": "Métrica principal",
+    "metricNone": "Las dos ejecuciones no comparten ninguna métrica.",
+    "impact": "Qué probablemente la movió",
+    "identical": "No hay diferencias: mismos datos, variables, ajustes y semilla.",
+    "heuristic": "El orden es una regla práctica (datos, luego variables, luego ajustes, luego semilla), no una prueba de causa.",
+    "notSet": "sin definir",
+    "direction": {
+      "improved": "Mejor",
+      "worsened": "Peor",
+      "unchanged": "Igual"
+    },
+    "area": {
+      "dataset": "Datos",
+      "features": "Variables",
+      "hyperparameters": "Hiperparámetros",
+      "config": "Otros ajustes",
+      "seed": "Semilla aleatoria"
+    },
+    "col": {
+      "setting": "Ajuste",
+      "base": "Base",
+      "other": "Otra",
+      "column": "Columna",
+      "meanBase": "Media (base)",
+      "meanOther": "Media (otra)",
+      "stdBase": "Dispersión (base)",
+      "stdOther": "Dispersión (otra)"
+    },
+    "dataset": {
+      "source": "El origen del conjunto de datos es distinto.",
+      "version": "La versión del conjunto de datos es distinta.",
+      "rows": "Las filas pasaron de {{old}} a {{new}}.",
+      "nulls": "La proporción de celdas vacías pasó de {{old}} a {{new}}.",
+      "noStats": "Una de las ejecuciones no guardó estadísticas de los datos, así que no se pueden mostrar cambios por columna."
+    },
+    "features": {
+      "added": "Añadidas:",
+      "removed": "Quitadas:",
+      "approx": "Estas ejecuciones no guardaron la lista de columnas, así que se lee del ajuste de variables ignoradas.",
+      "types": "Ajustes de tipo de variable"
+    }
+  },
   "advisor": {
     "latency": "{{ms}} ms"
   },
@@ -479,7 +545,8 @@
       "forecast": "Pronóstico",
       "charts": "Gráficos",
       "images": "Imágenes",
-      "text": "Texto"
+      "text": "Texto",
+      "diff": "Cambios"
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployOne": "Desplegar un modelo",

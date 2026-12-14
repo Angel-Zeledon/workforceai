@@ -565,5 +565,281 @@
   "visionLicense": {
     "title": "Licencia del modelo",
     "body": "Cada modelo base muestra su licencia, revisada en su ficha. Solo se listan modelos que puedes usar comercialmente. Los de pesos aleatorios parten de cero y necesitan más datos."
+  },
+  "registryModelName": {
+    "title": "Nombre del modelo registrado",
+    "body": "El nombre del modelo en el registro. Registrar de nuevo con el mismo nombre añade una versión nueva en vez de un modelo nuevo."
+  },
+  "registryDescription": {
+    "title": "Descripción del registro",
+    "body": "Para qué sirve el modelo y cómo se construyó. Se muestra a quienes consideren usarlo o promoverlo."
+  },
+  "mcPipelineName": {
+    "title": "Nombre del pipeline",
+    "body": "El nombre con el que se guarda el pipeline de este modelo. Reusar un nombre existente agrega una versión nueva en vez de crear otro pipeline."
+  },
+  "mcDescription": {
+    "title": "Descripción",
+    "body": "Una nota corta sobre este modelo o por qué lo promoviste. Queda con la versión para que otros sepan qué cambió."
+  },
+  "rmName": {
+    "title": "Nombre del modelo registrado",
+    "body": "El nombre del modelo en el registro. Cada versión nueva que registres queda bajo él; elige uno que describa el uso, como \"predictor-de-fuga\"."
+  },
+  "rmDescription": {
+    "title": "Descripción del modelo",
+    "body": "Qué predice el modelo y para qué no debe usarse. La lee quien piense desplegarlo."
+  },
+  "tcPickTrial": {
+    "title": "Prueba a comparar",
+    "body": "La prueba que se muestra en esta columna. Elige dos para ver sus ajustes y puntuaciones lado a lado."
+  },
+  "trkModelName": {
+    "title": "Nombre del modelo",
+    "body": "El nombre que recibe este modelo rastreado en el registro. Registrar con un nombre existente agrega una versión nueva."
+  },
+  "rpSearch": {
+    "title": "Buscar ejecuciones",
+    "body": "Escribe parte del nombre de una ejecución para acotar la lista."
+  },
+  "cmpAxis": {
+    "title": "Eje",
+    "body": "Qué valor registrado se dibuja en este eje del gráfico."
+  },
+  "cmpMatrix": {
+    "title": "Matriz de confusión",
+    "body": "Elige qué matriz registrada mostrar. Las filas son las clases reales y las columnas las predichas, así que la diagonal tiene los aciertos."
+  },
+  "beText": {
+    "title": "Bloque de texto",
+    "body": "Texto libre en Markdown para el informe: hallazgos, contexto o próximos pasos. Úsalo para explicar los gráficos de alrededor."
+  },
+  "ftDataset": {
+    "title": "Dataset de entrenamiento",
+    "body": "Los ejemplos etiquetados de los que aprenderá el modelo. La calidad y el tamaño importan más que los ajustes."
+  },
+  "ftName": {
+    "title": "Nombre del modelo",
+    "body": "El nombre que recibe este modelo afinado cuando termine el entrenamiento."
+  },
+  "shColumnNames": {
+    "title": "Mostrar nombres de columnas",
+    "body": "Los visitantes ven los nombres de tus columnas. Apágalo si los nombres revelan algo privado."
+  },
+  "shClassLabels": {
+    "title": "Mostrar nombres de clases",
+    "body": "Los visitantes ven los nombres de las categorías que predice el modelo."
+  },
+  "shDatasetName": {
+    "title": "Mostrar nombre del dataset",
+    "body": "Los visitantes ven qué dataset se usó. Apagado mantiene la fuente en privado."
+  },
+  "shAllModels": {
+    "title": "Mostrar todos los modelos",
+    "body": "Muestra también todos los modelos probados, no solo el mejor. Da más detalle pero revela más."
+  },
+  "shExpiry": {
+    "title": "Caducidad del enlace",
+    "body": "Cuándo deja de funcionar el enlace público. Un plazo corto reduce el riesgo si el enlace se reenvía."
+  },
+  "taTuneGoal": {
+    "title": "Métrica objetivo",
+    "body": "La puntuación que el ajuste intenta mejorar. Elige la que importe para tu uso."
+  },
+  "taTrials": {
+    "title": "Número de pruebas",
+    "body": "Cuántas combinaciones de ajustes probar. Más pruebas pueden hallar mejores ajustes pero tardan más y gastan más cómputo."
+  },
+  "taIterations": {
+    "title": "Iteraciones",
+    "body": "Cuántas combinaciones prueba la búsqueda. Pocas es rápido; muchas explora más y puede hallar un mejor modelo."
+  },
+  "taOptimize": {
+    "title": "Métrica a optimizar",
+    "body": "La puntuación que la búsqueda intenta maximizar. Deja el valor por defecto salvo que te importe una métrica concreta."
+  },
+  "taEstimators": {
+    "title": "Cantidad de modelos del ensamble",
+    "body": "Cuántas copias del modelo se construyen, cada una con una muestra distinta. Más da resultados más estables pero más lentos."
+  },
+  "ftColumn": {
+    "title": "Asignación de columnas",
+    "body": "Qué columna de tu dataset tiene esta parte de cada ejemplo, como el texto de entrada o la respuesta esperada. Una asignación errónea enseña al modelo algo equivocado."
+  },
+  "runDiff": {
+    "title": "Diferencia entre ejecuciones",
+    "body": "Compara dos ejecuciones de un experimento: datos, variables, ajustes y semilla, y cómo se movió la métrica principal. Lee lo que guardó cada ejecución, no recalcula nada."
+  },
+  "runDiffBase": {
+    "title": "Base y otra",
+    "body": "La base es el punto de partida y la otra es la ejecución con la que se compara. Cada cambio se lee de la base a la otra. Usa Intercambiar para invertirlas."
+  },
+  "runDiffMetric": {
+    "title": "Cambio de la métrica",
+    "body": "La métrica principal de ambas ejecuciones y su diferencia. Mejor o peor depende de la métrica: en errores menos es mejor, en puntuaciones más es mejor."
+  },
+  "runDiffImpact": {
+    "title": "Qué probablemente la movió",
+    "body": "Las áreas que cambiaron, ordenadas por lo a menudo que importan: primero datos, luego variables, ajustes y semilla. Es una regla práctica, no prueba que un cambio causó el movimiento."
+  },
+  "runDiffDataset": {
+    "title": "Cambio en los datos",
+    "body": "Si el origen o la versión difieren, cómo se movieron el número de filas y la proporción de celdas vacías, y qué medias o dispersiones de columnas cambiaron de forma notable."
+  },
+  "runDiffFeatures": {
+    "title": "Cambio de variables",
+    "body": "Columnas que el modelo usó en una ejecución y no en la otra, y cambios en cómo se definieron los tipos de columna."
+  },
+  "runDiffHyper": {
+    "title": "Cambio de hiperparámetros",
+    "body": "Ajustes del propio algoritmo, como la profundidad de árbol o la tasa de aprendizaje, que difieren entre las dos ejecuciones."
+  },
+  "runDiffConfig": {
+    "title": "Otros ajustes",
+    "body": "Todo lo demás definido para la ejecución: tarea, objetivo, el plan y las opciones de preparación, salvo la semilla y los tipos de columna."
+  },
+  "runDiffSeed": {
+    "title": "Semilla aleatoria",
+    "body": "El número que fija las decisiones al azar. Solo cambiar la semilla puede mover un poco una métrica, así que los cambios pequeños pueden ser ruido."
+  },
+  "estimate": {
+    "title": "Estimación de tiempo y costo",
+    "body": "Un rango de cuánto tardará esta ejecución y cuánto cuesta, aprendido de las ejecuciones terminadas de este espacio de trabajo. Es una guía, no una promesa, y nunca impide empezar."
+  },
+  "estimateRange": {
+    "title": "Rango de tiempo",
+    "body": "Bajo y alto son los percentiles 10 y 90 de ejecuciones parecidas, así que la mayoría cae entre ambos. Con pocas ejecuciones previas el rango es una estimación amplia."
+  },
+  "estimateCost": {
+    "title": "Estimación de costo",
+    "body": "El rango de tiempo multiplicado por los precios de cómputo que tu administrador definió para este espacio de trabajo. Sin precios no hay nada que multiplicar."
+  },
+  "moreModels": {
+    "title": "Más modelos y métricas",
+    "body": "Extras opcionales para la comparación: redes neuronales, métricas que definiste y estimadores de tu propio código. Déjalos desactivados para una ejecución simple."
+  },
+  "mitigationColumn": {
+    "title": "Columna de grupos",
+    "body": "La columna que define los grupos a comparar, como sexo o tramo de edad. Las columnas que parecen sensibles aparecen primero."
+  },
+  "mitigationBins": {
+    "title": "Puntos de corte",
+    "body": "Para una columna numérica, dónde dividirla en grupos; por ejemplo 18, 25, 40, 60 da menos de 18, de 18 a 24 y así. Hasta 11 números."
+  },
+  "mitigationMethod": {
+    "title": "Método",
+    "body": "El reponderado reentrena el modelo dando a las filas pesos que equilibran los grupos. El optimizador de umbrales conserva el modelo y fija un umbral por grupo."
+  },
+  "mitigationPositive": {
+    "title": "Resultado favorable",
+    "body": "La respuesta que es buena para la persona, como aprobado. La tasa de selección es cuántas veces cada grupo la recibe."
+  },
+  "mitigationCriterion": {
+    "title": "Objetivo",
+    "body": "La paridad demográfica hace que cada grupo reciba el resultado favorable con la misma frecuencia. La igualdad de oportunidades hace que quienes lo merecen lo reciban con la misma frecuencia."
+  },
+  "mitigationSave": {
+    "title": "Guardar como modelo nuevo",
+    "body": "Añade el resultado a esta ejecución como un modelo aparte que puedes volver a revisar. El modelo original nunca cambia y no se despliega nada."
+  },
+  "visionFinetune": {
+    "title": "Ajustar un modelo de imagen",
+    "body": "Parte de un modelo preentrenado y lo entrena más con tus fotos. Se ejecuta como un trabajo de entrenamiento en uno de tus agentes de cómputo."
+  },
+  "visionTask": {
+    "title": "Tarea",
+    "body": "La clasificación da una etiqueta por foto. La detección encuentra objetos en una foto y dibuja un recuadro alrededor de cada uno."
+  },
+  "visionAck": {
+    "title": "Términos de los pesos preentrenados",
+    "body": "Algunos pesos no traen licencia propia. Confirmas que revisaste sus términos para tu uso antes de que empiece el trabajo."
+  },
+  "visionDataset": {
+    "title": "Archivo de imágenes",
+    "body": "Un zip o tar.gz con tus fotos. Clasificación: una carpeta por clase dentro de train/. Detección: una carpeta images/ y annotations.json en formato COCO."
+  },
+  "visionName": {
+    "title": "Nombre del ajuste",
+    "body": "Cómo encontrarás esta ejecución en la lista. Letras, dígitos, espacios, puntos, guiones y guiones bajos."
+  },
+  "visionProject": {
+    "title": "Proyecto",
+    "body": "El proyecto al que pertenece el trabajo de entrenamiento. Debes ser editor de él."
+  },
+  "visionEpochs": {
+    "title": "Épocas",
+    "body": "Cuántas veces el modelo recorre todas las fotos de entrenamiento. Más puede ayudar hasta cierto punto; después solo sobreajusta."
+  },
+  "visionBatch": {
+    "title": "Tamaño de lote",
+    "body": "Fotos procesadas juntas en un paso. Más grande es más rápido pero necesita más memoria de GPU."
+  },
+  "visionImageSize": {
+    "title": "Tamaño de imagen",
+    "body": "Las fotos se redimensionan a este número de píxeles por lado. Más grande conserva detalle y cuesta memoria y tiempo."
+  },
+  "visionLearningRate": {
+    "title": "Tasa de aprendizaje",
+    "body": "Qué tan grande es cada paso de aprendizaje. Muy alta es inestable, muy baja es lenta. El valor por defecto sirve para la mayoría de modelos preentrenados."
+  },
+  "visionValFraction": {
+    "title": "Proporción de validación",
+    "body": "La parte de tus fotos que se aparta para medir la calidad. Nunca se usa para aprender."
+  },
+  "visionSeed": {
+    "title": "Semilla aleatoria",
+    "body": "Fija las decisiones al azar para poder repetir una ejecución con el mismo resultado."
+  },
+  "visionGpu": {
+    "title": "Usar la GPU",
+    "body": "Ajustar en CPU funciona pero es muy lento. Desactívalo solo para una prueba rápida con pocas fotos."
+  },
+  "visionAgent": {
+    "title": "Agente de cómputo",
+    "body": "La máquina que hace el entrenamiento. Déjalo en cualquiera para que la plataforma elija uno que sirva."
+  },
+  "visionRegister": {
+    "title": "Registrar como",
+    "body": "Si pones un nombre, el modelo entrenado se guarda en el registro con él cuando el trabajo termina bien."
+  },
+  "visionTimeout": {
+    "title": "Límite de tiempo",
+    "body": "El trabajo se detiene tras estos minutos, de 1 a 1440. Déjalo en blanco para el valor por defecto."
+  },
+  "visionMetrics": {
+    "title": "Métricas del resultado",
+    "body": "Medidas con las fotos apartadas para validación. Exactitud y F1 son de clasificación, la pérdida de detección; en la pérdida menos es mejor."
+  },
+  "estimatorCheck": {
+    "title": "Probar un estimador",
+    "body": "Pone en cola un trabajo corto en un agente de cómputo: importa tu clase, ajusta una tabla mínima y llama a predict. El resultado aparece aquí; tu código nunca se ejecuta en el servidor."
+  },
+  "estimatorName": {
+    "title": "Nombre del estimador",
+    "body": "Minúsculas, dígitos y guiones bajos, empezando con una letra. El id del modelo en el ranking es byo_ seguido de este nombre."
+  },
+  "estimatorDisplay": {
+    "title": "Nombre visible",
+    "body": "Cómo se muestra el estimador en las listas y en el ranking. Opcional; si está vacío se usa el nombre."
+  },
+  "estimatorTask": {
+    "title": "Tarea del estimador",
+    "body": "Clasificación o regresión. Un estimador solo puede entrar en ejecuciones de su misma tarea."
+  },
+  "estimatorEntry": {
+    "title": "Punto de entrada",
+    "body": "Dónde encontrar tu clase, como paquete.modulo:NombreDeClase. Debe seguir las convenciones fit y predict de scikit-learn."
+  },
+  "estimatorEnv": {
+    "title": "Entorno",
+    "body": "Los paquetes que necesita tu clase, como un entorno de entrenamiento con versión. Déjalo vacío si el agente ya los tiene."
+  },
+  "estimatorParams": {
+    "title": "Parámetros por defecto",
+    "body": "Argumentos que recibe tu clase al crearse, como un objeto JSON plano, por ejemplo {\"n_estimators\": 200}. Opcional."
+  },
+  "metricPreview": {
+    "title": "Probar una métrica",
+    "body": "Evalúa la expresión con las dos listas cortas que escribes, para ver su valor antes de guardarla. No se guarda nada ni se leen datos tuyos."
   }
 }

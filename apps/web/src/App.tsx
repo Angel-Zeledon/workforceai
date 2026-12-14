@@ -6,7 +6,7 @@ import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { SessionSync } from '@/components/SessionSync';
 import { DocumentTitle, ScrollToTop } from '@/components/RouteEffects';
 import { NotFound } from '@/pages/NotFound';
-import { LEGACY_SETTINGS_REDIRECTS, isSettingsSection, settingsPath } from '@/nav/settingsSections';
+import { LEGACY_SETTINGS_REDIRECTS, isSettingsSection, movedSettingsTarget, settingsPath } from '@/nav/settingsSections';
 import { goPath } from '@/nav/go';
 import { useAuthStore } from '@/state/auth';
 import { Layout } from '@/components/Layout';
@@ -20,6 +20,7 @@ import { GoogleCallback } from '@/pages/GoogleCallback';
 import { VerifiedGate } from '@/components/VerifiedGate';
 import { CookieNotice } from '@/components/CookieNotice';
 import { FullPageLoader } from '@/components/FullPageState';
+import type * as WorkplaceModule from '@/pages/workplace/WorkplacePages';
 
 // Route-level code splitting: auth pages, the shell and 404 stay eager so
 // the first paint of /login and /setup needs no extra round trip.
@@ -30,13 +31,32 @@ const Cookies = lazy(() => import('@/legal/Cookies').then((m) => ({ default: m.C
 const Workspaces = lazy(() => import('@/pages/Workspaces').then((m) => ({ default: m.Workspaces })));
 const WorkspaceTransfer = lazy(() => import('@/pages/WorkspaceTransfer').then((m) => ({ default: m.WorkspaceTransfer })));
 const WorkspaceDetail = lazy(() => import('@/pages/WorkspaceDetail').then((m) => ({ default: m.WorkspaceDetail })));
+// nav-personas: role home, placeholders of in-flight areas, pages moved out of Settings and Models.
+const WorkspaceHome = lazy(() => import('@/pages/home/WorkspaceHome').then((m) => ({ default: m.WorkspaceHome })));
+const workplace = (name: keyof typeof WorkplaceModule) =>
+  lazy(() => import('@/pages/workplace/WorkplacePages').then((m) => ({ default: m[name] })));
+const KnowledgePage = workplace('KnowledgePage');
+const MetricsPage = workplace('MetricsPage');
+const SemanticModelsPage = workplace('SemanticModelsPage');
+const SubscriptionsPage = workplace('SubscriptionsPage');
+const CostsPage = workplace('CostsPage');
+const SchedulesPage = workplace('SchedulesPage');
+const TemplatesPage = workplace('TemplatesPage');
+const ModelExtensionsPage = workplace('ModelExtensionsPage');
+const LlmEndpointsPage = workplace('LlmEndpointsPage');
+const PromptsPage = workplace('PromptsPage');
+const TracesPage = workplace('TracesPage');
+const FinetunePage = workplace('FinetunePage');
 const ProjectDetail = lazy(() => import('@/pages/ProjectDetail').then((m) => ({ default: m.ProjectDetail })));
 const NewExperiment = lazy(() => import('@/pages/NewExperiment').then((m) => ({ default: m.NewExperiment })));
 const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) => ({ default: m.ExperimentDetail })));
 const TrackingRuns = lazy(() => import('@/pages/TrackingRuns').then((m) => ({ default: m.TrackingRuns })));
 const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) => ({ default: m.TrackingCompare })));
+// Run charts: the trackcompat run-metric boards (BI dashboards own /dashboards).
+const RunCharts = lazy(() => import('@/pages/RunBoards').then((m) => ({ default: m.RunBoards })));
+const RunChartView = lazy(() => import('@/pages/RunBoardView').then((m) => ({ default: m.RunBoardView })));
 const Dashboards = lazy(() => import('@/pages/Dashboards').then((m) => ({ default: m.Dashboards })));
-const DashboardView = lazy(() => import('@/pages/DashboardView').then((m) => ({ default: m.DashboardView })));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const Reports = lazy(() => import('@/pages/Reports').then((m) => ({ default: m.Reports })));
 const ReportEditor = lazy(() => import('@/pages/ReportEditor').then((m) => ({ default: m.ReportEditor })));
 const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));
@@ -59,7 +79,10 @@ const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then(
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
+const Transforms = lazy(() => import('@/pages/Transforms').then((m) => ({ default: m.Transforms })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
+const Agents = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.Agents })));
+const PublicAgentChat = lazy(() => import('@/pages/PublicAgentChat').then((m) => ({ default: m.PublicAgentChat })));
 const NotebookServers = lazy(() => import('@/pages/NotebookServers').then((m) => ({ default: m.NotebookServers })));
 const DeviceApprove = lazy(() => import('@/pages/DeviceApprove').then((m) => ({ default: m.DeviceApprove })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
@@ -67,6 +90,8 @@ const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => (
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
+const Explore = lazy(() => import('@/pages/Explore').then((m) => ({ default: m.Explore })));
+const Requests = lazy(() => import('@/pages/Requests').then((m) => ({ default: m.Requests })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
 const ImageSource = lazy(() => import('@/pages/ImageSource').then((m) => ({ default: m.ImageSource })));
 const PrepareData = lazy(() => import('@/pages/PrepareData').then((m) => ({ default: m.PrepareData })));
@@ -76,7 +101,9 @@ const LabelingProject = lazy(() =>
   import('@/pages/LabelingProject').then((m) => ({ default: m.LabelingProject })),
 );
 const Customers = lazy(() => import('@/pages/Customers').then((m) => ({ default: m.Customers })));
+const Queries = lazy(() => import('@/pages/Queries').then((m) => ({ default: m.Queries })));
 const FeatureStore = lazy(() => import('@/pages/FeatureStore').then((m) => ({ default: m.FeatureStore })));
+const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
 const TrainingJobs = lazy(() => import('@/pages/TrainingJobs').then((m) => ({ default: m.TrainingJobs })));
@@ -128,9 +155,15 @@ function GoRoute() {
   return <Navigate replace to={goPath(userId, section)} />;
 }
 
-/** Settings hub; an unknown section slug is a 404 rather than General. */
+/**
+ * Settings hub; a section that moved to a workspace page redirects there,
+ * an unknown section slug is a 404 rather than General.
+ */
 function SettingsRoute() {
-  const { settingsTab } = useParams();
+  const { settingsTab, wsId = '' } = useParams();
+  const { hash } = useLocation();
+  const moved = movedSettingsTarget(wsId, settingsTab, hash);
+  if (moved) return <Navigate replace to={moved} />;
   if (settingsTab !== undefined && !isSettingsSection(settingsTab)) return <NotFound />;
   return <WorkspaceSettings />;
 }
@@ -150,6 +183,7 @@ function AppRoutes() {
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
       <Route path="/legal/cookies" element={<Cookies />} />
+      <Route path="/a/:token" element={<PublicAgentChat />} />
       <Route
         element={
           <AuthGate>
@@ -166,9 +200,27 @@ function AppRoutes() {
         {/* Workspace-wide lists: where the sidebar lands when no project can be resolved. */}
         <Route path="/workspaces/:wsId/runs" element={<WorkspaceRuns />} />
         <Route path="/workspaces/:wsId/pipelines" element={<WorkspacePipelines />} />
-        <Route path="/workspaces/:wsId/reports" element={<Reports />} />
         <Route path="/workspaces/:wsId/dashboards" element={<Dashboards />} />
-        <Route path="/workspaces/:wsId/dashboards/:dashId" element={<DashboardView />} />
+        <Route path="/workspaces/:wsId/dashboards/:dashboardId" element={<DashboardPage />} />
+        <Route path="/workspaces/:wsId/reports" element={<Reports />} />
+        <Route path="/workspaces/:wsId/runs/charts" element={<RunCharts />} />
+        <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<RunChartView />} />
+        {/* nav-personas: areas arriving with in-flight branches (swap the element when they merge, see nav/areas.ts). */}
+        <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
+        <Route path="/workspaces/:wsId/subscriptions" element={<SubscriptionsPage />} />
+        <Route path="/workspaces/:wsId/agents" element={<Agents />} />
+        <Route path="/workspaces/:wsId/agents/:agentId" element={<Agents />} />
+        {/* nav-personas: daily-work places that left Settings and the Models tabs. */}
+        <Route path="/workspaces/:wsId/knowledge" element={<KnowledgePage />} />
+        <Route path="/workspaces/:wsId/metrics" element={<MetricsPage />} />
+        <Route path="/workspaces/:wsId/costs" element={<CostsPage />} />
+        <Route path="/workspaces/:wsId/schedules" element={<SchedulesPage />} />
+        <Route path="/workspaces/:wsId/templates" element={<TemplatesPage />} />
+        <Route path="/workspaces/:wsId/model-extensions" element={<ModelExtensionsPage />} />
+        <Route path="/workspaces/:wsId/llm-endpoints" element={<LlmEndpointsPage />} />
+        <Route path="/workspaces/:wsId/prompts" element={<PromptsPage />} />
+        <Route path="/workspaces/:wsId/traces" element={<TracesPage />} />
+        <Route path="/workspaces/:wsId/finetune" element={<FinetunePage />} />
         <Route path="/workspaces/:wsId/reports/:reportId" element={<ReportEditor />} />
         <Route path="/workspaces/:wsId/orchestration" element={<Orchestration />} />
         <Route path="/workspaces/:wsId/orchestration/:pipelineId" element={<OrchestrationDetail />} />
@@ -212,6 +264,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/lineage" element={<Redirect to="/workspaces/:wsId/models" search={{ tab: "lineage" }} />} />
         <Route path="/workspaces/:wsId/monitoring" element={<Redirect to="/workspaces/:wsId/deployments" search={{ tab: "health" }} />} />
         <Route path="/workspaces/:wsId/drift" element={<Redirect to="/workspaces/:wsId/deployments" search={{ tab: "health" }} />} />
+        <Route path="/workspaces/:wsId/scheduled-reports" element={<Redirect to="/workspaces/:wsId/subscriptions" />} />
         {Object.entries(LEGACY_SETTINGS_REDIRECTS).map(([suffix, { section, hash }]) => (
           <Route
             key={suffix}
@@ -220,7 +273,9 @@ function AppRoutes() {
           />
         ))}
         <Route path="/workspaces/:wsId/audit-logs" element={<WorkspaceAuditLogs />} />
-        <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
+        {/* Home (role home per persona); the Projects list moved to /projects. */}
+        <Route path="/workspaces/:wsId" element={<WorkspaceHome />} />
+        <Route path="/workspaces/:wsId/projects" element={<WorkspaceDetail />} />
         <Route
           path="/workspaces/:wsId/projects/:projectId"
           element={<ProjectDetail />}
@@ -293,13 +348,18 @@ function AppRoutes() {
         <Route path="/admin/queues" element={<Redirect to="/admin/users" search={{ tab: 'queues' }} />} />
         {/* Phase 4 — secrets / connections / git / datasets. */}
         <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
+        <Route path="/workspaces/:wsId/explore" element={<Explore />} />
+        <Route path="/workspaces/:wsId/requests" element={<Requests />} />
         <Route path="/workspaces/:wsId/prepare" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/prepare/:dataSourceId" element={<PrepareData />} />
         <Route path="/workspaces/:wsId/customers" element={<Customers />} />
         <Route path="/workspaces/:wsId/labeling" element={<Labeling />} />
         <Route path="/workspaces/:wsId/labeling/:projectId" element={<LabelingProject />} />
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
+        <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
+        <Route path="/workspaces/:wsId/transforms" element={<Transforms />} />
+        <Route path="/workspaces/:wsId/queries" element={<Queries />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId"
           element={<Datasets />}

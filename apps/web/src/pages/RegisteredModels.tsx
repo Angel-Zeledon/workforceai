@@ -4,15 +4,19 @@
  * One page, three URL tabs: Registry (this list), Approvals and Lineage
  * (the former sibling pages, now panels). At project level (`?project=`)
  * the registry is filtered to that project; "Show all projects" drops the
- * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`,
- * `llms`, `prompts` (prompt registry) and `traces` (LLM traces).
+ * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`.
+ *
+ * The LLM gateway, prompts, traces and fine-tuning (formerly tabs here) are
+ * pages of the AI group now (nav-personas); their old `?tab=` URLs redirect.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Boxes, Package, Plus } from 'lucide-react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Boxes, Package, Plus, Upload } from 'lucide-react';
+import { MOVED_MODEL_TABS } from '@/nav/settingsSections';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -29,25 +33,36 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ApprovalsPanel } from '@/pages/Approvals';
 import { ValidationInbox } from '@/components/deploy/ValidationPanel';
 import { LineagePanel } from '@/pages/Lineage';
-import { LlmPanel } from '@/components/llm/LlmPanel';
-import { FinetunePanel } from '@/components/finetune/FinetunePanel';
-import { PromptsPanel } from '@/components/genai/PromptsPanel';
-import { TracesPanel } from '@/components/genai/TracesPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { ImportModelDialog } from '@/components/models/ImportModelDialog';
 
-export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune' | 'prompts' | 'traces';
+export type ModelsTab = 'registry' | 'approvals' | 'lineage';
 
+/** Old AI tabs (`?tab=llms|prompts|traces|finetune|agents`) live on their own pages now. */
 export function RegisteredModels() {
+  const [params] = useSearchParams();
+  const { wsId = '' } = useParams<{ wsId: string }>();
+  const moved = MOVED_MODEL_TABS[params.get('tab') ?? ''];
+  if (moved) {
+    const rest = new URLSearchParams(params);
+    rest.delete('tab');
+    const qs = rest.toString();
+    return <Navigate replace to={`/workspaces/${wsId}${moved}${qs ? `?${qs}` : ''}`} />;
+  }
+  return <ModelRegistry />;
+}
+
+function ModelRegistry() {
   const { t } = useTranslation('models');
   const { t: tt } = useTranslation('training');
-  const { t: rag } = useTranslation('ragops');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const nav = useNavContext();
   const [, setParams] = useSearchParams();
   const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
-  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
+  const [importOpen, setImportOpen] = useState(false);
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -65,10 +80,6 @@ export function RegisteredModels() {
       { value: 'registry', label: t('tabs.registry') },
       { value: 'approvals', label: t('tabs.approvals'), badge: pendingCount > 0 ? pendingCount : undefined },
       { value: 'lineage', label: t('tabs.lineage') },
-      { value: 'llms', label: t('tabs.llms') },
-      { value: 'finetune', label: t('tabs.finetune') },
-      { value: 'prompts', label: t('tabs.prompts') },
-      { value: 'traces', label: t('tabs.traces') },
     ],
     'aria-label': t('tabs.label'),
   });
@@ -122,8 +133,10 @@ export function RegisteredModels() {
             : undefined
         }
         secondary={[
+          ...(canWrite && tab.value === 'registry'
+            ? [{ label: t('importModel.button'), icon: Upload, onClick: () => setImportOpen(true) }]
+            : []),
           { label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` },
-          { label: rag('page.title'), icon: Boxes, to: `/workspaces/${wsId}/rag` },
         ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
@@ -132,10 +145,6 @@ export function RegisteredModels() {
         {tab.value === 'approvals' && <ApprovalsPanel />}
         {tab.value === 'approvals' && <ValidationInbox workspaceId={wsId} />}
         {tab.value === 'lineage' && <LineagePanel />}
-        {tab.value === 'llms' && <LlmPanel wsId={wsId} />}
-        {tab.value === 'finetune' && <FinetunePanel wsId={wsId} />}
-        {tab.value === 'prompts' && <PromptsPanel wsId={wsId} canWrite={canWrite} />}
-        {tab.value === 'traces' && <TracesPanel wsId={wsId} canWrite={canWrite} isAdmin={isAdmin} />}
         {tab.value === 'registry' && (
           <>
             {projectId && (
@@ -245,6 +254,8 @@ export function RegisteredModels() {
         )}
       </div>
 
+      <ImportModelDialog wsId={wsId} projectId={projectId} open={importOpen} onClose={() => setImportOpen(false)} />
+
       <Dialog
         open={newOpen}
         onClose={() => {
@@ -255,8 +266,8 @@ export function RegisteredModels() {
         size="sm"
       >
         <div className="space-y-3">
-          <label className="field">
-            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
+          <HelpLabel help="runs.rmName" label={<span className="muted small">{t('fields.name', { ns: 'common' })}</span>} className="field">
+            
             <input
               className="input w-full"
               value={name}
@@ -264,16 +275,16 @@ export function RegisteredModels() {
               placeholder={t('registeredModels.namePlaceholder')}
               autoFocus
             />
-          </label>
-          <label className="field">
-            <span className="muted small">{t('registeredModels.descriptionLabel')}</span>
+          </HelpLabel>
+          <HelpLabel help="runs.rmDescription" label={<span className="muted small">{t('registeredModels.descriptionLabel')}</span>} className="field">
+            
             <textarea
               className="input w-full"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </label>
+          </HelpLabel>
           {create.error ? (
             <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
               {errorMessage(create.error)}

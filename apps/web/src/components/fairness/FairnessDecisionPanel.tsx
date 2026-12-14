@@ -4,6 +4,7 @@
  * on labelled rows, confidence intervals so small groups are never flagged on noise.
  * Protected columns can come from a separate file joined by id. Nothing is applied.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gavel } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -190,9 +191,8 @@ export function FairnessDecisionPanel({
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            {t('fairnessDecision.favourable')} <HelpTip id="runs.fairnessFavourable" />
-            <select
+          <HelpLabel help="runs.fairnessFavourable" label={<>{t('fairnessDecision.favourable')}</>} className="flex items-center gap-2">
+<select
               className="input w-auto py-1 text-sm"
               aria-label={t('fairnessDecision.favourable')}
               value={favourable}
@@ -201,7 +201,7 @@ export function FairnessDecisionPanel({
               <option value="yes">{t('fairnessDecision.favYes')}</option>
               <option value="no">{t('fairnessDecision.favNo')}</option>
             </select>
-          </label>
+</HelpLabel>
           <label className="flex items-center gap-2">
             {t('fairnessDecision.positive')}
             <select

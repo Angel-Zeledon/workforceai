@@ -1,0 +1,46 @@
+{
+  "inbox": {
+    "title": "Bandeja",
+    "body": "Todo lo dirigido a ti en una lista: menciones, aprobaciones que esperan por ti, fallos de lo que posees o sigues y el resultado de tus solicitudes. Lo no leído también aparece como un número en la campana."
+  },
+  "categories": {
+    "title": "Tipos de notificación",
+    "body": "Menciones: alguien escribió @tú. Aprobaciones: te espera una decisión. Fallos y alertas: algo que posees o sigues falló o superó un límite. Tus solicitudes: la respuesta a lo que pediste. Elementos seguidos: otros cambios. Eliges, por tipo, campana y correo."
+  },
+  "digest": {
+    "title": "Resumen por correo",
+    "body": "Nunca: solo la campana. Un correo por evento: un mensaje cuando ocurre cada evento. Un resumen al día: un único correo con lo que no has leído, como mucho una vez al día. Solo se envían los tipos con el correo activado."
+  },
+  "watch": {
+    "title": "Seguir",
+    "body": "Sigue un elemento para recibir sus eventos en tu bandeja. Sigues automáticamente lo que creas. Todo: cada evento. Solo fallos y avisos: únicamente los problemas. Nada: lo silencia, aunque sea tuyo."
+  },
+  "approvalsInbox": {
+    "title": "Lista de aprobaciones",
+    "body": "Todo lo que espera una decisión aquí en una lista: salida a producción de modelos, promoción de retadores, validación independiente, promoción en el registro, aprobaciones de pipelines, propiedad del espacio, acciones de agentes y sugerencias del asistente. Decidir usa las mismas reglas que cada página."
+  },
+  "activity": {
+    "title": "Actividad",
+    "body": "Una línea de tiempo de lo que cambió: quién hizo qué, en qué elemento y cuándo. Solo ves eventos de los proyectos que puedes leer. Evita abrir el registro de auditoría para preguntas del día a día como quién cambió esto."
+  },
+  "route": {
+    "title": "Ruta a chat o avisos",
+    "body": "Envía los eventos de este espacio de trabajo a un destino creado en Acciones: Slack, Microsoft Teams, PagerDuty (Events API v2) o un webhook. Solo salen los eventos de los tipos elegidos y desde la gravedad elegida. Las credenciales se quedan en el destino."
+  },
+  "severity": {
+    "title": "Gravedad",
+    "body": "Info: algo cambió. Aviso: algo merece una mirada, como un rechazo o un límite superado. Error: algo falló. Una ruta envía eventos desde su gravedad hacia arriba: Aviso envía avisos y errores."
+  },
+  "quotaEvents": {
+    "title": "Eventos de actividad guardados",
+    "body": "Cuántos eventos del feed de actividad guarda este espacio de trabajo. Al llegar al límite se eliminan primero los más antiguos; además caducan tras el periodo de retención. No afecta a nada más."
+  },
+  "quotaRoutes": {
+    "title": "Rutas a chat y avisos",
+    "body": "Las rutas envían los eventos del espacio de trabajo a Slack, Teams, PagerDuty o un webhook. Es cuántas permite la evaluación; elimina una que no uses para añadir otra."
+  },
+  "quotaWatches": {
+    "title": "Elementos seguidos",
+    "body": "Cuántos elementos (ejecuciones, modelos, endpoints, datasets ...) siguen las personas de este espacio de trabajo para recibir sus eventos en la bandeja. Deja de seguir uno para liberar un lugar."
+  }
+}

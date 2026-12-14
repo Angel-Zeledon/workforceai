@@ -1,4 +1,70 @@
 {
+  "estimate": {
+    "title": "Time and cost before you start",
+    "needData": "Pick a dataset to see how long this run will probably take.",
+    "unavailable": "No estimate for this run.",
+    "time": "Time:",
+    "range": "{{low}} to {{high}}",
+    "expected": "(most likely {{value}})",
+    "cost": "Cost:",
+    "noPrices": "No prices are set for this workspace.",
+    "setPrices": "Set prices",
+    "basisHistory": "Measured on {{n}} finished runs of this workspace.",
+    "basisHeuristic": "A rough guess: this workspace has too few finished runs to measure yet.",
+    "loading": "Estimating..."
+  },
+  "rundiff": {
+    "title": "Compare with another run",
+    "lead": "See what changed between two runs of this experiment, and how the main metric moved.",
+    "pick": "Compare with",
+    "pickPlaceholder": "Choose a run",
+    "swap": "Swap base and other",
+    "noOthers": "This experiment has no other run to compare with yet.",
+    "loading": "Comparing the runs...",
+    "legend": "Base: run {{base}}. Other: run {{other}}. Changes read from the base to the other.",
+    "whatChanged": "What changed between the two runs",
+    "metric": "Main metric",
+    "metricNone": "The two runs share no metric to compare.",
+    "impact": "What probably moved it",
+    "identical": "Nothing differs: same data, features, settings and seed.",
+    "heuristic": "The order is a rule of thumb (data, then features, then settings, then seed), not a proof of cause.",
+    "notSet": "not set",
+    "direction": {
+      "improved": "Better",
+      "worsened": "Worse",
+      "unchanged": "Unchanged"
+    },
+    "area": {
+      "dataset": "Data",
+      "features": "Features",
+      "hyperparameters": "Hyperparameters",
+      "config": "Other settings",
+      "seed": "Random seed"
+    },
+    "col": {
+      "setting": "Setting",
+      "base": "Base",
+      "other": "Other",
+      "column": "Column",
+      "meanBase": "Mean (base)",
+      "meanOther": "Mean (other)",
+      "stdBase": "Spread (base)",
+      "stdOther": "Spread (other)"
+    },
+    "dataset": {
+      "source": "The dataset source is different.",
+      "version": "The dataset version is different.",
+      "rows": "Rows went from {{old}} to {{new}}.",
+      "nulls": "Share of empty cells went from {{old}} to {{new}}.",
+      "noStats": "One of the runs saved no data statistics, so column shifts cannot be shown."
+    },
+    "features": {
+      "added": "Added:",
+      "removed": "Removed:",
+      "approx": "These runs saved no column list, so this is read from the ignored-features setting.",
+      "types": "Feature type settings"
+    }
+  },
   "advisor": {
     "latency": "{{ms}}ms"
   },
@@ -479,7 +545,8 @@
       "forecast": "Forecast",
       "charts": "Charts",
       "images": "Images",
-      "text": "Text"
+      "text": "Text",
+      "diff": "Changes"
     },
     "deployBest": "Deploy best model",
     "deployOne": "Deploy a model",

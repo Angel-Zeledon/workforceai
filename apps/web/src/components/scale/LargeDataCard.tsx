@@ -89,9 +89,9 @@ export function LargeDataCard({
         ) : null}
         {canWrite && !building ? (
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-2">
               <span>{t('scale.onCap')}</span>
-              {data.supports_pushdown ? <HelpTip id="data.scalePushdown" /> : null}
               <select
                 className="rounded-lg border border-ink-200 bg-white px-2 py-1 dark:border-ink-700 dark:bg-ink-900"
                 value={onCap}
@@ -100,7 +100,9 @@ export function LargeDataCard({
                 <option value="fail">{t('scale.onCapFail')}</option>
                 <option value="truncate">{t('scale.onCapTruncate')}</option>
               </select>
-            </label>
+              </label>
+              {data.supports_pushdown ? <HelpTip id="data.scalePushdown" /> : null}
+            </div>
             <Button variant="primary" disabled={prepare.isPending} onClick={() => prepare.mutate()}>
               {active ? t('scale.refresh') : t('scale.prepare')}
             </Button>

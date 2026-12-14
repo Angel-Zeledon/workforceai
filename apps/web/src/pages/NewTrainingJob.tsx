@@ -5,6 +5,7 @@
  * and the name its model is saved under. One column; an uploaded folder is
  * sent first, then the job.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { TrainingJobEstimate } from '@/components/estimate/TrainingJobEstimate';
 import { AgentStatus } from '@/pages/ComputeAgents';
 import { KeyValueRows } from '@/components/training/KeyValueRows';
 import {
@@ -60,9 +62,9 @@ function InputRowEditor({
     <div className="space-y-2 rounded-lg border border-ink-200 p-3 dark:border-ink-800">
       <div className="grid gap-2 sm:grid-cols-3">
         <div>
-          <label className="field" htmlFor={`input-source-${index}`}>
+          <HelpLabel htmlFor={`input-source-${index}`} help="data.dataSource">
             {t('form.inputSource')}
-          </label>
+          </HelpLabel>
           <select
             id={`input-source-${index}`}
             className="input"
@@ -85,9 +87,9 @@ function InputRowEditor({
           </select>
         </div>
         <div>
-          <label className="field" htmlFor={`input-version-${index}`}>
+          <HelpLabel htmlFor={`input-version-${index}`} help="data.version">
             {t('form.inputVersion')}
-          </label>
+          </HelpLabel>
           <select
             id={`input-version-${index}`}
             className="input"
@@ -104,9 +106,9 @@ function InputRowEditor({
           </select>
         </div>
         <div>
-          <label className="field" htmlFor={`input-name-${index}`}>
+          <HelpLabel htmlFor={`input-name-${index}`} help="training.trnInputName">
             {t('form.inputName')}
-          </label>
+          </HelpLabel>
           <div className="flex items-center gap-2">
             <input
               id={`input-name-${index}`}
@@ -186,7 +188,23 @@ export function NewTrainingJob() {
   const invalid = Object.keys(errors).length > 0;
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-  const field = (id: string, label: ReactNode, input: ReactNode, hint?: ReactNode, help?: HelpId) => (
+  const FIELD_HELP: Record<string, HelpId> = {
+    name: 'training.trnJobName',
+    repositoryId: 'workspace.gitRepository',
+    ref: 'training.trnGitRef',
+    file: 'training.trnCodeArchive',
+    subdir: 'training.trnSubdir',
+    environmentId: 'training.environment',
+    cpu: 'training.trnCpu',
+    memoryGb: 'training.trnMemory',
+    gpuCount: 'training.trnGpuCount',
+    gpuType: 'training.trnGpuType',
+    nodes: 'training.trnNodes',
+    processesPerNode: 'training.trnProcesses',
+  };
+  const field = (id: string, label: ReactNode, input: ReactNode, hint?: ReactNode, helpOverride?: HelpId) => {
+    const help = helpOverride ?? FIELD_HELP[id];
+    return (
     <div>
       <div className="flex items-center gap-1">
         <label className="field" htmlFor={id}>
@@ -198,7 +216,8 @@ export function NewTrainingJob() {
       {hint ? <p className="hint mt-1">{hint}</p> : null}
       {shown(id) ? <p className="error">{shown(id)}</p> : null}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -230,8 +249,9 @@ export function NewTrainingJob() {
           )}
 
           <fieldset>
-            <legend className="field">
+            <legend className="field inline-flex items-center gap-1">
               {t('form.source')}
+              <HelpTip id="training.codeSource" />
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {(['git', 'upload'] as const).map((k) => (
@@ -620,7 +640,7 @@ export function NewTrainingJob() {
 
         <section className={SECTION} aria-labelledby="tj-limits">
           <h2 id="tj-limits" className={H2}>
-            {t('form.limits')}
+            <WithHelp id="training.trnLimits">{t('form.limits')}</WithHelp>
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {field(
@@ -665,6 +685,15 @@ export function NewTrainingJob() {
             'training.registerAs',
           )}
         </section>
+
+        <TrainingJobEstimate
+          workspaceId={wsId}
+          nodes={form.distribution === 'none' ? '1' : form.nodes}
+          gpuCount={form.gpuCount}
+          cpu={form.cpu}
+          memoryGb={form.memoryGb}
+          timeoutMinutes={form.timeoutMinutes}
+        />
 
         {tried && invalid ? (
           <p role="alert" className="error">

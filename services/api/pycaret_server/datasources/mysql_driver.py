@@ -167,7 +167,7 @@ class MySQLDriver(ProbedConnection, DatasourceDriver):
                 self.dialect,
                 query,
                 limit=int(sample_rows),
-                with_count=True,
+                with_count=not config.get("_no_count"),
             )
             qdf = sql_guard.frame_from_rows(cols, rows)
             return SchemaDescription(

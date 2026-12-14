@@ -1,4 +1,37 @@
 {
+  "dryRun": {
+    "title": "Check a payload (dry run)",
+    "lead": "See the columns this endpoint reads, then send a payload through the real route. It is checked and scored, and nothing is recorded.",
+    "contract": "Payload contract",
+    "loading": "Loading the contract...",
+    "col": {
+      "name": "Column",
+      "type": "Type",
+      "confidence": "Most likely class"
+    },
+    "targetNote": "The target column ({{target}}) is not sent.",
+    "imageNote": "This endpoint takes photos. Use the tester above to send one.",
+    "body": "Payload",
+    "problem": {
+      "json": "This is not valid JSON. Check the commas, quotes and brackets.",
+      "notObject": "Send an object with rows, or a list of rows.",
+      "noRows": "The payload is empty. Add at least one row.",
+      "badValues": "Rows must be objects with column names, or columns plus values as lists.",
+      "empty": "There are no rows. Add at least one."
+    },
+    "inactive": "This deployment is not active, so it cannot answer.",
+    "run": "Run dry run",
+    "running": "Checking...",
+    "useExample": "Use the example",
+    "noTrace": "Leaves no log row, count or trace.",
+    "integrityTitle": "The stored model file failed its signature check",
+    "integrityHint": "Nothing was loaded. Re-promote the model to create a fresh signed copy, and ask an administrator to look into the change.",
+    "badge": "Dry run: nothing recorded",
+    "result": "Predictions of the dry run",
+    "ignored": "Ignored columns (the model does not use them): {{columns}}.",
+    "mapping": "Headers matched to model columns:",
+    "requestId": "Request id:"
+  },
   "status": {
     "active": "Active",
     "paused": "Paused",
@@ -202,7 +235,11 @@
     "latency": "{{value}}ms",
     "footer": "Showing latest {{n}}. Auto-refreshes every 5 s.",
     "statusFilterAria": "Filter by status",
-    "errorSummary": "The request failed (technical details)"
+    "errorSummary": "The request failed (technical details)",
+    "colTrace": "Trace",
+    "traceId": "Trace id",
+    "modelVersion": "Model version id",
+    "inputHash": "Input fingerprint (SHA-256)"
   },
   "batchPredict": {
     "title": "Batch predict",
@@ -1010,7 +1047,9 @@
       "n8n": "n8n",
       "slack": "Slack",
       "telegram": "Telegram",
-      "email": "Email"
+      "email": "Email",
+      "teams": "Microsoft Teams",
+      "pagerduty": "PagerDuty"
     },
     "op": {
       ">": "is greater than",
@@ -1127,7 +1166,8 @@
         "zapier": "Zapier Catch Hook address",
         "make": "Make webhook address",
         "n8n": "n8n webhook address",
-        "webhook": "Address that receives the POST"
+        "webhook": "Address that receives the POST",
+        "teams": "Teams webhook or Workflows address"
       },
       "publicOnly": "Only public addresses work. Private and internal addresses are blocked. The address is stored encrypted and is not shown again.",
       "secret": "Signing secret (optional)",
@@ -1138,7 +1178,9 @@
       "botToken": "Bot token",
       "chatId": "Chat id or @channel",
       "members": "Who gets the email (workspace members with a verified address)",
-      "save": "Save destination"
+      "save": "Save destination",
+      "routingKey": "Integration (routing) key",
+      "routingKeyHint": "The 32-character key of an Events API v2 integration. It is stored encrypted and is not shown again."
     },
     "recipe": {
       "verify": "Check the signature on your server: HMAC-SHA256 of the raw body with your secret, compared with the X-Mlflow-Signature header.",

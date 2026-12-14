@@ -144,7 +144,7 @@
     "noProject": "No project",
     "deleteTitle": "Delete this report?",
     "deleteBody": "\"{{name}}\" and all its versions will be deleted. The runs it shows are not touched.",
-    "dashboards": "Dashboards and alerts"
+    "dashboards": "Run charts and alerts"
   },
   "import": {
     "open": "Import runs",

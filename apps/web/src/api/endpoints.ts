@@ -4,6 +4,16 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type {
+  DashboardDetail,
+  DashboardList,
+  DashboardRender,
+  DashboardShareCreated,
+  DashboardShareRow,
+  DashboardSpec,
+  DashboardVersionRow,
+  RenderFilters,
+} from '@/api/dashboardTypes';
 import type { ExplanationError, ExplanationInfo, ExplanationItem } from '@/api/rai';
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
@@ -21,6 +31,18 @@ import type {
   ProjectComputeQuota,
   ProjectComputeQuotaWrite,
 } from './types';
+import type {
+  QueryColumn,
+  QueryParamDef,
+  QueryResult,
+  QueryRunBody,
+  QuerySchema,
+  QuerySource,
+  QuerySpec,
+  SavedQuery,
+  SavedQueryCreate,
+  SavedQueryVersion,
+} from './queryTypes';
 import type {
   ExtractJob,
   ExtractOptions,
@@ -1629,6 +1651,10 @@ export interface PredictResponse {
   }>;
   latency_ms: number;
   request_id: string;
+  /** Trace id of the call (W3C `traceparent` when sent, else the request id). */
+  trace_id?: string;
+  /** Input columns the model was not trained on (dropped, not an error). */
+  ignored_columns?: string[];
   /** The model that answered (additive; absent on old servers). */
   model?: ModelIdentity | null;
   explanation_info?: ExplanationInfo;
@@ -1717,6 +1743,10 @@ export const deploymentsApi = {
           request_sample: Array<Record<string, unknown>> | null;
           response_sample: Array<{ index: number; prediction: unknown }> | null;
           user_id: string | null;
+          /** Audit trail: the trace (W3C `traceparent` or the request id), the registered version that answered, and a hash of the input rows. */
+          trace_id?: string | null;
+          model_version_id?: string | null;
+          input_hash?: string | null;
         }>;
       }>(`/deployments/${deployment_id}/prediction-logs`, { params: opts })
       .then((r) => r.data),
@@ -2898,6 +2928,201 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
 };
 
+export const dashboardsApi = {
+  list: (workspace_id: string) =>
+    api.get<DashboardList>(`/workspaces/${workspace_id}/dashboards`).then((r) => r.data),
+  create: (workspace_id: string, spec: DashboardSpec, note?: string) =>
+    api
+      .post<DashboardDetail>(`/workspaces/${workspace_id}/dashboards`, { spec, note })
+      .then((r) => r.data),
+  get: (id: string, version?: number) =>
+    api
+      .get<DashboardDetail>(`/dashboards/${id}`, { params: version ? { version } : undefined })
+      .then((r) => r.data),
+  /** Saves a new version; `base_version` must be the one you edited (else 409). */
+  save: (id: string, spec: DashboardSpec, base_version: number, note?: string) =>
+    api.patch<DashboardDetail>(`/dashboards/${id}`, { spec, base_version, note }).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/dashboards/${id}`).then((r) => r.data),
+  versions: (id: string) =>
+    api
+      .get<{ current_version: number; items: DashboardVersionRow[] }>(`/dashboards/${id}/versions`)
+      .then((r) => r.data),
+  restore: (id: string, version: number) =>
+    api.post<DashboardDetail>(`/dashboards/${id}/restore`, { version }).then((r) => r.data),
+  render: (id: string, filters?: RenderFilters, version?: number) =>
+    api
+      .get<DashboardRender>(`/dashboards/${id}/render`, {
+        params: {
+          ...(filters && Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}),
+          ...(version ? { version } : {}),
+        },
+      })
+      .then((r) => r.data),
+  shares: (id: string) =>
+    api
+      .get<{ sharing_enabled: boolean; items: DashboardShareRow[] }>(`/dashboards/${id}/shares`)
+      .then((r) => r.data),
+  share: (id: string, body: { expires_in_days: number | null; filters?: RenderFilters }) =>
+    api.post<DashboardShareCreated>(`/dashboards/${id}/shares`, body).then((r) => r.data),
+  unshare: (share_id: string) => api.delete<void>(`/dashboard-shares/${share_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── Scheduled reports and threshold alerts
+export type ReportMode = 'report' | 'alert';
+export type ReportAlertOp = 'gt' | 'gte' | 'lt' | 'lte' | 'rises_pct' | 'falls_pct';
+export type ReportFrequency = 'daily' | 'weekly' | 'monthly' | 'interval';
+
+export interface ReportAlert {
+  op: ReportAlertOp;
+  value: number;
+  cooldown_minutes: number;
+}
+
+export type ReportSource =
+  | {
+      kind: 'metric';
+      data_source_id: string;
+      metric: string;
+      group_by?: Array<{ column: string }>;
+      filters?: unknown[];
+      limit?: number;
+    }
+  | { kind: 'query_plan'; data_source_id?: string; plan?: unknown; turn_id?: string }
+  | { kind: 'saved_query'; query_id: string }
+  | { kind: 'dashboard'; dashboard_id: string };
+
+export interface ReportTimetable {
+  frequency: ReportFrequency | 'cron';
+  hour?: number;
+  minute?: number;
+  weekday?: number;
+  day?: number;
+  cron?: string;
+  every_minutes?: number;
+}
+
+export interface ReportDelivery {
+  email: { enabled: boolean; user_ids: string[] };
+  webhook: { enabled: boolean };
+}
+
+export interface ReportRunInfo {
+  id: string;
+  schedule_id: string;
+  status: 'running' | 'succeeded' | 'failed';
+  trigger: 'schedule' | 'manual';
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string | null;
+  duration_ms: number | null;
+  rows: number | null;
+  value: number | null;
+  previous_value: number | null;
+  alert_fired: boolean;
+  error: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  delivered_to: { email?: string[]; webhook?: number };
+  delivery: Record<string, { status?: string } | undefined>;
+  notes: string[];
+}
+
+export interface ReportSchedule {
+  id: string;
+  workspace_id: string;
+  name: string;
+  language: 'en' | 'es';
+  enabled: boolean;
+  mode: ReportMode;
+  source: ReportSource;
+  source_info: {
+    kind: string | null;
+    metric: string | null;
+    data_source_id: string | null;
+    data_source_name: string | null;
+    grouped: boolean;
+    /** Saved query or dashboard name (kinds `saved_query`, `dashboard`). */
+    name?: string | null;
+  };
+  timetable: ReportTimetable;
+  timezone: string;
+  delivery: ReportDelivery;
+  alert: ReportAlert | null;
+  alert_state: { breached: boolean; last_fired_at: string | null; last_value: number | null };
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  consecutive_failures: number;
+  last_run: ReportRunInfo | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface ReportList {
+  items: ReportSchedule[];
+  can_write: boolean;
+  limits: {
+    max_schedules: number | null;
+    max_recipients: number;
+    max_runs_per_day: number | null;
+    runs_today: number;
+    min_interval_minutes: number;
+    kinds: string[];
+  };
+}
+
+export interface ReportBody {
+  name: string;
+  source: ReportSource;
+  timetable: ReportTimetable;
+  timezone: string;
+  language: 'en' | 'es';
+  mode: ReportMode;
+  alert: ReportAlert | null;
+  delivery: ReportDelivery;
+}
+
+export interface ReportPreview {
+  columns: string[];
+  rows: unknown[][];
+  row_count: number;
+  value: number | null;
+  value_label: string | null;
+  unit: string | null;
+  currency: string | null;
+  definition: string | null;
+  notes: string[];
+  alert_breached_now: boolean | null;
+}
+
+export const reportsApi = {
+  list: (workspace_id: string) =>
+    api.get<ReportList>(`/workspaces/${workspace_id}/report-schedules`).then((r) => r.data),
+  recipients: (workspace_id: string) =>
+    api
+      .get<{ items: Array<{ id: string; name: string; email: string }>; max: number }>(
+        `/workspaces/${workspace_id}/report-recipients`,
+      )
+      .then((r) => r.data),
+  create: (workspace_id: string, body: ReportBody) =>
+    api.post<ReportSchedule>(`/workspaces/${workspace_id}/report-schedules`, body).then((r) => r.data),
+  update: (id: string, body: Partial<ReportBody> & { clear_alert?: boolean }) =>
+    api.patch<ReportSchedule>(`/report-schedules/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/report-schedules/${id}`).then((r) => r.data),
+  preview: (workspace_id: string, source: ReportSource, alert?: ReportAlert | null) =>
+    api
+      .post<ReportPreview>(`/workspaces/${workspace_id}/report-schedules/preview`, { source, alert })
+      .then((r) => r.data),
+  sendNow: (id: string) =>
+    api.post<ReportRunInfo>(`/report-schedules/${id}/send-now`).then((r) => r.data),
+  pause: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/pause`).then((r) => r.data),
+  resume: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/resume`).then((r) => r.data),
+  runs: (id: string, limit = 30) =>
+    api
+      .get<{ items: ReportRunInfo[] }>(`/report-schedules/${id}/runs`, { params: { limit } })
+      .then((r) => r.data.items),
+};
+
 export const extractApi = {
   options: (data_source_id: string) =>
     api.get<ExtractOptions>(`/data-sources/${data_source_id}/extract/options`).then((r) => r.data),
@@ -3939,4 +4164,59 @@ export const computePoolsApi = {
     api.put<ProjectComputeQuota>(`/projects/${projectId}/compute-quota`, body).then((r) => r.data),
   deleteQuota: (projectId: string) =>
     api.delete<void>(`/projects/${projectId}/compute-quota`).then((r) => r.data),
+};
+
+/** SQL editor: read-only runs on a connection or an uploaded file, visual designs, saved queries. */
+export const queriesApi = {
+  run: (workspace_id: string, body: QueryRunBody) =>
+    api.post<QueryResult>(`/workspaces/${workspace_id}/queries/run`, body, { timeout: 150_000 }).then((r) => r.data),
+  compile: (
+    workspace_id: string,
+    body: QuerySource & { spec: QuerySpec; parameters?: QueryParamDef[] },
+  ) =>
+    api
+      .post<{ sql: string; dialect: string }>(`/workspaces/${workspace_id}/queries/compile`, body)
+      .then((r) => r.data),
+  schema: (workspace_id: string, source: QuerySource) =>
+    api
+      .get<QuerySchema>(`/workspaces/${workspace_id}/queries/schema`, {
+        params: { connection_id: source.connection_id ?? undefined, data_source_id: source.data_source_id ?? undefined },
+      })
+      .then((r) => r.data),
+  columns: (workspace_id: string, connection_id: string, table: string) =>
+    api
+      .get<{ table: string; columns: QueryColumn[] }>(`/workspaces/${workspace_id}/queries/schema/columns`, {
+        params: { connection_id, table },
+      })
+      .then((r) => r.data.columns),
+  saved: {
+    list: (workspace_id: string, params: { q?: string } = {}) =>
+      api
+        .get<{ items: SavedQuery[]; total: number }>(`/workspaces/${workspace_id}/queries/saved`, { params })
+        .then((r) => r.data),
+    get: (workspace_id: string, id: string) =>
+      api.get<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    create: (workspace_id: string, body: SavedQueryCreate) =>
+      api.post<SavedQuery>(`/workspaces/${workspace_id}/queries/saved`, body).then((r) => r.data),
+    update: (workspace_id: string, id: string, body: Partial<SavedQueryCreate>) =>
+      api.patch<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`, body).then((r) => r.data),
+    remove: (workspace_id: string, id: string) =>
+      api.delete<void>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    versions: (workspace_id: string, id: string) =>
+      api
+        .get<{ items: SavedQueryVersion[]; current: number }>(`/workspaces/${workspace_id}/queries/saved/${id}/versions`)
+        .then((r) => r.data),
+    run: (
+      workspace_id: string,
+      id: string,
+      body: { params?: Record<string, unknown>; limit?: number | null },
+      version?: number,
+    ) =>
+      api
+        .post<QueryResult>(`/workspaces/${workspace_id}/queries/saved/${id}/run`, body, {
+          params: { version },
+          timeout: 150_000,
+        })
+        .then((r) => r.data),
+  },
 };

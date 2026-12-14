@@ -359,6 +359,26 @@ def create_run(
     return run
 
 
+def create_partition_run(
+    db: Session,
+    pipeline: PipedagPipeline,
+    params: dict[str, Any],
+    *,
+    user_id: str | None,
+    backfill_id: str,
+    version: int | None = None,
+) -> PipedagRun:
+    """One run of a backfill: the partition values ride along as run parameters.
+
+    A backfill has its own cap (partitions per backfill), so the pipelines-per-day quota is not
+    applied again to each partition.
+    """
+    v = get_version(db, pipeline, version)
+    return create_run(
+        db, pipeline, v, params, user_id=user_id, trigger_kind="backfill", trigger_ref=backfill_id, enforce_quota=False
+    )
+
+
 def rerun_run(
     db: Session,
     old: PipedagRun,

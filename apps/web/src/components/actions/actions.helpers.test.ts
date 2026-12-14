@@ -87,6 +87,10 @@ describe('actions helpers', () => {
     expect(kindFields('email')).toEqual(['user_ids']);
     expect(kindFields('webhook')).toEqual(['url', 'secret']);
     expect(kindFields('slack')).toEqual(['url']);
+    expect(kindFields('teams')).toEqual(['url']);
+    expect(kindFields('pagerduty')).toEqual(['routing_key']);
+    expect(destinationValid('pagerduty', 'a', { routing_key: 'a'.repeat(32) })).toBe(true);
+    expect(destinationValid('pagerduty', 'a', { routing_key: 'short' })).toBe(false);
     expect(destinationValid('slack', 'a', { url: 'https://hooks.slack.com/x' })).toBe(true);
     expect(destinationValid('slack', '', { url: 'https://x' })).toBe(false);
     expect(destinationValid('telegram', 'a', { bot_token: 't' })).toBe(false);

@@ -62,7 +62,10 @@ function SetEditor({ set, canWrite, onRun }: { set: EvalSet; canWrite: boolean; 
       )}
       {canWrite && (
         <div className="space-y-2">
-          <label className="block text-xs font-medium" htmlFor="llm-eval-csv">{t('eval.sets.paste')}</label>
+          <div className="flex items-center gap-1">
+            <label className="block text-xs font-medium" htmlFor="llm-eval-csv">{t('eval.sets.paste')}</label>
+            <HelpTip id="workspace.llmTestSet" />
+          </div>
           <textarea id="llm-eval-csv" className="input font-mono text-xs" rows={5} value={text} placeholder={'input,expected\n"What is 2+2?",4'} onChange={(e) => setText(e.target.value)} />
           <p className="hint">{t('eval.sets.pasteHint')}</p>
           {save.isError && <p role="alert" className="error">{errorMessage(save.error)}</p>}
@@ -121,10 +124,13 @@ export function LlmEvalPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
       {sets.isError && <p role="alert" className="error">{errorMessage(sets.error)}</p>}
       {canWrite && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate(); }}>
-          <label className="text-xs">
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('eval.sets.name')}
             <input className="input mt-1" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
           </label>
+            <HelpTip id="workspace.llmTestSet" />
+          </div>
           <button type="submit" className="btn-primary" disabled={!name.trim() || create.isPending}>
             <Plus className="mr-1 inline h-4 w-4" aria-hidden />
             {t('eval.sets.create')}

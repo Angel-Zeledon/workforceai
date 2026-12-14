@@ -9,6 +9,8 @@
  * ``****abcd`` last4 hint instead. To rotate, delete + re-create.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -78,7 +80,7 @@ export function Secrets() {
 
   return (
     <div className="space-y-6">
-      <SectionHeader title={t('secrets.title')} description={t('secrets.subtitle')} action={
+      <SectionHeader title={<WithHelp id="platform.secret">{t('secrets.title')}</WithHelp>} description={t('secrets.subtitle')} action={
           canWrite ? (
             <button type="button" className="btn-primary" onClick={() => {
                 create.reset();
@@ -178,8 +180,7 @@ export function Secrets() {
               autoFocus
             />
           </label>
-          <label className="field">
-            <span className="muted small">{t('secrets.kindLabel')}</span>
+          <HelpLabel help="platform.secretKind" label={<span className="muted small">{t('secrets.kindLabel')}</span>} className="field">
             <select
               className="input w-full"
               value={kind}
@@ -191,9 +192,8 @@ export function Secrets() {
                 </option>
               ))}
             </select>
-          </label>
-          <label className="field">
-            <span className="muted small">{t('secrets.valueLabel')}</span>
+          </HelpLabel>
+          <HelpLabel help="platform.secretValue" label={<span className="muted small">{t('secrets.valueLabel')}</span>} className="field">
             <input
               className="input w-full font-mono text-xs"
               type="password"
@@ -201,7 +201,7 @@ export function Secrets() {
               onChange={(e) => setValue(e.target.value)}
               placeholder="••••••••"
             />
-          </label>
+          </HelpLabel>
           <p className="muted small">
             <Trans
               t={t}

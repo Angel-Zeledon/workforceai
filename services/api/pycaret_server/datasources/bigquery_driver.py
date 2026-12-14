@@ -382,10 +382,14 @@ class BigQueryDriver(ProbedConnection, DatasourceDriver):
         qdf = _run_user_select(
             client, sql_guard.limited_select("bigquery", query, int(sample_rows))
         )
-        cdf = _run_user_select(client, sql_guard.counted_select("bigquery", query))
+        cdf = (
+            None
+            if config.get("_no_count")
+            else _run_user_select(client, sql_guard.counted_select("bigquery", query))
+        )
         return SchemaDescription(
             columns=columns_from_dataframe(qdf),
-            row_count=int(cdf.iloc[0, 0]) if len(cdf) else None,
+            row_count=int(cdf.iloc[0, 0]) if cdf is not None and len(cdf) else None,
             byte_count=None,
             sample_rows=sample_rows_from_dataframe(qdf),
         )

@@ -21,7 +21,9 @@ function renderIt() {
   );
 }
 
-beforeEach(() => buildsMock.mockReset());
+beforeEach(() => {
+  buildsMock.mockReset();
+});
 
 describe('<EnvironmentBuilds>', () => {
   it('lists the images with their digest, source and uses', async () => {
@@ -57,7 +59,9 @@ describe('<EnvironmentBuilds>', () => {
   });
 
   it('shows the error when the list cannot be read', async () => {
-    buildsMock.mockRejectedValue(new Error('boom'));
+    // A rejection created inside the call (mockRejectedValue builds it up front,
+    // which vitest reports as unhandled before the query catches it).
+    buildsMock.mockImplementation(() => Promise.reject(new Error('boom')));
     renderIt();
     expect(await screen.findByText(/boom/)).toBeInTheDocument();
   });

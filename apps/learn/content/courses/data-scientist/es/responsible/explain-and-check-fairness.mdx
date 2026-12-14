@@ -1,0 +1,47 @@
+---
+sourceHash: "495842450451"
+title: "Explica un modelo y comprueba la equidad"
+description: "Explica una predicción, lee la importancia global, encuentra dónde falla el modelo y comprueba las tasas de aprobación por grupo."
+kind: app
+minutes: 12
+app:
+  section: runs
+  demo: false
+theory: ["interpretability/shap", "responsible-ml/fairness"]
+docs: ["guides/models/responsible-ai", "model-validation/reason-codes", "model-validation/fairness-at-the-decision"]
+checkpoint: "Deberías ver una explicación de una fila marcada como Exacta o Estimada, una lista de cohortes de error y tasas de aprobación por grupo con una razón de impacto y un estado."
+---
+
+En este paso abrirás un modelo entrenado y preguntarás por qué responde como lo hace, dónde falla y si trata igual a los grupos. Importa porque una buena puntuación no te dice para quién se equivoca el modelo.
+
+## La idea
+
+La sección **IA responsable** de un modelo entrenado explica una fila (el valor base, la respuesta y qué entradas la suben o la bajan), la importancia global, cómo una entrada mueve la respuesta, el **Análisis de errores** (cohortes con más errores) y los **Ejemplos contrafactuales** (los cambios más cortos que dan otra respuesta). **Equidad en la decisión** compara la tasa de aprobación de cada grupo en el punto de corte vigente, con intervalos y una razón de impacto. Los **Códigos de motivo** convierten la explicación en los motivos que se dan de una decisión.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre un modelo entrenado de clasificación o regresión y su sección **IA responsable**. Lee primero **Con qué se ha comprobado el modelo**.
+2. Elige una **Fila de prueba** y pulsa **Explicar esta fila**. Lee el valor base, la respuesta y qué entradas suben o bajan; fíjate en si es **Exacta** o **Estimada**. Abre **Importancia global** y **Cómo una entrada mueve la respuesta**.
+3. Abre **Análisis de errores**, pulsa **Analizar errores** y lee las cohortes con más errores; añade una **Entrada del mapa de calor** y una **Segunda entrada** si quieres. Abre **Ejemplos contrafactuales**, marca las entradas que no pueden cambiar y lee los cambios más cortos.
+4. Para un modelo de sí o no abre la pestaña **Equidad** y luego **Equidad en la decisión**. Lee el punto de corte, la respuesta favorable, la tasa de aprobación y el intervalo de cada grupo, la razón de impacto y el estado (**Sin conclusión** no es lo mismo que justo).
+5. Para probar una columna protegida que el modelo nunca ve, súbela como una fuente de datos aparte con una columna de identificador; o define tus propios grupos. En el despliegue abre **Resumen** y la tarjeta **Códigos de motivo** para fijar los motivos por decisión.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Leer la importancia como causa. Describe el modelo, no el mundo.
+- Leer **Sin conclusión** como aprobado. Significa que no hay datos suficientes para saberlo.
+- Excluir una columna protegida y llamarlo justo. Los grupos aún pueden recibir trato distinto a través de otras entradas; comprueba en la decisión.
+
+## Si vienes de…
+
+- **scikit-learn.** La importancia por permutación y la dependencia parcial de las herramientas de inspección están cubiertas por la importancia global y la vista de una entrada. Las explicaciones de filas individuales basadas en SHAP y los contrafactuales están en la misma página.
+- **SageMaker / Vertex AI.** Los informes de sesgo y explicabilidad de los servicios gestionados resuelven los mismos problemas. Aquí están en la página del modelo y en el despliegue, y la equidad se mide en el punto de corte que usa el despliegue.
+- **Jupyter.** El análisis que escribirías en un notebook con SHAP y librerías de equidad está a un clic, y lo que decides conservar se convierte en evidencia adjunta al modelo.

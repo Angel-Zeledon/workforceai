@@ -26,7 +26,7 @@ import {
   minRowsForForecast,
   resolveForecast,
 } from './ForecastSettings.helpers';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 
 const inputCls =
   'w-20 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -281,6 +281,7 @@ export function ForecastSettings({
                 onChange={(on) => onChange({ ...f, calendar: { ...calendar, events: on } })}
               />
               <span className="text-ink-600 dark:text-ink-300">{t('forecast.retailEvents')}</span>
+              <HelpTip id="analysis.forecastRetailEvents" />
             </span>
           )}
         </div>

@@ -25,6 +25,7 @@ export const PC_H = 300;
 const PAD = { l: 48, r: 48, t: 44, b: 24 };
 
 /** SVG path of one run; a missing value breaks the line there. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function runPath(values: readonly (number | null)[], xs: readonly number[]): string {
   const top = PAD.t;
   const h = PC_H - PAD.t - PAD.b;

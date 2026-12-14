@@ -19,6 +19,11 @@ const registry = {
 const governance = { list: vi.fn(), approve: vi.fn(), reject: vi.fn(), execute: vi.fn() };
 const deployments = { list: vi.fn() };
 
+// INT22: the governance cards and comments (govern2) have their own tests; their API is not mocked here.
+vi.mock('@/components/govern2/AliasesCard', () => ({ AliasesCard: () => null }));
+vi.mock('@/components/govern2/TransfersCard', () => ({ TransfersCard: () => null }));
+vi.mock('@/components/govern2/CiLinksCard', () => ({ CiLinksCard: () => null }));
+vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/api/endpoints', () => ({
   registryApi: {
     get: (...a: unknown[]) => registry.get(...a),

@@ -1,0 +1,47 @@
+---
+sourceHash: "c4bb9ad980dc"
+title: "Entrega los datos a científicos de datos y analistas"
+description: "Publica un conjunto derivado limpio, una vista de variables y métricas acordadas, y comprueba quién depende de ellos."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["craft/working-with-stakeholders"]
+docs: ["guides/data/feature-store", "guides/data/metric-definitions", "guides/data/explore"]
+checkpoint: "Deberías ver un conjunto derivado que se reconstruye cuando se actualizan sus fuentes, una vista de variables que otros pueden buscar, un borrador de métrica sugerido a partir de las columnas y una lista Lo usan de los datos que entregaste."
+---
+
+En este paso empaquetarás tu trabajo para que la siguiente persona no tenga que preguntarte cómo usarlo. Importa porque el valor de una tabla limpia está en cuánta gente la puede usar sin una reunión.
+
+## La idea
+
+Las fuentes de datos pertenecen al espacio de trabajo, así que cualquier proyecto puede usar una. Para una entrega limpia hay cuatro piezas: un **conjunto derivado** construido con una receta sin código (unir, filtrar, renombrar, agrupar, ordenar) que puede reconstruirse cuando se actualizan sus entradas; una **copia limpia** guardada desde la cuarentena; una **vista de variables** con la que los científicos de datos crean conjuntos de entrenamiento; y **definiciones de métricas** para que los analistas obtengan el mismo número de "ventas netas". La lista **Lo usan** y la tarjeta **Impacto** del linaje muestran quién depende de qué.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Preparar datos**, añade los conjuntos de datos en **Datasets a usar** y añade **Pasos** (unir, filtrar, renombrar, agrupar, ordenar). Ponle nombre al resultado, marca **Reconstruirlo cuando se actualicen sus datasets** y pulsa **Crear dataset**.
+2. Si un conjunto usa **Cuarentena**, pulsa **Copia limpia** para guardar los datos sin las filas que fallan como una fuente nueva con la que otros puedan entrenar.
+3. Publica una vista de variables como en la lección del almacén de variables y rellena su descripción, responsable y etiquetas para que otros la encuentren en el catálogo.
+4. En una fuente de tipo pedidos, abre **Ajustes**, **Métricas**, pulsa **Sugerir desde mis columnas** y revisa los borradores (ventas netas, pedidos, clientes, valor medio del pedido). Solo un propietario o administrador del espacio de trabajo los aprueba.
+5. Abre la fuente de datos y lee **Lo usan**, y luego la tarjeta **Impacto** del linaje, para saber a quién avisar antes de cambiarla.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Entregar una tabla sin descripción. Una descripción, un responsable y etiquetas cuestan un minuto y ahorran una reunión.
+- Dejar que un conjunto derivado se reconstruya en silencio sobre una fuente rota. Mantén el conjunto de comprobaciones en la fuente con **Bloquear**.
+- Aprobar un borrador de métrica sin leer sus filtros. Las filas canceladas y reembolsadas suelen ser las que se dejan fuera.
+
+## Si vienes de…
+
+- **dbt.** Un mart de dbt es la tabla que consultan otros equipos. Un conjunto derivado aquí es el equivalente sin código, construido con una receta en lugar de SQL, y se reconstruye cuando lo hacen sus entradas. Las transformaciones SQL se anuncian en Próximamente.
+- **Feast.** Una vista de variables es el contrato entre tú y los científicos de datos: claves, tiempo, tipos y frescura. Publicarla aquí además la hace buscable y muestra quién la usa.
+- **Spark / Databricks.** En un lakehouse compartes tablas mediante un catálogo con permisos. Aquí la unidad es la fuente de datos del espacio de trabajo, con roles del espacio que deciden quién lee o escribe, y el linaje muestra qué depende de ella.
