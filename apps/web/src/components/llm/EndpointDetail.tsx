@@ -8,6 +8,7 @@ import { llmApi, streamChat } from '@/api/llmEndpoints';
 import type { LlmEndpoint, PlaygroundMessage } from '@/api/llmEndpoints';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { EndpointQuality } from '@/components/llmeval/EndpointQuality';
+import { OptimizerPanel } from './OptimizerPanel';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { snippets } from './snippets';
 
@@ -273,6 +274,8 @@ export function EndpointDetail({ wsId, endpoint, canCall, onBack }: EndpointDeta
       </section>
 
       <EndpointQuality wsId={wsId} endpointId={endpoint.id} isAdmin={isAdmin} canWrite={canCall} />
+
+      <OptimizerPanel wsId={wsId} endpoint={endpoint} canWrite={canCall} />
 
       <Playground wsId={wsId} endpoint={endpoint} canCall={canCall} />
 

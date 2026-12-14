@@ -62,7 +62,7 @@ SCHEDULE_MIN_MINUTES = 15
 SCHEDULE_MAX_MINUTES = 7 * 24 * 60
 _HEADER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,39}$")
 _FORBIDDEN_HEADERS = {"authorization", "cookie", "proxy-authorization", "host", "content-length", "x-forwarded-for"}
-_FIELD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-\[\]]{0,79}$")
+_FIELD = re.compile(r"^[A-Za-z_@$][A-Za-z0-9_.\-\[\]@$]{0,79}$")
 _PATH = re.compile(r"^[A-Za-z0-9_.\-]{0,120}$")
 _ROBOT_TOKEN = "mlflow-es-rag-crawler"
 MAX_ERRORS_KEPT = 20
@@ -807,6 +807,8 @@ def _sitemap_items(ctx: Ctx) -> Iterator[Item]:
 def _dig(obj: Any, path: str | None) -> Any:
     if not path:
         return obj
+    if isinstance(obj, dict) and path in obj:  # a key that itself contains dots, such as "@odata.nextLink"
+        return obj[path]
     cur = obj
     for part in path.replace("[", ".").replace("]", "").split("."):
         if part == "":

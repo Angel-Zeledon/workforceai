@@ -1,0 +1,71 @@
+---
+sourceHash: "f922a3e81dbb"
+title: "Caché, enrutado y costes del gateway"
+description: "Reduce lo que cuestan los endpoints LLM: una caché de respuestas opcional por endpoint (exacta y semántica, claves sin datos personales, con tope), enrutado al modelo barato primero con paso al modelo propio del endpoint, y un panel de costes con gasto, ahorro y respaldos."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Dos ajustes opcionales de cada [endpoint LLM](/docs/api/llm-endpoints/) bajan su factura sin cambiar cómo lo usa quien llama. Ambos se ejecutan dentro del gateway, así que presupuestos, límites de ritmo, [guardrails](/docs/api/guardrails/) y registros de uso siguen aplicándose a cada llamada. La vista **Costes** de la pestaña LLMs muestra lo que ahorraron.
+
+## Caché de respuestas
+
+`PUT /llm-endpoints/{id}/cache`:
+
+```json
+{"enabled": true, "mode": "semantic", "ttl_seconds": 3600, "threshold": 0.95,
+ "max_entries": 1000, "scope": "endpoint", "max_temperature": 0.3}
+```
+
+| Campo | Significado |
+| --- | --- |
+| `mode` | `exact`: la misma última pregunta sin contar espacios ni mayúsculas. `semantic`: también una muy cercana (similitud coseno de palabras con hash de al menos `threshold`, de 0,80 a 0,999). |
+| `ttl_seconds` | Cuánto tiempo sigue reutilizable una respuesta (de 60 hasta el máximo del servidor, 7 días por defecto) |
+| `scope` | `endpoint`: todo el que llame al endpoint comparte respuestas. `user`: cada persona solo recibe las suyas. |
+| `max_entries` | Máximo de respuestas guardadas del endpoint; salen primero las más antiguas |
+| `max_temperature` | Las llamadas que piden más aleatoriedad nunca se guardan |
+
+Un acierto exige **el mismo endpoint, instrucciones, turnos anteriores y opciones**; solo puede cambiar el último mensaje de usuario. Un contexto recuperado en un mensaje de sistema, otra persona de rol o otro `max_tokens` nunca reciben la respuesta de otra llamada.
+
+Nunca se guardan ni se sirven de la caché: streams, llamadas con herramientas o varias opciones, llamadas por encima de `max_temperature` y **cualquier petición cuyo texto contenga datos personales** (correo, teléfono, tarjeta, IBAN, documento de identidad, secreto). Las claves son hashes más un pequeño vector de palabras con hash; la pregunta no se guarda y solo se conservan respuestas que pasaron los guardrails del endpoint.
+
+Las respuestas llevan `x-mlflow-cache: hit`, `semantic;similarity=0.97` o `miss`. Un acierto no cuesta nada, se registra como llamada con `cache_hit` y cuenta el coste original como ahorro. `POST /llm-endpoints/{id}/cache/purge` la vacía; `DELETE /llm-endpoints/{id}/cache` la desactiva y borra las entradas. Cambiar el modo o el ámbito también borra las entradas con la clave anterior. El interruptor del servidor es `PYCARET_GATEWAY_CACHE_ENABLED`. En la cuenta de evaluación un espacio de trabajo guarda como máximo 500 respuestas (`gateway_cache_entries` en la página de Uso).
+
+## Enrutado al modelo barato primero
+
+`PUT /llm-endpoints/{id}/routing`:
+
+```json
+{"cheap_provider_id": "<proveedor>", "cheap_model": "gpt-4.1-nano", "max_input_tokens": 1500,
+ "simple_only": true, "percent": 100, "escalate_on": ["empty", "refusal"]}
+```
+
+Las llamadas cuya entrada estimada es de como máximo `max_input_tokens` (y, con `simple_only`, que no usan herramientas, imágenes ni formato de esquema JSON) se prueban primero en el modelo barato. El siguiente intento es el modelo propio del endpoint, y después su respaldo. Toma el relevo cuando el modelo barato da error (incluido un rechazo de la petición), devuelve una respuesta vacía o se niega, según `escalate_on`. `percent` despliega el enrutado poco a poco.
+
+El intento barato que se descarta se factura igualmente a la llamada, así que el ahorro del panel es real: en una llamada enrutada que salió bien con el modelo barato, ahorro = lo que habría costado el modelo propio del endpoint menos lo que costó. Un presupuesto mensual exige también un precio para el modelo barato (`llm_price_required`). Las respuestas llevan `x-mlflow-routed: cheap` o `primary`. `DELETE /llm-endpoints/{id}/routing` lo desactiva. Los streams usan primero el modelo barato pero no pueden escalar por calidad de la respuesta.
+
+## Panel de costes
+
+`GET /workspaces/{ws}/llm/costs?days=30&endpoint_id=...` devuelve, para las llamadas que llegaron a tus endpoints (se excluyen las ejecuciones internas de evaluación):
+
+* `totals`: llamadas, tokens, `cost_micro`, `cache_hits`, `routed`, `fallbacks`, `saved_micro`, `spend_without_optimizer_micro`, `cache_hit_rate`, `fallback_rate`;
+* `daily`, `by_endpoint` y `by_model` con las mismas columnas;
+* `budgets`: presupuesto mensual, gastado y reservado por endpoint.
+
+Los importes están en micro-USD (1 USD = 1.000.000). Solo se leen metadatos, nunca mensajes ni respuestas. Cualquier miembro del espacio de trabajo puede leerlo; cambiar la caché y el enrutado exige un rol que pueda escribir, como el resto de ajustes de endpoint.
+
+## Errores
+
+| Código | Significado |
+| --- | --- |
+| `llm_cache_disabled` | El operador desactivó la caché |
+| `llm_cache_invalid` | Un ajuste de la caché es incorrecto |
+| `llm_route_invalid` | Un ajuste del enrutado es incorrecto (proveedor de otro espacio de trabajo, el mismo modelo que el endpoint, motivo desconocido) |
+| `llm_price_required` | Hay presupuesto y el modelo barato no tiene precio |
+
+## Relacionado
+
+* [Endpoints LLM](/docs/api/llm-endpoints/)
+* [Fuentes de documentos RAG y mejoras de recuperación](/docs/api/rag-sources/)
+* [Guardrails](/docs/api/guardrails/)

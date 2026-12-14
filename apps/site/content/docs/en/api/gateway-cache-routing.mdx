@@ -1,0 +1,70 @@
+---
+title: "Gateway cache, routing and costs"
+description: "Cut what LLM endpoints cost: an opt-in answer cache per endpoint (exact and semantic, PII-free keys, capped), cheap-first routing with escalation to the endpoint's own model, and a cost dashboard with spend, savings and fallbacks."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Two opt-in settings of each [LLM endpoint](/docs/api/llm-endpoints/) lower its bill without changing how callers use it. Both run inside the gateway, so budgets, rate limits, [guardrails](/docs/api/guardrails/) and usage rows still apply to every call. The **Costs** view of the LLMs tab shows what they saved.
+
+## Answer cache
+
+`PUT /llm-endpoints/{id}/cache`:
+
+```json
+{"enabled": true, "mode": "semantic", "ttl_seconds": 3600, "threshold": 0.95,
+ "max_entries": 1000, "scope": "endpoint", "max_temperature": 0.3}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `mode` | `exact`: the same last question after trimming spaces and case. `semantic`: also a very close one (hashed-word cosine similarity of at least `threshold`, 0.80 to 0.999). |
+| `ttl_seconds` | How long an answer stays reusable (60 up to the server maximum, 7 days by default) |
+| `scope` | `endpoint`: everyone who calls the endpoint shares answers. `user`: each caller only gets their own. |
+| `max_entries` | Most answers kept for the endpoint; the oldest go first |
+| `max_temperature` | Calls asking for more randomness are never cached |
+
+A hit needs the **same endpoint, instructions, earlier turns and options**; only the last user message may differ. A retrieved context in a system message, a different persona or another `max_tokens` therefore never gets another call's answer.
+
+Never cached, never served from the cache: streams, calls with tools or several choices, calls above `max_temperature`, and **any request whose text contains personal data** (e-mail, phone, card, IBAN, ID, secret). Keys are hashes plus a small hashed-word vector; the question itself is not stored, and only answers that passed the endpoint's guardrails are kept.
+
+Responses carry `x-mlflow-cache: hit`, `semantic;similarity=0.97` or `miss`. A hit costs nothing, is recorded as a call with `cache_hit`, and counts the original cost as saved. `POST /llm-endpoints/{id}/cache/purge` empties it; `DELETE /llm-endpoints/{id}/cache` turns it off and deletes the entries. Setting the mode or scope again also clears entries keyed the old way. The server switch is `PYCARET_GATEWAY_CACHE_ENABLED`. On the evaluation account a workspace holds at most 500 cached answers (`gateway_cache_entries` on the Usage page).
+
+## Cheap-first routing
+
+`PUT /llm-endpoints/{id}/routing`:
+
+```json
+{"cheap_provider_id": "<provider>", "cheap_model": "gpt-4.1-nano", "max_input_tokens": 1500,
+ "simple_only": true, "percent": 100, "escalate_on": ["empty", "refusal"]}
+```
+
+Calls whose estimated input is at most `max_input_tokens` (and, with `simple_only`, that use no tools, images or JSON-schema format) are tried on the cheap model first. The endpoint's own model is the next attempt, and its fallback after that. It takes over when the cheap model errors (including a rejection of the request), returns an empty answer, or refuses, according to `escalate_on`. `percent` rolls routing out gradually.
+
+The cheap attempt you throw away is still billed to the call, so the savings in the dashboard are real: for a routed call that succeeded cheaply, saved = what the endpoint's own model would have cost minus what it did cost. A monthly budget needs a price for the cheap model too (`llm_price_required`). Responses carry `x-mlflow-routed: cheap` or `primary`. `DELETE /llm-endpoints/{id}/routing` turns it off. Streams use the cheap model first but cannot escalate on answer quality.
+
+## Cost dashboard
+
+`GET /workspaces/{ws}/llm/costs?days=30&endpoint_id=...` returns, for calls that reached your endpoints (internal evaluation runs are left out):
+
+* `totals`: calls, tokens, `cost_micro`, `cache_hits`, `routed`, `fallbacks`, `saved_micro`, `spend_without_optimizer_micro`, `cache_hit_rate`, `fallback_rate`;
+* `daily`, `by_endpoint` and `by_model` with the same columns;
+* `budgets`: monthly budget, spent and reserved per endpoint.
+
+Amounts are micro-USD (1 USD = 1,000,000). Only metadata is read, never prompts or answers. Any workspace member can read it; changing cache and routing needs a role that can write, like other endpoint settings.
+
+## Errors
+
+| Code | Meaning |
+| --- | --- |
+| `llm_cache_disabled` | The operator turned the cache off |
+| `llm_cache_invalid` | A cache setting is wrong |
+| `llm_route_invalid` | A routing setting is wrong (provider of another workspace, same model as the endpoint, unknown reason) |
+| `llm_price_required` | A budget is set and the cheap model has no price |
+
+## Related
+
+* [LLM endpoints](/docs/api/llm-endpoints/)
+* [RAG document sources and retrieval upgrades](/docs/api/rag-sources/)
+* [Guardrails](/docs/api/guardrails/)

@@ -402,7 +402,9 @@
       "agentPublications": "Agentes de IA publicados",
       "agentMemoryItems": "Elementos de memoria de agentes",
       "openRequests": "Solicitudes abiertas a ciencia de datos",
-      "materializations": "Conjuntos de datos materializados"
+      "materializations": "Conjuntos de datos materializados",
+      "ragSources": "Fuentes de documentos RAG",
+      "gatewayCacheEntries": "Entradas de caché del gateway"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",
@@ -840,7 +842,9 @@
     "closest": "Fragmentos más cercanos encontrados",
     "retrievalKeyword": "Búsqueda por palabras",
     "retrievalHybrid": "Búsqueda por palabras y significado",
-    "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos."
+    "viewerNote": "Puedes hacer preguntas. Solo editores y administradores pueden añadir o borrar documentos.",
+    "pipelineNote": "Cada archivo que añadas aquí también se copia en el pipeline RAG \"knowledge\", que añade reordenación, filtros de metadatos, fuentes de documentos y despliegue en el gateway.",
+    "pipelineLink": "Abrir pipelines RAG"
   },
   "costs": {
     "title": "Costes",

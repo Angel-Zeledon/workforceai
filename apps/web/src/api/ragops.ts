@@ -3,7 +3,14 @@ import { api } from '@/api/client';
 
 // ---------------------------------------------------------------- policies
 
-export type ChunkStrategy = 'paragraph' | 'sentence' | 'fixed' | 'markdown';
+export type ChunkStrategy = 'paragraph' | 'sentence' | 'fixed' | 'markdown' | 'recursive' | 'semantic';
+export type RerankKind = 'none' | 'lexical' | 'mmr' | 'endpoint' | 'cross_encoder';
+export interface RerankPolicy {
+  kind: RerankKind;
+  endpoint: string | null;
+  model: string | null;
+  top_n: number;
+}
 export type EmbeddingKind = 'none' | 'hashing' | 'texts' | 'endpoint';
 export type IndexBackend = 'auto' | 'pgvector' | 'hnswlib' | 'exact';
 export type RetrievalMode = 'hybrid' | 'dense' | 'keyword';
@@ -12,7 +19,7 @@ export interface RagConfig {
   chunking: { strategy: ChunkStrategy; size: number; overlap: number };
   embedding: { kind: EmbeddingKind; endpoint: string | null; dim: number | null };
   index: { backend: IndexBackend };
-  retrieval: { mode: RetrievalMode; top_k: number; min_score: number | null };
+  retrieval: { mode: RetrievalMode; top_k: number; min_score: number | null; rerank?: RerankPolicy };
   generation: {
     endpoint: string | null;
     prompt: string | null;
@@ -49,6 +56,9 @@ export interface RagSummary {
   embedding_kinds: Record<EmbeddingKind, boolean>;
   chunk_strategies: ChunkStrategy[];
   retrieval_modes: RetrievalMode[];
+  rerank_kinds?: RerankKind[];
+  document_kinds?: string[];
+  default_pipeline?: { id: string; name: string } | null;
   defaults: RagConfig;
   judges: { answer: Record<string, unknown> | string[]; session: Record<string, unknown> | string[] };
   llm_available: boolean;
@@ -87,6 +97,7 @@ export interface RagDoc {
   chars: number;
   chunk_count: number;
   created_at: string;
+  meta?: Record<string, unknown>;
 }
 
 export interface RagPassage {
@@ -105,6 +116,78 @@ export interface RagQueryResult {
   backend: string;
   mode: string;
   took_ms: number;
+  rerank?: { kind: RerankKind; applied: boolean; used?: RerankKind; fallback?: string } | null;
+  filtered_chunks?: number | null;
+}
+
+// ----------------------------------------------------------------- sources
+
+export type SourceKind = 's3' | 'gcs' | 'azure_blob' | 'web' | 'sitemap' | 'rest';
+export type SourceStatus = 'idle' | 'queued' | 'running' | 'ok' | 'partial' | 'failed';
+
+export interface SourceRunError {
+  id: string;
+  code: string;
+}
+export interface SourceRun {
+  id: string;
+  trigger: 'manual' | 'schedule';
+  status: SourceStatus;
+  seen: number;
+  added: number;
+  updated: number;
+  unchanged: number;
+  removed: number;
+  failed: number;
+  errors: SourceRunError[];
+  error_code: string | null;
+  note: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+export interface RagSourceRow {
+  id: string;
+  pipeline_id: string;
+  name: string;
+  kind: SourceKind;
+  config: Record<string, unknown>;
+  connection_id: string | null;
+  secret_id: string | null;
+  enabled: boolean;
+  schedule_minutes: number | null;
+  status: SourceStatus;
+  last_error: string | null;
+  last_sync_at: string | null;
+  next_sync_at: string | null;
+  created_at: string;
+  runs?: SourceRun[];
+}
+export interface SourceKinds {
+  kinds: SourceKind[];
+  rest_presets: Record<string, { label: string; config: Record<string, unknown>; secret: string }>;
+  connections: { id: string; name: string; kind: string }[];
+  secrets: { id: string; name: string; kind: string }[];
+  limits: { items_per_sync: number; max_item_mb: number; max_depth: number; min_schedule_minutes: number; sync_seconds: number };
+  file_extensions: string[];
+}
+export interface SourceBody {
+  name: string;
+  kind: SourceKind;
+  config: Record<string, unknown>;
+  connection_id?: string | null;
+  secret_id?: string | null;
+  schedule_minutes?: number | null;
+  enabled?: boolean;
+}
+export interface SourcePreview {
+  items: { id: string; name: string; skip: string | null; token: string | null }[];
+  truncated: boolean;
+}
+export interface RewriteProposal {
+  original: string;
+  proposed: string;
+  changed: boolean;
+  advisory: boolean;
 }
 
 export interface RagSource {
@@ -380,6 +463,22 @@ export interface PlaygroundSeed {
 const w = (ws: string) => `/workspaces/${ws}/ragops`;
 
 export const ragopsApi = {
+  sourceKinds: (ws: string) => api.get<SourceKinds>(`${w(ws)}/source-kinds`).then((r) => r.data),
+  sources: (pipelineId: string) => api.get<RagSourceRow[]>(`/ragops/pipelines/${pipelineId}/sources`).then((r) => r.data),
+  source: (id: string) => api.get<RagSourceRow>(`/ragops/sources/${id}`).then((r) => r.data),
+  createSource: (pipelineId: string, body: SourceBody) =>
+    api.post<RagSourceRow>(`/ragops/pipelines/${pipelineId}/sources`, body).then((r) => r.data),
+  patchSource: (id: string, body: Partial<Omit<SourceBody, 'name' | 'kind'>>) =>
+    api.patch<RagSourceRow>(`/ragops/sources/${id}`, body).then((r) => r.data),
+  deleteSource: (id: string, documents: boolean) =>
+    api.delete(`/ragops/sources/${id}`, { params: { documents } }).then(() => undefined),
+  previewSource: (id: string) => api.post<SourcePreview>(`/ragops/sources/${id}/preview`).then((r) => r.data),
+  syncSource: (id: string) => api.post<{ status: string }>(`/ragops/sources/${id}/sync`).then((r) => r.data),
+  rewriteQuery: (pipelineId: string, body: { question: string; history?: { role: string; content: string }[] }) =>
+    api.post<RewriteProposal>(`/ragops/pipelines/${pipelineId}/rewrite-query`, body).then((r) => r.data),
+  knowledgePipeline: (ws: string) =>
+    api.post<{ pipeline: string | null; added: number; view: RagPipeline | null }>(`${w(ws)}/knowledge-pipeline`).then((r) => r.data),
+
   summary: (ws: string) => api.get<RagSummary>(`${w(ws)}/summary`).then((r) => r.data),
 
   pipelines: (ws: string) => api.get<RagPipeline[]>(`${w(ws)}/pipelines`).then((r) => r.data),
@@ -406,9 +505,9 @@ export const ragopsApi = {
     api.delete(`/ragops/pipelines/${id}/documents/${docId}`).then(() => undefined),
   rebuild: (id: string) => api.post<RagPipeline>(`/ragops/pipelines/${id}/rebuild`).then((r) => r.data),
 
-  query: (id: string, body: { query: string; top_k?: number; mode?: RetrievalMode }) =>
+  query: (id: string, body: { query: string; top_k?: number; mode?: RetrievalMode; filters?: Record<string, string | string[]> | null; rerank?: Partial<RerankPolicy> | null }) =>
     api.post<RagQueryResult>(`/ragops/pipelines/${id}/query`, body).then((r) => r.data),
-  ask: (id: string, body: { question: string; history?: { role: string; content: string }[]; session_id?: string }) =>
+  ask: (id: string, body: { question: string; history?: { role: string; content: string }[]; session_id?: string; filters?: Record<string, string | string[]> | null }) =>
     api.post<RagAnswer>(`/ragops/pipelines/${id}/ask`, body).then((r) => r.data),
   deploy: (id: string, serve_name?: string) =>
     api.post<RagPipeline>(`/ragops/pipelines/${id}/deploy`, { serve_name: serve_name || null }).then((r) => r.data),

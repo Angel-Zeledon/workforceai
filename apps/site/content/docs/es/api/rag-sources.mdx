@@ -1,0 +1,131 @@
+---
+sourceHash: "6a1bee9c7b1e"
+title: "Fuentes de documentos RAG y mejoras de recuperación"
+description: "Mantén un pipeline RAG al día con archivos que viven en otro sitio: carpetas de almacenamiento, sitios web, sitemaps y APIs REST, sincronizados de forma incremental y con horario. Además, documentos HTML, más estrategias de corte, filtros de metadatos, reordenación y reescritura orientativa de consultas."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Un [pipeline RAG](/docs/api/rag-pipelines/) empieza con los documentos que subes. Una **fuente** lo alimenta desde otro sitio y lo mantiene al día: una carpeta de un bucket de S3, Google Cloud Storage o Azure Blob, un sitio web, un sitemap o cualquier API REST. Cada pipeline puede tener varias fuentes. La sincronización se ejecuta en un hilo de trabajo, nunca dentro de una petición, y está acotada en documentos, bytes y tiempo.
+
+## Tipos de fuente
+
+| Tipo | Lee | Credenciales |
+| --- | --- | --- |
+| `s3`, `gcs`, `azure_blob` | Los objetos bajo un `prefix` de un bucket, con los tipos de archivo que indiques (`pdf`, `docx`, `html`, `txt`, `md`) | Una **conexión** del espacio de trabajo del mismo tipo (`connection_id`); su secreto vinculado guarda las claves |
+| `web` | Un rastreo desde hasta 10 páginas de partida, siguiendo enlaces de los mismos dominios | Ninguna, o un **secreto** del espacio de trabajo (`secret_id`) usado como token |
+| `sitemap` | Las URL de un `sitemap.xml` o índice de sitemaps de un dominio | Igual que arriba |
+| `rest` | Cualquier API JSON: una lista de registros con id, título y campos de texto | Un secreto enviado como token bearer, una cabecera que nombres o credenciales básicas |
+
+Las credenciales nunca se escriben en una fuente. La API no devuelve ningún secreto, y un secreto solo se envía al dominio de la propia dirección de la fuente.
+
+### Rastreo web y sitemap
+
+* Se lee y se respeta el `robots.txt` de cada dominio, incluido `Crawl-delay`. Un error de servidor en `robots.txt` significa dejar el sitio en paz, como indica el estándar. Se omiten las páginas con `noindex` y no se siguen los enlaces `rel="nofollow"`.
+* Solo se siguen los dominios de partida (un enlace a otro dominio se ignora). Acotan el rastreo `max_pages` (hasta el límite del servidor), `max_depth` (hasta 10) y los fragmentos `include` y `exclude`. Nunca se descargan imágenes, scripts ni archivos comprimidos.
+* Cada petición pasa por la protección de salida: **solo direcciones públicas**, comprobadas de nuevo al abrir la conexión, también en las redirecciones. El interruptor de red privada del operador no se aplica a direcciones elegidas por una persona usuaria.
+* Una entrada de sitemap solo se vuelve a leer cuando cambia su `lastmod`. Se rechazan los sitemaps que declaran DOCTYPE o entidades.
+
+### API REST
+
+Una fuente `rest` indica dónde está la lista y cómo leerla:
+
+```json
+{
+  "name": "wiki",
+  "kind": "rest",
+  "secret_id": "<secreto>",
+  "schedule_minutes": 60,
+  "config": {
+    "url": "https://api.example.com/pages?limit=50",
+    "auth": {"type": "bearer"},
+    "items_path": "results",
+    "id_field": "id",
+    "title_field": "title",
+    "text_fields": ["body.text"],
+    "text_format": "plain",
+    "modified_field": "updated",
+    "pagination": {"style": "link", "next_path": "next"}
+  }
+}
+```
+
+`pagination.style` es `none`, `link` (la dirección siguiente viene en la respuesta) o `cursor` (un token que se devuelve en la consulta o en el cuerpo). `GET /workspaces/{ws}/ragops/source-kinds` devuelve puntos de partida para **Confluence**, **Notion**, **Google Drive** y **SharePoint (Microsoft Graph)**. Son REST simple: mymlflow no incluye ningún cliente de esos proveedores, así que no hay nada extra que instalar ni licenciar. Sustituye los marcadores y elige el secreto que guarda el token. Las bibliotecas de documentos de Drive y SharePoint devuelven metadatos de archivos, no su contenido: exporta esos archivos a un bucket y usa una fuente de almacenamiento.
+
+## Sincronización incremental
+
+Cada documento de una fuente recuerda el token de cambio que dio el origen (tamaño y fecha de modificación de un objeto, el `lastmod` de un sitemap, el campo de modificación de un registro) y el hash de su texto. Una sincronización:
+
+1. omite un documento cuyo token no cambió, sin descargarlo;
+2. descarga los demás y los omite otra vez si el hash del texto es el mismo;
+3. sustituye un documento cambiado calculando embeddings **solo de los pasajes cuyo texto cambió**; los pasajes sin cambios conservan sus vectores (una reconstrucción forzada del pipeline también los reutiliza);
+4. elimina los documentos que desaparecieron, **solo cuando el listado fue completo**. Una sincronización detenida por un límite o un tiempo agotado queda como `partial` y no borra nada.
+
+Un documento defectuoso (un PDF dañado, una página demasiado grande, un bloqueo de robots) se registra con su código y no detiene a los demás. `POST /ragops/sources/{id}/preview` lista lo que leería una sincronización sin guardar nada.
+
+```bash
+curl -X POST "$URL/api/v1/ragops/pipelines/$PIPELINE/sources" -H "Authorization: Bearer $KEY" \
+  -d '{"name":"manual","kind":"s3","connection_id":"'$CONN'","config":{"prefix":"docs/manual/"},"schedule_minutes":60}'
+curl -X POST "$URL/api/v1/ragops/sources/$SOURCE/sync" -H "Authorization: Bearer $KEY"   # 202, se ejecuta en segundo plano
+curl "$URL/api/v1/ragops/sources/$SOURCE/runs" -H "Authorization: Bearer $KEY"             # nuevos, cambiados, sin cambios, quitados, con error
+```
+
+`schedule_minutes` va vacío para sincronizar a mano, o es de al menos 15 (más si el plan fija un mínimo mayor). Un ciclo del planificador cada 5 minutos lanza las fuentes que toca, unas pocas a la vez.
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET /workspaces/{ws}/ragops/source-kinds` | Tipos, puntos de partida REST, límites, tus conexiones y secretos |
+| `GET`, `POST /ragops/pipelines/{id}/sources` | Listar y añadir fuentes |
+| `GET`, `PATCH`, `DELETE /ragops/sources/{id}` | Leer (con las últimas ejecuciones), cambiar, quitar (`?documents=true` quita también lo que trajo) |
+| `POST /ragops/sources/{id}/preview`, `/sync` | Vista previa y sincronizar ahora |
+| `GET /ragops/sources/{id}/runs` | Historial de sincronizaciones |
+
+Los documentos que trae una fuente llevan metadatos: `source` (su nombre), `source_kind`, `url` o `path`, `modified` y tus `tags`.
+
+## HTML, corte, filtros y reordenación
+
+* Se pueden subir y rastrear **documentos HTML** (`.html`, `.htm`). El texto se extrae en el mismo proceso aislado que los PDF: se descartan scripts, estilos, formularios y elementos de la página, y los encabezados pasan a encabezados Markdown.
+* El **corte** tiene dos valores nuevos de `strategy`: `recursive` (párrafos, luego líneas, frases, cláusulas y palabras hasta que los trozos caben) y `semantic` (frases agrupadas hasta que cambia el vocabulario, sin modelo).
+* **Filtros de metadatos.** `query` y `ask` aceptan `filters`: `{"source": "manual", "kind": ["pdf", "md"], "tags": "rrhh"}`. Las claves son campos del documento (`name`, `kind`, `source`) o claves de metadatos; deben coincidir todas y vale cualquiera de los valores listados.
+* La **reordenación** reordena a los mejores candidatos tras fusionar BM25 y vectores. Fija `retrieval.rerank` en la configuración del pipeline o pasa `rerank` a una consulta:
+
+| `rerank.kind` | Qué hace |
+| --- | --- |
+| `none` | Mantiene el orden fusionado |
+| `lexical` | Frase y cercanía de las palabras de la pregunta, mezcladas con la puntuación fusionada. Sin modelo. |
+| `mmr` | Reparte la selección entre pasajes distintos (relevancia marginal máxima) |
+| `endpoint` | Un endpoint del gateway ordena los pasajes numerados. Los pasajes son datos citados que el modelo no debe obedecer; se aplican presupuestos, límites y registros de uso. |
+| `cross_encoder` | Un cross-encoder local (`sentence-transformers`, Apache-2.0, extra opcional, nombre en `rerank.model`) |
+
+`top_n` (2 a 50) es cuántos candidatos se reordenan. Si un reordenador no está disponible o falla, se usa el orden léxico y el resultado indica `fallback: "lexical"`: nunca se pierde una respuesta por un reordenador.
+
+* **La reescritura de consultas es orientativa.** `POST /ragops/pipelines/{id}/rewrite-query` devuelve `{original, proposed, changed, advisory: true}` desde el endpoint de generación. No se busca con la propuesta hasta que la envíes como consulta.
+
+## Knowledge pasa a ser el pipeline por defecto
+
+Los archivos subidos a Ajustes > Knowledge también se copian en un pipeline llamado `knowledge` (se crea al primer uso y, en los espacios existentes, con la migración), de modo que todo lo anterior funciona sobre ellos. `POST /workspaces/{ws}/ragops/knowledge-pipeline` copia los documentos de Knowledge que el pipeline aún no tenga. La página Knowledge sigue respondiendo con su propia recuperación. El pipeline `knowledge` cuenta para el límite de pipelines.
+
+## Límites
+
+En la cuenta de evaluación alojada: 5 fuentes por espacio de trabajo y 100 documentos (objetos, páginas, registros) por sincronización, además de los límites de [pipelines RAG](/docs/api/rag-pipelines/#limits). Una instalación con licencia no tiene límites de plan; los ajustes del servidor (`PYCARET_RAG_SOURCE_MAX_ITEMS`, `..._MAX_ITEM_BYTES`, `..._MAX_DEPTH`, `..._SYNC_SECONDS`) siguen acotando cada sincronización. La página de Uso muestra `rag_sources`.
+
+## Errores
+
+| Código | Significado |
+| --- | --- |
+| `ragops_source_invalid` | Un ajuste es incorrecto; `field` lo nombra |
+| `ragops_source_connection_required`, `ragops_source_connection_kind` | Falta la conexión de almacenamiento o es de otro tipo |
+| `ragops_source_exists`, `ragops_source_not_found`, `ragops_source_running` | Nombre repetido, fuente desconocida, sincronización en curso |
+| `ragops_source_limit_reached` | 402: el límite de fuentes de la evaluación |
+| `ragops_source_unreachable` | No es una dirección pública, o no es alcanzable |
+| `ragops_source_robots_blocked`, `ragops_source_noindex` | Omitido por las reglas del propio sitio |
+| `ragops_source_auth_failed`, `ragops_source_http_status`, `ragops_source_invalid_json`, `ragops_source_invalid_xml` | El servicio respondió, pero sin utilidad |
+| `ragops_source_storage_failed` | No se pudo listar o leer el bucket (`reason` lleva el código del almacenamiento) |
+| `ragops_source_timeout`, `ragops_source_too_large`, `ragops_source_crashed` | Se alcanzó un límite o se interrumpió una sincronización |
+
+## Relacionado
+
+* [Pipelines RAG](/docs/api/rag-pipelines/)
+* [Caché, enrutado y costes del gateway](/docs/api/gateway-cache-routing/)
+* [Endpoints LLM](/docs/api/llm-endpoints/)
