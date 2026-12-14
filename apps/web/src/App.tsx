@@ -40,6 +40,7 @@ const KnowledgePage = workplace('KnowledgePage');
 const MetricsPage = workplace('MetricsPage');
 const SemanticModelsPage = workplace('SemanticModelsPage');
 const SubscriptionsPage = workplace('SubscriptionsPage');
+const AgentsPage = workplace('AgentsPage');
 const CostsPage = workplace('CostsPage');
 const SchedulesPage = workplace('SchedulesPage');
 const TemplatesPage = workplace('TemplatesPage');
@@ -206,7 +207,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/requests" element={<AreaPlaceholder area="requests" />} />
         <Route path="/workspaces/:wsId/semantic-models" element={<SemanticModelsPage />} />
         <Route path="/workspaces/:wsId/subscriptions" element={<SubscriptionsPage />} />
-        <Route path="/workspaces/:wsId/agents" element={<AreaPlaceholder area="agents" />} />
+        <Route path="/workspaces/:wsId/agents" element={<AgentsPage />} />
         {/* nav-personas: daily-work places that left Settings and the Models tabs. */}
         <Route path="/workspaces/:wsId/knowledge" element={<KnowledgePage />} />
         <Route path="/workspaces/:wsId/metrics" element={<MetricsPage />} />

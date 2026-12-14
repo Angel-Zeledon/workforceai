@@ -504,5 +504,75 @@
     "resolve": "Mark as resolved",
     "lastError": "Paused or failing: {{error}}",
     "details": "Details"
+  },
+  "agents": {
+    "title": "Agents",
+    "intro": "Agents work in steps with the tools you allow. Code checks every call, and changes wait for an approver. Agents use the LLM provider set in the workspace LLM settings.",
+    "new": "New agent",
+    "empty": "No agents yet.",
+    "emptyHint": "Create one, pick its tools and run it with a task.",
+    "loadError": "Could not load the agents.",
+    "back": "All agents",
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "instructions": "Instructions",
+      "tools": "Tools",
+      "writeMode": "Changes by the agent",
+      "maxSteps": "Most steps per run",
+      "input": "Task for this run"
+    },
+    "writeModes": {
+      "approve": "Wait for approval",
+      "auto": "Run without asking"
+    },
+    "risk": {
+      "read": "read",
+      "write": "write",
+      "destructive": "destructive"
+    },
+    "create": "Create agent",
+    "creating": "Creating…",
+    "run": "Run",
+    "starting": "Starting…",
+    "cancel": "Cancel run",
+    "version": "Version {{version}}",
+    "runsCount_one": "{{count}} run",
+    "runsCount_other": "{{count}} runs",
+    "runs": "Runs",
+    "noRuns": "No runs yet.",
+    "steps": "Steps",
+    "noSteps": "No steps yet.",
+    "output": "Answer",
+    "error": "Stopped because",
+    "stepKind": {
+      "llm": "Decision",
+      "tool": "Tool call"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "waiting_approval": "Waiting for approval",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "planned": "Planned",
+      "awaiting_approval": "Awaiting approval",
+      "approved": "Approved",
+      "ok": "OK",
+      "error": "Error",
+      "denied": "Denied",
+      "rejected": "Rejected"
+    },
+    "inbox": {
+      "title": "Waiting for approval",
+      "empty": "Nothing waiting for approval.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason (optional)",
+      "notYours": "Another approver must decide.",
+      "arguments": "Arguments"
+    },
+    "limitsSummary": "{{steps}} steps · {{calls}} tool calls · {{seconds}} s"
   }
 }

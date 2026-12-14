@@ -261,6 +261,10 @@ class PlanLimitsRead(BaseModel):
     max_integration_import_bytes: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
+    # Agent runtime: agents kept, runs started per UTC day, steps of one run.
+    max_agents: int | None = None
+    max_agent_runs_per_day: int | None = None
+    max_agent_steps: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 

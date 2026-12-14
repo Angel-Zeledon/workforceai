@@ -66,6 +66,8 @@ LimitKey = Literal[
     "agents",
     "scale_rows",
     "scale_batch_rows",
+    "ai_agents",
+    "agent_runs_per_day",
 ]
 
 LIMIT_LABELS: dict[str, str] = {
@@ -78,6 +80,8 @@ LIMIT_LABELS: dict[str, str] = {
     "agents": "Compute agents",
     "scale_rows": "Rows of a large dataset",
     "scale_batch_rows": "Rows of a partitioned batch",
+    "ai_agents": "AI agents",
+    "agent_runs_per_day": "AI agent runs today",
 }
 
 # Trial / Job states that occupy a concurrency slot.

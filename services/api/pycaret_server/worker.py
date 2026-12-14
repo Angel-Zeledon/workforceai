@@ -453,6 +453,16 @@ def _handle_evidence_pack(job: Job, session) -> None:
 register_handler("evidence_pack", _handle_evidence_pack)
 
 
+def _handle_agent_run(job: Job, session) -> None:
+    """Advance one agent run (``pycaret_server.agent_runtime``) until it ends or waits."""
+    from pycaret_server.agent_runtime.dispatch import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("agent_run", _handle_agent_run)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

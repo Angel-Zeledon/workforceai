@@ -206,6 +206,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/datasets/{{data_source_id}}/pivot"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/pivots/{{pivot_id}}/run"): "workspace.read",
     ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
+    # The handler admits only designated approvers (agent_runtime.approvals.can_decide).
+    ("POST", f"{_API}/workspaces/{{workspace_id}}/agent-approvals/{{approval_id}}/decision"): "workspace.read",
     # INT22b: a semantic-model query reads (any member; row security applies to the frames).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
     # Reads disguised as POST.
@@ -494,6 +496,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "pivot": "analysis.write",
         # analyst-reports: schedules send mail to others (report.share); preview reads.
         "analyst-reports": "report.share",
+        # agentcore: members build and run agents; the decision route checks the approver itself.
+        "agent-runtime": "experiment.write",
         # byomodel: members import models; pickle/joblib also need models.upload_executable,
         # enforced by model_upload.service.require_executable (admins + operator-listed roles).
         "model-uploads": "model.register",

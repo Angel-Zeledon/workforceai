@@ -28,6 +28,7 @@ const ModelBreadthPanel = lazy(() => import('@/components/ModelBreadthPanel').th
 const LlmPanel = lazy(() => import('@/components/llm/LlmPanel').then((m) => ({ default: m.LlmPanel })));
 const PromptsPanel = lazy(() => import('@/components/genai/PromptsPanel').then((m) => ({ default: m.PromptsPanel })));
 const TracesPanel = lazy(() => import('@/components/genai/TracesPanel').then((m) => ({ default: m.TracesPanel })));
+const AgentsPanel = lazy(() => import('@/components/agentrt/AgentsPanel').then((m) => ({ default: m.AgentsPanel })));
 const FinetunePanel = lazy(() => import('@/components/finetune/FinetunePanel').then((m) => ({ default: m.FinetunePanel })));
 
 function WorkplacePage({
@@ -125,6 +126,17 @@ export function LlmEndpointsPage() {
   return (
     <WorkplacePage section="llmEndpoints">
       <LlmPanel wsId={wsId} />
+    </WorkplacePage>
+  );
+}
+
+/** AI agents (agentcore): agents, versions, runs and the approval inbox; formerly a Models tab. */
+export function AgentsPage() {
+  const wsId = useWs();
+  const { canWrite } = useWorkspaceAccess(wsId);
+  return (
+    <WorkplacePage section="agents">
+      <AgentsPanel wsId={wsId} canWrite={canWrite} />
     </WorkplacePage>
   );
 }

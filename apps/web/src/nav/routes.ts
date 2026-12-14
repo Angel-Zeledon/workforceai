@@ -529,7 +529,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
       ws('traces', 'traces', ListChecks, 'workspace.traces'),
       { section: 'rag', label: 'rag', icon: Boxes, routeId: 'workspace.ragOps', scope: 'either' },
       ws('knowledge', 'knowledge', Library, 'workspace.knowledge'),
-      ws('agents', 'agents', Bot, 'workspace.agents', { placeholder: true }),
+      ws('agents', 'agents', Bot, 'workspace.agents'),
       ws('finetune', 'finetune', Brain, 'workspace.finetune'),
     ],
   },
