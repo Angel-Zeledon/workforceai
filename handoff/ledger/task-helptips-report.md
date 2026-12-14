@@ -12,8 +12,8 @@ Branch `feat/studio-v2-helptips` (base int21 a1a85d53b).
 - Per-page/per-form coverage: `handoff/ledger/helptips-audit.md`.
 
 ## Verification
-Docker run `tips-2` (tsc + eslint + vitest) was queued behind the shared test rig for hours at the time of writing; see its status below.
+Docker run `tips-4` (HEAD at that time): `tsc --noEmit` clean, `eslint . --quiet` clean, vitest 356 files / 3037 tests passed (EXIT 0). Earlier runs found and I fixed: duplicate/unused imports, `{{customer}}` placeholder in one tip (now `{customer}`), a Tab-key test, a Costs row selector, and label lookups by regex (`getByLabelText(/dataset/i)`) that also matched the new "About ..." button; those lookups are now anchored (`/^dataset/i`).
 
 ## Left / risks
 - Controls generated from data lists (check-type lists, per-row switches, per-event checkboxes) have no individual tip.
-- Existing tests that query by label text may need `getByLabelText` fixes once the run reports.
+- New tests that look a field up by label text with an unanchored regex can also match its "About ..." button; anchor the regex (`/^Name/`).
