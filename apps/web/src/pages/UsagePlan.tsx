@@ -22,6 +22,7 @@ import {
   Cpu,
   Network,
   Database,
+  FileText,
   FileUp,
   FolderKanban,
   Gauge,
@@ -29,6 +30,7 @@ import {
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
+  LayoutDashboard,
   Layers,
   Mail,
   Play,
@@ -115,6 +117,8 @@ const USAGE_LABEL_KEYS = {
   agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
   open_requests: 'usagePlan.usageLabels.openRequests',
   materializations: 'usagePlan.usageLabels.materializations',
+  pred_sinks: 'usagePlan.usageLabels.predSinks',
+  pred_sink_rows_today: 'usagePlan.usageLabels.predSinkRows',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -169,6 +173,8 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   agent_memory_items: Brain,
   open_requests: Mail,
   materializations: Layers,
+  pred_sinks: Database,
+  pred_sink_rows_today: Database,
 };
 
 const QUOTA_HELP = {
@@ -223,6 +229,8 @@ const QUOTA_HELP = {
   agent_memory_items: 'workspace.quotaAgentMemory',
   open_requests: 'workspace.quotaOpenRequests',
   materializations: 'workspace.quotaMaterializations',
+  pred_sinks: 'workspace.quotaPredSinks',
+  pred_sink_rows_today: 'workspace.quotaPredSinkRows',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

@@ -132,3 +132,60 @@ describe('scheduled report form helpers', () => {
     expect(describeAlert({ op: 'rises_pct', value: 10, cooldown_minutes: 60 }, t)).toContain('alertSentence.rises_pct');
   });
 });
+
+describe('deployment number reports', () => {
+  function kpi() {
+    const f = emptyForm('en', 'UTC');
+    f.name = 'Volume';
+    f.kind = 'deployment_kpi';
+    f.deploymentId = 'dep1';
+    f.measure = 'volume';
+    f.kpiDays = '14';
+    f.userIds = ['u1'];
+    return f;
+  }
+
+  it('builds the source and needs no data source', () => {
+    const f = kpi();
+    expect(formToSource(f)).toEqual({ kind: 'deployment_kpi', deployment_id: 'dep1', measure: 'volume', days: 14 });
+    expect(formProblem(f)).toBeNull();
+    expect(formToBody(f).source).toEqual({ kind: 'deployment_kpi', deployment_id: 'dep1', measure: 'volume', days: 14 });
+  });
+
+  it('names what is missing', () => {
+    const f = kpi();
+    f.deploymentId = '';
+    expect(formProblem(f)).toBe('deployment');
+    f.deploymentId = 'dep1';
+    f.kpiDays = '0';
+    expect(formProblem(f)).toBe('kpiDays');
+    f.kpiDays = '400';
+    expect(formProblem(f)).toBe('kpiDays');
+  });
+
+  it('refuses an alert on drift status, which is text', () => {
+    const f = kpi();
+    f.mode = 'alert';
+    f.alertValue = '1';
+    f.measure = 'drift_status';
+    expect(formProblem(f)).toBe('alertText');
+    f.measure = 'error_rate';
+    expect(formProblem(f)).toBeNull();
+  });
+
+  it('round-trips a saved schedule into the form', () => {
+    const s = {
+      name: 'Volume',
+      language: 'en',
+      timezone: 'UTC',
+      mode: 'report',
+      delivery: { email: { enabled: true, user_ids: ['u1'] }, webhook: { enabled: false } },
+      timetable: { frequency: 'daily', hour: 8, minute: 0 },
+      alert: null,
+      source: { kind: 'deployment_kpi', deployment_id: 'dep9', measure: 'latency_p95', days: 7 },
+      source_info: { kind: 'deployment_kpi', metric: null, data_source_id: null, data_source_name: null, grouped: false },
+    } as unknown as ReportSchedule;
+    const f = scheduleToForm(s);
+    expect(f).toMatchObject({ kind: 'deployment_kpi', deploymentId: 'dep9', measure: 'latency_p95', kpiDays: '7' });
+  });
+});

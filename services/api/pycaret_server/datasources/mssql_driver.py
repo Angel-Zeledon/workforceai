@@ -35,6 +35,7 @@ from pycaret_server.datasources._sql_common import (
     make_engine,
     sample_rows_from_dataframe,
 )
+from pycaret_server.datasources.write_frame import WriteFrameMixin
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -97,7 +98,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(schema)}.{_quote_ident(table)}"
 
 
-class SqlServerDriver(ProbedConnection, DatasourceDriver):
+class SqlServerDriver(WriteFrameMixin, ProbedConnection, DatasourceDriver):
     kind = "sqlserver"
 
     def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:

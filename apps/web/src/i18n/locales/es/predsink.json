@@ -1,0 +1,118 @@
+{
+  "loading": "Cargando...",
+  "card": {
+    "title": "Publicar predicciones como tabla",
+    "intro": "Guarda las predicciones de este despliegue como una tabla que los analistas pueden consultar en el editor SQL, los paneles, los informes y Pregunta a tus datos, y, si quieres, escribirlas en tu propia base de datos.",
+    "enable": "Publicación activada",
+    "readOnly": "Tu rol puede verlo pero no cambiarlo.",
+    "sources": "Qué predicciones",
+    "idColumn": "Columna de id",
+    "retention": "Retención (días)",
+    "extra": "Columnas extra",
+    "extraAdd": "Añadir",
+    "extraRemove": "Quitar {{name}}",
+    "extraHint": "Hasta {{max}} columnas de entrada, copiadas con el prefijo attr_ (attr_ seguido del nombre de la columna).",
+    "save": "Guardar",
+    "publish": "Publicar predicciones",
+    "sync": "Sincronizar ahora",
+    "saved": "Guardado.",
+    "synced": "Sincronizado y republicado.",
+    "openSql": "Abrir en el editor SQL",
+    "openDataset": "Abrir la tabla como conjunto de datos",
+    "openHealth": "Abrir la tabla de salud",
+    "makeDashboard": "Crear el panel Modelo en producción"
+  },
+  "sources": {
+    "batch": "Archivos por lotes",
+    "schedule": "Ejecuciones programadas",
+    "online": "Llamadas online (muestreadas)"
+  },
+  "status": {
+    "table": "Tabla publicada",
+    "off": "(la publicación está desactivada)",
+    "rows": "Filas guardadas",
+    "today": "{{rows}} hoy",
+    "todayCap": "{{rows}} de {{cap}} hoy",
+    "lastSync": "Última sincronización {{when}}",
+    "never": "Aún sin sincronizar",
+    "retention": "se guardan {{days}} días",
+    "lastError": "La última actualización falló ({{code}})."
+  },
+  "dest": {
+    "title": "Escribir en una base de datos",
+    "intro": "Cada lote nuevo de filas se escribe también en una tabla de tu propia base de datos. Nunca se borra ni se altera nada.",
+    "none": "Aún no hay destinos.",
+    "connection": "Conexión",
+    "pick": "Elige una conexión",
+    "table": "Tabla",
+    "modeLabel": "Modo de escritura",
+    "mode": {
+      "append": "Añadir filas",
+      "merge": "Fusionar por claves"
+    },
+    "keys": "Columnas clave",
+    "create": "Crear la tabla si no existe",
+    "add": "Añadir destino",
+    "push": "Escribir ahora",
+    "remove": "Quitar",
+    "lastOk": "Se escribieron {{rows}} filas, {{when}}",
+    "lastError": "La última escritura falló",
+    "writeAllowed": "Escritura permitida en esta conexión",
+    "adminOnly": "Solo un administrador del espacio puede cambiarlo.",
+    "allowedSchema": "Solo en el esquema (opcional)",
+    "noConnections": "Este espacio no tiene ninguna conexión de Postgres, Redshift, MySQL, SQL Server, Snowflake o BigQuery donde escribir.",
+    "safe": "No se borra, trunca ni altera nada: si falta la tabla se crea, si a una tabla le falta una columna se rechaza, y una fusión solo actualiza filas con las mismas claves.",
+    "capReached": "Este espacio ya tiene el máximo de destinos de escritura que puede conservar. Quita uno para añadir otro."
+  },
+  "problems": {
+    "sources": "Elige al menos un tipo de predicción que guardar.",
+    "idColumn": "El nombre de la columna de id tiene caracteres no permitidos.",
+    "extraMany": "Demasiadas columnas extra.",
+    "retention": "La retención debe ser un número entero de días entre 1 y 3650.",
+    "retentionCap": "Aquí la retención puede ser como máximo de {{max}} días.",
+    "connection": "Elige una conexión.",
+    "table": "Usa un nombre de tabla con letras, dígitos y guiones bajos (se admite esquema.tabla).",
+    "keys": "Una fusión necesita al menos una columna clave."
+  },
+  "health": {
+    "title": "Salud del modelo",
+    "days": "Periodo",
+    "lastDays": "Últimos {{days}} días",
+    "empty": "Aún no hay tráfico en este periodo.",
+    "published": "Los mismos números se publican como la fuente de datos model_health.",
+    "col": {
+      "date": "Fecha"
+    }
+  },
+  "measure": {
+    "volume": "Filas puntuadas",
+    "requests": "Peticiones",
+    "errors": "Errores",
+    "error_rate": "Tasa de error",
+    "latency_p50": "Latencia p50",
+    "latency_p95": "Latencia p95",
+    "drift_score": "Deriva",
+    "drift_status": "Estado de deriva",
+    "cost": "Coste de servicio",
+    "outcomes": "Resultados",
+    "outcome_positive_rate": "Tasa de resultados positivos"
+  },
+  "hint": {
+    "label": "Publicar el resultado como tabla",
+    "on": "El resultado se publica como la tabla {{table}}.",
+    "off": "El resultado no se publica como tabla.",
+    "link": "Cámbialo en la tarjeta de tabla de predicciones"
+  },
+  "kpi": {
+    "kind": "Número de un despliegue",
+    "deployment": "Despliegue",
+    "measure": "Número",
+    "days": "Días",
+    "pick": "Elige un despliegue",
+    "problems": {
+      "deployment": "Elige un despliegue.",
+      "measure": "Elige un número.",
+      "days": "Los días deben ser un número entero de 1 a 365."
+    }
+  }
+}
