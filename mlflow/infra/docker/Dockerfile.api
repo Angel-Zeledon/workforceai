@@ -172,6 +172,9 @@ RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/mod
 
 # The text model (settings.texts_model_dir): same 0644 rule, hashes re-checked.
 COPY --chmod=0644 --from=models /text /opt/models/text
+# `ADD --chmod=0644` in the models stage also gives the /text directory 0644 (no search bit), so the runtime user
+# could not open the files inside it; same fix as /opt/models above.
+RUN chmod 0755 /opt/models/text
 RUN /app/.venv/bin/python -c "import hashlib, json; d = '/opt/models/text/'; m = json.load(open(d + 'manifest.json'));     assert hashlib.sha256(open(d + 'model.onnx', 'rb').read()).hexdigest() == m['sha256'];     assert hashlib.sha256(open(d + 'tokenizer.json', 'rb').read()).hexdigest() == m['tokenizer_sha256'];     import tokenizers"
 
 # Fail the build when a task the product offers would be missing its models.
