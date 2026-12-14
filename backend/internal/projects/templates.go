@@ -116,6 +116,7 @@ func builtinTemplates() []Template {
 		}}
 	all := append([]Template{fc, bo, gen, cashCloseTemplate()}, multinationalTemplates()...)
 	all = append(all, giantTemplates()...)
+	all = append(all, launchTemplates()...) // C19: campaign, go-to-market and event launches
 	for i := range all {
 		all[i].Category = categoryOfBuiltin(all[i].Key)
 		all[i].Inputs, all[i].DemoSet = builtinInputs(all[i].Key)

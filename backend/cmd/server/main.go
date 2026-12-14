@@ -411,6 +411,7 @@ func run(log *slog.Logger) error {
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
 	deps.Goals = goalsSvc
+	wireBizWork(&deps, pg, rec, officesSvc, ws.drive) // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID)                              // F7: comments anchored to a passage of a file

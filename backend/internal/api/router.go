@@ -2,6 +2,8 @@
 package api
 
 import (
+	"aiworkforce/backend/internal/contentops"
+	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/dataguard"
@@ -289,6 +291,10 @@ type Deps struct {
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
+	// Content serves the claim library, brand voice, editorial calendar, AI-content register and comment classifier
+	// (bizwork.go); Direction the agreements, OKR, portfolio, board packs and budget capture. Optional.
+	Content   *contentops.Service
+	Direction *directionops.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
 	Goals *goals.Service
 	// FileComments serves the comments anchored to a passage of a file and the request "change this passage" (F7, drive_comments.go). Optional.
@@ -507,6 +513,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountControls(r)
 			s.mountProjects(r)
 			s.mountGoals(r)
+			s.mountContentOps(r)
+			s.mountDirectionOps(r)
 			s.mountProjectInputs(r)
 			s.mountStanding(r)
 			s.mountInitiative(r)
