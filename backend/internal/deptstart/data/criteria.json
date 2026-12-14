@@ -860,6 +860,264 @@
      }
     }
    }
+  ],
+  "treasury": [
+   {
+    "id": "cash_forecast_error",
+    "metric": "manual",
+    "direction": "lte",
+    "target": 10,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Error del pronóstico de caja a una semana",
+      "hint": ""
+     },
+     "en": {
+      "name": "One-week cash forecast error",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Erro da previsão de caixa a uma semana",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "payment_exceptions",
+    "metric": "exception_pct",
+    "direction": "lte",
+    "target": 3,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Pagos con excepción (cuenta nueva o duplicado)",
+      "hint": ""
+     },
+     "en": {
+      "name": "Payments with an exception (new account or duplicate)",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Pagamentos com exceção (conta nova ou duplicado)",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "recon_open_days",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 48,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Tiempo mediano para conciliar una partida",
+      "hint": ""
+     },
+     "en": {
+      "name": "Median time to reconcile an item",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Tempo mediano para conciliar um item",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "batch_on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Lotes de pago listos a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Payment batches ready on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Lotes de pagamento prontos a tempo",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "compliance_audit": [
+   {
+    "id": "actions_on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 85,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Acciones correctivas cerradas a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Corrective actions closed on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Ações corretivas fechadas no prazo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "controls_tested",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 90,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Controles del plan probados en el trimestre",
+      "hint": ""
+     },
+     "en": {
+      "name": "Controls in the plan tested in the quarter",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Controles do plano testados no trimestre",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "risks_reviewed",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Riesgos revisados en los últimos 6 meses",
+      "hint": ""
+     },
+     "en": {
+      "name": "Risks reviewed in the last 6 months",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Riscos revisados nos últimos 6 meses",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "attestation",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Personas que confirmaron la política",
+      "hint": ""
+     },
+     "en": {
+      "name": "People who confirmed the policy",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Pessoas que confirmaram a política",
+      "hint": ""
+     }
+    }
+   }
+  ],
+  "quality_ehs": [
+   {
+    "id": "nc_on_time",
+    "metric": "on_time_pct",
+    "direction": "gte",
+    "target": 85,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "No conformidades cerradas a tiempo",
+      "hint": ""
+     },
+     "en": {
+      "name": "Non-conformities closed on time",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Não conformidades fechadas no prazo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "sop_in_force",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 98,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Procedimientos vigentes (no vencidos)",
+      "hint": ""
+     },
+     "en": {
+      "name": "Procedures in force (not expired)",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Procedimentos vigentes (não vencidos)",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "training_valid",
+    "metric": "manual",
+    "direction": "gte",
+    "target": 95,
+    "unit": "pct",
+    "i18n": {
+     "es": {
+      "name": "Personas con capacitación vigente en su puesto",
+      "hint": ""
+     },
+     "en": {
+      "name": "People with valid training for their position",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Pessoas com treinamento vigente no cargo",
+      "hint": ""
+     }
+    }
+   },
+   {
+    "id": "incident_report_hours",
+    "metric": "cycle_median_hours",
+    "direction": "lte",
+    "target": 24,
+    "unit": "hours",
+    "i18n": {
+     "es": {
+      "name": "Tiempo mediano para reportar un incidente",
+      "hint": ""
+     },
+     "en": {
+      "name": "Median time to report an incident",
+      "hint": ""
+     },
+     "pt": {
+      "name": "Tempo mediano para reportar um incidente",
+      "hint": ""
+     }
+    }
+   }
   ]
  }
 }

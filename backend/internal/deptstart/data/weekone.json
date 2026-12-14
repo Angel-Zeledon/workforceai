@@ -1140,6 +1140,348 @@
      }
     }
    ]
+  },
+  "treasury": {
+   "reviewer": {
+    "es": "El tesorero aprueba; otra persona con poder libera el pago. El agente solo prepara y nunca mueve dinero.",
+    "en": "The treasurer approves; another person with signing power releases the payment. The agent only prepares and never moves money.",
+    "pt": "O tesoureiro aprova; outra pessoa com poder libera o pagamento. O agente só prepara e nunca move dinheiro."
+   },
+   "lesson": {
+    "es": "Regla de oro de Tesorería: quien prepara un pago no lo aprueba ni lo libera, y una cuenta bancaria cambiada se verifica por llamada antes de pagar.",
+    "en": "Golden rule for Treasury: whoever prepares a payment neither approves nor releases it, and a changed bank account is verified by call-back before paying.",
+    "pt": "Regra de ouro da Tesouraria: quem prepara um pagamento não o aprova nem libera, e uma conta bancária alterada é verificada por ligação antes de pagar."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Posición de caja del extracto",
+       "in": "Extracto bancario del día",
+       "out": "Posición por cuenta y saldo verificado"
+      },
+      "en": {
+       "title": "Cash position from the statement",
+       "in": "The day's bank statement",
+       "out": "Position per account and verified balance"
+      },
+      "pt": {
+       "title": "Posição de caixa do extrato",
+       "in": "Extrato bancário do dia",
+       "out": "Posição por conta e saldo conferido"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Pronóstico de caja a 13 semanas",
+       "in": "Extracto, cuentas por pagar y por cobrar",
+       "out": "Pronóstico semanal con supuestos escritos"
+      },
+      "en": {
+       "title": "13-week cash forecast",
+       "in": "Statement, payables and receivables",
+       "out": "Weekly forecast with written assumptions"
+      },
+      "pt": {
+       "title": "Previsão de caixa de 13 semanas",
+       "in": "Extrato, contas a pagar e a receber",
+       "out": "Previsão semanal com premissas escritas"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Lote de pagos y quién aprueba",
+       "in": "Facturas vencidas y registro de beneficiarios",
+       "out": "Borrador de lote con aprobador por monto"
+      },
+      "en": {
+       "title": "Payment batch and who approves",
+       "in": "Overdue invoices and payee register",
+       "out": "Draft batch with approver per amount"
+      },
+      "pt": {
+       "title": "Lote de pagamentos e quem aprova",
+       "in": "Faturas vencidas e cadastro de beneficiários",
+       "out": "Rascunho de lote com aprovador por valor"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Cuenta bancaria cambiada y duplicados",
+       "in": "Lote de pagos y registro de cuentas",
+       "out": "Cuentas por verificar y pagos duplicados"
+      },
+      "en": {
+       "title": "Changed bank account and duplicates",
+       "in": "Payment batch and account register",
+       "out": "Accounts to verify and duplicate payments"
+      },
+      "pt": {
+       "title": "Conta bancária alterada e duplicados",
+       "in": "Lote de pagamentos e cadastro de contas",
+       "out": "Contas a verificar e pagamentos duplicados"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Exposición a divisas",
+       "in": "Cuentas en moneda extranjera",
+       "out": "Resumen por moneda y mes"
+      },
+      "en": {
+       "title": "Foreign-exchange exposure",
+       "in": "Foreign-currency balances",
+       "out": "Summary per currency and month"
+      },
+      "pt": {
+       "title": "Exposição cambial",
+       "in": "Saldos em moeda estrangeira",
+       "out": "Resumo por moeda e mês"
+      }
+     }
+    }
+   ]
+  },
+  "compliance_audit": {
+   "reviewer": {
+    "es": "El responsable de Cumplimiento o Auditoría interna firma las conclusiones; el agente solo prepara papeles de trabajo.",
+    "en": "The head of Compliance or Internal Audit signs the conclusions; the agent only prepares working papers.",
+    "pt": "O responsável por Compliance ou Auditoria interna assina as conclusões; o agente só prepara papéis de trabalho."
+   },
+   "lesson": {
+    "es": "Regla de oro de Auditoría: el agente nunca concluye que algo cumple; cita la evidencia y su fuente, y nadie audita su propio departamento.",
+    "en": "Golden rule for Audit: the agent never concludes that something complies; it cites the evidence and its source, and nobody audits their own department.",
+    "pt": "Regra de ouro da Auditoria: o agente nunca conclui que algo cumpre; cita a evidência e sua fonte, e ninguém audita o próprio departamento."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "Registro de riesgos desde notas",
+       "in": "Notas de una reunión de riesgos",
+       "out": "Registro con dueño, controles y riesgo residual"
+      },
+      "en": {
+       "title": "Risk register from notes",
+       "in": "Notes from a risk meeting",
+       "out": "Register with owner, controls and residual risk"
+      },
+      "pt": {
+       "title": "Registro de riscos a partir de notas",
+       "in": "Notas de uma reunião de riscos",
+       "out": "Registro com dono, controles e risco residual"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Prueba de un control con muestra",
+       "in": "Población de transacciones",
+       "out": "Muestra, evidencia y tabla de resultados"
+      },
+      "en": {
+       "title": "Control test with a sample",
+       "in": "Transaction population",
+       "out": "Sample, evidence and results table"
+      },
+      "pt": {
+       "title": "Teste de um controle com amostra",
+       "in": "População de transações",
+       "out": "Amostra, evidência e tabela de resultados"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Hallazgo desde un hilo de correos",
+       "in": "Hilo de la auditoría",
+       "out": "Hallazgo con condición, criterio, causa y efecto"
+      },
+      "en": {
+       "title": "Finding from an email thread",
+       "in": "Audit thread",
+       "out": "Finding with condition, criterion, cause and effect"
+      },
+      "pt": {
+       "title": "Achado a partir de uma conversa",
+       "in": "Conversa da auditoria",
+       "out": "Achado com condição, critério, causa e efeito"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Seguimiento de acciones vencidas",
+       "in": "Lista de acciones correctivas",
+       "out": "Acciones vencidas y recordatorios"
+      },
+      "en": {
+       "title": "Follow-up of overdue actions",
+       "in": "Corrective action list",
+       "out": "Overdue actions and reminders"
+      },
+      "pt": {
+       "title": "Acompanhamento de ações vencidas",
+       "in": "Lista de ações corretivas",
+       "out": "Ações vencidas e lembretes"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Campaña de atestación de una política",
+       "in": "Lista de personas y respuestas",
+       "out": "Quién no ha confirmado y recordatorio"
+      },
+      "en": {
+       "title": "Policy attestation campaign",
+       "in": "People list and answers",
+       "out": "Who has not confirmed and a reminder"
+      },
+      "pt": {
+       "title": "Campanha de atestação de uma política",
+       "in": "Lista de pessoas e respostas",
+       "out": "Quem não confirmou e lembrete"
+      }
+     }
+    }
+   ]
+  },
+  "quality_ehs": {
+   "reviewer": {
+    "es": "El responsable de Calidad o de Seguridad e Higiene aprueba y cierra; el agente solo prepara fichas y borradores.",
+    "en": "The head of Quality or EHS approves and closes; the agent only prepares sheets and drafts.",
+    "pt": "O responsável por Qualidade ou Segurança e Higiene aprova e fecha; o agente só prepara fichas e rascunhos."
+   },
+   "lesson": {
+    "es": "Regla de oro de Calidad y EHS: el agente solo cita procedimientos vigentes, no culpa a nadie en un incidente y no declara cumplimiento de normas: revisa con tu asesor.",
+    "en": "Golden rule for Quality and EHS: the agent only cites procedures in force, blames no one in an incident and does not declare compliance with standards: check with your advisor.",
+    "pt": "Regra de ouro de Qualidade e EHS: o agente só cita procedimentos vigentes, não culpa ninguém num incidente e não declara conformidade com normas: revise com seu assessor."
+   },
+   "wins": [
+    {
+     "academy": "empleado/pedir-y-seguir/pide-bien",
+     "i18n": {
+      "es": {
+       "title": "No conformidad con causa raíz",
+       "in": "Lista de no conformidades",
+       "out": "Ficha con causa raíz, acción y responsable"
+      },
+      "en": {
+       "title": "Non-conformity with root cause",
+       "in": "Non-conformity list",
+       "out": "Sheet with root cause, action and owner"
+      },
+      "pt": {
+       "title": "Não conformidade com causa raiz",
+       "in": "Lista de não conformidades",
+       "out": "Ficha com causa raiz, ação e responsável"
+      }
+     }
+    },
+    {
+     "academy": "empleado/puede-y-no-puede/que-puede-y-no",
+     "i18n": {
+      "es": {
+       "title": "Reporte de incidente desde un relato",
+       "in": "Relato del incidente",
+       "out": "Reporte con hechos, daño y acción inmediata"
+      },
+      "en": {
+       "title": "Incident report from an account",
+       "in": "Account of the incident",
+       "out": "Report with facts, harm and immediate action"
+      },
+      "pt": {
+       "title": "Relatório de incidente a partir de um relato",
+       "in": "Relato do incidente",
+       "out": "Relatório com fatos, dano e ação imediata"
+      }
+     }
+    },
+    {
+     "academy": "empleado/aprobaciones-y-habilidades/decidir-una-aprobacion",
+     "i18n": {
+      "es": {
+       "title": "Procedimientos vencidos",
+       "in": "Lista de procedimientos",
+       "out": "Vencidos, por vencer y sin dueño"
+      },
+      "en": {
+       "title": "Expired procedures",
+       "in": "Procedure list",
+       "out": "Expired, expiring and without an owner"
+      },
+      "pt": {
+       "title": "Procedimentos vencidos",
+       "in": "Lista de procedimentos",
+       "out": "Vencidos, a vencer e sem dono"
+      }
+     }
+    },
+    {
+     "academy": "empleado/comandos-y-problemas/cuando-algo-falla",
+     "i18n": {
+      "es": {
+       "title": "Matriz de capacitación por puesto",
+       "in": "Plantilla y cursos requeridos",
+       "out": "Matriz con vigencias y faltantes"
+      },
+      "en": {
+       "title": "Training matrix per position",
+       "in": "Staff and required courses",
+       "out": "Matrix with validity and gaps"
+      },
+      "pt": {
+       "title": "Matriz de treinamento por cargo",
+       "in": "Pessoal e cursos exigidos",
+       "out": "Matriz com validades e faltas"
+      }
+     }
+    },
+    {
+     "academy": "empleado/memoria-y-departamentos/que-ve-cada-departamento",
+     "i18n": {
+      "es": {
+       "title": "Hallazgos de una inspección",
+       "in": "Lista de inspección llenada",
+       "out": "Resumen de hallazgos y acciones"
+      },
+      "en": {
+       "title": "Findings of an inspection",
+       "in": "Completed inspection checklist",
+       "out": "Summary of findings and actions"
+      },
+      "pt": {
+       "title": "Achados de uma inspeção",
+       "in": "Lista de inspeção preenchida",
+       "out": "Resumo de achados e ações"
+      }
+     }
+    }
+   ]
   }
  }
 }

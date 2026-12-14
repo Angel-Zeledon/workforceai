@@ -144,6 +144,10 @@ var professionWords = []struct {
 	prof  string
 	words []string
 }{
+	// the specific departments first: «Tesorería» is not just Finanzas, and «auditoría interna» is not just Legal
+	{ProfTreasury, []string{"tesorer", "treasury", "tesouraria"}},
+	{ProfComplianceAudit, []string{"auditoria interna", "internal audit", "auditoria", "riesgos", "risk", "riscos", "control interno", "controles internos"}},
+	{ProfQualityEHS, []string{"calidad", "quality", "ehs", "seguridad e higiene", "seguridad y salud", "safety", "qualidade", "seguranca"}},
 	{ProfHR, []string{"recursos humanos", "rr. hh", "rr hh", "rrhh", "people", "talento", "nomina", "human resources", "gente y cultura", "pessoas", "gestao de pessoas"}},
 	{ProfLegal, []string{"legal", "juridic", "cumplimiento", "compliance", "contratos", "conformidade"}},
 	{ProfIT, []string{"=ti", "=it", "tecnolog", "informatica", "sistemas", "service desk", "help desk", "mesa de ayuda", "soporte tecnico", "ciberseguridad", "seguridad de la informacion"}},

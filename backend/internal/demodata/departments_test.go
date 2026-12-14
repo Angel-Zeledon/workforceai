@@ -42,7 +42,7 @@ func namesOf(s Set) []string {
 // Every department with a pack has a practice set: a readme and at least one file for each of its five quick wins, all
 // labeled as examples in their name and (text, documents, PDF) in their first lines.
 func TestEveryDepartmentHasAPracticeSetForItsFiveSteps(t *testing.T) {
-	want := []string{"accounting", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "sales", "support"}
+	want := []string{"accounting", "compliance_audit", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "quality_ehs", "sales", "support", "treasury"}
 	if got := DepartmentProfessions(); !slices.Equal(got, want) {
 		t.Fatalf("professions = %v", got)
 	}

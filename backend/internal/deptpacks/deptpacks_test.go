@@ -10,7 +10,7 @@ import (
 )
 
 // The standard departments of a company each have a pack (education and the generic department do not).
-var standard = []string{"accounting", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "sales", "support"}
+var standard = []string{"accounting", "compliance_audit", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "quality_ehs", "sales", "support", "treasury"}
 
 func TestEveryStandardDepartmentHasAPack(t *testing.T) {
 	if got := Keys(); !slices.Equal(got, standard) {

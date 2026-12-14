@@ -39,6 +39,18 @@ const GENERIC_CODE_STATUS: Record<string, number> = {
 
 /** Backend error code -> id of its human phrase (`err.c.<id>`). Several codes can share a phrase. */
 export const CODE_PHRASE: Record<string, string> = {
+  // treasury, compliance and quality records: every refusal is a code
+  tre_sod: "trade_sod", grc_sod: "trade_sod", qe_sod: "trade_sod", tre_already_approved: "trade_sod",
+  tre_no_power: "trade_power", tre_power_expired: "trade_power", tre_power_limit: "trade_power",
+  grc_independence: "trade_independence",
+  ofi_other_office: "trade_office", ofi_not_a_department: "trade_office", ofi_office_required: "trade_office", ofi_leader_only: "trade_office",
+  qe_not_ehs_office: "trade_not_ehs",
+  qe_doc_draft: "trade_doc", qe_doc_expired: "trade_doc", qe_doc_obsolete: "trade_doc", qe_doc_not_yet: "trade_doc",
+  qe_too_early: "trade_wait",
+  tre_ben_blocked: "trade_payee", tre_ben_unknown: "trade_payee", tre_ben_unverified: "trade_payee", tre_blocked: "trade_payee", tre_blocked_beneficiary: "trade_payee", tre_duplicate_in_batch: "trade_payee", tre_duplicate_recent: "trade_payee", tre_no_lines: "trade_payee",
+  tre_statement_unreadable: "trade_file", tre_items_unreadable: "trade_file", ofi_bad_file: "trade_file", qe_attachment: "trade_file", tre_template_unusable: "trade_file",
+  ofi_bad_state: "trade_state", ofi_not_found: "trade_state", grc_not_ready_to_close: "trade_state", qe_not_ready_to_close: "trade_state", qe_root_cause_first: "trade_state", qe_plan_required: "trade_state", grc_plan_required: "trade_state", qe_nc_exists: "trade_state", qe_inspection_incomplete: "trade_state", tre_account_closed: "trade_state", grc_audit_required: "trade_state", grc_deficiency_required: "trade_state", grc_accept_needs_reason: "trade_state", grc_already_attested: "trade_state",
+  ofi_bad_amount: "trade_input", ofi_bad_date: "trade_input", ofi_instructions: "trade_input", ofi_required: "trade_input", ofi_too_long: "trade_input", ofi_too_many: "trade_input", grc_action_date: "trade_input", grc_area_required: "trade_input", grc_audience_required: "trade_input", grc_bad_audit: "trade_input", grc_bad_control: "trade_input", grc_bad_finding: "trade_input", grc_bad_rating: "trade_input", grc_bad_risk: "trade_input", grc_bad_sample: "trade_input", grc_evidence_required: "trade_input", grc_owner_required: "trade_input", grc_residual_above_inherent: "trade_input", grc_result_vs_sample: "trade_input", grc_review_date: "trade_input", qe_action_date: "trade_input", qe_bad_checklist: "trade_input", qe_bad_hours: "trade_input", qe_bad_incident: "trade_input", qe_bad_inspection: "trade_input", qe_bad_nc: "trade_input", qe_bad_requirement: "trade_input", qe_bad_validity: "trade_input", qe_owner_required: "trade_input", tre_assumptions_required: "trade_input", tre_bad_account: "trade_input", tre_bad_callback: "trade_input", tre_bad_currency: "trade_input", tre_bad_item: "trade_input", tre_bad_scope: "trade_input",
   // drive and files
   read_only_folder: "readonly_folder", read_only: "readonly_folder", shared_read_only: "readonly_folder", read_only_mode: "readonly_org",
   version_conflict: "version_conflict", folder_invalid: "folder_invalid", path_invalid: "path_invalid", path_traversal: "path_invalid", invalid_dir: "path_invalid",

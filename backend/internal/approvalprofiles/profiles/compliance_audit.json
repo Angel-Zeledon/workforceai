@@ -1,0 +1,76 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "compliance_audit",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Quien audita es independiente de lo auditado y quien ejecuta una acción nunca la cierra. Nada sale de Cumplimiento (informes, requerimientos, correos a terceros) sin una persona que lo apruebe.",
+    "en": "Whoever audits is independent of what is audited and whoever carries out an action never closes it. Nothing leaves Compliance (reports, requests, emails to third parties) without a person approving it.",
+    "pt": "Quem audita é independente do auditado e quem executa uma ação nunca a encerra. Nada sai de Compliance (relatórios, requerimentos, e-mails a terceiros) sem uma pessoa aprovar."
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Papel de trabajo",
+          "note": "Lo prepara el auditor o el agente: muestra, evidencia y resultado. El auditor no puede ser de la misma área que audita."
+        },
+        "en": {
+          "label": "Working paper",
+          "note": "Prepared by the auditor or the agent: sample, evidence and result. The auditor cannot belong to the area being audited."
+        },
+        "pt": {
+          "label": "Papel de trabalho",
+          "note": "Preparado pelo auditor ou pelo agente: amostra, evidência e resultado. O auditor não pode ser da mesma área que audita."
+        }
+      }
+    },
+    {
+      "id": "review",
+      "kind": "review",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Revisión del responsable",
+          "note": "Otra persona revisa el hallazgo o la conclusión antes de enviarla al dueño del área."
+        },
+        "en": {
+          "label": "Lead review",
+          "note": "Another person reviews the finding or the conclusion before it goes to the area owner."
+        },
+        "pt": {
+          "label": "Revisão do responsável",
+          "note": "Outra pessoa revisa o achado ou a conclusão antes de enviá-lo ao dono da área."
+        }
+      }
+    },
+    {
+      "id": "close",
+      "kind": "approve",
+      "approver": "direction",
+      "band": "top",
+      "i18n": {
+        "es": {
+          "label": "Cierre o informe final",
+          "note": "Lo aprueba la dirección o quien tenga ese poder. El cierre de una acción lo firma alguien distinto de quien la ejecutó. Revisa con tu asesor el contenido regulatorio."
+        },
+        "en": {
+          "label": "Closure or final report",
+          "note": "Approved by management or whoever holds that authority. An action is closed by someone other than whoever carried it out. Check regulatory content with your adviser."
+        },
+        "pt": {
+          "label": "Encerramento ou relatório final",
+          "note": "Aprovado pela direção ou por quem tenha esse poder. O encerramento de uma ação é assinado por alguém diferente de quem a executou. Revise o conteúdo regulatório com seu assessor."
+        }
+      }
+    }
+  ]
+}

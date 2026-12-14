@@ -1,0 +1,192 @@
+{
+  "schema": "aiw.cycle_template/1",
+  "profession": "treasury",
+  "version": "2026.12.1",
+  "reviewed": "2026-12-14",
+  "events": [
+    {
+      "id": "treasury.posicion_diaria",
+      "countries": [],
+      "rule": {
+        "kind": "daily"
+      },
+      "cadence": "daily",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Posición de caja (cada día hábil)",
+          "note": "Saldos del día por cuenta, verificados contra el extracto."
+        },
+        "en": {
+          "title": "Cash position (every business day)",
+          "note": "The day's balances per account, checked against the statement."
+        },
+        "pt": {
+          "title": "Posição de caixa (todo dia útil)",
+          "note": "Saldos do dia por conta, conferidos com o extrato."
+        }
+      },
+      "task": {
+        "agent_role": "finance_treasury",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 8,
+        "folder": "Extractos y posición de caja",
+        "i18n": {
+          "es": {
+            "text": "Calcula la posición de caja de hoy con los extractos importados, verifica que cada saldo cuadre con los movimientos y lista lo que no entiendes.",
+            "suggestion": "Calcula la posición de caja de hoy"
+          },
+          "en": {
+            "text": "Work out today's cash position from the imported statements, check each balance matches the movements and list what you do not understand.",
+            "suggestion": "Work out today's cash position"
+          },
+          "pt": {
+            "text": "Calcule a posição de caixa de hoje com os extratos importados, confira se cada saldo bate com a movimentação e liste o que não entender.",
+            "suggestion": "Calcule a posição de caixa de hoje"
+          }
+        }
+      }
+    },
+    {
+      "id": "treasury.corrida_pagos",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 3,
+        "roll": "back"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Corrida de pagos (cada miércoles)",
+          "note": "Lote de pagos del día de pago, con aprobador por monto."
+        },
+        "en": {
+          "title": "Payment run (every Wednesday)",
+          "note": "Payment batch for the payment day, with an approver per amount."
+        },
+        "pt": {
+          "title": "Rodada de pagamentos (toda quarta)",
+          "note": "Lote de pagamentos do dia de pagamento, com aprovador por valor."
+        }
+      },
+      "task": {
+        "agent_role": "finance_treasury",
+        "offset_bdays": -1,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Pagos y lotes",
+        "i18n": {
+          "es": {
+            "text": "Prepara el borrador del lote de pagos de {{mes}} para la corrida de mañana: facturas vencidas, cuentas nuevas o cambiadas por verificar y quién aprueba cada monto. Preparador, aprobador y quien libera son personas distintas. Nada se paga desde aquí.",
+            "suggestion": "Prepara el lote de pagos de la corrida"
+          },
+          "en": {
+            "text": "Prepare the draft payment batch of {{mes}} for tomorrow's run: overdue invoices, new or changed accounts to verify and who approves each amount. Preparer, approver and releaser are different people. Nothing is paid from here.",
+            "suggestion": "Prepare the payment-run batch"
+          },
+          "pt": {
+            "text": "Prepare o rascunho do lote de pagamentos de {{mes}} para a rodada de amanhã: faturas vencidas, contas novas ou alteradas a verificar e quem aprova cada valor. Preparador, aprovador e quem libera são pessoas diferentes. Nada é pago daqui.",
+            "suggestion": "Prepare o lote da rodada de pagamentos"
+          }
+        }
+      }
+    },
+    {
+      "id": "treasury.pronostico_13s",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 1
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Pronóstico de caja a 13 semanas (cada lunes)",
+          "note": "Se actualiza con lo real de la semana."
+        },
+        "en": {
+          "title": "13-week cash forecast (every Monday)",
+          "note": "Updated with the week's actuals."
+        },
+        "pt": {
+          "title": "Previsão de caixa de 13 semanas (toda segunda)",
+          "note": "Atualizada com o realizado da semana."
+        }
+      },
+      "task": {
+        "agent_role": "finance_treasury",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Pronóstico de caja",
+        "i18n": {
+          "es": {
+            "text": "Actualiza el pronóstico de caja a 13 semanas con lo real de la semana pasada, explica las diferencias contra lo previsto, escribe los supuestos y marca las semanas con saldo bajo.",
+            "suggestion": "Actualiza el pronóstico de caja a 13 semanas"
+          },
+          "en": {
+            "text": "Update the 13-week cash forecast with last week's actuals, explain the differences against the forecast, write down the assumptions and flag weeks with a low balance.",
+            "suggestion": "Update the 13-week cash forecast"
+          },
+          "pt": {
+            "text": "Atualize a previsão de caixa de 13 semanas com o realizado da semana passada, explique as diferenças contra o previsto, escreva as premissas e marque as semanas com saldo baixo.",
+            "suggestion": "Atualize a previsão de caixa de 13 semanas"
+          }
+        }
+      }
+    },
+    {
+      "id": "treasury.conciliacion_bancaria",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 3
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Conciliación bancaria del mes",
+          "note": "Partidas abiertas con antigüedad y movimientos atípicos."
+        },
+        "en": {
+          "title": "Month bank reconciliation",
+          "note": "Open items with age and unusual movements."
+        },
+        "pt": {
+          "title": "Conciliação bancária do mês",
+          "note": "Itens em aberto com idade e movimentos atípicos."
+        }
+      },
+      "task": {
+        "agent_role": "finance_treasury",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Extractos y posición de caja",
+        "i18n": {
+          "es": {
+            "text": "Concilia los extractos de {{mes_anterior}} con el auxiliar de bancos, lista las partidas abiertas con su antigüedad y los movimientos atípicos (repetidos, fuera de horario, a cuenta nueva, importes redondos) para revisión humana.",
+            "suggestion": "Concilia los bancos del mes anterior"
+          },
+          "en": {
+            "text": "Reconcile the {{mes_anterior}} statements with the bank ledger, list the open items with their age and the unusual movements (repeated, out of hours, to a new account, round amounts) for human review.",
+            "suggestion": "Reconcile last month's banks"
+          },
+          "pt": {
+            "text": "Concilie os extratos de {{mes_anterior}} com o auxiliar de bancos, liste os itens em aberto com sua idade e os movimentos atípicos (repetidos, fora do horário, para conta nova, valores redondos) para revisão humana.",
+            "suggestion": "Concilie os bancos do mês anterior"
+          }
+        }
+      }
+    }
+  ]
+}

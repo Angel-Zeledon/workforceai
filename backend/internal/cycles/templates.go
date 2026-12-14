@@ -23,6 +23,10 @@ const (
 	ProfLegal     = "legal"
 	ProfSupport   = "support"
 	ProfDirection = "direction"
+	// Treasury, compliance/risk/internal audit and quality/EHS (professions of internal/roles/professions.go).
+	ProfTreasury        = "treasury"
+	ProfComplianceAudit = "compliance_audit"
+	ProfQualityEHS      = "quality_ehs"
 	// Compras, Ventas, Operaciones, Marketing y TI: the keys of internal/roles/professions.go. A department kind whose
 	// cycle is still missing (treasury, compliance, quality/EHS) adds its file in templates/ and its words in
 	// professionWords (service.go): nothing else has to change.

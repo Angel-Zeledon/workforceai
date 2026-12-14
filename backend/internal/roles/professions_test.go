@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestProfessionsAreTheTwelveOfTheDesign(t *testing.T) {
-	want := []string{"legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "it_support", "hr", "direction", "education", "other"}
+func TestProfessionsAreTheOnesOfTheDesign(t *testing.T) {
+	want := []string{"legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "it_support", "hr", "direction", "treasury", "compliance_audit", "quality_ehs", "education", "other"}
 	got := []string{}
 	for _, p := range Professions() {
 		got = append(got, p.Key)

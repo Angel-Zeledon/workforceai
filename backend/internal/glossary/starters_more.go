@@ -9,16 +9,19 @@ import "sort"
 
 // departmentProfession tells which kind of department (internal/roles/professions.go) each starter's Department is for.
 var departmentProfession = map[string]string{
-	"Finanzas":                "accounting",
-	"Recursos Humanos":        "hr",
-	"Legal":                   "legal",
-	"Ventas":                  "sales",
-	"Operaciones y logística": "operations",
-	"Compras":                 "procurement",
-	"Tecnología (TI)":         "it_support",
-	"Atención al cliente":     "support",
-	"Marketing":               "marketing",
-	"Dirección y PMO":         "direction",
+	"Finanzas":                         "accounting",
+	"Recursos Humanos":                 "hr",
+	"Legal":                            "legal",
+	"Ventas":                           "sales",
+	"Operaciones y logística":          "operations",
+	"Compras":                          "procurement",
+	"Tecnología (TI)":                  "it_support",
+	"Atención al cliente":              "support",
+	"Marketing":                        "marketing",
+	"Dirección y PMO":                  "direction",
+	"Tesorería":                        "treasury",
+	"Cumplimiento y Auditoría interna": "compliance_audit",
+	"Calidad y EHS":                    "quality_ehs",
 }
 
 // StartersFor lists the starter glossaries of a kind of department (empty when it has none), sorted by id.

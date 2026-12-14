@@ -1,0 +1,566 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "compliance_audit",
+  "requests": [
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "area",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Área o proceso",
+              "help": "Área, proceso o lugar que se revisa, por ejemplo: Cuentas por pagar."
+            },
+            "en": {
+              "label": "Area or process",
+              "help": "Area, process or place being reviewed, for example: Accounts payable."
+            },
+            "pt": {
+              "label": "Área ou processo",
+              "help": "Área, processo ou local revisado, por exemplo: Contas a pagar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Registro de riesgos del área",
+          "text": "Con las notas {{archivo}} arma el registro de riesgos del área {{area}}: riesgo, causa, impacto y probabilidad inherentes, dueño, controles existentes y riesgo residual propuesto. Las calificaciones las confirma una persona."
+        },
+        "en": {
+          "title": "Risk register of the area",
+          "text": "From the notes in {{archivo}} build the risk register of the {{area}} area: risk, cause, inherent impact and likelihood, owner, existing controls and proposed residual risk. A person confirms the ratings."
+        },
+        "pt": {
+          "title": "Registro de riscos da área",
+          "text": "Com as notas {{archivo}} monte o registro de riscos da área {{area}}: risco, causa, impacto e probabilidade inerentes, dono, controles existentes e risco residual proposto. As classificações são confirmadas por uma pessoa."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "control",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Control",
+              "help": "Nombre o clave del control a probar, por ejemplo: C-014 Conciliación bancaria."
+            },
+            "en": {
+              "label": "Control",
+              "help": "Name or code of the control to test, for example: C-014 Bank reconciliation."
+            },
+            "pt": {
+              "label": "Controle",
+              "help": "Nome ou código do controle a testar, por exemplo: C-014 Conciliação bancária."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Prueba de un control con muestra",
+          "text": "Prepara la prueba del control {{control}} con la población {{archivo}}: tamaño de muestra propuesto con su criterio, los elementos elegidos, la evidencia que pedir y la tabla de resultados. No concluyas: la conclusión es del auditor."
+        },
+        "en": {
+          "title": "Control test with a sample",
+          "text": "Prepare the test of control {{control}} with the population {{archivo}}: proposed sample size and its rationale, the selected items, the evidence to request and the results table. Do not conclude: the conclusion is the auditor's."
+        },
+        "pt": {
+          "title": "Teste de um controle com amostra",
+          "text": "Prepare o teste do controle {{control}} com a população {{archivo}}: tamanho de amostra proposto e seu critério, os itens escolhidos, a evidência a pedir e a tabela de resultados. Não conclua: a conclusão é do auditor."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "auditoria",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Auditoría",
+              "help": "Nombre de la auditoría, por ejemplo: Auditoría de nómina 2026."
+            },
+            "en": {
+              "label": "Audit",
+              "help": "Name of the audit, for example: Payroll audit 2026."
+            },
+            "pt": {
+              "label": "Auditoria",
+              "help": "Nome da auditoria, por exemplo: Auditoria da folha 2026."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Informe de hallazgos",
+          "text": "Con los papeles de trabajo {{archivo}} redacta el informe de hallazgos de la auditoría {{auditoria}}: condición, criterio, causa, efecto y recomendación de cada uno, con la evidencia citada y su fuente. Sin culpar a personas."
+        },
+        "en": {
+          "title": "Findings report",
+          "text": "From the working papers {{archivo}} draft the findings report of the {{auditoria}} audit: condition, criterion, cause, effect and recommendation for each one, with the evidence cited and its source. No blame on people."
+        },
+        "pt": {
+          "title": "Relatório de achados",
+          "text": "Com os papéis de trabalho {{archivo}} redija o relatório de achados da auditoria {{auditoria}}: condição, critério, causa, efeito e recomendação de cada um, com a evidência citada e sua fonte. Sem culpar pessoas."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "dias",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 365,
+          "i18n": {
+            "es": {
+              "label": "Días de aviso",
+              "help": "Cuántos días hacia adelante se revisa, por ejemplo: 30."
+            },
+            "en": {
+              "label": "Days ahead",
+              "help": "How many days ahead to check, for example: 30."
+            },
+            "pt": {
+              "label": "Dias de aviso",
+              "help": "Quantos dias à frente revisar, por exemplo: 30."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de acciones correctivas",
+          "text": "Revisa el listado de acciones {{archivo}} y marca las vencidas, las que vencen en {{dias}} días y las sin responsable. Redacta un recordatorio breve para cada responsable."
+        },
+        "en": {
+          "title": "Follow-up of corrective actions",
+          "text": "Review the action list {{archivo}} and flag overdue ones, those due in {{dias}} days and those without an owner. Draft a short reminder for each owner."
+        },
+        "pt": {
+          "title": "Acompanhamento de ações corretivas",
+          "text": "Revise a lista de ações {{archivo}} e marque as vencidas, as que vencem em {{dias}} dias e as sem responsável. Redija um lembrete curto para cada responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "anio",
+          "type": "number",
+          "required": true,
+          "min": 2020,
+          "max": 2100,
+          "i18n": {
+            "es": {
+              "label": "Año",
+              "help": "Año del programa, por ejemplo: 2027."
+            },
+            "en": {
+              "label": "Year",
+              "help": "Year of the programme, for example: 2027."
+            },
+            "pt": {
+              "label": "Ano",
+              "help": "Ano do programa, por exemplo: 2027."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Plan anual de auditoría",
+          "text": "Propón el plan anual de auditoría interna {{anio}} desde el registro de riesgos {{archivo}}: auditorías por orden de riesgo, alcance, trimestre y horas estimadas. Verifica que nadie audite a su propio departamento."
+        },
+        "en": {
+          "title": "Annual audit plan",
+          "text": "Propose the {{anio}} internal audit plan from the risk register {{archivo}}: audits in risk order, scope, quarter and estimated hours. Check that nobody audits their own department."
+        },
+        "pt": {
+          "title": "Plano anual de auditoria",
+          "text": "Proponha o plano anual de auditoria interna {{anio}} a partir do registro de riscos {{archivo}}: auditorias por ordem de risco, escopo, trimestre e horas estimadas. Verifique que ninguém audite o próprio departamento."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        },
+        {
+          "name": "politica",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Política",
+              "help": "Nombre de la política a atestar, por ejemplo: Código de conducta."
+            },
+            "en": {
+              "label": "Policy",
+              "help": "Name of the policy to attest, for example: Code of conduct."
+            },
+            "pt": {
+              "label": "Política",
+              "help": "Nome da política a atestar, por exemplo: Código de conduta."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Campaña de atestación de políticas",
+          "text": "Con la lista de personas {{archivo}} y la política {{politica}}, prepara la campaña de atestación: a quién se envía, plazo, recordatorios y el informe de quién no ha confirmado."
+        },
+        "en": {
+          "title": "Policy attestation campaign",
+          "text": "With the people list {{archivo}} and the policy {{politica}}, prepare the attestation campaign: who receives it, deadline, reminders and the report of who has not confirmed."
+        },
+        "pt": {
+          "title": "Campanha de atestação de políticas",
+          "text": "Com a lista de pessoas {{archivo}} e a política {{politica}}, prepare a campanha de atestação: quem recebe, prazo, lembretes e o relatório de quem não confirmou."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "area",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Área o proceso",
+              "help": "Área, proceso o lugar que se revisa, por ejemplo: Cuentas por pagar."
+            },
+            "en": {
+              "label": "Area or process",
+              "help": "Area, process or place being reviewed, for example: Accounts payable."
+            },
+            "pt": {
+              "label": "Área ou processo",
+              "help": "Área, processo ou local revisado, por exemplo: Contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "País",
+              "help": "País de la obligación, por ejemplo: México."
+            },
+            "en": {
+              "label": "Country",
+              "help": "Country of the obligation, for example: Mexico."
+            },
+            "pt": {
+              "label": "País",
+              "help": "País da obrigação, por exemplo: México."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Calendario regulatorio",
+          "text": "Lista las obligaciones regulatorias del área {{area}} en {{pais}} con fecha, dueño y fuente que ya tengamos en {{archivo}}. Revisa con tu asesor cualquier fecha sin fuente; no inventes obligaciones."
+        },
+        "en": {
+          "title": "Regulatory calendar",
+          "text": "List the regulatory obligations of the {{area}} area in {{pais}} with date, owner and source that we already have in {{archivo}}. Check with your advisor any date without a source; do not invent obligations."
+        },
+        "pt": {
+          "title": "Calendário regulatório",
+          "text": "Liste as obrigações regulatórias da área {{area}} em {{pais}} com data, dono e fonte que já temos em {{archivo}}. Revise com seu assessor qualquer data sem fonte; não invente obrigações."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "fields": [
+        {
+          "name": "auditoria",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Auditoría",
+              "help": "Nombre de la auditoría, por ejemplo: Auditoría de nómina 2026."
+            },
+            "en": {
+              "label": "Audit",
+              "help": "Name of the audit, for example: Payroll audit 2026."
+            },
+            "pt": {
+              "label": "Auditoria",
+              "help": "Nome da auditoria, por exemplo: Auditoria da folha 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Archivo",
+              "help": "Elige el archivo con la información que se va a revisar."
+            },
+            "en": {
+              "label": "File",
+              "help": "Pick the file with the information to review."
+            },
+            "pt": {
+              "label": "Arquivo",
+              "help": "Escolha o arquivo com as informações a revisar."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Plan de acción de un hallazgo",
+          "text": "Para el hallazgo de {{auditoria}} descrito en {{archivo}} propón un plan de acción: acciones, responsable sugerido, fecha y cómo se verificará que quedó resuelto. Quien ejecuta la acción no la cierra; la cierra otra persona."
+        },
+        "en": {
+          "title": "Action plan for a finding",
+          "text": "For the finding of {{auditoria}} described in {{archivo}} propose an action plan: actions, suggested owner, date and how it will be checked that it was resolved. Whoever carries out the action does not close it; someone else does."
+        },
+        "pt": {
+          "title": "Plano de ação de um achado",
+          "text": "Para o achado de {{auditoria}} descrito em {{archivo}}, proponha um plano de ação: ações, responsável sugerido, data e como se verificará que foi resolvido. Quem executa a ação não a encerra; outra pessoa o faz."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "internal_auditor",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de acciones y hallazgos",
+          "text": "Revisa las acciones correctivas abiertas: marca las vencidas y las que vencen en los próximos 14 días y redacta el recordatorio para cada responsable."
+        },
+        "en": {
+          "title": "Follow-up of actions and findings",
+          "text": "Review the open corrective actions: flag overdue ones and those due in the next 14 days and draft the reminder for each owner."
+        },
+        "pt": {
+          "title": "Acompanhamento de ações e achados",
+          "text": "Revise as ações corretivas abertas: marque as vencidas e as que vencem nos próximos 14 dias e redija o lembrete para cada responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Revisión del registro de riesgos",
+          "text": "Revisa el registro de riesgos: riesgos sin dueño, sin revisión en 6 meses o con controles sin prueba reciente. Lista los cambios que una persona debe decidir."
+        },
+        "en": {
+          "title": "Risk register review",
+          "text": "Review the risk register: risks without an owner, not reviewed in 6 months or with controls without a recent test. List the changes a person must decide."
+        },
+        "pt": {
+          "title": "Revisão do registro de riscos",
+          "text": "Revise o registro de riscos: riscos sem dono, sem revisão há 6 meses ou com controles sem teste recente. Liste as mudanças que uma pessoa deve decidir."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Pruebas trimestrales de controles",
+          "text": "Prepara las pruebas de controles del trimestre: controles a probar, muestra, evidencia a pedir y responsables. Anota los controles con deficiencias del trimestre anterior."
+        },
+        "en": {
+          "title": "Quarterly controls testing",
+          "text": "Prepare the quarter's control tests: controls to test, sample, evidence to request and owners. Note the controls with deficiencies from the previous quarter."
+        },
+        "pt": {
+          "title": "Testes trimestrais de controles",
+          "text": "Prepare os testes de controles do trimestre: controles a testar, amostra, evidência a pedir e responsáveis. Anote os controles com deficiências do trimestre anterior."
+        }
+      }
+    },
+    {
+      "agent_role": "internal_auditor",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Avance del plan de auditoría",
+          "text": "Resume el avance del plan de auditoría: auditorías hechas, en curso y atrasadas, con el motivo del atraso y qué decisión se necesita."
+        },
+        "en": {
+          "title": "Audit plan progress",
+          "text": "Summarise audit plan progress: audits done, in progress and late, with the reason for the delay and what decision is needed."
+        },
+        "pt": {
+          "title": "Andamento do plano de auditoria",
+          "text": "Resuma o andamento do plano de auditoria: auditorias feitas, em curso e atrasadas, com o motivo do atraso e que decisão é necessária."
+        }
+      }
+    }
+  ]
+}

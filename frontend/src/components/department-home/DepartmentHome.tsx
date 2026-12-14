@@ -30,6 +30,8 @@ import { CalendarTab } from "./CalendarTab";
 import { WorkTab } from "../bizwork/WorkTab";
 import { SalesTab } from "./sales/SalesTab";
 import { isSalesDept } from "@/lib/salesLogic";
+import { TradesTab } from "./trades/TradesTab";
+import { tradeOf, TRADE_TAB_WORDS, type Trade } from "@/lib/tradesLogic";
 import { AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
@@ -81,9 +83,12 @@ function Home({ id }: { id?: string }) {
   // «Ventas y servicio»: one more tab, only for sales and customer-service departments (components/department-home/sales)
   const hasSales = !!o && !championOnly && isSalesDept(o.name);
   const salesAsked = hasSales && ["sales", "ventas", "servicio"].includes((search.get("tab") ?? "").toLowerCase());
-  const tabs: (DeptTab | "sales")[] = hasSales ? [...visible, "sales"] : visible;
-  const tab: DeptTab | "sales" = salesAsked ? "sales" : tabOrSummary(asked, visible);
-  const pick = (k: DeptTab | "sales", focus = false) => {
+  // «Tesorería», «Riesgos y auditoría» and «Calidad y EHS»: the same, by the name of the department (components/department-home/trades)
+  const trade = !!o && !championOnly ? tradeOf(o.name) : null;
+  const tradeAsked = !!trade && TRADE_TAB_WORDS[trade].includes((search.get("tab") ?? "").toLowerCase());
+  const tabs: (DeptTab | "sales" | Trade)[] = [...visible, ...(hasSales ? ["sales" as const] : []), ...(trade ? [trade] : [])];
+  const tab: DeptTab | "sales" | Trade = tradeAsked && trade ? trade : salesAsked ? "sales" : tabOrSummary(asked, visible);
+  const pick = (k: DeptTab | "sales" | Trade, focus = false) => {
     router.replace(`${base}?tab=${k}`, { scroll: false });
     if (focus) requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${k}"]`)?.focus());
   };
@@ -169,6 +174,7 @@ function Home({ id }: { id?: string }) {
         {tab === "calendar" && <CalendarTab office={o} />}
         {tab === "work" && <WorkTab office={{ id: o.id, name: name, general: o.general }} branch={branch.map((b) => ({ id: b.id, name: b.general ? t("offices.general") : b.name }))} admin={admin} canManage={o.can_manage || admin} />}
         {tab === "sales" && <SalesTab office={o} base={base} />}
+        {(tab === "treasury" || tab === "compliance" || tab === "quality") && <TradesTab trade={tab} office={o} base={base} people={people} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">
             <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>

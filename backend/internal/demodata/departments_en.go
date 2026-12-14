@@ -14,16 +14,19 @@ const practiceBannerEN = "FICTIONAL SAMPLE DATA: it does not correspond to any r
 const practicePrefixEN = "example_"
 
 var deptGeneratorsEN = map[string]func(p Params) []File{
-	"accounting":  genAccountingPracticeEN,
-	"procurement": genProcurementPracticeEN,
-	"hr":          genHRPracticeEN,
-	"sales":       genSalesPracticeEN,
-	"support":     genSupportPracticeEN,
-	"legal":       genLegalPracticeEN,
-	"operations":  genOperationsPracticeEN,
-	"marketing":   genMarketingPracticeEN,
-	"it_support":  genITPracticeEN,
-	"direction":   genDirectionPracticeEN,
+	"accounting":       genAccountingPracticeEN,
+	"procurement":      genProcurementPracticeEN,
+	"hr":               genHRPracticeEN,
+	"sales":            genSalesPracticeEN,
+	"support":          genSupportPracticeEN,
+	"legal":            genLegalPracticeEN,
+	"operations":       genOperationsPracticeEN,
+	"marketing":        genMarketingPracticeEN,
+	"it_support":       genITPracticeEN,
+	"direction":        genDirectionPracticeEN,
+	"treasury":         genTreasuryPracticeEN,
+	"compliance_audit": genComplianceAuditPracticeEN,
+	"quality_ehs":      genQualityEHSPracticeEN,
 }
 
 func practiceReadmeEN(files []File) string {

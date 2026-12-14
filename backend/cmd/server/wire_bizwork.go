@@ -17,9 +17,12 @@ import (
 	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
+	"aiworkforce/backend/internal/grcops"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/qehsops"
 	"aiworkforce/backend/internal/sanitize"
+	"aiworkforce/backend/internal/treasuryops"
 )
 
 // wireBizWork builds the services of Marketing/Comunicación and Dirección/PMO over one record store (migration 1500).
@@ -71,6 +74,23 @@ func wireBizWork(deps *api.Deps, pg *postgres.Store, rec *application.Recorder, 
 		drv = driveSources{dr: dr}
 	}
 	deps.Direction = directionops.New(core, okrSources{drive: drv, store: deps.Store, offices: officesSvc, conns: deps.Conns})
+	// the trades: Tesorería, Cumplimiento/Riesgos/Auditoría interna, Calidad y EHS (same record store, same guard)
+	deps.Treasury = treasuryops.New(core)
+	deps.Compliance = grcops.New(core)
+	deps.QualityOps = qehsops.New(core)
+	if dr != nil {
+		// a photo of an incident or an inspection is a file the person can read, nothing else
+		deps.QualityOps.CanAttach = func(ctx context.Context, org string, a bizrec.Actor, path string) bool {
+			if a.ID == "" {
+				return false
+			}
+			if lvl := dr.PersonAccess(ctx, a.ID, path); lvl != drive.AccessRead && lvl != drive.AccessEdit {
+				return false
+			}
+			_, err := dr.FileByPath(ctx, path)
+			return err == nil
+		}
+	}
 }
 
 // driveSources reads the data behind a key result under the permissions of the person: a cell of a spreadsheet of the
