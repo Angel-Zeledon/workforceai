@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.ask_data import _data_source, _prepare, _rate_limit, _schema, _slot
+from pycaret_server.api.ask_data import _data_source, _prepare, _rate_limit, _schema, _slot, _viewer
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.ask_data.dsl import Column
@@ -173,7 +173,8 @@ def _run(db: Session, ds: DataSource, user: Any, raw: dict) -> dict[str, Any]:
     catalog = metric_service.load_catalog(db, ds.workspace_id, ds.id)
     limits = service.run_limits(db, ds.workspace_id)
     with _slot():
-        prepared = _prepare(ds, user, db)
+        # Row security: the rows the caller may see (the same loader Ask your data uses).
+        prepared = _prepare(ds, user, db, _viewer(db, user, ds))
         rows_cap = service.row_cap(db, ds.workspace_id)
         if rows_cap and len(prepared.df) > rows_cap:
             # Evaluation volume cap: read the first rows only, and say so in the result.
