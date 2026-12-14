@@ -89,6 +89,7 @@ type AttribRule struct {
 
 // PersonAttribs: records the company keeps, de-attributed.
 var PersonAttribs = map[string][]AttribRule{
+	"invitations":              {{Cols: []string{"sponsor_id"}, Where: "t.sponsor_id = $1"}}, // the invitation stays; who sponsored it is de-attributed
 	"academy_certificates":     {{Cols: []string{"user_id", "full_name"}, Where: "t.user_id = $1"}},
 	"academy_training_records": {{Cols: []string{"user_id"}, Where: "t.user_id = $1"}},
 	"access_review_items": {
@@ -129,6 +130,7 @@ var PersonAttribs = map[string][]AttribRule{
 
 // NotPersonColumns looks like a reference to a person and is not one of an employee.
 var NotPersonColumns = map[string]string{
+	"durable_jobs.owner":                "the server instance holding the lease (hostname / WORKFORCE_INSTANCE_ID), never a person",
 	"agent_credentials.subject":         "agent:<id> subject of an agent credential",
 	"agent_identities.subject":          "agent:<id> subject of an agent identity",
 	"artifact_links.from_id":            "artifact ids",
