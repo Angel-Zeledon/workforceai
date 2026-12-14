@@ -12020,5 +12020,7 @@
   "plainTrace.blocked": "Tentou usar {subject}, mas uma regra da empresa não permitiu",
   "plainTrace.failed": "Uma tentativa falhou e foi refeita",
   "plainTrace.answer": "Entregou sua resposta",
-  "plainTrace.other": "Fez mais um passo"
+  "plainTrace.other": "Fez mais um passo",
+  "plainTrace.fullTrace": "Ver o rastreamento completo",
+  "answerSources.regions": "Áreas da página onde a passagem foi lida"
 }

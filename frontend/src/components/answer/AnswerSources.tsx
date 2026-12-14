@@ -63,6 +63,8 @@ export function SourceViewer({ claim, onClose }: { claim: CitedClaim; onClose: (
   );
 }
 
+const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+
 function Passage({ at, value }: { at: Located; value: string }) {
   const { t } = useT();
   const miss = at.contains === false && !!value;
@@ -88,6 +90,14 @@ function Passage({ at, value }: { at: Located; value: string }) {
         <p data-testid="source-passage" className="whitespace-pre-wrap rounded-md border border-line bg-panel2 p-3 leading-relaxed text-ink">
           {highlightParts(at.text ?? "", at.highlights).map((p, i) => p.hit ? <mark key={i} className="rounded bg-brand/20 px-0.5 text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>)}
         </p>
+      )}
+      {at.regions && at.regions.length > 0 && (
+        <div data-testid="source-regions" aria-label={t("answerSources.regions")} className="relative mx-auto aspect-[3/4] w-40 rounded-sm border border-line bg-white">
+          {at.regions.map((r, i) => (
+            <span key={i} data-testid="source-region" className="absolute rounded-[2px] border border-brand bg-brand/20"
+              style={{ left: `${clamp01(r.x) * 100}%`, top: `${clamp01(r.y) * 100}%`, width: `${clamp01(r.w) * 100}%`, height: `${clamp01(r.h) * 100}%` }} />
+          ))}
+        </div>
       )}
       {at.from_ocr && <p className="text-xs text-mute">{t("answerSources.scanNote")}</p>}
     </div>

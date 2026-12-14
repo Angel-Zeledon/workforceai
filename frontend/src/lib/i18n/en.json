@@ -12019,5 +12019,7 @@
   "plainTrace.blocked": "Tried to use {subject}, but a company rule did not allow it",
   "plainTrace.failed": "An attempt failed and was retried",
   "plainTrace.answer": "Delivered its answer",
-  "plainTrace.other": "Did one more step"
+  "plainTrace.other": "Did one more step",
+  "plainTrace.fullTrace": "See the full trace",
+  "answerSources.regions": "Areas of the page where the passage was read"
 }

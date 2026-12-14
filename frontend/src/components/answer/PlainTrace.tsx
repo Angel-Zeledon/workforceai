@@ -63,18 +63,18 @@ function StepRow({ s, agentName }: { s: PlainStep; agentName: (id: string) => st
  * The «Qué hizo» link of an answer: opens the plain trace of its request. Somebody who may not see that request's trace
  * (another department's, say) gets a short «no access» line, never the steps. Self-contained: drop it under any answer.
  */
-export function PlainTraceLink({ requestId, agentName, testId = "plain-trace-link" }: { requestId: string; agentName?: (id: string) => string; testId?: string }) {
+export function PlainTraceLink({ requestId, agentName, label, fullHref, testId = "plain-trace-link" }: { requestId: string; agentName?: (id: string) => string; label?: string; fullHref?: string; testId?: string }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-testid={testId} onClick={() => setOpen(true)} className="text-[11.5px] text-brand underline-offset-2 hover:underline">{t("plainTrace.open")}</button>
-      {open && <PlainTraceModal requestId={requestId} agentName={agentName} onClose={() => setOpen(false)} />}
+      <button type="button" data-testid={testId} onClick={() => setOpen(true)} className="font-medium text-accent underline-offset-2 hover:underline">{label ?? t("plainTrace.open")}</button>
+      {open && <PlainTraceModal requestId={requestId} agentName={agentName} fullHref={fullHref} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function PlainTraceModal({ requestId, agentName, onClose }: { requestId: string; agentName?: (id: string) => string; onClose: () => void }) {
+function PlainTraceModal({ requestId, agentName, fullHref, onClose }: { requestId: string; agentName?: (id: string) => string; fullHref?: string; onClose: () => void }) {
   const { t } = useT();
   const [state, setState] = useState<{ kind: "loading" } | { kind: "ok"; trace: PlainTraceData } | { kind: "none" } | { kind: "error" }>({ kind: "loading" });
   useEffect(() => {
@@ -88,6 +88,7 @@ function PlainTraceModal({ requestId, agentName, onClose }: { requestId: string;
       {state.kind === "none" && <p role="alert" className="text-sm text-ink2">{t("plainTrace.unavailable")}</p>}
       {state.kind === "error" && <p role="alert" className="text-sm text-ink2">{t("plainTrace.loadFailed")}</p>}
       {state.kind === "ok" && <PlainTraceView trace={state.trace} agentName={agentName} />}
+      {fullHref && <p className="mt-3 border-t border-line pt-2 text-xs"><a href={fullHref} data-testid="plain-trace-full" className="font-medium text-accent underline-offset-2 hover:underline">{t("plainTrace.fullTrace")}</a></p>}
     </Modal>
   );
 }
