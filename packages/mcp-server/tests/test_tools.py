@@ -2381,6 +2381,9 @@ def test_deploy_target_read_tools():
     )
     out = payload(call(build_server(CFG), "list_gpu_pools", {"workspace_id": "w1"}))
     assert out["pools"][0]["gpus_free"] == 1
+
+
+@respx.mock
 def test_get_online_evaluation_summarises_rules_and_open_alerts():
     respx.get(f"{API}/workspaces/w1/genai/online-rules").mock(
         return_value=httpx.Response(
