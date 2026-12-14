@@ -2,7 +2,7 @@ import { DemoBanner } from '@/components/Demo';
 import { TransferBanner } from '@/components/TransferBanner';
 import { OfflineBanner } from '@/components/workspace/OfflineBanner';
 import { MfaRequiredBanner } from '@/components/workspace/MfaRequiredBanner';
-import { Suspense, lazy, useMemo, type ComponentType } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/state/auth';
@@ -94,18 +94,8 @@ interface ShellGroup {
   active: boolean;
 }
 
-/**
- * Seam for inbox-activity: its `<InboxBell/>` (components/inbox/InboxBell.tsx)
- * mounts in the top bar as soon as the file exists, with no import error before.
- */
-const inboxBellModules = import.meta.glob<{ InboxBell?: ComponentType }>('./inbox/InboxBell.tsx');
-const inboxBellLoader = Object.values(inboxBellModules)[0];
-const InboxBell = inboxBellLoader
-  ? lazy(async () => {
-      const m = await inboxBellLoader();
-      return { default: m.InboxBell ?? (() => null) };
-    })
-  : null;
+/** The notification bell (inbox-activity). */
+const InboxBell = lazy(() => import('@/components/inbox/InboxBell').then((m) => ({ default: m.InboxBell })));
 
 /**
  * Authenticated app shell (spec 2.3).
@@ -538,11 +528,9 @@ function TopBar({ mobileSwitcher }: { mobileSwitcher: ReactNode }) {
       <div className="md:hidden min-w-0 shrink">{mobileSwitcher}</div>
       <Breadcrumbs className="flex-1 overflow-hidden" />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {InboxBell && (
-          <Suspense fallback={null}>
-            <InboxBell />
-          </Suspense>
-        )}
+        <Suspense fallback={null}>
+          <InboxBell />
+        </Suspense>
         <button
           type="button"
           onClick={openPalette}

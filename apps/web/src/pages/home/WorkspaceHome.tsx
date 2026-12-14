@@ -35,18 +35,8 @@ const ROLE_HOMES: Record<Persona, ComponentType<{ wsId: string }>> = {
   ae: AeHome,
 };
 
-/**
- * Seam for inbox-activity: when `components/inbox/InboxPanel.tsx` exists it
- * is shown on Home (no import error while it does not).
- */
-const inboxModules = import.meta.glob<{ InboxPanel?: ComponentType<{ wsId: string }> }>('../../components/inbox/InboxPanel.tsx');
-const inboxLoader = Object.values(inboxModules)[0];
-const InboxPanel = inboxLoader
-  ? lazy(async () => {
-      const m = await inboxLoader();
-      return { default: m.InboxPanel ?? (() => null) };
-    })
-  : null;
+/** The inbox block (inbox-activity), loaded with the page's other cards. */
+const InboxPanel = lazy(() => import('@/components/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
 
 export function WorkspaceHome() {
   const params = useParams<{ id?: string; wsId?: string }>();
@@ -151,7 +141,7 @@ export function WorkspaceHome() {
           </HomeSection>
         </div>
         <div className="space-y-5">
-          {InboxPanel && wsId ? (
+          {wsId ? (
             <Suspense fallback={null}>
               <InboxPanel wsId={wsId} />
             </Suspense>
