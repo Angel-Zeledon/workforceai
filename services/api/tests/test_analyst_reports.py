@@ -234,7 +234,7 @@ def test_mail_escapes_cells_and_trims_rows():
     )
     assert subject == "Weekly"
     assert "<script>" not in page and "&lt;script&gt;" in page
-    assert page.count("<tr>") == 5 and "36 more rows are in the attached CSV." in page
+    assert page.count("<tr>") == 6 and "36 more rows are in the attached CSV." in page  # header row + 5 data rows
     assert "Definition: Net sales v1" in text
     _s, t_es, _p = render.build_message(
         name="Semanal", workspace_id="w1", content=c, lang="es", alert_text="Alerta x",
@@ -328,7 +328,8 @@ def test_query_plan_source_from_a_plan_and_from_a_saved_question(world):
         db.add(turn)
         db.commit()
         turn_id = turn.id
-    r2 = _create(world, _body(ds, "x", source={"kind": "query_plan", "turn_id": turn_id}, name="From history"))
+    r2 = _create(world, _body(ds, "x", source={"kind": "query_plan", "turn_id": turn_id}, name="From history", delivery=_mail_to(world, "editor")),
+    )
     assert r2.status_code == 201, r2.text
     assert r2.json()["source"]["plan"]["aggregations"][0]["as"] == "revenue"
     # Someone else's question is not available.
@@ -353,7 +354,7 @@ def test_only_approved_metrics_can_be_reported(world):
     r = _create(world, _body(ds, "x", source={"kind": "dashboard", "id": "1"}))
     assert r.status_code == 422 and r.json()["code"] == "report_source_invalid"
     r = _create(world, _body(ds, "x", source="nope"))
-    assert r.json()["code"] == "report_source_invalid"
+    assert r.status_code == 422 and r.json()["code"] == "field_invalid"  # not an object: schema validation
 
 
 def test_validation_errors_are_coded(world):
