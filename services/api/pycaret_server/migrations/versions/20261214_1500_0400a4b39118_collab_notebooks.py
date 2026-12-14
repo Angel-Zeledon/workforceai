@@ -1,7 +1,7 @@
 """collab-notebooks: live document update log per notebook, cell comments.
 
 Revision ID: 0400a4b39118
-Revises: 18ee2bef8677
+Revises: c56ac0cde771
 Create Date: 2026-12-14 15:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0400a4b39118"
-down_revision = "18ee2bef8677"
+down_revision = "c56ac0cde771"
 branch_labels = None
 depends_on = None
 

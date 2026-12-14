@@ -34,7 +34,7 @@ Branch `feat/w3-collab-notebooks`, worktree `.worktrees/w3-collab-notebooks`. Ba
 
 ## Migration
 
-`0400a4b39118`, `down_revision = 18ee2bef8677`. Note: the brief said "single head on your base": on int22b the head is `18ee2bef8677` (pred_sink), not agents-ship's `0d0593f1f307`. The integrator keeps it linear or adds the wave merge migration.
+`0400a4b39118`, `down_revision = c56ac0cde771` (head of int22 after the merge; it was `18ee2bef8677` before). Note: the brief said "single head on your base": on int22b the head is `18ee2bef8677` (pred_sink), not agents-ship's `0d0593f1f307`. The integrator keeps it linear or adds the wave merge migration.
 
 ## Dependencies (for an ADR; the owner decides the `docs/revamp` entry)
 

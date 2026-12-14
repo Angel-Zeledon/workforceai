@@ -557,7 +557,7 @@ Base: `feat/studio-v2-int22` (e96d35a25). Decision: `decisions-2026-12-13.md` #2
 - `ADDED` 18 coded errors (en + es; 6 are socket-only, listed in `tests/_error_codes.EXTRA`), tag `notebook-collab` registered in OpenAPI and the RBAC matrix, 10 "(?)" help entries (`workspace.collab*`), en + es UI strings (`workspaces:notebooks.collab`), docs guide "Edit a notebook together, live" (en + es).
 - `DEPS` `yjs` ^13.6 (MIT) with its dependencies `lib0` (MIT) and `isomorphic.js` (MIT), in `apps/web` only; nothing added to Python. Needs an ADR entry (owner decision on `docs/revamp/DECISIONS.md`).
 - `BUILD` nginx: WebSocket upgrade for `/api/v1/notebooks/*/collab/ws`; `Dockerfile.notebooks` copies `collab.js` next to the other bridge modules.
-- `INTERNAL` Migration `0400a4b39118` (down `18ee2bef8677`, the single head on int22b); new tables in `collab/models.py`, not in `db/models.py`. Rooms live in one process: run one API worker when it is on.
+- `INTERNAL` Migration `0400a4b39118` (down `c56ac0cde771`, the single head of int22 at merge time); new tables in `collab/models.py`, not in `db/models.py`. Rooms live in one process: run one API worker when it is on.
 - `TESTS` `test_collab_notebooks.py` (relay, ordering, presence, caps, reconnect, compaction, reset, snapshots, comments, access, classification, migration); web vitest `collab/*.test.ts`, `components/collab/collab.test.tsx`, `notebooks/collabBridge.test.ts`.
 
 ## w1-connectors (2026-12-13)

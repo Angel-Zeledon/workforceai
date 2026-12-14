@@ -491,7 +491,7 @@ def test_migration_matches_models():
     spec = importlib.util.spec_from_file_location("m", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.down_revision == "18ee2bef8677"
+    assert mod.down_revision == "c56ac0cde771"
     src = path.read_text()
     for t in (models.CollabDoc, models.CollabUpdate, models.CollabComment):
         assert f'"{t.__tablename__}"' in src
