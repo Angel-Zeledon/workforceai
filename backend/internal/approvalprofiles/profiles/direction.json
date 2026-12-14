@@ -50,7 +50,8 @@
           "label": "Direção da área",
           "note": "O líder da área aprova o que é apresentado ao comitê."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "board",
@@ -70,7 +71,8 @@
           "label": "Temas do conselho",
           "note": "Os temas do conselho são revisados pela direção e registrados pelo secretário; as decisões e atas são das pessoas, não do agente."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "secretary",

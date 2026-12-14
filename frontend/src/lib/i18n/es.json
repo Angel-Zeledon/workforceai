@@ -13711,5 +13711,22 @@
   "bz.pf.w.other": "Hay un motivo que revisar en este proyecto.",
   "bz.pf.d.approve_tasks": "Aprobar {a} tareas que esperan una decisión.",
   "bz.pf.d.give_input": "Dar datos para {a} tareas detenidas.",
-  "bz.pf.d.other": "Hay una decisión pendiente."
+  "bz.pf.d.other": "Hay una decisión pendiente.",
+  "depttiers.title": "Aprobaciones por monto",
+  "depttiers.help": "Quién aprueba cada nivel y desde qué monto, además de la matriz de la empresa. Solo suma supervisión: si la empresa pide un aprobador más alto, gana el más estricto. Vale también para los subdepartamentos.",
+  "depttiers.help.leader": "Quién aprueba cada nivel y desde qué monto. Tú puedes añadir supervisión; no puedes dejar un nivel con un aprobador de menos rango que el que ya pide la empresa o un departamento superior.",
+  "depttiers.inherited": "Además se aplican {n} reglas de la empresa y de los departamentos superiores.",
+  "depttiers.locked": "Este departamento tiene reglas por monto más detalladas que esta pantalla no muestra; las fija la dirección.",
+  "depttiers.none": "Sin aprobaciones propias: solo se aplica la matriz de la empresa.",
+  "depttiers.level": "Nivel {n}",
+  "depttiers.approver": "Aprueba",
+  "depttiers.from": "Desde ({cur})",
+  "depttiers.approver.dept_lead": "Líder del departamento",
+  "depttiers.approver.budget_owner": "Responsable del presupuesto",
+  "depttiers.approver.parent_lead": "Líder del departamento superior",
+  "depttiers.approver.direction": "Dirección",
+  "depttiers.add": "Añadir nivel",
+  "depttiers.remove": "Quitar",
+  "depttiers.save": "Guardar aprobaciones",
+  "depttiers.saved": "Aprobaciones guardadas."
 }

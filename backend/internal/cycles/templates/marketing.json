@@ -155,12 +155,13 @@
         "MX"
       ],
       "rule": {
-        "kind": "annual",
-        "day": 15,
+        "kind": "nth_weekday",
+        "day": 3,
+        "weekday": 1,
+        "roll": "none",
         "months": [
           11
-        ],
-        "roll": "forward"
+        ]
       },
       "cadence": "annual",
       "legal": false,
@@ -379,23 +380,19 @@
       "id": "mkt.black_friday",
       "countries": [],
       "rule": {
-        "kind": "annual",
-        "day": 25,
+        "kind": "nth_weekday",
+        "day": 4,
+        "weekday": 5,
+        "roll": "forward",
         "months": [
           11
-        ],
-        "roll": "forward"
+        ]
       },
       "cadence": "annual",
       "legal": false,
       "adjustable": true,
-      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "source": "Calendario comercial: el cuarto viernes de noviembre",
       "reviewed": "2026-12-13",
-      "confirm": {
-        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
-        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
-        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
-      },
       "i18n": {
         "es": {
           "title": "Black Friday y Cyber Monday",
@@ -611,23 +608,19 @@
         "ES"
       ],
       "rule": {
-        "kind": "annual",
-        "day": 3,
+        "kind": "nth_weekday",
+        "day": 1,
+        "weekday": 0,
+        "roll": "none",
         "months": [
           5
-        ],
-        "roll": "forward"
+        ]
       },
       "cadence": "annual",
       "legal": false,
       "adjustable": true,
-      "source": "Fecha comercial aproximada: la anuncian las cámaras o asociaciones del sector cada año",
+      "source": "Calendario comercial: el primer domingo de mayo",
       "reviewed": "2026-12-13",
-      "confirm": {
-        "es": "Fecha aproximada: la oficial se anuncia cada año; ajusta el evento a la del año y confirma con tu agencia o tu cámara.",
-        "en": "Approximate date: the official one is announced each year; adjust the event to this year's and confirm with your agency or trade body.",
-        "pt": "Data aproximada: a oficial é anunciada a cada ano; ajuste o evento à do ano e confirme com sua agência ou câmara."
-      },
       "i18n": {
         "es": {
           "title": "Día de la Madre (España, primer domingo de mayo)",

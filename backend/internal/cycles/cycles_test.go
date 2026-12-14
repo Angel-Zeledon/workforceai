@@ -3,6 +3,7 @@ package cycles
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -923,5 +924,50 @@ func TestGuardLetsOtherSchedulesAlone(t *testing.T) {
 	tv, _ := r.trg.Get(r.ctx, "o1", a.TriggerID)
 	if _, ok := r.svc.Guard(r.ctx, "o1", tv.Trigger, triggers.Occurrence{Key: "bad"}); ok {
 		t.Error("a malformed key must not fire")
+	}
+}
+
+func TestNthWeekdayRule(t *testing.T) {
+	c := must(t, "MX", "")
+	dates := func(r Rule, from, to time.Time) []string {
+		var out []string
+		for _, d := range r.Dates(c, from, to) {
+			out = append(out, Fmt(d))
+		}
+		return out
+	}
+	second := Rule{Kind: KindNthWeekday, Day: 2, Weekday: 2} // Patch Tuesday
+	if got := dates(second, D(2026, 12, 1), D(2027, 2, 28)); !slices.Equal(got, []string{"2026-12-08", "2027-01-12", "2027-02-09"}) {
+		t.Errorf("second Tuesday: %v", got)
+	}
+	fourthFri := Rule{Kind: KindNthWeekday, Day: 4, Weekday: 5, Months: []int{11}} // Black Friday
+	if got := dates(fourthFri, D(2026, 1, 1), D(2027, 12, 31)); !slices.Equal(got, []string{"2026-11-27", "2027-11-26"}) {
+		t.Errorf("fourth Friday of November: %v", got)
+	}
+	// the last Friday of December 2026 is 25 December (a holiday in Mexico): it rolls to the next business day, or stays with roll none
+	last := Rule{Kind: KindNthWeekday, Day: -1, Weekday: 5, Months: []int{12}}
+	if got := dates(last, D(2026, 12, 1), D(2026, 12, 31)); !slices.Equal(got, []string{"2026-12-28"}) {
+		t.Errorf("last Friday rolled: %v", got)
+	}
+	last.Roll = RollNone
+	if got := dates(last, D(2026, 12, 1), D(2026, 12, 31)); !slices.Equal(got, []string{"2026-12-25"}) {
+		t.Errorf("last Friday, no roll: %v", got)
+	}
+	// a fifth Tuesday only exists in some months: November 2026 has none, December has the 29th
+	fifth := Rule{Kind: KindNthWeekday, Day: 5, Weekday: 2}
+	if got := dates(fifth, D(2026, 11, 1), D(2026, 12, 31)); !slices.Equal(got, []string{"2026-12-29"}) {
+		t.Errorf("fifth Tuesday: %v", got)
+	}
+	for _, bad := range []Rule{{Kind: KindNthWeekday, Day: 0, Weekday: 2}, {Kind: KindNthWeekday, Day: 6, Weekday: 2}, {Kind: KindNthWeekday, Day: 2, Weekday: 7}} {
+		if bad.Validate() == nil {
+			t.Errorf("%+v should be refused", bad)
+		}
+	}
+	// the templates use it: Patch Tuesday in IT, Black Friday in Marketing
+	if e, ok := EventFor(ProfIT, "it.ventana_parches"); !ok || e.Rule.Kind != KindNthWeekday || e.Confirm["es"] == "" {
+		t.Errorf("patch window: %+v", e.Rule)
+	}
+	if e, ok := EventFor(ProfMarketing, "mkt.black_friday"); !ok || e.Rule.Kind != KindNthWeekday {
+		t.Errorf("black friday: %+v", e.Rule)
 	}
 }

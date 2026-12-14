@@ -64,15 +64,36 @@ func TestTheNoteIsInThePersonsLanguageAndGrantsNothing(t *testing.T) {
 	}
 }
 
-func TestTiersAreBusinessApproversOfThePolicy(t *testing.T) {
+// The rows a profile gives a department are valid authority rows, in the order of the chain, and the first covers every
+// amount: a department never has a gap that would send small amounts to the direction.
+func TestRowsAreValidAuthorityRows(t *testing.T) {
+	withRows := 0
 	for _, k := range Keys() {
 		p, _ := For(k)
-		for _, tier := range p.Tiers() {
-			switch tier.Approver.Kind {
-			case policy.ApproverDeptLead, policy.ApproverBudgetOwner, policy.ApproverParentLead, policy.ApproverDirection:
-			default:
-				t.Errorf("%s: tier for %q", k, tier.Approver.Kind)
+		rows := p.Rows("MXN")
+		if len(rows) == 0 {
+			continue
+		}
+		withRows++
+		clean, err := policy.CleanDeptRows("dept", "Departamento", rows, "MXN")
+		if err != nil {
+			t.Fatalf("%s: %v", k, err)
+		}
+		if clean[0].Min != 0 || clean[0].Level != 1 {
+			t.Errorf("%s: the first row starts at %v level %d", k, clean[0].Min, clean[0].Level)
+		}
+		for i, r := range clean {
+			if r.Level != i+1 || r.Currency != "MXN" || !r.Unlimited {
+				t.Errorf("%s: row %d: %+v", k, i, r)
 			}
 		}
+	}
+	if withRows < 8 {
+		t.Errorf("only %d department kinds ask for approvals by amount", withRows)
+	}
+	p, _ := For("procurement")
+	rows := p.Rows("MXN")
+	if len(rows) != 2 || rows[0].Approver.Kind != policy.ApproverBudgetOwner || rows[1].Approver.Kind != policy.ApproverDeptLead || rows[1].Min != StartMiddle {
+		t.Errorf("procurement rows: %+v", rows)
 	}
 }

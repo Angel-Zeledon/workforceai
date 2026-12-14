@@ -50,7 +50,8 @@
           "label": "Líder de RH",
           "note": "Toda decisão sobre uma pessoa é aprovada pelo líder de RH; o agente só prepara e propõe."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "legal",
@@ -94,7 +95,8 @@
           "label": "Direção",
           "note": "As decisões de pessoal de nível alto sobem ao líder do departamento superior ou à Direção."
         }
-      }
+      },
+      "amount": true
     }
   ]
 }

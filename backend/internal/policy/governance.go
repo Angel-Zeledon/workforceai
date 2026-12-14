@@ -60,6 +60,9 @@ type Governance struct {
 	// Authority is the matrix of authority imported from the sheet the company keeps (authority.go): type of
 	// commitment × amount band × department × approver. nil = none; the tiers above keep working.
 	Authority *AuthorityMatrix `json:"authority,omitempty"`
+	// DeptAuthority are the rows each department adds to the matrix for itself, by department id (dept_authority.go):
+	// they apply to it and the departments below, and can only make the approval stricter.
+	DeptAuthority map[string][]AuthorityRow `json:"dept_authority,omitempty"`
 }
 
 // DefaultDeadlineHours is how long an approver has before the approval goes up one level, in business hours.
@@ -189,6 +192,14 @@ func (g Governance) Validate() error {
 	}
 	if err := g.Authority.Validate(); err != nil {
 		return err
+	}
+	if len(g.DeptAuthority) > maxGovernanceItems {
+		return fmt.Errorf("governance: too many departments with authority rows (max %d)", maxGovernanceItems)
+	}
+	for dept, rows := range g.DeptAuthority {
+		if _, err := CleanDeptRows(dept, "", rows, g.OrgCurrency()); err != nil {
+			return err
+		}
 	}
 	for _, p := range g.DenyActions {
 		if err := validPattern(p); err != nil {

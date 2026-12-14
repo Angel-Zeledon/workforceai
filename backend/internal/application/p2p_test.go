@@ -119,6 +119,38 @@ func TestTolerancesAreTheCompanysAndValidated(t *testing.T) {
 	}
 }
 
+func TestDepartmentTiersAreStoredAndALeaderOnlyTightens(t *testing.T) {
+	s, ctx := newP2P(t)
+	m, is := policy.ParseAuthorityTable([][]string{{"Tipo", "Desde", "Hasta", "Aprobador"}, {"Compra", "0", "1000", "Jefe"}, {"Compra", "1000.01", "", "Dirección"}}, "MXN", policy.AuthorityLookup{})
+	if err := s.SaveAuthority(ctx, "ana", m, is); err != nil {
+		t.Fatal(err)
+	}
+	extra := []policy.AuthorityRow{{Commitment: policy.AuthAny, Currency: "MXN", Min: 0, Unlimited: true, Level: 2, Approver: policy.Approver{Kind: policy.ApproverBudgetOwner}}}
+	if _, err := s.SetDepartmentTiers(ctx, "lead", "compras", "Compras", []string{"compras"}, extra, true); err != nil {
+		t.Fatalf("an extra level is stricter: %v", err)
+	}
+	if got := s.DepartmentTiers(ctx, "compras"); len(got) != 1 || got[0].Dept != "compras" {
+		t.Fatalf("%+v", got)
+	}
+	// reimporting the company's sheet keeps the department's rows
+	if err := s.SaveAuthority(ctx, "ana", m, is); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.DepartmentTiers(ctx, "compras"); len(got) != 1 {
+		t.Fatalf("the import erased the department's rows: %+v", got)
+	}
+	lower := []policy.AuthorityRow{{Commitment: policy.AuthPurchase, Currency: "MXN", Min: 2000, Unlimited: true, Level: 1, Approver: policy.Approver{Kind: policy.ApproverDeptLead}}}
+	if _, err := s.SetDepartmentTiers(ctx, "lead", "compras", "Compras", []string{"compras"}, lower, true); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("a leader cannot hand the direction's level to the lead: %v", err)
+	}
+	if _, err := s.SetDepartmentTiers(ctx, "ana", "compras", "Compras", []string{"compras"}, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.DepartmentTiers(ctx, "compras"); len(got) != 0 {
+		t.Fatalf("removed: %+v", got)
+	}
+}
+
 func TestSaveAuthorityRefusesASheetWithErrors(t *testing.T) {
 	s, ctx := newP2P(t)
 	m, is := policy.ParseAuthorityTable([][]string{{"Tipo", "Desde", "Hasta", "Aprobador"}, {"Compra", "0", "10", "Jefe"}, {"Compra", "5", "20", "Dirección"}}, "MXN", policy.AuthorityLookup{})

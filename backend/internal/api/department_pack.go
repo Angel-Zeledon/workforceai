@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/approvalprofiles"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/deptpacks"
@@ -111,7 +112,18 @@ func (s *server) applyApprovalProfile(ctx context.Context, org string, v offices
 	if !ok {
 		return
 	}
-	rules, note := false, false
+	rules, note, tiers := false, false, 0
+	// the amount tiers of the chain, live on top of the company's matrix (only the direction sets them, once)
+	if s.SoD != nil && v.Admin {
+		sctx := application.WithOrg(ctx, org)
+		if rows := prof.Rows(s.SoD.OrgAuthorityCurrency(sctx)); len(rows) > 0 && len(s.SoD.DepartmentTiers(sctx, o.ID)) == 0 {
+			if got, err := s.SoD.SetDepartmentTiers(sctx, v.UserID, o.ID, o.Name, nil, rows, false); err != nil {
+				s.Log.Warn("teams: approval profile tiers not applied", "office", o.ID, "err", err)
+			} else {
+				tiers = len(got)
+			}
+		}
+	}
 	if s.DeptDefaults != nil && v.Admin {
 		a := deptdefaults.Actor{ID: v.UserID, Admin: true}
 		if cur, err := s.DeptDefaults.Get(ctx, a, o.ID); err == nil && cur.Defaults.IsZero() {
@@ -136,6 +148,6 @@ func (s *server) applyApprovalProfile(ctx context.Context, org string, v offices
 	}
 	if s.Rec != nil {
 		s.Rec.Audit(ctx, domain.AuditLog{Actor: v.UserID, Action: "department.approval_profile_applied", Entity: "office", EntityID: o.ID,
-			Details: map[string]any{"profession": profession, "rules": rules, "note": note, "version": prof.Version}})
+			Details: map[string]any{"profession": profession, "rules": rules, "note": note, "tiers": tiers, "version": prof.Version}})
 	}
 }

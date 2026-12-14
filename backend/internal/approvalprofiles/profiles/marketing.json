@@ -51,7 +51,8 @@
           "label": "Aprovação de marca",
           "note": "O líder de Marketing aprova a voz, o tom e o uso da marca antes de publicar."
         }
-      }
+      },
+      "amount": true
     },
     {
       "id": "claims",

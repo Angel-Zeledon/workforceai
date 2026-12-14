@@ -19,6 +19,7 @@ import { DeptTemplates } from "../dept/DeptTemplates";
 import { FinanceDesk } from "../finance/FinanceDesk";
 import { isFinanceDepartment } from "@/lib/finReportLogic";
 import { DeptRules } from "../dept/DeptRules";
+import { DeptTiers } from "../dept/DeptTiers";
 import { DepartmentDrive } from "../dept/DepartmentDrive";
 import { btnGhost, btnPrimary } from "../org/shared";
 import { PageSkeleton } from "../nav/ui2";
@@ -200,6 +201,7 @@ function Home({ id }: { id?: string }) {
               <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.approvals")}</h2>
               <p className="text-[12.5px] text-mute">{t("dh.rules.approvals.hint")}</p>
               {!o.general && <DeptRules officeId={o.id} />}
+              {!o.general && <DeptTiers officeId={o.id} />}
             </section>
             <section className="grid gap-2" aria-label={t("dh.rules.house")}>
               <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.house")}</h2>

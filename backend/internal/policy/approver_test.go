@@ -68,7 +68,7 @@ func TestLegacyRoleTiersBecomeTheDirection(t *testing.T) {
 
 func TestAmountsCarryACurrency(t *testing.T) {
 	g := Governance{Currency: "MXN", AmountTiers: []AmountTier{
-		{AmountAbove: 100000, Approver: Approver{Kind: ApproverDeptLead}},                          // the organization's currency: pesos
+		{AmountAbove: 100000, Approver: Approver{Kind: ApproverDeptLead}},                                   // the organization's currency: pesos
 		{AmountAbove: 5000, Currency: "usd", Approver: Approver{Kind: ApproverDirection}, DeadlineHours: 4}, // dollars
 	}}
 	if err := g.Validate(); err != nil {

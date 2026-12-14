@@ -7,9 +7,11 @@
 // A profile is DATA keyed by profession (internal/roles/professions.go). It is applied once when a department is
 // created from its pack (internal/api/department_pack.go): the starting rules of the department (the autonomy level its
 // agents start with and "nothing leaves without approval", internal/deptdefaults) and a note with the chain in the
-// department's folder, which the leader edits. It grants nothing and never loosens a rule: a profile can only ask for
-// more supervision. The amounts that move an approval up a step are NOT in the profile (they are the company's, in its
-// delegation-of-authority matrix, internal/policy): a step says "above the top threshold", the company says how much.
+// department's folder, which the leader edits, and its authority rows (Rows: policy.Governance.DeptAuthority), which
+// are live: the approvals consult them on top of the company's matrix. It grants nothing and never loosens a rule: a
+// profile can only ask for more supervision (the strictest approver of each level wins, so it never lowers the company's
+// matrix). The amounts that move an approval up a step start at StartMiddle and StartTop of the company's currency and
+// are edited in «Mi departamento» › Reglas.
 package approvalprofiles
 
 import (
@@ -71,8 +73,10 @@ type Step struct {
 	Kind string `json:"kind"`
 	// Approver is who decides: a business approver of internal/policy (dept_lead, budget_owner, parent_lead,
 	// direction), "position" (the company names it) or "" (nobody decides: the step is the preparation).
-	Approver   string              `json:"approver"`
-	Band       string              `json:"band"`
+	Approver string `json:"approver"`
+	Band     string `json:"band"`
+	// Amount: the step is also an approval by amount in the department's authority rows (Rows).
+	Amount     bool                `json:"amount,omitempty"`
 	Commitment string              `json:"commitment,omitempty"`
 	Consult    []string            `json:"consult,omitempty"` // the kinds of department consulted (legal, accounting)
 	I18n       map[string]StepText `json:"i18n"`
@@ -119,7 +123,7 @@ func validate(p Profile) error {
 		return fmt.Errorf("%s: a chain has at least three steps (prepare, review or approve, and a last decision)", p.Profession)
 	}
 	seen := map[string]bool{}
-	decides := false
+	decides, amounts := false, 0
 	for i, s := range p.Steps {
 		if s.ID == "" || seen[s.ID] {
 			return fmt.Errorf("%s: step %d: id empty or repeated", p.Profession, i)
@@ -153,6 +157,18 @@ func validate(p Profile) error {
 			}
 		}
 		decides = decides || s.Kind == KindApprove || s.Kind == KindSign
+		if s.Amount {
+			if s.Approver == "" || s.Approver == ApproverPosition {
+				return fmt.Errorf("%s: step %s: an approval by amount names a business approver, not a position", p.Profession, s.ID)
+			}
+			if amounts == 0 && s.Band != BandAny {
+				return fmt.Errorf("%s: step %s: the first approval by amount applies to every amount (a lower amount would have nobody)", p.Profession, s.ID)
+			}
+			amounts++
+		}
+	}
+	if amounts > 9 {
+		return fmt.Errorf("%s: too many approvals by amount", p.Profession)
 	}
 	if p.Steps[0].Kind != KindPrepare {
 		return fmt.Errorf("%s: the chain starts with the preparation", p.Profession)
@@ -253,16 +269,33 @@ func (p Profile) Note(loc string) (name, body string) {
 	return head[0] + ".md", b.String()
 }
 
-// Tiers are the amount tiers the profile suggests, as the policy engine reads them, for the steps that approve by a
-// business approver at a threshold of the company. The amounts are the company's: AmountAbove is left at 0 for the
-// direction to fill in (nothing is applied from here).
-func (p Profile) Tiers() []policy.AmountTier {
-	var out []policy.AmountTier
+// The starting thresholds of the bands, in the company's currency. They are a starting point the direction or the leader
+// edits in «Mi departamento» › Reglas (the company's real thresholds are its own); the company's matrix still wins
+// wherever it is stricter.
+const (
+	StartMiddle = 5000.0
+	StartTop    = 50000.0
+)
+
+// Rows are the authority rows the profile gives a department (policy.Governance.DeptAuthority): one level per step that
+// asks a business approver for an amount (Step.Amount), in the order of the chain, each from its band's threshold up.
+// Steps that name a position (the company says who holds it) are left out: the company's matrix names those.
+func (p Profile) Rows(currency string) []policy.AuthorityRow {
+	cur := policy.NormalizeCurrency(currency)
+	var out []policy.AuthorityRow
 	for _, s := range p.Steps {
-		if s.Band == BandAny || s.Approver == "" || s.Approver == ApproverPosition {
+		if !s.Amount {
 			continue
 		}
-		out = append(out, policy.AmountTier{Approver: policy.Approver{Kind: policy.ApproverKind(s.Approver)}, Commitment: s.Commitment})
+		r := policy.AuthorityRow{Commitment: policy.AuthAny, Currency: cur, Unlimited: true, Level: len(out) + 1,
+			Approver: policy.Approver{Kind: policy.ApproverKind(s.Approver)}, Label: s.I18n["es"].Label}
+		switch s.Band {
+		case BandMiddle:
+			r.Min = StartMiddle
+		case BandTop:
+			r.Min = StartTop
+		}
+		out = append(out, r)
 	}
 	return out
 }
