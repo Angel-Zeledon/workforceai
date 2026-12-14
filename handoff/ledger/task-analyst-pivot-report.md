@@ -15,7 +15,7 @@ Branch `feat/studio-v2-analyst-pivot` (worktree `.worktrees/sv2-analyst-pivot`),
 - an-pivot-1: 20 pass, 1 fail (wrong expectation, fixed).
 - an-pivot-2: pivot engine + api + demo + error codes: 169 pass, 7 fail (3 test fixes, spec helper `_bad` collided with the error-code scanner wrapper names, renamed `_refuse`).
 - an-pivot-4: pivot_engine + pivot_api + error_codes: 135 pass, 3 fail, 1 skip. The 3 are NOT pivot: `scale_dataset_too_large_for_memory` is in `tests/_error_codes.py` EXTRA but has no en/es string in errors.json on int21 (needs a string on int21).
-- an-pivot-web-2: tsc clean; vitest 347/348 (selector fixed). an-pivot-web-3: 10 files / 91 tests pass (Explore page, explore components, i18n). eslint flagged an unused import afterwards; fixed (see final run label in the log list below).
+- an-pivot-web-2: tsc clean; vitest 347/348 (selector fixed). an-pivot-web-3: 10 files / 91 tests pass. an-pivot-web-4 (final, tsc && eslint --max-warnings 0 && vitest, chained): all green, 10 files / 91 tests.
 
 ## Gaps
 - No chart rendering in the Explore grid (the result carries chart-ready series). No dashboards/joins/LLM. Saved pivot edit (rename/spec) has API only, no UI. Explore tests log ECONNREFUSED noise from breadcrumbs (harmless).
