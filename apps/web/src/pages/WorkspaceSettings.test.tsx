@@ -18,6 +18,7 @@ vi.mock('@/components/ApprovalSettingsCard', () => ({ ApprovalSettingsCard: () =
 vi.mock('@/components/ValidationSettingsCard', () => ({ ValidationSettingsCard: () => <h2>Independent validation</h2> }));
 vi.mock('@/components/PublicLinksCard', () => ({ PublicLinksCard: () => <h2>Public links</h2> }));
 vi.mock('@/pages/Schedules', () => ({ Schedules: () => <h2>Schedules</h2> }));
+vi.mock('@/pages/ScheduledReports', () => ({ ScheduledReports: () => <h2>Scheduled reports</h2> }));
 vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <h2>Experiment templates</h2> }));
 
 import { WorkspaceSettings } from './WorkspaceSettings';

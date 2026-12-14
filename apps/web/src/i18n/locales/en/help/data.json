@@ -604,5 +604,30 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "scheduledReport": {
+    "title": "Scheduled report",
+    "body": "A metric or saved question sent by email (table plus CSV) and/or to a webhook on a timetable. An alert variant stays silent until a condition holds.",
+    "example": "Example: revenue by region, every Monday 08:00."
+  },
+  "reportSource": {
+    "title": "Report source",
+    "body": "What the report shows. A metric must be approved in Metric definitions, so everyone reads the same number. A saved question reruns its stored plan, never free-form SQL.",
+    "example": "Example: the approved metric monthly_revenue."
+  },
+  "reportAlert": {
+    "title": "Threshold alert",
+    "body": "Sends only when the single number crosses your condition, once per breach. It rearms after the value is back to normal and the quiet period has passed.",
+    "example": "Example: churn_rate greater than 5."
+  },
+  "reportCooldown": {
+    "title": "Quiet period",
+    "body": "Minutes after an alert fires during which it will not fire again, even if the condition still holds. It stops repeated messages about the same problem.",
+    "example": "Example: 1440 means at most one alert a day."
+  },
+  "reportDelivery": {
+    "title": "Delivery",
+    "body": "Email goes to workspace members with a verified email, with the table in the message and a CSV attached. The webhook sends a signed event to the workspace's webhook subscriptions.",
+    "example": "Example: two analysts by email plus a chat webhook."
   }
 }

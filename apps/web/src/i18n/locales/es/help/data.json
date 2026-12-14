@@ -604,5 +604,30 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "scheduledReport": {
+    "title": "Informe programado",
+    "body": "Una métrica o pregunta guardada enviada por correo (tabla y CSV) y/o a un webhook en un horario. La variante alerta calla hasta que se cumple una condición.",
+    "example": "Ejemplo: ingresos por región, cada lunes a las 08:00."
+  },
+  "reportSource": {
+    "title": "Origen del informe",
+    "body": "Lo que muestra el informe. Una métrica debe estar aprobada en Definiciones de métricas, así todos leen el mismo número. Una pregunta guardada repite su plan, nunca SQL libre.",
+    "example": "Ejemplo: la métrica aprobada ingresos_mensuales."
+  },
+  "reportAlert": {
+    "title": "Alerta de umbral",
+    "body": "Solo envía cuando el número cruza tu condición, una vez por incumplimiento. Se rearma cuando el valor vuelve a lo normal y pasa el periodo de silencio.",
+    "example": "Ejemplo: tasa_de_baja mayor que 5."
+  },
+  "reportCooldown": {
+    "title": "Periodo de silencio",
+    "body": "Minutos tras disparar una alerta durante los cuales no volverá a dispararse, aunque la condición siga cumpliéndose. Evita mensajes repetidos del mismo problema.",
+    "example": "Ejemplo: 1440 es como máximo una alerta al día."
+  },
+  "reportDelivery": {
+    "title": "Entrega",
+    "body": "El correo llega a miembros con correo verificado, con la tabla en el mensaje y un CSV adjunto. El webhook envía un evento firmado a las suscripciones de webhook del espacio de trabajo.",
+    "example": "Ejemplo: dos analistas por correo y un webhook a un chat."
   }
 }

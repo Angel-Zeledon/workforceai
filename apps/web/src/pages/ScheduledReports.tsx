@@ -97,7 +97,7 @@ interface EditorProps {
   onSaved: () => void;
 }
 
-export function ReportEditor({ open, wsId, editing, onClose, onSaved }: EditorProps) {
+export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }: EditorProps) {
   const { t, i18n } = useTranslation('settings');
   const tx = t as unknown as Translate;
   const lang = i18n.language.startsWith('es') ? 'es' : 'en';
@@ -654,7 +654,7 @@ export function ScheduledReports() {
           ))}
         </ul>
       )}
-      <ReportEditor
+      <ScheduledReportEditor
         open={editor.open}
         wsId={wsId}
         editing={editor.editing}

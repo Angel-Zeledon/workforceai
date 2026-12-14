@@ -69,5 +69,6 @@ export const LEGACY_SETTINGS_REDIRECTS: Record<string, { section: SettingsSectio
   '/webhooks': { section: 'integrations', hash: 'webhooks' },
   '/git': { section: 'integrations', hash: 'git' },
   '/schedules': { section: 'automation' },
+  '/scheduled-reports': { section: 'automation', hash: 'scheduled-reports' },
   '/templates': { section: 'templates' },
 };

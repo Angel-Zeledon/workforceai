@@ -34,6 +34,7 @@ const ValidationSettingsCard = lazy(() => import('@/components/ValidationSetting
 const ApprovalSettingsCard = lazy(() => import('@/components/ApprovalSettingsCard').then((m) => ({ default: m.ApprovalSettingsCard })));
 const AutodocTemplateCard = lazy(() => import('@/components/automl/AutodocTemplateCard').then((m) => ({ default: m.AutodocTemplateCard })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
+const ScheduledReports = lazy(() => import('@/pages/ScheduledReports').then((m) => ({ default: m.ScheduledReports })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
 const TrainingEnvironments = lazy(() =>
@@ -112,7 +113,16 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
         </div>
       );
     case 'automation':
-      return <Schedules />;
+      return (
+        <div className="space-y-10">
+          <Area id="schedules">
+            <Schedules />
+          </Area>
+          <Area id="scheduled-reports">
+            <ScheduledReports />
+          </Area>
+        </div>
+      );
     case 'compute':
       return (
         <div className="space-y-10">
