@@ -624,5 +624,130 @@
   "validationImport": {
     "title": "Importar una suite",
     "body": "Convierte una suite de Great Expectations o un esquema de pandera en reglas con un analizador propio. Las comprobaciones sin equivalente se indican como omitidas; el código personalizado del archivo nunca se ejecuta."
+  },
+  "dashboardBuilder": {
+    "title": "Panel de control",
+    "body": "Una página de paneles (cifras, tablas, gráficos, notas) sobre tus métricas aprobadas y preguntas guardadas. Cada guardado crea una versión que puedes restaurar. Las cifras se calculan en el servidor con los datos al abrirlo."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "Una cifra, tabla o gráfico. Básalo en una métrica aprobada, para que todos vean la misma definición, o en una pregunta guardada de Pregunta a tus datos. Los gráficos necesitan una columna para agrupar, como mes o región."
+  },
+  "dashboardFilters": {
+    "title": "Filtros del panel de control",
+    "body": "Un rango de fechas o una lista de categorías que se aplica a cada panel que tenga esa columna. Un panel sin la columna ignora el filtro y lo indica. Los valores por defecto se guardan; quien lo ve puede cambiarlos.",
+    "example": "Ejemplo: Región = norte, sur"
+  },
+  "dashboardPlan": {
+    "title": "Pregunta guardada",
+    "body": "El plan de consulta que Pregunta a tus datos muestra en \"Cómo se calculó\". Pégalo para reutilizar aquí esa misma pregunta. Nuestro propio código lo ejecuta sobre los datos guardados: sin SQL ni scripts."
+  },
+  "dashboardShare": {
+    "title": "Enlace de solo lectura",
+    "body": "Un enlace secreto a una instantánea congelada de este panel de control con los filtros puestos ahora. Quien lo tenga ve las cifras sin iniciar sesión, hasta que caduque o lo desactives. Nunca abre tus orígenes de datos."
+  },
+  "dashboardName": {
+    "title": "Nombre del panel",
+    "body": "El nombre que aparece en la lista y arriba de la página. Puedes cambiarlo cuando quieras; cada guardado conserva las versiones anteriores."
+  },
+  "dashboardDescription": {
+    "title": "Descripción",
+    "body": "Una línea corta bajo el título que explica para qué sirve esta página. Texto plano."
+  },
+  "dashboardPanelKind": {
+    "title": "Tipo de bloque",
+    "body": "Número muestra un valor; tabla muestra filas; barras, líneas y sectores dibujan un valor por grupo; texto es una nota. Elige el que responda más rápido."
+  },
+  "dashboardWidth": {
+    "title": "Ancho del bloque",
+    "body": "Cuántas de las 12 columnas de la página ocupa. Con 3 caben cuatro números en una fila; con 12 ocupa todo el ancho. En pantallas pequeñas va uno por fila."
+  },
+  "dashboardText": {
+    "title": "Texto del bloque",
+    "body": "Una nota para quien mira el panel, por ejemplo cómo leer los números. Se muestra como texto plano: nada se ejecuta ni se formatea."
+  },
+  "dashboardPanelTitle": {
+    "title": "Título del bloque",
+    "body": "El encabezado de este bloque. Corto y concreto, como Ventas netas del mes. Los lectores de pantalla lo usan como nombre."
+  },
+  "dashboardSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla o archivo que lee el bloque. Las métricas y las preguntas guardadas pertenecen a una fuente de datos, así que elígela primero."
+  },
+  "dashboardMode": {
+    "title": "Basado en",
+    "body": "Una métrica aprobada da a todos la misma definición de un número. Una pregunta guardada es un plan de consulta de Pregunta a tus datos para lo que una métrica no cubre."
+  },
+  "dashboardMetric": {
+    "title": "Métrica",
+    "body": "Una definición aprobada y versionada, como ventas netas. Si la lista está vacía, nadie ha aprobado aún una métrica en esta fuente de datos."
+  },
+  "dashboardGroup": {
+    "title": "Agrupar por",
+    "body": "La columna que divide la métrica en barras, puntos o sectores, como región o mes. Los gráficos la necesitan; los números y las tablas no."
+  },
+  "dashboardDatePart": {
+    "title": "Parte de la fecha",
+    "body": "Para una columna de fecha: agrupa por año, trimestre, mes, día, día de la semana u hora en lugar de cada valor exacto. Mes convierte filas diarias en una barra por mes."
+  },
+  "dashboardSort": {
+    "title": "Orden",
+    "body": "Qué grupos van primero: el valor mayor, el menor o el orden alfabético de la etiqueta. Usa el alfabético para meses o fechas."
+  },
+  "dashboardRows": {
+    "title": "Filas",
+    "body": "El máximo de grupos o filas que muestra el bloque, hasta 100. Un gráfico de sectores muestra como mucho 12 para que se lean los pequeños."
+  },
+  "dashboardDateColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna sobre la que actúa el filtro de fechas del panel en este bloque. Déjala vacía para usar la columna de tiempo propia de la métrica."
+  },
+  "dashboardLastDays": {
+    "title": "Últimos N días",
+    "body": "Muestra solo los N días más recientes hasta hoy, por ejemplo 30. Al fijarlo se borran las fechas Desde y Hasta."
+  },
+  "dashboardFrom": {
+    "title": "Fecha desde",
+    "body": "El primer día que se incluye. Déjala vacía para no poner inicio. Solo se filtran los bloques con columna de fecha."
+  },
+  "dashboardTo": {
+    "title": "Fecha hasta",
+    "body": "El último día que se incluye. Déjala vacía para no poner fin. Solo se filtran los bloques con columna de fecha."
+  },
+  "dashboardCategoryFilter": {
+    "title": "Filtro por categoría",
+    "body": "Escribe uno o más valores separados por comas, como norte, sur. Solo se cuentan las filas con esos valores en los bloques que tienen la columna."
+  },
+  "dashboardFilterLabel": {
+    "title": "Etiqueta del filtro",
+    "body": "El nombre que ve quien mira el panel, como Región. Texto plano."
+  },
+  "dashboardFilterColumn": {
+    "title": "Columna del filtro",
+    "body": "La columna sobre la que actúa el filtro. En un rango de fechas, déjala vacía para usar la columna de fecha de cada bloque."
+  },
+  "dashboardFilterDefs": {
+    "title": "Filtros de este panel",
+    "body": "Los filtros que ve quien mira el panel. Un rango de fechas y algunos filtros por categoría actúan en todos los bloques que tienen la columna y se guardan con el panel."
+  },
+  "dashboardVersions": {
+    "title": "Versiones",
+    "body": "Cada guardado añade una versión; la más reciente es la vigente. Restaurar una antigua añade una versión nueva con ese contenido, así que no se pierde nada."
+  },
+  "dashboardExpiry": {
+    "title": "Caducidad del enlace",
+    "body": "Pasado este plazo el enlace deja de funcionar. También puedes desactivarlo antes desde la lista de enlaces activos."
+  },
+  "dashboardLinks": {
+    "title": "Enlaces activos",
+    "body": "Enlaces que siguen abiertos. Cada uno muestra la instantánea tomada al crearlo; al desactivarlo termina el acceso de inmediato."
+  },
+  "dashboardUsage": {
+    "title": "Paneles usados",
+    "body": "Cuántos paneles guarda este espacio de trabajo del máximo de las cuentas de evaluación. Elimina uno que ya no uses para hacer sitio."
+  },
+  "dashboardPanels": {
+    "title": "Bloques",
+    "body": "Cuántos bloques tiene este panel. Un panel admite hasta 24."
   }
 }

@@ -305,6 +305,8 @@
       "labeling": "Data labeling",
       "labelingProject": "Data labeling",
       "featureStore": "Feature store",
+      "dashboards": "Dashboards",
+      "dashboard": "Dashboard",
       "trainingJobs": "Training jobs",
       "newTrainingJob": "New training job",
       "trainingJob": "Training job",

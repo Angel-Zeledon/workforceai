@@ -36,7 +36,9 @@ const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) 
 const TrackingRuns = lazy(() => import('@/pages/TrackingRuns').then((m) => ({ default: m.TrackingRuns })));
 const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) => ({ default: m.TrackingCompare })));
 const Dashboards = lazy(() => import('@/pages/Dashboards').then((m) => ({ default: m.Dashboards })));
-const DashboardView = lazy(() => import('@/pages/DashboardView').then((m) => ({ default: m.DashboardView })));
+const RunBoardView = lazy(() => import('@/pages/RunBoardView').then((m) => ({ default: m.RunBoardView })));
+const RunBoards = lazy(() => import('@/pages/RunBoards').then((m) => ({ default: m.RunBoards })));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const Reports = lazy(() => import('@/pages/Reports').then((m) => ({ default: m.Reports })));
 const ReportEditor = lazy(() => import('@/pages/ReportEditor').then((m) => ({ default: m.ReportEditor })));
 const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));
@@ -166,9 +168,11 @@ function AppRoutes() {
         {/* Workspace-wide lists: where the sidebar lands when no project can be resolved. */}
         <Route path="/workspaces/:wsId/runs" element={<WorkspaceRuns />} />
         <Route path="/workspaces/:wsId/pipelines" element={<WorkspacePipelines />} />
-        <Route path="/workspaces/:wsId/reports" element={<Reports />} />
         <Route path="/workspaces/:wsId/dashboards" element={<Dashboards />} />
-        <Route path="/workspaces/:wsId/dashboards/:dashId" element={<DashboardView />} />
+        <Route path="/workspaces/:wsId/dashboards/:dashboardId" element={<DashboardPage />} />
+        <Route path="/workspaces/:wsId/reports" element={<Reports />} />
+        <Route path="/workspaces/:wsId/runboards" element={<RunBoards />} />
+        <Route path="/workspaces/:wsId/runboards/:dashId" element={<RunBoardView />} />
         <Route path="/workspaces/:wsId/reports/:reportId" element={<ReportEditor />} />
         <Route path="/workspaces/:wsId/orchestration" element={<Orchestration />} />
         <Route path="/workspaces/:wsId/orchestration/:pipelineId" element={<OrchestrationDetail />} />

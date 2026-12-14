@@ -4,6 +4,15 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type {
+  DashboardDetail,
+  DashboardList,
+  DashboardRender,
+  DashboardShareCreated,
+  DashboardSpec,
+  DashboardVersionRow,
+  RenderFilters,
+} from '@/api/dashboardTypes';
 import type { ExplanationError, ExplanationInfo, ExplanationItem } from '@/api/rai';
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
@@ -2884,6 +2893,45 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns/${turn_id}`).then((r) => r.data),
   clear: (data_source_id: string) =>
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
+};
+
+export const dashboardsApi = {
+  list: (workspace_id: string) =>
+    api.get<DashboardList>(`/workspaces/${workspace_id}/dashboards`).then((r) => r.data),
+  create: (workspace_id: string, spec: DashboardSpec, note?: string) =>
+    api
+      .post<DashboardDetail>(`/workspaces/${workspace_id}/dashboards`, { spec, note })
+      .then((r) => r.data),
+  get: (id: string, version?: number) =>
+    api
+      .get<DashboardDetail>(`/dashboards/${id}`, { params: version ? { version } : undefined })
+      .then((r) => r.data),
+  /** Saves a new version; `base_version` must be the one you edited (else 409). */
+  save: (id: string, spec: DashboardSpec, base_version: number, note?: string) =>
+    api.patch<DashboardDetail>(`/dashboards/${id}`, { spec, base_version, note }).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/dashboards/${id}`).then((r) => r.data),
+  versions: (id: string) =>
+    api
+      .get<{ current_version: number; items: DashboardVersionRow[] }>(`/dashboards/${id}/versions`)
+      .then((r) => r.data),
+  restore: (id: string, version: number) =>
+    api.post<DashboardDetail>(`/dashboards/${id}/restore`, { version }).then((r) => r.data),
+  render: (id: string, filters?: RenderFilters, version?: number) =>
+    api
+      .get<DashboardRender>(`/dashboards/${id}/render`, {
+        params: {
+          ...(filters && Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}),
+          ...(version ? { version } : {}),
+        },
+      })
+      .then((r) => r.data),
+  shares: (id: string) =>
+    api
+      .get<{ sharing_enabled: boolean; items: DashboardShareRow[] }>(`/dashboards/${id}/shares`)
+      .then((r) => r.data),
+  share: (id: string, body: { expires_in_days: number | null; filters?: RenderFilters }) =>
+    api.post<DashboardShareCreated>(`/dashboards/${id}/shares`, body).then((r) => r.data),
+  unshare: (share_id: string) => api.delete<void>(`/dashboard-shares/${share_id}`).then((r) => r.data),
 };
 
 export const extractApi = {

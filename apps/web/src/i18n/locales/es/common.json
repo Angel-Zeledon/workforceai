@@ -305,6 +305,8 @@
       "labeling": "Etiquetado de datos",
       "labelingProject": "Etiquetado de datos",
       "featureStore": "Almacén de variables",
+      "dashboards": "Paneles de control",
+      "dashboard": "Panel de control",
       "trainingJobs": "Trabajos de entrenamiento",
       "newTrainingJob": "Nuevo trabajo de entrenamiento",
       "trainingJob": "Trabajo de entrenamiento",

@@ -136,6 +136,8 @@
     "labeling": "Data labeling",
     "labelingProject": "Data labeling",
     "featureStore": "Feature store",
+    "dashboards": "Dashboards",
+    "dashboard": "Dashboard",
     "trainingJobs": "Training jobs",
     "newTrainingJob": "New training job",
     "trainingJob": "Training job",
@@ -154,6 +156,7 @@
   },
   "serviceStatus": "Service status",
   "subItems": {
-    "featureStore": "Feature store"
+    "featureStore": "Feature store",
+    "dashboards": "Dashboards"
   }
 }

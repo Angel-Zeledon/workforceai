@@ -3473,6 +3473,59 @@ class MetricVersion(UUIDMixin, TimestampMixin, Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Dashboard(UUIDMixin, TimestampMixin, Base):
+    """A workspace dashboard (package ``dashboards``): panels over governed metrics and saved queries.
+
+    The content lives in :class:`DashboardVersion` rows; every edit adds one.
+    """
+
+    __tablename__ = "dashboards"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DashboardVersion(UUIDMixin, TimestampMixin, Base):
+    """One saved document of a dashboard (title, global filters, panels)."""
+
+    __tablename__ = "dashboard_versions"
+    __table_args__ = (UniqueConstraint("dashboard_id", "version", name="uq_dashboard_version"),)
+
+    dashboard_id: Mapped[str] = mapped_column(
+        ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class DashboardShare(UUIDMixin, TimestampMixin, Base):
+    """A public read-only link to a frozen render of a dashboard (only the token's SHA-256 is stored)."""
+
+    __tablename__ = "dashboard_shares"
+
+    dashboard_id: Mapped[str] = mapped_column(
+        ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    filters: Mapped[dict | None] = mapped_column(JSON)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
     """Zero-shot labeling / extraction on a text column (package ``llm_extract``).
 
