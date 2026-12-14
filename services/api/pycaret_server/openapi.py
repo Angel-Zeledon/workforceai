@@ -524,6 +524,7 @@ TAGS: list[dict[str, str]] = [
         "name": "agent-evaluation",
         "description": "Conversation and agent evaluation: multi-turn judges over sessions, tool-call metrics, simulated users, and a playground that runs registry prompt versions against gateway endpoints and links back to traces.",
     },
+    {"name": "fleet-ops", "description": "The fleet of endpoints on one screen (health, SLO error budgets, drift, cost, owner), batch rollback / scale / pause with approval, the platform autoscaler of pool-hosted runtimes, pod logs, on-call runbooks and the text / embedding drift view."},
     {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
     {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
     {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},

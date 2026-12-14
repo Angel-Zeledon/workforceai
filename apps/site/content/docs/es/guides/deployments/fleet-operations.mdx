@@ -1,0 +1,81 @@
+---
+sourceHash: "846a95dfc50c"
+title: "Operación de la flota: todos los endpoints, presupuestos, acciones por lotes y guardia"
+description: "Ve todos los endpoints en una pantalla, sigue los presupuestos de errores, actúa sobre varios a la vez con aprobación, deja que la plataforma escale runtimes, lee los logs de los pods y adjunta runbooks a las alertas."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Cuando operas más de unos pocos endpoints, necesitas un lugar donde ver cuáles te necesitan. **Despliegues, Flota** es ese lugar.
+
+## La tabla de la flota
+
+Una fila por endpoint activo o en pausa:
+
+| Columna | Qué te dice |
+|---|---|
+| **Salud** | **Crítico** (SLO incumplido, presupuesto de errores agotado o gastándose rápido), **Degradado** (alerta abierta, aviso de presupuesto o un runtime que no responde), **Sano**, **Inactivo** (sin llamadas aún) o **En pausa**. |
+| **Latencia p95** | El p95 más reciente y, debajo, la meta del SLO. |
+| **Presupuesto de errores** | La parte de la tolerancia de errores de 30 días que aún queda, según el [SLO de tasa de errores](/docs/monitoring/slos-and-load-tests/) del endpoint. |
+| **Deriva** | Cuánto se alejó la última ventana cerrada del monitoreo respecto a la referencia. |
+| **Solicitudes**, **Costo**, **Responsable** | El tráfico de 30 días, lo que costó servir (con los precios unitarios del espacio de trabajo) y quién creó el endpoint. |
+| **Alertas** | Alertas de monitoreo abiertas, runbooks y pipelines conectados al endpoint. |
+
+Selecciona el encabezado de una columna para ordenar; filtra por salud, por dónde corre el endpoint (en la API o en un runtime dedicado) o por alertas abiertas. Abre una fila para ver las cifras del presupuesto, los runbooks y flujos por incumplimiento del endpoint, y su deriva de texto y embeddings.
+
+### Presupuestos de errores y ritmo de gasto
+
+Si un endpoint tiene una meta de tasa de errores, por ejemplo 1 %, su **presupuesto** es esa parte de las solicitudes de los últimos 30 días. El **ritmo de gasto** de una ventana corta es su tasa de errores dividida por la meta: 1x gasta el presupuesto justo en 30 días, 14,4x lo gasta en unos dos días. El estado es **Crítico** cuando el ritmo de 1 hora y el de 6 horas son al menos 14,4x, **Aviso** con 6x en seis horas y **Agotado** cuando el presupuesto se acabó.
+
+## Acciones por lotes
+
+Selecciona filas y elige **Volver atrás**, **Escalar**, **Pausar** o **Reanudar**. El diálogo muestra primero un plan: qué haría cada endpoint y cuáles se omiten, y por qué.
+
+- **Volver atrás** devuelve cada endpoint al modelo que servía antes del actual, con las mismas comprobaciones que un retroceso individual (validación independiente, recálculo de la regla de decisión).
+- **Escalar** cambia las réplicas mínimas, máximas o actuales del runtime de servicio donde corre cada endpoint. Los endpoints que comparten runtime cuentan una sola vez.
+- **Pausar** y **Reanudar** apagan y encienden el endpoint. No se borra nada.
+
+Volver atrás, pausar y cualquier lote de más de un endpoint esperan a otra persona aprobadora (administración del espacio de trabajo o aprobadores designados; si solo hay un administrador, puede aprobar lo suyo). El lote aparece en la bandeja de aprobaciones y en **Acciones por lotes**. Cada endpoint se procesa por separado: el lote termina **Hecho**, **Hecho en parte** o **Falló**, con una línea por endpoint. Cada paso queda en el registro de auditoría. Una cuenta de evaluación alojada admite 20 acciones por lotes al día y 10 endpoints por lote.
+
+## El autoescalador de la plataforma
+
+Los runtimes que corren en un [pool de cómputo](/docs/self-hosting/serving-runtimes/) pueden ser escalados por la plataforma en lugar de por un objeto HPA o KEDA. Está apagado hasta que el operador del servidor define `PYCARET_FLEET_AUTOSCALER_ENABLED=1`, y cada runtime lo activa en **Ajustes, Cómputo, Runtimes de servicio, Escalado y logs**.
+
+En cada ciclo de servicio (30 segundos por defecto) lee el tráfico de los endpoints del runtime y fija las réplicas:
+
+- metas de ritmo de solicitudes: las réplicas siguen las solicitudes por segundo;
+- metas de latencia: una réplica más cuando el p95 supera la meta, una menos cuando está por debajo de su mitad;
+- escala a cero: pasado el tiempo de inactividad (10 minutos por defecto) el runtime baja a 0 réplicas. Una solicitud que no encuentra pod lo despierta en el siguiente paso; la primera respuesta espera un arranque en frío de 10 a 60 segundos, así que deja activo el **respaldo en proceso** o haz que quien llama reintente un 503;
+- subir es inmediato (como mucho dos réplicas por paso); bajar espera un enfriamiento y se hace de una réplica en una;
+- las metas de CPU siguen en manos del HPA del clúster, porque la plataforma no lee las métricas de los pods.
+
+Un runtime que controla la plataforma se despliega sin objetos HPA ni KEDA, para que nunca se peleen. Si ya usas KEDA, deja el autoescalador apagado y usa los manifiestos generados.
+
+## Pods y logs
+
+Para un runtime en un pool de cómputo, la administración puede listar sus pods (fase, reinicios, nodo) y leer las últimas líneas de sus logs (hasta 2000), incluida la ejecución anterior de un contenedor que se reinició. Solo se pueden leer los pods que llevan la etiqueta del espacio de trabajo. Los tokens, contraseñas y credenciales en URLs se ocultan antes de que las líneas salgan del servidor.
+
+## Runbooks y "al incumplirse, ejecutar un pipeline"
+
+Un **runbook** es una lista corta para quien está de guardia, asociada a un incumplimiento de SLO (`slo_breach`), a una métrica de monitoreo (`monitor:<métrica>`), a cualquier alerta de monitoreo (`monitor:*`) o a todo (`*`), para todo el espacio de trabajo o para un endpoint. Los primeros pasos y el enlace viajan en la carga del webhook de la alerta (`runbooks`), así que el aviso ya dice qué hacer.
+
+Para iniciar un [pipeline](/docs/guides/pipelines/orchestration/) cuando algo se incumple, añade un **flujo por incumplimiento** al endpoint (o un disparador de tipo *Alerta de monitoreo* o *Incumplimiento de SLO* en el pipeline). Valen las reglas de siempre: una espera entre ejecuciones para que una tormenta de alertas inicie una sola, y el límite diario de ejecuciones del espacio de trabajo. El pipeline recibe el id del endpoint y los datos de la alerta como parámetros. Pon un paso de aprobación para todo lo arriesgado: una alerta nunca revierte un modelo por sí sola.
+
+## Deriva de texto y embeddings
+
+En **Despliegues, Salud**, elige un endpoint con columnas de texto o embeddings para ver, ventana por ventana, el cambio en la longitud del texto, en el uso de palabras y las palabras nunca vistas para el texto, y la distancia entre centroides y el MMD para los embeddings, con los niveles de vigilar y alarma como líneas punteadas. Elige las columnas en los ajustes del monitor del endpoint.
+
+## Desde la API
+
+| Llamada | Qué hace |
+|---|---|
+| `GET /api/v1/workspaces/{ws}/fleet` | La tabla de la flota (`q`, `health`, `mode`, `alerting`, `sort`, `order`, `limit`, `offset`). |
+| `POST /api/v1/workspaces/{ws}/fleet/actions` | `{"action": "pause", "targets": [{"kind": "deployment", "id": "..."}], "dry_run": true}` planifica; sin `dry_run` solicita. |
+| `POST /api/v1/fleet/actions/{id}/approve` o `reject` | Decide un lote pendiente. |
+| `PUT /api/v1/serving-runtimes/{id}/autoscale` | Activa o desactiva el autoescalador de un runtime. |
+| `GET /api/v1/workspaces/{ws}/fleet/pods?scope=runtime&id=...` | Pods de un runtime; los logs en `.../fleet/pods/{pod}/logs`. |
+| `GET /api/v1/workspaces/{ws}/runbooks` | Los runbooks (`deployment_id` y `event` los acotan). |
+| `GET /api/v1/deployments/{id}/embedding-drift` | La serie de deriva de texto y embeddings. |
+
+Los logs de pods y el autoescalador se han probado contra un clúster en memoria; pruébalos contra tu propio clúster en un espacio de nombres de pruebas antes de depender de ellos.

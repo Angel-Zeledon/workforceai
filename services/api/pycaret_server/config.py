@@ -179,6 +179,13 @@ class PlanLimits(BaseModel):
     # ``None`` = unlimited.
     max_glossary_terms: int | None = Field(default=None, ge=0)
     max_catalog_llm_per_day: int | None = Field(default=None, ge=0)
+    # w2-ops-fleet: batch fleet actions per UTC day, targets in one batch, runbooks, breach
+    # workflows (monitor / SLO alert -> pipeline) and runtimes the platform autoscaler may drive.
+    max_fleet_actions_per_day: int | None = Field(default=None, ge=0)
+    max_fleet_action_targets: int | None = Field(default=None, ge=1)
+    max_runbooks: int | None = Field(default=None, ge=0)
+    max_breach_workflows: int | None = Field(default=None, ge=0)
+    max_autoscale_policies: int | None = Field(default=None, ge=0)
 
     # Feature store: feature views (latest versions, not archived) and rows
     # held in the online store, per workspace. ``None`` = unlimited.
@@ -422,6 +429,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_transform_models": 10,
         "max_transform_runs_per_day": 50,
         "max_backfill_partitions": 31,
+        "max_fleet_actions_per_day": 20,
+        "max_fleet_action_targets": 10,
+        "max_runbooks": 25,
+        "max_breach_workflows": 5,
+        "max_autoscale_policies": 3,
         "max_data_contracts": 10,
         "max_glossary_terms": 100,
         "max_catalog_llm_per_day": 20,
@@ -1196,6 +1208,12 @@ class Settings(BaseSettings):
     deploy_target_sync_batch: int = Field(25, ge=1)
     # Container image of the vLLM engine (Apache-2.0); pin a tag in production.
     deploy_vllm_image: str = "vllm/vllm-openai:latest"
+    # ops-fleet: the platform autoscaler (scale to zero, rps / latency targets) patches the
+    # replicas of runtimes that run on a compute pool. Operator opt-in: off = only the generated
+    # HPA / KEDA manifests scale. Pod logs: lines one request may read, and the overall byte cap.
+    fleet_autoscaler_enabled: bool = False
+    fleet_pod_log_max_lines: int = Field(2000, ge=10, le=20000)
+    fleet_pod_log_max_bytes: int = Field(512_000, ge=1024)
     # Async predictions: rows per request, how long a result is kept, and the
     # self-hosted ceiling of requests waiting per workspace.
     async_predict_max_rows: int = Field(10_000, ge=1)

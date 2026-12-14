@@ -81,6 +81,7 @@ def kubernetes(
     *,
     image: str = "ghcr.io/mymlflow/api:latest",
     node_selector: dict[str, str] | None = None,
+    controller: bool = False,
 ) -> str:
     name = k8s_name(rt)
     labels = {"app.kubernetes.io/name": "mymlflow", "app.kubernetes.io/component": name}
@@ -153,7 +154,11 @@ def kubernetes(
         "spec": {"selector": labels, "ports": [{"name": "http", "port": port, "targetPort": port}]},
     }
     docs: list[dict[str, Any]] = [deployment, service]
-    scaler = _vllm_scaler(rt, name) if is_vllm else _scaler(rt, name)
+    # ``controller``: the platform autoscaler (ops_fleet) owns the replica count, so no HPA /
+    # ScaledObject is generated and the Deployment keeps its minimum until the controller moves it.
+    scaler = None if controller else (_vllm_scaler(rt, name) if is_vllm else _scaler(rt, name))
+    if controller:
+        deployment["spec"]["replicas"] = max(1, int(rt.min_replicas))
     if scaler is not None:
         docs.append(scaler)
     header = (
@@ -355,5 +360,7 @@ def compose(rt: ServingRuntime) -> str:
     return header + text
 
 
-def render(rt: ServingRuntime, fmt: str, *, node_selector: dict[str, str] | None = None) -> str:
-    return compose(rt) if fmt == "compose" else kubernetes(rt, node_selector=node_selector)
+def render(
+    rt: ServingRuntime, fmt: str, *, node_selector: dict[str, str] | None = None, controller: bool = False
+) -> str:
+    return compose(rt) if fmt == "compose" else kubernetes(rt, node_selector=node_selector, controller=controller)

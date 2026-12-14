@@ -268,8 +268,13 @@ class KubeClient:
             headers={"Content-Type": "application/merge-patch+json"},
         )
 
-    def pod_log(self, name: str, *, tail: int = 200) -> str:
-        out = self.request("GET", self._path("Pod", name) + "/log", params={"tailLines": str(int(tail))})
+    def pod_log(self, name: str, *, tail: int = 200, container: str | None = None, previous: bool = False) -> str:
+        params = {"tailLines": str(int(tail))}
+        if container:
+            params["container"] = container
+        if previous:
+            params["previous"] = "true"
+        out = self.request("GET", self._path("Pod", name) + "/log", params=params)
         return out if isinstance(out, str) else ""
 
     def can(self, verb: str, resource: str, group: str = "") -> bool:
@@ -311,6 +316,8 @@ class MemoryKube:
         self.objects: dict[tuple[str, str], dict[str, Any]] = {}
         self.calls: list[tuple[str, str, str]] = []
         self.fail_create: KubeError | None = None
+        #: ``(pod, container or "", previous) -> text`` returned by :meth:`pod_log` (tests, demos).
+        self.logs: dict[tuple[str, str, bool], str] = {}
 
     def close(self) -> None:
         return None
@@ -386,8 +393,10 @@ class MemoryKube:
             obj[k] = {**(obj.get(k) or {}), **v} if isinstance(v, dict) else v
         return obj
 
-    def pod_log(self, name: str, *, tail: int = 200) -> str:
-        return ""
+    def pod_log(self, name: str, *, tail: int = 200, container: str | None = None, previous: bool = False) -> str:
+        text = self.logs.get((name, container or "", previous)) or self.logs.get((name, "", previous)) or ""
+        lines = text.splitlines()
+        return "\n".join(lines[-int(tail):]) + ("\n" if lines else "")
 
     def can(self, verb: str, resource: str, group: str = "") -> bool:
         return True

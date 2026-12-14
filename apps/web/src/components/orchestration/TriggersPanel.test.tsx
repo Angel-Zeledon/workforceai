@@ -27,6 +27,13 @@ describe('buildTriggerConfig', () => {
     expect(buildTriggerConfig('drift_alert', { ...form, deploymentId: 'd1' })).toEqual({ deployment_id: 'd1' });
     expect(buildTriggerConfig('git_push', { ...form, repoId: 'r1' })).toEqual({ repo_id: 'r1', branches: ['main', 'dev'] });
     expect(buildTriggerConfig('webhook', form)).toEqual({});
+    // ops-fleet: on breach run a pipeline.
+    expect(buildTriggerConfig('slo_breach', form)).toEqual({});
+    expect(buildTriggerConfig('slo_breach', { ...form, deploymentId: 'd1' })).toEqual({ deployment_id: 'd1' });
+    expect(buildTriggerConfig('monitor_alert', { ...form, deploymentId: 'd1', ruleId: ' r1 ' })).toEqual({
+      deployment_id: 'd1',
+      rule_id: 'r1',
+    });
   });
   it('knows which kinds need a field', () => {
     expect(triggerFormValid('data_arrival', {})).toBe(false);

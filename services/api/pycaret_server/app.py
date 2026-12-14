@@ -1130,6 +1130,11 @@ def create_app() -> FastAPI:
 
     register_email_notifier(email_notifier)
 
+    # Fleet operations (ops-fleet): fleet table, batch actions, autoscaler, pod logs, runbooks.
+    from pycaret_server.api import ops_fleet as ops_fleet_api
+
+    app.include_router(ops_fleet_api.router, prefix="/api/v1")
+
     # AI agents (agent runtime): versioned specs, governed tools, approvals, traces.
     from pycaret_server.agent_runtime.platform import set_app as _agentrt_set_app
     from pycaret_server.api import agent_runtime as agent_runtime_api

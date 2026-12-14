@@ -450,14 +450,18 @@
       "data_arrival": "New data",
       "drift_alert": "Drift alert",
       "webhook": "Webhook",
-      "git_push": "Git push"
+      "git_push": "Git push",
+      "monitor_alert": "Monitor alert",
+      "slo_breach": "SLO breach"
     },
     "triggerHelp": {
       "schedule": "Runs on a cron expression or every N minutes, in UTC.",
       "data_arrival": "Runs when a data source gets a new version.",
       "drift_alert": "Runs when a drift alert opens for a deployment (or any deployment).",
       "webhook": "Runs when another system calls the hook URL with the secret.",
-      "git_push": "Runs when a push reaches the listed branches of a connected repository."
+      "git_push": "Runs when a push reaches the listed branches of a connected repository.",
+      "monitor_alert": "Runs when a monitoring alert opens for a deployment (optionally one alert rule).",
+      "slo_breach": "Runs when a deployment's latency or error SLO goes into breach."
     },
     "triggers": {
       "secretOnce": "Copy this secret now. It is shown only once.",
@@ -478,7 +482,8 @@
       "repoId": "Repository id",
       "branches": "Branches (comma separated)",
       "secretNote": "A secret is created for this trigger and shown once.",
-      "create": "Add trigger"
+      "create": "Add trigger",
+      "ruleIdOptional": "Alert rule id (empty = any rule)"
     },
     "export": {
       "format": "Format",

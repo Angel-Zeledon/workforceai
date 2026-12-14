@@ -125,6 +125,15 @@ EXTRA = {
     # agents-ship: stored on an evaluation step / evaluation run, never raised as an ApiError.
     "agent_eval_simulated": "Evaluation run: this action was recorded but not executed.",
     "agent_eval_failed": "The evaluation could not be scored because of an unexpected error.",
+    # ops-fleet: why one target of a batch action was skipped or failed: stored in the batch's
+    # ``results`` (``ops_fleet.actions``), never raised as an ApiError.
+    "fleet_no_previous_model": "There is no previous model to go back to.",
+    "fleet_target_not_deployment": "This action works on deployments, not runtimes.",
+    "fleet_already_paused": "It is already paused.",
+    "fleet_already_active": "It is already active.",
+    "fleet_not_dedicated": "It does not run on a dedicated serving runtime.",
+    "fleet_runtime_already_in_batch": "Its runtime is already in this batch.",
+    "fleet_target_failed": "The action failed because of an unexpected error.",
     # Prediction sink: stored on the sink / destination row (``pred_sink.hooks`` / ``writeback``), never raised.
     "pred_sink_ingest_failed": "The latest predictions could not be added to the published table.",
     "pred_sink_write_failed": "The predictions could not be written to the database.",

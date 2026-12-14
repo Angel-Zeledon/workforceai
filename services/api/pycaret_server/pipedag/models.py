@@ -135,7 +135,7 @@ class PipedagTrigger(UUIDMixin, TimestampMixin, Base):
     pipeline_id: Mapped[str] = mapped_column(
         ForeignKey("pipedag_pipelines.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    #: ``schedule`` ``data_arrival`` ``drift_alert`` ``webhook`` ``git_push``
+    #: ``schedule`` ``data_arrival`` ``drift_alert`` ``webhook`` ``git_push`` ``monitor_alert`` ``slo_breach``
     kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)

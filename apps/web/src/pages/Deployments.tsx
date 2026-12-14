@@ -1,7 +1,7 @@
 /**
  * /workspaces/:wsId/deployments — workspace-level deployments list.
  *
- * Tabs: Endpoints (the list) and Health (alert rules, metrics and drift,
+ * Tabs: Endpoints (the list), Fleet (every endpoint with SLO, budget, drift, cost; batch actions) and Health (alert rules, metrics and drift,
  * formerly the /monitoring and /drift pages).
  *
  * Shows every active / paused / archived deployment in the workspace, with
@@ -19,6 +19,8 @@ import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
 import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
 import { RecommendersBody } from '@/components/recsys/RecommendersBody';
+import { EmbeddingDriftSection } from '@/components/fleet/EmbeddingDriftSection';
+import { FleetTab } from '@/components/fleet/FleetTab';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import type { ModelIdentity } from '@/api/types';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -49,6 +51,7 @@ export function Deployments() {
   const tab = useUrlTab({
     tabs: [
       { value: 'endpoints', label: t('deployments.tabs.endpoints') },
+      { value: 'fleet', label: t('deployments.tabs.fleet') },
       { value: 'health', label: t('deployments.tabs.health') },
       { value: 'recommender', label: t('deployments.tabs.recommender') },
     ],
@@ -104,10 +107,13 @@ export function Deployments() {
       <div {...tab.panelProps}>
         {tab.value === 'recommender' ? (
           <RecommendersBody wsId={wsId} />
+        ) : tab.value === 'fleet' ? (
+          <FleetTab wsId={wsId} />
         ) : tab.value === 'health' ? (
           <div className="space-y-8">
             <MonitoringBody wsId={wsId} />
             <DriftBody wsId={wsId} />
+            <EmbeddingDriftSection wsId={wsId} />
           </div>
         ) : (
           <>

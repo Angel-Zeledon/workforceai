@@ -194,7 +194,22 @@ def _open(
     db.commit()
     if rule.get("retrain"):
         alert.retrain = trigger_retrain(db, dep)
+    _run_workflows(db, alert)
     return alert
+
+
+def _run_workflows(db: Session, alert: MonitorAlert) -> None:
+    """ops-fleet: pipelines wired to monitor alerts ("on breach run workflow X"). Never raises."""
+    try:
+        from pycaret_server.pipedag import triggers as pipedag_triggers
+
+        res = pipedag_triggers.on_monitor_alert(db, alert)
+        if res:
+            alert.notifications = {**(alert.notifications or {}), "workflows": [r.get("status") for r in res]}
+            db.commit()
+    except Exception:  # noqa: BLE001 - the alert stands even if a pipeline cannot start
+        db.rollback()
+        _log.warning("monitor alert workflow hook failed for %s", alert.id, exc_info=True)
 
 
 def notify(
@@ -205,6 +220,12 @@ def notify(
     from pycaret_server.notifications import _fire_webhook
 
     body = payload(alert, dep)
+    try:
+        from pycaret_server.ops_fleet.runbooks import links_for
+
+        body["runbooks"] = links_for(db, alert.workspace_id, dep.id, f"monitor:{alert.metric}")
+    except Exception:  # noqa: BLE001 - a missing runbook never blocks the page
+        body["runbooks"] = []
     out: dict[str, str] = {"webhook_event": _fire_webhook("monitor.alert", body)}
     for i, ch in enumerate(rule.get("channels") or []):
         fired = {

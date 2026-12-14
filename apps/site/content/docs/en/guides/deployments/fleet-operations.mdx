@@ -1,0 +1,80 @@
+---
+title: "Fleet operations: every endpoint, budgets, batch actions and on-call"
+description: "See all endpoints on one screen, track error budgets, act on several at once with approval, let the platform scale runtimes, read pod logs and attach runbooks to alerts."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+When you run more than a few endpoints, you need one place to see which ones need you. **Deployments, Fleet** is that place.
+
+## The fleet table
+
+One row per active or paused endpoint:
+
+| Column | What it tells you |
+|---|---|
+| **Health** | **Critical** (SLO in breach or error budget spent or burning fast), **Degraded** (open alert, budget warning, or a runtime that does not answer), **Healthy**, **Idle** (no calls yet) or **Paused**. |
+| **p95 latency** | The latest p95 and, below it, the SLO target. |
+| **Error budget** | The share of the 30-day error allowance still left, from the endpoint's [error-rate SLO](/docs/monitoring/slos-and-load-tests/). |
+| **Drift** | How far the newest closed monitoring window moved from the reference. |
+| **Requests**, **Cost**, **Owner** | Traffic over 30 days, what serving cost (priced with the workspace's unit prices), and who created the endpoint. |
+| **Alerts** | Open monitoring alerts, runbooks and pipelines wired to the endpoint. |
+
+Select a column header to sort; filter by health, by where the endpoint runs (in the API or on a dedicated runtime) or by open alerts. Open a row for the budget numbers, the endpoint's runbooks and breach workflows, and its text and embedding drift.
+
+### Error budgets and burn rate
+
+If an endpoint has an error-rate target, for example 1 %, its **budget** is that share of the requests of the last 30 days. The **burn rate** of a short window is its error rate divided by the target: 1x spends the budget exactly in 30 days, 14.4x spends it in about two days. The state is **Critical** when both the 1 hour and the 6 hour burn are at least 14.4x, **Warning** at 6x over six hours, and **Exhausted** when the budget is gone.
+
+## Batch actions
+
+Select rows and choose **Roll back**, **Scale**, **Pause** or **Resume**. The dialog first shows a plan: what each endpoint would do and which ones are skipped, and why.
+
+- **Roll back** returns each endpoint to the model that served before the current one, through the same checks as a single rollback (independent validation, decision rule recalculation).
+- **Scale** changes the minimum, maximum or current replicas of the serving runtime each endpoint runs on. Endpoints that share a runtime count once.
+- **Pause** and **Resume** switch the endpoint off and on. Nothing is deleted.
+
+Rollback, pause and any batch with more than one endpoint wait for another approver (a workspace admin or a designated approver; in a workspace with one admin that admin can approve their own). The batch appears in the approvals inbox and under **Batch actions**. Each endpoint is processed on its own: the batch ends **Done**, **Partly done** or **Failed**, with one line per endpoint. Every step is written to the audit log. A hosted evaluation account allows 20 batch actions per day and 10 endpoints per batch.
+
+## The platform autoscaler
+
+Runtimes that run on a [compute pool](/docs/self-hosting/serving-runtimes/) can be scaled by the platform instead of by an HPA or KEDA object. It is off until the server operator sets `PYCARET_FLEET_AUTOSCALER_ENABLED=1`, and each runtime opts in under **Settings, Compute, Serving runtimes, Scaling and logs**.
+
+Every serving tick (30 seconds by default) it reads the traffic of the runtime's endpoints and sets the replicas:
+
+- request-rate targets: replicas follow the requests per second;
+- latency targets: one replica more when p95 is over the target, one less when it is under half of it;
+- scale to zero: after the idle time (10 minutes by default) the runtime goes to 0 replicas. A request that finds no pod wakes it on the next step; the first answer waits for a cold start of 10 to 60 seconds, so keep **fallback to in-process** on, or have callers retry a 503;
+- scaling up is immediate (at most two replicas per step), scaling down waits for a cooldown and moves one replica at a time;
+- CPU targets stay with the cluster's HPA, because the platform does not read pod metrics.
+
+A runtime the platform controls is deployed without HPA or KEDA objects so the two never fight. If you run KEDA yourself, leave the autoscaler off and use the generated manifests.
+
+## Pods and logs
+
+For a runtime on a compute pool, admins can list its pods (phase, restarts, node) and read the last lines of their logs (up to 2000), including the previous run of a container that restarted. Only pods that carry the workspace's label can be read. Tokens, passwords and credentials in URLs are masked before the lines leave the server.
+
+## Runbooks and "on breach, run a pipeline"
+
+A **runbook** is a short checklist for the person on call, attached to an SLO breach (`slo_breach`), one monitoring metric (`monitor:<metric>`), any monitoring alert (`monitor:*`) or everything (`*`), for the whole workspace or one endpoint. The first steps and the link ride in the alert's webhook payload (`runbooks`), so the page already says what to do.
+
+To start a [pipeline](/docs/guides/pipelines/orchestration/) when something breaches, add a **breach workflow** to the endpoint (or a trigger of kind *Monitor alert* or *SLO breach* on the pipeline). The usual rules apply: a wait between runs so an alert storm starts one run, and the daily run limit of the workspace. The pipeline receives the endpoint id and the alert details as run parameters. Put an approval step in it for anything risky: an alert never rolls a model back by itself.
+
+## Text and embedding drift
+
+On **Deployments, Health**, pick an endpoint that takes text or embedding columns to see, window by window, text length shift, word usage shift and unseen words for text, and centroid distance and MMD for embeddings, with the watch and alarm levels drawn as dashed lines. Choose the columns in the endpoint's monitor settings.
+
+## From the API
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/workspaces/{ws}/fleet` | The fleet table (`q`, `health`, `mode`, `alerting`, `sort`, `order`, `limit`, `offset`). |
+| `POST /api/v1/workspaces/{ws}/fleet/actions` | `{"action": "pause", "targets": [{"kind": "deployment", "id": "..."}], "dry_run": true}` plans; without `dry_run` it requests. |
+| `POST /api/v1/fleet/actions/{id}/approve` or `reject` | Decide a pending batch. |
+| `PUT /api/v1/serving-runtimes/{id}/autoscale` | Switch the autoscaler on or off for a runtime. |
+| `GET /api/v1/workspaces/{ws}/fleet/pods?scope=runtime&id=...` | Pods of a runtime; logs at `.../fleet/pods/{pod}/logs`. |
+| `GET /api/v1/workspaces/{ws}/runbooks` | The runbooks (`deployment_id`, `event` narrow it). |
+| `GET /api/v1/deployments/{id}/embedding-drift` | The text and embedding drift series. |
+
+Pod logs and the autoscaler have been tested against an in-memory cluster; run them against your own cluster in a staging namespace before relying on them.

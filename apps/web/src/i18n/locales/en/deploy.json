@@ -51,7 +51,8 @@
       "label": "Deployment views",
       "endpoints": "Endpoints",
       "health": "Health",
-      "recommender": "Recommender"
+      "recommender": "Recommender",
+      "fleet": "Fleet"
     },
     "breadcrumbWorkspaces": "Workspaces",
     "title": "Endpoints",
@@ -2317,6 +2318,279 @@
       "llmModel": "Model",
       "llmRuntimeUrl": "Runtime URL",
       "llmProtocol": "Provider type {{kind}}, protocol {{protocol}}."
+    }
+  },
+  "fleet": {
+    "intro": "Every endpoint of the workspace on one screen: health, latency, error budget, drift, alerts, cost and owner. Pick rows to act on several at once.",
+    "summary": {
+      "label": "Fleet totals",
+      "endpoints": "Endpoints",
+      "requests": "Requests, 30 days",
+      "errors": "Errors, 30 days",
+      "alerts": "Open alerts",
+      "breaches": "SLO breaches",
+      "cost": "Cost, 30 days"
+    },
+    "filters": {
+      "search": "Search endpoints",
+      "health": "Filter by health",
+      "anyHealth": "Any health",
+      "mode": "Filter by where it runs",
+      "anyMode": "Anywhere",
+      "alerting": "Only with open alerts"
+    },
+    "health": {
+      "critical": "Critical",
+      "degraded": "Degraded",
+      "healthy": "Healthy",
+      "idle": "Idle",
+      "paused": "Paused"
+    },
+    "mode": {
+      "in_process": "In the API",
+      "dedicated": "Dedicated runtime"
+    },
+    "drift": {
+      "no_data": "No data",
+      "stable": "Stable",
+      "moderate": "Moderate",
+      "high": "High"
+    },
+    "budget": {
+      "no_slo": "No error target",
+      "no_data": "No traffic yet",
+      "left": "{{value}} left",
+      "remaining": "Error budget left: {{value}}",
+      "burn": "Burning {{value}}x the budget"
+    },
+    "col": {
+      "endpoint": "Endpoint",
+      "health": "Health",
+      "p95": "p95 latency",
+      "budget": "Error budget",
+      "drift": "Drift",
+      "requests": "Requests",
+      "cost": "Cost, 30 days",
+      "owner": "Owner",
+      "alerts": "Alerts"
+    },
+    "actions": {
+      "rollback": "Roll back",
+      "scale": "Scale",
+      "pause": "Pause",
+      "resume": "Resume"
+    },
+    "bulk": {
+      "label": "Actions on the selection",
+      "selected_one": "{{count}} endpoint selected",
+      "selected_other": "{{count}} endpoints selected",
+      "clear": "Clear selection"
+    },
+    "selectAll": "Select all endpoints",
+    "selectRow": "Select {{slug}}",
+    "details": "Details of {{slug}}",
+    "tableCaption": "Endpoints of the workspace",
+    "empty": "No endpoints yet. Deploy a model to see it here.",
+    "noMatch": "No endpoint matches these filters.",
+    "loadError": "The fleet could not be loaded.",
+    "sloBreach": "SLO in breach",
+    "target": "target {{value}}",
+    "never": "no calls yet",
+    "alertsOpen_one": "{{count}} open alert",
+    "alertsOpen_other": "{{count}} open alerts",
+    "runbooksAndWorkflows": "{{runbooks}} runbooks, {{workflows}} workflows",
+    "runtimeZero": "{{name}}: scaled to zero",
+    "runtimeReplicas_one": "{{name}}: {{count}} replica",
+    "runtimeReplicas_other": "{{name}}: {{count}} replicas",
+    "runtimeRange": "{{name}}: {{min}} to {{max}} replicas",
+    "limits": "Batch actions today: {{used}} of {{max}}.",
+    "detail": {
+      "errors": "Errors / requests, 30 days",
+      "allowed": "Errors the budget allows",
+      "burn1h": "Burn rate, 1 hour",
+      "burn6h": "Burn rate, 6 hours",
+      "runtime": "Runtime",
+      "rollout": "Rollout",
+      "rolloutOn": "In progress",
+      "latestAlert": "Latest alert",
+      "owner": "Owner",
+      "open": "Open endpoint",
+      "showDrift": "Show text and embedding drift",
+      "hideDrift": "Hide text and embedding drift",
+      "podsHint": "Pods and logs: Settings, Compute, Serving runtimes."
+    },
+    "dialog": {
+      "title": {
+        "rollback_one": "Roll back {{count}} endpoint",
+        "rollback_other": "Roll back {{count}} endpoints",
+        "scale_one": "Scale {{count}} endpoint",
+        "scale_other": "Scale {{count}} endpoints",
+        "pause_one": "Pause {{count}} endpoint",
+        "pause_other": "Pause {{count}} endpoints",
+        "resume_one": "Resume {{count}} endpoint",
+        "resume_other": "Resume {{count}} endpoints"
+      },
+      "about": {
+        "rollback": "Each endpoint goes back to the model that served before its current one. Predictions of the current model stop.",
+        "scale": "Changes the replicas of the serving runtime each endpoint runs on. Endpoints that share a runtime are counted once.",
+        "pause": "A paused endpoint refuses prediction requests until you resume it. Nothing is deleted.",
+        "resume": "Paused endpoints answer prediction requests again."
+      },
+      "plan": "What will happen",
+      "minReplicas": "Minimum replicas",
+      "maxReplicas": "Maximum replicas",
+      "replicasNow": "Replicas now (optional)",
+      "reason": "Reason (optional)",
+      "needsApproval": "This batch waits for another approver before it runs.",
+      "runsNow": "This batch runs as soon as you confirm.",
+      "requestApproval": "Request approval",
+      "run": "Run now",
+      "cancel": "Cancel"
+    },
+    "batches": {
+      "title": "Batch actions",
+      "empty": "No batch actions yet.",
+      "targets_one": "{{count}} target",
+      "targets_other": "{{count}} targets",
+      "details": "Details",
+      "approve": "Approve and run",
+      "reject": "Reject",
+      "cancel": "Cancel batch",
+      "waiting": "Waiting for another approver.",
+      "state": {
+        "pending_approval": "Waiting for approval",
+        "running": "Running",
+        "done": "Done",
+        "partial": "Partly done",
+        "failed": "Failed",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "ok": "Done. {{detail}}",
+      "failed": "Failed: {{reason}}",
+      "skipped": "Skipped: {{reason}}"
+    },
+    "runbooks": {
+      "title": "On-call runbooks",
+      "add": "Add runbook",
+      "addTitle": "Add a runbook",
+      "editTitle": "Edit runbook",
+      "empty": "No runbooks yet. Add what the person on call should do when an alert fires.",
+      "limit": "{{used}} of {{max}} runbooks",
+      "workspaceWide": "all endpoints",
+      "owner": "owner: {{owner}}",
+      "match": {
+        "slo_breach": "SLO breach",
+        "any": "Any alert",
+        "monitor": "Alert: {{metric}}"
+      },
+      "edit": "Edit {{title}}",
+      "remove": "Delete {{title}}",
+      "removeTitle": "Delete this runbook?",
+      "removeBody": "\"{{title}}\" will no longer appear when an alert fires.",
+      "removeConfirm": "Delete",
+      "save": "Save",
+      "fieldTitle": "Title",
+      "fieldMatch": "Applies to",
+      "fieldSteps": "Steps (one per line)",
+      "fieldUrl": "Link to the full runbook",
+      "fieldOwner": "Owner or team"
+    },
+    "workflows": {
+      "title": "On breach, run a pipeline",
+      "empty": "No pipeline is wired to this endpoint's alerts.",
+      "on": {
+        "slo_breach": "SLO breach",
+        "monitor_alert": "Monitoring alert"
+      },
+      "anyEndpoint": "(any endpoint)",
+      "off": "Off",
+      "last": "last: {{status}}, {{date}}",
+      "enable": "Enable",
+      "disable": "Disable",
+      "remove": "Remove workflow",
+      "fieldEvent": "When",
+      "fieldPipeline": "Run pipeline",
+      "pickPipeline": "Pick a pipeline",
+      "fieldCooldown": "Wait between runs (minutes)",
+      "add": "Add workflow"
+    },
+    "autoscale": {
+      "title": "Platform autoscaler",
+      "active": "Active",
+      "inactive": "Off",
+      "switch": "Let the platform scale this runtime",
+      "operatorOff": "The server operator has not switched the platform autoscaler on, so nothing scales yet. The generated HPA / KEDA manifests still work.",
+      "needsPool": "Deploy this runtime on a compute pool to let the platform scale it.",
+      "summary": "Target: {{metric}} {{target}}, {{min}} to {{max}} replicas",
+      "cpuNote": "CPU targets are handled by the cluster autoscaler; the platform only sleeps and wakes this runtime.",
+      "idleMinutes": "Sleep after idle minutes",
+      "downMinutes": "Wait before scaling down (minutes)",
+      "save": "Save",
+      "now": "{{count}} replicas now, {{rps}} requests per second",
+      "last": "last decision: {{reason}} ({{date}})",
+      "reconcile": "Run one step now",
+      "warning": "Saved, but the cluster could not be updated ({{code}}). It applies at the next deploy.",
+      "reason": {
+        "wake": "woken by a request",
+        "idle": "went to sleep (idle)",
+        "rps": "followed the request rate",
+        "latency_up": "added a replica (slow)",
+        "latency_down": "removed a replica (fast)",
+        "hold": "no change",
+        "cooldown": "waiting for the cooldown",
+        "unsupported_metric": "CPU left to the cluster",
+        "at_bounds": "at the replica limit"
+      }
+    },
+    "pods": {
+      "title": "Pods and logs",
+      "refresh": "Refresh",
+      "none": "No pods found for this runtime yet.",
+      "list": "Pods",
+      "restarts_one": "{{count}} restart",
+      "restarts_other": "{{count}} restarts",
+      "container": "Container",
+      "defaultContainer": "Default",
+      "lines": "Lines",
+      "previous": "Previous run of the container",
+      "show": "Show logs",
+      "loading": "Loading",
+      "truncated": "The log was cut to the size limit; showing the newest part.",
+      "output": "Log of {{pod}}",
+      "empty": "The log is empty.",
+      "masked": "Tokens, passwords and credentials in URLs are masked."
+    },
+    "embedding": {
+      "title": "Text and embedding drift",
+      "sectionTitle": "Text and embedding drift",
+      "sectionBody": "For endpoints that take text or embedding columns: how far recent inputs moved from the reference, window by window.",
+      "endpoint": "Endpoint",
+      "noEndpoints": "No endpoints yet.",
+      "range": "Time range",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "notConfigured": "Choose the text or embedding columns in the monitor settings of this endpoint to see drift here.",
+      "noWindows": "No finished window yet. Drift appears after the first window closes with enough rows.",
+      "columns": "Text columns: {{text}}. Embedding columns: {{embeddings}}.",
+      "latest": "latest window {{date}}",
+      "rules": "Alert rules: {{list}}.",
+      "metric": {
+        "embedding_centroid_distance": "Embedding centroid distance",
+        "embedding_mmd": "Embedding MMD",
+        "text_length_psi": "Text length shift (PSI)",
+        "text_token_js": "Word usage shift (JS)",
+        "text_oov_rate": "Unseen words"
+      },
+      "level": {
+        "no_data": "No data",
+        "stable": "Stable",
+        "watch": "Watch",
+        "alarm": "Alarm"
+      }
+    },
+    "runtimeOps": {
+      "toggle": "Scaling and logs"
     }
   }
 }

@@ -447,7 +447,11 @@
       "accessGroups": "Access groups",
       "resourceGrants": "Access grants",
       "collabDocs": "Live notebook documents",
-      "collabComments": "Notebook cell comments"
+      "collabComments": "Notebook cell comments",
+      "fleetActionsToday": "Fleet actions today",
+      "runbooks": "Runbooks",
+      "breachWorkflows": "Breach workflows",
+      "autoscalePolicies": "Autoscaled runtimes"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

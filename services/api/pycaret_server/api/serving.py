@@ -138,6 +138,7 @@ def serialise_runtime(db: Session, rt: ServingRuntime) -> dict[str, Any]:
         "status_detail": rt.status_detail,
         "checked_at": _iso(rt.checked_at),
         "created_at": _iso(rt.created_at),
+        "compute_pool_id": rt.compute_pool_id,
         "deployments": _runtime_deployments(db, rt),
     }
 
@@ -431,6 +432,12 @@ def stop_runtime(runtime_id: str, user: CurrentUser, db: Annotated[Session, Depe
     return serialise_runtime(db, rt)
 
 
+def _controlled(db: Session, rt: ServingRuntime) -> bool:
+    from pycaret_server.ops_fleet.autoscale import is_controlled
+
+    return is_controlled(db, rt.id)
+
+
 @router.get("/serving-runtimes/{runtime_id}/manifests", summary="Get a runtime's manifests")
 def runtime_manifests(
     runtime_id: str,
@@ -446,7 +453,9 @@ def runtime_manifests(
     return {
         "format": format,
         "filename": f"serving-{rt.name}-{format}.{ext}",
-        "content": manifests.render(rt, format, node_selector=(pool.node_selector if pool else None)),
+        "content": manifests.render(
+            rt, format, node_selector=(pool.node_selector if pool else None), controller=_controlled(db, rt)
+        ),
     }
 
 

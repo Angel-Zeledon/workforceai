@@ -447,7 +447,11 @@
       "accessGroups": "Grupos de acceso",
       "resourceGrants": "Permisos de acceso",
       "collabDocs": "Documentos de notebook en vivo",
-      "collabComments": "Comentarios en celdas de notebook"
+      "collabComments": "Comentarios en celdas de notebook",
+      "fleetActionsToday": "Acciones de flota hoy",
+      "runbooks": "Runbooks",
+      "breachWorkflows": "Flujos por incumplimiento",
+      "autoscalePolicies": "Runtimes con autoescalado"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

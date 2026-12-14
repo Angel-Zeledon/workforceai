@@ -417,5 +417,9 @@
   "rcName": {
     "title": "Nombre de la receta",
     "body": "Un nombre para encontrar esta receta después. Guarda tus elecciones actuales para reusarlas."
+  },
+  "orchTriggerRule": {
+    "title": "Regla de alerta (opcional)",
+    "body": "Limita el disparador a una regla de alerta de la configuración del monitor. Vacío significa cualquier regla que abra una alerta."
   }
 }
