@@ -17,6 +17,7 @@ import { formatRelativeTime } from '@/i18n/format';
 import { PromptDetailView } from './PromptDetailView';
 import { PromptEditorDialog } from './PromptEditorDialog';
 import { useDebounced } from './useDebounced';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boolean }) {
   const { t } = useTranslation('genai');
@@ -95,6 +96,7 @@ export function PromptsPanel({ wsId, canWrite }: { wsId: string; canWrite: boole
           icon={ScrollText}
           title={t('prompts.emptyTitle')}
           description={t('prompts.emptyBody')}
+          extra={<EmptyNext wsId={wsId} />}
           action={canWrite ? { label: t('prompts.new'), onClick: () => setCreating(true) } : undefined}
         />
       )}

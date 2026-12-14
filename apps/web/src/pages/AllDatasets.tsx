@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
 import { DataQualityOverviewCard } from '@/components/restgaps/DataQualityOverviewCard';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 export function AllDatasets() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -37,6 +38,7 @@ export function AllDatasets() {
           { label: t('featureStore.open'), icon: Layers, to: `/workspaces/${wsId}/feature-store` },
         ]}
       />
+      <PageTour id="datasets" />
 
       <DataQualityOverviewCard wsId={wsId} />
       <DataSourcesSection workspaceId={wsId} />

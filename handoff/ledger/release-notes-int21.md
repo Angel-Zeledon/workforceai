@@ -557,3 +557,15 @@ Base a889e593e (INT22b). No migration (`cb99a24d08f8` unused) and no new route: 
 - ADDED semantic: ask in words (advisory), data source lists its models, SDK `client.semantic`, MCP `list/describe/query/ask_semantic_model`; web: role and measure-filter editor, chart preview, Explore chart view, pivot rename/update/copy.
 - ADDED `google_sheets` source (link, API key, service account); freshness limit per source with once-per-outage alert; failed refresh reaches the inbox.
 - DEPS none. MIGRATION 08e28c20ab25 (dashboard_templates, comments.anchor).
+## onboarding-personas (wave 2, branch feat/w2-onboarding-personas)
+
+Migration `86b86dbb1d6b` (down `18ee2bef8677`): `onboarding_states`.
+
+### ADDED
+- Guided start per persona (DE, DS, DA, MLE, AE): steps tick from COUNT queries on real workspace data; skipped steps, tours seen, card dismissed and the last sample pack are stored per person, workspace and persona. Routes `GET` and `PATCH /workspaces/{ws}/onboarding/{persona}`, `POST .../sample-pack` (tag `onboarding`; reads and own choices open to members, sample pack `data.write`).
+- Idempotent sample packs: DE source plus check suite, DS and MLE sample project with baseline pipeline, DA source plus saved pivot, AE prompt. A refused item is reported as failed and the rest go ahead.
+- Web: guided-start card on every persona home (tips, lesson links into apps/learn, "Not for me", sample pack), page tours on 10 pages, "What to do next" on 9 empty states (`EmptyState.extra`), namespace `onboarding` and `help/onboarding.json` en+es.
+- DOCS: guides/guided-start en+es. Error codes `onboarding_*` en+es.
+
+### TESTS
+- `services/api/tests/test_onboarding_personas.py` (green in Docker, label w2-onb-py-1: 103 passed with error-codes, authz routes, quickstart, migration chain); vitest for card, tours, empty-next, persona config.

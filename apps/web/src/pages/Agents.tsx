@@ -34,6 +34,7 @@ import { minimalSpec } from '@/components/agentrt/specEdit';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 export type AgentTab =
   | 'builder'
@@ -146,6 +147,7 @@ function AgentList({ wsId }: { wsId: string }) {
   return (
     <div className="space-y-5">
       <PageHeader title={tt('page.title')} meta={tt('page.subtitle')} />
+      <PageTour id="agents" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 text-[13px]">
           <input id="agents-archived" type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />

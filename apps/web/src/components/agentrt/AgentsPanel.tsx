@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { formatRelativeTime } from '@/i18n/format';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 const RISK_PILL: Record<ToolRisk, string> = {
   read: 'pill-neutral',
@@ -489,7 +490,7 @@ export function AgentsPanel({ wsId, canWrite }: { wsId: string; canWrite: boolea
         <>
           {list.isError && <p className="error">{t('agents.loadError')}</p>}
           {!list.isLoading && agents.length === 0 ? (
-            <EmptyState icon={Bot} title={t('agents.empty')} description={t('agents.emptyHint')} />
+            <EmptyState icon={Bot} title={t('agents.empty')} description={t('agents.emptyHint')} extra={<EmptyNext wsId={wsId} />} />
           ) : (
             <ul className="divide-y divide-ink-100 rounded-md border border-ink-200 dark:divide-ink-800 dark:border-ink-700">
               {agents.map((a) => (

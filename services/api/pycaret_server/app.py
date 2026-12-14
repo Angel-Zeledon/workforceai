@@ -906,6 +906,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import pivot as pivot_api
 
     app.include_router(pivot_api.router, prefix="/api/v1")
+    # onboarding-personas: guided first run per persona (steps from real data, sample packs).
+    from pycaret_server.api import onboarding as onboarding_api
+
+    app.include_router(onboarding_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 

@@ -2763,7 +2763,12 @@
     "dashboard_export_limit_reached": "This workspace already exported {{used}} of the {{cap}} dashboards it may export per day. Try again tomorrow.",
     "dashboard_export_busy": "Other exports are running. Try again in a few seconds.",
     "dashboard_export_failed": "The export could not be drawn. Remove some panels and try again.",
-    "comment_anchor_invalid": "A comment can only point at a panel of a dashboard."
+    "comment_anchor_invalid": "A comment can only point at a panel of a dashboard.",
+    "onboarding_persona_unknown": "There is no guided start for '{{persona}}'. Pick one of data engineer, data scientist, data analyst, ML engineer or agentic engineer.",
+    "onboarding_step_unknown": "The '{{persona}}' guided start has no step '{{step}}'.",
+    "onboarding_tour_unknown": "There is no tour called '{{tour}}'.",
+    "onboarding_sample_unavailable": "The sample datasets this pack needs are not installed on this server. Add your own data instead, or ask your administrator.",
+    "onboarding_pack_conflict": "Someone is already loading the same sample. Wait a moment and try again."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

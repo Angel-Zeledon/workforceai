@@ -32,6 +32,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { PageTour } from '@/components/onboarding/PageTour';
+import { EmptyNext } from '@/components/onboarding/EmptyNext';
 
 const TH = 'px-3.5 py-2 text-left text-[11.5px] font-medium';
 
@@ -97,6 +99,7 @@ export function Deployments() {
         primary={{ label: t('deployments.deployModel'), icon: Rocket, to: modelsPath }}
         tabs={<Tabs {...tab.tabsProps} />}
       />
+      <PageTour id="deployments" />
 
       <div {...tab.panelProps}>
         {tab.value === 'recommender' ? (
@@ -125,6 +128,7 @@ export function Deployments() {
           title={t('deployments.emptyTitle')}
           description={t('deployments.emptyBody')}
           nextStep={{ label: t('deployments.emptyNextStep'), to: `/workspaces/${wsId}` }}
+          extra={<EmptyNext wsId={wsId} />}
           action={{ label: t('deployments.emptyAction'), to: modelsPath }}
         />
       )}

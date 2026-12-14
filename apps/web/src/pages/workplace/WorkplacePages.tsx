@@ -16,6 +16,7 @@ import { useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { NavSection } from '@/nav/routes';
+import { PageTour } from '@/components/onboarding/PageTour';
 
 const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const MetricDefinitions = lazy(() => import('@/pages/MetricDefinitions').then((m) => ({ default: m.MetricDefinitions })));
@@ -134,6 +135,7 @@ export function PromptsPage() {
   const { canWrite } = useWorkspaceAccess(wsId);
   return (
     <WorkplacePage section="prompts">
+      <PageTour id="prompts" wsId={wsId} />
       <PromptsPanel wsId={wsId} canWrite={canWrite} />
     </WorkplacePage>
   );

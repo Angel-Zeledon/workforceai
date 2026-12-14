@@ -29,6 +29,7 @@ import enGenai from '@/i18n/locales/en/genai.json';
 import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
 import enInbox from '@/i18n/locales/en/inbox.json';
+import enOnboarding from '@/i18n/locales/en/onboarding.json';
 import enText from '@/i18n/locales/en/text.json';
 import enTraining from '@/i18n/locales/en/training.json';
 import enHelpAccount from '@/i18n/locales/en/help/account.json';
@@ -46,6 +47,7 @@ import enHelpBisem from '@/i18n/locales/en/help/bisem.json';
 import enHelpBidata from '@/i18n/locales/en/help/bidata.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpInbox from '@/i18n/locales/en/help/inbox.json';
+import enHelpOnboarding from '@/i18n/locales/en/help/onboarding.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
 import enHelpEntities from '@/i18n/locales/en/help/entities.json';
 import enHelpRagops from '@/i18n/locales/en/help/ragops.json';
@@ -94,6 +96,7 @@ import esGenai from '@/i18n/locales/es/genai.json';
 import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
 import esInbox from '@/i18n/locales/es/inbox.json';
+import esOnboarding from '@/i18n/locales/es/onboarding.json';
 import esText from '@/i18n/locales/es/text.json';
 import esTraining from '@/i18n/locales/es/training.json';
 import esHelpAccount from '@/i18n/locales/es/help/account.json';
@@ -111,6 +114,7 @@ import esHelpBisem from '@/i18n/locales/es/help/bisem.json';
 import esHelpBidata from '@/i18n/locales/es/help/bidata.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpInbox from '@/i18n/locales/es/help/inbox.json';
+import esHelpOnboarding from '@/i18n/locales/es/help/onboarding.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
 import esHelpEntities from '@/i18n/locales/es/help/entities.json';
 import esHelpRagops from '@/i18n/locales/es/help/ragops.json';
@@ -158,6 +162,7 @@ export const en = {
   dashboardsDepth: enDashboardsDepth,
   images: enImages,
   inbox: enInbox,
+  onboarding: enOnboarding,
   text: enText,
   studio: enStudio,
   tracking: enTracking,
@@ -198,6 +203,7 @@ export const en = {
     bidata: enHelpBidata,
     data: enHelpData,
     inbox: enHelpInbox,
+    onboarding: enHelpOnboarding,
     deploy: enHelpDeploy,
     entities: enHelpEntities,
     ragops: enHelpRagops,
@@ -230,6 +236,7 @@ export const es: Record<Namespace, ResourceKey> = {
   dashboardsDepth: esDashboardsDepth,
   images: esImages,
   inbox: esInbox,
+  onboarding: esOnboarding,
   text: esText,
   studio: esStudio,
   tracking: esTracking,
@@ -270,6 +277,7 @@ export const es: Record<Namespace, ResourceKey> = {
     bidata: esHelpBidata,
     data: esHelpData,
     inbox: esHelpInbox,
+    onboarding: esHelpOnboarding,
     deploy: esHelpDeploy,
     entities: esHelpEntities,
     ragops: esHelpRagops,

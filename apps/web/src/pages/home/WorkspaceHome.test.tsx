@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   providers: vi.fn(),
   prompts: vi.fn(),
   rag: vi.fn(),
+  guide: vi.fn(),
 }));
 
 vi.mock('@/api/uiState', () => ({
@@ -46,6 +47,9 @@ vi.mock('@/api/trackingReports', () => ({ trackingReportsApi: { listReports: api
 vi.mock('@/api/llmEndpoints', () => ({ llmApi: { endpoints: api.llm, providers: api.providers } }));
 vi.mock('@/api/genai', () => ({ genaiApi: { prompts: api.prompts } }));
 vi.mock('@/api/ragops', () => ({ ragopsApi: { pipelines: api.rag } }));
+vi.mock('@/api/onboardingPersonas', () => ({
+  personaOnboardingApi: { get: api.guide, patch: vi.fn(), samplePack: vi.fn() },
+}));
 
 import { WorkspaceHome } from './WorkspaceHome';
 
@@ -95,6 +99,8 @@ beforeEach(() => {
   api.providers.mockResolvedValue([{ id: 'pv1' }]);
   api.prompts.mockResolvedValue([]);
   api.rag.mockResolvedValue([]);
+  // The guided start is optional on Home: by default it is not available.
+  api.guide.mockRejectedValue(new Error('offline'));
 });
 
 describe('WorkspaceHome', () => {
@@ -179,6 +185,33 @@ describe('WorkspaceHome', () => {
       }),
     );
     expect(await within(card).findByRole('button', { name: 'Unpin Orders' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the guided start of the person\'s role under its own name, from real progress', async () => {
+    api.guide.mockResolvedValue({
+      persona: 'de',
+      steps: [
+        { key: 'source', count: 1, done: true, skipped: false },
+        { key: 'check', count: 0, done: false, skipped: false },
+        { key: 'transform', count: 0, done: false, skipped: false },
+        { key: 'workflow', count: 0, done: false, skipped: false },
+        { key: 'schedule', count: 0, done: false, skipped: false },
+        { key: 'features', count: 0, done: false, skipped: false },
+      ],
+      done: 1,
+      total: 6,
+      complete: false,
+      next_step: 'check',
+      dismissed: false,
+      tours: {},
+      sample_pack: null,
+      refs: { first_project_id: null, first_pipeline_spec_id: null, succeeded_run_id: null },
+    });
+    const { ui } = setup('/workspaces/w1', { 'ui.persona': { personas: ['de'] } });
+    render(ui);
+    const card = await screen.findByRole('region', { name: 'Get started as Data engineer' });
+    expect(within(card).getByText('1 of 6 done')).toBeInTheDocument();
+    expect(api.guide).toHaveBeenCalledWith('w1', 'de');
   });
 
   it('forwards the old "New project" link to the Projects page', async () => {

@@ -34,6 +34,8 @@ export interface EmptyStateProps {
    * "Next step" link under the primary action.
    */
   nextStep?: EmptyStateNextStep;
+  /** Extra block under the action (for example persona guidance). */
+  extra?: ReactNode;
   className?: string;
 }
 
@@ -44,6 +46,7 @@ export function EmptyState({
   description,
   action,
   nextStep,
+  extra,
   className = '',
 }: EmptyStateProps) {
   const { t } = useTranslation('common');
@@ -103,6 +106,7 @@ export function EmptyState({
           )}
         </p>
       ) : null}
+      {extra}
     </div>
   );
 }

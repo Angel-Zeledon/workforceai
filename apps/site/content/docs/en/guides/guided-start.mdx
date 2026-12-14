@@ -1,0 +1,49 @@
+---
+title: "Guided start for your role"
+description: "A short first-run list for data engineers, scientists, analysts, ML engineers and agent engineers: steps that tick from your real data, a sample pack, page tours and the matching lessons."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The first time you open a workspace, mymlflow asks what you mostly do. Your answer orders the menu and picks your **Home**. On that Home, the **Get started** card lists the first steps for your role. Nothing is hidden and you can change your role at any time in your account.
+
+## The steps
+
+A step ticks by itself when the workspace holds what it asks for, whoever made it. There is no manual tick, so the list never drifts from what is really there.
+
+| Role | Steps |
+|---|---|
+| Data engineer | Connect a data source, add data checks, build a transformation, create a workflow, schedule it, publish features |
+| Data scientist | Add a dataset, build a pipeline, train models, read the leaderboard, register a model |
+| Data analyst | Add the data you analyse, ask a question, summarise with a pivot or a query, build a dashboard, share it |
+| ML engineer | Get a trained model, register it, deploy it, monitor it, automate scoring or retraining |
+| Agent engineer | Create a model endpoint, write a prompt, add knowledge, build an agent, evaluate answers, look at a trace |
+
+Each step shows a short hint, a **(?)** that explains the concept, a **Learn how** link to the lesson on the learning site (it opens in a new tab, in your language) and **Not for me**. A skipped step counts as covered but is never shown as done; if you do it later it ticks as done. **Hide this card** removes the card, and **Show the guided start** brings it back. When every step is done or skipped, the card becomes a link to the full track for your role.
+
+Members who can only read the workspace do not see the card.
+
+## The sample pack
+
+**Load the sample** adds a few small items with fixed names so you can try the product before using your own data:
+
+| Role | What it adds |
+|---|---|
+| Data engineer | A sample data source and a suite of starter checks on it |
+| Data scientist | A sample project with its data and a baseline pipeline, ready to train |
+| Data analyst | A sample data source and a saved pivot you can open, change and run |
+| ML engineer | A second sample project with its data and a baseline pipeline, ready to train and deploy |
+| Agent engineer | A sample prompt with a variable, ready to open in the prompts page |
+
+Loading a pack only adds. If an item already exists it is reused, so loading it twice never duplicates anything, and nothing you have is changed. If one item cannot be made (for example because you reached an evaluation limit, or your own data source already uses the name), the card says which one and why, and the others still go ahead. You need a role that can write in the workspace.
+
+## Tours and what to do next
+
+Key pages (data, pipelines, workflows, dashboards, models, features, deployments, prompts, agents and knowledge) offer a one-minute **tour** the first time you open them. It is a few cards in the corner of the page; nothing is dimmed and nothing is changed while you take it. Finish it or choose **Not now** and it is not offered again.
+
+When a list is empty, the empty state now ends with **What to do next**: the next step of your role, a link to where it happens, a **Learn how** link and, if you have not loaded one yet, the sample pack.
+
+## For administrators
+
+The state behind this (steps skipped, tours seen, the card hidden, the last sample pack) is stored per person, workspace and role. Progress itself is never stored: it is counted from the workspace's data each time. The API is under the `onboarding` tag: `GET` and `PATCH /workspaces/{workspace}/onboarding/{role}` are open to every member, and `POST .../sample-pack` needs a role that can add data.
