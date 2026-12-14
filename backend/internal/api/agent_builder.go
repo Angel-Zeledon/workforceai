@@ -1,12 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -15,9 +17,11 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/connections"
+	"aiworkforce/backend/internal/demodata"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
+	"aiworkforce/backend/internal/intake"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/roles"
@@ -471,18 +475,41 @@ func (p builderPolicy) Tools(ctx context.Context, org, office string) ([]agentbu
 	return out, nil
 }
 
+// builderFolderDepth and builderFolderMax bound the folder tree a leader picks from.
+const (
+	builderFolderDepth = 5
+	builderFolderMax   = 300
+)
+
+// Folders lists the whole folder tree of the department (its folder and every subfolder, down to builderFolderDepth levels).
+// For General it is the company's shared folders (/Shared) and the General office folder, when they exist.
 func (p builderPolicy) Folders(ctx context.Context, org, office string) ([]agentbuilder.Folder, error) {
 	if p.s.Drive == nil {
 		return nil, nil
 	}
-	root, err := p.s.Drive.OfficeFolder(application.WithOrg(ctx, org), office)
-	if err != nil {
-		return nil, nil // the department has no folder yet
+	c := application.WithOrg(ctx, org)
+	var out []agentbuilder.Folder
+	var walk func(path, name string, depth int)
+	walk = func(path, name string, depth int) {
+		if len(out) >= builderFolderMax {
+			return
+		}
+		out = append(out, agentbuilder.Folder{ID: path, Name: name})
+		if depth >= builderFolderDepth {
+			return
+		}
+		if l, err := p.s.Drive.List(c, path); err == nil {
+			for _, f := range l.Folders {
+				walk(f.Path, name+" › "+f.Name, depth+1)
+			}
+		}
 	}
-	out := []agentbuilder.Folder{{ID: root.Path, Name: root.Name}}
-	if l, err := p.s.Drive.List(application.WithOrg(ctx, org), root.Path); err == nil {
-		for _, f := range l.Folders {
-			out = append(out, agentbuilder.Folder{ID: f.Path, Name: f.Name})
+	if root, err := p.s.Drive.OfficeFolder(c, office); err == nil {
+		walk(root.Path, root.Name, 1)
+	}
+	if office == offices.GeneralID {
+		if _, err := p.s.Drive.List(c, "/"+drive.RootShared); err == nil {
+			walk("/"+drive.RootShared, drive.RootShared, 1)
 		}
 	}
 	return out, nil
@@ -600,6 +627,26 @@ func (c builderCreator) Create(ctx context.Context, org string, req agentbuilder
 	if sp.Level != "" && s.Permissions != nil && s.Permissions.SetLevel != nil && sp.Level != a.Autonomy {
 		warn("level", s.Permissions.SetLevel(ctx, a.ID, sp.Level, req.ApprovedBy))
 	}
+	if s.Intake != nil {
+		// The ficha of the agent: its purpose (with the title) and the kind of data it will touch (confidential when it reads the
+		// department's folders, public otherwise). It goes through the normal evaluation of the ficha.
+		purpose := strings.TrimSpace(sp.Purpose)
+		if t := strings.TrimSpace(sp.Title); t != "" {
+			purpose = t + ": " + purpose
+		}
+		if len([]rune(purpose)) < intake.PurposeMin {
+			purpose += " (" + sp.Name + ")"
+		}
+		if r := []rune(purpose); len(r) > intake.PurposeMax {
+			purpose = string(r[:intake.PurposeMax])
+		}
+		data := []string{intake.DataPublic}
+		if len(sp.Folders) > 0 {
+			data = []string{intake.DataConfidential}
+		}
+		_, err := s.Intake.Save(ctx, org, a.ID, req.ApprovedBy, purpose, data)
+		warn("intake", err)
+	}
 	if s.Drive != nil {
 		for _, f := range sp.Folders {
 			_, err := s.Drive.SetAgentAccess(ctx, drive.Human(req.ApprovedBy), a.ID, f, drive.AccessRead)
@@ -644,8 +691,13 @@ func agentbuilderUnavailable() error {
 
 type builderPreviewer struct{ s *server }
 
-// Preview answers a request as the draft would, with fictional practice data and no tools: the model gets the instructions and
-// the practice sample, the call has no connection, no drive and no way to send. The tools of the draft are only named.
+// practiceMaxRunes bounds the practice sample sent with a try: it keeps a try cheap.
+const practiceMaxRunes = 6000
+
+// Preview answers a request as the draft would, on the practice data of the department (its fictional sample set; General and
+// departments without one use the company sample) and with no tools: the model gets the instructions and the sample, the call
+// has no connection, no drive and no way to send. The tools of the draft are only named. Inputs and output are bounded and the
+// cost of the try is reported so the service can cap it.
 func (b builderPreviewer) Preview(ctx context.Context, org string, in agentbuilder.PreviewIn) (agentbuilder.PreviewOut, error) {
 	sp := in.Spec
 	req := application.RunTaskRequest{
@@ -653,7 +705,7 @@ func (b builderPreviewer) Preview(ctx context.Context, org string, in agentbuild
 		Agent: application.RunAgentInfo{ID: "builder_preview", Name: sp.Name, Role: "assistant", Title: sp.Title, Persona: sp.Purpose,
 			Instructions: sp.Instructions, Tools: []string{}},
 		Context:         application.RunContext{RequestText: in.Prompt},
-		ExternalContent: []string{practiceData()},
+		ExternalContent: []string{b.practiceFor(ctx, org, in.OfficeID)},
 	}
 	resp, err := b.s.Runtime.RunTask(ctx, req)
 	if err != nil {
@@ -663,17 +715,58 @@ func (b builderPreviewer) Preview(ctx context.Context, org string, in agentbuild
 	if len(resp.Output.Findings) > 0 {
 		out += "\n" + strings.Join(resp.Output.Findings, "\n")
 	}
-	if r := []rune(out); len(r) > 12000 {
-		out = string(r[:12000])
+	if r := []rune(out); len(r) > 6000 {
+		out = string(r[:6000])
 	}
 	var would []string
 	for _, tr := range resp.ToolRequests {
 		would = append(would, tr.Tool+"."+tr.Action)
 	}
-	return agentbuilder.PreviewOut{Output: out, WouldUse: would}, nil
+	return agentbuilder.PreviewOut{Output: out, WouldUse: would, CostMicro: int64(resp.Usage.CostUSD * 1e6)}, nil
 }
 
-// practiceData is the fictional sample the practice panel works on (never the company's real data).
+// practiceFor is the practice-mode data of a department: the sample set of its profession, from the department itself or the
+// nearest department above it that has one. General, and departments with no profession, get the company sample.
+func (b builderPreviewer) practiceFor(ctx context.Context, org, office string) string {
+	s := b.s
+	if s.DeptStart == nil || office == "" || office == offices.GeneralID {
+		return practiceData()
+	}
+	chain := []string{office}
+	if s.Offices != nil {
+		if m, err := s.Offices.Fresh(ctx, org); err == nil && m != nil {
+			chain = append(chain, m.Ancestors(office)...)
+		}
+	}
+	for _, o := range chain {
+		prof, err := s.DeptStart.Profession(ctx, org, o)
+		if err != nil || prof == "" || !demodata.HasDepartment(prof) {
+			continue
+		}
+		set, err := demodata.GenerateDepartment(prof, demodata.Params{Locale: "es"})
+		if err != nil {
+			continue
+		}
+		var sb strings.Builder
+		sb.WriteString("DATOS DE PRÁCTICA del departamento (ficticios; no son datos reales de la empresa)\n")
+		for _, f := range set.Files {
+			if !utf8.Valid(f.Data) || bytes.IndexByte(f.Data, 0) >= 0 {
+				continue // a binary sample file is not sent
+			}
+			sb.WriteString("\n== " + f.Name + " ==\n" + string(f.Data) + "\n")
+			if sb.Len() > practiceMaxRunes*4 {
+				break
+			}
+		}
+		if r := []rune(sb.String()); len(r) > practiceMaxRunes {
+			return string(r[:practiceMaxRunes])
+		}
+		return sb.String()
+	}
+	return practiceData()
+}
+
+// practiceData is the fictional company sample the practice panel falls back to (never the company's real data).
 func practiceData() string {
 	return "DATOS DE PRÁCTICA (ficticios; no son datos reales de la empresa)\n" +
 		"Pedidos: P-1001 Cliente Acme, 12 laptops, enviado el 3 de marzo; P-1002 Cliente Norte, 4 monitores, en preparación; P-1003 Cliente Sur, 30 teclados, retrasado por falta de stock.\n" +

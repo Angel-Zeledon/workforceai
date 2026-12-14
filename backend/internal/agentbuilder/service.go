@@ -131,6 +131,8 @@ type PreviewOut struct {
 	Output string `json:"output"`
 	// WouldUse lists the tools of the draft the answer would have needed (named, never run).
 	WouldUse []string `json:"would_use"`
+	// CostMicro is what the try cost, in millionths of a dollar (0 when the runtime does not say).
+	CostMicro int64 `json:"-"`
 }
 
 // Previewer answers a request as the draft would.
@@ -611,7 +613,7 @@ func (s *Service) Preview(ctx context.Context, a Actor, id, prompt string) (Prev
 	if Blocking(d.Findings) {
 		return PreviewOut{}, Draft{}, invalid(CodeUnsafeText, "the text must be rewritten before trying it", Problem{Code: CodeUnsafeText})
 	}
-	if d.Previews >= MaxPreviews {
+	if d.Previews >= MaxPreviews || d.PreviewCostMicro >= MaxDraftCostMicro {
 		return PreviewOut{}, Draft{}, conflict(CodePreviewLimit, "this draft has used all its practice tries")
 	}
 	out, err := s.cfg.Previewer.Preview(ctx, org, PreviewIn{OfficeID: d.OfficeID, Spec: d.Spec, Prompt: prompt, By: a.UserID})
@@ -619,9 +621,13 @@ func (s *Service) Preview(ctx context.Context, a Actor, id, prompt string) (Prev
 		return PreviewOut{}, Draft{}, err
 	}
 	d.Previews++
+	d.PreviewCostMicro += out.CostMicro
+	if out.CostMicro > MaxPreviewCostMicro {
+		d.PreviewCostMicro = max(d.PreviewCostMicro, MaxDraftCostMicro) // one try cost more than the cap: no more tries on this draft
+	}
 	d.UpdatedAt = s.now()
 	_ = s.cfg.Store.Put(ctx, org, d)
-	s.audit(ctx, org, a.UserID, "agent_builder.draft_previewed", d.ID, map[string]any{"office_id": d.OfficeID, "n": d.Previews})
+	s.audit(ctx, org, a.UserID, "agent_builder.draft_previewed", d.ID, map[string]any{"office_id": d.OfficeID, "n": d.Previews, "cost_micro": out.CostMicro})
 	return out, d, nil
 }
 

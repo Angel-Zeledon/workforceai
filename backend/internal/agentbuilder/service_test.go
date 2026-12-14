@@ -43,11 +43,14 @@ func (c *fakeCreator) Create(_ context.Context, _ string, r CreateReq) (string, 
 	return "agent_x", nil
 }
 
-type fakePreview struct{ n int }
+type fakePreview struct {
+	n    int
+	cost int64
+}
 
 func (f *fakePreview) Preview(context.Context, string, PreviewIn) (PreviewOut, error) {
 	f.n++
-	return PreviewOut{Output: "ok"}, nil
+	return PreviewOut{Output: "ok", CostMicro: f.cost}, nil
 }
 
 func tool(conn, cap, class string) Tool {
@@ -410,5 +413,31 @@ func TestPreviewCapAndTextLimits(t *testing.T) {
 	huge.Instructions = strings.Repeat("a", MaxInstructions+1)
 	if _, err := s.Create(ctx, employee, "ventas", huge, nil); code(err) != CodeTooLong {
 		t.Fatalf("huge instructions: %v", err)
+	}
+}
+
+func TestPreviewCostCap(t *testing.T) {
+	s, _, _, pv := fixture()
+	ctx := context.Background()
+	// one expensive try closes the practice panel of that draft
+	pv.cost = MaxPreviewCostMicro + 1
+	d, _ := s.Create(ctx, employee, "ventas", good(), nil)
+	if _, _, err := s.Preview(ctx, employee, d.ID, "hola"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Preview(ctx, employee, d.ID, "hola"); code(err) != CodePreviewLimit {
+		t.Fatalf("an over-cap try must close the panel: %v", err)
+	}
+	// many cheap tries add up to the draft cap
+	pv.cost = MaxPreviewCostMicro
+	d2, _ := s.Create(ctx, employee, "ventas", good(), nil)
+	n := 0
+	for ; n < MaxPreviews; n++ {
+		if _, _, err := s.Preview(ctx, employee, d2.ID, "hola"); err != nil {
+			break
+		}
+	}
+	if n != MaxDraftCostMicro/MaxPreviewCostMicro {
+		t.Fatalf("draft cap reached after %d tries", n)
 	}
 }
