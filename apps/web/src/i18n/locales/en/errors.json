@@ -2320,7 +2320,7 @@
     "dashboard_limit_reached": "This workspace already has {{used}} of the {{cap}} dashboards it may keep. Delete one you no longer use.",
     "dashboard_panel_deadline": "The dashboard took longer than {{seconds}} seconds, so this panel was not computed. Try fewer panels or a narrower filter.",
     "dashboard_panel_not_chartable": "This panel has no numeric result to draw. Choose a calculation that returns a number.",
-    "dashboard_panel_filters_too_many": "This panel has too many filters once the dashboard filters are added (maximum {{max}}).",
+    "dashboard_panel_filter_limit": "This panel has too many filters once the dashboard filters are added (maximum {{max}}).",
     "dashboard_saved_query_unavailable": "The saved queries of this server are not available, so this panel cannot be computed.",
     "dashboard_metric_unavailable": "The metric {{metric}} is not approved on this data source, so the panel cannot be computed.",
     "dashboard_source_invalid": "The data source of panel {{panel}} is not available in this workspace.",

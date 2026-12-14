@@ -11,14 +11,13 @@ Branch `feat/studio-v2-analyst-dash`, worktree `.worktrees/sv2-analyst-dash`. Me
   - Vitest: `components/dashboards/dashboards.helpers.test.ts`, `pages/Dashboards.test.tsx`. API tests added to `services/api/tests/test_dashboards.py` (seam: 2 tests).
   - Docs en+es: `apps/site/content/docs/{en,es}/modeling/dashboards.mdx` (es stamped), nav entry `modeling/dashboards`.
 
-## Test status (HONEST)
-- NOTHING WAS RUN. The Docker rig stayed queued behind campaign c2; runs `an-dash-web-1/2` were cancelled before starting. Python tests (old and new) have never been executed.
-- Next, web: `cd handoff/testrig && ./run-node.sh <worktree> an-dash-web-3 apps/web "npx tsc --noEmit -p . ; npx eslint src/pages/Dashboards.tsx src/pages/DashboardPage.tsx src/components/dashboards src/api src/nav src/App.tsx ; npx vitest run src/pages/Dashboards.test.tsx src/components/dashboards src/i18n"`
-- Next, API: `./run-py.sh <worktree> an-dash-py-1 "services/api/tests/test_dashboards.py -q"` with `PYTEST_ADDOPTS="--timeout=400"`; also `test_error_codes.py` (new code) and the OpenAPI/RBAC tests.
-- Site: `cd apps/site && node scripts/i18n.mjs status && npm run typecheck`.
+## Test status (Docker rig, committed HEAD 65db640a9)
+- API `services/api/tests/test_dashboards.py`: 59 passed (label `an-dash-py-3`). Earlier runs found and fixed three wrong test expectations (default categorical filter persists under a date override; archive order for metrics in use; fixture has no currency so the suggested unit is `other`) and one real catalogue problem (code renamed `dashboard_panel_filter_limit`: a key ending `_many` is dropped by the es catalogue test).
+- Web (`an-dash-web-4`): `tsc --noEmit` OK, eslint OK on my files, vitest 8 files / 79 tests passed (dashboards pages, helpers, i18n catalogues).
+- NOT mine, failing in int21 itself: `services/api/tests/test_error_codes.py` (3 tests) because `scale_dataset_too_large_for_memory` has no en/es string.
+- NOT RUN: site (`cd apps/site && node scripts/i18n.mjs status && npm run typecheck`), the RBAC/OpenAPI global tests, full web suite.
 
 ## Known risks / gaps
-- Web code unverified: expect small tsc/lint/test fixes (HelpId union check for the new `data.dashboard*` ids, JSX edits made by script in `DashboardPage.tsx` around filter labels).
 - Stray `*.tsx-E` files came in from the int21 merge (sed backups); not mine, should be deleted by the integrator.
 - Panel editor has no UI for `saved_query_id` yet (spec + render only); the saved-queries branch should register a runner (`query_seam.register_runner`) and add a "saved SQL query" mode in `PanelDialog`. Interface: `run(db, user, workspace_id, query_id, *, limit) -> {columns, kinds, rows}`; must raise `ApiError` when missing or not allowed.
 - `deep_validate` does not check saved query existence (render-time error instead).
