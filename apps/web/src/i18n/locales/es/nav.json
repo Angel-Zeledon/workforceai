@@ -207,7 +207,8 @@
     "inbox": "Bandeja",
     "transforms": "Modelos SQL",
     "dashboards": "Paneles de control",
-    "queries": "Editor SQL"
+    "queries": "Editor SQL",
+    "explore": "Explorar"
   },
   "groups": {
     "home": "Inicio",

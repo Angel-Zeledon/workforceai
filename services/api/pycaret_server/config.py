@@ -221,6 +221,13 @@ class PlanLimits(BaseModel):
     max_hpo_active_studies: int | None = Field(default=None, ge=1)
     max_hpo_studies: int | None = Field(default=None, ge=1)
 
+    # Pivot tables (``pivot``): cells one result may hold and saved pivots a workspace may keep.
+    # ``None`` = unlimited (the hard ceiling of 200 000 cells still holds).
+    max_pivot_cells: int | None = Field(default=None, ge=1)
+    max_saved_pivots: int | None = Field(default=None, ge=0)
+    # Rows one pivot reads from a dataset (the rest is left out and the result says so).
+    max_pivot_rows: int | None = Field(default=None, ge=1)
+
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
     # requests of one load test. ``None`` = unlimited.
@@ -360,6 +367,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_hpo_parallelism": 2,
         "max_hpo_active_studies": 2,
         "max_hpo_studies": 20,
+        "max_pivot_cells": 20_000,
+        "max_saved_pivots": 50,
+        "max_pivot_rows": 200_000,
         "max_serving_runtimes": 1,
         "max_runtime_replicas": 1,
         "max_stream_consumers": 2,
@@ -1557,6 +1567,8 @@ class Settings(BaseSettings):
     dashboard_versions_keep: int = Field(30, ge=2, le=500)
     dashboard_share_max_active: int = Field(25, ge=1)
     dashboard_share_max_bytes: int = Field(1_000_000, ge=10_000)
+    # Pivot tables: hard ceiling of cells one result may hold (the account cap may be lower).
+    pivot_max_cells_ceiling: int = Field(200_000, ge=100)
     # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
     rate_limit_doctor_user: int = Field(60, ge=0)
     rate_limit_doctor_window_seconds: int = Field(300, ge=1)

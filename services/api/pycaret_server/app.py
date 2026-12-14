@@ -866,6 +866,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import semantic as semantic_api
 
     app.include_router(semantic_api.router, prefix="/api/v1")
+    # Pivot tables and no-code exploration (segment compare, cohorts, funnels).
+    from pycaret_server.api import pivot as pivot_api
+
+    app.include_router(pivot_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 

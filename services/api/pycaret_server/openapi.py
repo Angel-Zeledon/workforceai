@@ -242,6 +242,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Viewer row security (policies, member attributes, view-as preview) and signed expiring embed tokens with allowed parent origins.",
     },
     {
+        "name": "pivot",
+        "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
+    },
+    {
         "name": "llm-extract",
         "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
     },

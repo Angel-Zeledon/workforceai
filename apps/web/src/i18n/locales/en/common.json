@@ -304,6 +304,7 @@
       "start": "Ask a question",
       "labeling": "Data labeling",
       "labelingProject": "Data labeling",
+      "explore": "Explore data",
       "featureStore": "Feature store",
       "dashboards": "Dashboards",
       "trainingJobs": "Training jobs",

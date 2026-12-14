@@ -304,6 +304,7 @@
       "start": "Hacer una pregunta",
       "labeling": "Etiquetado de datos",
       "labelingProject": "Etiquetado de datos",
+      "explore": "Explorar datos",
       "featureStore": "Almacén de variables",
       "dashboards": "Paneles",
       "trainingJobs": "Trabajos de entrenamiento",

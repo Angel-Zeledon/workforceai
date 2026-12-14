@@ -493,7 +493,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
     items: [
       ws('start', 'start', Lightbulb, 'workspace.start'),
       ws('queries', 'queries', TerminalSquare, 'workspace.queries'),
-      ws('explore', 'explore', Compass, 'workspace.explore', { placeholder: true }),
+      ws('explore', 'explore', Compass, 'workspace.explore'),
       ws('dashboards', 'dashboards', LayoutDashboard, 'workspace.dashboards'),
       ws('metrics', 'metrics', Sigma, 'workspace.metrics'),
       ws('semantic', 'semantic', Network, 'workspace.semantic'),

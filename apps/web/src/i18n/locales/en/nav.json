@@ -207,7 +207,8 @@
     "inbox": "Inbox",
     "transforms": "SQL models",
     "dashboards": "Dashboards",
-    "queries": "SQL editor"
+    "queries": "SQL editor",
+    "explore": "Explore"
   },
   "groups": {
     "home": "Home",

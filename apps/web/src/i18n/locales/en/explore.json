@@ -1,0 +1,174 @@
+{
+  "title": "Explore data",
+  "subtitle": "Slice a dataset by rows, columns and measures without writing code.",
+  "dataset": "Dataset",
+  "shape": "What to build",
+  "loading": "Reading the data...",
+  "rowsRead": "{{rows}} rows read.",
+  "rowsTruncated": "Only the first {{max}} rows are used.",
+  "rows": "Rows",
+  "columns": "Columns",
+  "addRow": "Add a row field",
+  "addColumn": "Add a column field",
+  "kinds": {
+    "pivot": "Pivot",
+    "segment_compare": "Compare segments",
+    "cohort": "Cohorts",
+    "funnel": "Funnel"
+  },
+  "empty": {
+    "title": "No datasets to explore",
+    "body": "Add a dataset first; then you can slice it here.",
+    "action": "Go to datasets"
+  },
+  "dim": {
+    "asIs": "As is",
+    "bucket": "Group by date",
+    "part": "Part of date",
+    "bins": "Number ranges",
+    "pick": "Choose a field",
+    "topN": "Top N",
+    "other": "Group the rest as Other",
+    "field": "{{group}} field {{n}}",
+    "shape": "{{group}} grouping {{n}}",
+    "unit": "{{group}} unit {{n}}",
+    "binCount": "{{group}} ranges {{n}}",
+    "topNLabel": "{{group}} top N {{n}}",
+    "remove": "Remove {{group}} field {{n}}"
+  },
+  "units": {
+    "day": "Day",
+    "week": "Week",
+    "month": "Month",
+    "quarter": "Quarter",
+    "year": "Year",
+    "weekday": "Weekday",
+    "hour": "Hour"
+  },
+  "measure": {
+    "title": "Measures",
+    "kindFn": "Calculation",
+    "kindRatio": "Ratio",
+    "kindMetric": "Approved metric",
+    "kind": "Measure {{n}} type",
+    "fn": "Measure {{n}} function",
+    "column": "Measure {{n}} field",
+    "rowsCount": "Rows",
+    "numerator": "Ratio {{n}} numerator",
+    "numeratorPick": "Numerator field",
+    "denominator": "Ratio {{n}} denominator",
+    "denominatorPick": "Denominator field",
+    "metric": "Measure {{n}} metric",
+    "metricPick": "Choose a metric",
+    "remove": "Remove measure {{n}}",
+    "add": "Add a measure"
+  },
+  "fn": {
+    "sum": "Sum",
+    "mean": "Average",
+    "median": "Median",
+    "min": "Minimum",
+    "max": "Maximum",
+    "count": "Count",
+    "nunique": "Distinct count"
+  },
+  "ops": {
+    "eq": "is",
+    "ne": "is not",
+    "gt": "is above",
+    "gte": "is at least",
+    "lt": "is below",
+    "lte": "is at most",
+    "in": "is one of",
+    "not_in": "is none of",
+    "between": "is between",
+    "is_null": "is empty",
+    "not_null": "is not empty",
+    "contains": "contains",
+    "starts_with": "starts with"
+  },
+  "filter": {
+    "title": "Filters",
+    "add": "Add a filter",
+    "field": "{{group}} filter {{n}} field",
+    "op": "{{group}} filter {{n}} condition",
+    "value": "{{group}} filter {{n}} value",
+    "value2": "{{group}} filter {{n}} upper value",
+    "remove": "Remove {{group}} filter {{n}}",
+    "listHint": "a, b, c",
+    "dateHint": "YYYY-MM-DD"
+  },
+  "percent": {
+    "label": "Show as percent",
+    "none": "Values",
+    "row": "Percent of row",
+    "column": "Percent of column",
+    "total": "Percent of total"
+  },
+  "totals": {
+    "rows": "Row totals",
+    "columns": "Column totals",
+    "subtotals": "Subtotals",
+    "title": "Totals"
+  },
+  "segments": {
+    "name": "Name of segment {{n}}",
+    "filters": "Segment {{n}} ({{name}}) includes rows where",
+    "by": "Compare by"
+  },
+  "cohort": {
+    "entity": "Who (customer, user, order owner)",
+    "date": "Date of the event",
+    "period": "Cohort period",
+    "periods": "Periods to follow",
+    "value": "Follow",
+    "valueNone": "Number of distinct entities",
+    "percent": "Show as percent of the first period"
+  },
+  "funnel": {
+    "entity": "Who goes through the steps",
+    "date": "Date (steps must happen in order)",
+    "dateNone": "Ignore order in time",
+    "stepName": "Name of step {{n}}",
+    "stepFilters": "Step {{n}} ({{name}}) is reached when",
+    "addStep": "Add a step",
+    "removeStep": "Remove the last step",
+    "steps": "Funnel steps"
+  },
+  "run": "Run",
+  "running": "Running...",
+  "missing": {
+    "dataset": "Choose a dataset.",
+    "entity": "Choose who to count.",
+    "date": "Choose the date field.",
+    "stepFilter": "Give every step at least one complete condition.",
+    "measure": "Complete every measure.",
+    "row": "Add at least one field to compare by.",
+    "segmentName": "Name both segments.",
+    "field": "Choose at least one complete row or column field."
+  },
+  "result": {
+    "title": "Result",
+    "meta": "{{matched}} of {{total}} rows matched.",
+    "truncated": "The evaluation reads a limited number of rows, so this result covers only the first ones.",
+    "metrics": "Approved metrics used: {{list}}.",
+    "csv": "Download CSV"
+  },
+  "save": {
+    "name": "Name to save",
+    "action": "Save"
+  },
+  "saved": {
+    "title": "Saved explorations",
+    "delete": "Delete {{name}}"
+  },
+  "grid": {
+    "label": "Result table",
+    "total": "Total",
+    "all": "All",
+    "other": "Other",
+    "empty": "(empty)",
+    "noRows": "No rows match.",
+    "help": "Reading the result"
+  }
+}
