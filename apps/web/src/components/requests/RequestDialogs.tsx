@@ -180,10 +180,13 @@ export function LinkPicker({
   wsId,
   onAdd,
   disabled,
+  idPrefix = 'lk',
 }: {
   wsId: string;
   onAdd: (l: LinkInput) => void;
   disabled?: boolean;
+  /** Ids of the two selects; the page and the deliver dialog can be open together. */
+  idPrefix?: string;
 }) {
   const { t } = useTranslation('requests');
   const [kind, setKind] = useState<DeliverableKind>('registered_model');
@@ -195,15 +198,15 @@ export function LinkPicker({
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
       <div>
-        <HelpLabel htmlFor="lk-kind" help="data.requestDeliverables">{t('deliver.kind')}</HelpLabel>
-        <Select id="lk-kind" options={kindOptions} value={kind} onChange={(v) => { setKind(v as DeliverableKind); setItemId(''); }} />
+        <HelpLabel htmlFor={`${idPrefix}-kind`} help="data.requestDeliverables">{t('deliver.kind')}</HelpLabel>
+        <Select id={`${idPrefix}-kind`} options={kindOptions} value={kind} onChange={(v) => { setKind(v as DeliverableKind); setItemId(''); }} />
       </div>
       <div>
-        <label className="field" htmlFor="lk-item">{t('deliver.item')}</label>
+        <label className="field" htmlFor={`${idPrefix}-item`}>{t('deliver.item')}</label>
         {listed ? (
-          <Select id="lk-item" options={itemOptions} value={itemId} onChange={setItemId} />
+          <Select id={`${idPrefix}-item`} options={itemOptions} value={itemId} onChange={setItemId} />
         ) : (
-          <input id="lk-item" className={INPUT} value={itemId} maxLength={64} onChange={(e) => setItemId(e.target.value.trim())} />
+          <input id={`${idPrefix}-item`} className={INPUT} value={itemId} maxLength={64} onChange={(e) => setItemId(e.target.value.trim())} />
         )}
       </div>
       <Button
@@ -257,7 +260,7 @@ export function DeliverDialog({
       }
     >
       <div className="space-y-3">
-        <LinkPicker wsId={wsId} onAdd={(l) => setLinks((cur) => (cur.some((c) => c.kind === l.kind && c.id === l.id) ? cur : [...cur, l]))} />
+        <LinkPicker idPrefix="dl" wsId={wsId} onAdd={(l) => setLinks((cur) => (cur.some((c) => c.kind === l.kind && c.id === l.id) ? cur : [...cur, l]))} />
         {links.length ? (
           <ul className="flex flex-wrap gap-2 text-xs">
             {links.map((l) => (

@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { requestsApi, type AcceptResult, type DataRequest } from '@/api/requests';
 import { AcceptDialog, DeclineDialog, DeliverDialog, LinkPicker } from '@/components/requests/RequestDialogs';
-import { PriorityPill, RequestStatusPill, contextPath, deliverablePath } from '@/components/requests/requestUi';
+import { contextPath, deliverablePath } from '@/components/requests/requestPaths';
+import { PriorityPill, RequestStatusPill } from '@/components/requests/requestUi';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
@@ -270,7 +271,7 @@ export function RequestDetail({ wsId, requestId, onClose }: { wsId: string; requ
           })}
         </ul>
         {isTeam && live ? (
-          <LinkPicker wsId={wsId} disabled={act.isPending} onAdd={(l) => act.mutate(() => requestsApi.link(wsId, r.id, [l]))} />
+          <LinkPicker idPrefix="rd" wsId={wsId} disabled={act.isPending} onAdd={(l) => act.mutate(() => requestsApi.link(wsId, r.id, [l]))} />
         ) : null}
       </section>
 

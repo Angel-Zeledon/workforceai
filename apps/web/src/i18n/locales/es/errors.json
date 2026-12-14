@@ -2384,7 +2384,7 @@
     "request_link_kind_invalid": "Ese tipo de elemento no puede responder una solicitud ({{kind}}).",
     "request_link_not_found": "El elemento que vinculaste no existe en este espacio de trabajo ({{kind}}).",
     "request_link_absent": "Ese elemento no está vinculado a esta solicitud.",
-    "request_links_too_many": "Una solicitud puede vincular como máximo {{max}} elementos.",
+    "request_too_many_links": "Una solicitud puede vincular como máximo {{max}} elementos.",
     "request_comment_empty": "Escribe algo para comentar.",
     "materialization_not_found": "Esa receta de conjunto de datos no existe.",
     "materialization_name_taken": "Ya existe una receta de conjunto de datos con este nombre. Elige otro nombre.",

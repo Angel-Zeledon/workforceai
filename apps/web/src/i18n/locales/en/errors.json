@@ -2384,7 +2384,7 @@
     "request_link_kind_invalid": "That kind of item cannot answer a request ({{kind}}).",
     "request_link_not_found": "The item you linked does not exist in this workspace ({{kind}}).",
     "request_link_absent": "That item is not linked to this request.",
-    "request_links_too_many": "A request can link at most {{max}} items.",
+    "request_too_many_links": "A request can link at most {{max}} items.",
     "request_comment_empty": "Write something to comment.",
     "materialization_not_found": "That dataset recipe does not exist.",
     "materialization_name_taken": "A dataset recipe with this name already exists. Pick another name.",

@@ -548,7 +548,7 @@ def add_deliverables(
         )
     if len(current) > MAX_DELIVERABLES:
         raise _unprocessable(
-            "request_links_too_many", "a request can link at most 20 items", max=MAX_DELIVERABLES
+            "request_too_many_links", "a request can link at most 20 items", max=MAX_DELIVERABLES
         )
     r.deliverables = current
     for entry in added:
