@@ -14,9 +14,9 @@ import (
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
-	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/webhooks"
 )
 
@@ -160,7 +160,7 @@ func (s *server) mountPublicAPI(r chi.Router) {
 	}
 	r.Mount("/api/public/v1", s.governanceHandler().PublicRouter(publicBackend{s}))
 	r.Handle("/api/public/openapi.json", publicapi.SpecHandler()) // the OpenAPI 3.1 description (public: it holds no data)
-	s.mountPublicOAuth(r) // the token endpoint of the OAuth flow of the apps (public)
+	s.mountPublicOAuth(r)                                         // the token endpoint of the OAuth flow of the apps (public)
 }
 
 // publicRoutes adds every extra route of the public API: observability and the routes that run as a person.

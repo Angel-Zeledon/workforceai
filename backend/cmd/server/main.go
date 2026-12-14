@@ -503,6 +503,7 @@ func run(log *slog.Logger) error {
 	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
+	wireDeptOps(ctx, log, &deps, pg, rec, store, officesSvc, pushSvc) // Finanzas and Compras records (internal/deptops)
 	wireHRLegal(ctx, log, pg, store, rec, &deps, orch, officesSvc, intakeSvc, rehearsalSvc, houseRulesSvc, pushSvc, cw.vault, ws.drive) // RR. HH. and Legal work (internal/hrlegal, migration 1490)
 	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
 	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)

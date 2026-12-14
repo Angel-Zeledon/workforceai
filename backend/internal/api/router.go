@@ -6,8 +6,10 @@ import (
 	"aiworkforce/backend/internal/channels"
 	"aiworkforce/backend/internal/contentops"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/deptops"
 	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/docassets"
+	"aiworkforce/backend/internal/finrules"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
@@ -335,6 +337,10 @@ type Deps struct {
 	// (bizwork.go); Direction the agreements, OKR, portfolio, board packs and budget capture. Optional.
 	Content   *contentops.Service
 	Direction *directionops.Service
+	// DeptOps serves /deptops/* and /fin/tax-id/validate (deptops.go): month close, FP&A, supplier file, frameworks,
+	// orders, quotation table and spend. VIES is the optional EU VAT checker (without it, «sin verificar»). Optional.
+	DeptOps *deptops.Service
+	VIES    finrules.VIESChecker
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
 	Goals *goals.Service
 	// FileComments serves the comments anchored to a passage of a file and the request "change this passage" (F7, drive_comments.go). Optional.
@@ -587,6 +593,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountGoals(r)
 			s.mountContentOps(r)
 			s.mountDirectionOps(r)
+			s.mountDeptOps(r)
 			s.mountProjectInputs(r)
 			s.mountStanding(r)
 			s.mountInitiative(r)

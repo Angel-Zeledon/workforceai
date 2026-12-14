@@ -20,7 +20,9 @@ func hrSvc(t *testing.T) (*Service, *[]Notice, *[]auditLine) {
 	t.Helper()
 	s, notes := newSvc()
 	var audits []auditLine
-	s.Audit = func(_ context.Context, _, _, action, _, _ string, d map[string]any) { audits = append(audits, auditLine{action, d}) }
+	s.Audit = func(_ context.Context, _, _, action, _, _ string, d map[string]any) {
+		audits = append(audits, auditLine{action, d})
+	}
 	if _, err := s.PutSettings(ctx, org, business, Settings{LegalContacts: []string{"lawyer", "lawyer2"}, PayrollOwners: []string{"pay1"}, HRConfidential: []string{"hrc"},
 		MinWages: []MinWage{{Amount: 8000, Period: "monthly", AsOf: "2026-01-01", Country: "MX", Source: "cliente"}}}, nil); err != nil {
 		t.Fatal(err)

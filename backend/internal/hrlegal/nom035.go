@@ -31,7 +31,7 @@ const MinGroup = 5
 // Levels of risk, as the guide names them.
 var nomLevels = []string{"nulo", "bajo", "medio", "alto", "muy_alto"}
 
-// NomCategories are the groups of the guide's questions the result is kept by. The company may add its own keys.
+// NomCategories are the groups of the guide's questions the result is kept by. A CLOSED list: a free key could carry a person's name, so anything else is refused.
 var NomCategories = []string{"environment", "activity", "time", "leadership"}
 
 // Nom035Result is the aggregate of one group in one period.
@@ -121,10 +121,8 @@ func (s *Service) SaveNom035(ctx context.Context, org string, a Actor, in Nom035
 	for cat, lv := range in.Levels {
 		cat = strings.TrimSpace(cat)
 		total := 0
-		for _, bad := range individualKeys {
-			if strings.Contains(strings.ToLower(cat), bad) {
-				return Nom035Result{}, coded(domain.ErrInvalid, "nom035_individual_refused")
-			}
+		if !slices.Contains(NomCategories, cat) {
+			return Nom035Result{}, coded(domain.ErrInvalid, "nom035_individual_refused")
 		}
 		clean := map[string]int{}
 		for l, n := range lv {
