@@ -171,7 +171,8 @@ export type CommentTargetType =
   | 'pipeline_spec'
   | 'run'
   | 'registered_model'
-  | 'deployment';
+  | 'deployment'
+  | 'dashboard';
 
 export interface CommentRead {
   id: string;
@@ -450,6 +451,8 @@ export interface RefreshHistoryRow {
 }
 
 export interface RefreshSettings {
+  /** Hours a copy may go without a good refresh before it is Stale (null/absent = no limit). */
+  freshness_sla_hours?: number | null;
   keep: number;
   schema_policy: 'pause' | 'accept';
   notify: boolean;
@@ -491,6 +494,8 @@ export interface AutoRefreshState {
 }
 
 export interface AutoRefreshBody {
+  /** 1..8760, or null to remove the limit; leave out to keep what is saved. */
+  freshness_sla_hours?: number | null;
   frequency: 'off' | 'hourly' | 'daily' | 'weekly';
   hour?: number;
   weekday?: number;
@@ -2199,6 +2204,10 @@ export interface PlanLimits {
   max_pivot_rows?: number | null;
   max_pivot_cells?: number | null;
   max_dashboards?: number | null;
+  /** Dashboard templates a workspace may keep. */
+  max_dashboard_templates?: number | null;
+  /** PNG/PDF dashboard exports per workspace per UTC day. */
+  max_dashboard_exports_per_day?: number | null;
   max_dataset_bytes: number | null;
   max_datasets: number | null;
   max_concurrent_trials: number | null;
@@ -2392,6 +2401,8 @@ export interface UsageItem {
     | 'embed_tokens'
     | 'semantic_models'
     | 'dashboards'
+    | 'dashboard_templates'
+    | 'dashboard_exports'
     | 'saved_queries'
     | 'ai_agents'
     | 'agent_runs_today'

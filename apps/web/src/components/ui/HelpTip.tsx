@@ -4,6 +4,7 @@ import type helpAccount from '@/i18n/locales/en/help/account.json';
 import type helpAnalysis from '@/i18n/locales/en/help/analysis.json';
 import type helpPlatform from '@/i18n/locales/en/help/platform.json';
 import type helpAutoml from '@/i18n/locales/en/help/automl.json';
+import type helpBidata from '@/i18n/locales/en/help/bidata.json';
 import type helpData from '@/i18n/locales/en/help/data.json';
 import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpEntities from '@/i18n/locales/en/help/entities.json';
@@ -31,6 +32,7 @@ export type HelpId =
   | `valreport.${Extract<keyof typeof helpValreport, string>}`
   | `training.${Extract<keyof typeof helpTraining, string>}`
   | `automl.${Extract<keyof typeof helpAutoml, string>}`
+  | `bidata.${Extract<keyof typeof helpBidata, string>}`
   | `inbox.${Extract<keyof typeof helpInbox, string>}`
   | `account.${Extract<keyof typeof helpAccount, string>}`
   | `analysis.${Extract<keyof typeof helpAnalysis, string>}`

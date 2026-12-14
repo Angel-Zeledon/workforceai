@@ -1,0 +1,43 @@
+{
+  "sheetsAuth": {
+    "title": "How mlflow reads the sheet",
+    "body": "Link: the sheet is shared as anyone with the link can view; no key needed. API key: the same sheet, read through the Sheets API. Service account: a private sheet you share with the account's e-mail as Viewer. All three only read; mlflow never writes to your sheet."
+  },
+  "sheetsSpreadsheet": {
+    "title": "Spreadsheet",
+    "body": "The address of the Google Sheet (https://docs.google.com/spreadsheets/d/...) or just its id, the long code in that address. Only Google addresses are accepted."
+  },
+  "sheetsTab": {
+    "title": "Sheet tab",
+    "body": "The tab to read, as written at the bottom of the sheet. Leave it empty to read the first tab. Each tab of the spreadsheet also shows up as a table when you add data."
+  },
+  "sheetsRange": {
+    "title": "Range",
+    "body": "Optional part of the tab in A1 style, for example A1:F200. The first row of the range must hold the column names. Leave it empty to read the whole tab, up to the row limit.",
+    "example": "A1:F200"
+  },
+  "sheetsSecret": {
+    "title": "Google key",
+    "body": "An API key or the JSON key of a service account, depending on the mode. It is stored encrypted and never shown again. The link mode needs no key at all."
+  },
+  "freshnessLimit": {
+    "title": "Freshness limit",
+    "body": "The longest a copy of this data may go without a successful refresh, in hours. Past it, the data is marked Stale and you are told once. Leave it empty for no limit. Between 1 and 8760 hours (one year)."
+  },
+  "freshnessStatus": {
+    "title": "Freshness status",
+    "body": "When the last good copy was made and how long ago that was, next to the limit you set. Stale means the copy is older than the limit. Failed means the last scheduled refresh did not work; the previous copy stays in use."
+  },
+  "staleAlerts": {
+    "title": "Who is told",
+    "body": "A refresh that fails, or a source that goes past its freshness limit, notifies the owner once per problem in the inbox and by e-mail, and fires the data_source.refresh_failed or data_source.stale webhook event if you set one up."
+  },
+  "usageDashboardTemplates": {
+    "title": "Dashboard templates used",
+    "body": "How many dashboard templates this workspace keeps out of the maximum for evaluation accounts. Built-in templates do not count. Delete one you no longer use to make room."
+  },
+  "usageDashboardExports": {
+    "title": "Dashboard exports today",
+    "body": "PNG and PDF exports of dashboards made today (UTC) out of the daily maximum for evaluation accounts. The count starts again at midnight UTC."
+  }
+}

@@ -141,7 +141,11 @@
       "writePrefix": "Allowed folder for writing (optional)",
       "clusterId": "Databricks cluster ID (optional)",
       "klaviyoMetric": "Metric to read as events (optional)",
-      "holdedCancelled": "Cancelled status values (optional)"
+      "holdedCancelled": "Cancelled status values (optional)",
+      "sheetsSpreadsheet": "Spreadsheet (link or id)",
+      "sheetsTab": "Sheet tab (optional)",
+      "sheetsRange": "Range (optional, for example A1:F200)",
+      "sheetsAuth": "How mlflow reads the sheet"
     },
     "secretLabels": {
       "shopify": "App client ID:client secret (or an existing Admin API token)",
@@ -152,7 +156,9 @@
       "databricks": "Personal access token",
       "spark": "Access token (optional)",
       "klaviyo": "Private API key (pk_...)",
-      "holded": "Holded API key"
+      "holded": "Holded API key",
+      "sheetsApiKey": "Google API key (restricted to the Sheets API)",
+      "sheetsServiceAccount": "Service account JSON key"
     },
     "storeHints": {
       "shopify": "In the Shopify Dev Dashboard create an app with read access to orders (and all orders), customers and products, install it on the store, and paste its client ID, a colon, then its client secret. A token from an app created in the admin before 2026 also works. For a client's store, choose 'A client's store' and then press Authorize in Shopify.",
@@ -197,7 +203,20 @@
       "readOnly": "Read only",
       "write": "Allow writing results and exports"
     },
-    "sparkLead": "Connects over Spark Connect, so large tables are read in pieces."
+    "sparkLead": "Connects over Spark Connect, so large tables are read in pieces.",
+    "sheetsAuthModes": {
+      "link": "Anyone with the link can view (no key)",
+      "api_key": "Google API key",
+      "service_account": "Service account (private sheet)"
+    },
+    "sheetsHints": {
+      "link": "In Google Sheets press Share, set General access to \"Anyone with the link\" as Viewer, and paste the link above. Nothing else of your Google account is reachable. Choose the tab and the range only if you want a part of the sheet; the first row must hold the column names.",
+      "api_key": "In Google Cloud Console enable the Google Sheets API, create an API key and restrict it to that API. The sheet must still be shared as \"Anyone with the link\" (Viewer). Paste the key below; it is stored encrypted and never shown again.",
+      "service_account": "In Google Cloud Console create a service account, add a JSON key and paste it below. Then open the sheet, press Share and add the service account e-mail as Viewer. The key can only read spreadsheets; the sheet stays private."
+    },
+    "sheetsShareWith": "Share the sheet with {{email}} as Viewer, then test the connection.",
+    "sheetsKeyNoEmail": "This does not look like a Google service account key (it has no client_email).",
+    "secretRequiredHint": "A key is required for this sign-in mode."
   },
   "secrets": {
     "title": "Secrets",
@@ -404,7 +423,9 @@
       "openRequests": "Open data-science requests",
       "materializations": "Materialised datasets",
       "predSinks": "Prediction tables",
-      "predSinkRows": "Prediction rows kept today"
+      "predSinkRows": "Prediction rows kept today",
+      "dashboardTemplates": "Dashboard templates",
+      "dashboardExports": "Dashboard exports today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

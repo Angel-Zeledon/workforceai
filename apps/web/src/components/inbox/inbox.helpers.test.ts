@@ -12,7 +12,7 @@ const VERBS = [
   'deployment.challenger_promoted', 'approval.requested', 'approval.approved', 'approval.rejected',
   'validation.requested', 'validation.decided', 'validation.override', 'deployment.decision_rule_recalibrated',
   'drift.alert', 'fairness.flag', 'llm.alert', 'genai.alert', 'retrain.decision', 'schedule.failed',
-  'data_source.changed', 'data_source.refresh_failed', 'validation.monitoring', 'data_validation.failed',
+  'data_source.changed', 'data_source.refresh_failed', 'data_source.stale', 'validation.monitoring', 'data_validation.failed',
   'data_validation.warning', 'deployment.slo_breached', 'deployment.slo_recovered', 'deployment.rollout_started',
   'deployment.rollout_completed', 'deployment.rollout_rolled_back', 'monitor.alert', 'registry.version_created',
   'registry.version_imported', 'registry.stage_changed', 'registry.alias_moved', 'registry.alias_removed',
@@ -38,6 +38,25 @@ describe('eventTitle', () => {
     expect(eventDetail(t, { verb: 'run.failed', summary: 'Run failed', entity_name: 'Churn' })).toBe('Churn');
     expect(eventDetail(t, { verb: 'run.failed', summary: 'boom: bad column', entity_name: 'Churn' })).toBe('boom: bad column · Churn');
     expect(eventDetail(t, { verb: 'run.failed', summary: null, entity_name: null })).toBeNull();
+  });
+});
+
+describe('data source freshness events and dashboard comments', () => {
+  it('names the stale and failed refresh events and links the dataset', () => {
+    expect(eventTitle(t, { verb: 'data_source.stale', summary: 'x' })).toBe('Dataset is out of date');
+    expect(eventTitle(tEs, { verb: 'data_source.stale', summary: 'x' })).toBe('El dataset está obsoleto');
+    expect(eventTitle(t, { verb: 'data_source.refresh_failed', summary: 'x' })).toBe('Dataset refresh failed');
+    expect(
+      eventDetail(t, { verb: 'data_source.stale', summary: 'Sales has not been refreshed for 30 hours (limit 24).', entity_name: 'Sales' }),
+    ).toBe('Sales has not been refreshed for 30 hours (limit 24).');
+    expect(safeLink('/workspaces/w1/datasets/ds1')).toBe('/workspaces/w1/datasets/ds1');
+  });
+
+  it('labels a dashboard as the thing commented on, in both languages', () => {
+    expect(t('kinds.dashboard')).toBe('Dashboard');
+    expect(tEs('kinds.dashboard')).toBe('Panel de control');
+    expect(t('verbs.comment.created')).toBe('New comment');
+    expect(safeLink('/workspaces/w1/dashboards/d1')).toBe('/workspaces/w1/dashboards/d1');
   });
 });
 

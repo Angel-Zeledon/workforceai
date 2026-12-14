@@ -141,7 +141,11 @@
       "writePrefix": "Carpeta permitida para escribir (opcional)",
       "clusterId": "ID del clúster de Databricks (opcional)",
       "klaviyoMetric": "Métrica a leer como eventos (opcional)",
-      "holdedCancelled": "Valores de estado anulado (opcional)"
+      "holdedCancelled": "Valores de estado anulado (opcional)",
+      "sheetsSpreadsheet": "Hoja de cálculo (enlace o id)",
+      "sheetsTab": "Pestaña de la hoja (opcional)",
+      "sheetsRange": "Rango (opcional, por ejemplo A1:F200)",
+      "sheetsAuth": "Cómo lee mlflow la hoja"
     },
     "secretLabels": {
       "shopify": "ID de cliente:secreto de cliente de la app (o un token de la API Admin que ya tengas)",
@@ -152,7 +156,9 @@
       "databricks": "Token de acceso personal",
       "spark": "Token de acceso (opcional)",
       "klaviyo": "Clave privada de API (pk_...)",
-      "holded": "Clave de API de Holded"
+      "holded": "Clave de API de Holded",
+      "sheetsApiKey": "Clave de API de Google (limitada a la API de Sheets)",
+      "sheetsServiceAccount": "Clave JSON de la cuenta de servicio"
     },
     "storeHints": {
       "shopify": "En el Dev Dashboard de Shopify crea una app con acceso de lectura a pedidos (y a todos los pedidos), clientes y productos, instálala en la tienda y pega su ID de cliente, dos puntos y su secreto de cliente. También sirve el token de una app creada en el panel antes de 2026. Para la tienda de un cliente, elige 'La tienda de un cliente' y pulsa Autorizar en Shopify.",
@@ -197,7 +203,20 @@
       "readOnly": "Solo lectura",
       "write": "Permitir escribir resultados y exportaciones"
     },
-    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos."
+    "sparkLead": "Se conecta por Spark Connect, así que las tablas grandes se leen por trozos.",
+    "sheetsAuthModes": {
+      "link": "Cualquiera con el enlace puede ver (sin clave)",
+      "api_key": "Clave de API de Google",
+      "service_account": "Cuenta de servicio (hoja privada)"
+    },
+    "sheetsHints": {
+      "link": "En Google Sheets pulsa Compartir, pon Acceso general en \"Cualquier persona con el enlace\" como Lector y pega el enlace arriba. No se puede llegar a nada más de tu cuenta de Google. Elige la pestaña y el rango solo si quieres una parte de la hoja; la primera fila debe tener los nombres de las columnas.",
+      "api_key": "En Google Cloud Console activa la API de Google Sheets, crea una clave de API y límitala a esa API. La hoja debe seguir compartida como \"Cualquier persona con el enlace\" (Lector). Pega la clave abajo; se guarda cifrada y no se vuelve a mostrar.",
+      "service_account": "En Google Cloud Console crea una cuenta de servicio, añade una clave JSON y pégala abajo. Después abre la hoja, pulsa Compartir y añade el e-mail de la cuenta de servicio como Lector. La clave solo puede leer hojas de cálculo; la hoja sigue siendo privada."
+    },
+    "sheetsShareWith": "Comparte la hoja con {{email}} como Lector y prueba la conexión.",
+    "sheetsKeyNoEmail": "Esto no parece una clave de cuenta de servicio de Google (no tiene client_email).",
+    "secretRequiredHint": "Este modo de acceso necesita una clave."
   },
   "secrets": {
     "title": "Secretos",
@@ -404,7 +423,9 @@
       "openRequests": "Solicitudes abiertas a ciencia de datos",
       "materializations": "Conjuntos de datos materializados",
       "predSinks": "Tablas de predicciones",
-      "predSinkRows": "Filas de predicciones guardadas hoy"
+      "predSinkRows": "Filas de predicciones guardadas hoy",
+      "dashboardTemplates": "Plantillas de panel de control",
+      "dashboardExports": "Exportaciones de paneles de control hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

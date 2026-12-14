@@ -21,6 +21,9 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
 import {
   buildConnectionConfig,
+  kindUsesSecret,
+  missingRequiredFields,
+  secretIsRequired,
   secretKindFor,
   useKindLabel,
 } from './connectionForm.helpers';
@@ -466,7 +469,7 @@ const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload',
   'comet',
 ]);
 /** Kinds whose driver accepts a free-form SQL query. */
-const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 's3', 'gcs', 'azure_blob']);
+const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 'google_sheets', 's3', 'gcs', 'azure_blob']);
 
 function DatabasePanel({
   workspaceId,
@@ -540,11 +543,12 @@ function DatabasePanel({
       let createdConnection: string | null = null;
       try {
         let sid = secretId;
-        if (!sid && newPassword) {
+        const usesSecret = kindUsesSecret(kind, values);
+        if (!sid && newPassword && usesSecret) {
           const secret = await secretsApi.create(workspaceId, {
             name: `${connName.trim()}-credentials`,
             value: newPassword,
-            kind: secretKindFor(kind),
+            kind: secretKindFor(kind, values),
           });
           createdSecret = secret.id;
           sid = secret.id;
@@ -553,7 +557,7 @@ function DatabasePanel({
           name: connName.trim(),
           kind,
           config: buildConnectionConfig(kind, values),
-          secret_id: sid || undefined,
+          secret_id: usesSecret ? sid || undefined : undefined,
         });
         createdConnection = created.id;
         const result = await connectionsApi.test(workspaceId, created.id);
@@ -626,7 +630,12 @@ function DatabasePanel({
     `${selected?.name ?? ''}:${mode === 'table' && table ? table : 'query'}`;
   const dsNameProblem = tested ? nameProblemFor(finalDsName, existingSources.data, t) : null;
 
-  const canTest = creating ? !!connName.trim() && !!kind : !!selected;
+  // Google Sheets cannot be tested without its link, and not without a key unless it is shared by link.
+  const formReady =
+    kind !== 'google_sheets' ||
+    (missingRequiredFields(kind, values).length === 0 &&
+      !(secretIsRequired(kind, values) && !secretId && !newPassword.trim()));
+  const canTest = creating ? !!connName.trim() && !!kind && formReady : !!selected;
   const sqlAllowed = !NO_SQL_KINDS.has(kind);
 
   return (

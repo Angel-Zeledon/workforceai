@@ -87,7 +87,8 @@
     },
     "data_source": {
       "changed": "Cambiaron las columnas del dataset",
-      "refresh_failed": "Falló la actualización del dataset"
+      "refresh_failed": "Falló la actualización del dataset",
+      "stale": "El dataset está obsoleto"
     },
     "data_validation": {
       "failed": "La comprobación de datos falló",
@@ -216,7 +217,7 @@
     "cost_budget": "Presupuesto",
     "model_validation": "Validación",
     "pipeline_spec": "Especificación de pipeline",
-    "dashboard": "Panel",
+    "dashboard": "Panel de control",
     "agent": "Agente"
   },
   "prefs": {
