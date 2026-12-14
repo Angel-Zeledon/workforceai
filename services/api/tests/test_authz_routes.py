@@ -229,9 +229,13 @@ def test_narrow_roles_cannot_manage_connections(client, role):  # noqa: F811
     _uid, h = add_user(ws, f"{role}@example.com", role)
     r = _secret(client, h, ws)
     assert r.status_code == 403
-    if role in ("analyst", "annotator"):
+    if role == "analyst":
         assert r.json()["code"] == "role_lacks_permission"
         assert r.json()["params"]["permission"] == "connection.manage"
+    if role == "annotator":
+        # INT22: the labeling wall (inside authz.prepare_request) answers first:
+        # an annotator reaches only labeling routes (tests/test_labeling.py).
+        assert r.json()["code"] == "annotator_access_only"
 
 
 def _upload(c, h, ws):

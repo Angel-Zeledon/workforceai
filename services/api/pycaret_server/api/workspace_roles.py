@@ -160,7 +160,7 @@ def permission_catalogue(workspace_id: str, user: CurrentUser, db: DbDep) -> Per
 def my_permissions(workspace_id: str, user: CurrentUser, db: DbDep) -> MyPermissions:
     """The caller's effective permissions in this workspace."""
     _workspace(db, workspace_id)
-    m = _require_access(user, db, workspace_id)
+    m = _require_access(user, db, workspace_id, allow_annotator=True)
     return MyPermissions(
         role=m.role if m is not None else ("owner" if user.is_superuser else None),
         custom_role_id=m.custom_role_id if m is not None else None,

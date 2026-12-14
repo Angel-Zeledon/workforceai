@@ -89,7 +89,7 @@ def get_workspace(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    _require_access(user, db, ws.id)
+    _require_access(user, db, ws.id, allow_annotator=True)
     return _serialize(ws)
 
 
