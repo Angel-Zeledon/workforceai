@@ -395,19 +395,22 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 	}
 	for _, x := range ws {
 		pct := x.spent / x.cap * 100
-		level := warnLevel(pct)
+		level := b.alertLevel(ctx, org, x.scope, x.id, x.mode, pct)
 		if level == 0 {
 			continue
 		}
-		if x.mode != domain.CapModeWarn && level > 80 {
-			level = 80 // only a cap in «avisar» mode keeps telling at 100 % and every +10 %
+		// once per threshold AND period (a new period tells again), and once across instances (the ledger)
+		period := since
+		switch x.scope {
+		case domain.ScopeRequest:
+			period = time.Time{}
+		case domain.ScopeContract:
+			if p, _, ok := b.contractCheck(ctx, org); ok {
+				period = p.PeriodStart
+			}
 		}
-		key := fmt.Sprintf("%s#%.6f#%d", bkey(org, x.scope, x.id), x.cap, level)
-		b.mu.Lock()
-		seen := b.warned[key]
-		b.warned[key] = true
-		b.mu.Unlock()
-		if seen {
+		key := fmt.Sprintf("%s#%.6f#%d#%d", bkey(org, x.scope, x.id), x.cap, level, period.UTC().Unix())
+		if !b.claimAlert(ctx, org, key) {
 			continue
 		}
 		act := Action{Type: domain.EvBudgetWarning, AgentID: agentID, Entity: "budget", EntityID: x.id,

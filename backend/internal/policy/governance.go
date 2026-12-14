@@ -54,6 +54,9 @@ type Governance struct {
 	Pricing *PricingRules `json:"pricing,omitempty"`
 	// Segregation sets what happens with incompatible functions (sod.go); nil = block.
 	Segregation *Segregation `json:"segregation,omitempty"`
+	// AccessRules are RBAC + ABAC rules (access.go): who asks, from which department, about which connector, class
+	// of capability, data label, amount or recipient domain. Deny overrides; they only add control.
+	AccessRules []AccessRule `json:"access_rules,omitempty"`
 }
 
 // DefaultDeadlineHours is how long an approver has before the approval goes up one level, in business hours.
@@ -123,7 +126,7 @@ func (g Governance) IsZero() bool {
 	return len(g.DenyActions) == 0 && !g.NewRecipient && len(g.KnownDomains) == 0 && len(g.KnownContacts) == 0 &&
 		len(g.ApprovalCategories) == 0 && len(g.AmountTiers) == 0 && len(g.ActionRoles) == 0 &&
 		g.DualApproval == nil && len(g.Limits) == 0 && !g.ForbidSelfApproval && !g.AllowSelfApproval &&
-		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0 && g.Pricing == nil && g.Segregation == nil
+		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0 && g.Pricing == nil && g.Segregation == nil && len(g.AccessRules) == 0
 }
 
 // Approver roles, lowest to highest. They mirror auth.Role (a test keeps both
@@ -251,6 +254,9 @@ func (g Governance) Validate() error {
 		if strings.ContainsAny(d, "@ ") || strings.TrimSpace(d) == "" {
 			return fmt.Errorf("governance: known_domains entries are bare domains such as acme.com (%q)", d)
 		}
+	}
+	if err := validateAccessRules(g.AccessRules); err != nil {
+		return fmt.Errorf("governance: %w", err)
 	}
 	return nil
 }

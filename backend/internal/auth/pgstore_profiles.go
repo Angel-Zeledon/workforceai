@@ -10,8 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Team sign-up tables (migrations/809_team_signup.sql). Like memberships they are not under RLS; only the
-// organization row itself is, so CreateOrg scopes its transaction to the organization it creates.
+// Team sign-up tables (migrations/809_team_signup.sql). member_profiles and org_setup are under RLS since 1331, so
+// they are read and written inside an organization-bound transaction; memberships and signup_intents are not (they are
+// looked up before the organization is known). CreateOrg scopes its transaction to the organization it creates.
 
 func isFK(err error) bool {
 	var pe *pgconn.PgError
@@ -43,9 +44,12 @@ func (s *PGStore) CreateOrg(ctx context.Context, o Org, m Membership) error {
 }
 
 func (s *PGStore) PutOrgSetup(ctx context.Context, st OrgSetup) error {
-	_, err := s.db.Exec(ctx, `INSERT INTO org_setup (org_id, audience, locale, created_at, setup_done_at) VALUES ($1,$2,$3,$4,$5)
-		ON CONFLICT (org_id) DO UPDATE SET audience = EXCLUDED.audience, locale = EXCLUDED.locale, setup_done_at = EXCLUDED.setup_done_at`,
-		st.OrgID, string(st.Audience), st.Locale, st.CreatedAt, nullTime(st.SetupDoneAt))
+	err := WithOrgTx(ctx, s.db, st.OrgID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO org_setup (org_id, audience, locale, created_at, setup_done_at) VALUES ($1,$2,$3,$4,$5)
+			ON CONFLICT (org_id) DO UPDATE SET audience = EXCLUDED.audience, locale = EXCLUDED.locale, setup_done_at = EXCLUDED.setup_done_at`,
+			st.OrgID, string(st.Audience), st.Locale, st.CreatedAt, nullTime(st.SetupDoneAt))
+		return err
+	})
 	if isFK(err) {
 		return ErrNotFound
 	}
@@ -56,8 +60,10 @@ func (s *PGStore) GetOrgSetup(ctx context.Context, orgID string) (OrgSetup, erro
 	var st OrgSetup
 	var aud string
 	var done *time.Time
-	err := s.db.QueryRow(ctx, `SELECT org_id, audience, locale, created_at, setup_done_at FROM org_setup WHERE org_id = $1`, orgID).
-		Scan(&st.OrgID, &aud, &st.Locale, &st.CreatedAt, &done)
+	err := WithOrgTx(ctx, s.db, orgID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT org_id, audience, locale, created_at, setup_done_at FROM org_setup WHERE org_id = $1`, orgID).
+			Scan(&st.OrgID, &aud, &st.Locale, &st.CreatedAt, &done)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return OrgSetup{}, ErrNotFound
 	}
@@ -66,11 +72,16 @@ func (s *PGStore) GetOrgSetup(ctx context.Context, orgID string) (OrgSetup, erro
 }
 
 func (s *PGStore) MarkOrgSetupDone(ctx context.Context, orgID string, at time.Time) error {
-	tag, err := s.db.Exec(ctx, `UPDATE org_setup SET setup_done_at = $2 WHERE org_id = $1`, orgID, at)
+	var n int64
+	err := WithOrgTx(ctx, s.db, orgID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE org_setup SET setup_done_at = $2 WHERE org_id = $1`, orgID, at)
+		n = tag.RowsAffected()
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -98,11 +109,14 @@ func (s *PGStore) PutMemberProfile(ctx context.Context, p MemberProfile) error {
 	if p.UpdatedAt.IsZero() {
 		p.UpdatedAt = p.CreatedAt
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO member_profiles (`+profileCols+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-		ON CONFLICT (org_id, user_id) DO UPDATE SET profession = EXCLUDED.profession, department_id = EXCLUDED.department_id,
-			team_name = EXCLUDED.team_name, lead = EXCLUDED.lead, via = EXCLUDED.via, invited_by = EXCLUDED.invited_by,
-			provisioned_at = EXCLUDED.provisioned_at, updated_at = EXCLUDED.updated_at`,
-		p.OrgID, p.UserID, p.Profession, p.DepartmentID, p.TeamName, p.Lead, p.Via, p.InvitedBy, nullTime(p.ProvisionedAt), p.CreatedAt, p.UpdatedAt)
+	err := WithOrgTx(ctx, s.db, p.OrgID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO member_profiles (`+profileCols+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			ON CONFLICT (org_id, user_id) DO UPDATE SET profession = EXCLUDED.profession, department_id = EXCLUDED.department_id,
+				team_name = EXCLUDED.team_name, lead = EXCLUDED.lead, via = EXCLUDED.via, invited_by = EXCLUDED.invited_by,
+				provisioned_at = EXCLUDED.provisioned_at, updated_at = EXCLUDED.updated_at`,
+			p.OrgID, p.UserID, p.Profession, p.DepartmentID, p.TeamName, p.Lead, p.Via, p.InvitedBy, nullTime(p.ProvisionedAt), p.CreatedAt, p.UpdatedAt)
+		return err
+	})
 	if isFK(err) {
 		return ErrNotFound
 	}
@@ -110,24 +124,32 @@ func (s *PGStore) PutMemberProfile(ctx context.Context, p MemberProfile) error {
 }
 
 func (s *PGStore) GetMemberProfile(ctx context.Context, orgID, userID string) (MemberProfile, error) {
-	return scanProfile(s.db.QueryRow(ctx, `SELECT `+profileCols+` FROM member_profiles WHERE org_id = $1 AND user_id = $2`, orgID, userID))
+	var out MemberProfile
+	err := WithOrgTx(ctx, s.db, orgID, func(tx pgx.Tx) (e error) {
+		out, e = scanProfile(tx.QueryRow(ctx, `SELECT `+profileCols+` FROM member_profiles WHERE org_id = $1 AND user_id = $2`, orgID, userID))
+		return e
+	})
+	return out, err
 }
 
 func (s *PGStore) ListMemberProfiles(ctx context.Context, orgID string) ([]MemberProfile, error) {
-	rows, err := s.db.Query(ctx, `SELECT `+profileCols+` FROM member_profiles WHERE org_id = $1 ORDER BY created_at, user_id LIMIT 2000`, orgID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	var out []MemberProfile
-	for rows.Next() {
-		p, err := scanProfile(rows)
+	err := WithOrgTx(ctx, s.db, orgID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT `+profileCols+` FROM member_profiles WHERE org_id = $1 ORDER BY created_at, user_id LIMIT 2000`, orgID)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			p, err := scanProfile(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, p)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 func (s *PGStore) PutSignupIntent(ctx context.Context, in SignupIntent) error {

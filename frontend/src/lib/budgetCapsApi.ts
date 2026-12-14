@@ -17,6 +17,11 @@ export const budgetCapsApi = {
     if (MOCK) { mock = { ...mock, modes: { ...mock.modes, [`${scope}/${id}`]: mode } }; return; }
     await call("PUT", "/budget/caps/mode", { scope, id, mode });
   },
+  /** The alert thresholds of a cap, e.g. [50, 80, 100]; an empty list goes back to the default notice. */
+  setAlerts: async (scope: CapScope, id: string, pcts: number[]): Promise<void> => {
+    if (MOCK) { mock = { ...mock, alerts: { ...(mock.alerts ?? {}), [`${scope}/${id}`]: pcts } }; return; }
+    await call("PUT", "/budget/caps/alerts", { scope, id, pcts });
+  },
   /** The leader (or the direction) approves an extra amount for the period the request was made in. */
   approve: async (id: string, extraUsd: number): Promise<void> => { if (!MOCK) await call("POST", `/budget/overages/${encodeURIComponent(id)}/approve`, { extra_usd: extraUsd }); },
   deny: async (id: string): Promise<void> => { if (!MOCK) await call("POST", `/budget/overages/${encodeURIComponent(id)}/deny`); },

@@ -1,0 +1,92 @@
+{
+  "id": "company-view",
+  "slug": {
+    "es": "empresa",
+    "en": "company-view"
+  },
+  "related": [
+    "my-department",
+    "agent-traces",
+    "approvals"
+  ],
+  "es": {
+    "title": "Empresa: la vista de la dirección",
+    "metaTitle": "Empresa: toda la compañía por funciones",
+    "description": "Qué ve cada función de la dirección en «Empresa»: departamentos, resultados, despliegue, presupuesto, trazabilidad, accesos y plataforma.",
+    "intro": "«Empresa» es el lugar de la dirección: ves todos los departamentos y la oficina General. La dirección no es una sola persona con todos los permisos: se reparte en funciones que se asignan a personas sin hacerlas administradoras, y cada pestaña se muestra solo a quien tiene esa función.",
+    "sections": [
+      {
+        "h": "Las funciones",
+        "paras": [
+          "Hay cuatro funciones. Lo que ves depende de las que tengas; la pantalla indica «Tu función» con sus nombres."
+        ],
+        "list": [
+          "Dirección de negocio: departamentos, resultados, despliegue, pilotos y plazos de aprobación.",
+          "Finanzas: contrato y facturas, presupuesto anual, imputación a departamentos y controles financieros.",
+          "Cumplimiento: auditoría, conservación y retención legal, trazabilidad y protección de datos de personas.",
+          "Administración de la plataforma (TI): identidad y accesos, conexiones, canales de entrada, API y avisos automáticos, y «Detener todo»."
+        ]
+      },
+      {
+        "h": "Las pestañas",
+        "paras": [
+          "Las pestañas son Departamentos, Resultados, Despliegue, Pilotos, «Presupuesto e imputación», «Trazabilidad y auditoría», «Revisiones de acceso» y «Seguridad y plataforma». En Departamentos ves el árbol completo y puedes abrir cualquiera; a la derecha, «Toda la empresa» resume cuántos departamentos y agentes hay y «Para decidir» lista lo que espera una decisión de dirección (excedentes de presupuesto, pilotos, cupos o accesos excepcionales)."
+        ]
+      },
+      {
+        "h": "Ver qué pasó en cualquier departamento",
+        "paras": [
+          "En «Trazabilidad y auditoría» entras a las conversaciones de toda la empresa, o solo de un departamento con «Ver qué pasó» desde su fila, y consultas el registro de auditoría. Es la respuesta a «qué hizo la IA en este departamento»."
+        ],
+        "note": "Un departamento privado no se lee por ser administrador: la dirección o cumplimiento piden un acceso excepcional con motivo y duración, lo decide quien responde por ese departamento y queda en la auditoría."
+      },
+      {
+        "h": "Detener todo",
+        "paras": [
+          "Dentro de «Seguridad y plataforma», «Detener todo» frena a los agentes y cierra el acceso a las cuentas conectadas sin borrar nada. Cualquier administrador puede detener; solo el dueño levanta el bloqueo."
+        ],
+        "warning": "Detener todo interrumpe el trabajo de toda la empresa. Úsalo ante un incidente, no para pausar un solo departamento (los departamentos tienen su propio interruptor)."
+      }
+    ]
+  },
+  "en": {
+    "title": "Company: the management view",
+    "metaTitle": "Company: the whole organization by function",
+    "description": "What each management function sees in \"Company\": departments, results, rollout, budget, traceability, access and platform.",
+    "intro": "\"Company\" is management's place: you see every department and the General office. Management is not one person with every permission: it is split into functions that are assigned to people without making them administrators, and each tab is shown only to whoever holds that function.",
+    "sections": [
+      {
+        "h": "The functions",
+        "paras": [
+          "There are four functions. What you see depends on the ones you hold; the screen shows \"Your function\" with their names."
+        ],
+        "list": [
+          "Business management: departments, results, rollout, pilots and approval deadlines.",
+          "Finance: contract and invoices, annual budget, chargeback to departments and financial controls.",
+          "Compliance: audit, retention and legal hold, traceability and protection of people's data.",
+          "Platform administration (IT): identity and access, connections, entry channels, API and automatic notices, and \"Stop everything\"."
+        ]
+      },
+      {
+        "h": "The tabs",
+        "paras": [
+          "The tabs are Departments, Results, Rollout, Pilots, \"Budget and chargeback\", \"Traceability and audit\", \"Access reviews\" and \"Security and platform\". In Departments you see the whole tree and can open any of them; on the right, \"Whole company\" summarizes how many departments and agents there are and \"To decide\" lists what awaits a management decision (budget overruns, pilots, quotas or exceptional access)."
+        ]
+      },
+      {
+        "h": "See what happened in any department",
+        "paras": [
+          "In \"Traceability and audit\" you open the conversations of the whole company, or only one department's with \"See what happened\" on its row, and consult the audit log. It is the answer to \"what did the AI do in this department\"."
+        ],
+        "note": "A private department is not read by being an administrator: management or compliance ask for exceptional access with a reason and a duration, whoever answers for that department decides, and it is recorded in the audit."
+      },
+      {
+        "h": "Stop everything",
+        "paras": [
+          "Inside \"Security and platform\", \"Stop everything\" halts the agents and closes access to the connected accounts without deleting anything. Any administrator can stop; only the owner lifts the block."
+        ],
+        "warning": "Stopping everything interrupts the work of the whole company. Use it for an incident, not to pause one department (departments have their own switch)."
+      }
+    ]
+  }
+}

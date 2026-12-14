@@ -29,13 +29,13 @@ type connState struct {
 
 // runExt is the per-request state added by this feature.
 type runExt struct {
-	mu       sync.Mutex
-	readOnly bool                  // the human marked the request "no external actions"
-	env       string               // the environment the request runs in (envpin.go): "" = live traffic, "draft" = an evaluation of the draft
-	rehearsal bool                 // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
-	tainted   bool                 // the request was started by third-party content (an inbox trigger): every task starts tainted
-	taint    map[string]*taskTaint // task id -> what it read
-	seen     map[string]*taskSeen  // task id -> ids of what its reads returned (evidence.go)
+	mu        sync.Mutex
+	readOnly  bool                  // the human marked the request "no external actions"
+	env       string                // the environment the request runs in (envpin.go): "" = live traffic, "draft" = an evaluation of the draft
+	rehearsal bool                  // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
+	tainted   bool                  // the request was started by third-party content (an inbox trigger): every task starts tainted
+	taint     map[string]*taskTaint // task id -> what it read
+	seen      map[string]*taskSeen  // task id -> ids of what its reads returned (evidence.go)
 }
 
 type taskTaint struct {
@@ -261,6 +261,16 @@ func (o *Orchestrator) connectionReads(ctx context.Context, rs *run, t *domain.T
 			if i >= maxReadsPerRound {
 				break
 			}
+			// RBAC + ABAC access rules also judge reads (access_flow.go); without access rules this is one cached lookup.
+			if o.policy != nil {
+				if pv := o.policy.DecideRead(ctx, o.policyInput(rs, agent, tr)); pv.Denied() {
+					o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID,
+						Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "reason": "policy:" + pv.RuleID, "effect": pv.Effect,
+							"trace": pv.Trace, "on_behalf_of": rs.requestedBy}})
+					notes = append(notes, fmt.Sprintf("Lectura %s.%s no disponible: una regla de acceso de la empresa no lo permite", tr.Tool, tr.Action))
+					continue
+				}
+			}
 			out := gw.Execute(ctx, GatewayCall{Org: org, AgentID: agent.ID, TaskID: t.ID, RequestID: rs.req.ID, OnBehalfOf: rs.requestedBy,
 				Tool: tr.Tool, Action: tr.Action, Args: tr.Args, Autonomy: agent.Autonomy, Tainted: taint.tainted,
 				ReadOnlyRequest: rs.readOnlyRequest()})
@@ -386,6 +396,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 		// A read that survived connectionReads (budget of rounds): not executed.
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.read_skipped", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "allow")
 		return true, OutcomeDone
 	}
 	if !o.admitTask(ctx, rs, *t) {
@@ -402,10 +413,12 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 	switch res.Decision {
 	case DecisionRehearsed: // B9: the gateway found a rehearsal the orchestrator did not (switch turned on just now)
 		o.rehearsedByGateway(ctx, rs, t, agent, tr, res)
+		execFrom(ctx).decide(tr.Tool, tr.Action, "rehearsed")
 		return true, OutcomeDone
 	case "denied":
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.denied", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "reason": res.DenyReason}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "deny")
 		noteTask(t, "Acción %s.%s denegada (%s) %s", tr.Tool, tr.Action, res.DenyReason, res.Summary)
 		return true, OutcomeDone
 	case "allowed":
@@ -414,6 +427,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 		}
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "tool.executed", Entity: "task", EntityID: t.ID,
 			Details: map[string]any{"tool": tr.Tool, "action": tr.Action, "status": res.Status, "hold_id": res.HoldID}})
+		execFrom(ctx).decide(tr.Tool, tr.Action, "allow")
 		noteTask(t, "%s.%s: %s", tr.Tool, tr.Action, res.Summary)
 		if res.Notice != "" { // a draft ran without asking: the person is told what was prepared (class DRAFT)
 			noteTask(t, "%s", res.Notice)
@@ -430,6 +444,7 @@ func (o *Orchestrator) gatewayTool(ctx context.Context, rs *run, t *domain.Task,
 	if p == nil {
 		return true, OutcomeDone
 	}
+	execFrom(ctx).decide(tr.Tool, tr.Action, "require_approval")
 	risk := strings.ToLower(p.Risk)
 	if risk != "low" && risk != "medium" && risk != "high" {
 		risk = "high"

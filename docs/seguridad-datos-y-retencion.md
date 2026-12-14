@@ -125,3 +125,27 @@ consolidados; no hay ninguna ruta que lea archivos, memoria o conversaciones de 
 **Entradas** (API, correo por departamento, widget): ver `backend/internal/channels`. Cada una actúa con los permisos de su
 patrocinador, limitada al subárbol de su departamento, con límite diario y auditoría `channel:<id>`. El correo exige
 dirección secreta + token y SPF/DKIM en pase; el widget exige origen exacto y un token ligado a empresa, canal y visitante.
+
+## 6. Llaves en un KMS de la nube (llave propia y llave de la plataforma)
+
+Adaptadores en `backend/internal/kms`: AWS KMS, Google Cloud KMS, Azure Key Vault y HashiCorp Vault Transit. Sirven a las dos cosas: la llave propia del cliente (BYOK, `internal/byok`) y la llave que cifra las credenciales de la plataforma (`internal/vault`). `CONNECTIONS_KEK` (entorno) sigue existiendo solo para desarrollo.
+
+- Credenciales del despliegue, por entorno: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`; `GCP_KMS_SERVICE_ACCOUNT_JSON` o `GCP_KMS_SERVICE_ACCOUNT_FILE`; `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`; `VAULT_ADDR`, `VAULT_TOKEN` o `VAULT_TOKEN_FILE`, `VAULT_NAMESPACE`. Solo se activa el proveedor cuyas variables estén presentes.
+- Llave de la plataforma: `PLATFORM_KMS_KIND` (`aws-kms`, `gcp-kms`, `azure-keyvault`, `vault-transit`), `PLATFORM_KMS_KEY` y, al rotar, `PLATFORM_KMS_PREVIOUS` (las llaves anteriores siguen sirviendo para descifrar).
+- Llave de cada empresa: la empresa indica el tipo y su ARN / URI (Ajustes › Protección de datos). Una referencia que no corresponde al tipo nunca se envía al KMS.
+- Se distingue una llave revocada (deshabilitada, borrada o sin acceso: los datos de esa empresa dejan de poder abrirse) de una caída o un límite de peticiones (no es revocación; se reintenta). Restaurar la llave restaura el acceso.
+- Se usa envoltura de la llave de datos (el KMS nunca ve los datos). Las pruebas usan servidores simulados; no hay llamadas reales a la nube.
+
+## 7. Envío del registro de auditoría al SIEM (OpenTelemetry, syslog, webhook)
+
+`backend/internal/siem`. Cada empresa configura destinos (solo la función de administración de la plataforma, en Ajustes › Registro de auditoría hacia tu SIEM): OTLP/HTTP logs, syslog RFC 5424 sobre TLS con formato CEF y webhook HTTPS firmado (`X-AIWOS-Signature`).
+
+- Orden y sin pérdidas: el emisor lee la cadena de hashes en orden y guarda por destino un cursor (secuencia y hash) que solo avanza tras la confirmación del destino. Si el destino se cae horas, al volver recibe todo lo pendiente sin huecos. Entrega al menos una vez: tras una caída entre el envío y el guardado del cursor se reenvía el mismo lote con la misma clave de idempotencia (`X-AIWOS-Idempotency-Key`), para que el destino lo descarte.
+- Reintentos con espera creciente (5 s × 3^n, tope 15 min); el estado y el atraso (entradas y antigüedad) se ven en la pantalla.
+- Integridad: antes de enviar cada página se verifica la cadena (hueco, hash, encadenamiento, empresa) y, al llegar al final, que el último hash siga siendo el enviado. Si se detecta manipulación, el destino pasa a «detenido: cadena alterada», no se envía más historia falsa y solo TI puede reanudar desde el estado actual tras revisarlo.
+- Datos: nunca salen secretos. Modos de datos personales: ocultos (por defecto), solo lo esencial, detalle completo. Las credenciales del destino se guardan cifradas y no se pueden volver a ver. Las direcciones internas se rechazan.
+- `SIEM_STREAM=off` desactiva el emisor en un despliegue.
+
+## 8. Un registro de auditoría completo por ejecución
+
+Cada tarea escribe una entrada `execution.recorded` en la cadena de auditoría: identificador de traza (W3C), fecha, empresa, oficina, persona, agente y su versión de producción con su huella, hash de las entradas, documentos y memoria consultados, llamadas a herramientas (nombre, clase, decisión), aprobadores, hash y titular de la salida, y coste. Se ve en la sesión (`sessiontrace`, con la secuencia y el hash de la cadena) y en el paquete de auditoría (`executions.json`). La cabecera `traceparent` se envía al runtime y a las llamadas salientes de los conectores, de modo que la misma traza aparece en los registros de todos los sistemas.

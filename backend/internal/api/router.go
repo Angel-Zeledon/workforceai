@@ -8,6 +8,7 @@ import (
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
 	"aiworkforce/backend/internal/mailer"
+	"aiworkforce/backend/internal/siem"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -266,8 +267,10 @@ type Deps struct {
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
 	DataGuard *dataguard.Service
 	BYOK      *byok.Manager
-	Holding   *holding.Service
-	Channels  *channels.Service
+	// SIEM serves /settings/siem (siem.go): export of the audit trail to the company's security systems. Optional.
+	SIEM     *siem.Service
+	Holding  *holding.Service
+	Channels *channels.Service
 	// ChannelMailer answers e-mails received by a department address (nil = no reply by e-mail).
 	ChannelMailer mailer.Mailer
 	// PIIMode serves /offices/{id}/pii-mode (pii_mode.go): what the agents of a department do with national and bank identifiers. Optional.
@@ -572,6 +575,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r)    // data inboxes: admin routes
+			s.mountSIEM(r)       // audit trail export (OTLP, syslog CEF, signed webhook) with cursor and lag (siem.go)
 			s.mountDataGuard(r)  // zero retention per provider, regions and the company's own key (dataguard.go)
 			s.mountHolding(r)    // several companies under one direction (holding.go)
 			s.mountChannels(r)   // entry points: admin routes (channels.go)

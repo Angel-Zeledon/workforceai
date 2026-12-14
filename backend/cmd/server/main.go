@@ -243,6 +243,9 @@ func run(log *slog.Logger) error {
 	if cs, ok := store.(application.ConfigStore); ok {
 		policySvc = &application.PolicyService{Store: cs, Cfg: cfg.App, Counters: counterStore(pg), Log: log}
 		orch.SetPolicy(policySvc)
+		if orgCfg != nil {
+			orgCfg.Policy = policySvc
+		}
 		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
 		orch.SetSoD(sodSvc)
 	}
@@ -367,6 +370,9 @@ func run(log *slog.Logger) error {
 	}
 	deptDefaultsSvc := wireDeptDefaults(pg, officesSvc, overridesStore, positionsSvc, store, orch, rec, cfg.App.OrgID) // P5: rules of each department
 	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus)                                              // F1: before Recover, so resumed work keeps its goal
+	// Shared job queue (jobs.go): with Postgres, any instance adopts the requests an instance that died left running.
+	// Installed before Recover, so a restarted instance takes its own jobs back at once and leaves live ones alone.
+	jobsDone := wireJobQueue(ctx, log, pg, orch)
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
 		log.Warn("recover in-progress requests", "err", err)
 	} else if n > 0 {
@@ -463,13 +469,17 @@ func run(log *slog.Logger) error {
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
+	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
+		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
+	}
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
-	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
+	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)
 	wireRisk(&deps, pg, rec, cw, officesSvc)                                                 // write allowances of compliance, the switch of a department (migrations 1340, 1341)
+	wireSIEM(ctx, log, pg, store, rec, locker, cw.vault, &deps)                              // audit trail export to the company's SIEM / OpenTelemetry (internal/siem, migration 1360)
 	wireExtDocs(ctx, log, pg, authStore, cw.vault, ws.docIndex, ws.drive, store, rec, &deps) // Microsoft 365 and Google Drive read where they live (internal/extdocs, migration 1070)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
@@ -590,6 +600,10 @@ func run(log *slog.Logger) error {
 		orch.Wait()
 		select { // the hold watcher stops with ctx
 		case <-holdsDone:
+		case <-sctx.Done():
+		}
+		select { // the job worker stops with ctx
+		case <-jobsDone:
 		case <-sctx.Done():
 		}
 	}

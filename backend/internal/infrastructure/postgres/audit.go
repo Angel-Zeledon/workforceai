@@ -156,6 +156,30 @@ func (s *Store) AuditCheckpoint(ctx context.Context, orgID string) (domain.Audit
 	return h, nil
 }
 
+// AuditRedactions returns, for each audit entry whose personal fields an erasure pseudonymized (migration 1330), the
+// digest of the entry right after the redaction (the latest one when it was redacted more than once). audit.Verify
+// checks those entries against the digest instead of their original hash.
+func (s *Store) AuditRedactions(ctx context.Context, orgID string) (map[int64]string, error) {
+	out := map[int64]string{}
+	err := s.WithOrgTx(ctx, orgID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT DISTINCT ON (seq) seq, digest FROM audit_redactions WHERE org_id=$1 ORDER BY seq, redacted_at DESC, erasure_id DESC`, orgID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var seq int64
+			var d string
+			if err := rows.Scan(&seq, &d); err != nil {
+				return err
+			}
+			out[seq] = d
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 // AuditHead returns the recorded chain head.
 func (s *Store) AuditHead(ctx context.Context, orgID string) (domain.AuditHead, bool, error) {
 	h, err := one(ctx, s, orgID, func(r scanner) (domain.AuditHead, error) {

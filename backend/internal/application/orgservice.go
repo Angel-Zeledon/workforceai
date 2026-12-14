@@ -41,6 +41,9 @@ type OrgConfig struct {
 	// Overrides (optional) records the tone a person chose just for an agent (internal/overrides): a position or a
 	// department that changes its tone later leaves that agent alone.
 	Overrides overrides.Store
+	// Policy (optional) is the policy service: saving rules drops its access-rules cache, and the explain endpoint
+	// asks it why a call was allowed or denied (access_flow.go).
+	Policy *PolicyService
 }
 
 var _ StyleProvider = (*OrgConfig)(nil)

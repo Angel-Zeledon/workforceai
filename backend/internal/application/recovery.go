@@ -55,7 +55,7 @@ type RuntimeError struct {
 	KeySource   string
 	Ref         string
 	RetryAfterS float64
-	Body   string // truncated body, for logs
+	Body        string // truncated body, for logs
 	// Call-budget numbers (only for RuntimeCodeCallBudget, zero otherwise).
 	EstimatedUSD, AllowanceUSD float64
 }
@@ -111,10 +111,17 @@ func (o *Orchestrator) projectOwned(ctx context.Context, rs *run) bool {
 // the deadline (auto-reject when it passes); project requests wait with
 // periodic approval.reminder events (WaitReminding).
 func (o *Orchestrator) awaitApproval(ctx context.Context, rs *run, ch <-chan domain.Approval, ap domain.Approval, deadline time.Time) (domain.Approval, error) {
+	var res domain.Approval
+	var err error
 	if !o.projectOwned(ctx, rs) {
-		return o.approvals.WaitUntil(ctx, ch, ap.ID, deadline)
+		res, err = o.approvals.WaitUntil(ctx, ch, ap.ID, deadline)
+	} else {
+		res, err = o.approvals.WaitReminding(ctx, ch, ap, o.cfg.ProjectReminderEvery, o.cfg.ProjectApprovalTimeout)
 	}
-	return o.approvals.WaitReminding(ctx, ch, ap, o.cfg.ProjectReminderEvery, o.cfg.ProjectApprovalTimeout)
+	if err == nil { // who decided, and what, goes to the audit record of the execution (execrecord.go)
+		execFrom(ctx).approval(ap.Action, res)
+	}
+	return res, err
 }
 
 // beginRetry prepares the next attempt of a task after a transient failure:

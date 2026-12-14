@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { tr, useT } from "@/lib/i18n";
+import { useHome } from "@/lib/home";
 import { useOfficeLayout } from "@/lib/officeLayout";
 import { useConnections } from "@/lib/connections/store";
 import { showArea } from "@/lib/functionsLogic";
@@ -32,6 +33,7 @@ import { ApprovalSettings } from "./ApprovalSettings";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { LeadDelegation } from "./LeadDelegation";
 import { DataProtectionSettings } from "./DataProtectionSettings";
+import { SiemSettings } from "./SiemSettings";
 import { HoldingSettings } from "./HoldingSettings";
 import { ChannelsSettings } from "./ChannelsSettings";
 import { M365Settings } from "./M365Settings";
@@ -42,10 +44,10 @@ import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules", "exceptional", "dataprotect", "holding", "channels", "m365", "siem"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
-  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", m365: "m365.title",
+  dataprotect: "dp.title", holding: "hold.title", channels: "chn.title", m365: "m365.title", siem: "siem.title",
   exceptional: "func.xa.title", officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
@@ -74,6 +76,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-mute">{title}</h2>
       <div className="grid gap-3 md:grid-cols-2">{children}</div>
     </section>
+  );
+}
+
+/** «Ver la app completa»: hidden from employees until they turn it on here; even then they only see what their permissions allow. */
+function FullAppRow() {
+  const { t } = useT();
+  const level = useHome((h) => h.home?.level);
+  const view = useHome((h) => h.home?.view);
+  const preferFull = useHome((h) => h.preferFull);
+  const setPreferFull = useHome((h) => h.setPreferFull);
+  useEffect(() => { void useHome.getState().load(); }, []);
+  if (level !== "person" && view !== "simple") return null; // leaders and direction already have their tools
+  return (
+    <div data-testid="settings-full-app" className="flex items-start gap-3 rounded-xl border border-line bg-panel p-4">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-semibold text-ink">{t("simple.fullApp")}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-mute">{t("nav.fullApp.hint")}</span>
+      </span>
+      <button type="button" role="switch" aria-checked={preferFull} aria-label={t("simple.fullApp")} data-testid="settings-full-app-switch" onClick={() => setPreferFull(!preferFull)}
+        className={`relative mt-0.5 inline-flex h-[22px] w-10 shrink-0 items-center rounded-full transition-colors ${preferFull ? "bg-accent" : "bg-line-strong"}`}>
+        <span className={`absolute h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${preferFull ? "translate-x-[20px]" : "translate-x-[2px]"}`} />
+      </button>
+    </div>
   );
 }
 
@@ -158,6 +183,7 @@ export function SettingsView() {
             {sub === "holding" && <HoldingSettings />}
             {sub === "channels" && <ChannelsSettings />}
             {sub === "m365" && <M365Settings />}
+            {sub === "siem" && <SiemSettings />}
             {sub === "kill" && <KillSwitchDialog onClose={() => open(null)} />}
           </PageModeCtx.Provider>
         </div>
@@ -184,6 +210,7 @@ export function SettingsView() {
     { id: "holding", group: "workspace", testid: "settings-holding", icon: "layers", title: t("hold.title"), body: t("hold.rowBody"), hidden: !signedIn || !isAdmin, run: () => open("holding") },
     { id: "channels", group: "workspace", testid: "settings-channels", icon: "plug", title: t("chn.title"), body: t("chn.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform")), run: () => open("channels") },
     { id: "m365", group: "workspace", testid: "settings-m365", icon: "plug", title: t("m365.title"), body: t("m365.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform")), run: () => open("m365") },
+    { id: "siem", group: "safety", testid: "settings-siem", icon: "shield", title: t("siem.title"), body: t("siem.rowBody"), hidden: !signedIn || !(held === null || held.includes("platform")), run: () => open("siem") },
     { id: "approvals", group: "safety", tour: "settings.approvals", testid: "settings-approvals", icon: "shield", title: t("perm.settings.title"), body: t("perm.settings.rowBody"), run: () => open("approvals") },
     { id: "security", group: "safety", tour: "settings.security", testid: "settings-security", icon: "shield", title: t("nav.security"), body: t("settings.page.security"), run: () => open("security") },
     { id: "identity", group: "safety", testid: "settings-identity", icon: "users", title: t("idn.title"), body: t("idn.rowBody"), disabled: !isAdmin, hidden: noSession, run: () => open("identity") },
@@ -236,6 +263,7 @@ export function SettingsView() {
                   <b className="block truncate text-[13.5px] text-ink">{session.user?.name}</b>
                   <span className="block truncate">{session.user?.email} · {t(`members.roles.${session.role}`)}</span>
                 </div>
+                <FullAppRow />
                 {group("account")}
               </Section>
             )}

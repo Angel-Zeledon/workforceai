@@ -25,7 +25,7 @@ import (
 // resumed work, so the approvals already know who may decide what. The gate that closes an ended access is installed on
 // the auth service by the caller (gate). A timer closes behind the end dates (sessions, offices, teams) every minute.
 func wireStructure(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, authStore auth.Store, chart *orgchart.Service,
-	rec *application.Recorder, osvc *offices.Service, orch *application.Orchestrator, deps *api.Deps) {
+	rec *application.Recorder, osvc *offices.Service, orch *application.Orchestrator, deps *api.Deps, policySvc *application.PolicyService) {
 	if osvc == nil || authStore == nil {
 		return
 	}
@@ -138,6 +138,7 @@ func wireStructure(ctx context.Context, log *slog.Logger, pg *postgres.Store, st
 		return out, err
 	})
 	orch.SetKindPolicy(mem) // a guest decides no approval; a contractor none about money
+	wireAccessRequester(policySvc, authStore, chart, mem.KindOf) // who asks, for the RBAC + ABAC access rules
 
 	deps.Membership, deps.Teams, deps.Shared = mem, teams, shared
 	if chart != nil {

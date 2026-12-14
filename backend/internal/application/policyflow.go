@@ -53,6 +53,9 @@ type PolicyService struct {
 	// scopeOf (optional) tells the project and batch of a request, for the "in this project / batch do not ask"
 	// permissions. Installed with SetScopeResolver.
 	scopeOf func(ctx context.Context, org, requestID string) (projectID, batchID string, active bool)
+	// access: the requester resolver, the resource labeler and the rules cache of the RBAC + ABAC access rules
+	// (access_flow.go). It has its own lock because Decide holds mu while it builds the subject.
+	access accessCache
 }
 
 // SetScopeResolver installs how to find the project and batch of a request (nil disables project/batch scopes).
@@ -371,6 +374,10 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	if rank(eff) > rank(v.Effect) {
 		v.Effect, v.RuleID, v.Reason = eff, d.RuleID, d.Reason
 	}
+	if rules.Governance != nil && rules.Governance.HasAccessRules() {
+		// RBAC + ABAC: deny overrides, whatever the rules above allowed (access_flow.go)
+		mergeAccess(&v, rules.Governance.EvalAccess(p.accessSubject(ctx, org, in), false))
+	}
 	var req policy.Requirements
 	req.RequiredApprovals = 1
 	req.NoSelfApproval = true // the one who asks does not approve, unless the direction turned it off
@@ -462,6 +469,13 @@ func (p *PolicyService) Recheck(ctx context.Context, in PolicyInput, approvalID 
 		return v
 	}
 	v.Source = "engine"
+	if rules.Governance != nil && rules.Governance.HasAccessRules() {
+		// the rules may have changed while the approval waited: a deny still stops it
+		if ar := rules.Governance.EvalAccess(p.accessSubject(ctx, org, in), false); ar.Denied() {
+			v.Effect, v.RuleID, v.Reason = string(policy.EffectDeny), ar.RuleID, ar.Reason
+			return v
+		}
+	}
 	id, call := identityOf(org, in), callOf(in)
 	tok := policy.ApprovalToken{ApprovalID: approvalID, ApprovedBy: strings.Join(approvers, "+"), Fingerprint: policy.Fingerprint(id, call)}
 	if d := eng.EvaluateApproved(ctx, id, call, tok); !d.Allow {

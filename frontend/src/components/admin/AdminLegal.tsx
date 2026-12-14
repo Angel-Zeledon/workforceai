@@ -8,6 +8,7 @@ import { cell, canExport, holdProblem, searchProblem, totalRows, type HoldScope 
 import { Btn } from "../ui";
 import { gov, GovError, type Member } from "./governanceApi";
 import { legalApi, type ComplianceAccess, type ComplianceSummary, type LegalHold } from "./legalApi";
+import { PersonErasure } from "./PersonErasure";
 import { Field, inputCls, Notice, Panel, tdCls, thCls, useLoad, when } from "./AdminParts";
 
 const KINDS = ["conversations", "requests", "approvals", "audit"] as const;
@@ -36,6 +37,7 @@ export function AdminLegal() {
     <div className="space-y-5" data-testid="adm-legal">
       <LegalHolds people={people} depts={depts} />
       <ComplianceSearch people={people} depts={depts} />
+      <PersonErasure people={people} />
     </div>
   );
 }

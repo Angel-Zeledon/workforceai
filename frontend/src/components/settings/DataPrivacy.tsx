@@ -6,6 +6,7 @@ import { authFetch, useCan, useSession } from "@/lib/session";
 import { Btn } from "../ui";
 import { ErrorLine } from "../connections/shared";
 import { Icon } from "../icons";
+import { personDataApi, PersonDataError } from "@/lib/personDataApi";
 
 /**
  * Data & privacy (GDPR): export everything the organization stored, and delete the organization.
@@ -105,6 +106,8 @@ export function DataPrivacy() {
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [exportErr, setExportErr] = useState<string | null>(null);
 
+  const [mine, setMine] = useState<"idle" | "working" | "done" | "failed" | "limited">("idle");
+
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -128,6 +131,12 @@ export function DataPrivacy() {
       } else if (e instanceof DataError && e.status === 403) setExportErr(t("data.export.forbidden"));
       else setExportErr(t("data.export.failed"));
     } finally { setExporting(false); }
+  };
+
+  const downloadMine = async () => {
+    setMine("working");
+    try { await personDataApi.downloadMine(); setMine("done"); }
+    catch (e) { setMine(e instanceof PersonDataError && e.status === 429 ? "limited" : "failed"); }
   };
 
   const schedule = async () => {
@@ -170,6 +179,15 @@ export function DataPrivacy() {
           {exporting ? t("data.export.working") : t("data.export.button")}
         </Btn>
         {!canExport && <p className="text-[12px] text-mute">{t("data.export.adminOnly")}</p>}
+      </Card>
+
+      <Card icon="doc" title={t("person.mine.title")}>
+        <p>{t("person.mine.body")}</p>
+        {mine === "done" && <p role="status" className="text-[12.5px] font-medium text-ok">{t("person.downloaded")}</p>}
+        {(mine === "failed" || mine === "limited") && <ErrorLine msg={t(mine === "limited" ? "person.mine.limited" : "person.mine.failed")} />}
+        <Btn kind="primary" disabled={mine === "working" || !signedIn} onClick={downloadMine} data-testid="data-export-mine">
+          {mine === "working" ? t("data.export.working") : t("person.mine.button")}
+        </Btn>
       </Card>
 
       <Card icon="alert" title={t("data.delete.title")} danger>

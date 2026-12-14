@@ -1,0 +1,191 @@
+"use client";
+import Link from "next/link";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useT } from "@/lib/i18n";
+import { officesApi } from "@/lib/officesApi";
+import { orgChartApi } from "@/lib/orgChartApi";
+import { leadAction, NO_DELEGATION, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
+import {
+  branchOf, branchRoots, canSeeDepartmentHome, chainTo, managedOffices, resolveDeptTab, tabOrSummary, visibleTabs, type DeptTab,
+} from "@/lib/departmentHomeLogic";
+import { HireWizard } from "../agents/HireWizard";
+import { OfficeAgents } from "../offices/OfficePage";
+import { LeadInvite } from "../offices/LeadInvite";
+import { OfficesPanel } from "../org/OfficesPanel";
+import { HouseRulesPanel } from "../rules/HouseRulesPanel";
+import { DeptRules } from "../dept/DeptRules";
+import { DepartmentDrive } from "../dept/DepartmentDrive";
+import { btnGhost, btnPrimary } from "../org/shared";
+import { PageSkeleton } from "../nav/ui2";
+import { SummaryTab } from "./SummaryTab";
+import { ActivityTab } from "./ActivityTab";
+import { BudgetTab, SubsTab } from "./BranchTabs";
+
+const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
+
+/** `/departamento` and `/departamento/<id>`: everything about one department in one place. For the leaders of an office and
+ *  the direction; the server decides what each one may read and change, the page only presents it. */
+export function DepartmentHome({ id }: { id?: string }) {
+  return <Suspense fallback={<PageSkeleton />}><Home id={id} /></Suspense>;
+}
+
+function Home({ id }: { id?: string }) {
+  const { t } = useT();
+  const router = useRouter();
+  const search = useSearchParams();
+  const [data, setData] = useState<OfficesResponse | null>(null);
+  const [error, setError] = useState(false);
+  const [hire, setHire] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [people, setPeople] = useState<PersonRef[]>([]);
+  const list = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => { setError(false); officesApi.list().then(setData).catch(() => setError(true)); }, []);
+  useEffect(load, [load]);
+  useEffect(() => {
+    orgChartApi.chart().then((c) => {
+      const out: PersonRef[] = [];
+      const walk = (ds: typeof c.roots) => ds.forEach((d) => { d.members.forEach((m) => m.kind === "person" && out.push({ user_id: m.id, name: m.name })); walk(d.children); });
+      walk(c.roots); c.unassigned.forEach((m) => m.kind === "person" && out.push({ user_id: m.id, name: m.name }));
+      setPeople(out);
+    }).catch(() => setPeople([]));
+  }, []);
+
+  const admin = !!data?.me.admin;
+  const offices = useMemo(() => data?.offices ?? [], [data]);
+  const managed = useMemo(() => managedOffices(offices, { admin }), [offices, admin]);
+  const roots = useMemo(() => branchRoots(managed), [managed]);
+  const o = id ? managed.find((x) => x.id === id) : roots[0];
+  const base = id ? `/departamento/${encodeURIComponent(id)}` : "/departamento";
+
+  const asked = resolveDeptTab(search.get("tab"));
+  const visible = useMemo(() => (o ? visibleTabs(o, { admin }) : []), [o, admin]);
+  const tab = tabOrSummary(asked, visible);
+  const pick = (k: DeptTab, focus = false) => {
+    router.replace(`${base}?tab=${k}`, { scroll: false });
+    if (focus) requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${k}"]`)?.focus());
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const n = visible.length, i = visible.indexOf(tab);
+    const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    if (to >= 0) { e.preventDefault(); pick(visible[to], true); }
+  };
+
+  if (error) return <div className="p-6"><p role="alert" className="text-sm font-semibold text-red-600">{t("offices.error.load")} <button type="button" onClick={load} className="underline">{t("org.retry")}</button></p></div>;
+  if (!data) return <PageSkeleton />;
+  if (!canSeeDepartmentHome(offices, { admin }) || !o) {
+    // an employee, or a department that is not theirs: a plain message (the server enforces it anyway)
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 text-center" data-testid="dept-home-denied">
+        <h1 className="font-display text-[18px] font-semibold text-ink">{t("dh.denied.title")}</h1>
+        <p className="mt-2 text-[13.5px] text-ink2">{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.other" : "dh.denied.body")}</p>
+        <Link href={canSeeDepartmentHome(offices, { admin }) ? "/departamento" : "/asistente"} className={`${btnPrimary} mt-4`}>{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.mine" : "dh.denied.chat")}</Link>
+      </div>
+    );
+  }
+
+  const name = o.general ? t("offices.general") : o.name;
+  const chain = chainTo(offices, o.id).filter((x) => !x.general);
+  const branch = branchOf(offices, o.id);
+  const managedIds = new Set(managed.map((x) => x.id));
+  const deleg = data.delegation ?? NO_DELEGATION;
+  const hireAction = leadAction(o, admin, deleg.leads_hire);
+  const inviteAction = leadAction(o, admin, deleg.leads_invite);
+  const canHire = hireAction === "can";
+
+  const addPerson = () => { setMenu(false); pick("people"); };
+  const addAgent = () => { setMenu(false); if (canHire) setHire(true); else pick("agents"); };
+
+  return (
+    <div className="flex h-full flex-col overflow-y-auto bg-bg" data-testid="dept-home">
+      <div className="border-b border-line bg-panel px-4 pt-3 sm:px-6">
+        <nav aria-label={t("dh.crumbs")} data-testid="dept-crumbs" className="flex flex-wrap items-center gap-1 text-[12px] text-mute">
+          {admin ? <Link href="/empresa" prefetch={false} className="font-semibold text-accent hover:underline">{t("dh.company")}</Link> : <span>{t("dh.company")}</span>}
+          {chain.map((c, i) => (
+            <span key={c.id} className="flex items-center gap-1">
+              <span aria-hidden>›</span>
+              {i < chain.length - 1 && managedIds.has(c.id)
+                ? <Link href={`/departamento/${encodeURIComponent(c.id)}`} prefetch={false} className="font-semibold text-accent hover:underline">{c.name}</Link>
+                : <span className={i === chain.length - 1 ? "font-semibold text-ink2" : ""}>{c.name}</span>}
+            </span>
+          ))}
+        </nav>
+        <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-[20px] font-semibold leading-tight text-ink sm:text-[22px]" data-testid="dept-name">{name}</h1>
+            <p className="text-[12.5px] text-mute">{t("offices.leads", { names: o.leads.map((l) => l.name || "?").join(", ") || t("org.noHead") })}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {roots.length > 1 && (
+              <label className="flex items-center gap-1.5 text-[12px] font-semibold text-ink2">{t("dh.switch")}
+                <select data-testid="dept-switch" value={o.id} onChange={(e) => router.push(`/departamento/${encodeURIComponent(e.target.value)}`)} className="rounded-md border border-line bg-panel px-2 py-1.5 text-[12.5px] font-normal">
+                  {roots.map((r) => <option key={r.id} value={r.id}>{r.general ? t("offices.general") : r.name}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="relative">
+              <button type="button" data-testid="dept-add" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className={btnPrimary}>{t("dh.add")}</button>
+              {menu && (
+                <div role="menu" data-testid="dept-add-menu" className="absolute right-0 z-20 mt-1 grid min-w-[220px] gap-0.5 rounded-[10px] border border-line bg-panel p-1 shadow-pop">
+                  <button type="button" role="menuitem" data-testid="dept-add-person" className={menuItem} onClick={addPerson}>{t("dh.add.person")}</button>
+                  <button type="button" role="menuitem" data-testid="dept-add-agent" className={menuItem} onClick={addAgent}>{t("dh.add.agent")}</button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <div ref={list} role="tablist" aria-label={t("dh.tabs")} onKeyDown={onKey} className="wf-hscroll mt-3 flex gap-1 overflow-x-auto">
+          {visible.map((k) => (
+            <button key={k} type="button" role="tab" id={`dept-tab-${k}`} data-tab={k} data-testid={`dept-tab-${k}`} aria-selected={tab === k} aria-controls={`dept-panel-${k}`} tabIndex={tab === k ? 0 : -1}
+              onClick={() => pick(k)} className={`min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === k ? "border-accent text-accent" : "border-transparent text-mute hover:text-ink"}`}>{t(`dh.tab.${k}`)}</button>
+          ))}
+        </div>
+      </div>
+      <div role="tabpanel" id={`dept-panel-${tab}`} aria-labelledby={`dept-tab-${tab}`} className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
+        {tab === "summary" && <SummaryTab office={o} branch={branch} onGo={(k) => pick(k)} />}
+        {tab === "people" && (
+          <div className="grid gap-4" data-testid="dept-people">
+            <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>
+            {!admin && <LeadInvite officeId={o.id} action={inviteAction} />}
+            <OfficesPanel officeId={o.id} people={people} onChanged={load} />
+          </div>
+        )}
+        {tab === "agents" && (
+          <div className="grid gap-3" data-testid="dept-agents">
+            <p className="text-[13px] text-mute">{t("dh.agents.hint")}</p>
+            <OfficeAgents id={o.id} canHire={canHire} onHire={() => setHire(true)} />
+          </div>
+        )}
+        {tab === "folders" && (
+          <div className="grid gap-2" data-testid="dept-folders">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-mute">{t("dh.folders.hint")}</p>
+              <Link href={`/d/${encodeURIComponent(o.id)}`} prefetch={false} className={btnGhost}>{t("dh.folders.full")}</Link>
+            </div>
+            <div className="relative h-[70vh] min-h-[460px] overflow-hidden rounded-xl border border-line bg-panel"><div className="absolute inset-0 overflow-y-auto"><DepartmentDrive officeId={o.id} /></div></div>
+          </div>
+        )}
+        {tab === "rules" && (
+          <div className="grid gap-5" data-testid="dept-rules-tab">
+            <section className="grid gap-2" aria-label={t("dh.rules.approvals")}>
+              <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.approvals")}</h2>
+              <p className="text-[12.5px] text-mute">{t("dh.rules.approvals.hint")}</p>
+              {!o.general && <DeptRules officeId={o.id} />}
+            </section>
+            <section className="grid gap-2" aria-label={t("dh.rules.house")}>
+              <h2 className="text-[14px] font-semibold text-ink">{t("dh.rules.house")}</h2>
+              <p className="text-[12.5px] text-mute">{t("dh.rules.house.hint")}</p>
+              <HouseRulesPanel scope={o.general ? "company" : "office"} refId={o.general ? "" : o.id} title={name} />
+            </section>
+          </div>
+        )}
+        {tab === "budget" && <BudgetTab office={o} branch={branch} onChanged={load} />}
+        {tab === "subs" && <SubsTab office={o} branch={branch} onChanged={load} />}
+        {tab === "activity" && <ActivityTab office={o} branch={branch} />}
+      </div>
+      {hire && <HireWizard officeId={o.id} onClose={() => { setHire(false); load(); }} />}
+    </div>
+  );
+}
+
