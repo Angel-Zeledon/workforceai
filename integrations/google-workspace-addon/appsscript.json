@@ -13,7 +13,7 @@
   "urlFetchWhitelist": ["https://TU-DOMINIO-DE-LA-PLATAFORMA/"],
   "addOns": {
     "common": {
-      "name": "AI Workforce",
+      "name": "mymlflow Oficinas",
       "logoUrl": "https://TU-DOMINIO-DE-LA-PLATAFORMA/icon.png",
       "useLocaleFromApp": true
     },
@@ -22,7 +22,7 @@
         { "unconditional": {}, "onTriggerFunction": "onGmailMessage" }
       ],
       "composeTrigger": {
-        "selectActions": [{ "text": "AI Workforce", "runFunction": "onCompose" }],
+        "selectActions": [{ "text": "mymlflow Oficinas", "runFunction": "onCompose" }],
         "draftAccess": "NONE"
       }
     }

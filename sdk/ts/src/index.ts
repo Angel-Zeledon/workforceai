@@ -1,4 +1,4 @@
-// AI Workforce OS SDK for TypeScript. Thin on purpose: one class, no dependencies (global fetch and node:crypto),
+// mymlflow Office SDK for TypeScript. Thin on purpose: one class, no dependencies (global fetch and node:crypto),
 // types for the answers, and the helpers an integration always needs (OAuth with PKCE, webhook signature check).
 import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 

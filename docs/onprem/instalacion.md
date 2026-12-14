@@ -47,3 +47,5 @@ Compruebe con `docker compose exec backend server ctl doctor`.
 
 El frontend se construye con `--build-arg NEXT_PUBLIC_LANDING_URL=` (vacío) para que el logotipo enlace a su propia aplicación, no a
 la web del proveedor. El paquete que entrega el proveedor ya viene así.
+Ese mismo valor vacío apaga también los enlaces a la documentación, al aprendizaje y a «Cambiar de app» (mymlflow.com, learning.mymlflow.com y app.mymlflow.com): nada del producto depende de los sitios del proveedor.
+En una instalación alojada pueden ajustarse con `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_LEARNING_URL` y `NEXT_PUBLIC_APP_PORTAL_URL`.

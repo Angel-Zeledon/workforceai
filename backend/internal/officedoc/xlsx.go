@@ -27,9 +27,9 @@ func buildXLSX(d Doc) ([]byte, error) {
 	f := excelize.NewFile()
 	defer f.Close()
 	if d.Title != "" {
-		_ = f.SetDocProps(&excelize.DocProperties{Title: d.Title, Creator: "AI Workforce OS"})
+		_ = f.SetDocProps(&excelize.DocProperties{Title: d.Title, Creator: "mymlflow Office"})
 	} else {
-		_ = f.SetDocProps(&excelize.DocProperties{Creator: "AI Workforce OS"})
+		_ = f.SetDocProps(&excelize.DocProperties{Creator: "mymlflow Office"})
 	}
 	styles := &styleCache{f: f, byKey: map[string]int{}}
 	for i, t := range tables {

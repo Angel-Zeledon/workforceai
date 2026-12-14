@@ -15,7 +15,7 @@
   ],
   "certificacion": {
     "id": "direccion",
-    "titulo": "Administrador certificado de AI Workforce"
+    "titulo": "Administrador certificado de mymlflow Oficinas"
   },
   "modulos": [
     {
@@ -1604,7 +1604,7 @@
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "La capacitación tiene tres rutas, una por nivel de vista: empleado (Usuario certificado), líder de departamento (Líder de departamento certificado) y dirección (Administrador certificado de AI Workforce). Ninguna ruta exige la anterior, aunque se recomienda empezar por la del nivel de cada persona."
+              "texto": "La capacitación tiene tres rutas, una por nivel de vista: empleado (Usuario certificado), líder de departamento (Líder de departamento certificado) y dirección (Administrador certificado de mymlflow Oficinas). Ninguna ruta exige la anterior, aunque se recomienda empezar por la del nivel de cada persona."
             },
             {
               "tipo": "texto",

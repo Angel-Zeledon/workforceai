@@ -20,7 +20,7 @@ import (
 	"aiworkforce/backend/internal/personquota"
 )
 
-// Microsoft 365 (owner decision 2026-12-13; internal/m365): `@Workforce` in Teams and the add-ins of Word, Excel, PowerPoint and
+// Microsoft 365 (owner decision 2026-12-13; internal/m365): `@mymlflow Office` in Teams and the add-ins of Word, Excel, PowerPoint and
 // Outlook. The company's own Microsoft tenant is bound to the organization by an administrator of the platform; every call is
 // attributed to the organization of the tenant that signed it and runs as the person Microsoft says it is (matched by verified
 // e-mail), with the same router, permissions, budgets, DLP and audit as that person's chat.
@@ -282,7 +282,7 @@ func (s *server) m365TeamsApp(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auditDownload(r, "teams-app")
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="workforce-teams.zip"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="mymlflow-office-teams.zip"`)
 	_, _ = w.Write(zip)
 }
 
@@ -299,7 +299,7 @@ func (s *server) m365AddinManifests(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auditDownload(r, "addin-manifests")
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="workforce-office-addins.zip"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="mymlflow-office-addins.zip"`)
 	_, _ = w.Write(zip)
 }
 

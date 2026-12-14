@@ -73,7 +73,7 @@ func open(ctx context.Context, h connections.Handle) (*session, error) {
 	raw, err := s.call(ctx, "initialize", map[string]any{
 		"protocolVersion": protocolVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "workforce-ai", "version": "1"},
+		"clientInfo":      map[string]any{"name": "mymlflow-office", "version": "1"},
 	})
 	if err != nil {
 		return nil, err

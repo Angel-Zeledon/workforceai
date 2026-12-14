@@ -178,7 +178,7 @@ func TestEmailVerificationNeedsAuthURLAndMail(t *testing.T) {
 	t.Setenv("EMAIL_VERIFICATION", "true")
 	t.Setenv("UI_BASE_URL", "https://app.example.com")
 	t.Setenv("SMTP_HOST", "smtp.example.com")
-	t.Setenv("SMTP_FROM", "AI Workforce OS <no-reply@example.com>")
+	t.Setenv("SMTP_FROM", "mymlflow Office <no-reply@example.com>")
 	t.Setenv("SMTP_USER", "u")
 	t.Setenv("SMTP_PASS", "p")
 	c := Load()

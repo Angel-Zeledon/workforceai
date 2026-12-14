@@ -1,6 +1,6 @@
 {
-  "name": "AI Workforce OS",
-  "short_name": "Workforce",
+  "name": "mymlflow Office",
+  "short_name": "mymlflow Office",
   "start_url": "/approvals",
   "scope": "/",
   "display": "standalone",

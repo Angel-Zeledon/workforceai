@@ -142,14 +142,14 @@ export function M365Settings() {
       <section className="grid gap-2 rounded-lg border border-line px-3 py-3">
         <h3 className="text-[13px] font-semibold text-ink">{t("m365.teams.title")}</h3>
         <p className="text-[12.5px] text-mute">{t("m365.teams.help")}</p>
-        <div><button type="button" className={btnGhost} data-testid="m365-dl-teams" disabled={!view || !canDownload(view)} onClick={() => void download("teams-app", "workforce-teams.zip")}>{t("m365.teams.download")}</button></div>
+        <div><button type="button" className={btnGhost} data-testid="m365-dl-teams" disabled={!view || !canDownload(view)} onClick={() => void download("teams-app", "mymlflow-office-teams.zip")}>{t("m365.teams.download")}</button></div>
         {view && <div className="text-[12px] text-mute">{t("m365.teams.endpoint")}: <code className="break-all font-mono">{view.messages_url}</code></div>}
       </section>
 
       <section className="grid gap-2 rounded-lg border border-line px-3 py-3">
         <h3 className="text-[13px] font-semibold text-ink">{t("m365.addin.title")}</h3>
         <p className="text-[12.5px] text-mute">{t("m365.addin.help")}</p>
-        <div><button type="button" className={btnGhost} data-testid="m365-dl-addin" disabled={!view || !canDownload(view)} onClick={() => void download("addin-manifests", "workforce-office-addins.zip")}>{t("m365.addin.download")}</button></div>
+        <div><button type="button" className={btnGhost} data-testid="m365-dl-addin" disabled={!view || !canDownload(view)} onClick={() => void download("addin-manifests", "mymlflow-office-addins.zip")}>{t("m365.addin.download")}</button></div>
         {view && !canDownload(view) && <p className="text-[12px] text-mute">{t(view.bound ? "m365.needProof" : "m365.needTenant")}</p>}
       </section>
 

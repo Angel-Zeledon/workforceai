@@ -1,4 +1,4 @@
-# Prompt: siguientes features de AI Workforce OS
+# Prompt: siguientes features de mymlflow Office
 
 > Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
 
@@ -8,7 +8,7 @@ Primero ejecuta la **Parte A (base)**; la **Parte B (diferenciadores)** va cuand
 ---
 
 ```
-Proyecto: AI Workforce OS (este repositorio). Oficina virtual 3D donde los empleados son agentes de IA
+Proyecto: mymlflow Office (este repositorio). Oficina virtual 3D donde los empleados son agentes de IA
 persistentes: el usuario conversa con ellos, les asigna trabajo (incluso proyectos enteros con tareas en
 paralelo), aprueba las acciones sensibles y recibe reportes. Backend Go (fuente de verdad), agent-runtime
 Python/CrewAI (nunca llama sistemas externos ni ve credenciales), frontend Next.js + React Three Fiber.

@@ -1,7 +1,7 @@
 {
   "name": "@aiworkforce/sdk",
   "version": "1.0.0",
-  "description": "Thin typed client for the AI Workforce OS public API",
+  "description": "Thin typed client for the mymlflow Office public API",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",

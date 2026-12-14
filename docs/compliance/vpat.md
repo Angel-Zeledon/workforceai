@@ -5,7 +5,7 @@
 
 | Campo | Valor |
 |---|---|
-| Producto | AI Workforce OS (aplicación web, `app.workforceai.es`; páginas públicas `/estado`, sitio `workforceai.es`) |
+| Producto | mymlflow Office (aplicación web, `office.mymlflow.com`; páginas públicas `/estado`, sitio `mymlflow.com/es/office`) |
 | Versión evaluada | Rama de preparación de cumplimiento, diciembre de 2026 |
 | Norma | WCAG 2.2 niveles A y AA (también mapea a EN 301 549 y a la Sección 508) |
 | Método | Revisión automática del código con `eslint-plugin-jsx-a11y` (reglas recomendadas) sobre `frontend/src`, cálculo de contraste de los tokens de color, revisión del marcado de las pantallas principales. **No** se ha hecho todavía una prueba manual con lector de pantalla (NVDA, VoiceOver, JAWS) ni una auditoría externa. |

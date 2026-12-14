@@ -1,4 +1,4 @@
-# AI Workforce OS - Frontend
+# mymlflow Office - Frontend
 
 Next.js (App Router, TS) + React Three Fiber + zustand + Tailwind. Modo oficina 3D y modo dashboard.
 

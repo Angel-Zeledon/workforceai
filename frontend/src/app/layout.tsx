@@ -25,11 +25,11 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "AI Workforce OS",
+  title: "mymlflow Office",
   description: "Oficina virtual 3D con empleados de IA",
   manifest: "/manifest.webmanifest",
   icons: { icon: [{ url: "/favicon.ico?v=3", sizes: "any" }, { url: "/icon.svg?v=3", type: "image/svg+xml" }, { url: "/favicon-32.png?v=3", sizes: "32x32", type: "image/png" }], apple: "/apple-touch-icon.png?v=3" },
-  appleWebApp: { capable: true, title: "Workforce", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "mymlflow Office", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#0B1F3A", width: "device-width", initialScale: 1 };

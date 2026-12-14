@@ -160,7 +160,7 @@ func (s *Service) mcpOAuthSetup(ctx context.Context, c *Connection, in CreateInp
 		}
 		client = mcpoauth.ManualClient(md, in.OAuthClientID, secret)
 	case md.RegistrationEndpoint != "":
-		client, err = mcpoauth.Register(cctx, h, md, s.RedirectURL, "Workforce AI", chosen)
+		client, err = mcpoauth.Register(cctx, h, md, s.RedirectURL, "mymlflow Office", chosen)
 		if err != nil {
 			return oauthErr(err)
 		}

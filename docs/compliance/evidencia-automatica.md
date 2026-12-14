@@ -42,7 +42,7 @@ rama desplegada, no prueba que haya habido revisión de código.
 
 ## Página de estado
 
-`https://app.workforceai.es/estado` lee `GET /api/v1/status` (pública, caché de 30 s): aplicación, API, motor de agentes y base de datos,
+`https://office.mymlflow.com/estado` lee `GET /api/v1/status` (pública, caché de 30 s): aplicación, API, motor de agentes y base de datos,
 como «funciona / degradado / interrumpido», más incidentes. No muestra textos de error, versiones ni datos de empresas.
 Los incidentes los publica el operador (son de toda la plataforma, no de una empresa):
 

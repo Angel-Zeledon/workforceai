@@ -1,4 +1,4 @@
-# AI Workforce OS on-premise — un solo servidor (Docker Compose). Para clústeres use el chart Helm (deploy/helm/workforce).
+# mymlflow Office on-premise — un solo servidor (Docker Compose). Para clústeres use el chart Helm (deploy/helm/workforce).
 # 1) cp .env.example .env  y complete los valores (./install.sh lo hace por usted y genera los secretos).
 # 2) docker compose up -d
 # Nada de este archivo llama a servidores del proveedor: las imágenes salen de IMAGE_REGISTRY (su espejo interno o el paquete sin conexión).

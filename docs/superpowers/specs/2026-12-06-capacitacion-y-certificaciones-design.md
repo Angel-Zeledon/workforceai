@@ -24,9 +24,9 @@ con **tres rutas de aprendizaje y tres certificaciones, una por nivel de vista d
 
 | Ruta (id) | Para quién | Certificación | Nivel |
 |---|---|---|---|
-| `empleado` | quien trabaja con su agente o sus agentes | Usuario certificado de AI Workforce | Fundamentos |
+| `empleado` | quien trabaja con su agente o sus agentes | Usuario certificado de mymlflow Oficinas | Fundamentos |
 | `lider` | responsable de un departamento | Líder de departamento certificado | Asociado |
-| `direccion` | dueño y administradores | Administrador certificado de AI Workforce | Experto |
+| `direccion` | dueño y administradores | Administrador certificado de mymlflow Oficinas | Experto |
 
 Cada ruta: 4-6 módulos; cada módulo: 3-6 unidades (5-10 min) y una comprobación de conocimientos de práctica (4-6
 preguntas). Ninguna ruta exige la anterior para estudiar; el examen de `lider` y `direccion` tampoco exige el de
@@ -66,7 +66,7 @@ imprimir.
 {
   "id": "empleado", "nivel": "fundamentos", "horas": 3,
   "titulo": "…", "resumen": "…", "para_quien": "…", "objetivos": ["…"],
-  "certificacion": { "id": "empleado", "titulo": "Usuario certificado de AI Workforce" },
+  "certificacion": { "id": "empleado", "titulo": "Usuario certificado de mymlflow Oficinas" },
   "modulos": [
     { "id": "primeros-pasos", "titulo": "…", "descripcion": "…",
       "unidades": [

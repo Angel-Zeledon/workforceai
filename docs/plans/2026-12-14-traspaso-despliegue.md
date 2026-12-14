@@ -21,7 +21,7 @@ deploy/vps/backup.sh          # respaldo SIEMPRE antes
 deploy/vps/deploy.sh
 ```
 
-Después, probar con una cuenta de prueba (`/auth/trial` o `https://app.workforceai.es/prueba`), nunca con datos reales.
+Después, probar con una cuenta de prueba (`/auth/trial` o `https://office.mymlflow.com/prueba`), nunca con datos reales.
 Recorrido mínimo: chat, «Mi departamento» (todas las pestañas), «Empresa», Ajustes, `/catalogo`, `/crear-agente`,
 `/campo`, `/desarrolladores`, `/estado`.
 

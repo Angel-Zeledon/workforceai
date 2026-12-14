@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Deploy/update the demo on the VPS. Run from /opt/workforceai/src/deploy/vps.
+# Deploy/update the mymlflow Office demo on the VPS (office.mymlflow.com). Run from /opt/workforceai/src/deploy/vps.
 #   ./deploy.sh          # pull, build (low priority so stockai is not starved), start
 set -eu
 cd "$(dirname "$0")"

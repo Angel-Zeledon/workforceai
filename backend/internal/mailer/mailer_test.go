@@ -13,7 +13,7 @@ import (
 )
 
 func TestSMTPConfigValidation(t *testing.T) {
-	ok := SMTPConfig{Host: "smtp.example.com", Port: 465, User: "u", Pass: "p", From: "AI Workforce OS <no-reply@example.com>", TLS: "tls"}
+	ok := SMTPConfig{Host: "smtp.example.com", Port: 465, User: "u", Pass: "p", From: "mymlflow Office <no-reply@example.com>", TLS: "tls"}
 	if err := ok.Validate(); err != nil {
 		t.Fatalf("valid config rejected: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestSMTPConfigValidation(t *testing.T) {
 }
 
 func TestBuildProducesASafeMultipartMessage(t *testing.T) {
-	from, _ := mail.ParseAddress("AI Workforce OS <no-reply@example.com>")
+	from, _ := mail.ParseAddress("mymlflow Office <no-reply@example.com>")
 	to, _ := mail.ParseAddress("ana@example.com")
 	raw, err := build(from, to, Message{To: "ana@example.com", Subject: "Confirma tu correo ñ", Text: "Hola\nenlace: https://app.example.com/verify?token=abc", HTML: "<p>Hola ñ</p>"})
 	if err != nil {
@@ -139,7 +139,7 @@ func TestSMTPDeliversEndToEnd(t *testing.T) {
 	addr, got := fakeSMTP(t)
 	host, portStr, _ := net.SplitHostPort(addr)
 	port, _ := strconv.Atoi(portStr)
-	s, err := NewSMTP(SMTPConfig{Host: host, Port: port, User: "u", Pass: "p", From: "AI Workforce OS <no-reply@example.com>", TLS: "none"})
+	s, err := NewSMTP(SMTPConfig{Host: host, Port: port, User: "u", Pass: "p", From: "mymlflow Office <no-reply@example.com>", TLS: "none"})
 	if err != nil {
 		t.Fatal(err)
 	}

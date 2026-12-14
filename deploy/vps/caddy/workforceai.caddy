@@ -1,17 +1,18 @@
 # Site blocks for the EXISTING Caddy on the VPS (imported from /etc/caddy/extra/*.caddy).
 # Kept in a separate file so a stockai deploy never overwrites them.
 
+# Old addresses (the product is mymlflow Office now): permanent redirects, nothing is served from them.
+# The old landing moved to mymlflow.com/es/office (it is no longer served from this VPS).
 workforceai.es, www.workforceai.es {
-	encode gzip
-	header Strict-Transport-Security "max-age=31536000"
-
-	@www host www.workforceai.es
-	redir @www https://workforceai.es{uri} 308
-
-	reverse_proxy wf-landing:80
+	redir https://mymlflow.com/es/office 308
 }
 
+# The old app address keeps working for bookmarks, e-mail links and add-in manifests: same path on the new domain.
 app.workforceai.es {
+	redir https://office.mymlflow.com{uri} 308
+}
+
+office.mymlflow.com {
 	encode zstd gzip
 
 	# The task panes of the Microsoft 365 add-ins are framed by Office: they keep their own Content-Security-Policy (frame-ancestors of the
@@ -23,7 +24,7 @@ app.workforceai.es {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# The app is a login/demo screen, not content: keep it out of search results (the landing is what gets indexed).
+		# The app is a login/demo screen, not content: keep it out of search results (mymlflow.com is what gets indexed).
 		X-Robots-Tag "noindex, nofollow"
 	}
 

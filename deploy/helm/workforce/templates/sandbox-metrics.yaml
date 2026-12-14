@@ -92,5 +92,5 @@ spec:
           expr: absent(up{job=~".*backend.*"} == 1)
           for: 5m
           labels: {severity: critical}
-          annotations: {summary: "El backend de AI Workforce no responde"}
+          annotations: {summary: "El backend de mymlflow Oficinas no responde"}
 {{- end }}

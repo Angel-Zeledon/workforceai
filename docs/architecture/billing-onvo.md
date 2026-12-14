@@ -66,7 +66,7 @@ ONVO_SECRET_KEY=onvo_test_secret_key_... python3 deploy/onvo-setup.py
 ```
 
 Imprime las líneas `ONVO_PRICE_*`. El webhook se registra en el panel de ONVO (Desarrolladores → Webhooks) con la URL
-`https://app.workforceai.es/api/v1/billing/onvo/webhook`.
+`https://office.mymlflow.com/api/v1/billing/onvo/webhook`.
 
 ## Probado en modo test (2026-11-02, entorno local)
 

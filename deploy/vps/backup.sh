@@ -1,5 +1,5 @@
 #!/bin/sh
-# Nightly Postgres backup of AI Workforce OS (accounts, organizations, everything the app stores).
+# Nightly Postgres backup of mymlflow Office (accounts, organizations, everything the app stores).
 # Keeps 14 days in /var/backups/workforceai and fails loudly (non-zero exit + message) if the dump looks wrong.
 # Installed by cron on the VPS:  30 3 * * * /opt/workforceai/src/deploy/vps/backup.sh >> /var/log/workforceai-backup.log 2>&1
 set -eu

@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "AI Workforce OS public API",
+  "title": "mymlflow Office public API",
   "version": "1.0.0",
   "description": "For a company's own applications. Keys, scopes, department limits and rates are managed in Ajustes > API. An app acts either as a service on behalf of a named member (X-On-Behalf-Of) or as the person who authorized it (OAuth 2.0 authorization code with PKCE). It can never do more than that person can do. Sandbox keys (aiwk_test_...) answer with sample data and never touch real work."
  },

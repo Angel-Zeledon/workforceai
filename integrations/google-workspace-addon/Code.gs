@@ -1,5 +1,5 @@
 /**
- * Complemento de Gmail de AI Workforce OS (panel lateral).
+ * Complemento de Gmail de mymlflow Oficinas (panel lateral).
  *
  * Reglas que este archivo respeta:
  *  - La identidad es el token de identidad de Google de la persona (ScriptApp.getIdentityToken()); no hay claves ni
@@ -45,7 +45,7 @@ function button_(label, fn, params) {
 function onGmailMessage(e) {
   e.gmail && GmailApp.setCurrentMessageAccessToken(e.gmail.accessToken);
   var ctx;
-  try { ctx = call_('context'); } catch (err) { return card_('AI Workforce', String(err.message)); }
+  try { ctx = call_('context'); } catch (err) { return card_('mymlflow Oficinas', String(err.message)); }
   var params = { messageId: e.gmail.messageId, accessToken: e.gmail.accessToken };
   var buttons = [
     button_('Resumir este correo', 'doSummarize', params),
@@ -54,7 +54,7 @@ function onGmailMessage(e) {
   (ctx.office_ids || []).forEach(function (id) {
     buttons.push(button_('Crear un pedido para ' + id, 'doExtract', { messageId: e.gmail.messageId, accessToken: e.gmail.accessToken, officeId: id }));
   });
-  return card_('AI Workforce', 'Hola ' + (ctx.name || '') + '. Nunca envío nada por ti: los borradores quedan en tu bandeja.', buttons);
+  return card_('mymlflow Oficinas', 'Hola ' + (ctx.name || '') + '. Nunca envío nada por ti: los borradores quedan en tu bandeja.', buttons);
 }
 
 function doSummarize(e) {
@@ -82,5 +82,5 @@ function doExtract(e) {
 }
 
 function onCompose(e) {
-  return card_('AI Workforce', 'Para adjuntar un entregable, ábrelo en la aplicación y descárgalo: el complemento nunca envía por ti.');
+  return card_('mymlflow Oficinas', 'Para adjuntar un entregable, ábrelo en la aplicación y descárgalo: el complemento nunca envía por ti.');
 }

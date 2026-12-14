@@ -1,4 +1,4 @@
-# Analisis competitivo - AI Workforce OS
+# Analisis competitivo - mymlflow Office
 
 > Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
 

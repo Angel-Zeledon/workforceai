@@ -1,4 +1,4 @@
-# AI Workforce OS
+# mymlflow Office
 
 Plataforma on-premise de agentes de IA para corporativos, con licencia (no suscripción): cada empresa conecta el modelo que quiera, con sus propias claves o un modelo local. El sitio alojado es una demo. Qué hay hecho y qué tan real es: [docs/estado-del-producto-2026-12.md](docs/estado-del-producto-2026-12.md).
 

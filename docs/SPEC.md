@@ -1,4 +1,4 @@
-# AI Workforce OS — Spec y contrato (Fase 1: lo tangible)
+# mymlflow Office — Spec y contrato (Fase 1: lo tangible)
 
 > Para quién es: solo corporativos con varios departamentos. Cada departamento es una oficina (Central, RR. HH., Ventas, Contabilidad, Legal…) con sus agentes, archivos, memoria y conversación propios. El comprador es la empresa y la administran sus responsables. No es un producto para una persona sola, autónomos ni negocios pequeños. Un empleado con un solo agente ve la vista simple (`/asistente`, un chat); los administradores ven la oficina completa. El texto de abajo describe el contrato de la Fase 1, con una organización fija `demo`.
 

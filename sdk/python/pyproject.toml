@@ -1,7 +1,7 @@
 [project]
 name = "aiworkforce"
 version = "1.0.0"
-description = "Thin typed client for the AI Workforce OS public API"
+description = "Thin typed client for the mymlflow Office public API"
 requires-python = ">=3.10"
 dependencies = []
 

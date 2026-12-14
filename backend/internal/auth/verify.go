@@ -141,11 +141,11 @@ func verificationMessage(lang string, u User, link string, ttl time.Duration) ma
 		name = u.Email
 	}
 	if lang == "en" {
-		text := fmt.Sprintf("Hi %s,\n\nConfirm your email to open your AI Workforce OS office:\n\n%s\n\nThe link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.\n\nAI Workforce OS", name, link, hours)
-		return mailer.Message{To: u.Email, Subject: "Confirm your email for AI Workforce OS", Text: text, HTML: htmlBody(fmt.Sprintf("Hi %s,", html.EscapeString(name)), "Confirm your email to open your AI Workforce OS office.", "Confirm email", link, fmt.Sprintf("The link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.", hours))}
+		text := fmt.Sprintf("Hi %s,\n\nConfirm your email to open your office in mymlflow Office:\n\n%s\n\nThe link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.\n\nmymlflow Office", name, link, hours)
+		return mailer.Message{To: u.Email, Subject: "Confirm your email for mymlflow Office", Text: text, HTML: htmlBody(fmt.Sprintf("Hi %s,", html.EscapeString(name)), "Confirm your email to open your office in mymlflow Office.", "Confirm email", link, fmt.Sprintf("The link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.", hours))}
 	}
-	text := fmt.Sprintf("Hola %s,\n\nConfirma tu correo para abrir tu oficina en AI Workforce OS:\n\n%s\n\nEl enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.\n\nAI Workforce OS", name, link, hours)
-	return mailer.Message{To: u.Email, Subject: "Confirma tu correo en AI Workforce OS", Text: text, HTML: htmlBody(fmt.Sprintf("Hola %s,", html.EscapeString(name)), "Confirma tu correo para abrir tu oficina en AI Workforce OS.", "Confirmar correo", link, fmt.Sprintf("El enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.", hours))}
+	text := fmt.Sprintf("Hola %s,\n\nConfirma tu correo para abrir tu oficina en mymlflow Oficinas:\n\n%s\n\nEl enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.\n\nmymlflow Oficinas", name, link, hours)
+	return mailer.Message{To: u.Email, Subject: "Confirma tu correo en mymlflow Oficinas", Text: text, HTML: htmlBody(fmt.Sprintf("Hola %s,", html.EscapeString(name)), "Confirma tu correo para abrir tu oficina en mymlflow Oficinas.", "Confirmar correo", link, fmt.Sprintf("El enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.", hours))}
 }
 
 func htmlBody(greeting, lead, button, link, fine string) string {
@@ -153,7 +153,7 @@ func htmlBody(greeting, lead, button, link, fine string) string {
 	return `<!doctype html><html><body style="margin:0;background:#f7f9fb;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0a1628">` +
 		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">` +
 		`<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e1e7ee;border-radius:12px"><tr><td style="padding:32px">` +
-		`<div style="font-weight:600;font-size:15px;margin-bottom:20px">AI Workforce OS</div>` +
+		`<div style="font-weight:600;font-size:15px;margin-bottom:20px">mymlflow Office</div>` +
 		`<p style="margin:0 0 8px;font-size:16px">` + greeting + `</p>` +
 		`<p style="margin:0 0 24px;font-size:16px;line-height:1.5;color:#38485c">` + html.EscapeString(lead) + `</p>` +
 		`<p style="margin:0 0 24px"><a href="` + l + `" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:8px">` + html.EscapeString(button) + `</a></p>` +

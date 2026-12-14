@@ -1,4 +1,4 @@
-"""AI Workforce OS SDK for Python. Thin on purpose: standard library only, typed answers, and the helpers an integration
+"""mymlflow Office SDK for Python. Thin on purpose: standard library only, typed answers, and the helpers an integration
 always needs (OAuth with PKCE, webhook signature check)."""
 from __future__ import annotations
 

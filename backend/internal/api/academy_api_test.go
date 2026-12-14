@@ -217,7 +217,7 @@ func TestAcademyExamPassedEndToEnd(t *testing.T) {
 
 	// the verification is public, tolerant to how the code is typed, and says nothing of the e-mail or the company
 	ver := a.json("GET", ac+"/certificates/"+strings.ToLower(strings.ReplaceAll(code, "-", "")), "", nil, 200)
-	if ver["code"] != code || ver["full_name"] != "Test" || ver["cert"] != "empleado" || ver["title"] != "Usuario certificado de AI Workforce" ||
+	if ver["code"] != code || ver["full_name"] != "Test" || ver["cert"] != "empleado" || ver["title"] != "Usuario certificado de mymlflow Oficinas" ||
 		ver["level"] != "fundamentos" || ver["valid"] != true || ver["issued_at"] == nil || len(ver) != 7 {
 		t.Fatalf("verification = %v", ver)
 	}

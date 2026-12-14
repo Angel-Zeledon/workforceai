@@ -13,7 +13,9 @@ ARG NEXT_PUBLIC_API_URL=
 ARG NEXT_PUBLIC_WS_URL=
 ARG NEXT_PUBLIC_MOCK=
 # On-premise images are built with NEXT_PUBLIC_LANDING_URL= (empty): the logo links to the app itself, never to our site.
-ARG NEXT_PUBLIC_LANDING_URL=https://workforceai.es
+# "auto" (default): landing https://mymlflow.com/office, docs https://mymlflow.com/docs/office, lessons https://learning.mymlflow.com/office
+# and "switch app" https://app.mymlflow.com. Override with NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_LEARNING_URL, NEXT_PUBLIC_APP_PORTAL_URL.
+ARG NEXT_PUBLIC_LANDING_URL=auto
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL NEXT_PUBLIC_MOCK=$NEXT_PUBLIC_MOCK NEXT_PUBLIC_LANDING_URL=$NEXT_PUBLIC_LANDING_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

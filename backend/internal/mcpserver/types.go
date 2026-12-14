@@ -1,4 +1,4 @@
-// Package mcpserver is the first-party MCP server of AI Workforce OS: Claude Desktop, ChatGPT, Copilot, Cursor or the
+// Package mcpserver is the first-party MCP server of mymlflow Office: Claude Desktop, ChatGPT, Copilot, Cursor or the
 // company's own agents operate the product through it, ACTING AS THE PERSON who authorized them (never as a superuser).
 //
 // There is ONE declarative catalog (catalog.go) that maps each tool to what the product already does (an internal route

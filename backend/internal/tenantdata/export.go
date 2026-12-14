@@ -346,7 +346,7 @@ func blobPath(table, col string, multi bool, obj map[string]json.RawMessage, idx
 
 func readme(m Manifest) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "AI Workforce OS - organization data export / Exportación de datos de la organización\n\n")
+	fmt.Fprintf(&b, "mymlflow Office - organization data export / Exportación de datos de la organización\n\n")
 	fmt.Fprintf(&b, "Organization: %s (%s)\nGenerated at: %s\n\n", m.Organization.Name, m.Organization.ID, m.GeneratedAt.Format(time.RFC3339))
 	b.WriteString(`SCOPE
 Every table of the database that carries this organization's data: the tables with an org_id
