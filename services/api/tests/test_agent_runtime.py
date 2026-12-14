@@ -27,6 +27,11 @@ def _reset_model_port():
 
 
 @pytest.fixture
+def client(_pw_client):  # noqa: F811
+    return _pw_client
+
+
+@pytest.fixture
 def w(client):
     return make_world(client)
 
