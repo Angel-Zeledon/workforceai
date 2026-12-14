@@ -24,6 +24,7 @@ import { useFileViewer } from "@/lib/fileView";
 import { useChatCustomer } from "@/lib/chatCustomer";
 import { useChatGoal } from "@/lib/chatGoal";
 import { GoalPicker } from "../goals/GoalPicker";
+import { financeSuggestion } from "@/lib/finReportLogic";
 import { AttachMenu, AttachmentTray, DrivePicker, DropOverlay, MAX_FILES, useAttachments } from "./attachments";
 import { useSession } from "@/lib/session";
 import { reasonText } from "@/lib/errors";
@@ -297,6 +298,7 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
   const dirRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const picked = att.items; // attachments of this message (they upload as soon as they are added)
+  const finHint = useMemo(() => financeSuggestion(picked.filter((a) => a.status !== "error").map((a) => a.name)), [picked]);
   const draft = useStore((s) => s.drafts[conv]);
   const setDraft = useStore((s) => s.setDraft);
   useEffect(() => {
@@ -373,6 +375,13 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
       {sc.menu}
       {sc.suggestionChip}
       {sc.chips}
+      {finHint && (
+        <button type="button" data-testid="chat-finance-suggestion" onClick={() => { setText(t(`finreport.chat.${finHint}.text`)); inputRef.current?.focus(); }}
+          className="flex items-center gap-2 rounded-md border border-line bg-panel2 px-2 py-1 text-left text-[11px] text-ink2 hover:text-ink">
+          <span className="min-w-0 flex-1 truncate">{t(`finreport.chat.${finHint}`)}</span>
+          <span className="shrink-0 font-semibold text-accent">{t("finreport.chat.use")}</span>
+        </button>
+      )}
       {editCtx && (
         <div data-testid="chat-edit-context" className="flex items-center gap-2 rounded-md bg-accent-soft px-2 py-1 text-[11px] text-accent-hover">
           <span className="min-w-0 flex-1 truncate">{t("chat.editingFile", { name: editCtx.name })}</span>

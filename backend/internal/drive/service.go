@@ -117,7 +117,9 @@ func New(cfg Config) *Service {
 }
 
 // SetVersionHook plugs the hook after construction (the comments are built after the drive). Call it before serving.
-func (s *Service) SetVersionHook(h func(ctx context.Context, org string, f File, v Version)) { s.cfg.OnVersion = h }
+func (s *Service) SetVersionHook(h func(ctx context.Context, org string, f File, v Version)) {
+	s.cfg.OnVersion = h
+}
 
 // AddVersionHook chains one more hook after the one already plugged (the event triggers listen next to the comments).
 func (s *Service) AddVersionHook(h func(ctx context.Context, org string, f File, v Version)) {

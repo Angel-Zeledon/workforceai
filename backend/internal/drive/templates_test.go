@@ -19,7 +19,9 @@ func (f *fakeTemplates) Fill(_ context.Context, _, office, person, selector stri
 	f.got = append(f.got, office+"|"+person+"|"+selector)
 	return f.fill, f.err
 }
-func (f *fakeTemplates) Describe(_ context.Context, _, _, _ string) string { return "- Conciliación (xlsx)" }
+func (f *fakeTemplates) Describe(_ context.Context, _, _, _ string) string {
+	return "- Conciliación (xlsx)"
+}
 
 type fakeTerms struct{}
 

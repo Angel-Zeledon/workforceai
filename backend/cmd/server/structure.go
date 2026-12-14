@@ -137,7 +137,7 @@ func wireStructure(ctx context.Context, log *slog.Logger, pg *postgres.Store, st
 		}
 		return out, err
 	})
-	orch.SetKindPolicy(mem) // a guest decides no approval; a contractor none about money
+	orch.SetKindPolicy(mem)                                      // a guest decides no approval; a contractor none about money
 	wireAccessRequester(policySvc, authStore, chart, mem.KindOf) // who asks, for the RBAC + ABAC access rules
 
 	deps.Membership, deps.Teams, deps.Shared = mem, teams, shared

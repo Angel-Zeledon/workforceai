@@ -16,6 +16,7 @@ import (
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
+	"aiworkforce/backend/internal/finreport"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/objstore"
 	"aiworkforce/backend/internal/projects"
@@ -167,8 +168,12 @@ func wireDrive(ctx context.Context, cfg config.Config, log *slog.Logger, pg *pos
 			}
 		}})
 	doc = newDocIndex(log, pg, svc, cfg.App.OrgID)
+	var finMaps drive.FinMappings // column mappings per bank account (migration 1470); none in the demo without Postgres
+	if pg != nil {
+		finMaps = &finreport.PgMappings{DB: pg}
+	}
 	if cw.gw != nil {
-		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
+		tool := &drive.GatewayTool{FS: &drive.AgentFS{Svc: svc, FinMappings: finMaps, Projects: projectDirectory{store: pstore}, Render: renderFromEnv(log),
 			Vision: drive.VisionLimitsFromEnv(), Chunks: doc, Customers: customerDirectory(cust), LinkBase: cfg.UIBaseURL,
 			DeckTemplate: docAssets(pg).TemplateForAgent, AgentName: agentNameFor(store), AILabel: aiLabel.Deck,
 			Templates: docHook, Terms: docHook}, Suspects: cw.sus, // «Mi plantilla» and the glossary (doc_templates.go)

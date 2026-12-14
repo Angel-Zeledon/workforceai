@@ -72,6 +72,7 @@ import (
 	"aiworkforce/backend/internal/extractions"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
+	"aiworkforce/backend/internal/finreport"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/glossary"
 	"aiworkforce/backend/internal/gmailaddon"
@@ -106,6 +107,7 @@ import (
 	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reconreview"
 	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
@@ -290,6 +292,9 @@ type Deps struct {
 	HouseRules *houserules.Service
 	// DocTemplates and Glossary serve /doc-templates and /glossary (doc_templates.go): «Mi plantilla» and the words of each department. Optional.
 	DocTemplates *doctemplate.Service
+	// FinMappings and ReconReviews serve /finance/bank-mappings and /finance/reviews (finreport.go). Optional.
+	FinMappings  finreport.Mappings
+	ReconReviews *reconreview.Service
 	Glossary     *glossary.Service
 	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
