@@ -32,7 +32,7 @@ describe('explore catalogue', () => {
 
   it('has every explore help entry, en+es, within 320 characters', () => {
     for (const lang of [en, es]) {
-      const help = lang.help.data as unknown as Record<string, { title: string; body: string }>;
+      const help = (lang as unknown as { help: Record<string, Record<string, { title: string; body: string }>> }).help.data!;
       const ids = Object.keys(help).filter((k) => k.startsWith('explore'));
       expect(ids.length).toBeGreaterThanOrEqual(19);
       for (const id of ids) {
