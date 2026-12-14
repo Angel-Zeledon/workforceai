@@ -272,6 +272,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
     },
     {
+        "name": "science",
+        "description": "Science tools (statistics, symbolic maths, solvers, units, design of experiments, molecules, signals, curve fitting, instrument files): bounded runs, history, sweeps on local children or compute agents, reports with LaTeX / MathML export.",
+    },
+    {
         "name": "requests",
         "description": "Requests to the data-science team: a question with its context (query, pivot, dashboard, dataset), triage, delivery links, comments and an advisory brief draft.",
     },

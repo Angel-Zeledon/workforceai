@@ -1,0 +1,29 @@
+---
+title: "Unidades e incertidumbre"
+description: "Convierte unidades, revisa dimensiones y propaga la incertidumbre de medida."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Las cantidades llevan sus unidades y los resultados llevan su incertidumbre.
+
+## Tools
+
+- **Convertir** entre unidades SI, de laboratorio e imperiales (incluidas las escalas de temperatura) con verificación dimensional que nombra las dimensiones incompatibles.
+- **Análisis dimensional** de una fórmula de cantidades, señalando sumas de dimensiones distintas.
+- **Constantes** de la tabla CODATA con su incertidumbre.
+- **Propagación de incertidumbre**: lineal (GUM) con coeficientes de sensibilidad, porcentajes de contribución y gráfico del presupuesto de incertidumbre, con correlaciones opcionales; y Monte Carlo con entradas normales, uniformes, triangulares o lognormales y semilla fija.
+- **Cifras significativas**: redondea un valor con su incertidumbre y lo da como 1,234(5) o en notación científica.
+
+## Conviene saber
+
+Usa el método lineal cuando las incertidumbres son pequeñas y la fórmula es suave; compáralo con Monte Carlo si dudas. Los dos números se muestran juntos.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("units.convert", ...)`.

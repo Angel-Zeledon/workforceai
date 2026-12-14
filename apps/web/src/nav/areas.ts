@@ -55,3 +55,6 @@ export const AREAS: Record<PlaceholderArea, AreaDef> = {
   subscriptions: { section: 'subscriptions', personas: ['da', 'mle'], meanwhile: [{ to: '/schedules', label: 'schedules' }, { to: '/reports', label: 'reports' }] },
   agents: { section: 'agents', personas: ['ae'], meanwhile: [{ to: '/rag', label: 'rag' }, { to: '/llm-endpoints', label: 'llmEndpoints' }, { to: '/traces', label: 'traces' }] },
 };
+
+/** Who the Science area is mostly for (the menu group stays Analyze; personas only reorder groups). */
+export const SCIENCE_PERSONAS: readonly Persona[] = ['ds', 'da', 'mle'];

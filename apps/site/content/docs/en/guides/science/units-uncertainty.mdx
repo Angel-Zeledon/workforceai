@@ -1,0 +1,29 @@
+---
+title: "Units and uncertainty"
+description: "Convert units, check dimensions and propagate measurement uncertainty."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Quantities carry their units, and results carry their uncertainty.
+
+## Tools
+
+- **Convert** between SI, laboratory and imperial units (including temperature scales) with a dimensional check that names incompatible dimensions.
+- **Dimensional analysis** of a formula of quantities, flagging sums of unlike dimensions.
+- **Constants** from the CODATA table with their uncertainty.
+- **Uncertainty propagation**: linear (GUM) with sensitivity coefficients, contribution percentages and an uncertainty budget plot, optionally with correlations; and Monte Carlo with normal, uniform, triangular or lognormal inputs and a fixed seed.
+- **Significant figures**: round a value with its uncertainty and format it as 1.234(5) or in scientific notation.
+
+## Good to know
+
+Use the linear method when uncertainties are small and the formula is smooth; compare it with Monte Carlo when you are not sure. The two numbers are shown side by side.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("units.convert", ...)`.

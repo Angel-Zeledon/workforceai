@@ -1,0 +1,29 @@
+---
+title: "Symbolic math"
+description: "Simplify, differentiate, integrate, solve and typeset formulas exactly."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The symbolic tools work with exact expressions and show every result as typeset math (LaTeX and MathML). Type formulas the way you write them: `x^2`, `sin(x)/x`, `2(x+1)`, `[[1,2],[3,4]]`.
+
+## Tools
+
+- **Algebra**: simplify, expand, factor, evaluate with substituted values to any number of digits.
+- **Calculus**: derivatives of any order and in several variables, indefinite and definite integrals (including infinite limits), limits from either side, Taylor and Laurent series.
+- **Equations**: solve equations and systems for chosen variables, real or complex, and ordinary differential equations with initial conditions.
+- **Matrices**: determinant, inverse, rank, eigenvalues and eigenvectors, nullspace, and solving A x = b.
+- **Typesetting and plots**: turn a formula into LaTeX and MathML, and plot a function over a range with singularities masked.
+
+## Good to know
+
+Formulas are read by a safe parser: only known functions and constants exist (`sin`, `exp`, `log`, `sqrt`, `gamma`, `erf`, `pi`, `e`, `oo` ...), and nothing you type is run as code. Huge powers and factorials are refused with a clear message.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("cas.simplify", ...)`.

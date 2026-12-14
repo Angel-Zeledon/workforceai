@@ -1,0 +1,27 @@
+---
+title: "Science reports, sweeps and tracking"
+description: "Keep results, repeat them over a range of parameters, and turn them into documents with LaTeX and math."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The **Science** page (in the Analyze group) has four tabs: **Tools**, **History**, **Sweeps** and **Reports**.
+
+## History and tracking
+
+Every successful run is stored with its parameters and result. Open one to reload the form. **Track** saves it as a tracking run of a project: parameters, numeric results as metrics, and `result.json` and `result.tex` as files.
+
+## Sweeps
+
+A sweep runs one tool over a range of one or more numeric parameters: a **grid** (list of values, or linear or logarithmic ranges), or a **Latin hypercube**, **Sobol** or **random** sample with a fixed seed. Choose an output metric to see it plotted against the varied parameter (a line for one axis, a heat map for two).
+
+Two places to run it: **local** (a few bounded processes on the server) or **compute agents** (your own machines, including nodes of a compute pool). An agent takes a point with a lease, runs it on its machine and sends back only numbers; a silent agent loses the lease and the point is leased again. Update the agent so it advertises science support. Cancel at any time.
+
+## Reports
+
+A report is a list of blocks: headings, text (Markdown with `$inline$` and `$$display$$` math), equations in LaTeX, and results from History. Each embedded result carries its tool, parameters and time so the document says how every number was produced. Export as **Markdown**, **LaTeX** (compiles with `amsmath`) or **HTML** (self-contained, math as MathML, no scripts).
+
+Math shows in the page as MathML, which current browsers render natively. Typing LaTeX gives a live preview.
+
+Evaluation accounts have caps on points per sweep, saved reports and seconds per run; the page shows them.

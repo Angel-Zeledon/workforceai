@@ -1,0 +1,28 @@
+---
+title: "Curve fitting"
+description: "Fit models to measurements with confidence intervals and compare them."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Fit a built-in model or type your own formula in x and named parameters.
+
+## Tools
+
+- **Model library**: linear, polynomial, exponential decay and rise, bi-exponential, power law, logarithmic, Gaussian, Lorentzian, pseudo-Voigt, logistic, Hill, Michaelis-Menten, Arrhenius, Langmuir, Boltzmann, sine, and `custom`.
+- **Results**: parameters with standard error and 95% interval, R2, adjusted R2, RMSE, chi-square when you give uncertainties, AIC and BIC, residual plot, fit plot with a confidence band, the correlation of parameters and the fitted formula in LaTeX. Optional bootstrap intervals.
+- **Compare models** by AIC, BIC and Akaike weights on the same data; **global fits** that share parameters across datasets; **multi-peak fits** started from detected peaks.
+- **Predict** from a fitted model and build **calibration curves** with inverse prediction, LOD and LOQ.
+
+## Good to know
+
+Bounds and fixed parameters help a stubborn fit; if it does not converge the message says how to improve the starting values.
+
+## Where it runs and how it is kept
+
+Every run is a bounded calculation: its own process with a time limit, a memory limit and no network. A formula you type is read by a safe parser and is never executed as code. Results are stored in **History**, and from there you can **Track** them (a tracking run with parameters, metrics and the result as JSON and LaTeX), add them to a **Report**, or repeat them as a **Sweep**.
+
+Evaluation accounts have every feature with volume caps (seconds per run, points per sweep, saved reports). The page shows them and the error names the cap you reached.
+
+From a notebook: `client.science.run("fitting.curve_fit", ...)`.

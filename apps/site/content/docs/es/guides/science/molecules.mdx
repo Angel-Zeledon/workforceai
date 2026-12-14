@@ -1,0 +1,29 @@
+---
+title: "Moléculas"
+description: "Revisa moléculas, calcula descriptores, compara estructuras y predice propiedades."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Pega SMILES, uno por línea, o tómalos de una columna de un conjunto de datos.
+
+## Tools
+
+- **Fórmula y masa** desde una fórmula o SMILES, con composición y patrón isotópico; **balancea una reacción** y halla el reactivo limitante y el rendimiento teórico.
+- **Validar** SMILES con forma canónica, fórmula y masa por fila.
+- **Descriptores**: logP, refractividad molar, TPSA, donantes y aceptores de enlaces de hidrógeno, enlaces rotables, anillos, con indicadores de Lipinski y Veber.
+- **Similitud y subestructura**: huellas de Morgan con ranking Tanimoto o Dice y matriz de similitud; búsqueda SMARTS con conteo de coincidencias; dibujo 2-D con resaltado opcional.
+- **Predicción de propiedades**: un modelo QSAR sobre tu tabla (huellas más descriptores, ridge y bosque aleatorio, error validado de forma cruzada, gráfico predicho contra observado) y estimaciones rápidas por reglas como la solubilidad ESOL.
+
+## Conviene saber
+
+El manejo de estructuras usa RDKit, una biblioteca opcional (extra `science`). Sin ella siguen funcionando fórmula, masa y estequiometría, y las demás herramientas indican qué biblioteca falta. Un modelo QSAR vale lo que su conjunto de entrenamiento: lee el error de validación cruzada, no el ajuste del entrenamiento.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("chem.descriptors", ...)`.

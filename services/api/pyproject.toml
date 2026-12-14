@@ -208,6 +208,19 @@ llm = ["pycaret-server[llm-anthropic,llm-openai]"]
 # platform markers are needed. See DECISIONS.md · 2026-11-12 · Stripe billing.
 billing = ["stripe>=11"]
 
+# Science tools (``pycaret_server/science``): statistics, symbolic maths, numerical solvers, units,
+# molecules, spectra. All BSD-licensed. SciPy / statsmodels / SymPy are what the tools run on;
+# RDKit adds molecule handling (without it the chemistry tools keep formula and mass only) and Pint
+# the long tail of units (the built-in table covers common SI / lab units). Each tool names the
+# missing package in a coded error (``science_missing_dependency``) instead of failing.
+science = [
+  "scipy>=1.13",
+  "statsmodels>=0.14",
+  "sympy>=1.13",
+  "rdkit>=2024.9",
+  "pint>=0.24",
+]
+
 # Dev tooling.
 dev = ["ruff>=0.6", "mypy>=1.11", "types-requests"]
 

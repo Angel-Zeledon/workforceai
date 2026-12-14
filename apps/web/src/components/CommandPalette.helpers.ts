@@ -64,6 +64,7 @@ const KEYWORDS: Record<string, string> = {
   'workspace.orchestration': 'workflow dag orchestration pipeline flujo orquestacion',
   'workspace.queries': 'sql query editor consulta',
   'workspace.explore': 'pivot explore tabla dinamica explorar',
+  'workspace.science': 'science statistics chemistry physics math units signal fitting ciencia estadistica quimica fisica matematicas unidades senal ajuste',
   'workspace.dashboards': 'dashboards charts bi paneles graficos',
   'workspace.agents': 'agents tools agentes herramientas',
   'workspace.semantic': 'semantic model tables relationships measures hierarchy year to date previous period rolling modelo semantico tablas relaciones medidas jerarquia acumulado periodo anterior',

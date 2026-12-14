@@ -350,3 +350,31 @@ client.costs.summary(ws.id, group_by="project")["items"]
 client.costs.create_budget(ws.id, "Team", 500, block_new_jobs=True)
 ```
 
+
+## Science tools
+
+`client.science` runs the server's science tools (statistics, symbolic maths, numerics, units,
+design of experiments, chemistry, signals, curve fitting, instrument files). Results are typed
+(`ScienceResult`) and render in Jupyter (tables, numbers, MathML equations).
+
+```python
+c = Client.from_env()          # MLFLOW_ES_WORKSPACE_ID selects the workspace (or c.science.use(ws_id))
+r = c.science.stats.ttest(data=df, sample="weight", group="arm")   # DataFrame, dict, rows or dataset id
+r.scalars(); r.table(0); r.equations(); r.metrics; r.save_json("ttest.json")
+c.science.cas.simplify("sin(x)^2 + cos(x)^2")
+c.science.run("numeric.ode_ivp", {"rhs": "-k*y", "y0": 1}, k=0.3)    # any tool id; kwargs merge into params
+c.science.labio.parse_jcamp("spectrum.jdx")                        # file read locally, max 8 MB
+
+c.science.tools("stats")                 # catalog; c.science.describe("stats.ttest") shows every parameter
+c.science.stats.load().anova_oneway      # attach every catalog tool as a documented method
+sw = c.science.sweep("numeric.ode_ivp", base, {"k": [0.1, 0.2], "T": (1, 10, 5)},
+                     output_metric="y_end", wait=True)
+sw.to_dataframe()
+
+rep = c.science.create_report("Kinetics", ["Intro text", r])       # strings, results, block dicts
+c.science.export_report(rep["id"], "tex")                          # md | tex | html
+c.science.track(r.id, project="PROJECT_ID")                        # save as a tracking run
+```
+
+Errors keep the server's code: `except ScienceError as e: e.code, e.params` (for example
+`science_cap_reached` with `params["limit"]`). The Spanish message is `e.params["detail_es"]`.

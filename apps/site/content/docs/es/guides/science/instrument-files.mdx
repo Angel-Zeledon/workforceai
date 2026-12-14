@@ -1,0 +1,29 @@
+---
+title: "Archivos de instrumentos"
+description: "Lee archivos de instrumentos (JCAMP-DX, mzML, exportaciones delimitadas, lectores de placas) como tablas."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+Sube el archivo (hasta 8 MB) y obtén una tabla que puedes enviar directo a las otras herramientas.
+
+## Tools
+
+- Espectros **JCAMP-DX** (IR, RMN, UV, MS), incluidos los formatos numéricos comprimidos, con metadatos y gráfico.
+- Espectrometría de masas **mzML**: cromatograma de ion total, tabla de escaneos y el espectro del escaneo que elijas.
+- **Exportaciones delimitadas** con líneas de metadatos: se detectan el delimitador, la fila de encabezado, la coma decimal, la fila de unidades y la codificación.
+- **Lectores de placas**: cuadrículas de 96 y 384 pocillos (texto o .xlsx) convertidas en una tabla larga con un mapa de calor de la placa.
+- **Archivos XY de dos columnas** como XRD en 2-theta.
+
+## Conviene saber
+
+Los archivos se leen con seguridad: se rechaza el XML con declaraciones de entidad o doctype, se verifica el tamaño de los archivos comprimidos y nada se ejecuta. Otros formatos se pueden convertir a uno de estos o leer en un notebook.
+
+## Dónde corre y cómo se guarda
+
+Cada ejecución es un cálculo acotado: tiene su propio proceso con límite de tiempo, límite de memoria y sin red. Una fórmula que escribes la lee un analizador seguro y nunca se ejecuta como código. Los resultados quedan en el **Historial**, y desde allí puedes **Registrarlos** (una ejecución de seguimiento con parámetros, métricas y el resultado en JSON y LaTeX), añadirlos a un **Informe** o repetirlos como **Barrido**.
+
+Las cuentas de evaluación tienen todas las funciones con topes de volumen (segundos por ejecución, puntos por barrido, informes guardados). La página los muestra y el error indica el tope alcanzado.
+
+Desde un notebook: `client.science.run("labio.parse_jcamp", ...)`.

@@ -2216,6 +2216,9 @@ export interface PlanLimits {
   min_report_interval_seconds?: number | null;
   max_saved_pivots?: number | null;
   max_pivot_rows?: number | null;
+  max_science_sweep_points?: number | null;
+  max_saved_science_reports?: number | null;
+  max_science_seconds?: number | null;
   max_pivot_cells?: number | null;
   max_dashboards?: number | null;
   /** Dashboard templates a workspace may keep. */

@@ -910,6 +910,12 @@ def create_app() -> FastAPI:
     from pycaret_server.api import onboarding as onboarding_api
 
     app.include_router(onboarding_api.router, prefix="/api/v1")
+    # Science tools: statistics, symbolic maths, solvers, units, DoE, molecules, signals, fitting.
+    from pycaret_server.api import science as science_api
+    from pycaret_server.api import science_agent as science_agent_api
+
+    app.include_router(science_api.router, prefix="/api/v1")
+    app.include_router(science_agent_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 

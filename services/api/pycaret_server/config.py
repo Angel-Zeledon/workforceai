@@ -240,6 +240,12 @@ class PlanLimits(BaseModel):
     # Rows one pivot reads from a dataset (the rest is left out and the result says so).
     max_pivot_rows: int | None = Field(default=None, ge=1)
 
+    # Science tools (``science``): points of one parameter sweep, saved science reports per
+    # workspace and wall-clock seconds of one tool run. ``None`` = the server's own ceilings only.
+    max_science_sweep_points: int | None = Field(default=None, ge=1)
+    max_saved_science_reports: int | None = Field(default=None, ge=0)
+    max_science_seconds: int | None = Field(default=None, ge=1)
+
     # Model serving (``serving_ops``): dedicated serving runtimes a workspace may keep, the
     # replicas one runtime may ask for, stream consumers, async predictions waiting at once and
     # requests of one load test. ``None`` = unlimited.
@@ -424,6 +430,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_pivot_cells": 20_000,
         "max_saved_pivots": 50,
         "max_pivot_rows": 200_000,
+        "max_science_sweep_points": 200,
+        "max_saved_science_reports": 20,
+        "max_science_seconds": 20,
         "max_serving_runtimes": 1,
         "max_runtime_replicas": 1,
         "max_stream_consumers": 2,
@@ -1690,6 +1699,26 @@ class Settings(BaseSettings):
     dashboard_share_max_bytes: int = Field(1_000_000, ge=10_000)
     # Pivot tables: hard ceiling of cells one result may hold (the account cap may be lower).
     pivot_max_cells_ceiling: int = Field(200_000, ge=100)
+    # Science tools: every run is a child process (science/runner.py). Wall-clock seconds of a
+    # run (the account cap may be lower), memory of the child, runs at once in this process,
+    # how long a request waits for a slot, rows a dataset may feed a tool, bytes of one input
+    # (a pasted table or an instrument file), runs kept per workspace, points of a sweep and
+    # how many run at once locally, and the seconds a compute agent may hold a sweep point.
+    science_max_seconds: int = Field(60, ge=1, le=900)
+    science_default_seconds: int = Field(20, ge=1, le=900)
+    science_memory_mb: int = Field(1536, ge=256)
+    science_concurrency: int = Field(2, ge=1, le=32)
+    science_wait_seconds: float = Field(10.0, ge=0)
+    science_max_rows: int = Field(200_000, ge=100)
+    science_max_input_bytes: int = Field(8 * 1024 * 1024, ge=10_000)
+    science_max_output_bytes: int = Field(4 * 1024 * 1024, ge=10_000)
+    science_history_keep: int = Field(300, ge=10)
+    science_sweep_points_ceiling: int = Field(2000, ge=1)
+    science_sweep_local_parallelism: int = Field(2, ge=1, le=16)
+    science_sweep_lease_seconds: int = Field(300, ge=15)
+    science_reports_ceiling: int = Field(500, ge=1)
+    rate_limit_science_user: int = Field(120, ge=0)
+    rate_limit_science_window_seconds: int = Field(300, ge=1)
     # Data doctor checks (read the dataset and run the rules), per user. 0 disables.
     rate_limit_doctor_user: int = Field(60, ge=0)
     rate_limit_doctor_window_seconds: int = Field(300, ge=1)

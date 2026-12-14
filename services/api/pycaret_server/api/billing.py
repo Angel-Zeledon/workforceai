@@ -223,6 +223,9 @@ class PlanLimitsRead(BaseModel):
     max_pivot_cells: int | None = None
     max_saved_pivots: int | None = None
     max_pivot_rows: int | None = None
+    max_science_sweep_points: int | None = None
+    max_saved_science_reports: int | None = None
+    max_science_seconds: int | None = None
 
     # Model serving (serving_ops).
     max_serving_runtimes: int | None = None

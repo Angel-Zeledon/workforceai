@@ -46,6 +46,7 @@ from mlflow_es.errors import (
     WaitTimeoutError,
 )
 from mlflow_es.genai import PromptVersion, Span, Tracer
+from mlflow_es.science import ScienceError, ScienceInputError, ScienceResult, SweepHandle
 from mlflow_es.queries import Queries
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.requests import Requests
@@ -122,6 +123,10 @@ __all__ = [
     "Requests",
     "Run",
     "RunFailedError",
+    "ScienceError",
+    "ScienceInputError",
+    "ScienceResult",
+    "SweepHandle",
     "ServerError",
     "Span",
     "Tracer",
