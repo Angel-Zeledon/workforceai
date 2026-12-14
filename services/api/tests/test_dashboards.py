@@ -283,7 +283,7 @@ def test_render_computes_metrics_server_side(client):
     assert [p["id"] for p in body["panels"]] == ["net", "by-region", "note"]
     net = _panel(body, "net")
     assert net["value"] == pytest.approx(850.0) and net["error"] is None
-    assert net["metric"]["slug"] == "net_sales" and net["unit"] == "money"
+    assert net["metric"]["slug"] == "net_sales" and net["unit"] == "other"  # no currency column in the fixture, so the suggestion has no unit
     bar = _panel(body, "by-region")
     assert bar["x"] == "region" and len(bar["series"]) == 1
     assert {r[0]: r[1] for r in bar["rows"]} == {"north": pytest.approx(300.0), "south": pytest.approx(550.0)}
