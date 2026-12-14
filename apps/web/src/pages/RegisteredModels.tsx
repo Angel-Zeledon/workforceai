@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Boxes, Package, Plus } from 'lucide-react';
+import { Boxes, Package, Plus, Upload } from 'lucide-react';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -34,6 +34,7 @@ import { FinetunePanel } from '@/components/finetune/FinetunePanel';
 import { PromptsPanel } from '@/components/genai/PromptsPanel';
 import { TracesPanel } from '@/components/genai/TracesPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { ImportModelDialog } from '@/components/models/ImportModelDialog';
 
 export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune' | 'prompts' | 'traces';
 
@@ -46,6 +47,7 @@ export function RegisteredModels() {
   const [, setParams] = useSearchParams();
   const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
@@ -120,7 +122,12 @@ export function RegisteredModels() {
             ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }
             : undefined
         }
-        secondary={[{ label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` }]}
+        secondary={[
+          ...(canWrite && tab.value === 'registry'
+            ? [{ label: t('importModel.button'), icon: Upload, onClick: () => setImportOpen(true) }]
+            : []),
+          { label: tt('pkg.title'), icon: Package, to: `/workspaces/${wsId}/model-packages` },
+        ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
 
@@ -240,6 +247,8 @@ export function RegisteredModels() {
           </>
         )}
       </div>
+
+      <ImportModelDialog wsId={wsId} projectId={projectId} open={importOpen} onClose={() => setImportOpen(false)} />
 
       <Dialog
         open={newOpen}

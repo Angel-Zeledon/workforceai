@@ -573,6 +573,8 @@ export interface RegisteredModelVersion {
   deployable?: boolean;
   logged_model_id?: string | null;
   source?: string | null;
+  /** Format / framework / task of a model imported from a file (`source === 'upload'`). */
+  kv_tags?: Record<string, string>;
 }
 
 // ─────────────────────────────────────────── Phase 10 monitoring
@@ -2205,6 +2207,8 @@ export interface PlanLimits {
   max_tracking_runs?: number | null;
   max_tracking_bytes?: number | null;
   max_tracking_imports_per_day?: number | null;
+  max_model_upload_bytes?: number | null;
+  max_model_uploads_per_day?: number | null;
   max_hpo_trials_per_study?: number | null;
   max_hpo_parallelism?: number | null;
   max_hpo_active_studies?: number | null;
@@ -2289,6 +2293,7 @@ export interface UsageItem {
     | 'tracking_runs'
     | 'tracking_storage'
     | 'tracking_imports'
+    | 'model_uploads'
     | 'serving_runtimes'
     | 'stream_consumers'
     | 'online_evals'

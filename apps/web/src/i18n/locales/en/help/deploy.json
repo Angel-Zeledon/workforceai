@@ -552,5 +552,58 @@
   "crmReasons": {
     "title": "Reasons in the CRM",
     "body": "When the deployment has reason codes on, each 'no' also gets its main reasons (code: text) in this field. Everyone else gets it emptied, so an old reason never stays on a person."
+  },
+  "byoFile": {
+    "title": "Model file",
+    "body": "The file your model was saved to outside this app: .onnx, a scikit-learn .pkl / .joblib, an XGBoost .json / .ubj, a LightGBM .txt or a CatBoost .cbm file. It is checked before anything else happens."
+  },
+  "byoFormat": {
+    "title": "Format",
+    "body": "How the file stores the model. ONNX and booster files only hold numbers and trees. Pickle and joblib files hold Python objects and can run code when opened, so they are treated with extra care."
+  },
+  "byoFramework": {
+    "title": "Framework",
+    "body": "The library that built the model (for example scikit-learn or XGBoost), read from the file. The same library must be installed on this server to serve it, unless it was converted to ONNX."
+  },
+  "byoTask": {
+    "title": "Task",
+    "body": "Classification predicts a category (yes / no, a product type); regression predicts a number. Read from the model; change it only if the check guessed wrong."
+  },
+  "byoSchema": {
+    "title": "Input columns",
+    "body": "The column names the model expects, in order. Many files record them. If yours does not, type them separated by commas or add sample data with a header row."
+  },
+  "byoClasses": {
+    "title": "Classes",
+    "body": "The labels the model can predict, in the order of its probabilities. Booster files often store only positions (0, 1, 2); type the real labels so predictions read well."
+  },
+  "byoSample": {
+    "title": "Sample data",
+    "body": "A few example rows (CSV with a header, or JSON) that the check runs through the model to prove it works. They also become the example in the test panel and the first reference for drift.",
+    "example": "Optional. Without it, rows of zeros are used."
+  },
+  "byoSandbox": {
+    "title": "Sandbox",
+    "body": "Your file is opened in a separate, locked-down process with no passwords, no network, little memory and a time limit. If it tries anything a model never needs, it is stopped and refused."
+  },
+  "byoVersionMismatch": {
+    "title": "Version mismatch",
+    "body": "The file was saved with a different version of the library than the one installed here. Predictions may differ slightly or fail. Check the sample predictions, or save the model again with the installed version."
+  },
+  "byoOnnx": {
+    "title": "ONNX conversion",
+    "body": "When possible the model is also converted to ONNX, a portable format that runs faster and safer. If the converted model gives the same answers on the sample, it is the one that serves; your original file is kept."
+  },
+  "byoPermission": {
+    "title": "Who can import pickles",
+    "body": "Pickle and joblib files can run any code when opened, so only workspace admins (and roles your operator allowed) can import them. ONNX and booster files can be imported by any member who can write."
+  },
+  "byoWarnings": {
+    "title": "Warnings",
+    "body": "Things to know before you deploy, for example a version mismatch or that no sample was given. They do not stop the import."
+  },
+  "byoServedAs": {
+    "title": "Served as",
+    "body": "Which file answers predictions once deployed: the converted ONNX model or your original file running in its sandbox."
   }
 }

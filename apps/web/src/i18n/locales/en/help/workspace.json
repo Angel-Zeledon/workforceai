@@ -532,5 +532,9 @@
   "quotaIntegrations": {
     "title": "Cloud connections",
     "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "quotaModelUploads": {
+    "title": "Models imported from files",
+    "body": "Model files you uploaded and checked in the last 24 hours (ONNX, pickle, boosters). The count frees up as they age past a day."
   }
 }

@@ -377,7 +377,8 @@
       "trackingImports": "Importaciones iniciadas hoy",
       "servingRuntimes": "Runtimes de servicio",
       "streamConsumers": "Consumidores de streams",
-      "integrationConnections": "Conexiones a la nube"
+      "integrationConnections": "Conexiones a la nube",
+      "modelUploads": "Modelos importados hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

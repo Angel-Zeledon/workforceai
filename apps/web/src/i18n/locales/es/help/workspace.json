@@ -532,5 +532,9 @@
   "quotaIntegrations": {
     "title": "Conexiones a la nube",
     "body": "Cuántas conexiones a buckets (S3, GCS, Azure), hubs de modelos y Databricks puede tener este espacio en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "quotaModelUploads": {
+    "title": "Modelos importados desde archivos",
+    "body": "Archivos de modelo que subiste y se revisaron en las últimas 24 horas (ONNX, pickle, boosters). El contador se libera al pasar un día."
   }
 }

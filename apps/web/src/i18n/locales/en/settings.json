@@ -377,7 +377,8 @@
       "trackingImports": "Imports started today",
       "servingRuntimes": "Serving runtimes",
       "streamConsumers": "Stream consumers",
-      "integrationConnections": "Cloud connections"
+      "integrationConnections": "Cloud connections",
+      "modelUploads": "Models imported today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
