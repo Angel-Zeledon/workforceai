@@ -59,5 +59,6 @@ def test_ask_agent_posts_the_message_and_thread():
             "ask_agent", {"workspace_id": "w1", "alias": "support", "message": "hi", "thread": "t1"}
         )
     )
+    out.pop("data_notice", None)  # the server marks every result as data
     assert out == {"status": "succeeded", "answer": "42", "run_id": "r1", "thread": "t1"}
     assert json.loads(route.calls[0].request.content) == {"message": "hi", "thread": "t1"}
