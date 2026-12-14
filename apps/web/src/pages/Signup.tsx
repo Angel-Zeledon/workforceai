@@ -1,3 +1,4 @@
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -185,7 +186,8 @@ export function Signup() {
           >
             {tooLong
               ? t('signup.passwordTooLong', { max: MAX_PASSWORD_BYTES })
-              : t('signup.passwordRule', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}
+              : t('signup.passwordRule', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}{' '}
+            <HelpTip id="account.passwordRules" className="align-middle" />
           </p>
         </div>
         <div>

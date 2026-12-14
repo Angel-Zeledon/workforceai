@@ -5,6 +5,7 @@
  * from); `GET /workspaces/{id}/runs` only returns projects the caller can read.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState } from 'react';
 import { DownloadCloud } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -153,11 +154,11 @@ export function WorkspaceRuns() {
             <table className="w-full text-sm">
               <thead className="border-b border-ink-200 bg-white text-ink-500 dark:border-ink-800 dark:bg-ink-900">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.run')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('workspaceRuns.project')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.status')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.bestModel')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.metric')}</th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.runColumns">{t('projectRuns.columns.run')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.project">{t('workspaceRuns.project')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.trialStatus">{t('projectRuns.columns.status')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.bestModel">{t('projectRuns.columns.bestModel')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="analysis.runMetric">{t('projectRuns.columns.metric')}</WithHelp></th>
                 </tr>
               </thead>
               <tbody>

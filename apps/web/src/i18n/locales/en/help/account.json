@@ -1,0 +1,22 @@
+{
+  "deviceCode": {
+    "title": "Device code",
+    "body": "The short code that the command line shows after you run the login command. Typing it here links that terminal to your account."
+  },
+  "adminAccount": {
+    "title": "Administrator account",
+    "body": "The first account of this installation. It can manage workspaces, members and settings. Use a real email you can read, because password resets and notices go there."
+  },
+  "passwordRules": {
+    "title": "Password rules",
+    "body": "A minimum length keeps it hard to guess, and a maximum size in bytes keeps it storable. Accented and non-Latin characters take more than one byte. A long phrase works well."
+  },
+  "sso": {
+    "title": "Single sign-on (SSO)",
+    "body": "Signing in with your organization account instead of a password here. Your company identity provider confirms who you are, so access can be managed in one place."
+  },
+  "settingsHub": {
+    "title": "Workspace settings",
+    "body": "Everything that applies to the whole workspace: members, usage limits, connections, integrations, automation and security. Changes here affect every project in it."
+  }
+}

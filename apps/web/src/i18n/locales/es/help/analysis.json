@@ -1,0 +1,18 @@
+{
+  "pipeline": {
+    "title": "Pipeline",
+    "body": "Los pasos ordenados desde los datos crudos hasta un modelo entrenado: preparar datos, elegir modelos, entrenar y revisar. Al guardar se crea una versión para repetir o comparar después."
+  },
+  "runMetric": {
+    "title": "Métrica",
+    "body": "La puntuación con la que se ordenan los modelos de esta ejecución, como exactitud o error. Si es mejor más alto o más bajo depende de la métrica."
+  },
+  "hpoHistory": {
+    "title": "Progreso de la búsqueda",
+    "body": "El resultado de cada prueba en orden, con el mejor hasta ahora. Una línea que sigue mejorando indica que la búsqueda aún aprende; una plana, que más pruebas quizá no ayuden."
+  },
+  "hpoTrial": {
+    "title": "Prueba",
+    "body": "Un intento con una combinación de ajustes. La tabla lista cada prueba, sus ajustes y su resultado, para ver qué funcionó."
+  }
+}

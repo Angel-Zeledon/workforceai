@@ -1,0 +1,74 @@
+{
+  "secret": {
+    "title": "Secreto",
+    "body": "Una contraseña, token o clave guardada cifrada. Las conexiones y repositorios Git la usan por nombre, así el valor no queda en texto plano en otro lugar y no se vuelve a mostrar."
+  },
+  "secretKind": {
+    "title": "Tipo de secreto",
+    "body": "Para qué se usa el valor: contraseña de base de datos, clave de API, token de Git o secreto de S3. Ayuda a encontrarlo después; no cambia cómo se guarda."
+  },
+  "secretValue": {
+    "title": "Valor del secreto",
+    "body": "La contraseña o clave real. Se cifra al guardar y no se puede volver a leer, solo reemplazar. Para cambiarlo, borra el secreto y créalo de nuevo."
+  },
+  "incidentStatus": {
+    "title": "Estado del incidente",
+    "body": "En qué punto está el problema: investigando, identificado, en seguimiento o resuelto. Cada actualización lo avanza y se muestra en la página pública de estado."
+  },
+  "incidentImpact": {
+    "title": "Impacto",
+    "body": "Qué tan grave es para los usuarios. Menor es degradado o parcial; mayor es que algo importante no funciona. Define el color en la página de estado."
+  },
+  "incidentParts": {
+    "title": "Partes afectadas",
+    "body": "Las áreas del servicio con problemas, como la app, el entrenamiento o las predicciones. Los visitantes ven así si el problema les afecta."
+  },
+  "statusPage": {
+    "title": "Página pública de estado",
+    "body": "Una página que cualquiera puede abrir para ver si el servicio funciona. Los mensajes publicados son públicos: que sean breves y sin nombres de clientes ni datos personales."
+  },
+  "systemCapabilities": {
+    "title": "Capacidades del sistema",
+    "body": "Lo que este servidor puede hacer ahora: dónde se encolan las ejecuciones, si Redis está sano y si hay GPU. Revísalo cuando los trabajos quedan en cola."
+  },
+  "runsBackend": {
+    "title": "Backend de ejecuciones",
+    "body": "Cómo se encolan y ejecutan los entrenamientos: en este proceso o con Redis y workers separados. Redis reparte la carga entre workers y sobrevive a reinicios."
+  },
+  "redis": {
+    "title": "Redis",
+    "body": "El almacén rápido que guarda las colas de trabajos. Si no responde, no se pueden encolar trabajos nuevos ni los workers pueden tomarlos."
+  },
+  "gpu": {
+    "title": "GPU",
+    "body": "Una tarjeta gráfica que acelera el aprendizaje profundo y los modelos grandes. Los trabajos que la necesitan esperan o se liberan si no se detecta ninguna en este servidor."
+  },
+  "workerQueues": {
+    "title": "Colas de workers",
+    "body": "Las colas que escucha este servidor, como default o gpu. Un trabajo solo corre en un worker que atiende su cola."
+  },
+  "queue": {
+    "title": "Cola",
+    "body": "Una fila de espera de trabajos de una clase. Empiezan cuando un worker queda libre. Una cola que crece sin nada en ejecución apunta a workers ausentes o atascados."
+  },
+  "queued": {
+    "title": "En cola",
+    "body": "Trabajos esperando un worker libre. Un número que sigue creciendo indica que llega más trabajo del que se procesa."
+  },
+  "failedJobs": {
+    "title": "Trabajos fallidos",
+    "body": "Trabajos que terminaron con error. Abre la ejecución para ver el motivo; fallos repetidos en una cola suelen indicar un entorno roto o un recurso faltante."
+  },
+  "throughput": {
+    "title": "Rendimiento por hora",
+    "body": "Cuántos trabajos terminaron en la última hora. Sirve para decidir si hacen falta más workers."
+  },
+  "workerLock": {
+    "title": "Workers activos",
+    "body": "Workers que tienen bloqueado un trabajo para que ningún otro lo tome. Un bloqueo que nunca se libera puede indicar un worker caído."
+  },
+  "inFlight": {
+    "title": "En curso",
+    "body": "Trabajos que un worker empezó y aún no termina."
+  }
+}

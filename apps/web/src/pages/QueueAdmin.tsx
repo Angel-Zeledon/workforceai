@@ -7,6 +7,7 @@
  * the user needing to refresh.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { queueAdminApi } from '@/api/endpoints';
@@ -43,7 +44,7 @@ export function QueuePanel() {
       <p className="hint">{t('queueAdmin.subtitle')}</p>
 
       <section>
-        <h2 className="h-section mb-3">{t('queueAdmin.systemTitle')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="platform.systemCapabilities">{t('queueAdmin.systemTitle')}</WithHelp></h2>
         {system.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
@@ -56,11 +57,11 @@ export function QueuePanel() {
         {system.data && (
           <div className="card grid gap-3 md:grid-cols-3 text-sm">
             <div>
-              <div className="muted small">{t('queueAdmin.runsBackend')}</div>
+              <div className="muted small"><WithHelp id="platform.runsBackend">{t('queueAdmin.runsBackend')}</WithHelp></div>
               <div className="font-mono mt-0.5">{system.data.runs_backend}</div>
               {system.data.runs_backend === 'redis' && (
                 <div className="mt-1 text-xs">
-                  {t('queueAdmin.redis')}{' '}
+                  <WithHelp id="platform.redis">{t('queueAdmin.redis')}</WithHelp>{' '}
                   {system.data.redis.healthy ? (
                     <span className="pill-success">{t('queueAdmin.healthy')}</span>
                   ) : (
@@ -75,7 +76,7 @@ export function QueuePanel() {
               )}
             </div>
             <div>
-              <div className="muted small">{t('queueAdmin.gpu')}</div>
+              <div className="muted small"><WithHelp id="platform.gpu">{t('queueAdmin.gpu')}</WithHelp></div>
               {system.data.gpu.available ? (
                 <>
                   <div className="font-mono mt-0.5">
@@ -107,7 +108,7 @@ export function QueuePanel() {
               )}
             </div>
             <div>
-              <div className="muted small">{t('queueAdmin.workerQueues')}</div>
+              <div className="muted small"><WithHelp id="platform.workerQueues">{t('queueAdmin.workerQueues')}</WithHelp></div>
               <div className="flex flex-wrap gap-1 mt-0.5">
                 {system.data.worker_queues.map((q) => (
                   <span
@@ -133,7 +134,7 @@ export function QueuePanel() {
       </section>
 
       <section>
-        <h2 className="h-section mb-3">{t('queueAdmin.queuesTitle')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="platform.queue">{t('queueAdmin.queuesTitle')}</WithHelp></h2>
         {queues.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
@@ -155,14 +156,14 @@ export function QueuePanel() {
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">{t('queueAdmin.colQueue')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colQueued')}</th>
+                  <th className="px-4 py-2 text-right font-medium"><WithHelp id="platform.queued">{t('queueAdmin.colQueued')}</WithHelp></th>
                   <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colRunning')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colFailed')}</th>
+                  <th className="px-4 py-2 text-right font-medium"><WithHelp id="platform.failedJobs">{t('queueAdmin.colFailed')}</WithHelp></th>
                   <th className="px-4 py-2 text-right font-medium">
                     {t('queueAdmin.colSucceeded')}
                   </th>
                   <th className="px-4 py-2 text-right font-medium">
-                    {t('queueAdmin.colThroughput')}
+                    <WithHelp id="platform.throughput">{t('queueAdmin.colThroughput')}</WithHelp>
                   </th>
                 </tr>
               </thead>
@@ -206,7 +207,7 @@ export function QueuePanel() {
       </section>
 
       <section>
-        <h2 className="h-section mb-3">{t('queueAdmin.workersTitle')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="platform.workerLock">{t('queueAdmin.workersTitle')}</WithHelp></h2>
         {workers.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
@@ -234,7 +235,7 @@ export function QueuePanel() {
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">{t('queueAdmin.colWorker')}</th>
                   <th className="px-4 py-2 text-right font-medium">
-                    {t('queueAdmin.colInFlight')}
+                    <WithHelp id="platform.inFlight">{t('queueAdmin.colInFlight')}</WithHelp>
                   </th>
                   <th className="px-4 py-2 text-left font-medium">
                     {t('queueAdmin.colLastLock')}

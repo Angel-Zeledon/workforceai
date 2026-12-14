@@ -1,0 +1,22 @@
+{
+  "deviceCode": {
+    "title": "Código del dispositivo",
+    "body": "El código corto que muestra la línea de comandos al ejecutar el comando de inicio de sesión. Escribirlo aquí vincula esa terminal con tu cuenta."
+  },
+  "adminAccount": {
+    "title": "Cuenta de administrador",
+    "body": "La primera cuenta de esta instalación. Puede gestionar espacios de trabajo, miembros y ajustes. Usa un correo real que leas, porque ahí llegan los restablecimientos de contraseña y avisos."
+  },
+  "passwordRules": {
+    "title": "Reglas de contraseña",
+    "body": "Un largo mínimo la hace difícil de adivinar y un máximo en bytes permite guardarla. Las tildes y caracteres no latinos ocupan más de un byte. Una frase larga funciona bien."
+  },
+  "sso": {
+    "title": "Inicio de sesión único (SSO)",
+    "body": "Entrar con la cuenta de tu organización en vez de una contraseña propia. El proveedor de identidad de tu empresa confirma quién eres, así el acceso se gestiona en un solo lugar."
+  },
+  "settingsHub": {
+    "title": "Ajustes del espacio de trabajo",
+    "body": "Todo lo que aplica a todo el espacio: miembros, límites de uso, conexiones, integraciones, automatización y seguridad. Los cambios afectan a todos sus proyectos."
+  }
+}

@@ -1,3 +1,4 @@
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -176,7 +177,7 @@ export function Login() {
           <div className="flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100">
             <Building2 size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span>
-              {t('sso.explain')}
+              {t('sso.explain')} <HelpTip id="account.sso" />
               {discover.data?.enforced && <span className="mt-1 block text-xs">{t('sso.enforcedNote')}</span>}
             </span>
           </div>

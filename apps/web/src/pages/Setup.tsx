@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -83,9 +84,9 @@ export function Setup() {
           className="card space-y-5"
         >
           <div>
-            <label className="field" htmlFor="email">
+            <HelpLabel htmlFor="email" help="account.adminAccount">
               {t('setup.adminEmail')}
-            </label>
+            </HelpLabel>
             <input
               id="email"
               type="email"
@@ -98,9 +99,9 @@ export function Setup() {
           </div>
 
           <div>
-            <label className="field" htmlFor="password">
+            <HelpLabel htmlFor="password" help="account.passwordRules">
               {t('fields.password', { ns: 'common' })}
-            </label>
+            </HelpLabel>
             <PasswordInput
               id="password"
               autoComplete="new-password"
@@ -158,9 +159,9 @@ export function Setup() {
           </div>
 
           <div>
-            <label className="field" htmlFor="workspace">
+            <HelpLabel htmlFor="workspace" help="workspace.workspace">
               {t('setup.workspaceName')}
-            </label>
+            </HelpLabel>
             <input
               id="workspace"
               type="text"

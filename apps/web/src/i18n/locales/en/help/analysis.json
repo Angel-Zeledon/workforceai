@@ -1,0 +1,18 @@
+{
+  "pipeline": {
+    "title": "Pipeline",
+    "body": "The ordered steps from raw data to a trained model: prepare the data, pick the models, train and review. Saving creates a version, so you can repeat or compare it later."
+  },
+  "runMetric": {
+    "title": "Metric",
+    "body": "The score used to rank the models of this run, such as accuracy or error. Whether higher or lower is better depends on the metric."
+  },
+  "hpoHistory": {
+    "title": "Search progress",
+    "body": "The result of each trial in order, with the best so far. A line that keeps improving means the search is still learning; a flat line means more trials may not help."
+  },
+  "hpoTrial": {
+    "title": "Trial",
+    "body": "One attempt with one combination of settings. The table lists each trial, its settings and its result, so you can see what worked."
+  }
+}

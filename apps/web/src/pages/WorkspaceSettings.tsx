@@ -6,6 +6,7 @@
  * Sub-nav: a vertical list from `md`, a select below (375px friendly).
  * Sub-areas inside a section are addressed by hash (`#llm`).
  */
+import { WithHelp } from '@/components/ui/HelpTip';
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -168,7 +169,7 @@ export function WorkspaceSettings() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('hub.title')} meta={<span>{t('hub.subtitle')}</span>} />
+      <PageHeader title={<WithHelp id="account.settingsHub">{t('hub.title')}</WithHelp>} meta={<span>{t('hub.subtitle')}</span>} />
 
       <div className="flex flex-col gap-5 md:flex-row md:gap-8">
         <div className="md:hidden">

@@ -8,6 +8,7 @@
  *   - SSO / SAML / OAuth — V2 (non-clickable, honestly labelled)
  */
 
+import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { llmUsable, useLlmSettings, useProviderLabel } from '@/hooks/useLlmSettings';
@@ -33,6 +34,7 @@ export function AdminIntegrations() {
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <IntegrationCard
           title={t('adminIntegrations.llmTitle')}
+          help="workspace.llmProvider"
           status={llm ? `${providerLabel(llm.provider)} · ${llm.model_name}` : t('adminIntegrations.llmNotConfigured')}
           state={llmReady ? 'connected' : llm && llm.has_api_key ? 'disabled' : 'not_set'}
           href={settingsPath(workspaceId, 'integrations', 'llm')}
@@ -41,6 +43,7 @@ export function AdminIntegrations() {
         />
         <IntegrationCard
           title={t('adminIntegrations.webhooksTitle')}
+          help="deploy.webhook"
           status={t('adminIntegrations.webhooksStatus')}
           state="ready"
           href={settingsPath(workspaceId, 'integrations', 'webhooks')}
@@ -49,6 +52,7 @@ export function AdminIntegrations() {
         />
         <IntegrationCard
           title={t('adminIntegrations.storageTitle')}
+          help="data.objectProvider"
           status={t('adminIntegrations.storageStatus')}
           state="ready"
           href={`/workspaces/${workspaceId}/datasets`}
@@ -57,6 +61,7 @@ export function AdminIntegrations() {
         />
         <IntegrationCard
           title={t('adminIntegrations.ssoTitle')}
+          help="account.sso"
           status={t('adminIntegrations.ssoStatus')}
           state="planned"
           href={null}
@@ -70,6 +75,7 @@ export function AdminIntegrations() {
 
 function IntegrationCard({
   title,
+  help,
   status,
   state,
   href,
@@ -77,6 +83,7 @@ function IntegrationCard({
   actionLabel,
 }: {
   title: string;
+  help: HelpId;
   status: string;
   state: 'connected' | 'disabled' | 'ready' | 'not_set' | 'planned';
   href: string | null;
@@ -92,31 +99,34 @@ function IntegrationCard({
     planned: <span className="pill-neutral">{t('adminIntegrations.state.planned')}</span>,
   }[state];
 
+  const action = (
+    <span className="text-xs text-accent-600 dark:text-accent-400 mt-3 inline-flex items-center gap-1">
+      {actionLabel}
+      <ArrowRightIcon />
+    </span>
+  );
   const inner = (
-    <div className="card-tight h-full flex flex-col">
+    <div className="card-tight relative h-full flex flex-col transition-colors hover:border-ink-300 dark:hover:border-ink-700">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="h-section">{title}</h2>
+        <h2 className="h-section inline-flex items-center gap-1">
+          {title}
+          <HelpTip id={help} />
+        </h2>
         {stateBadge}
       </div>
       <p className="text-sm text-ink-800 dark:text-ink-200 font-mono">{status}</p>
       <p className="text-xs text-ink-500 mt-2 flex-1">{desc}</p>
-      <span className="text-xs text-accent-600 dark:text-accent-400 mt-3 inline-flex items-center gap-1">
-        {actionLabel}
-        <ArrowRightIcon />
-      </span>
+      {href ? (
+        <Link to={href} className="mt-3 inline-flex items-center gap-1 text-xs text-accent-600 after:absolute after:inset-0 after:content-[''] dark:text-accent-400">
+          {actionLabel}
+          <ArrowRightIcon />
+        </Link>
+      ) : (
+        action
+      )}
     </div>
   );
-  if (!href) {
-    return <div className="opacity-60 cursor-not-allowed">{inner}</div>;
-  }
-  return (
-    <Link
-      to={href}
-      className="block group transition-colors hover:border-ink-300 dark:hover:border-ink-700 [&>*]:hover:border-ink-300 [&>*]:dark:hover:border-ink-700"
-    >
-      {inner}
-    </Link>
-  );
+  return href ? inner : <div className="opacity-60">{inner}</div>;
 }
 
 const ArrowRightIcon = () => (
