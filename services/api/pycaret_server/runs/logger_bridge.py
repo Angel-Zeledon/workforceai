@@ -62,3 +62,11 @@ class DBEventLogger(BaseLogger):
             event_broker.publish(self._run_id, event.to_dict())
         except Exception:  # pragma: no cover
             pass
+
+        # 3) Other processes (API pods holding the WebSockets): Redis backend only.
+        try:
+            from pycaret_server.runs.pubsub import publish_to_redis
+
+            publish_to_redis(self._run_id, event.to_dict())
+        except Exception:  # pragma: no cover
+            pass

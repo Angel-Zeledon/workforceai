@@ -8,7 +8,8 @@
     "member": "Member",
     "viewer": "Viewer",
     "service_account": "Service account",
-    "annotator": "Annotator"
+    "annotator": "Annotator",
+    "analyst": "Analyst"
   },
   "adminIntegrations": {
     "title": "Integrations",
@@ -85,7 +86,9 @@
     "removeTitle": "Remove member",
     "demoteTitle": "Lower your own role?",
     "demoteConfirm": "You will lose admin rights in this workspace and will not be able to restore them yourself.",
-    "demoteAction": "Lower my role"
+    "demoteAction": "Lower my role",
+    "builtinRoles": "Built-in roles",
+    "customRoles": "Custom roles"
   },
   "adminUsers": {
     "forbidden": "Superuser access required.",
@@ -111,7 +114,14 @@
     "search": "Search users",
     "searchPlaceholder": "Search by name or email",
     "noMatches": "No users match \"{{q}}\".",
-    "empty": "There are no users yet."
+    "empty": "There are no users yet.",
+    "colMfa": "Two-step verification",
+    "mfaReset": "Reset two-step",
+    "mfaResetAria": "Reset two-step verification for {{email}}",
+    "mfaResetTitle": "Reset two-step verification for {{email}}?",
+    "mfaResetBody": "Removes their authenticator apps, security keys and recovery codes, and signs them out everywhere. Do this only after checking who is asking, for example when they lost their phone.",
+    "mfaResetDone_one": "Two-step verification reset for {{email}} ({{count}} factor removed).",
+    "mfaResetDone_other": "Two-step verification reset for {{email}} ({{count}} factors removed)."
   },
   "backupRestore": {
     "title": "Backup & restore",

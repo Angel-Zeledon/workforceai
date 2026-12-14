@@ -1,0 +1,168 @@
+---
+title: "Permissions, custom roles and group mappings"
+description: "The permission catalogue, what each built-in role holds, how to narrow a role with a custom role, and how identity-provider groups set roles."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Every request to a workspace needs one **permission**, such as `experiment.write` to start a training run or `deployment.manage` to create an endpoint. A member holds a set of permissions through their **role**. This page lists every permission, the permissions of each built-in role, and the two ways an administrator can tailor access: custom roles and identity-provider group mappings.
+
+For project roles, private projects and how workspace and project roles combine, see [Roles and permissions](/docs/concepts/roles-and-permissions/) in Concepts.
+
+## How permissions are checked
+
+- **One check for every route.** mymlflow knows which permission each API route needs and checks it before the request does anything. The web app, the REST API, API keys and the MCP server all go through the same check.
+- **Refused requests** answer `403` with the code `role_lacks_permission`. The answer names the missing permission in `params.permission`.
+- **The web app hides what you cannot do.** It reads your effective permissions and leaves out buttons that would be refused.
+- **Platform administrators** (superusers of the installation) are not limited by workspace roles.
+- **API keys act as their owner.** A key never has more permissions than the person who created it, and its scopes can narrow it further. See [API keys and scopes](/docs/api/api-keys/).
+
+## Permission catalogue
+
+Permissions are grouped in five tiers, from the least to the most powerful.
+
+### Read
+
+| Permission | Allows |
+|---|---|
+| `workspace.read` | See everything in the workspace: datasets, pipelines, runs, models, deployments, reports. |
+| `model.predict` | Send data to a deployed model and get predictions. |
+| `comment.write` | Write comments. |
+
+### Write (build)
+
+| Permission | Allows |
+|---|---|
+| `data.write` | Add, refresh and prepare datasets; make a synthetic copy of a dataset; show again a data-doctor finding that was ignored; query connections. |
+| `experiment.write` | Create projects, pipelines and runs; train models. |
+| `analysis.write` | Create and save analyses, such as customer analyses and exports. |
+| `model.register` | Register models and versions, move them to staging and request promotion. |
+| `label.write` | Label data in labeling tasks. |
+| `llm.use` | Use the AI assistant features. |
+| `report.share` | Share reports and models with links. |
+
+### Operate (ship and run)
+
+| Permission | Allows |
+|---|---|
+| `deployment.manage` | Create, change and remove deployments. |
+| `model.production` | Move a model version to production and roll it back. |
+| `schedule.manage` | Create and change schedules, such as automatic refreshes. |
+| `monitoring.manage` | Configure monitoring, drift alerts and retraining. |
+| `compute.manage` | Manage compute agents and workers. |
+| `connection.manage` | Create and change database connections and secrets. |
+| `llm.manage` | Configure the AI provider of the workspace. |
+| `approval.decide` | Approve or reject approval requests. |
+
+### Admin
+
+| Permission | Allows |
+|---|---|
+| `member.manage` | Invite and remove members, change roles. |
+| `settings.manage` | Change workspace settings and policies. |
+| `audit.read` | Read and export the audit log. |
+| `apikey.manage` | See and revoke the API keys of other members. |
+| `workspace.delete` | Delete the workspace. |
+
+### Owner
+
+| Permission | Allows |
+|---|---|
+| `billing.manage` | Manage the license and billing of the workspace. |
+
+## Built-in roles
+
+| Role | Permissions |
+|---|---|
+| **Owner** | Every permission. |
+| **Admin** | Every permission. |
+| **Project admin** | Every permission except `billing.manage`. |
+| **ML engineer** | Read, write and operate tiers. |
+| **Member** | Read, write and operate tiers. |
+| **Data scientist** | Read, write and operate tiers. |
+| **Analyst** | Read tier, plus `analysis.write`, `llm.use` and `report.share`. |
+| **Annotator** | `workspace.read`, `comment.write` and `label.write`. |
+| **Viewer** | Read tier. |
+| **Service account** | `workspace.read` and `model.predict`. Meant for code that calls models. |
+
+ML engineer, Member and Data scientist are all full editors, so existing members keep what they could do before.
+
+Changing data needs `data.write`, so only the editor roles (Member, Data scientist, ML engineer) and administrators can do it. This includes making a synthetic copy of a dataset and bringing back a data-doctor finding that was ignored (**Show again**). Viewers, Analysts and Annotators cannot. To give someone a narrower job profile, for example a data scientist who must not deploy, use a [custom role](#custom-roles).
+
+Some actions also keep their own rule on top of the permission. For example, only an owner or admin can change the workspace's sign-in policy, and the last administrator of a workspace cannot be removed or demoted.
+
+## Custom roles
+
+A custom role is a named, narrower version of a built-in role. You pick a **base role** and tick the permissions the custom role keeps.
+
+- **It only narrows.** The member's effective permissions are the permissions you ticked that the base role also holds. A custom role can never grant more than its base role.
+- **The base role still counts.** Checks that depend on the role itself, such as "is this person an administrator", use the base role.
+- **Changes apply at once.** Editing a custom role changes the access of everyone who holds it.
+- **Limits.** A workspace can have up to **50** custom roles. The base role cannot be Owner.
+- **Deleting.** A custom role that a member holds or a group mapping uses cannot be deleted (`409 custom_role_in_use`). Move those members and mappings to another role first. This prevents people from silently getting the wider base role.
+
+To assign a custom role, open **Settings** > **Members** and choose it in the member's role list. Through the API, send `custom_role_id` when you change a member.
+
+**Example.** A "Data scientist (no deploy)" role based on **Data scientist**, with the operate tier unticked, lets people build and register models but not deploy them or move them to production.
+
+## Group mappings
+
+When people sign in through your identity provider ([SAML](/docs/security/sso-saml/) or OIDC) or are provisioned with [SCIM](/docs/security/scim/), mymlflow receives the groups they belong to. A group mapping says which role a group gives in the workspace, for example `ml-platform-admins` gives **Admin** and `data-science` gives **Data scientist**.
+
+- Write the group name or identifier exactly as your identity provider sends it. Matching ignores upper and lower case.
+- A mapping gives a built-in role (never Owner) or a custom role.
+- A workspace can have up to **200** mappings. Saving the list replaces the previous list.
+
+### When group roles apply
+
+- **New members.** The first time someone signs in through single sign-on or is created by SCIM, their role comes from their groups. With no matching group, they get the default role of the identity provider configuration.
+- **Existing members.** Their role follows their groups only when **group role sync** is on in the workspace security policy. Then the role is recalculated at every single sign-on and every SCIM group change.
+
+### Sync rules
+
+1. **The highest role wins.** When several of a person's groups are mapped, they get the most powerful of those roles. A built-in role beats a custom role with the same base.
+2. **No matching group** means the default role of the identity provider configuration.
+3. **Owners are never changed.** Group sync does not touch an Owner, and no mapping can make someone an Owner.
+4. **The last administrator is never demoted.** If a change would leave the workspace without an administrator, that member keeps their role.
+
+Every change made by group sync is written to the audit log as `member.role.sync`.
+
+## API reference
+
+All paths start with `/api/v1/workspaces/{workspace_id}`.
+
+| Method and path | What it does | Who may call it |
+|---|---|---|
+| `GET /permissions` | The catalogue, each built-in role's permissions and the workspace's custom roles. | Members |
+| `GET /my-permissions` | Your effective permissions here. | Members |
+| `GET /roles` | List custom roles. | Members |
+| `POST /roles` | Create a custom role: `name`, `description`, `base_role`, `permissions`. | Admins |
+| `PATCH /roles/{role_id}` | Change a custom role. | Admins |
+| `DELETE /roles/{role_id}` | Delete a custom role nobody uses. | Admins |
+| `PATCH /members/{user_id}` | Change a member's `role` or `custom_role_id`. | Admins |
+| `GET /group-mappings` | Group mappings and whether group role sync is on. | Members |
+| `PUT /group-mappings` | Replace the mappings: `{"mappings": [{"group": "...", "role": "..."}]}`. | Admins |
+| `GET /security-policy` | Two-factor requirement and group role sync. | Members |
+| `PUT /security-policy` | Change `require_mfa`, `sso_satisfies_mfa` and `group_role_sync`. | Owners and admins |
+
+## Error codes
+
+| Code | Status | Meaning |
+|---|---|---|
+| `role_lacks_permission` | 403 | Your role does not allow this action. |
+| `custom_role_limit` | 409 | The workspace already has 50 custom roles. |
+| `custom_role_name_taken` | 409 | Another custom role has this name. |
+| `custom_role_in_use` | 409 | Members or group mappings still use the role. |
+| `custom_role_base_invalid` | 422 | The base role does not exist or is Owner. |
+| `custom_role_permission_outside_base` | 422 | You ticked a permission the base role does not hold. |
+| `group_mapping_duplicate` | 422 | The same group appears twice. |
+| `group_mapping_role_invalid` | 422 | The role of a mapping does not exist or is Owner. |
+
+## Next steps
+
+<CardGrid>
+<Card title="Single sign-on with SAML" href="/docs/security/sso-saml/">Send groups from your identity provider.</Card>
+<Card title="SCIM provisioning" href="/docs/security/scim/">Create and remove members automatically.</Card>
+<Card title="Two-factor authentication" href="/docs/security/two-factor/">Require a second factor in a workspace.</Card>
+</CardGrid>

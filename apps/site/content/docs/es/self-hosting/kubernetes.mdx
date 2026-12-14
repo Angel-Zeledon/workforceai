@@ -3,11 +3,11 @@ sourceHash: "012fd5627c8d"
 title: "Instalar en Kubernetes"
 description: "Instala la plataforma con el chart de Helm."
 status: complete
-updated: "2026-11-22"
+updated: "2026-12-09"
 lessons: []
 ---
 
-Puedes ejecutar mymlflow en un clúster de Kubernetes con el chart de Helm que viene en el paquete de instalación. El chart despliega la API, los workers, la aplicación web y, si lo quieres, PostgreSQL y Redis dentro del clúster. Esta página te guía en una instalación y explica los ajustes que importan.
+Puedes ejecutar mymlflow en un clúster de Kubernetes con el chart de Helm que viene en el paquete de instalación. El chart despliega la API, los workers, un scheduler, la aplicación web y, si lo quieres, PostgreSQL y Redis dentro del clúster. También ejecuta por ti las migraciones de la base de datos en cada instalación y actualización. Esta página te guía en una instalación y explica los ajustes que importan.
 
 <Warning title="Prueba primero en un clúster de staging">
 El chart es un punto de partida para operadores que conocen Kubernetes. No se ha verificado en todas las configuraciones de clúster. Instálalo en un namespace de staging y prueba el inicio de sesión, una ejecución de entrenamiento, un despliegue y la restauración de una copia antes de usarlo en producción. Si quieres la ruta compatible más corta, usa el [instalador de Docker](/docs/self-hosting/install/) en un solo servidor.
@@ -91,9 +91,9 @@ externalS3:
 helm install mlflow <path to the chart> -n mlflow -f values-mine.yaml
 ```
 
-### Ejecuta las migraciones de la base de datos
+### Deja que las migraciones se ejecuten solas
 
-En una base de datos PostgreSQL nueva, la API no arranca hasta que exista el esquema, así que sus pods se reinician hasta que hagas esto. Ejecuta la migración una vez con la misma imagen y la misma configuración de base de datos que la API, por ejemplo como un job o pod puntual, con el comando `pycaret-server migrate`. Cuando termine, los pods de la API quedan listos. Para las actualizaciones posteriores, consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
+El chart ejecuta las migraciones por sí mismo, como un job de Kubernetes que Helm inicia antes de la nueva versión (`pycaret-server migrate`). No tienes que hacer nada. Si usas el PostgreSQL que crea el chart, lee [Migraciones de la base de datos](#migraciones-de-la-base-de-datos) más abajo: en la primera instalación esa base de datos aún no existe cuando el job debería empezar. Para las actualizaciones posteriores, consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
 
 ### Crea la primera cuenta
 
@@ -119,7 +119,7 @@ El comando `doctor` comprueba la base de datos, Redis y el almacenamiento de art
 | `global.siteDomain` | vacío | Host opcional para una página de inicio pública. Solo se usa con `site.enabled`. |
 | `api.replicaCount` | 2 | Número de pods de la API. |
 | `worker.replicaCount` | 2 | Número de pods de workers. Los workers ejecutan los trabajos de entrenamiento. |
-| `worker.queues` | `default,cpu-heavy` | Qué colas de trabajos leen los workers. Agrega una release aparte con `gpu` para un grupo de nodos con GPU. |
+| `worker.queues` | `default,cpu-heavy` | Qué colas de trabajos leen los workers. Para nodos con GPU usa `gpu.worker` (ver abajo). |
 | `web.replicaCount` | 2 | Número de pods web. |
 | `postgres.enabled` | `true` | Ejecuta PostgreSQL en el clúster. Ponlo en `false` y completa `externalPostgres.url` para usar una base de datos gestionada. |
 | `postgres.persistence.size` | `20Gi` | Disco de la base de datos del clúster. |
@@ -127,7 +127,7 @@ El comando `doctor` comprueba la base de datos, Redis y el almacenamiento de art
 | `externalS3.*` | vacío | Endpoint, bucket, región y credenciales del almacenamiento de objetos. Obligatorio. |
 | `api.env` | valores de producción | Variables de entorno adicionales para la API. Consulta [Configuración](/docs/self-hosting/configuration/). |
 | `api.resources`, `worker.resources` | de 250m a 1 CPU y de 0.5 a 1 GiB para la API; de 0.5 a 2 CPU y de 1 a 4 GiB para los workers | Sube los límites de los workers para conjuntos de datos grandes. |
-| `observability.podDisruptionBudget.enabled` | `true` | Mantiene al menos un pod durante el mantenimiento de los nodos. |
+| `observability.podDisruptionBudget.enabled` | `true` | Mantiene al menos un pod de la API, la web y los workers durante el mantenimiento de los nodos. Desactívalo si usas una sola réplica. |
 
 El PostgreSQL y el Redis del clúster son instancias únicas sin replicación. Para una instalación de producción, usa servicios gestionados para ambos, y haz copias de seguridad.
 
@@ -160,41 +160,119 @@ Añade una máquina en **Ajustes**, **Cómputo**, **Añadir máquina** del espac
 kubectl -n mlflow create secret generic mymlflow-agent-token --from-literal=token=<agent token>
 ```
 
-Después activa `gpuAgents` en tu archivo de valores:
+Después activa `gpu.agents` en tu archivo de valores:
 
 ```yaml title="values-mine.yaml"
-gpuAgents:
-  enabled: true
-  replicaCount: 1
-  image:
-    repository: registry.example.com/mymlflow-agent-cuda
-    tag: "<version>"
-  tokenSecretRef:
-    name: mymlflow-agent-token
-    key: token
-  serverUrl: ""            # vacío: https://<global.domain>
-  gpusPerAgent: 1
-  nodeSelector:
+gpu:
+  nodeSelector:            # común a todos los pods con GPU (agentes y workers gpu)
     nvidia.com/gpu.present: "true"
   tolerations:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
-  envCacheSize: 50Gi       # emptyDir para la caché de construcción de entornos
-  advertiseFromPodIP: true # dirección que usan los otros agentes en trabajos de varios nodos
+  agents:
+    enabled: true
+    replicaCount: 1
+    image:
+      repository: registry.example.com/mymlflow-agent-cuda
+      tag: "<version>"
+    tokenSecretRef:
+      name: mymlflow-agent-token
+      key: token
+    serverUrl: ""            # vacío: https://<global.domain>
+    gpusPerAgent: 1
+    envCacheSize: 50Gi       # emptyDir para la caché de construcción de entornos
+    advertiseFromPodIP: true # dirección que usan los otros agentes en trabajos de varios nodos
 ```
 
-Cada réplica se conecta a mymlflow con el token del secreto. `gpuAgents` está desactivado por defecto.
+Cada réplica se conecta a mymlflow con el token del secreto. `gpu.agents` está desactivado por defecto.
 
 | Valor | Qué hace |
 |---|---|
-| `gpuAgents.serverUrl` | La dirección a la que se conectan los agentes (`MLFLOW_AGENT_URL`). Vacío significa `https://` más `global.domain`. |
-| `gpuAgents.tokenSecretRef` | El secreto y la clave que guardan el token del agente (`MLFLOW_AGENT_TOKEN`). |
-| `gpuAgents.gpusPerAgent` | Las GPU que pide cada pod de agente. El chart fija con este valor el límite `nvidia.com/gpu` del pod; `gpuAgents.resources` solo lleva CPU y memoria. |
-| `gpuAgents.envCacheSize` | Tamaño del volumen temporal que se usa como caché de construcción de entornos (`MLFLOW_AGENT_ENV_CACHE`). Se vacía cuando el pod se reinicia. |
-| `gpuAgents.advertiseFromPodIP` | Pone en `MLFLOW_AGENT_ADVERTISE_ADDR` la IP del pod, para que los agentes se encuentren en los [trabajos de varios nodos](/docs/training/distributed/). |
+| `gpu.agents.serverUrl` | La dirección a la que se conectan los agentes (`MLFLOW_AGENT_URL`). Vacío significa `https://` más `global.domain`. |
+| `gpu.agents.tokenSecretRef` | El secreto y la clave que guardan el token del agente (`MLFLOW_AGENT_TOKEN`). |
+| `gpu.agents.gpusPerAgent` | Las GPU que pide cada pod de agente. El chart fija con este valor el límite `nvidia.com/gpu` del pod; `gpu.agents.resources` solo lleva CPU y memoria. |
+| `gpu.agents.envCacheSize` | Tamaño del volumen temporal que se usa como caché de construcción de entornos (`MLFLOW_AGENT_ENV_CACHE`). Se vacía cuando el pod se reinicia. |
+| `gpu.agents.advertiseFromPodIP` | Pone en `MLFLOW_AGENT_ADVERTISE_ADDR` la IP del pod, para que los agentes se encuentren en los [trabajos de varios nodos](/docs/training/distributed/). |
 
 Estos pods no tienen acceso al socket de Docker, así que los entornos de tipo `image` no se ejecutan en ellos. Usa [entornos](/docs/training/environments/) `pip` (la imagen de agente con CUDA no incluye conda), o ejecuta un agente aparte en una máquina donde permitas Docker (`MLFLOW_AGENT_DOCKER=1`).
+
+## Migraciones de la base de datos
+
+Con `migrations.enabled` (el valor predeterminado), el chart inicia antes de cada instalación y actualización un job que ejecuta `pycaret-server migrate`. Helm espera a que termine. De ese "antes" se derivan dos cosas:
+
+- Los secretos deben existir cuando ejecutas `helm install`, porque los recursos del propio chart aún no se han creado. Créalos con `kubectl` como se muestra arriba, o usa `secrets.existingSecret` o `externalSecrets`.
+- El PostgreSQL que crea el chart no existe antes de la primera instalación. En ese caso pon `migrations.hooks: "post-install,pre-upgrade"` y no uses `--wait` en la primera instalación. Con una base de datos gestionada, el valor predeterminado (`pre-install,pre-upgrade`) es el correcto.
+
+## El scheduler
+
+El trabajo programado (por ejemplo, el reentrenamiento programado) debe ejecutarse en un solo proceso. Por eso el chart inicia un pod adicional, el scheduler, e indica a los pods de la API que no programen nada. Así puedes escalar la API sin que nada se ejecute dos veces. El servidor además mantiene un bloqueo en la base de datos, por lo que esta separación es una segunda capa de seguridad. Pon `scheduler.enabled: false` solo si usas un único pod de la API.
+
+## PostgreSQL, Redis y almacenamiento gestionados
+
+```yaml title="values-mine.yaml"
+postgres:
+  enabled: false
+externalPostgres:
+  existingSecret: mlflow-db     # un secreto con la URL de conexión completa en la clave "url"
+redis:
+  enabled: false
+externalRedis:
+  existingSecret: mlflow-redis
+externalS3:
+  endpoint: https://s3.eu-west-1.amazonaws.com
+  bucket: <your bucket>
+  region: eu-west-1
+  existingSecret: mlflow-s3     # déjalo vacío para usar un rol de la nube en lugar de claves
+```
+
+Puedes poner la URL directamente en `externalPostgres.url` y `externalRedis.url`, pero entonces queda visible en los valores de Helm; un secreto es mejor. Para usar un rol de la nube en lugar de claves de acceso, deja vacío el secreto de S3 y agrega el rol a la cuenta de servicio, por ejemplo `serviceAccount.annotations: {eks.amazonaws.com/role-arn: <role>}`. No se guarda ninguna clave.
+
+## Secretos
+
+La clave de firma y la clave de cifrado pueden venir de:
+
+- un secreto que creas tú, indicado en `secrets.existingSecret`, con las claves `jwt-secret` y `secrets-key`;
+- tu gestor de secretos, mediante el operador External Secrets: pon `externalSecrets.enabled: true` y completa `secretStoreRef` y `remoteKeys`;
+- los secretos de una sola clave de los pasos de instalación (el valor predeterminado).
+
+## Escalado automático y disponibilidad
+
+- `api.autoscaling.enabled` y `worker.autoscaling.enabled` agregan un Horizontal Pod Autoscaler con mínimo, máximo y objetivos de CPU o memoria. Necesita metrics-server en el clúster. El `replicaCount` fijo se ignora entonces.
+- Los pod disruption budgets protegen los pods de la API, la web y los workers durante el mantenimiento de nodos.
+- `topologySpread.enabled: true` reparte los pods entre nodos o zonas.
+- `nodeSelector`, `tolerations` y `affinity` ubican los pods; `podAnnotations`, `podSecurityContext` y `securityContext` los ajustan. Por defecto los pods se ejecutan con un usuario sin privilegios.
+
+## Workers con GPU
+
+Para entrenar en nodos con GPU, activa un segundo grupo de workers que lee solo la cola `gpu`:
+
+```yaml title="values-mine.yaml"
+gpu:
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+  worker:
+    enabled: true
+    image:
+      repository: <registry>/<api image with GPU support>
+    resources:
+      limits:
+        nvidia.com/gpu: 1
+```
+
+Los nodos con GPU necesitan el plugin de dispositivos de NVIDIA. Los valores predeterminados ya toleran el taint habitual `nvidia.com/gpu`.
+
+## Políticas de red
+
+Pon `networkPolicy.enabled: true` para cerrar la instalación a todo excepto lo que necesita: el controlador de ingress llega a la aplicación web y a la API, la web llega a la API, y la API, los workers y el scheduler llegan a PostgreSQL, Redis y al almacén de objetos que ejecuta el chart. Como la API llama a proveedores de inicio de sesión y de IA, los pods del servidor también pueden conectarse a las direcciones de `networkPolicy.egress.allowedCidrs` (por defecto: a cualquier lugar, en los puertos 443, 5432 y 6379). Reduce esa lista a tus propios rangos. Indica en `networkPolicy.ingressController.namespaceSelector` el namespace de tu controlador de ingress. Tu clúster debe aplicar políticas de red.
+
+## Instalaciones sin conexión a internet
+
+Copia las imágenes a un registro dentro de tu red y luego configura `api.image.repository`, `worker.image.repository` y `web.image.repository` (y `postgres.image` y `redis.image` si usas esos) con los nombres copiados. Si el registro pide credenciales, crea un secreto de descarga y agrégalo a `global.imagePullSecrets`. Apunta `externalS3.endpoint` a un servicio de almacenamiento dentro de tu red.
+
+## Ejemplos en el chart
+
+La carpeta del chart incluye ejemplos listos: `values-dev.yaml` (pequeño, todo dentro del clúster), `values-prod.yaml` (servicios gestionados, escalado automático, políticas de red) y `values-examples/cert-manager-ingress.yaml` (certificados automáticos). Copia uno y reemplaza los marcadores.
 
 ## Ingress y TLS
 
@@ -220,7 +298,7 @@ El limitador de tasa y el registro de auditoría usan la dirección del cliente.
 
 ## Actualizaciones
 
-Para actualizar, haz una copia de seguridad de la base de datos y de los artefactos, cambia `global.imageTag`, ejecuta `helm upgrade` y aplica las migraciones. Los pasos exactos, el orden de los workers y la reversión están en [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
+Para actualizar, haz una copia de seguridad de la base de datos y de los artefactos, cambia `global.imageTag` y ejecuta `helm upgrade`. El job de migración se ejecuta primero; si falla, la actualización se detiene y los pods anteriores siguen funcionando. Los pasos exactos, el orden de los workers y la reversión están en [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
 
 ```bash
 helm upgrade mlflow <path to the chart> -n mlflow -f values-mine.yaml --set global.imageTag=<new version>

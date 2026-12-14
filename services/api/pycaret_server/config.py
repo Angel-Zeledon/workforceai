@@ -1026,6 +1026,18 @@ class Settings(BaseSettings):
     storage_access_key: str | None = None
     storage_secret_key: str | None = None
 
+    # --- Running more than one API replica (see tests/test_multi_replica_*.py) ---
+    # Seconds a per-process dataset profile / data doctor report may be served
+    # for a driver-backed or object-store source before it is recomputed. The
+    # Refresh button only clears the cache of the replica that served it, so
+    # with several API replicas set this (e.g. 300) to bound how stale another
+    # replica can be. 0 (default) keeps entries until invalidated (one process).
+    shared_cache_ttl_seconds: int = Field(default=0, ge=0)
+    # Most fitted pipelines one process keeps loaded for /predict (least
+    # recently used goes first). 0 (default) = unbounded, as before; set it
+    # when many replicas each serve many deployments and memory matters.
+    serving_cache_max_models: int = Field(default=0, ge=0)
+
     # --- Free-form SQL data sources ---
     # Hard cap on rows a SQL-query data source may return when snapshotted.
     sql_query_max_rows: int = 1_000_000
@@ -1681,6 +1693,23 @@ class Settings(BaseSettings):
     # would let any admin sign in as anyone at it, so none is usable until the
     # operator lists it here. Empty (default) = SSO claims are refused.
     sso_allowed_domains: str = ""
+    # Two-factor sign-in (``pycaret_server/mfa.py``). ``PYCARET_MFA_REQUIRED``
+    # makes every interactive session of the installation pass a second
+    # factor (workspaces can also require it on their own). Security keys /
+    # passkeys use ``webauthn_rp_id`` (default: the host of ``public_base_url``)
+    # and accept the origins in ``webauthn_origins`` besides that URL.
+    mfa_required: bool = False
+    webauthn_rp_id: str | None = None
+    webauthn_origins: str = ""
+    # SAML 2.0 single sign-on (``pycaret_server/saml.py``): the SP signs no
+    # requests; clock skew tolerated on assertion times, in seconds.
+    saml_clock_skew_seconds: int = Field(120, ge=0, le=900)
+    # SCIM 2.0 provisioning: requests per minute per token.
+    rate_limit_scim_per_minute: int = Field(600, ge=0)
+    # This process runs the in-process scheduler (``PYCARET_SCHEDULER_ENABLED``).
+    # A Helm install with several API replicas turns it off on the API pods
+    # and runs one scheduler Deployment; the leader lock is a second guard.
+    scheduler_enabled: bool = True
     google_client_id: str | None = None
     google_client_secret: str | None = None
     demo_ttl_hours: int = Field(72, ge=1, le=168)

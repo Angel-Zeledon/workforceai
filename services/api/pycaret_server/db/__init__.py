@@ -19,6 +19,19 @@ have `created_by` (FK to users.id).
 """
 
 from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
+from pycaret_server.db.platform_models import (
+    SamlLoginSession,
+    SamlReplay,
+    ScimGroup,
+    ScimGroupMember,
+    ScimToken,
+    UserMfaFactor,
+    UserRecoveryCode,
+    WorkspaceGroupMapping,
+    WorkspaceRole,
+    WorkspaceSamlConfig,
+    WorkspaceSecurityPolicy,
+)
 from pycaret_server.db.models import (
     DataChatTurn,
     MetricDefinition,
@@ -259,6 +272,17 @@ __all__ = [
     "WorkspaceSsoConfig",
     "HpoStudy",
     "HpoTrial",
+    "SamlLoginSession",
+    "SamlReplay",
+    "ScimGroup",
+    "ScimGroupMember",
+    "ScimToken",
+    "UserMfaFactor",
+    "UserRecoveryCode",
+    "WorkspaceGroupMapping",
+    "WorkspaceRole",
+    "WorkspaceSamlConfig",
+    "WorkspaceSecurityPolicy",
     "LLMExtractJob",
     "LabelingAnnotation",
     "LabelingAssignment",

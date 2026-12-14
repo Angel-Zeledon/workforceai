@@ -1,0 +1,123 @@
+---
+sourceHash: "83aebbad8c5d"
+title: "Desplegar con Terraform"
+description: "Crea los servidores, la base de datos y el almacenamiento de mymlflow en AWS con módulos de Terraform listos para usar."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Si gestionas tu nube con Terraform u OpenTofu, mymlflow incluye módulos que construyen todo por ti. Funcionan con Terraform 1.5 o posterior y OpenTofu 1.6 o posterior. Los recibes con tu paquete de instalación, en la carpeta `infra/terraform`.
+
+## Qué módulo usar
+
+| Módulo | Qué construye | Úsalo cuando |
+|--------|---------------|--------------|
+| `aws-eks` | Una red privada, un clúster de Kubernetes (EKS), una base de datos PostgreSQL gestionada (RDS), un Redis gestionado (ElastiCache), un bucket de almacenamiento (S3), roles de acceso y secretos generados. También puede instalar el chart de Helm. | Producción, muchos usuarios, alta disponibilidad, workers con GPU |
+| `single-vm` | El script de arranque que instala Docker y mymlflow en un servidor nuevo. | Creas tú el servidor, en cualquier nube o en tu propio hardware |
+| `single-vm/aws` | Un servidor EC2 con dirección IP fija y firewall, que usa el script anterior. | Un equipo pequeño, una prueba o una instalación sencilla en AWS |
+
+Los módulos para Google Cloud y Azure todavía no están disponibles. En esas nubes, usa el [chart de Helm en Kubernetes](/docs/self-hosting/kubernetes/) o el [instalador Docker](/docs/self-hosting/install/) en una máquina virtual.
+
+## Antes de empezar
+
+- Una cuenta de AWS y credenciales que puedan crear redes, EKS, RDS, ElastiCache, S3, IAM y Secrets Manager.
+- Terraform u OpenTofu, `kubectl`, `helm` y la herramienta de línea de comandos de AWS en tu equipo.
+- Un nombre de dominio que puedas apuntar al nuevo entorno.
+- Un lugar para guardar el estado de Terraform. Usa un bucket de S3 con una tabla de bloqueo en DynamoDB. El estado contiene contraseñas generadas, así que limita quién puede leerlo.
+
+## Un servidor en AWS
+
+<Steps>
+
+### Copia el ejemplo
+
+```bash
+cd infra/terraform/examples/single-vm-aws
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Edita `terraform.tfvars`: tu dominio, el correo del administrador, y la dirección y la suma de verificación del instalador que recibiste con tu licencia. Para un servidor sin acceso a internet, cambia a `install_mode = "bundle"` e indica la dirección del paquete sin conexión.
+
+### Crea el servidor
+
+```bash
+terraform init
+terraform apply
+```
+
+Terraform muestra la dirección IP pública. Crea un registro DNS `A` de tu dominio que apunte a ella.
+
+### Lee la primera contraseña
+
+El instalador tarda unos minutos. Después lee la contraseña de administrador de un solo uso y borra el registro:
+
+```bash
+aws ssm start-session --target <id de la instancia>
+sudo cat /var/log/mymlflow-bootstrap.log
+sudo rm /var/log/mymlflow-bootstrap.log
+```
+
+</Steps>
+
+El servidor guarda sus datos en su propio disco. Copia a otro lugar las copias de seguridad que crea `mlflowctl backup`, o haz instantáneas del disco.
+
+## Producción en Kubernetes (EKS)
+
+<Steps>
+
+### Copia el ejemplo
+
+```bash
+cd infra/terraform/examples/aws-eks-production
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Indica tu dominio, las direcciones que pueden acceder a la API de Kubernetes y la etiqueta de imagen de tu versión. Si guardas las imágenes en tu propio registro, indica los dos repositorios de imágenes.
+
+### Aplica en dos pasos
+
+Un clúster nuevo todavía no existe cuando Terraform prepara sus herramientas de Kubernetes, así que crea primero la infraestructura:
+
+```bash
+terraform init
+terraform apply -var install_chart=false -var install_ingress_nginx=false
+terraform apply
+```
+
+El segundo comando instala el punto de entrada (ingress-nginx) y el chart de Helm de mymlflow. La base de datos, Redis y el almacenamiento los gestiona AWS, así que dentro del clúster no se ejecuta nada con estado. Los pods acceden al bucket mediante un rol de IAM, por lo que no se guarda ninguna clave de acceso.
+
+### Apunta tu dominio al clúster
+
+```bash
+aws eks update-kubeconfig --region <región> --name <nombre del clúster>
+kubectl -n ingress-nginx get svc ingress-nginx-controller
+```
+
+Crea un `CNAME` de tu dominio hacia el nombre del balanceador de carga. Para HTTPS automático, instala cert-manager con un emisor del clúster, como se describe en [Instalar en Kubernetes](/docs/self-hosting/kubernetes/).
+
+</Steps>
+
+### Workers con GPU
+
+Pon `enable_gpu_node_group = true` en el ejemplo. El módulo añade un grupo de nodos con GPU que solo acepta cargas de GPU, instala el plugin de dispositivos de NVIDIA y activa el worker de GPU en el chart. Los servidores con GPU se cobran por cada hora que están encendidos.
+
+## Secretos y claves
+
+Terraform genera la contraseña de la base de datos, el token de Redis, el secreto que firma las sesiones y la clave de cifrado. Los guarda en AWS Secrets Manager y se los entrega a la aplicación. Guarda una copia sin conexión de la clave de cifrado (`secrets-key`). Sin ella, los secretos almacenados, como las contraseñas de conexión, no se pueden leer después de una restauración.
+
+## Actualizar
+
+Cambia `image_tag` y ejecuta `terraform apply`. El chart renueva la aplicación y ejecuta las migraciones de la base de datos. Haz antes una instantánea de la base de datos.
+
+## Destruir con seguridad
+
+1. Haz una instantánea de la base de datos y copia el bucket si quieres conservar los datos. Guarda una copia de la clave de cifrado.
+2. Elimina primero el chart de Helm y el controlador de entrada, para que se borre el balanceador de carga que crearon.
+3. Desactiva la protección contra borrado de la base de datos (`db_deletion_protection = false`) y aplica.
+4. Permite vaciar el bucket (`s3_force_destroy = true`) y aplica.
+5. Ejecuta `terraform destroy`.
+
+## Sin conexión y registros privados
+
+Para servidores sin internet, construye un paquete sin conexión como se describe en [Instalar con Docker Compose](/docs/self-hosting/install/). Para Kubernetes, copia las imágenes a un registro al que tu clúster tenga acceso e indica `api_image_repository` y `web_image_repository`.

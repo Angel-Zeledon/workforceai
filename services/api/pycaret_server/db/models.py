@@ -120,6 +120,11 @@ class Session(UUIDMixin, TimestampMixin, Base):
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str | None] = mapped_column(String(256))
     ip_address: Mapped[str | None] = mapped_column(String(64))
+    # The sign-in that started this session passed a second factor (or an
+    # identity provider the workspace trusts for MFA); refresh keeps it.
+    mfa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # How the session started: ``pwd``, ``sso`` (OIDC / SAML), ``google``, ``demo``.
+    auth_method: Mapped[str | None] = mapped_column(String(16))
 
     user: Mapped[User] = relationship(back_populates="sessions")
 
@@ -408,6 +413,11 @@ class WorkspaceMember(UUIDMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="member")
+    # Optional custom role (``WorkspaceRole``): narrows ``role``'s permissions
+    # (see ``pycaret_server.authz``). ``role`` stays the custom role's base role.
+    custom_role_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspace_roles.id", ondelete="SET NULL"), index=True
+    )
 
     workspace: Mapped[Workspace] = relationship(back_populates="members")
     user: Mapped[User] = relationship(back_populates="memberships")

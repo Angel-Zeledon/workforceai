@@ -147,7 +147,9 @@
     "orchestration": "Pipelines en DAG",
     "orchestrationDetail": "Pipeline en DAG",
     "notebookServers": "Servidores de notebooks",
-    "deviceSignIn": "Inicio de sesión de la CLI"
+    "deviceSignIn": "Inicio de sesión de la CLI",
+    "roles": "Roles y permisos",
+    "identity": "SSO y aprovisionamiento"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {

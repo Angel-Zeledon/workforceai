@@ -1,6 +1,7 @@
 import { DemoBanner } from '@/components/Demo';
 import { TransferBanner } from '@/components/TransferBanner';
 import { OfflineBanner } from '@/components/workspace/OfflineBanner';
+import { MfaRequiredBanner } from '@/components/workspace/MfaRequiredBanner';
 import { Suspense } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -331,6 +332,7 @@ export function Layout() {
           <DemoBanner user={me.data ?? user} />
           <TransferBanner />
           <OfflineBanner />
+          <MfaRequiredBanner />
           <TopBar mobileSwitcher={switcher('chip')} />
 
           <main

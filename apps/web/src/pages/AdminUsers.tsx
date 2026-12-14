@@ -24,6 +24,7 @@ import { NotFound } from '@/pages/NotFound';
 import { Search } from 'lucide-react';
 import { EMPTY_VALUE, formatDate, formatInteger } from '@/i18n/format';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const USERS_PAGE_SIZE = 20;
 
@@ -64,6 +65,16 @@ function UsersPanel() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
     onSettled: () => setPending(null),
   });
+  // Two-step verification reset for someone who lost their phone or key.
+  const [resetting, setResetting] = useState<{ id: string; email: string } | null>(null);
+  const [resetNote, setResetNote] = useState<string | null>(null);
+  const resetMfa = useMutation({
+    mutationFn: (u: { id: string; email: string }) => adminApi.resetMfa(u.id),
+    onSuccess: (r, u) => {
+      setResetting(null);
+      setResetNote(t('adminUsers.mfaResetDone', { email: u.email, count: r.removed_factors }));
+    },
+  });
   const pendingKey = pending
     ? pending.patch.is_superuser !== undefined
       ? pending.patch.is_superuser
@@ -99,6 +110,11 @@ function UsersPanel() {
           {errorMessage(patch.error)}
         </p>
       )}
+      {resetNote && (
+        <p role="status" className="text-sm text-ink-600 dark:text-ink-300">
+          {resetNote}
+        </p>
+      )}
       {pending && pendingKey && (
         <div role="alertdialog" aria-label={t(`adminUsers.${pendingKey}`, { email: pending.email })} className="card space-y-3">
           <p className="text-sm text-ink-800 dark:text-ink-100">{t(`adminUsers.${pendingKey}`, { email: pending.email })}</p>
@@ -132,12 +148,13 @@ function UsersPanel() {
                 <th className="px-4 py-2 text-left font-medium">{t('adminUsers.colJoined')}</th>
                 <th className="px-4 py-2 text-center font-medium"><WithHelp id="workspace.userActive">{t('adminUsers.colActive')}</WithHelp></th>
                 <th className="px-4 py-2 text-center font-medium"><WithHelp id="workspace.superuser">{t('adminUsers.colSuperuser')}</WithHelp></th>
+                <th className="px-4 py-2 text-right font-medium">{t('adminUsers.colMfa')}</th>
               </tr>
             </thead>
             <tbody>
               {(data?.items ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center hint">
+                  <td colSpan={6} className="px-4 py-8 text-center hint">
                     {q ? t('adminUsers.noMatches', { q }) : t('adminUsers.empty')}
                   </td>
                 </tr>
@@ -196,6 +213,23 @@ function UsersPanel() {
                         }
                       />
                     </td>
+                    <td className="px-4 py-2 text-right">
+                      {!isMe && (
+                        <button
+                          type="button"
+                          className="btn-ghost text-xs"
+                          disabled={resetMfa.isPending}
+                          aria-label={t('adminUsers.mfaResetAria', { email: u.email })}
+                          onClick={() => {
+                            resetMfa.reset();
+                            setResetNote(null);
+                            setResetting({ id: u.id, email: u.email });
+                          }}
+                        >
+                          {t('adminUsers.mfaReset')}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -211,6 +245,17 @@ function UsersPanel() {
           />
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!resetting}
+        title={t('adminUsers.mfaResetTitle', { email: resetting?.email ?? '' })}
+        body={t('adminUsers.mfaResetBody')}
+        confirmLabel={t('adminUsers.mfaReset')}
+        pending={resetMfa.isPending}
+        error={resetMfa.error ? errorMessage(resetMfa.error) : undefined}
+        onConfirm={() => resetting && resetMfa.mutate(resetting)}
+        onClose={() => setResetting(null)}
+      />
 
       <BackupRestoreCard />
     </div>

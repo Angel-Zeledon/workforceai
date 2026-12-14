@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import authz
 from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
 from pycaret_server.auth import CurrentUser
@@ -212,6 +213,8 @@ def _require_access(
             "annotator_access_only",
             "Your role can only label the items assigned to you.",
         )
+    # The route's permission (role matrix / custom role) and the MFA policy.
+    authz.enforce_membership(db, m)
     return m
 
 
@@ -228,6 +231,10 @@ VALID_ROLES = frozenset(
         "project_admin",
         "ml_engineer",
         "data_scientist",
+        # Real job roles (``pycaret_server.authz``): analyses and reports only /
+        # labeling only (the labeling feature defines what annotators do).
+        "analyst",
+        "annotator",
         "viewer",
         "service_account",
         "annotator",

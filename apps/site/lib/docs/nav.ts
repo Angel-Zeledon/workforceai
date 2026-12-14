@@ -201,6 +201,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'self-hosting/backups-and-upgrades',
       'self-hosting/kubernetes',
       'self-hosting/serving-runtimes',
+      'self-hosting/terraform',
       'self-hosting/platform-admin',
     ],
   },
@@ -209,6 +210,10 @@ export const DOCS_NAV: DocsNavSection[] = [
     title: { en: 'Security', es: 'Seguridad' },
     items: [
       'security/overview',
+      'security/two-factor',
+      'security/roles-and-permissions',
+      'security/sso-saml',
+      'security/scim',
       'security/trust',
       'security/status',
     ],

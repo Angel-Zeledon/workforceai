@@ -1,0 +1,86 @@
+# Production example: managed PostgreSQL, Redis and object storage, autoscaling,
+# network policies and disruption budgets. Copy it, replace every <placeholder>
+# and keep the copy in your own repository.
+#
+# Create these first (the migration hook runs before the chart's resources):
+#   - Secret "mlflow-secrets" with keys jwt-secret and secrets-key
+#     (or enable externalSecrets below),
+#   - Secret "mlflow-db" with key url      (postgresql+psycopg://user:pass@host:5432/db),
+#   - Secret "mlflow-redis" with key url   (rediss://host:6379/0).
+
+fullnameOverride: mlflow
+
+global:
+  imageTag: "<version>"
+  domain: app.example.com
+  imagePullSecrets:
+    - name: registry-credentials   # only if your registry needs one
+
+secrets:
+  existingSecret: mlflow-secrets
+
+postgres:
+  enabled: false
+externalPostgres:
+  existingSecret: mlflow-db
+  key: url
+
+redis:
+  enabled: false
+externalRedis:
+  existingSecret: mlflow-redis
+  key: url
+
+# S3 without static keys: a role bound to the ServiceAccount (IRSA shown).
+externalS3:
+  endpoint: https://s3.eu-west-1.amazonaws.com
+  bucket: <bucket>
+  region: eu-west-1
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<account>:role/<mlflow-role>
+
+api:
+  replicaCount: 3
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+worker:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 12
+    targetCPUUtilizationPercentage: 75
+web:
+  replicaCount: 2
+
+topologySpread:
+  enabled: true
+  topologyKey: topology.kubernetes.io/zone
+
+networkPolicy:
+  enabled: true
+  ingressController:
+    namespaceSelector:
+      kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    allowedCidrs:
+      - 0.0.0.0/0     # narrow to your database, identity provider and AI provider ranges
+    allowedPorts: [443, 5432, 6379]
+
+observability:
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# Optional: build mlflow-secrets from your secret manager instead.
+# externalSecrets:
+#   enabled: true
+#   secretStoreRef: {name: my-store, kind: ClusterSecretStore}
+#   targetSecretName: mlflow-secrets
+#   remoteKeys:
+#     jwt-secret: {key: prod/mlflow, property: jwt}
+#     secrets-key: {key: prod/mlflow, property: encryption}

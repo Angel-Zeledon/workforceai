@@ -38,6 +38,24 @@ cd mlflow-<version>-amd64
 
 A bundle is built for one CPU architecture, and the installer refuses to run a bundle on the wrong one.
 
+### Air-gapped servers: build, carry, install, upgrade
+
+If you build the bundle yourself, do it on a machine that has internet access, Docker, git and a checkout of the release:
+
+```bash
+infra/install/make-bundle.sh --ref v1.2.0 --version 1.2.0 --arch amd64 --out ./dist
+```
+
+This writes `mlflow-1.2.0-amd64.tar.gz` and `SHA256SUMS` into `./dist`. Build one bundle for each CPU architecture you use (`amd64` or `arm64`). Carry both files to the server on a USB disk or through your internal file share, check them with `sha256sum -c SHA256SUMS --ignore-missing`, and install as shown in the next sections. The installer loads the images from the bundle and never contacts a registry.
+
+To upgrade later, build and carry a new bundle, then run this on the server:
+
+```bash
+mlflowctl upgrade --from-bundle ./mlflow-1.3.0-amd64.tar.gz
+```
+
+It makes a backup first, loads the new images, updates the database and restarts the services. A server without internet cannot get a public HTTPS certificate: see [Domains, TLS and reverse proxies](/docs/self-hosting/domains-and-tls/) for the options. For Kubernetes without internet, see [Install on Kubernetes](/docs/self-hosting/kubernetes/).
+
 ## Configure
 
 The installer takes its settings as options. Two are required.

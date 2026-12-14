@@ -79,6 +79,7 @@ _TASKS = ("classification", "regression", "clustering", "anomaly", "time_series"
 #: Advertised in each tool's ``_meta`` as ``mymlflow.com/scope``; enforced by the API.
 TOOL_SCOPES = {
     "list_workspaces": "read",
+    "my_permissions": "read",
     "list_projects": "read",
     "list_datasets": "read",
     "check_dataset": "read",
@@ -611,6 +612,22 @@ def build_server(
         with sdk(ctx) as c:
             return {
                 "workspaces": [{"workspace_id": w.id, "name": w.name} for w in c.workspaces.list()]
+            }
+
+    @tool(title="My permissions in a workspace", annotations=read_only)
+    def my_permissions(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Your role and permission keys in a workspace (e.g. whether you may deploy).
+
+        Check it before proposing an action: a call your role does not allow is
+        refused with 403 role_lacks_permission.
+        """
+        with sdk(ctx) as c:
+            mine = c.workspaces.my_permissions(workspace_id)
+            return {
+                "workspace_id": workspace_id,
+                "role": mine.get("role"),
+                "custom_role_id": mine.get("custom_role_id"),
+                "permissions": list(mine.get("permissions") or []),
             }
 
     @tool(

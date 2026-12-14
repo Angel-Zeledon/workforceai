@@ -929,5 +929,213 @@
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving..."
+  },
+  "roles": {
+    "title": "Roles & permissions",
+    "subtitle": "What each role can do in this workspace, and your own roles built from them.",
+    "perm": {
+      "workspace": {
+        "read": "See the workspace",
+        "delete": "Delete the workspace"
+      },
+      "model": {
+        "predict": "Get predictions",
+        "register": "Save and register models",
+        "production": "Promote models to production"
+      },
+      "comment": {
+        "write": "Comment"
+      },
+      "data": {
+        "write": "Add and change data"
+      },
+      "experiment": {
+        "write": "Create and run experiments"
+      },
+      "analysis": {
+        "write": "Create analyses"
+      },
+      "label": {
+        "write": "Label data"
+      },
+      "llm": {
+        "use": "Use the AI assistant",
+        "manage": "Set up AI providers"
+      },
+      "report": {
+        "share": "Share reports"
+      },
+      "deployment": {
+        "manage": "Deploy models"
+      },
+      "schedule": {
+        "manage": "Manage schedules"
+      },
+      "monitoring": {
+        "manage": "Manage monitoring and alerts"
+      },
+      "compute": {
+        "manage": "Manage compute"
+      },
+      "connection": {
+        "manage": "Manage connections and secrets"
+      },
+      "approval": {
+        "decide": "Approve or reject requests"
+      },
+      "member": {
+        "manage": "Manage members and roles"
+      },
+      "settings": {
+        "manage": "Change workspace settings"
+      },
+      "audit": {
+        "read": "Read the audit log"
+      },
+      "apikey": {
+        "manage": "Manage workspace API keys"
+      },
+      "billing": {
+        "manage": "Manage usage and limits"
+      }
+    },
+    "tiers": {
+      "read": "Read",
+      "write": "Build",
+      "operate": "Operate",
+      "admin": "Administer",
+      "owner": "Owner"
+    },
+    "matrix": {
+      "title": "Built-in roles",
+      "intro": "A check means the role includes that permission.",
+      "permission": "Permission",
+      "yes": "Included",
+      "no": "Not included"
+    },
+    "custom": {
+      "title": "Custom roles",
+      "intro": "A custom role is a built-in role with some permissions taken away, for example a data scientist who cannot deploy.",
+      "create": "New custom role",
+      "createTitle": "New custom role",
+      "editTitle": "Edit {{name}}",
+      "editAria": "Edit {{name}}",
+      "deleteAria": "Delete {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "Members and group mappings that use this role must be moved to another role first.",
+      "name": "Name",
+      "description": "Description (optional)",
+      "base": "Based on",
+      "permissions": "Permissions",
+      "permissionsHint": "Only permissions that {{role}} has can be chosen. Seeing the workspace is always included.",
+      "permissionCount_one": "{{count}} permission",
+      "permissionCount_other": "{{count}} permissions",
+      "members": "Members",
+      "empty": "This workspace has no custom roles.",
+      "emptyAdmin": "No custom roles yet. Create one to give someone less than a built-in role."
+    }
+  },
+  "identity": {
+    "title": "SSO & provisioning",
+    "subtitle": "Sign-in rules, SAML single sign-on, automatic user provisioning and group-based roles.",
+    "copy": "Copy {{what}}",
+    "adminOnly": "Only workspace owners and admins can change this.",
+    "adminOnlyPage": "Single sign-on, provisioning and group mappings are managed by workspace owners and admins.",
+    "oidcElsewhere": "Using OpenID Connect instead of SAML?",
+    "oidcLink": "Set it up in Security",
+    "policy": {
+      "title": "Sign-in policy",
+      "intro": "Rules every member of this workspace must meet.",
+      "requireMfa": "Require two-step verification",
+      "requireMfaHint": "Members without it cannot open this workspace until they set it up and sign in again.",
+      "ssoSatisfies": "Single sign-on counts as two-step verification",
+      "ssoSatisfiesHint": "Trust your identity provider's own second step for people who sign in through it.",
+      "groupSync": "Identity provider groups set roles",
+      "groupSyncHint": "Roles follow the group mappings below at every sign-in and provisioning change.",
+      "needsYourMfaTitle": "Turn on two-step verification for yourself first",
+      "setUpMfa": "Set up two-step verification"
+    },
+    "saml": {
+      "title": "SAML single sign-on",
+      "intro": "Let your team sign in through a SAML 2.0 identity provider such as Okta, Microsoft Entra ID, Google Workspace or ADFS.",
+      "statusOn": "On",
+      "statusOff": "Off",
+      "spTitle": "Give these values to your identity provider",
+      "spEntityId": "SP entity ID (audience)",
+      "acsUrl": "ACS URL (reply URL)",
+      "metadataUrl": "SP metadata URL",
+      "loginUrl": "Sign-in URL",
+      "spUnavailable": "These values appear once the server's public base URL (PYCARET_PUBLIC_BASE_URL) is set.",
+      "importTitle": "Import from identity provider metadata",
+      "importHint": "Paste the metadata XML or give its URL: the fields below are filled in. Nothing is saved until you press Save.",
+      "metadataXml": "Metadata XML",
+      "metadataUrlInput": "Metadata URL",
+      "import": "Import metadata",
+      "importing": "Importing…",
+      "imported_one": "Filled in from the metadata ({{count}} certificate).",
+      "imported_other": "Filled in from the metadata ({{count}} certificates).",
+      "idpEntityId": "Identity provider entity ID",
+      "idpSsoUrl": "Identity provider sign-in URL",
+      "certs": "Signing certificates",
+      "currentCerts": "Saved certificates",
+      "expires": "expires {{date}}",
+      "certsHint": "Paste the identity provider's signing certificate (PEM). Add a second one while it rotates its key.",
+      "certsKeep": "Leave empty to keep the saved certificates; paste new ones to replace them.",
+      "domainsHint": "People with these email domains sign in through this identity provider.",
+      "enabled": "SAML single sign-on is on",
+      "idpInitiated": "Allow sign-in from the identity provider's portal",
+      "attributes": "Attribute names",
+      "attributesHint": "Only if your identity provider sends email, name or groups under other attribute names.",
+      "emailAttr": "Email attribute",
+      "nameAttr": "Name attribute",
+      "groupsAttr": "Groups attribute",
+      "attrDefault": "Default",
+      "saved": "Saved.",
+      "remove": "Remove SAML",
+      "removeTitle": "Remove SAML single sign-on?",
+      "removeBody": "Members will sign in with a password or another sign-in method again. People created through single sign-on have no password and will need to reset it.",
+      "sloUrl": "Single logout URL",
+      "idpSloUrl": "Identity provider logout URL (optional)",
+      "idpSloHint": "When set, signing out here also signs people out at the identity provider.",
+      "idpSloHttps": "Use an https:// address.",
+      "signRequests": "Sign requests"
+    },
+    "scim": {
+      "title": "Automatic provisioning (SCIM)",
+      "intro": "Let Okta or Microsoft Entra ID add, update and remove members and groups here automatically.",
+      "baseUrl": "SCIM base URL",
+      "tokenName": "Token name",
+      "tokenNamePlaceholder": "Okta",
+      "create": "Create token",
+      "creating": "Creating…",
+      "createdOnce": "Token \"{{name}}\" created. Copy it now: it is shown only once.",
+      "token": "Token",
+      "dismiss": "I copied it",
+      "empty": "No tokens yet.",
+      "created": "Created",
+      "lastUsed": "Last used",
+      "status": "Status",
+      "never": "Never",
+      "active": "Active",
+      "revoked": "Revoked",
+      "revoke": "Revoke",
+      "revokeAria": "Revoke {{name}}",
+      "revokeTitle": "Revoke {{name}}?",
+      "revokeBody": "Your identity provider can no longer provision people with this token. Members already provisioned stay."
+    },
+    "groups": {
+      "title": "Group mappings",
+      "intro": "Give a role to everyone in an identity provider group. When someone is in several groups, the strongest role wins.",
+      "syncOff": "Mappings are saved but not applied: turn on \"Identity provider groups set roles\" in the sign-in policy.",
+      "empty": "No group mappings yet.",
+      "group": "Group",
+      "groupPlaceholder": "Group name or ID as your identity provider sends it",
+      "role": "Role",
+      "builtin": "Built-in roles",
+      "custom": "Custom roles",
+      "add": "Add mapping",
+      "removeAria": "Remove mapping for {{group}}",
+      "duplicate": "The group {{group}} is listed twice."
+    }
   }
 }

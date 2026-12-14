@@ -78,12 +78,23 @@ class EventBroker:
                 # have already observed its disconnect.
                 pass
 
-    def close_run(self, run_id: str) -> None:
+    def close_run(self, run_id: str, *, propagate: bool = True) -> None:
         """Send the END sentinel to every subscriber of `run_id`.
 
         Called once a run reaches a terminal state (succeeded/failed/cancelled)
-        so WebSocket handlers can cleanly close the connection.
+        so WebSocket handlers can cleanly close the connection. With
+        ``propagate`` (the default) the close also goes out on the Redis
+        channel (a no-op unless ``runs_backend=redis``), so API pods hearing
+        about a run that finished in a worker pod close their sockets too.
+        The Redis -> broker bridge passes ``propagate=False`` (no echo).
         """
+        if propagate:
+            try:
+                from pycaret_server.runs.pubsub import publish_close_to_redis
+
+                publish_close_to_redis(run_id)
+            except Exception:  # noqa: BLE001 - fan-out is best effort
+                pass
         with self._lock:
             targets = list(self._subscribers.get(run_id, []))
         for q, loop in targets:

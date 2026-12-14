@@ -75,6 +75,96 @@
     "connect": "Connect your editor",
     "profile": "Profile",
     "apiKeys": "API keys",
-    "label": "Account sections"
+    "label": "Account sections",
+    "security": "Security"
+  },
+  "security": {
+    "title": "Two-step verification",
+    "intro": "Ask for a second proof after your password: a code from an authenticator app or a security key. Someone who learns your password still cannot sign in.",
+    "statusOn": "Two-step verification is on.",
+    "statusOff": "Two-step verification is off.",
+    "requiredByOn": "Required by these workspaces: {{workspaces}}.",
+    "requiredByOff": "These workspaces require two-step verification: {{workspaces}}. Set it up, then sign out and in again to keep using them.",
+    "noFactors": "No authenticator app or security key yet.",
+    "factorsLabel": "Your second factors",
+    "kindTotp": "Authenticator app",
+    "kindKey": "Security key",
+    "added": "Added {{date}}",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "never used",
+    "remove": "Remove",
+    "removeAria": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "You will no longer be able to use it to sign in.",
+    "removeLast": "This is your last second factor: two-step verification turns off and your recovery codes stop working.",
+    "removeLastRequired": "This is your last second factor. {{workspaces}} require two-step verification, so you will lose access to them until you set it up again.",
+    "removed": "{{name}} was removed.",
+    "setupTotp": "Set up authenticator app",
+    "addKey": "Add security key",
+    "appsHint": "Any authenticator app works, for example Google Authenticator, Microsoft Authenticator, 1Password or Authy.",
+    "totp": {
+      "title": "Set up an authenticator app",
+      "scan": "Scan this QR code with your authenticator app.",
+      "qrLabel": "QR code for your authenticator app",
+      "cantScan": "Can't scan it? Enter the key by hand",
+      "secretHint": "Type this key into the app (time based, 6 digits):",
+      "copySecret": "Copy key",
+      "code": "Enter the 6-digit code the app shows now",
+      "name": "Name (optional)",
+      "namePlaceholder": "Authenticator app",
+      "confirm": "Turn on",
+      "confirming": "Checking…",
+      "added": "Authenticator app added."
+    },
+    "key": {
+      "title": "Add a security key",
+      "body": "Give it a name, then follow your browser's prompt (touch the key, or use your device's fingerprint or PIN).",
+      "name": "Name",
+      "defaultName": "Security key",
+      "register": "Continue",
+      "waiting": "Waiting for the key…",
+      "added": "Security key added.",
+      "cancelled": "The security key request was cancelled or timed out. Try again."
+    },
+    "codes": {
+      "header": "Recovery codes",
+      "intro": "If you lose your phone or key, a recovery code signs you in once.",
+      "left_one": "{{count}} code left.",
+      "left_other": "{{count}} codes left.",
+      "regenerate": "Create new codes",
+      "regenerateTitle": "Create new recovery codes?",
+      "regenerateBody": "Your current recovery codes stop working right away.",
+      "title": "Save your recovery codes",
+      "body": "Keep them somewhere safe, such as a password manager. Each code works once.",
+      "once": "These codes are shown only now.",
+      "listLabel": "Recovery codes",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download",
+      "done": "I saved them"
+    },
+    "reauth": {
+      "title": "Confirm your password",
+      "body": "For your security, enter your password to change two-step verification.",
+      "password": "Current password",
+      "confirm": "Confirm"
+    },
+    "banner": {
+      "workspace": "This workspace requires two-step verification.",
+      "installation": "This installation requires two-step verification.",
+      "setUp": "Set it up now",
+      "signInAgain": "Sign out and sign in again with your second factor.",
+      "dismiss": "Dismiss"
+    },
+    "kindPasskey": "Passkey",
+    "passkey": {
+      "add": "Add passkey",
+      "badge": "Passkey",
+      "explain": "A passkey signs you in without your password, using your device's fingerprint, face or PIN. It counts as two-step verification on its own.",
+      "title": "Add a passkey",
+      "body": "Give it a name, then follow your browser's prompt. The passkey is saved on this device or your password manager and asks for your fingerprint, face or PIN.",
+      "defaultName": "Passkey",
+      "added": "Passkey added. Next time, choose \"Sign in with a passkey\" on the sign-in page."
+    }
   }
 }

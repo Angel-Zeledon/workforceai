@@ -147,7 +147,9 @@
     "orchestration": "DAG pipelines",
     "orchestrationDetail": "DAG pipeline",
     "notebookServers": "Notebook servers",
-    "deviceSignIn": "CLI sign-in"
+    "deviceSignIn": "CLI sign-in",
+    "roles": "Roles & permissions",
+    "identity": "SSO & provisioning"
   },
   "serviceStatus": "Service status",
   "subItems": {

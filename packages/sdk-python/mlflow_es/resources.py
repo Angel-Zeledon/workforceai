@@ -154,6 +154,13 @@ class Auth(_Resource):
     def revoke_api_key(self, key_id: str) -> None:
         self._http.json("DELETE", f"/auth/api-keys/{key_id}")
 
+    def mfa_status(self) -> dict[str, Any]:
+        """Your second factors, recovery codes left, and workspaces that require two-factor.
+
+        Enrolment itself is interactive (QR code, security key) and happens in the web app.
+        """
+        return dict(self._http.json("GET", "/auth/mfa"))
+
 
 # ---------------------------------------------------------------- tenancy
 
@@ -171,6 +178,24 @@ class Workspaces(_Resource):
     def create(self, name: str, *, description: str | None = None) -> Workspace:
         body = {"name": name, "description": description}
         return Workspace.from_dict(self._http.json("POST", "/workspaces", json=body))
+
+    # -- permissions (read-only; roles are managed in the web app or the REST API)
+
+    def my_permissions(self, workspace_id: str) -> dict[str, Any]:
+        """Your role, custom role and effective permission keys in ``workspace_id``."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/my-permissions"))
+
+    def permissions(self, workspace_id: str) -> dict[str, Any]:
+        """The permission catalogue, each built-in role's permissions and the custom roles."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/permissions"))
+
+    def roles(self, workspace_id: str) -> list[dict[str, Any]]:
+        """Custom roles of the workspace (name, base role, effective permissions, members)."""
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/roles"))
+
+    def security_policy(self, workspace_id: str) -> dict[str, Any]:
+        """The workspace sign-in policy (required two-factor, SSO trust, group role sync)."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/security-policy"))
 
 
 class Projects(_Resource):

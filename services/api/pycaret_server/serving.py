@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,16 @@ def _loads(pickler: Any, blob: bytes) -> Any:
             raise first from None
 
 
+def _max_models() -> int:
+    """``serving_cache_max_models`` (0 = unbounded)."""
+    try:
+        from pycaret_server.config import get_settings
+
+        return int(get_settings().serving_cache_max_models)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 class DeploymentRegistry:
     """Slug → loaded pipeline. All operations are thread-safe; prediction is
     hot-path so we trade a little lock contention for correctness."""
@@ -47,7 +58,7 @@ class DeploymentRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         # slug -> (pipeline, source_path_when_loaded)
-        self._loaded: dict[str, tuple[Any, str]] = {}
+        self._loaded: OrderedDict[str, tuple[Any, str]] = OrderedDict()
         # slug -> rolling latency list (last 100). Kept tiny; full histogram
         # would require a richer dependency we don't want in core.
         self._latencies: dict[str, list[float]] = {}
@@ -63,10 +74,15 @@ class DeploymentRegistry:
         with self._lock:
             cached = self._loaded.get(slug)
             if cached and cached[1] == path:
+                self._loaded.move_to_end(slug)
                 return cached[0]
         pipe = self._load(path)
         with self._lock:
             self._loaded[slug] = (pipe, path)
+            self._loaded.move_to_end(slug)
+            cap = _max_models()
+            while cap and len(self._loaded) > cap:
+                self._loaded.popitem(last=False)
         return pipe
 
     def evict(self, slug: str) -> None:

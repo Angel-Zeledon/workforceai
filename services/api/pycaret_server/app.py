@@ -167,6 +167,7 @@ from pycaret_server.scheduler import (
     schedule_notebook_idle_stop,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_reconcile,
     schedule_record_retention,
     schedule_audit_retention,
     schedule_share_purge,
@@ -262,6 +263,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("pipeline scheduling failed")
+    try:
+        schedule_reconcile()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("scheduler reconcile scheduling failed")
     try:
         schedule_demo_purge()
     except Exception:  # noqa: BLE001
@@ -820,6 +827,28 @@ def create_app() -> FastAPI:
     app.include_router(genai_prompts_api.router, prefix="/api/v1")
     app.include_router(genai_traces_api.router, prefix="/api/v1")
     app.include_router(genai_settings_api.router, prefix="/api/v1")
+
+    # Enterprise identity: two-factor, roles / group mappings / security policy,
+    # SAML 2.0 single sign-on and SCIM 2.0 provisioning (one block, so parallel
+    # branches touching the list above do not collide with it).
+    from pycaret_server.api import mfa as mfa_api
+    from pycaret_server.api import saml as saml_api
+    from pycaret_server.api import scim as scim_api
+    from pycaret_server.api import workspace_roles as workspace_roles_api
+
+    for router in (
+        mfa_api.router,
+        mfa_api.admin_router,
+        workspace_roles_api.router,
+        workspace_roles_api.policy_router,
+        saml_api.admin_router,
+        saml_api.public_router,
+        saml_api.logout_router,
+        scim_api.admin_router,
+        scim_api.router,
+    ):
+        app.include_router(router, prefix="/api/v1")
+    scim_api.install(app)
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

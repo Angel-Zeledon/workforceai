@@ -97,6 +97,7 @@ class Identity:
     email: str | None
     email_verified: bool
     name: str | None = None
+    groups: tuple[str, ...] = ()  # IdP groups (OIDC ``groups`` claim / SAML attribute)
 
 
 # -- configuration helpers --------------------------------------------------
@@ -172,6 +173,12 @@ def domain_claimed_elsewhere(db: Session, domains: list[str], workspace_id: str)
         )
     ):
         for d in cfg.allowed_domains or []:
+            if d in domains:
+                return d
+    from pycaret_server.db import WorkspaceSamlConfig
+
+    for scfg in db.scalars(select(WorkspaceSamlConfig).where(WorkspaceSamlConfig.enabled.is_(True))):
+        for d in scfg.allowed_domains or []:
             if d in domains:
                 return d
     return None
@@ -372,7 +379,18 @@ def exchange_code(cfg: WorkspaceSsoConfig, code: str, flow: Flow) -> Identity:
         email=email,
         email_verified=_truthy(claims.get("email_verified")) or _truthy(claims.get("xms_edov")),
         name=(claims.get("name") or "").strip() or None,
+        groups=_claim_groups(claims.get("groups")),
     )
+
+
+def _claim_groups(value: Any) -> tuple[str, ...]:
+    from pycaret_server import group_roles
+
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return ()
+    return tuple(group_roles.clean_groups(value))
 
 
 # -- state cookie -----------------------------------------------------------
@@ -447,9 +465,42 @@ def authorization_url(cfg: WorkspaceSsoConfig, flow: Flow, login_hint: str | Non
 # -- accounts ---------------------------------------------------------------
 
 
-def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> User:
+def resolve_user(
+    db: Session, cfg: WorkspaceSsoConfig, identity: Identity, *, request: Any = None
+) -> User:
     """Find or provision the user for ``identity`` in ``cfg``'s workspace (caller commits)."""
-    provider = provider_key(cfg.workspace_id)
+    return resolve_federated_user(
+        db,
+        workspace_id=cfg.workspace_id,
+        provider=provider_key(cfg.workspace_id),
+        domains=effective_domains(cfg),
+        default_role=cfg.default_role,
+        identity=identity,
+        source="oidc",
+        request=request,
+    )
+
+
+def resolve_federated_user(
+    db: Session,
+    *,
+    workspace_id: str,
+    provider: str,
+    domains: list[str],
+    default_role: str,
+    identity: Identity,
+    source: str,
+    request: Any = None,
+) -> User:
+    """Just-in-time provisioning shared by OIDC and SAML (caller commits).
+
+    The identity is linked to one workspace's identity provider; a new
+    account joins that workspace with the role its groups map to (or the
+    provider's default role); an existing member's role follows the groups
+    when the workspace turned group role sync on.
+    """
+    from pycaret_server import group_roles
+
     linked = db.scalar(
         select(UserIdentity).where(
             UserIdentity.provider == provider, UserIdentity.subject == identity.subject
@@ -460,7 +511,7 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
     if not identity.email_verified:
         raise SsoError("sso_email_unverified", "the IdP has not verified this email")
     domain = email_domain(identity.email)
-    if domain is None or domain not in effective_domains(cfg):
+    if domain is None or domain not in domains:
         raise SsoError("sso_domain_not_allowed", f"domain {domain!r}")
     email = identity.email
 
@@ -472,24 +523,51 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
         # longer one this IdP may sign in as: the IdP could be a squatter's.
         other = db.scalar(
             select(UserIdentity.id).where(
-                UserIdentity.user_id == user.id, UserIdentity.provider != provider
+                UserIdentity.user_id == user.id,
+                UserIdentity.provider != provider,
+                # Provisioned by this workspace's SCIM: the same identity provider.
+                UserIdentity.provider != f"scim:{workspace_id}",
             )
         )
         if user.password_hash is not None or other is not None:
             raise SsoError("sso_account_exists", "account has other credentials")
         member = db.scalar(
-            select(WorkspaceMember.id).where(
-                WorkspaceMember.workspace_id == cfg.workspace_id,
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == workspace_id,
                 WorkspaceMember.user_id == user.id,
             )
         )
         if member is None:
             # Removed on purpose by a workspace admin: never re-added silently.
             raise SsoError("sso_member_removed", "no longer a member")
+        group_roles.sync_member(
+            db, member, identity.groups, default_role, source=source, request=request
+        )
         return user
 
-    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
-        raise SsoError("sso_account_exists", "an account with this email already exists")
+    existing = db.scalar(select(User).where(func.lower(User.email) == email))
+    if existing is not None:
+        scim_linked = _scim_provisioned(db, existing, workspace_id)
+        if not scim_linked:
+            raise SsoError("sso_account_exists", "an account with this email already exists")
+        # Created by this workspace's SCIM: its first SSO sign-in links the identity.
+        if not existing.is_active or existing.is_demo:
+            raise SsoError("sso_account_inactive", "user inactive")
+        member = db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == workspace_id,
+                WorkspaceMember.user_id == existing.id,
+            )
+        )
+        if member is None:
+            raise SsoError("sso_member_removed", "no longer a member")
+        db.add(
+            UserIdentity(user_id=existing.id, provider=provider, subject=identity.subject, email=email)
+        )
+        group_roles.sync_member(
+            db, member, identity.groups, default_role, source=source, request=request
+        )
+        return existing
 
     settings = get_settings()
     now = datetime.now(UTC)
@@ -509,9 +587,27 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
     except IntegrityError as e:  # concurrent first sign-in with the same address
         db.rollback()
         raise SsoError("sso_exchange_failed", "concurrent sign-in, try again") from e
-    db.add(WorkspaceMember(workspace_id=cfg.workspace_id, user_id=user.id, role=cfg.default_role))
+    role, custom_role_id = group_roles.initial_role(
+        db, workspace_id, identity.groups, default_role
+    )
+    db.add(
+        WorkspaceMember(
+            workspace_id=workspace_id,
+            user_id=user.id,
+            role=role,
+            custom_role_id=custom_role_id,
+        )
+    )
     db.add(UserIdentity(user_id=user.id, provider=provider, subject=identity.subject, email=email))
     return user
+
+
+def _scim_provisioned(db: Session, user: User, workspace_id: str) -> bool:
+    """True for a password-less account this workspace's SCIM created and nothing else claims."""
+    if user.password_hash is not None:
+        return False
+    providers = set(db.scalars(select(UserIdentity.provider).where(UserIdentity.user_id == user.id)))
+    return providers == {f"scim:{workspace_id}"}
 
 
 def password_login_blocked(db: Session, user: User) -> bool:
@@ -544,6 +640,34 @@ def password_login_blocked(db: Session, user: User) -> bool:
         if db.scalar(
             select(UserIdentity.id).where(
                 UserIdentity.user_id == user.id, UserIdentity.provider == provider_key(ws_id)
+            )
+        ):
+            return True
+    return _saml_password_login_blocked(db, user, domain)
+
+
+def _saml_password_login_blocked(db: Session, user: User, domain: str | None) -> bool:
+    """The same rule for workspaces that sign in through SAML."""
+    from pycaret_server.db import WorkspaceSamlConfig
+
+    rows = db.execute(
+        select(WorkspaceMember.role, WorkspaceSamlConfig)
+        .join(WorkspaceSamlConfig, WorkspaceSamlConfig.workspace_id == WorkspaceMember.workspace_id)
+        .where(
+            WorkspaceMember.user_id == user.id,
+            WorkspaceSamlConfig.enabled.is_(True),
+            WorkspaceSamlConfig.enforce_sso.is_(True),
+        )
+    ).all()
+    ok = operator_domains()
+    for role, cfg in rows:
+        if role == "owner":
+            continue
+        if domain is not None and domain in (cfg.allowed_domains or []) and domain in ok:
+            return True
+        if db.scalar(
+            select(UserIdentity.id).where(
+                UserIdentity.user_id == user.id, UserIdentity.provider == f"saml:{cfg.workspace_id}"
             )
         ):
             return True

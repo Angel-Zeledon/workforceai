@@ -472,6 +472,31 @@ class RunOrchestrator:
                     fut.result(timeout=timeout)
                 except Exception:  # noqa: BLE001
                     pass
+        # 3. Redis backend: the trials run in worker pods, so no Future of this
+        #    process knows them. With a timeout, poll the run row instead.
+        if timeout is not None:
+            self._poll_db_until_terminal(run_id, timeout)
+
+    @staticmethod
+    def _poll_db_until_terminal(run_id: str, timeout: float, interval: float = 1.0) -> None:
+        """Wait up to ``timeout`` s for the Run row to turn terminal (redis backend only)."""
+        from pycaret_server.config import get_settings
+
+        if get_settings().runs_backend != "redis":
+            return
+        import time as _time
+
+        from pycaret_server.db import Run, get_session
+
+        deadline = _time.monotonic() + max(0.0, timeout)
+        while True:
+            with get_session() as s:
+                run = s.get(Run, run_id)
+                if run is None or run.status in TERMINAL_RUN_STATUSES:
+                    return
+            if _time.monotonic() >= deadline:
+                return
+            _time.sleep(interval)
 
     def shutdown(self) -> None:
         self._executor.shutdown(wait=True, cancel_futures=True)

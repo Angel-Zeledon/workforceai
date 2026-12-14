@@ -35,6 +35,8 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
   automation: 'schedules cron retrain programaciones automatizacion reentrenar',
   usage: 'billing usage plan limits facturacion uso plan limites',
   members: 'people invite roles miembros personas invitar roles equipo',
+  roles: 'roles permissions custom role rbac matrix roles permisos rol personalizado matriz',
+  identity: 'saml sso single sign-on scim okta entra azure ad provisioning groups 2fa mfa two-factor policy inicio de sesion unico aprovisionamiento grupos dos pasos politica',
   templates: 'templates plantillas',
   costs: 'cost budget spend gpu cpu hours prices idle coste presupuesto gasto precios horas inactivo',
   knowledge: 'documents pdf rag ask questions files documentos preguntas archivos conocimiento',

@@ -109,6 +109,11 @@ return an object report the `total` next to `items`.
 TAGS: list[dict[str, str]] = [
     {"name": "auth", "description": "Sign-in, the current user and account settings."},
     {"name": "sso", "description": "Single sign-on for a workspace through its own OpenID Connect identity provider."},
+    {"name": "saml", "description": "SAML 2.0 single sign-on for a workspace: identity provider settings, SP metadata, sign-in and the assertion consumer service."},
+    {"name": "scim", "description": "SCIM 2.0 provisioning of a workspace's people and groups by an identity provider (workspace SCIM token), and the tokens themselves."},
+    {"name": "mfa", "description": "Two-factor authentication: authenticator apps, security keys, recovery codes, the second sign-in step and the admin reset."},
+    {"name": "workspace-roles", "description": "Workspace permissions: the role matrix, your permissions, custom roles and identity-provider group mappings."},
+    {"name": "workspace-security", "description": "A workspace's sign-in policy: required two-factor and group role sync."},
     {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
     {"name": "compute-agents", "description": "Your own machines that train for a workspace: add, list, new token, remove."},
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
