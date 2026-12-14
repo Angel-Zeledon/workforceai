@@ -7,7 +7,7 @@
     "dev": "node scripts/gen-diagrams.mjs && next dev --port 3022",
     "build": "node scripts/gen-diagrams.mjs && next build",
     "start": "next start --port 3022",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "node scripts/gen-diagrams.mjs && tsc --noEmit",
     "i18n": "node scripts/i18n.mjs status",
     "catalogs": "node scripts/sync-catalogs.mjs",
