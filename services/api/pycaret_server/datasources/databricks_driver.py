@@ -83,11 +83,18 @@ def _parts(config: dict[str, Any]) -> list[str]:
     return out
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "databricks")
     if q:
         return q
     return "SELECT * FROM " + ".".join(_parts(config))
+
+
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "databricks", _quote_ident)
 
 
 def _connect(config: dict[str, Any], secret_value: str | None) -> Any:

@@ -93,6 +93,7 @@ class UsageItem(BaseModel):
         "reproductions",
         "cost_budgets",
         "integration_connections",
+        "connections",
         "compute_pools",
         "pool_nodes",
         "feature_stream_ingests",
@@ -211,6 +212,8 @@ class PlanLimitsRead(BaseModel):
     max_scale_batch_rows: int | None = None
     max_integration_connections: int | None = None
     max_integration_import_bytes: int | None = None
+    max_connections: int | None = None
+    max_connector_import_rows: int | None = None
     agency: bool | None = None
     model_approvals: bool | None = None
 
@@ -403,6 +406,13 @@ def _integration_connections(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
+
+
+def _connection_count(db: Session, workspace_id: str) -> int:
+    """Every connection of the workspace (usage page, ``max_connections``)."""
+    from pycaret_server.connectors import limits as connector_limits
+
+    return connector_limits.connection_count(db, workspace_id)
 
 
 def _compute_count(db: Session, workspace_id: str, what: str) -> int:
@@ -707,6 +717,13 @@ def get_billing(
                 label="Cloud connections",
                 current=_integration_connections(db, ws.id),
                 max=cap("max_integration_connections"),
+                unit="count",
+            ),
+            UsageItem(
+                key="connections",
+                label="Connections",
+                current=_connection_count(db, ws.id),
+                max=cap("max_connections"),
                 unit="count",
             ),
             UsageItem(

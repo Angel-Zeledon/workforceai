@@ -279,11 +279,26 @@ def _table_ref(config: dict[str, Any]) -> str:
     return f"`{project}.{ds}.{tbl}`"
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "bigquery")
     if q:
         return q
     return f"SELECT * FROM {_table_ref(config)}"
+
+
+def _bq_quote(name: str) -> str:
+    if "`" in name or "\x00" in name:
+        raise sql_guard.InvalidNameError(
+            f"The name {name!r} cannot be used: it contains a backtick or a NUL byte."
+        )
+    return "`" + name + "`"
+
+
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "bigquery", _bq_quote)
 
 
 class BigQueryDriver(ProbedConnection, DatasourceDriver):

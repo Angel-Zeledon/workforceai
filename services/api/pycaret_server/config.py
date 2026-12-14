@@ -224,6 +224,10 @@ class PlanLimits(BaseModel):
     # workspace may keep, and the most bytes one read / import from them may bring in.
     max_integration_connections: int | None = Field(default=None, ge=0)
     max_integration_import_bytes: int | None = Field(default=None, ge=1)
+    # w1-connectors: every connection of a workspace (databases, NoSQL, cloud, APIs) and the most
+    # rows one import from a connector may read. ``None`` = unlimited.
+    max_connections: int | None = Field(default=None, ge=0)
+    max_connector_import_rows: int | None = Field(default=None, ge=1)
     # AutoML run caps: most algorithms one run may try, and the longest wall-clock
     # budget (minutes) of one run. A run that asks for more (or for no budget)
     # is cut to these and the run says so. ``None`` = no plan cap.
@@ -340,6 +344,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_scale_batch_rows": 1_000_000,
         "max_integration_connections": 10,
         "max_integration_import_bytes": 200 * _MB,
+        "max_connections": 15,
+        "max_connector_import_rows": 250_000,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
         "max_compute_clusters": 1,

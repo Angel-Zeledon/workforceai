@@ -383,9 +383,18 @@ def _read_database(db: Session, ds: DataSource, staging: Path) -> tuple[Path, st
 
     driver = get_driver(ds.kind)
     config, secret = resolve_datasource_read(db, ds)
+    # w1-connectors: an incremental key reads only rows newer than the last version.
+    from pycaret_server.connectors import incremental
+
+    inc_plan = incremental.begin(db, ds, config)
     df = driver.read_full(config=config, secret_value=secret)
     if df is None or len(df.columns) == 0:
         raise RefreshFailed("source_empty", "The source returned no columns.")
+    df, unchanged = incremental.finish(inc_plan, df)
+    if unchanged and inc_plan is not None and inc_plan.previous_hash:
+        target = staging / f"{uuid.uuid4()}.csv"
+        df.to_csv(target, index=False, encoding="utf-8")
+        return target, inc_plan.previous_hash
     # Store connectors: re-check what the key can see (Shopify's 60-day order window), so a
     # scheduled refresh shows the warning on the data source, not only a manual Test.
     from pycaret_server.api.connections import record_connection_warnings

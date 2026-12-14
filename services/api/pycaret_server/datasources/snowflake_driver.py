@@ -160,7 +160,7 @@ def _quote_ident(name: str) -> str:
     return '"' + name + '"'
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "snowflake")
     if q:
         return q
@@ -171,6 +171,13 @@ def _resolve_query(config: dict[str, Any]) -> str:
     if schema:
         return f"SELECT * FROM {_quote_ident(schema)}.{_quote_ident(table)}"
     return f"SELECT * FROM {_quote_ident(table)}"
+
+
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "snowflake", _quote_ident)
 
 
 class SnowflakeDriver(ProbedConnection, DatasourceDriver):

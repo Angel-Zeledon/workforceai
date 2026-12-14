@@ -101,6 +101,29 @@ redis = ["redis>=5.0"]
 # "stream_backend_unavailable"; Redis Streams need only the `redis` extra.
 kafka = ["confluent-kafka>=2.3"]
 
+# w1-connectors: one optional extra per added source, each MIT / BSD / Apache-2.0 / ISC / PSF
+# (licences recorded in handoff/ledger/deps-int21.md). Every client is imported lazily inside the
+# driver method that needs it; Elasticsearch / OpenSearch and the REST connector use `httpx`
+# (core), SQLite uses the standard library, and ODS / XML are read with `zipfile` + `ElementTree`.
+mariadb = ["pymysql>=1.1", "cryptography>=43"]            # PyMySQL: MIT
+duckdb = ["duckdb>=1.1"]                                  # MIT
+clickhouse = ["clickhouse-connect>=0.8"]                  # Apache-2.0
+trino = ["trino>=0.330"]                                  # Apache-2.0
+presto = ["presto-python-client>=0.8"]                    # Apache-2.0
+odbc = ["pyodbc>=5.1"]                                    # MIT (the ODBC driver is the operator's)
+athena = ["pyathena>=3.9", "boto3>=1.35"]                 # PyAthena: MIT, boto3: Apache-2.0
+aws = ["boto3>=1.35"]                                     # Apache-2.0 (DynamoDB, RDS / Redshift IAM)
+mongodb = ["pymongo>=4.8"]                                # Apache-2.0
+cassandra = ["cassandra-driver>=3.29"]                    # Apache-2.0
+cosmos = ["azure-cosmos>=4.7", "azure-identity>=1.19"]    # MIT
+cloudsql = ["cloud-sql-python-connector[pg8000]>=1.12", "pymysql>=1.1", "python-tds>=1.15"]  # Apache-2.0 / BSD-3 / MIT
+spanner = ["google-cloud-spanner>=3.48"]                  # Apache-2.0
+firestore = ["google-cloud-firestore>=2.19"]              # Apache-2.0
+bigtable = ["google-cloud-bigtable>=2.26"]                # Apache-2.0
+sheets = ["google-auth>=2.30"]                            # Apache-2.0 (the REST calls use httpx)
+avro = ["fastavro>=1.9"]                                  # MIT
+excel-legacy = ["xlrd>=2.0.1"]                            # BSD-3-Clause (.xls)
+
 # Convenience bundle pulling in every optional data-source connector at
 # once — mirrors the `llm = [...]` bundling pattern below. HTTP needs no
 # new dependency (reuses `requests`, already transitively available via
@@ -109,6 +132,11 @@ kafka = ["confluent-kafka>=2.3"]
 # isn't silently broken in a `[connectors]`-only install.
 connectors = [
   "pycaret-server[postgres,mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]",
+]
+
+# w1-connectors: every source added there (the original bundle above is unchanged).
+connectors-all = [
+  "pycaret-server[connectors,mariadb,duckdb,clickhouse,trino,presto,odbc,athena,aws,mongodb,cassandra,redis,cosmos,cloudsql,spanner,firestore,bigtable,sheets,avro,excel-legacy,azure,gcs,databricks,delta]",
 ]
 
 # The deployment bundle: what infra/docker/docker-compose.prod.yml needs to

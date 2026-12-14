@@ -86,7 +86,7 @@ def _quote_ident(name: str) -> str:
     return "[" + name + "]"
 
 
-def _resolve_query(config: dict[str, Any]) -> str:
+def _resolve_query_base(config: dict[str, Any]) -> str:
     q = resolve_user_query(config, "sqlserver")
     if q:
         return q
@@ -97,13 +97,24 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(schema)}.{_quote_ident(table)}"
 
 
+def _resolve_query(config: dict[str, Any]) -> str:
+    """The query to run; an incremental key (see ``connectors.incremental``) narrows it to new rows."""
+    from pycaret_server.connectors import incremental
+
+    return incremental.wrap_query(_resolve_query_base(config), config, "sqlserver", _quote_ident)
+
+
 class SqlServerDriver(ProbedConnection, DatasourceDriver):
     kind = "sqlserver"
+
+    def _url(self, config: dict[str, Any], secret_value: str | None) -> Any:
+        """The SQLAlchemy URL; managed variants (``connectors``) override it to add their sign-in."""
+        return _build_url(config, secret_value)
 
     def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
         from sqlalchemy import text
 
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             conn.execute(text("SELECT 1"))
 
@@ -111,7 +122,7 @@ class SqlServerDriver(ProbedConnection, DatasourceDriver):
         from sqlalchemy import text
 
         schema = config.get("schema") or "dbo"
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             rows = conn.execute(
                 text(
@@ -136,7 +147,7 @@ class SqlServerDriver(ProbedConnection, DatasourceDriver):
         query = _resolve_query(config)
         if config.get("query"):
             cols, rows, total = sql_guard.run_guarded_query(
-                _build_url(config, secret_value),
+                self._url(config, secret_value),
                 "sqlserver",
                 query,
                 limit=int(sample_rows),
@@ -149,7 +160,7 @@ class SqlServerDriver(ProbedConnection, DatasourceDriver):
                 byte_count=None,
                 sample_rows=sample_rows_from_dataframe(qdf),
             )
-        eng = make_engine(_build_url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             # SQL Server has no LIMIT — TOP goes right after SELECT.
             sampled = _inject_top(query, int(sample_rows))
@@ -171,7 +182,7 @@ class SqlServerDriver(ProbedConnection, DatasourceDriver):
         # Table mode too: the generated ``SELECT *`` runs in the read-only,
         # time-bounded session and is capped at ``sql_query_max_rows`` (DC-8).
         cols, rows, _ = sql_guard.run_guarded_query(
-            _build_url(config, secret_value),
+            self._url(config, secret_value),
             "sqlserver",
             _resolve_query(config),
             limit=None,
