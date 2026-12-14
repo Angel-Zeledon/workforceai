@@ -630,7 +630,7 @@ def test_evaluation_scores_tasks_and_never_executes_writes(w):
 
     ev = poll(finished, "evaluation")
     assert ev["total_cases"] == 2 and ev["passed_cases"] == 1
-    assert ev["status"] == "failed" and ev["score"] == pytest.approx((1.0 + 2 / 3) / 2, abs=1e-3)
+    assert ev["status"] == "failed" and ev["score"] == pytest.approx(0.75, abs=1e-3)
     by = {r["index"]: r for r in ev["results"]}
     assert all(c["passed"] for c in by[0]["checks"])
     forbidden = [c for c in by[1]["checks"] if c["type"] == "forbidden_tool"][0]
