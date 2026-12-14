@@ -6,7 +6,7 @@ Adds ``deploy_targets``, ``gpu_pools``, ``target_deployments`` and ``target_revi
 drops exactly these.
 
 Revision ID: b715b3d3e5b2
-Revises: e56a92c1cb12
+Revises: 18ee2bef8677
 Create Date: 2026-12-09 18:00:00.000000+00:00
 """
 
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "b715b3d3e5b2"
-down_revision = "e56a92c1cb12"
+down_revision = "18ee2bef8677"
 branch_labels = None
 depends_on = None
 
