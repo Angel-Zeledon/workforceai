@@ -36,3 +36,4 @@ backend/*.exe
 # go build output in backend/ (never commit binaries)
 /backend/server
 /backend/cmd/server/server
+/scripts/dev/e2e/out/

@@ -1,0 +1,9 @@
+:80 {
+	@api path /api/* /ws /ws/* /auth/* /healthz /readyz /metrics
+	handle @api {
+		reverse_proxy wfai-e2e-be:8080
+	}
+	handle {
+		reverse_proxy wfai-e2e-fe:3000
+	}
+}
