@@ -1,0 +1,46 @@
+---
+title: "Label data with a team"
+description: "Create a labeling project, label items, resolve disagreements and save the labels as a new dataset version."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/labeling", "guides/data/label-and-extract"]
+checkpoint: "You should see a labeling project with progress and agreement, and a new dataset version that holds the label column and who decided each label."
+---
+
+In this step you will create the answers a model learns from when you do not have them yet. It matters because labels are the part of a project that most often decides its quality.
+
+## The idea
+
+**Data labeling** lets you pick a dataset (or image source), define labels, invite people and save the result as a **new version** of the dataset. It covers table rows, text (one label, several labels or marked spans) and images (labels or boxes). A **manager** sets up, an **annotator** sees only their queue, a **reviewer** sees all answers and settles disagreements. **Kappa** discounts chance agreement: above 0.6 is usually good, below 0.4 means the instructions need work.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, choose **Data labeling**, then **New labeling project**. Pick the dataset, the kind of data and the task.
+2. Write the labels, one per line (the first nine get the keys 1 to 9) and short instructions. Choose how many people label each item.
+3. In the **Label** tab press the label number, **Enter** to save and go to the next, **s** to skip. For text spans pick a label and select the words; for images pick a label and drag a box.
+4. Open **Progress** to read items done, agreement and kappa. As a reviewer, decide each disagreement; that decision is recorded.
+5. Add suggestions from a deployed model if you have one; they are never an answer until a person confirms. Turn on smart ordering in **Setup**, then **Export labels** to create the new dataset version.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Skipping instructions. Low kappa is usually an instruction problem, not a people problem.
+- Accepting suggestions in bulk without reading a sample of them.
+- Starting with a very large dataset. Evaluation accounts hold up to 2,000 items per project; set a smaller number when you create it.
+
+## If you come from…
+
+- **SageMaker / Vertex AI.** Managed labeling services run jobs with a pool of workers. Here you invite your own people, with roles and agreement statistics, and the export keeps the source of each label.
+- **Jupyter.** A quick labeling loop in a notebook works for a handful of rows. A project adds queues, roles, agreement and a versioned result, so the labelled data is reproducible.
+- **scikit-learn.** Smart ordering trains a quick model on the labels so far and shows the items it is least sure about first, the same idea as uncertainty sampling.

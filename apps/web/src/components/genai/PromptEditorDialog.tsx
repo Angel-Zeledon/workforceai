@@ -1,5 +1,6 @@
 /** Create a prompt (its version 1) or save a new version of one. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -113,8 +114,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
       <div className="space-y-4">
         {creating && (
           <>
-            <label className="block text-xs font-medium">
-              {t('editor.name')}
+            <HelpLabel help="deploy.genaiPromptName" label={t('editor.name')} className="block text-xs font-medium">
               <input
                 className="input mt-1 w-full font-mono"
                 value={name}
@@ -124,16 +124,15 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
                 onChange={(e) => setName(e.target.value.toLowerCase())}
               />
               <span className="hint mt-1 block">{t('editor.nameHint')}</span>
-            </label>
-            <label className="block text-xs font-medium">
-              {t('editor.description')}
+            </HelpLabel>
+            <HelpLabel help="deploy.genaiPromptDescription" label={t('editor.description')} className="block text-xs font-medium">
               <input
                 className="input mt-1 w-full"
                 value={description}
                 maxLength={500}
                 onChange={(e) => setDescription(e.target.value)}
               />
-            </label>
+            </HelpLabel>
           </>
         )}
 
@@ -151,8 +150,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
         </div>
 
         {kind === 'text' ? (
-          <label className="block text-xs font-medium">
-            {t('editor.template')}
+          <HelpLabel help="deploy.genaiTemplate" label={t('editor.template')} className="block text-xs font-medium">
             <textarea
               className="input mt-1 min-h-[8rem] w-full font-mono text-xs"
               rows={8}
@@ -161,14 +159,15 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
               onChange={(e) => setTemplate(e.target.value)}
             />
             <span className="hint mt-1 block">{t('editor.templateHint')}</span>
-          </label>
+          </HelpLabel>
         ) : (
           <fieldset className="space-y-2">
             <legend className="text-xs font-medium">{t('editor.messages')}</legend>
             {messages.map((m, i) => (
               <div key={i} className="card-tight space-y-2">
                 <div className="flex flex-wrap items-end gap-2">
-                  <label className="text-xs">
+                  <div className="flex items-center gap-1">
+                    <label className="text-xs">
                     {t('editor.role')}
                     <select
                       className="input mt-1"
@@ -183,6 +182,8 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
                       ))}
                     </select>
                   </label>
+                    <HelpTip id="deploy.genaiRole" />
+                  </div>
                   {messages.length > 1 && (
                     <button
                       type="button"
@@ -235,10 +236,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
           )}
         </div>
 
-        <label className="block text-xs font-medium">
-          <span className="inline-flex items-center gap-1">
-            {t('editor.settings')} <HelpTip id="workspace.genaiModelSettings" />
-          </span>
+        <HelpLabel help="workspace.genaiModelSettings" label={<span className="inline-flex items-center gap-1">{t('editor.settings')}</span>} className="block text-xs font-medium">
           <textarea
             className="input mt-1 w-full font-mono text-xs"
             rows={3}
@@ -250,10 +248,9 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
           {!parseSettings(settings).ok && (
             <span className="error mt-1 block">{t('editor.settingsInvalid')}</span>
           )}
-        </label>
+        </HelpLabel>
 
-        <label className="block text-xs font-medium">
-          {t('editor.commit')}
+        <HelpLabel help="deploy.genaiCommit" label={t('editor.commit')} className="block text-xs font-medium">
           <input
             className="input mt-1 w-full"
             value={commit}
@@ -261,7 +258,7 @@ export function PromptEditorDialog({ open, onClose, wsId, prompt, initial, onSav
             placeholder={t('editor.commitPlaceholder')}
             onChange={(e) => setCommit(e.target.value)}
           />
-        </label>
+        </HelpLabel>
 
         {formError && (
           <p role="alert" className="error">

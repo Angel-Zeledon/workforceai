@@ -41,6 +41,7 @@ function setup(path: string) {
   );
   qc.setQueryData(['workspaces', 'w1'], { id: 'w1', name: 'Alpha' });
   qc.setQueryData(['projects', 'w1'], []);
+  qc.setQueryData(['me', 'ui-state'], {});
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -71,7 +72,7 @@ describe('<Layout> accessibility', () => {
     const user = userEvent.setup();
     setup('/workspaces/w1');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    await user.click(nav.getByRole('link', { name: 'Data' }));
+    await user.click(nav.getByRole('link', { name: 'Datasets' }));
     const heading = await screen.findByRole('heading', { level: 1, name: /datasets/ });
     await waitFor(() => expect(heading).toHaveFocus());
   });
@@ -81,8 +82,8 @@ describe('<Layout> accessibility', () => {
     setup('/workspaces/w1');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     for (const [name, href] of [
-      ['Overview', '/workspaces/w1'],
-      ['Pipelines', '/workspaces/w1/pipelines'],
+      ['Project overview', '/workspaces/w1/projects'],
+      ['Recipes', '/workspaces/w1/pipelines'],
       ['Runs', '/workspaces/w1/runs'],
     ] as const) {
       const link = nav.getByRole('link', { name });
@@ -91,7 +92,8 @@ describe('<Layout> accessibility', () => {
     }
     await user.click(nav.getByRole('link', { name: 'Runs' }));
     await screen.findByRole('heading', { level: 1, name: /workspaces\/w1\/runs/ });
-    expect(document.querySelector('[aria-expanded="true"]')).toBeNull();
+    // The context switcher popover stays closed (group headings are aria-expanded too, so check popups only).
+    expect(document.querySelector('[aria-haspopup][aria-expanded="true"]')).toBeNull();
   });
 
   it('context switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {
@@ -118,13 +120,13 @@ describe('<Layout> accessibility', () => {
     setup('/workspaces/w1/datasets');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     const current = nav.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
-    expect(current.map((a) => a.textContent)).toEqual(['Data']);
+    expect(current.map((a) => a.textContent)).toEqual(['Datasets']);
   });
 
-  it('lists the feature store under Data; on its page only that entry is current', () => {
+  it('lists the feature store in the Data group; on its page only that entry is current', () => {
     setup('/workspaces/w1/feature-store');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    const entry = nav.getByRole('link', { name: 'Feature store' });
+    const entry = within(nav.getByRole('list', { name: 'Data' })).getByRole('link', { name: 'Feature store' });
     expect(entry).toHaveAttribute('href', '/workspaces/w1/feature-store');
     const current = nav.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
     expect(current.map((a) => a.textContent)).toEqual(['Feature store']);

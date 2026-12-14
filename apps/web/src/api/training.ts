@@ -35,6 +35,35 @@ export interface TrainingEnvironment {
   created_by: string | null;
   /** Jobs that use this version. */
   jobs_using: number;
+  /** The newest image an agent built or pulled for this version. */
+  latest_build?: EnvironmentBuild | null;
+}
+
+/** A container image a compute agent built, pulled or found locally for an environment version. */
+export interface EnvironmentBuild {
+  id: string;
+  environment_id: string;
+  agent_id: string | null;
+  image_ref: string;
+  /** sha256:<64 hex>. */
+  image_digest: string;
+  source: 'built' | 'pulled' | 'local';
+  base_image: string | null;
+  build_seconds: number | null;
+  size_bytes: number | null;
+  /** Where the agent pushed it (workspace registry) and the digest the registry reported. */
+  registry_ref?: string | null;
+  registry_digest?: string | null;
+  use_count: number;
+  created_at: string | null;
+  last_used_at: string | null;
+}
+
+/** The image a training job's code ran in; null when it ran in a virtualenv. */
+export interface TrainingJobImage {
+  digest: string;
+  ref: string | null;
+  source: 'built' | 'pulled' | 'local' | null;
 }
 
 export interface TrainingEnvironmentCreate {
@@ -139,10 +168,17 @@ export interface TrainingJob {
   resources: TrainingResources;
   distribution: TrainingDistribution;
   agent_ids: string[];
+  /** Managed compute: the pool, spot use and checkpoints (absent on bring-your-own agents). */
+  compute?: TrainingCompute | null;
+  /** Times a node was preempted and the job resumed (does not use retries). */
+  preemptions?: number;
+  /** The latest checkpoint the job saved (resume after a preemption). */
+  checkpoint?: { size_bytes: number | null; at: string | null; attempt: number | null } | null;
   max_retries: number;
   attempt: number;
   timeout_seconds: number;
   tracking_run_id: string | null;
+  image?: TrainingJobImage | null;
   register: { name: string; description?: string | null } | null;
   package_id: string | null;
   registered_model_id: string | null;
@@ -156,6 +192,12 @@ export interface TrainingJob {
   finished_at: string | null;
   created_by: string | null;
   nodes: TrainingJobNode[];
+}
+
+export interface TrainingCompute {
+  pool_id?: string;
+  spot?: 'never' | 'prefer' | 'require';
+  checkpoint?: { enabled?: boolean; interval_seconds?: number };
 }
 
 /** Body of `POST /workspaces/{ws}/training-jobs`. */
@@ -173,6 +215,8 @@ export interface TrainingJobCreate {
   distribution?: Partial<TrainingDistribution> & { kind: DistributionKind };
   /** Left out: the scheduler picks online agents that match `resources` (one per node). */
   agent_ids?: string[];
+  /** Run on a compute pool instead of agents (`pool_id`, or `spot` to let the server pick). */
+  compute?: TrainingCompute;
   /** 0..5, default 0. */
   max_retries?: number;
   /** 1..10080, default 240. */
@@ -323,6 +367,33 @@ export const trainingEnvironmentsApi = {
     api.post<TrainingEnvironment>(`/workspaces/${enc(ws)}/training-environments`, body).then((r) => r.data),
   get: (id: string) => api.get<TrainingEnvironment>(`/training-environments/${enc(id)}`).then((r) => r.data),
   archive: (id: string) => api.delete<void>(`/training-environments/${enc(id)}`).then(() => undefined),
+  builds: (id: string) =>
+    api.get<EnvironmentBuild[]>(`/training-environments/${enc(id)}/builds`).then((r) => r.data),
+};
+
+/** The workspace's optional image registry; the password is write-only. */
+export interface TrainingRegistry {
+  configured: boolean;
+  url?: string;
+  username?: string;
+  has_password?: boolean;
+  /** Last characters of the stored password, enough to recognise it. */
+  password_hint?: string | null;
+  updated_at?: string | null;
+}
+
+export interface TrainingRegistryInput {
+  url: string;
+  username: string;
+  /** Leave out to keep the stored password. */
+  password?: string;
+}
+
+export const trainingRegistryApi = {
+  get: (ws: string) => api.get<TrainingRegistry>(`/workspaces/${enc(ws)}/training-registry`).then((r) => r.data),
+  set: (ws: string, body: TrainingRegistryInput) =>
+    api.put<TrainingRegistry>(`/workspaces/${enc(ws)}/training-registry`, body).then((r) => r.data),
+  remove: (ws: string) => api.delete<void>(`/workspaces/${enc(ws)}/training-registry`).then(() => undefined),
 };
 
 export const trainingCodeApi = {

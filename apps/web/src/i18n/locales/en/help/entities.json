@@ -1,0 +1,62 @@
+{
+  "lineage": {
+    "title": "Lineage",
+    "body": "The chain of things an item came from and the things that depend on it: data, runs, models, deployments, dashboards, agents. It shows what to re-check before you change something."
+  },
+  "upstream": {
+    "title": "Came from",
+    "body": "Everything this item was built from, nearest first. Follow it back to find the data a result depends on."
+  },
+  "downstream": {
+    "title": "Used by",
+    "body": "Everything built on this item, nearest first. If you change or delete it, these are the things that can break."
+  },
+  "impact": {
+    "title": "If this changes",
+    "body": "Counts what depends on the item, directly or further down the chain. Use it to judge the risk of a change before you make it."
+  },
+  "manualLink": {
+    "title": "Link by hand",
+    "body": "Some connections cannot be seen automatically, for example a notebook that reads a table. Add them here so the graph and the impact counts include them."
+  },
+  "direction": {
+    "title": "Direction",
+    "body": "Data flows from the source to what it feeds. Choose whether the other item is where this one came from, or what this one feeds."
+  },
+  "relation": {
+    "title": "Relation",
+    "body": "A short lowercase word that says how the two are connected, such as feeds or reads. It is written on the arrow in the graph."
+  },
+  "note": {
+    "title": "Note",
+    "body": "Optional context for the next person, for example where the file is exported to. Up to 500 characters."
+  },
+  "graphDirection": {
+    "title": "Direction shown",
+    "body": "Both ways shows where the item came from and what depends on it. Came from shows only its sources; Used by shows only what it feeds."
+  },
+  "depth": {
+    "title": "Steps",
+    "body": "How many connections away from the item to draw. One step shows direct neighbours only; more steps follow the chain further."
+  },
+  "groups": {
+    "title": "Groups",
+    "body": "Items are coloured by group: data, models and training, serving, workflows, generative AI, analytics and agents. Untick a group to hide it."
+  },
+  "search": {
+    "title": "Search",
+    "body": "Finds data, models, runs, deployments, notebooks, workflows, prompts, dashboards and agents by name, or runs by the start of their id. You only see what your role allows."
+  },
+  "stale": {
+    "title": "Deleted item",
+    "body": "The connection was recorded, but the item no longer exists or lives in another workspace."
+  },
+  "restricted": {
+    "title": "Hidden item",
+    "body": "This item belongs to a project you do not have access to, so only its kind and a short id are shown."
+  },
+  "quotaManualLinks": {
+    "title": "Links added by hand",
+    "body": "How many links people added by hand between items; the evaluation allows a limited number. Links the platform records on its own are not counted."
+  }
+}

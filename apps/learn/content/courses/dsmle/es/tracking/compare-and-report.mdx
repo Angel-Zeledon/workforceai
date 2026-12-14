@@ -1,0 +1,45 @@
+---
+sourceHash: "51ac3cb1c2c4"
+title: "Compara ejecuciones y escribe un informe"
+description: "Reúne gráficos, tablas y notas de varias ejecuciones en una página, guarda versiones y expórtala."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["evaluation/cross-validation"]
+docs: ["guides/runs/reports", "api/track-experiments"]
+checkpoint: "Deberías ver un informe guardado con al menos un gráfico de métrica y una tabla de las ejecuciones elegidas, un historial de versiones y un archivo HTML o PDF exportado."
+---
+
+En este paso compararás ejecuciones lado a lado y convertirás la comparación en un informe que puedes compartir. Importa porque un resultado que nadie puede leer, o que cambia sin avisar, no ayuda a decidir.
+
+## La idea
+
+Comparar ejecuciones es una pregunta sobre diferencias: qué parámetros difieren y qué métrica se movió con ellos. Un **informe** es una página de **bloques** (texto, gráfico de métrica, tabla, parámetros que difieren, dispersión, coordenadas paralelas) sobre las ejecuciones que elijas. Los gráficos son en vivo, así que siguen a los datos; cada guardado conserva una **versión**, por lo que siempre puedes ver qué decía la página la semana pasada; y una exportación es una **instantánea** con los valores de ese momento.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Informes** y pulsa **Nuevo informe**. Escribe un **Título**, elige si quieres un **Proyecto (opcional)** y pulsa **Crear**.
+2. Pulsa **Añadir un bloque** y elige **Gráfico de métrica**. Pulsa **Elegir ejecuciones** y escoge hasta 20 ejecuciones de un proyecto. Añade una **Tabla** y un bloque **Parámetros que difieren** sobre las mismas ejecuciones.
+3. Prueba **Dispersión** (una métrica frente a otra) o **Coordenadas paralelas** para ver qué parámetros se mueven con el resultado.
+4. Pulsa **Guardar**, añade una **Nota (opcional)** que diga qué cambió y pulsa **Guardar versión**. Abre **Versiones** para leer una anterior y **Restaurar esta versión** para recuperarla.
+5. Pulsa **Exportar HTML** o **Exportar PDF**. Guarda antes: el archivo se genera a partir de la versión guardada.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Comparar ejecuciones que usaron datos distintos o una definición distinta de la métrica. Revisa antes la pestaña **Entradas** de cada una.
+- Compartir la página en vivo como si fuera un registro. Exporta cuando necesites una instantánea fija.
+- Leer el gráfico de una sola métrica sin los parámetros que difieren. La causa está en ese bloque.
+
+## Como científico de datos
+
+Un informe es la unidad de comunicación de un experimento. Empiézalo cuando empieces el experimento y sigue añadiendo; el historial de versiones muestra cómo cambió tu comprensión. Un informe solo muestra las ejecuciones que el lector puede ver, así que exportar nunca filtra un proyecto.

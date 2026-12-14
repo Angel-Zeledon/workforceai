@@ -32,10 +32,11 @@ from pycaret_server.db import (
     Run,
     Trial,
 )
+from pycaret_server.entities import registry as _entity_registry
 
 NODE_CAP = 5000
 EDGE_CAP = 20000
-KINDS = (
+_CORE_KINDS = (
     "data_source",
     "dataset_version",
     "pipeline_spec",
@@ -47,7 +48,11 @@ KINDS = (
     "deployment",
     "prediction_run",
     "batch_prediction",
+    "external_model_version",
 )
+# The core chain plus every other kind of the entity registry (feature views, notebooks, workflows,
+# prompts, RAG indexes, dashboards, agents...): one list, so a new kind needs one line there.
+KINDS = _CORE_KINDS + tuple(k for k in _entity_registry.kind_ids() if k not in _CORE_KINDS)
 Node = tuple[str, str]
 
 
@@ -67,6 +72,9 @@ class Graph:
             self.nodes[key] = {"kind": kind, "id": ident, "label": label or f"{kind} {ident[:8]}", **attrs}
         elif label and cur.get("label", "").startswith(f"{kind} "):
             cur.update(label=label, **attrs)
+        else:
+            for k, v in attrs.items():
+                cur.setdefault(k, v)
 
     def edge(self, s: Node, t: Node, relation: str, **meta: Any) -> None:
         if s == t:
@@ -189,7 +197,33 @@ def build(db: Session, workspace_id: str) -> Graph:
         .order_by(Lineage.created_at.desc()).limit(EDGE_CAP)
     ).all():
         g.edge((e.source_kind, e.source_id), (e.target_kind, e.target_id), e.relation, stored=True)
+    _transfers(db, workspace_id, g)
+    # Every other kind (features, notebooks, workflows, prompts, dashboards, agents...), then names and pages.
+    from pycaret_server.entities import graph as entity_graph
+
+    entity_graph.extend(db, workspace_id, g)
+    entity_graph.finish(db, workspace_id, g)
     return g
+
+
+def _transfers(db: Session, workspace_id: str, g: Graph) -> None:
+    """Versions copied, exported or imported across workspaces and installations (govern2)."""
+    from pycaret_server.govern2.models import ModelTransfer
+
+    rows = db.scalars(
+        select(ModelTransfer).where(ModelTransfer.workspace_id == workspace_id, ModelTransfer.local_version_id.is_not(None))
+        .order_by(ModelTransfer.created_at.desc()).limit(500)
+    ).all()
+    for t in rows:
+        peer_id = t.peer_version_id or t.bundle_sha256 or t.id
+        where = "another workspace" if t.peer_kind == "workspace" else f"installation {t.peer_key_id or ''}".strip()
+        g.node("external_model_version", peer_id, f"{t.peer_model_name or 'model'} v{t.peer_version or '?'} ({where})",
+               peer_workspace_id=t.peer_workspace_id, peer_kind=t.peer_kind)
+        local = ("registered_model_version", t.local_version_id)
+        if t.direction == "import":
+            g.edge(("external_model_version", peer_id), local, "imported_as")
+        else:
+            g.edge(local, ("external_model_version", peer_id), "exported_as")
 
 
 def _serialise(g: Graph, keep: set[Node] | None = None) -> dict[str, Any]:
@@ -247,6 +281,13 @@ def impact(g: Graph, start: Node, depth: int = 12) -> dict[str, Any]:
             "deployments": len(by_kind.get("deployment", [])),
             "live_deployments": len(live),
             "predictions": len(by_kind.get("prediction_run", [])) + len(by_kind.get("batch_prediction", [])),
+            "dashboards": len(by_kind.get("dashboard", [])),
+            "reports": len(by_kind.get("report", [])) + len(by_kind.get("tracking_report", [])),
+            "agents": len(by_kind.get("agent", [])),
+            "queries": len(by_kind.get("query", [])),
+            "notebooks": len(by_kind.get("notebook", [])),
+            "workflows": len(by_kind.get("workflow", [])),
+            "features": len(by_kind.get("feature_view", [])),
         },
         "affected": {k: by_kind.get(k, []) for k in KINDS if by_kind.get(k)},
         "truncated": g.truncated,

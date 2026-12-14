@@ -1,5 +1,5 @@
 ---
-sourceHash: "dfddeb191be3"
+sourceHash: "58372df3d085"
 title: "Instalar con Docker Compose"
 description: "Ejecuta la plataforma completa en tu propio servidor con el archivo Compose de producción."
 status: complete
@@ -38,6 +38,24 @@ cd mlflow-<version>-amd64
 ```
 
 Un paquete se construye para una arquitectura de CPU concreta, y el instalador se niega a ejecutarlo en la incorrecta.
+
+### Servidores aislados: construir, transportar, instalar, actualizar
+
+Si construyes el paquete tú mismo, hazlo en una máquina con acceso a internet, Docker, git y una copia de la versión:
+
+```bash
+infra/install/make-bundle.sh --ref v1.2.0 --version 1.2.0 --arch amd64 --out ./dist
+```
+
+Esto escribe `mlflow-1.2.0-amd64.tar.gz` y `SHA256SUMS` en `./dist`. Construye un paquete por cada arquitectura de CPU que uses (`amd64` o `arm64`). Lleva ambos archivos al servidor en un disco USB o por tu red interna, verifícalos con `sha256sum -c SHA256SUMS --ignore-missing` e instala como se muestra en las secciones siguientes. El instalador carga las imágenes desde el paquete y nunca contacta un registro.
+
+Para actualizar más adelante, construye y lleva un paquete nuevo y ejecuta esto en el servidor:
+
+```bash
+mlflowctl upgrade --from-bundle ./mlflow-1.3.0-amd64.tar.gz
+```
+
+Primero hace una copia de seguridad, carga las imágenes nuevas, actualiza la base de datos y reinicia los servicios. Un servidor sin internet no puede obtener un certificado HTTPS público: consulta [Dominios, TLS y proxies inversos](/docs/self-hosting/domains-and-tls/) para ver las opciones. Para Kubernetes sin internet, consulta [Instalar en Kubernetes](/docs/self-hosting/kubernetes/).
 
 ## Configurar
 

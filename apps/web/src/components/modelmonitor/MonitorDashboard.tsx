@@ -18,6 +18,7 @@ function useLoose() {
   return t as unknown as (key: string, options?: Record<string, unknown>) => string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function metricName(t: (key: string, options?: Record<string, unknown>) => string, metric: string): string {
   if (metric.startsWith('custom:')) return metric.slice('custom:'.length);
   return t(`metrics.${metric}`, { defaultValue: metric });

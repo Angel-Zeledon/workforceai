@@ -255,17 +255,18 @@ A judge run scores the traces you pick. Online evaluation scores new traffic on 
 
 ### Rules
 
-A workspace can have up to 20 rules. Each rule has:
+A workspace can have up to 20 rules (3 on an evaluation account). Only workspace admins create, change or delete them, because a rule spends budget and sends trace text to a model. Each rule has:
 
 | Field | Meaning |
 | --- | --- |
 | `name` | unique in the workspace; shown next to each verdict |
-| `endpoint` | the [LLM endpoint](/docs/api/llm-endpoints/) that judges |
-| `rubric` | what a good answer looks like, as for a judge run |
+| `kind` | `llm` (default): an LLM endpoint grades each answer; `heuristic`: a rule-based check, see [Rule-based checks](#rule-based-checks). It cannot be changed after the rule is created |
+| `endpoint` | the [LLM endpoint](/docs/api/llm-endpoints/) that judges (`llm` rules) |
+| `rubric` | what a good answer looks like, as for a judge run (`llm` rules) |
 | `sample_rate` | the share of traces to score: more than 0 and at most 1 (default 0.1, one trace in ten) |
 | `pass_score` | the score from which a verdict counts as a pass (default 0.7) |
-| `service`, `source` | optional: only traces of this app, or only traces from this source (`otlp`, `platform` or `gateway`) |
-| `daily_budget_usd` | the most the rule may spend per UTC day (default 1, at most the judge budget maximum, 20 by default) |
+| `service`, `source` | optional: only traces of this app, or only traces from this source (`otlp`, `sdk`, `platform` or `gateway`) |
+| `daily_budget_usd` | the most the rule may spend per UTC day (default 1, at most the judge budget maximum, 20 by default); `llm` rules only |
 | `alert_below`, `alert_min_samples` | optional alert, see [Alerts](#alerts) |
 | `enabled` | turn the rule off without deleting it |
 
@@ -276,8 +277,30 @@ curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rul
   -d '{"name": "policy-live", "endpoint": "judge", "rubric": "The answer must match the current return policy.", "service": "helpdesk-bot", "sample_rate": 0.05, "daily_budget_usd": 2, "alert_below": 0.6}'
 ```
 
+### Rule-based checks
+
+A rule with `kind` `heuristic` makes no model call and costs nothing. Set `heuristic` to one of these checks, and `heuristic_param` when it needs a value. The verdict is 1 when the check passes and 0 when it does not, with a short reason.
+
+| `heuristic` | Passes when | `heuristic_param` |
+| --- | --- | --- |
+| `answer_present` | the trace has a non-empty answer | none |
+| `no_error` | no step of the trace failed | none |
+| `latency_under_ms` | the trace took at most this long | milliseconds |
+| `cost_under_usd` | the trace cost at most this much | USD |
+| `contains` | the answer contains the text (ignoring case) | text, up to 300 characters |
+| `not_contains` | the answer does not contain the text | text |
+| `matches` | the answer matches the regular expression | expression, same limits as [masking rules](#masking-rules) |
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rules" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "fast-enough", "kind": "heuristic", "heuristic": "latency_under_ms", "heuristic_param": "3000", "sample_rate": 1}'
+```
+
 ### How traces are scored
 
+- Only traces that arrive after the rule is created are scored; switching a paused rule back on does not score what arrived while it was off.
 - The sampling decision is fixed for each pair of rule and trace, and a rule scores each trace at most once.
 - A trace is scored about one minute after its last span arrived, so spans that come in later batches are part of what the judge reads.
 - A background job runs every 2 minutes and scores at most 20 traces per rule each time.
@@ -286,7 +309,8 @@ curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/online-rul
 ### Spending
 
 - Every call goes through the LLM endpoint, so its monthly budget, rate limit and usage records apply as well.
-- When the rule has spent its daily budget, scoring pauses until the next UTC day. Traces that arrive in the meantime are not scored later.
+- When the rule has spent its daily budget, scoring pauses until the next UTC day and `last_error` is `genai_online_budget_reached`. Traces that arrive in the meantime are not scored later.
+- An evaluation account also has a daily limit on model-judged verdicts for the whole workspace (200 per UTC day). When it is reached, rules pause with `genai_online_cap_reached` until 00:00 UTC. Rule-based checks do not count.
 - When scoring fails, for example because the endpoint refuses the call, the rule shows the reason in `last_error`.
 
 Like judge runs, online evaluation needs LLM endpoints to be enabled on the server. A server administrator can turn it off with `PYCARET_GENAI_ONLINE_ENABLED=false`.
@@ -354,7 +378,7 @@ curl -s -X PUT "https://app.mymlflow.com/api/v1/workspaces/$WS/genai/app-project
   -d '{"service": "hr-assistant", "project_id": "<project id>"}'
 ```
 
-- Traces of a mapped app are visible only to people who can read that project: in the list, the detail, the export, the statistics, judge runs, test sets built from traces, feedback and the MCP tools.
+- Traces of a mapped app are visible only to workspace admins and the members of that project (people added to it): in the list, the detail, the export, the statistics, judge runs, test sets built from traces, feedback and the MCP tools.
 - Workspace admins see all traces.
 - The mapping also applies to traces already stored.
 - Apps without a mapping stay visible to all members. Send `"project_id": null` to remove a mapping.
@@ -424,7 +448,9 @@ On the hosted evaluation account traces are stored on our server: use sample or 
 | Judge budget per run, default and maximum (USD) | 1 and 20 | `PYCARET_GENAI_JUDGE_DEFAULT_BUDGET_USD`, `PYCARET_GENAI_JUDGE_MAX_BUDGET_USD` |
 | Rows per export | 5,000 | `PYCARET_GENAI_EXPORT_MAX_ROWS` |
 | Online evaluation | on | `PYCARET_GENAI_ONLINE_ENABLED` |
-| Online evaluation rules per workspace | 20 | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Online evaluation rules per workspace | 20 (3 on an evaluation account) | `PYCARET_GENAI_MAX_ONLINE_RULES` |
+| Seconds between online evaluation runs | 120 | `PYCARET_GENAI_ONLINE_INTERVAL_SECONDS` |
+| Model-judged online verdicts per workspace per UTC day | none (200 on an evaluation account) | evaluation limit `max_online_evals_per_day` |
 | Wait after a trace's last span before online scoring (seconds) | 60 | `PYCARET_GENAI_ONLINE_SETTLE_SECONDS` |
 | Traces scored per online rule per run | 20 | `PYCARET_GENAI_ONLINE_MAX_PER_TICK` |
 | Masking rules per workspace | 50 | `PYCARET_GENAI_MAX_MASK_RULES` |
@@ -432,8 +458,8 @@ On the hosted evaluation account traces are stored on our server: use sample or 
 ## Who can do what
 
 - Every member of the workspace, viewers included, can list, search, open, export and read the statistics of the traces they may see, read judge runs, online rules, alerts and workspace settings, and list and test masking rules.
-- Members who can write in the workspace send traces, give feedback, start and cancel judge runs, create, change and delete online rules, resolve alerts, build test sets and delete traces.
-- Workspace admins change the retention, map apps to projects, manage masking rules and see every trace.
+- Members who can write in the workspace send traces, give feedback, start and cancel judge runs, resolve alerts, build test sets and delete traces.
+- Workspace admins also change the retention, map apps to projects, manage masking rules and online rules, and see every trace.
 - Demo accounts can read but cannot change anything.
 
 ## API reference
@@ -455,11 +481,11 @@ All routes are under `/api/v1`, with the tag `genai` in the OpenAPI document.
 | `GET/POST /workspaces/{id}/genai/judge-jobs` | list judge runs, start one: `trace_ids`, `endpoint`, `rubric`, `name`, `pass_score`, `budget_usd` |
 | `GET /genai/judge-jobs/{id}` | one judge run with its progress and spend |
 | `POST /genai/judge-jobs/{id}/cancel` | stop a judge run |
-| `GET/POST /workspaces/{id}/genai/online-rules` | list online evaluation rules, create one |
-| `PATCH/DELETE /genai/online-rules/{id}` | change or delete an online rule |
+| `GET/POST /workspaces/{id}/genai/online-rules` | list online evaluation rules, create one (POST: admin) |
+| `PATCH/DELETE /genai/online-rules/{id}` | change or delete an online rule (admin) |
 | `GET /genai/online-rules/{id}/series` | scores over time: `days`, `bucket` (`hour` or `day`) |
 | `GET /workspaces/{id}/genai/online-alerts` | alerts: `status` (`open`, `resolved` or `all`) |
-| `POST /genai/online-alerts/{id}/resolve` | resolve an alert |
+| `POST /genai/online-alerts/{id}/resolve` | resolve an alert (members who can write) |
 | `GET/PUT /workspaces/{id}/genai/settings` | read or change the workspace retention: `retention_days` (PUT: admin) |
 | `GET /workspaces/{id}/genai/services` | app names seen in the workspace |
 | `PUT /workspaces/{id}/genai/app-projects` | map an app to a project: `service`, `project_id` (admin) |
@@ -473,6 +499,7 @@ Errors use the body described in [Errors and rate limits](/docs/api/errors-and-r
 
 | Status | `code` | Meaning |
 | --- | --- | --- |
+| `403` | `genai_admin_required` | only workspace admins change retention, project mapping, masking rules and online rules |
 | `404` | `genai_disabled` | prompts and traces are turned off on this server |
 | `403` | `genai_demo_blocked` | demo accounts cannot send traces or give feedback |
 | `400` | `genai_otlp_invalid` | the body is not a valid OTLP trace export, or uses an encoding other than gzip or deflate; `reason` says why |
@@ -504,6 +531,8 @@ Errors use the body described in [Errors and rate limits](/docs/api/errors-and-r
 | `409` | `genai_too_many_mask_rules` | the workspace already has the maximum number of masking rules |
 | `404` | `genai_mask_rule_not_found` | the masking rule does not exist |
 | `429` | | too many requests; wait for the `Retry-After` delay |
+
+Conversations in traces can be judged as a whole, tool calls measured and users simulated: see [Agents and conversations](/docs/api/agent-evaluation/). Calls through the gateway can be checked by [guardrails](/docs/api/guardrails/), which flag the trace of a request they caught.
 
 ## Related
 

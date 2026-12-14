@@ -4,6 +4,16 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type {
+  DashboardDetail,
+  DashboardList,
+  DashboardRender,
+  DashboardShareCreated,
+  DashboardShareRow,
+  DashboardSpec,
+  DashboardVersionRow,
+  RenderFilters,
+} from '@/api/dashboardTypes';
 import type { ExplanationError, ExplanationInfo, ExplanationItem } from '@/api/rai';
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { TrialGains } from '@/components/gains/gainsTypes';
@@ -28,6 +38,31 @@ import type {
   TargetRevisionBody,
   TargetScalingBody,
 } from './types';
+import type {
+  ComputeCluster,
+  ComputeClusterCheck,
+  ComputeClusterCreate,
+  ComputeOverview,
+  ComputePool,
+  ComputePoolNode,
+  ComputePoolWrite,
+  ComputeQueueItem,
+  ComputeUsage,
+  ProjectComputeQuota,
+  ProjectComputeQuotaWrite,
+} from './types';
+import type {
+  QueryColumn,
+  QueryParamDef,
+  QueryResult,
+  QueryRunBody,
+  QuerySchema,
+  QuerySource,
+  QuerySpec,
+  SavedQuery,
+  SavedQueryCreate,
+  SavedQueryVersion,
+} from './queryTypes';
 import type {
   ExtractJob,
   ExtractOptions,
@@ -177,6 +212,24 @@ import type {
   NotificationPrefsResponse,
   SignupRequest,
   MemberRead,
+  CustomRole,
+  CustomRoleWrite,
+  GroupMapping,
+  GroupMappings,
+  LoginMfaRequest,
+  MfaConfirmResult,
+  MfaStatus,
+  MyPermissions,
+  PermissionCatalogue,
+  SamlConfig,
+  SamlConfigWrite,
+  SamlMetadataResult,
+  SamlServiceProvider,
+  ScimTokenCreated,
+  ScimTokenList,
+  SecurityPolicy,
+  TotpSetup,
+  WebauthnOptions,
   MetricCard,
   ModelCard,
   PatchRoleRequest,
@@ -312,6 +365,11 @@ export const authApi = {
   /** Revoke a refresh token server-side (the access token expires on its own). */
   logout: (refresh_token: string) =>
     api.post<void>('/auth/logout', { refresh_token }, { timeout: 5_000 }).then((r) => r.data),
+  /** Revoke like /auth/logout; `redirect_url` is the SAML IdP's logout page when the session came from one. */
+  logoutSso: (refresh_token: string) =>
+    api
+      .post<{ redirect_url: string | null }>('/auth/logout/sso', { refresh_token }, { timeout: 5_000 })
+      .then((r) => r.data),
   me: () => api.get<User>('/auth/me').then((r) => r.data),
   updateProfile: (body: { display_name: string | null }) =>
     api.patch<User>('/auth/me', body).then((r) => r.data),
@@ -427,6 +485,8 @@ const COMMENT_BASE: Record<CommentTargetType, string> = {
   experiment: 'experiments',
   pipeline_spec: 'pipeline-specs',
   run: 'runs',
+  registered_model: 'registered-models',
+  deployment: 'deployments',
 };
 
 export const commentsApi = {
@@ -488,6 +548,7 @@ export const describeApi = {
 export type TrialExportFormat =
   | 'python_script'
   | 'notebook'
+  | 'training_notebook'
   | 'joblib'
   | 'pickle'
   | 'onnx'
@@ -1616,6 +1677,10 @@ export interface PredictResponse {
   }>;
   latency_ms: number;
   request_id: string;
+  /** Trace id of the call (W3C `traceparent` when sent, else the request id). */
+  trace_id?: string;
+  /** Input columns the model was not trained on (dropped, not an error). */
+  ignored_columns?: string[];
   /** The model that answered (additive; absent on old servers). */
   model?: ModelIdentity | null;
   explanation_info?: ExplanationInfo;
@@ -1711,6 +1776,10 @@ export const deploymentsApi = {
           request_sample: Array<Record<string, unknown>> | null;
           response_sample: Array<{ index: number; prediction: unknown }> | null;
           user_id: string | null;
+          /** Audit trail: the trace (W3C `traceparent` or the request id), the registered version that answered, and a hash of the input rows. */
+          trace_id?: string | null;
+          model_version_id?: string | null;
+          input_hash?: string | null;
         }>;
       }>(`/deployments/${deployment_id}/prediction-logs`, { params: opts })
       .then((r) => r.data),
@@ -2034,6 +2103,9 @@ export const adminApi = {
     api
       .patch<UserAdminRead>(`/admin/users/${user_id}`, body)
       .then((r) => r.data),
+  /** Remove every second factor of an account that lost its device (also signs it out everywhere). */
+  resetMfa: (user_id: string) =>
+    api.post<{ removed_factors: number }>(`/admin/users/${user_id}/mfa/reset`).then((r) => r.data),
 };
 
 // ───────────────────────────── data sources (listing + register; upload is separate)
@@ -2133,6 +2205,9 @@ export const membersApi = {
     api
       .delete<void>(`/workspaces/${workspace_id}/members/${user_id}`)
       .then((r) => r.data),
+  /** Custom roles a member can be given (any member may read them). */
+  customRoles: (workspace_id: string) =>
+    api.get<CustomRole[]>(`/workspaces/${workspace_id}/roles`).then((r) => r.data),
 };
 
 // ───────────────────────────── API keys (personal programmatic tokens)
@@ -2886,6 +2961,201 @@ export const askDataApi = {
     api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
 };
 
+export const dashboardsApi = {
+  list: (workspace_id: string) =>
+    api.get<DashboardList>(`/workspaces/${workspace_id}/dashboards`).then((r) => r.data),
+  create: (workspace_id: string, spec: DashboardSpec, note?: string) =>
+    api
+      .post<DashboardDetail>(`/workspaces/${workspace_id}/dashboards`, { spec, note })
+      .then((r) => r.data),
+  get: (id: string, version?: number) =>
+    api
+      .get<DashboardDetail>(`/dashboards/${id}`, { params: version ? { version } : undefined })
+      .then((r) => r.data),
+  /** Saves a new version; `base_version` must be the one you edited (else 409). */
+  save: (id: string, spec: DashboardSpec, base_version: number, note?: string) =>
+    api.patch<DashboardDetail>(`/dashboards/${id}`, { spec, base_version, note }).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/dashboards/${id}`).then((r) => r.data),
+  versions: (id: string) =>
+    api
+      .get<{ current_version: number; items: DashboardVersionRow[] }>(`/dashboards/${id}/versions`)
+      .then((r) => r.data),
+  restore: (id: string, version: number) =>
+    api.post<DashboardDetail>(`/dashboards/${id}/restore`, { version }).then((r) => r.data),
+  render: (id: string, filters?: RenderFilters, version?: number) =>
+    api
+      .get<DashboardRender>(`/dashboards/${id}/render`, {
+        params: {
+          ...(filters && Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}),
+          ...(version ? { version } : {}),
+        },
+      })
+      .then((r) => r.data),
+  shares: (id: string) =>
+    api
+      .get<{ sharing_enabled: boolean; items: DashboardShareRow[] }>(`/dashboards/${id}/shares`)
+      .then((r) => r.data),
+  share: (id: string, body: { expires_in_days: number | null; filters?: RenderFilters }) =>
+    api.post<DashboardShareCreated>(`/dashboards/${id}/shares`, body).then((r) => r.data),
+  unshare: (share_id: string) => api.delete<void>(`/dashboard-shares/${share_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── Scheduled reports and threshold alerts
+export type ReportMode = 'report' | 'alert';
+export type ReportAlertOp = 'gt' | 'gte' | 'lt' | 'lte' | 'rises_pct' | 'falls_pct';
+export type ReportFrequency = 'daily' | 'weekly' | 'monthly' | 'interval';
+
+export interface ReportAlert {
+  op: ReportAlertOp;
+  value: number;
+  cooldown_minutes: number;
+}
+
+export type ReportSource =
+  | {
+      kind: 'metric';
+      data_source_id: string;
+      metric: string;
+      group_by?: Array<{ column: string }>;
+      filters?: unknown[];
+      limit?: number;
+    }
+  | { kind: 'query_plan'; data_source_id?: string; plan?: unknown; turn_id?: string }
+  | { kind: 'saved_query'; query_id: string }
+  | { kind: 'dashboard'; dashboard_id: string };
+
+export interface ReportTimetable {
+  frequency: ReportFrequency | 'cron';
+  hour?: number;
+  minute?: number;
+  weekday?: number;
+  day?: number;
+  cron?: string;
+  every_minutes?: number;
+}
+
+export interface ReportDelivery {
+  email: { enabled: boolean; user_ids: string[] };
+  webhook: { enabled: boolean };
+}
+
+export interface ReportRunInfo {
+  id: string;
+  schedule_id: string;
+  status: 'running' | 'succeeded' | 'failed';
+  trigger: 'schedule' | 'manual';
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string | null;
+  duration_ms: number | null;
+  rows: number | null;
+  value: number | null;
+  previous_value: number | null;
+  alert_fired: boolean;
+  error: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  delivered_to: { email?: string[]; webhook?: number };
+  delivery: Record<string, { status?: string } | undefined>;
+  notes: string[];
+}
+
+export interface ReportSchedule {
+  id: string;
+  workspace_id: string;
+  name: string;
+  language: 'en' | 'es';
+  enabled: boolean;
+  mode: ReportMode;
+  source: ReportSource;
+  source_info: {
+    kind: string | null;
+    metric: string | null;
+    data_source_id: string | null;
+    data_source_name: string | null;
+    grouped: boolean;
+    /** Saved query or dashboard name (kinds `saved_query`, `dashboard`). */
+    name?: string | null;
+  };
+  timetable: ReportTimetable;
+  timezone: string;
+  delivery: ReportDelivery;
+  alert: ReportAlert | null;
+  alert_state: { breached: boolean; last_fired_at: string | null; last_value: number | null };
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  consecutive_failures: number;
+  last_run: ReportRunInfo | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface ReportList {
+  items: ReportSchedule[];
+  can_write: boolean;
+  limits: {
+    max_schedules: number | null;
+    max_recipients: number;
+    max_runs_per_day: number | null;
+    runs_today: number;
+    min_interval_minutes: number;
+    kinds: string[];
+  };
+}
+
+export interface ReportBody {
+  name: string;
+  source: ReportSource;
+  timetable: ReportTimetable;
+  timezone: string;
+  language: 'en' | 'es';
+  mode: ReportMode;
+  alert: ReportAlert | null;
+  delivery: ReportDelivery;
+}
+
+export interface ReportPreview {
+  columns: string[];
+  rows: unknown[][];
+  row_count: number;
+  value: number | null;
+  value_label: string | null;
+  unit: string | null;
+  currency: string | null;
+  definition: string | null;
+  notes: string[];
+  alert_breached_now: boolean | null;
+}
+
+export const reportsApi = {
+  list: (workspace_id: string) =>
+    api.get<ReportList>(`/workspaces/${workspace_id}/report-schedules`).then((r) => r.data),
+  recipients: (workspace_id: string) =>
+    api
+      .get<{ items: Array<{ id: string; name: string; email: string }>; max: number }>(
+        `/workspaces/${workspace_id}/report-recipients`,
+      )
+      .then((r) => r.data),
+  create: (workspace_id: string, body: ReportBody) =>
+    api.post<ReportSchedule>(`/workspaces/${workspace_id}/report-schedules`, body).then((r) => r.data),
+  update: (id: string, body: Partial<ReportBody> & { clear_alert?: boolean }) =>
+    api.patch<ReportSchedule>(`/report-schedules/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/report-schedules/${id}`).then((r) => r.data),
+  preview: (workspace_id: string, source: ReportSource, alert?: ReportAlert | null) =>
+    api
+      .post<ReportPreview>(`/workspaces/${workspace_id}/report-schedules/preview`, { source, alert })
+      .then((r) => r.data),
+  sendNow: (id: string) =>
+    api.post<ReportRunInfo>(`/report-schedules/${id}/send-now`).then((r) => r.data),
+  pause: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/pause`).then((r) => r.data),
+  resume: (id: string) => api.post<ReportSchedule>(`/report-schedules/${id}/resume`).then((r) => r.data),
+  runs: (id: string, limit = 30) =>
+    api
+      .get<{ items: ReportRunInfo[] }>(`/report-schedules/${id}/runs`, { params: { limit } })
+      .then((r) => r.data.items),
+};
+
 export const extractApi = {
   options: (data_source_id: string) =>
     api.get<ExtractOptions>(`/data-sources/${data_source_id}/extract/options`).then((r) => r.data),
@@ -3600,7 +3870,14 @@ export const hpoApi = {
     api.get<{ items: HpoStudy[] }>(`/projects/${project}/optimization-studies`).then((r) => r.data.items),
   create: (
     project: string,
-    body: { name?: string; source_trial_id?: string; spec: Partial<HpoSpec>; start?: boolean },
+    body: {
+      name?: string;
+      source_trial_id?: string;
+      spec: Partial<HpoSpec>;
+      start?: boolean;
+      agent_id?: string;
+      train_best?: boolean;
+    },
   ) => api.post<HpoStudy>(`/projects/${project}/optimization-studies`, body).then((r) => r.data),
   get: (id: string) => api.get<HpoStudy>(`/optimization-studies/${id}`).then((r) => r.data),
   trials: (id: string) =>
@@ -3832,4 +4109,185 @@ export const gpuPoolsApi = {
     api.post<GpuPool>(`/workspaces/${ws}/gpu-pools`, body).then((r) => r.data),
   update: (id: string, body: GpuPoolBody) => api.patch<GpuPool>(`/gpu-pools/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/gpu-pools/${id}`).then((r) => r.data),
+// ───────────────────────────── two-factor authentication
+
+/** `password` re-confirms the account password (omitted for password-less SSO accounts). */
+const reauth = (password?: string) => (password ? { password } : {});
+
+export const mfaApi = {
+  status: () => api.get<MfaStatus>('/auth/mfa').then((r) => r.data),
+  totpSetup: (password?: string) =>
+    api.post<TotpSetup>('/auth/mfa/totp/setup', reauth(password)).then((r) => r.data),
+  totpConfirm: (code: string, name?: string) =>
+    api
+      .post<MfaConfirmResult>('/auth/mfa/totp/confirm', name ? { code, name } : { code })
+      .then((r) => r.data),
+  /** `passkey`: a discoverable credential with user verification that can sign in alone. */
+  webauthnRegisterOptions: (password?: string, passkey = false) =>
+    api
+      .post<WebauthnOptions>(
+        '/auth/mfa/webauthn/register/options',
+        passkey ? { ...reauth(password), passkey: true } : reauth(password),
+      )
+      .then((r) => r.data),
+  webauthnRegisterVerify: (body: { state: string; name: string; credential: Record<string, unknown> }) =>
+    api.post<MfaConfirmResult>('/auth/mfa/webauthn/register/verify', body).then((r) => r.data),
+  removeFactor: (factor_id: string, password?: string) =>
+    api
+      .post<MfaStatus>(`/auth/mfa/factors/${encodeURIComponent(factor_id)}/remove`, reauth(password))
+      .then((r) => r.data),
+  regenerateRecoveryCodes: (password?: string) =>
+    api
+      .post<{ recovery_codes: string[] }>('/auth/mfa/recovery-codes', reauth(password))
+      .then((r) => r.data),
+  /** Second sign-in step after a 401 `mfa_required`; answers like /auth/login. */
+  loginMfa: (body: LoginMfaRequest) =>
+    api.post<TokenPair>('/auth/login/mfa', body).then((r) => r.data),
+  loginWebauthnOptions: (mfa_token: string) =>
+    api.post<WebauthnOptions>('/auth/login/mfa/webauthn/options', { mfa_token }).then((r) => r.data),
+  /** Password-less sign-in: a challenge any passkey for this site may answer. */
+  passkeyOptions: () => api.post<WebauthnOptions>('/auth/passkey/options', {}).then((r) => r.data),
+  /** Answers like /auth/login; the passkey counts as both steps. */
+  passkeyLogin: (body: { state: string; credential: Record<string, unknown> }) =>
+    api.post<TokenPair>('/auth/passkey/login', body).then((r) => r.data),
+};
+
+// ───────────────────────────── workspace roles, group mappings, security policy
+
+export const workspaceRolesApi = {
+  catalogue: (workspace_id: string) =>
+    api.get<PermissionCatalogue>(`/workspaces/${workspace_id}/permissions`).then((r) => r.data),
+  myPermissions: (workspace_id: string) =>
+    api.get<MyPermissions>(`/workspaces/${workspace_id}/my-permissions`).then((r) => r.data),
+  list: (workspace_id: string) =>
+    api.get<CustomRole[]>(`/workspaces/${workspace_id}/roles`).then((r) => r.data),
+  create: (workspace_id: string, body: CustomRoleWrite) =>
+    api.post<CustomRole>(`/workspaces/${workspace_id}/roles`, body).then((r) => r.data),
+  update: (workspace_id: string, role_id: string, body: Partial<CustomRoleWrite>) =>
+    api.patch<CustomRole>(`/workspaces/${workspace_id}/roles/${role_id}`, body).then((r) => r.data),
+  remove: (workspace_id: string, role_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/roles/${role_id}`).then((r) => r.data),
+  groupMappings: (workspace_id: string) =>
+    api.get<GroupMappings>(`/workspaces/${workspace_id}/group-mappings`).then((r) => r.data),
+  saveGroupMappings: (workspace_id: string, mappings: GroupMapping[]) =>
+    api
+      .put<GroupMappings>(`/workspaces/${workspace_id}/group-mappings`, { mappings })
+      .then((r) => r.data),
+  securityPolicy: (workspace_id: string) =>
+    api.get<SecurityPolicy>(`/workspaces/${workspace_id}/security-policy`).then((r) => r.data),
+  saveSecurityPolicy: (workspace_id: string, body: SecurityPolicy) =>
+    api.put<SecurityPolicy>(`/workspaces/${workspace_id}/security-policy`, body).then((r) => r.data),
+};
+
+// ───────────────────────────── SAML single sign-on + SCIM provisioning
+
+export const samlApi = {
+  /** `null` until the workspace has a SAML configuration. */
+  get: (workspace_id: string) =>
+    api.get<SamlConfig | null>(`/workspaces/${workspace_id}/saml`).then((r) => r.data ?? null),
+  save: (workspace_id: string, body: SamlConfigWrite) =>
+    api.put<SamlConfig>(`/workspaces/${workspace_id}/saml`, body).then((r) => r.data),
+  remove: (workspace_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/saml`).then((r) => r.data),
+  /** Our SP values (entity ID, ACS URL, …); available before anything is saved. */
+  serviceProvider: (workspace_id: string) =>
+    api.get<SamlServiceProvider>(`/workspaces/${workspace_id}/saml/service-provider`).then((r) => r.data),
+  /** Parse identity-provider metadata (pasted XML or a URL); nothing is saved. */
+  parseMetadata: (workspace_id: string, body: { xml?: string; url?: string }) =>
+    api
+      .post<SamlMetadataResult>(`/workspaces/${workspace_id}/saml/metadata`, body)
+      .then((r) => r.data),
+};
+
+export const scimApi = {
+  list: (workspace_id: string) =>
+    api.get<ScimTokenList>(`/workspaces/${workspace_id}/scim-tokens`).then((r) => r.data),
+  create: (workspace_id: string, name: string) =>
+    api.post<ScimTokenCreated>(`/workspaces/${workspace_id}/scim-tokens`, { name }).then((r) => r.data),
+  revoke: (workspace_id: string, token_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/scim-tokens/${token_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── managed compute (Kubernetes pools, quotas)
+
+export const computePoolsApi = {
+  overview: (ws: string) => api.get<ComputeOverview>(`/workspaces/${ws}/compute`).then((r) => r.data),
+  createCluster: (ws: string, body: ComputeClusterCreate) =>
+    api.post<ComputeCluster>(`/workspaces/${ws}/compute/clusters`, body).then((r) => r.data),
+  deleteCluster: (ws: string, id: string) =>
+    api.delete<void>(`/workspaces/${ws}/compute/clusters/${id}`).then((r) => r.data),
+  checkCluster: (ws: string, id: string) =>
+    api.post<ComputeClusterCheck>(`/workspaces/${ws}/compute/clusters/${id}/check`).then((r) => r.data),
+  createPool: (ws: string, body: ComputePoolWrite) =>
+    api.post<ComputePool>(`/workspaces/${ws}/compute/pools`, body).then((r) => r.data),
+  updatePool: (ws: string, id: string, body: ComputePoolWrite) =>
+    api.patch<ComputePool>(`/workspaces/${ws}/compute/pools/${id}`, body).then((r) => r.data),
+  deletePool: (ws: string, id: string) =>
+    api.delete<void>(`/workspaces/${ws}/compute/pools/${id}`).then((r) => r.data),
+  nodes: (ws: string, id: string) =>
+    api.get<ComputePoolNode[]>(`/workspaces/${ws}/compute/pools/${id}/nodes`).then((r) => r.data),
+  queue: (ws: string, id: string) =>
+    api.get<ComputeQueueItem[]>(`/workspaces/${ws}/compute/pools/${id}/queue`).then((r) => r.data),
+  scaleDown: (ws: string, id: string) =>
+    api.post<{ stopped: number }>(`/workspaces/${ws}/compute/pools/${id}/scale-down`).then((r) => r.data),
+  usage: (ws: string) => api.get<ComputeUsage>(`/workspaces/${ws}/compute/usage`).then((r) => r.data),
+  putQuota: (projectId: string, body: ProjectComputeQuotaWrite) =>
+    api.put<ProjectComputeQuota>(`/projects/${projectId}/compute-quota`, body).then((r) => r.data),
+  deleteQuota: (projectId: string) =>
+    api.delete<void>(`/projects/${projectId}/compute-quota`).then((r) => r.data),
+};
+
+/** SQL editor: read-only runs on a connection or an uploaded file, visual designs, saved queries. */
+export const queriesApi = {
+  run: (workspace_id: string, body: QueryRunBody) =>
+    api.post<QueryResult>(`/workspaces/${workspace_id}/queries/run`, body, { timeout: 150_000 }).then((r) => r.data),
+  compile: (
+    workspace_id: string,
+    body: QuerySource & { spec: QuerySpec; parameters?: QueryParamDef[] },
+  ) =>
+    api
+      .post<{ sql: string; dialect: string }>(`/workspaces/${workspace_id}/queries/compile`, body)
+      .then((r) => r.data),
+  schema: (workspace_id: string, source: QuerySource) =>
+    api
+      .get<QuerySchema>(`/workspaces/${workspace_id}/queries/schema`, {
+        params: { connection_id: source.connection_id ?? undefined, data_source_id: source.data_source_id ?? undefined },
+      })
+      .then((r) => r.data),
+  columns: (workspace_id: string, connection_id: string, table: string) =>
+    api
+      .get<{ table: string; columns: QueryColumn[] }>(`/workspaces/${workspace_id}/queries/schema/columns`, {
+        params: { connection_id, table },
+      })
+      .then((r) => r.data.columns),
+  saved: {
+    list: (workspace_id: string, params: { q?: string } = {}) =>
+      api
+        .get<{ items: SavedQuery[]; total: number }>(`/workspaces/${workspace_id}/queries/saved`, { params })
+        .then((r) => r.data),
+    get: (workspace_id: string, id: string) =>
+      api.get<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    create: (workspace_id: string, body: SavedQueryCreate) =>
+      api.post<SavedQuery>(`/workspaces/${workspace_id}/queries/saved`, body).then((r) => r.data),
+    update: (workspace_id: string, id: string, body: Partial<SavedQueryCreate>) =>
+      api.patch<SavedQuery>(`/workspaces/${workspace_id}/queries/saved/${id}`, body).then((r) => r.data),
+    remove: (workspace_id: string, id: string) =>
+      api.delete<void>(`/workspaces/${workspace_id}/queries/saved/${id}`).then((r) => r.data),
+    versions: (workspace_id: string, id: string) =>
+      api
+        .get<{ items: SavedQueryVersion[]; current: number }>(`/workspaces/${workspace_id}/queries/saved/${id}/versions`)
+        .then((r) => r.data),
+    run: (
+      workspace_id: string,
+      id: string,
+      body: { params?: Record<string, unknown>; limit?: number | null },
+      version?: number,
+    ) =>
+      api
+        .post<QueryResult>(`/workspaces/${workspace_id}/queries/saved/${id}/run`, body, {
+          params: { version },
+          timeout: 150_000,
+        })
+        .then((r) => r.data),
+  },
 };

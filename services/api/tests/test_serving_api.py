@@ -608,9 +608,14 @@ def test_rollout_respects_approvals_and_split_cap(world: World, fake, monkeypatc
     assert r.status_code == 404
     from pycaret_server import model_approvals
 
+    # Approvals on (decisions 2026-12-09): a rollout is allowed once the challenger is approved.
     monkeypatch.setattr(model_approvals, "is_required", lambda db, ws: True)
+    monkeypatch.setattr(model_approvals, "model_is_approved", lambda db, ws, pid: False)
     r = w.client.post(url, json={"challenger_id": cid}, headers=w.h("admin"))
-    assert r.status_code == 409 and r.json()["code"] == "rollout_needs_approval_off"
+    assert r.status_code == 409 and r.json()["code"] == "challenger_not_approved"
+    monkeypatch.setattr(model_approvals, "model_is_approved", lambda db, ws, pid: True)
+    r = w.client.post(url, json={"challenger_id": cid}, headers=w.h("admin"))
+    assert r.status_code == 201, r.text
 
 
 # ================================================================== async

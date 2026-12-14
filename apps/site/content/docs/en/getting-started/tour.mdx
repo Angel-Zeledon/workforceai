@@ -13,14 +13,9 @@ mymlflow has two levels: the **workspace** and, inside it, the **project**. The 
 
 A **workspace** is where your team's data, models and deployments live. A **project** groups the work on one machine learning problem: its pipelines, runs, and the models and endpoints that come out of them. You can belong to several workspaces, and a workspace holds many projects. See [Workspaces and projects](/docs/concepts/workspaces-and-projects/) for what lives at which level.
 
-The sidebar changes with the level you are on.
+The sidebar is the same on both levels. It has seven groups: **Home**, **Data**, **Analyze**, **Build**, **AI**, **Ship** and **Automate**, with **Settings** at the bottom. Items that live inside a project (such as **Recipes** and **Runs**) open the current project, or the workspace-wide list when no project is picked. Your persona preset decides which groups come first and start open; see [Your menu and home page](/docs/getting-started/menu-and-home/).
 
-| Level | Sidebar items |
-|---|---|
-| Workspace | **Projects**, **Data**, **Models**, **Deployments**, and **Settings** at the bottom |
-| Project | **Overview**, **Data**, **Pipelines**, **Runs**, **Models**, **Deployments**, and **Settings** at the bottom |
-
-The six project items follow the order of the work: add **Data**, build a **Pipeline**, train it to get **Runs**, register the best result as a **Model**, and publish it as a **Deployment**. Datasets belong to the workspace and are shared by its projects, so **Data** shows the same list at both levels. At project level, **Models** shows only the models of that project; select **Show all projects** to see the whole workspace.
+Datasets belong to the workspace and are shared by its projects, so **Datasets** shows the same list at both levels. At project level, **Models** shows only the models of that project; select **Show all projects** to see the whole workspace.
 
 ## The sidebar and the context switcher
 
@@ -32,9 +27,9 @@ Under the mymlflow logo is the **context switcher**: a card with the workspace n
 
 On the list of workspaces, the account pages and the platform admin pages, the card shows **Choose a workspace**, or keeps the last workspace you were in.
 
-The item for the page you are on is highlighted. This also works on pages with a flat address: a run keeps **Runs** highlighted and a deployment keeps **Deployments** highlighted. Use **Collapse sidebar** at the bottom to shrink the sidebar to icons, and **Expand sidebar** to bring it back.
+The item for the page you are on is highlighted. This also works on pages with a flat address: a run keeps **Runs** highlighted and an endpoint keeps **Endpoints** highlighted. Select a group name to open or close it. Use **Collapse sidebar** at the top to shrink the sidebar to one icon per group, and **Expand sidebar** to bring it back.
 
-**Settings** sits at the bottom of the sidebar on both levels. It opens the workspace settings hub: general settings, members, usage and plan, connections and secrets, integrations, automation and templates.
+**Settings** sits at the bottom of the sidebar on both levels. It opens the workspace settings hub, which keeps administration only: general settings, members, roles, security, sign-in, usage and limits, connections and secrets, integrations, workers and environments.
 
 <Screenshot src="/docs/img/app-shell-en.webp" alt="A project page: the sidebar with the context switcher, the breadcrumb, the flow bar and the page header" />
 

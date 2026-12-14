@@ -17,6 +17,7 @@
  *   - We also fire onSubmitted so the parent can open the event drawer.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,9 @@ import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText'
 import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { HpoRunOptions } from '@/components/HpoRunOptions';
+import { HpoSpaceEditor } from '@/components/HpoSpaceEditor';
+import { cleanSpace, validateSpace } from '@/components/hpoSpace';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
@@ -126,10 +130,16 @@ function HpoTuneDialog({
     enabled: open,
   });
   const [metric, setMetric] = useState(defaults.objectives[0]?.metric ?? '');
-  const [trials, setTrials] = useState(defaults.max_trials);
+  const [trialsText, setTrialsText] = useState(String(defaults.max_trials));
   const [sampler, setSampler] = useState(defaults.sampler || 'tpe');
   const [pruner, setPruner] = useState('none');
+  const [space, setSpace] = useState(defaults.space);
+  const [agentId, setAgentId] = useState('');
+  const [trainBest, setTrainBest] = useState(false);
+  const spaceErrors = validateSpace(space);
   const maxTrials = options.data?.limits.max_trials;
+  // Typed freely (an empty box is allowed while typing); clamped to the plan's limit when sent.
+  const trials = Math.max(1, Math.min(maxTrials ?? 500, Math.round(Number(trialsText)) || 1));
   const direction =
     options.data?.metrics.find((m) => m.metric === metric)?.direction ??
     defaults.objectives[0]?.direction ??
@@ -137,9 +147,11 @@ function HpoTuneDialog({
   const mut = useMutation({
     mutationFn: () =>
       hpoApi.create(projectId, {
+        ...(agentId ? { agent_id: agentId } : {}),
+        ...(trainBest ? { train_best: true } : {}),
         source_trial_id: trialId,
         spec: {
-          space: defaults.space,
+          space: cleanSpace(space),
           objectives: [{ metric, direction }],
           sampler: { name: sampler },
           pruner: pruner === 'none' ? null : { name: pruner },
@@ -170,9 +182,9 @@ function HpoTuneDialog({
         {options.isPending ? <p className="text-sm text-ink-500">{t('tune.loading')}</p> : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor={`${uid}-metric`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+            <HelpLabel htmlFor={`${uid}-metric`} help="runs.taTuneGoal">
               {t('tune.goal')}
-            </label>
+            </HelpLabel>
             <select id={`${uid}-metric`} className="input" value={metric} onChange={(e) => setMetric(e.target.value)}>
               {(options.data?.metrics ?? defaults.objectives).map((m) => (
                 <option key={m.metric} value={m.metric}>
@@ -182,23 +194,27 @@ function HpoTuneDialog({
             </select>
           </div>
           <div>
-            <label htmlFor={`${uid}-trials`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+            <HelpLabel htmlFor={`${uid}-trials`} help="runs.taTrials">
               {t('tune.trials')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-trials`}
               type="number"
               min={1}
               max={maxTrials}
               className="input"
-              value={trials}
-              onChange={(e) => setTrials(Math.max(1, Math.min(maxTrials ?? 500, Number(e.target.value) || 1)))}
+              value={trialsText}
+              onChange={(e) => setTrialsText(e.target.value)}
+              onBlur={() => setTrialsText(String(trials))}
             />
           </div>
           <div>
-            <label htmlFor={`${uid}-sampler`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
-              {t('tune.sampler')} <HelpTip id="runs.hpoSampler" />
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${uid}-sampler`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+                {t('tune.sampler')}
+              </label>
+              <HelpTip id="runs.hpoSampler" />
+            </div>
             <select id={`${uid}-sampler`} className="input" value={sampler} onChange={(e) => setSampler(e.target.value)}>
               {(options.data?.samplers ?? [{ name: sampler, available: true }]).map((sm) => (
                 <option key={sm.name} value={sm.name} disabled={!sm.available}>
@@ -209,9 +225,12 @@ function HpoTuneDialog({
             </select>
           </div>
           <div>
-            <label htmlFor={`${uid}-pruner`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
-              {t('tune.pruner')} <HelpTip id="runs.hpoPruner" />
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${uid}-pruner`} className="mb-1 inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+                {t('tune.pruner')} 
+              </label>
+              <HelpTip id="runs.hpoPruner" />
+            </div>
             <select id={`${uid}-pruner`} className="input" value={pruner} onChange={(e) => setPruner(e.target.value)}>
               <option value="none">{t('dialog.pruner_none')}</option>
               {(options.data?.pruners ?? []).map((p) => (
@@ -222,6 +241,15 @@ function HpoTuneDialog({
             </select>
           </div>
         </div>
+        <HpoSpaceEditor space={space} onChange={setSpace} rangesOnly />
+        <HpoRunOptions
+          wsId={workspaceId}
+          agentId={agentId}
+          onAgent={setAgentId}
+          trainBest={trainBest}
+          onTrainBest={setTrainBest}
+          canTrainBest={defaults.objectives.length === 1}
+        />
         {mut.error && (
           <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
@@ -229,7 +257,7 @@ function HpoTuneDialog({
           onClose={onClose}
           submitting={mut.isPending}
           submitLabel={t('tune.start')}
-          disabled={!options.data || !metric}
+          disabled={!options.data || !metric || space.length === 0 || spaceErrors.length > 0}
         />
       </form>
     </Dialog>
@@ -303,9 +331,9 @@ function LegacyTuneDialog({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor={`${uid}-iter`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-iter`} help="runs.taIterations">
               {t('trialActions.iterations')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-iter`}
               aria-describedby={`${uid}-iter-hint`}
@@ -321,9 +349,9 @@ function LegacyTuneDialog({
             </p>
           </div>
           <div>
-            <label htmlFor={`${uid}-optimize`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-optimize`} help="runs.taOptimize">
               {t('trialActions.optimize')}
-            </label>
+            </HelpLabel>
             <select
               id={`${uid}-optimize`}
               aria-describedby={`${uid}-optimize-hint`}
@@ -433,9 +461,9 @@ export function EnsembleDialog({
             <p id={`${uid}-method-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">{t('trialActions.methodHint')}</p>
           </div>
           <div>
-            <label htmlFor={`${uid}-n`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-n`} help="runs.taEstimators">
               {t('trialActions.estimators')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-n`}
               aria-describedby={`${uid}-n-hint`}
@@ -888,7 +916,7 @@ export function StackDialog({
           nameOf={nameOf}
         />
         <div>
-          <label htmlFor={`${uid}-meta`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('trialActions.metaLearner')}</label>
+          <HelpLabel htmlFor={`${uid}-meta`} help="runs.metaLearner">{t('trialActions.metaLearner')}</HelpLabel>
           <select
             id={`${uid}-meta`}
             aria-describedby={`${uid}-meta-hint`}

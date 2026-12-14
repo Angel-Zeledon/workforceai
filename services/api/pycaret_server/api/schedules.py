@@ -65,6 +65,9 @@ _VALID_KINDS = {
     # Data validation suite run (own endpoints: /validation/suites/{id}/schedule).
     "data_validation",
 
+    # Stored data contract check (own endpoints: /data-sources/{id}/contract/schedule).
+    "data_contract_check",
+
     # Wave 13 — a parameterised notebook run on a compute agent.
     "notebook_run",
 }
@@ -196,6 +199,18 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
                 status.HTTP_400_BAD_REQUEST,
                 "validation_suite_target_not_in_workspace",
                 f"validation suite {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
+            )
+    elif kind == "data_contract_check":
+        from pycaret_server.contracts.models import DataContract
+
+        contract = db.get(DataContract, target_id)
+        if contract is None or contract.workspace_id != workspace_id:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "data_source_target_id_not_in_workspace",
+                f"data contract {target_id!r} not in workspace {workspace_id!r}",
                 target_id=target_id,
                 workspace_id=workspace_id,
             )

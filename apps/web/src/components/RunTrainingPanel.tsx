@@ -5,6 +5,7 @@
 import { FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
+import { RunReproCard } from '@/components/RunReproCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { TrainingChart } from '@/components/TrainingChart';
 import { TrainingSetupCard } from '@/components/TrainingSetupCard';
@@ -51,6 +52,7 @@ export function RunTrainingPanel({
       )}
 
       <TrainingSetupCard data={data} />
+      <RunReproCard runId={runId} terminal={!pending} />
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">

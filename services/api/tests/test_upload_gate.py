@@ -210,7 +210,9 @@ def test_expired_and_revoked_tokens(world):
 
 def test_refresh_token_is_not_an_access_token(world):
     client, _headers, ws = world
-    from pycaret_server.auth.tokens import _settings as s
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
 
     claims = jwt.decode(_mint(), s.jwt_secret, algorithms=[s.jwt_algorithm])
     claims["typ"] = "refresh"

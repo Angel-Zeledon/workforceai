@@ -68,7 +68,8 @@
       "categorical": "Opción",
       "bool": "Sí / no"
     },
-    "samplerOff": "No instalado"
+    "samplerOff": "No instalado",
+    "skipParam": "Dejar {{name}} fuera de la búsqueda"
   },
   "detail": {
     "back": "Todos los estudios",
@@ -132,5 +133,20 @@
     "pruner": "Parada temprana",
     "start": "Iniciar búsqueda",
     "loading": "Cargando valores predeterminados"
+  },
+  "space": {
+    "err": {
+      "name": "Ponle un nombre a cada parámetro.",
+      "duplicate": "{{name}} aparece dos veces.",
+      "number": "{{name}}: escribe un número en Desde y en Hasta.",
+      "order": "{{name}}: Desde debe ser menor que Hasta.",
+      "integer": "{{name}}: un parámetro entero necesita números enteros.",
+      "log": "{{name}}: la escala logarítmica necesita valores mayores que 0.",
+      "choices": "{{name}}: da al menos dos opciones distintas.",
+      "when": "{{name}}: el parámetro de Solo cuando debe estar antes en la lista."
+    }
+  },
+  "run": {
+    "trainBest": "Entrenar los mejores parámetros al terminar el estudio"
   }
 }

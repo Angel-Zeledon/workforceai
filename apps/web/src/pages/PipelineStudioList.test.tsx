@@ -279,7 +279,7 @@ describe('<PipelineStudioList>', () => {
     await waitFor(() =>
       expect(screen.getByRole('option', { name: 'species' })).toBeInTheDocument(),
     );
-    await user.selectOptions(screen.getByLabelText(/target column/i), 'species');
+    await user.selectOptions(screen.getByLabelText(/^target column/i), 'species');
     await user.click(screen.getByRole('button', { name: /create pipeline/i }));
 
     await waitFor(() => expect(createSpecMock).toHaveBeenCalled());
@@ -366,7 +366,7 @@ describe('<PipelineStudioList>', () => {
     await userEvent.click(await screen.findByRole('button', { name: /duplicate churn recipe/i }));
     await screen.findByRole('option', { name: 'second.csv' });
     await userEvent.selectOptions(screen.getByLabelText('Dataset'), 'src-2');
-    await userEvent.type(screen.getByLabelText(/target column/i), 'y');
+    await userEvent.type(screen.getByLabelText(/^target column/i), 'y');
     await userEvent.click(screen.getByRole('button', { name: /^duplicate$/i }));
     await waitFor(() =>
       expect(cloneMock).toHaveBeenCalledWith('spec-1', {

@@ -1,0 +1,91 @@
+---
+title: "Requests to data science"
+description: "Ask the data-science team for a model or an analysis from a query, a pivot, a dashboard or a dataset; follow it until the answer is linked back."
+status: complete
+updated: "2026-12-13"
+---
+
+A **request** is a question for the data-science team with what you were looking at attached. The team accepts it, works on it and links the answer back, so the conversation, the data and the result stay in one place. Open it from **Data > Requests**.
+
+## Ask
+
+Select **Ask data science** on the Ask your data panel, the SQL editor (on a saved query), Explore (on a saved pivot or a dataset) or a dashboard, or **New request** on the Requests page. The form asks for:
+
+| Field | Meaning |
+| --- | --- |
+| Title and question | What you want to know and what you will decide with the answer. |
+| Target metric | The number the answer should move or explain (optional). |
+| Priority and due date | Low, normal, high or urgent; open requests past their due date show as overdue. |
+| Assign to | A member who works on models. Empty means the whole team is told. |
+
+The request keeps a link to its context (a saved query, a pivot, a dashboard or a dataset) and a small snapshot of it, such as the SQL text, so it still reads well after the original changes. Anyone who can run analyses can ask: that includes the analyst role. Read-only roles cannot.
+
+## Status
+
+`open` then `accepted`, `in progress` and `delivered`. A request can also be `declined` (with a reason) by the team or `cancelled` by the person who asked, and a closed one can be reopened.
+
+## The team's side
+
+Members with a role that works on models (data scientist, ML engineer, member, admin) see the actions on the request:
+
+- **Accept** takes it and, if you leave the options on, opens a **draft project** (the assignee owns it, the requester can read it), keeps the data behind the question as a **versioned dataset** and writes a **brief**. A failing dataset never blocks the acceptance: the request says what failed.
+- **Brief**: a plain template by default. **Draft with the assistant** asks your workspace's own language model for a proposal. It is advisory: nothing is saved until a person reads, edits and saves it.
+- **Link** the run, experiment, model, deployment, dashboard, project, dataset, query or pivot that answers it. Links are checked against the workspace and written to the lineage graph.
+- **Deliver** needs at least one link or a note. **Decline** needs a reason.
+
+Everyone in the workspace can comment; write `@name` to notify a member. Status changes, assignments, deliveries and mentions reach the people involved through the inbox when it is available on the server.
+
+## Keep a query or pivot as a dataset
+
+On a saved query (SQL editor) or a saved pivot (Explore), **Keep as dataset** makes a recipe that writes the result as the next version of one dataset:
+
+- **Once or on a schedule**: only now, hourly, daily or weekly (UTC). A schedule respects the evaluation account's minimum interval.
+- **Versions are immutable.** A run that returns exactly the same rows writes nothing. A scheduled run whose columns changed in a breaking way is **held** until a person accepts it in the dataset, so models trained on it do not break silently.
+- **Runs as its owner.** Every run, scheduled ones included, uses the owner's access. If the owner loses write access the run stops and says so; another member can **take it over**.
+- **Row security carries over.** If the dataset a query or pivot reads has row-security policies, the new dataset gets copies, and nothing is written if the result lacks a policy's column.
+- **Lineage**: the query or pivot, and the dataset it reads, point to the new dataset version in the lineage graph.
+
+A pivot is flattened to a table: the row dimensions first, then one column per measure (and per column-dimension value). Subtotals and totals are left out.
+
+## Evaluation limits
+
+When `PYCARET_EVALUATION_MODE` is on, every feature is available with caps, shown on **Usage and limits**:
+
+| Cap | Default | Meaning |
+| --- | --- | --- |
+| `max_open_requests` | 20 | Requests that are open, accepted or in progress. |
+| `max_materializations` | 10 | Dataset recipes a workspace keeps. |
+| `max_materialize_rows` | 50000 | Most rows one run writes; a longer result is cut and the version says so. |
+
+## API and SDK
+
+Routes are under `/api/v1/workspaces/{workspace_id}`.
+
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /requests`, `GET/PATCH /requests/{id}` | List, ask, read and edit. |
+| `POST /requests/{id}/accept`, `start`, `decline`, `deliver`, `cancel`, `reopen`, `assign` | Status flow. |
+| `POST /requests/{id}/links`, `DELETE /requests/{id}/links/{kind}/{item_id}` | Deliverables. |
+| `POST /requests/{id}/comments`, `PUT /requests/{id}/brief` | Conversation and brief. |
+| `POST /api/v1/llm/workspaces/{ws}/requests/{id}/brief-draft` | Advisory brief draft. |
+| `POST /queries/saved/{id}/materialize`, `POST /pivots/{id}/materialize` | Make a recipe (and run it). |
+| `GET /materializations`, `GET/PATCH/DELETE /materializations/{id}` | Recipes. |
+| `POST /materializations/{id}/run`, `PUT /materializations/{id}/schedule`, `POST /materializations/{id}/take-over`, `GET /materializations/{id}/versions` | Run, schedule, take over, versions. |
+
+```python
+from mlflow_es import Client
+
+client = Client.from_environment()
+ws = client.workspaces.list()[0]["id"]
+
+req = client.requests.create(ws, "Why do renewals drop?", "Which accounts are at risk?",
+                             target_metric="renewal_rate", context_kind="query", context_id=query_id)
+client.requests.comment(ws, req["id"], "Can you split by region?")
+
+df = client.queries.frame(ws, query_id)                         # needs pandas
+recipe = client.queries.materialize(ws, query_id, frequency="daily")
+client.queries.versions(ws, recipe["id"])
+
+client.requests.accept(ws, req["id"])
+client.requests.deliver(ws, req["id"], links=[{"kind": "registered_model", "id": model_id}])
+```

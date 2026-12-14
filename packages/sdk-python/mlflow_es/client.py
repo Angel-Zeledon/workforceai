@@ -12,11 +12,20 @@ from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
 from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
+from mlflow_es.breadth import BiasMitigation, CustomEstimators, ModelMetrics, NeuralNetworks, VisionFinetuning
 from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
+from mlflow_es.agents import Agents
+from mlflow_es.queries import Queries
+from mlflow_es.ragops import AgentEval, Guardrails, RagOps
+from mlflow_es.requests import Requests
+from mlflow_es.reproducibility import Costs, Repro
 from mlflow_es.resources import (
     Auth,
+    Compute,
     DataQuality,
+    Automl,
+    Governance,
     Datasets,
     Deployments,
     Drift,
@@ -27,15 +36,18 @@ from mlflow_es.resources import (
     Labeling,
     FeatureStore,
     ModelPackages,
+    Integrations,
     Models,
     Pipelines,
     Notebooks,
     Projects,
     Runs,
     TrainingEnvironments,
+    TrainingRegistry,
     TrainingJobs,
     Serving,
     DeployTargets,
+    Scale,
     Workspaces,
 )
 from mlflow_es.tracking._client import TrackingClient
@@ -171,21 +183,44 @@ class Client:
         self.finetuning = FineTuning(self._http)
         self.labeling = Labeling(self._http)
         self.data_quality = DataQuality(self._http)
+        self.governance = Governance(self._http)
         self.feature_store = FeatureStore(self._http)
         self.prompts = Prompts(self._http)
         self.traces = Traces(self._http)
+        self.ragops = RagOps(self._http)
+        self.guardrails = Guardrails(self._http)
+        self.agent_eval = AgentEval(self._http, self.ragops)
+        #: AI agents (agents-ship): build, run, publish, trigger, memory, evaluation.
+        self.agents = Agents(self._http)
         self.training_environments = TrainingEnvironments(self._http)
+        self.training_registry = TrainingRegistry(self._http)
         self.training_jobs = TrainingJobs(self._http)
+        #: Managed compute: Kubernetes clusters, pools, project quotas.
+        self.compute = Compute(self._http)
         self.model_packages = ModelPackages(self._http)
 
         #: Experiment tracking (runs, metrics, artifacts, logged models, search).
         self.tracking = TrackingClient(self._http)
         self.optimization = Optimization(self._http)
+        self.model_metrics = ModelMetrics(self._http)
+        self.custom_estimators = CustomEstimators(self._http)
+        self.neural_networks = NeuralNetworks(self._http)
+        self.vision_finetuning = VisionFinetuning(self._http)
+        self.bias_mitigation = BiasMitigation(self._http)
         self.serving = Serving(self._http)
         self.deploy_targets = DeployTargets(self._http)
         self.pipelines = Pipelines(self._http)
         self.orchestration = self.pipelines
         self.notebooks = Notebooks(self._http)
+        self.scale = Scale(self._http)
+        self.integrations = Integrations(self._http)
+        self.automl = Automl(self._http)
+        self.repro = Repro(self._http)
+        self.costs = Costs(self._http)
+        #: Saved queries: run them, get a DataFrame, keep a result as a versioned dataset.
+        self.queries = Queries(self._http)
+        #: Requests to the data-science team (ask, triage, deliver).
+        self.requests = Requests(self._http)
 
     # ------------------------------------------------------------ construction
 

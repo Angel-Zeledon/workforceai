@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -85,11 +86,13 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
               <option key={k} value={k}>{t(`finetune.kind.${k}`)}</option>
             ))}
           </select>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={commercialOnly} onChange={(e) => setCommercialOnly(e.target.checked)} />
-            {t('finetune.commercialOnly')}
+          <span className="inline-flex items-center gap-1.5">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={commercialOnly} onChange={(e) => setCommercialOnly(e.target.checked)} />
+              {t('finetune.commercialOnly')}
+            </label>
             <HelpTip id="runs.ftLicense" />
-          </label>
+          </span>
         </div>
         {models.data && models.data.items.length === 0 && <p className="text-sm text-neutral-500">{t('finetune.noModels')}</p>}
         <ul className="grid gap-3 md:grid-cols-2">
@@ -174,10 +177,10 @@ function ImportDialog({ wsId, model, onClose }: { wsId: string; model: Foundatio
       footer={<button type="button" className="btn-primary" disabled={m.isPending || (needsAck && !ack)} onClick={() => m.mutate()}>{t('finetune.import')}</button>}>
       {model.non_commercial && <p className="mb-2 text-sm text-red-700">{t('finetune.nonCommercialWarn')}</p>}
       {needsAck && (
-        <label className="flex items-center gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           {t('finetune.licenseAck', { license: model.license })}
-        </label>
+        </label><HelpTip id="runs.ftLicense" /></span>
       )}
       {m.error && <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage(m.error)}</p>}
     </Dialog>
@@ -221,12 +224,12 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
     <Dialog open onClose={onClose} title={t('finetune.new')} size="lg"
       footer={<button type="button" className="btn-primary" disabled={create.isPending || !base || !ds} onClick={() => create.mutate()}>{t('finetune.create')}</button>}>
       <div className="space-y-3">
-        <label className="block text-sm">{t('finetune.f.mode')} <HelpTip id="runs.ftLora" />
+        <HelpLabel help="runs.ftLora" label={t('finetune.f.mode')} className="block text-sm">
           <select className="input mt-1" value={mode} onChange={(e) => { setMode(e.target.value as FineTuneMode); setBase(''); }}>
             {MODES.filter((m) => cfg.data?.modes.includes(m) ?? true).map((m) => <option key={m} value={m}>{t(`finetune.mode.${m}`)}</option>)}
           </select>
-        </label>
-        <label className="block text-sm">{t('finetune.f.base')} <HelpTip id="runs.ftBase" />
+        </HelpLabel>
+        <HelpLabel help="runs.ftBase" label={t('finetune.f.base')} className="block text-sm">
           {mode === 'hosted' ? (
             <input className="input mt-1" value={base} onChange={(e) => setBase(e.target.value)} />
           ) : (
@@ -235,45 +238,45 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
               {candidates.map((m) => <option key={m.slug} value={m.slug}>{m.name} ({m.license})</option>)}
             </select>
           )}
-        </label>
+        </HelpLabel>
         {chosen && chosen.commercial_use !== 'yes' && (
-          <label className="flex items-center gap-2 text-sm">
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             {t('finetune.licenseAck', { license: chosen.license })}
-          </label>
+          </label><HelpTip id="runs.ftLicense" /></span>
         )}
-        <label className="block text-sm">{t('finetune.f.data')}
+        <HelpLabel help="runs.ftDataset" label={t('finetune.f.data')} className="block text-sm">
           <select className="input mt-1" value={ds} onChange={(e) => setDs(e.target.value)}>
             <option value="">{t('finetune.f.pick')}</option>
             {(sources.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-        </label>
+        </HelpLabel>
         {fields.map(([key, label]) => (
-          <label key={key} className="block text-sm">{t(`finetune.f.${label}` as 'finetune.f.text')}
+          <HelpLabel key={key} help="runs.ftColumn" label={t(`finetune.f.${label}` as 'finetune.f.text')} className="block text-sm">
             <input className="input mt-1" value={cols[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
-          </label>
+          </HelpLabel>
         ))}
-        <label className="block text-sm">{t('finetune.f.epochs')} <HelpTip id="runs.ftEpochs" />
+        <HelpLabel help="runs.ftEpochs" label={t('finetune.f.epochs')} className="block text-sm">
           <input className="input mt-1 max-w-[8rem]" inputMode="numeric" value={epochs} onChange={(e) => setEpochs(e.target.value)} />
-        </label>
+        </HelpLabel>
         {mode === 'hosted' ? (
-          <label className="block text-sm">{t('finetune.f.provider')} <HelpTip id="runs.ftHosted" />
+          <HelpLabel help="runs.ftHosted" label={t('finetune.f.provider')} className="block text-sm">
             <select className="input mt-1" value={provider} onChange={(e) => setProvider(e.target.value)}>
               <option value="">{t('finetune.f.pick')}</option>
               {(cfg.data?.providers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>
+          </HelpLabel>
         ) : (
-          <label className="block text-sm">{t('finetune.f.agent')} <HelpTip id="runs.ftVram" />
+          <HelpLabel help="runs.ftVram" label={t('finetune.f.agent')} className="block text-sm">
             <select className="input mt-1" value={agent} onChange={(e) => setAgent(e.target.value)}>
               <option value="">{(cfg.data?.agents.length ?? 0) === 0 ? t('finetune.f.noAgent') : t('finetune.f.pick')}</option>
               {(cfg.data?.agents ?? []).filter((a) => a.status === 'online').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
-          </label>
+          </HelpLabel>
         )}
-        <label className="block text-sm">{t('finetune.f.name')}
+        <HelpLabel help="runs.ftName" label={t('finetune.f.name')} className="block text-sm">
           <input className="input mt-1" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+        </HelpLabel>
         {create.error && <p role="alert" className="text-sm text-red-600">{errorMessage(create.error)}</p>}
       </div>
     </Dialog>

@@ -16,7 +16,16 @@ spec:
       labels:
         {{- include "pycaret.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: web
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
+      automountServiceAccountToken: false
+      {{- include "pycaret.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.web.podSecurityContext | nindent 8 }}
+      {{- include "pycaret.podScheduling" (dict "root" . "c" .Values.web "component" "web" "inherit" true) | nindent 6 }}
       containers:
         - name: web
           image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.web.image) }}
@@ -24,11 +33,29 @@ spec:
           ports:
             - containerPort: 8080
               name: http
+          securityContext:
+            {{- toYaml .Values.web.securityContext | nindent 12 }}
           env:
             - name: PYCARET_API_BASE_URL
               value: "http://{{ include "pycaret.api.name" . }}:{{ .Values.api.service.port }}"
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: 20
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
 ---
 apiVersion: v1
 kind: Service

@@ -5,17 +5,19 @@
  * and the name its model is saved under. One column; an uploaded folder is
  * sent first, then the job.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
-import { computeAgentsApi, connectionsApi, dataSourcesApi, datasetsApi, gitApi } from '@/api/endpoints';
+import { computeAgentsApi, computePoolsApi, connectionsApi, dataSourcesApi, datasetsApi, gitApi } from '@/api/endpoints';
 import { trainingCodeApi, trainingJobsApi } from '@/api/training';
 import { EnvironmentPicker } from '@/components/training/EnvironmentPicker';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { TrainingJobEstimate } from '@/components/estimate/TrainingJobEstimate';
 import { AgentStatus } from '@/pages/ComputeAgents';
 import { KeyValueRows } from '@/components/training/KeyValueRows';
 import {
@@ -60,9 +62,9 @@ function InputRowEditor({
     <div className="space-y-2 rounded-lg border border-ink-200 p-3 dark:border-ink-800">
       <div className="grid gap-2 sm:grid-cols-3">
         <div>
-          <label className="field" htmlFor={`input-source-${index}`}>
+          <HelpLabel htmlFor={`input-source-${index}`} help="data.dataSource">
             {t('form.inputSource')}
-          </label>
+          </HelpLabel>
           <select
             id={`input-source-${index}`}
             className="input"
@@ -85,9 +87,9 @@ function InputRowEditor({
           </select>
         </div>
         <div>
-          <label className="field" htmlFor={`input-version-${index}`}>
+          <HelpLabel htmlFor={`input-version-${index}`} help="data.version">
             {t('form.inputVersion')}
-          </label>
+          </HelpLabel>
           <select
             id={`input-version-${index}`}
             className="input"
@@ -104,9 +106,9 @@ function InputRowEditor({
           </select>
         </div>
         <div>
-          <label className="field" htmlFor={`input-name-${index}`}>
+          <HelpLabel htmlFor={`input-name-${index}`} help="training.trnInputName">
             {t('form.inputName')}
-          </label>
+          </HelpLabel>
           <div className="flex items-center gap-2">
             <input
               id={`input-name-${index}`}
@@ -157,6 +159,13 @@ export function NewTrainingJob() {
     enabled: !!wsId,
   });
 
+  const pools = useQuery({
+    queryKey: ['compute-overview', wsId],
+    queryFn: () => computePoolsApi.overview(wsId),
+    enabled: !!wsId,
+  });
+  const trainingPools = (pools.data?.pools ?? []).filter((p) => p.enabled && p.purposes.includes('training'));
+
   const errors = validateTrainingForm(form);
   const shown = (id: string): string | null => {
     const e: FieldError | undefined = tried ? errors[id] : undefined;
@@ -179,7 +188,23 @@ export function NewTrainingJob() {
   const invalid = Object.keys(errors).length > 0;
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-  const field = (id: string, label: ReactNode, input: ReactNode, hint?: ReactNode, help?: HelpId) => (
+  const FIELD_HELP: Record<string, HelpId> = {
+    name: 'training.trnJobName',
+    repositoryId: 'workspace.gitRepository',
+    ref: 'training.trnGitRef',
+    file: 'training.trnCodeArchive',
+    subdir: 'training.trnSubdir',
+    environmentId: 'training.environment',
+    cpu: 'training.trnCpu',
+    memoryGb: 'training.trnMemory',
+    gpuCount: 'training.trnGpuCount',
+    gpuType: 'training.trnGpuType',
+    nodes: 'training.trnNodes',
+    processesPerNode: 'training.trnProcesses',
+  };
+  const field = (id: string, label: ReactNode, input: ReactNode, hint?: ReactNode, helpOverride?: HelpId) => {
+    const help = helpOverride ?? FIELD_HELP[id];
+    return (
     <div>
       <div className="flex items-center gap-1">
         <label className="field" htmlFor={id}>
@@ -191,7 +216,8 @@ export function NewTrainingJob() {
       {hint ? <p className="hint mt-1">{hint}</p> : null}
       {shown(id) ? <p className="error">{shown(id)}</p> : null}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -223,8 +249,9 @@ export function NewTrainingJob() {
           )}
 
           <fieldset>
-            <legend className="field">
+            <legend className="field inline-flex items-center gap-1">
               {t('form.source')}
+              <HelpTip id="training.codeSource" />
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {(['git', 'upload'] as const).map((k) => (
@@ -526,6 +553,55 @@ export function NewTrainingJob() {
             )}
           </fieldset>
 
+          {trainingPools.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="field">
+                <WithHelp id="workspace.computePools">{t('form.computePool')}</WithHelp>
+              </legend>
+              <select
+                id="poolId"
+                aria-label={t('form.computePool')}
+                className="input"
+                value={form.poolId}
+                onChange={(e) => set({ poolId: e.target.value, checkpoint: !!trainingPools.find((p) => p.id === e.target.value)?.spot })}
+              >
+                <option value="">{t('form.computePoolNone')}</option>
+                {trainingPools.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {form.poolId && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="field" htmlFor="spot">
+                      <WithHelp id="workspace.poolSpot">{t('form.spot')}</WithHelp>
+                    </label>
+                    <select
+                      id="spot"
+                      className="input"
+                      value={form.spot}
+                      onChange={(e) => set({ spot: e.target.value as TrainingFormState['spot'] })}
+                    >
+                      {(['never', 'prefer', 'require'] as const).map((k) => (
+                        <option key={k} value={k}>
+                          {t(`form.spotMode.${k}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="mt-6 inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.checkpoint} onChange={(e) => set({ checkpoint: e.target.checked })} />
+                    {t('form.checkpoint')}
+                  </label>
+                </div>
+              )}
+              {form.poolId && <p className="hint">{t('form.checkpointHint')}</p>}
+            </fieldset>
+          )}
+
+          {!form.poolId && (
           <fieldset>
             <legend className="field">
               <WithHelp id="training.agentPins">{t('form.agents')}</WithHelp>
@@ -559,11 +635,12 @@ export function NewTrainingJob() {
               </>
             )}
           </fieldset>
+          )}
         </section>
 
         <section className={SECTION} aria-labelledby="tj-limits">
           <h2 id="tj-limits" className={H2}>
-            {t('form.limits')}
+            <WithHelp id="training.trnLimits">{t('form.limits')}</WithHelp>
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {field(
@@ -608,6 +685,15 @@ export function NewTrainingJob() {
             'training.registerAs',
           )}
         </section>
+
+        <TrainingJobEstimate
+          workspaceId={wsId}
+          nodes={form.distribution === 'none' ? '1' : form.nodes}
+          gpuCount={form.gpuCount}
+          cpu={form.cpu}
+          memoryGb={form.memoryGb}
+          timeoutMinutes={form.timeoutMinutes}
+        />
 
         {tried && invalid ? (
           <p role="alert" className="error">

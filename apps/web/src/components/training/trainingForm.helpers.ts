@@ -44,6 +44,10 @@ export interface TrainingFormState {
   nodes: string;
   processesPerNode: string;
   agentIds: string[];
+  /** '' = bring-your-own agents; else a compute pool of the workspace. */
+  poolId: string;
+  spot: 'never' | 'prefer' | 'require';
+  checkpoint: boolean;
   maxRetries: string;
   timeoutMinutes: string;
   registerName: string;
@@ -70,6 +74,9 @@ export const EMPTY_FORM: TrainingFormState = {
   nodes: '1',
   processesPerNode: '1',
   agentIds: [],
+  poolId: '',
+  spot: 'never',
+  checkpoint: false,
   maxRetries: '0',
   timeoutMinutes: '240',
   registerName: '',
@@ -242,7 +249,9 @@ export function buildTrainingJobBody(
   const env = rowsToObject(f.envVars, (v) => v);
   if (env) body.env = env;
   if (f.connectionIds.length) body.connection_ids = [...f.connectionIds];
-  if (f.agentIds.length) body.agent_ids = [...f.agentIds];
+  if (f.poolId) {
+    body.compute = { pool_id: f.poolId, spot: f.spot, checkpoint: { enabled: f.checkpoint } };
+  } else if (f.agentIds.length) body.agent_ids = [...f.agentIds];
   if (f.registerName.trim()) body.register = { name: f.registerName.trim() };
   return body;
 }

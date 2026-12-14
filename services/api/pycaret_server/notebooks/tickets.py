@@ -1,6 +1,7 @@
 """Signed, short-lived tickets for the notebook proxy (HMAC-SHA256 over the JWT secret).
 
 - ``enter`` (60 s): in the URL the app opens on the notebook origin; the ``enter`` route trades it for
+- ``ssh`` (60 s): minted by an authenticated call, presented once on the SSH WebSocket (no cookie there).
 - ``proxy`` (cookie, ``notebook_proxy_ticket_ttl_seconds``): HttpOnly cookie scoped to one server's proxy path.
 
 A ticket names ONE server and ONE user and a purpose, so a cookie for server A opens nothing else and
@@ -19,7 +20,9 @@ from pycaret_server.config import get_settings
 
 ENTER = "enter"
 PROXY = "proxy"
+SSH = "ssh"
 ENTER_TTL = 60
+SSH_TTL = 60
 
 
 def _key() -> bytes:
@@ -36,7 +39,7 @@ def _unb64(text: str) -> bytes:
 
 def make_ticket(server_id: str, user_id: str, purpose: str, ttl: int, *, now: float | None = None) -> str:
     body = json.dumps(
-        {"s": server_id, "u": user_id, "p": purpose, "e": int((now or time.time()) + ttl)},
+        {"s": server_id, "u": user_id, "p": purpose, "e": int((time.time() if now is None else now) + ttl)},
         separators=(",", ":"),
     ).encode("utf-8")
     sig = hmac.new(_key(), body, hashlib.sha256).digest()
@@ -63,7 +66,7 @@ def verify_ticket(token: str | None, server_id: str, purpose: str, *, now: float
     if not isinstance(data, dict) or data.get("s") != server_id or data.get("p") != purpose:
         return None
     exp = data.get("e")
-    if not isinstance(exp, int) or exp < (now or time.time()):
+    if not isinstance(exp, int) or exp < (time.time() if now is None else now):
         return None
     user = data.get("u")
     return user if isinstance(user, str) and user else None

@@ -210,6 +210,10 @@ def build_objective(db: Session, study: HpoStudy, spec: StudySpec) -> Any:
 
 
 def _evaluate_loop(study_id: str, objective: Any, worker: str, outcome: dict[str, Any]) -> None:
+    from pycaret_server.compute import trial_limits
+
+    limits = outcome.get("limits") or trial_limits.Limits()
+    project_id = outcome.get("project_id")
     while not outcome["stop"].is_set():
         db = get_session()
         try:
@@ -233,9 +237,14 @@ def _evaluate_loop(study_id: str, objective: Any, worker: str, outcome: dict[str
         result: Any = None
         pruned = False
         try:
-            result = objective(params, report)
+            # The project's trial limits (CPU threads, memory, trials at once) apply here too.
+            with trial_limits.applied(limits, project_id):
+                result = objective(params, report)
         except TrialPruned:
             pruned = True
+        except trial_limits.TrialLimitError as exc:
+            error = exc.code
+            _log.info("hpo trial %s stopped by a project limit: %s", trial_id, exc)
         except Exception as exc:  # noqa: BLE001 - one bad candidate never ends the study
             error = f"{type(exc).__name__}: {exc}"[:300]
             _log.info("hpo trial %s failed: %s", trial_id, error)
@@ -293,7 +302,14 @@ def execute(study_id: str) -> str:
             return _finish(session, study_id, "failed", "error", "hpo_data_unavailable", str(exc)[:300])
         session.close()
 
-        outcome: dict[str, Any] = {"stop": threading.Event(), "reasons": [], "give_up": None}
+        from pycaret_server.compute import trial_limits
+
+        try:
+            limits = trial_limits.resolve(session, study.project_id)
+        except Exception:  # noqa: BLE001
+            limits = trial_limits.Limits()
+        outcome: dict[str, Any] = {"stop": threading.Event(), "reasons": [], "give_up": None,
+                                   "limits": limits, "project_id": study.project_id}
         workers = max(1, spec.parallelism)
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pyc-hpo-trial") as pool:
             futures = [
@@ -349,4 +365,19 @@ def _finish(session: Session, study_id: str, status_value: str, reason: str, cod
     study.error_detail = detail[:300] if final == "failed" and detail else None
     study.finished_at = datetime.now(UTC)
     session.commit()
+    if final == "completed" and (study.spec or {}).get("train_best"):
+        _train_when_finished(session, study)
     return final
+
+
+def _train_when_finished(session: Session, study: HpoStudy) -> None:
+    """"Train best when finished": queue the fit of the best settings. A refusal (quota, no feasible
+    trial, source model gone) never fails the study: the user can still press "Train best settings"."""
+    try:
+        from pycaret_server.api.hpo import train_best_of
+
+        if study.created_by:
+            train_best_of(session, study, study.created_by)
+    except Exception:  # noqa: BLE001 - best effort by design
+        _log.warning("hpo study %s: training the best settings after the study was not possible", study.id, exc_info=True)
+        session.rollback()

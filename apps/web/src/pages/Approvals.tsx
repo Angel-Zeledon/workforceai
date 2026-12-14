@@ -19,7 +19,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 
 const STATUS_PILL: Record<ApprovalStatus, string> = {
   pending: 'pill-accent',
@@ -345,6 +345,10 @@ function ApprovalDetail({
       {approval.status === 'pending' && canWrite && (
         // A promotion to production is signed by a workspace admin only.
         <div className="space-y-2">
+          <div className="flex items-center gap-1 text-[12px] text-ink-500 dark:text-ink-400">
+            {t('approvals.commentAria')}
+            <HelpTip id="deploy.apprComment" />
+          </div>
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}

@@ -3,6 +3,7 @@
  * LLM endpoints next to the classic algorithms. Shows the fixed prompt (read-only), the
  * rows every model is scored on, and the estimated cost the user must confirm.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { useEffect } from 'react';
@@ -107,8 +108,7 @@ export function LlmCandidatesPanel({
 
       {candidates.length > 0 && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-            {t('llm.textColumn')}
+          <HelpLabel help="deploy.llmTextCol" label={t('llm.textColumn')} className="block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
             <Select
               className="mt-1"
               aria-label={t('llm.textColumn')}
@@ -117,9 +117,8 @@ export function LlmCandidatesPanel({
               options={data.text_columns.map((c) => ({ value: c, label: c }))}
               disabled={disabled}
             />
-          </label>
-          <label className="block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-            {t('llm.rows')}
+          </HelpLabel>
+          <HelpLabel help="deploy.llmRows" label={t('llm.rows')} className="block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
             <input
               type="number"
               min={1}
@@ -136,7 +135,7 @@ export function LlmCandidatesPanel({
                 {t('llm.rowsHint', { sample: data.sample_rows, holdout: data.holdout_rows })}
               </span>
             )}
-          </label>
+          </HelpLabel>
         </div>
       )}
 
@@ -147,7 +146,8 @@ export function LlmCandidatesPanel({
             className="rounded-lg border border-ink-200 p-2.5 dark:border-ink-800"
           >
             <div className="flex flex-wrap items-end gap-2">
-              <label className="min-w-[8rem] flex-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+              <div className="flex items-center gap-1">
+                <label className="min-w-[8rem] flex-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                 {t('llm.endpoint')}
                 <Select
                   className="mt-1"
@@ -161,12 +161,13 @@ export function LlmCandidatesPanel({
                   disabled={disabled}
                 />
               </label>
-              <label className="min-w-[8rem] flex-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-                <span className="inline-flex items-center gap-1">
+                <HelpTip id="workspace.llmEndpoint" />
+              </div>
+              <HelpLabel help="studio.llmFewShot" label={<span className="inline-flex items-center gap-1">
                   {t('llm.mode')}
-                  <HelpTip id="studio.llmFewShot" />
-                </span>
-                <Select
+                  
+                </span>} className="min-w-[8rem] flex-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+<Select
                   className="mt-1"
                   aria-label={t('llm.mode')}
                   value={c.mode}
@@ -177,9 +178,10 @@ export function LlmCandidatesPanel({
                   ]}
                   disabled={disabled}
                 />
-              </label>
+</HelpLabel>
               {c.mode === 'few_shot' && (
-                <label className="w-24 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+                <div className="flex items-center gap-1">
+                  <label className="w-24 text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                   {t('llm.shots')}
                   <input
                     type="number"
@@ -195,6 +197,8 @@ export function LlmCandidatesPanel({
                     className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] dark:border-ink-700 dark:bg-ink-900"
                   />
                 </label>
+                  <HelpTip id="studio.llmFewShot" />
+                </div>
               )}
               <Button
                 icon={X}
@@ -278,7 +282,8 @@ function ConfirmCost({
       <p className="text-[13px] font-medium text-ink-800 dark:text-ink-100">
         {t('llm.total', { cost: formatUsd(total) })}
       </p>
-      <label className="mt-1.5 flex items-start gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+      <div className="flex items-center gap-1">
+        <label className="mt-1.5 flex items-start gap-2 text-[13px] text-ink-700 dark:text-ink-200">
         <Checkbox
           checked={checked}
           disabled={disabled}
@@ -287,6 +292,8 @@ function ConfirmCost({
         />
         <span>{t('llm.confirm', { cost: formatUsd(total) })}</span>
       </label>
+        <HelpTip id="data.extractPrivacy" />
+      </div>
     </div>
   );
 }

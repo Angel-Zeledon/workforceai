@@ -14,6 +14,7 @@ import {
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 
 /** Compare payload of the block's runs (1 to 20; same cache as the compare page). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useBlockData(runIds: readonly string[]) {
   return useQuery({
     queryKey: ['tracking-compare', runIds.join(',')],

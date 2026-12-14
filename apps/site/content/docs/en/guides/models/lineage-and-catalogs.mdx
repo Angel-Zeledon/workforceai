@@ -1,0 +1,88 @@
+---
+title: "Column lineage, OpenLineage and data catalogs"
+description: "See which source columns reach a model, export lineage as OpenLineage JSON, and publish models to Unity Catalog or Microsoft Purview."
+status: complete
+updated: "2026-12-09"
+---
+
+The lineage graph already links a data source to its versions, runs, models and deployments. This page adds three things: **column-level** lineage, **cross-workspace** lineage and **export** to other tools.
+
+## Column lineage
+
+Open a model version and choose **Column lineage**. mymlflow reads the dataset version the recipe was built on, applies the recipe's steps in order and shows what is left:
+
+- **Inputs**: the columns the model reads, after the recipe.
+- **Steps**: each column's path from the source (scaling, encoding, imputing...). Steps that combine columns (PCA, interactions) become one new column fed by all they read.
+- **Dropped**: columns removed by a `drop` step, and the target.
+- **Notes**: what could not be traced. A step that creates columns by itself (a one-hot encoder makes names the recipe does not list) is reported, not guessed.
+
+A version made without a recipe shows all columns of the dataset as inputs and the note `no_recipe`.
+
+### What breaks if a column changes
+
+On the data source's lineage page choose **Column impact**, pick a column and see the recipes, model versions and deployments that read it. Use it before renaming or dropping a column in the source.
+
+```bash
+curl -H "Authorization: Bearer $KEY" \
+  "$MYMLFLOW/api/v1/workspaces/$WS/lineage/column-impact?data_source_id=$DS&column=age"
+```
+
+```python
+print(c.governance.version_column_lineage(model_id, version_id)["inputs"])
+print(c.governance.column_impact(ws, data_source_id, "age")["models"])
+```
+
+## Across workspaces
+
+Copies, exports and imports (see [Aliases and promoting models](/docs/guides/models/aliases-and-transfers/)) appear in the workspace lineage graph as an **external model version** node linked to the local version. `GET /workspaces/{id}/lineage/cross-workspace` lists them as edges. A peer workspace is named only to people who are members of it; others see the edge without a name.
+
+## OpenLineage export
+
+mymlflow has its own emitter of OpenLineage run events (JSON). Each training run that produced a model version becomes one `COMPLETE` event: the job is the training, the input is the dataset version with its schema, and the output is the model version with a `columnLineage` facet that names the source columns reaching the prediction and the transformations on the way.
+
+```bash
+curl -H "Authorization: Bearer $KEY" \
+  "$MYMLFLOW/api/v1/workspaces/$WS/lineage/openlineage?limit=50" > lineage.json
+```
+
+To send them to a collector (any service that accepts OpenLineage at `/api/v1/lineage`), a workspace admin uses **Send to collector** or:
+
+```python
+c.governance.emit_openlineage(ws, "https://lineage.example.com", api_key="...")
+```
+
+The address must be public. Redirects are not followed.
+
+## Catalogs: Unity Catalog and Microsoft Purview
+
+A **catalog connection** publishes your registry to an external catalog. Sync is one-way (mymlflow writes, never reads back) and runs when you select **Sync now**. Credentials are stored encrypted and never returned by the API.
+
+### Unity Catalog (Databricks)
+
+Settings: `host` (https workspace URL), `catalog`, `schema`. The credential is a personal access token.
+
+For each registered model mymlflow creates or updates `catalog.schema.model` with a description (what it is, where it lives, versions and their status, aliases) and points aliases at the same version numbers **when the catalog already has those versions**.
+
+> **Limits.** Unity Catalog receives the model entry, its description and aliases. Model bytes are not uploaded, versions are not created in the catalog, and column lineage is not written there because Unity Catalog has no public API for writing lineage. Use OpenLineage export for lineage.
+
+### Microsoft Purview
+
+Settings: `endpoint` (your account's https address), `tenant_id`, `client_id`, and the client secret as the credential (client-credentials sign-in with Microsoft Entra). The application needs write access to the collection.
+
+mymlflow upserts, by qualified name, one data set per data source and per model, and one **process** per training run with inputs, outputs and a **column mapping** from source columns to the model's prediction.
+
+```python
+conn = c.governance.create_catalog(
+    ws, "unity_catalog", "databricks-prod",
+    {"host": "https://adb-123.azuredatabricks.net", "catalog": "ml", "schema": "models"},
+    secret="dapi...",
+)
+print(c.governance.test_catalog(conn["id"]))
+print(c.governance.sync_catalog(conn["id"]))
+```
+
+After a sync the connection shows its status and a summary (models created, updated, aliases set, or entities and processes sent). A failure of the catalog is recorded on the connection and never affects the registry.
+
+### Limits
+
+Evaluation accounts can keep **2 catalog connections** per workspace (`max_catalog_connections`). Up to 200 models are published per sync.

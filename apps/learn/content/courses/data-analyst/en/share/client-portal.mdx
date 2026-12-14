@@ -1,0 +1,47 @@
+---
+title: "Give a client a read-only view of their results"
+description: "Create a client, brand it, assign projects and make an expiring view link."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["guides/settings/workspace-settings", "concepts/workspaces-and-projects"]
+checkpoint: "You should see a client with a logo and colour, its projects, and a view link with who it is for, how long it lasts and a count of views that you can turn off."
+---
+
+In this step you will let a client (or an internal team) see the results of their projects without an account. It matters because analysts spend real time sending the same screenshots every week.
+
+## The idea
+
+**Clients** group projects by client, brand their reports and shares, and give each client a **view link**: a read-only page of the results, reports and prediction counts of its projects. A link is made for a named audience, expires (7 days, 30 days, 90 days or a year) and can be turned off at any time. The client sees only its own projects; another client's project, an unassigned one or another workspace is never reachable from it. An agency can also show a **Prepared by** line and a usage table per client.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Clients**, and select **Add client**. Enter the **Client name**, **Contact person** and **Contact email**, pick a **Brand colour** and select **Save**. Then reopen it with **Edit** to **Upload logo** (PNG, JPEG or WebP up to 200 KB).
+2. Give the client its projects from the project list or the new-project form. The client row shows how many projects it has.
+3. Select **View links** for the client. Under **Who is it for?** type the audience (for example Finance team), choose **Valid for** and select **Create link**.
+4. Copy the link at once: **Copy this link now** says it is shown only once. Send it. Later read each link's **Active**, **Expired** or **Turned off** status, its views and **Last seen**; use **Turn off** to end one.
+5. Under **Your agency**, set the **Agency name** and **Show Prepared by on reports and pages** if you want it. Under **Usage by client**, pick a **Month** and **Download CSV** for runs, models trained, compute time, predictions and storage per project.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reusing one link for everyone. Make one per audience so you can turn off one without breaking the others.
+- Forgetting to give projects to the client. The link shows nothing for projects that are not assigned.
+- Reading the usage table as an invoice. Nothing is charged here; it is there so you can bill your own way.
+
+## If you come from…
+
+- **Power BI.** Sharing a report with outside viewers there usually involves guest accounts. Here an expiring link is scoped to one client's projects, read-only, with no account.
+- **Tableau.** Embedding or sharing a view with external viewers asks for an account or a public address. This page gives you a named link per audience and a revoke button.
+- **Looker.** Sharing a dashboard externally is done through embedding or scheduled delivery. A client view link covers the simple case of a read-only page with your branding.
+- **Excel.** Sending a workbook by email sends a copy that goes stale. A link shows the current results until it expires.

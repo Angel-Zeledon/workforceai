@@ -9,6 +9,7 @@ import { forgetPlacesInMemory as resetPlaces } from '@/nav/pipelinePlaces';
 import { REFRESH_KEY, useAuthStore } from '@/state/auth';
 import { runBeforeSignOut } from '@/state/beforeSignOut';
 import { useDownloads } from '@/state/downloads';
+import { useMfaNotice } from '@/state/mfaNotice';
 import { UI_PREFS_KEY } from '@/state/uiPrefs';
 
 /** Device-level keys that survive a sign-out (theme, language, cookie notice). */
@@ -23,6 +24,7 @@ const APP_PREFIXES = ['pycaret.', 'pycaret-', 'mlflow.draft.', 'mlflow.pipelines
  */
 export function clearUserStorage(): void {
   useDownloads.getState().reset();
+  useMfaNotice.getState().dismiss();
   resetPlaces();
   try {
     const doomed: string[] = [];
@@ -51,12 +53,20 @@ export function clearUserStorage(): void {
 export async function signOut(): Promise<void> {
   await runBeforeSignOut();
   const refreshToken = useAuthStore.getState().refreshToken;
+  let redirect: string | null = null;
   if (refreshToken) {
     try {
-      await authApi.logout(refreshToken);
+      // Also ends the session at a SAML identity provider when it started there.
+      redirect = (await authApi.logoutSso(refreshToken)).redirect_url ?? null;
     } catch {
-      /* offline or already revoked: signing out locally is what matters */
+      try {
+        await authApi.logout(refreshToken);
+      } catch {
+        /* offline or already revoked: signing out locally is what matters */
+      }
     }
   }
   useAuthStore.getState().clear('signedOut');
+  // The IdP's logout page; it sends the browser back to /login?signed_out=1.
+  if (redirect && /^https?:\/\//i.test(redirect)) window.location.assign(redirect);
 }

@@ -1,0 +1,46 @@
+---
+title: "Register a model and hand it to the ML engineer"
+description: "Register the best model, read its versions and approvals and leave what the next person needs."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: ["mlops/deployment", "responsible-ml/model-documentation"]
+docs: ["guides/models/registry", "guides/deployments/model-approvals", "concepts/models-and-registry"]
+checkpoint: "You should see a registered model with a version and its status, an approval request waiting when approval is required, and the Lineage tab from data to run to version."
+---
+
+In this step you will turn a good run into a registered model version the ML engineer can deploy. It matters because the hand-off is where most good models get stuck: nobody knows which run, which data or which cut-off.
+
+## The idea
+
+**Registering** saves a model as a version in the registry with its status, who registered it and its main metric. Moving a version to production archives the previous one. When the workspace requires approval, a deploy is created as **Waiting for approval** and an approver accepts it or rejects it with a reason. The **Lineage** tab follows data to run to version to deployment, and the model card and the reproducibility record travel with the version.
+
+## Step by step
+
+<Steps>
+
+1. Open a finished run, open the **...** menu and select **Register best model** (or **Promote** on another candidate). Name it and select **Register**.
+2. Select **Models** in the sidebar, open the model and read **Versions**: number, status, who registered it, main metric. Move a version to production and see the previous one become archived.
+3. Open the **Lineage** tab and follow the chain from data to run to version to deployment, so the ML engineer can see exactly what the model was built from.
+4. If **Require approval before a model goes live** is on (**Settings**, **General**, **Model approvals**), deploy a version; the endpoint is **Waiting for approval**. Open **Deployments**, read the request and approve it, or reject it with a reason of at least 3 characters.
+5. To undo a bad release, use **Roll back to this** on an older version. For a model trained elsewhere as a package, open **Model packages** and register it from there.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Registering without writing what the model is for and which cut-off to use. The next person cannot guess.
+- Approving your own request when a second person should review it. Add approvers so it is a different person.
+- Rolling back by retraining. Roll back to the older version; it is immediate.
+
+## If you come from…
+
+- **MLflow.** The registry has versions, aliases and tags, and clients that speak the MLflow protocol can use their registry calls. Approvals and independent validation come on top, tied to deployment.
+- **SageMaker / Vertex AI.** Model registries in those services keep versions and an approval status. The same idea is here, with the approval blocking a deployment and lineage from data to the endpoint.
+- **scikit-learn.** The model you registered is a scikit-learn pipeline (or your package), so what the ML engineer serves is what you evaluated, preprocessing included.

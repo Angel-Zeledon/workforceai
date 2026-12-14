@@ -3,7 +3,7 @@ name: pycaret
 description: PyCaret Platform — self-hosted analytics & ML platform
 type: application
 # Bumps once-per-release; sync with the API container tag.
-version: 0.1.0
+version: 0.2.0
 appVersion: "4.0.0"
 icon: https://pycaret.org/favicon.png
 home: https://pycaret.org

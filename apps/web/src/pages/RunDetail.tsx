@@ -3,6 +3,7 @@
  *
  *   Leaderboard  best model, ranked trials, Blend / Stack / Compare picks
  *   Compare      two trials side by side (`&a=<trial>&b=<trial>`)
+ *   Diff         what changed against another run of the experiment (`?tab=diff`)
  *   Training     (`?tab=log`) how it was trained, live progress, worker load,
  *                event log, failure diagnosis and the frozen request snapshot
  *   Comments     discussion thread
@@ -14,9 +15,11 @@
  * drops; polling stops once the run is terminal.
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { Trans, useTranslation } from 'react-i18next';
 import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCcw, Workflow } from 'lucide-react';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
@@ -33,6 +36,7 @@ import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { useModelFormats } from '@/hooks/useModelDownload';
 import { useOnnxSupport } from '@/hooks/useOnnxSupport';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
+import { RunScaleBanner } from '@/components/scale/RunScaleBanner';
 import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
@@ -50,6 +54,7 @@ import { RunLeaderboard } from './RunResults';
 import { TrackedRunPage } from './TrackedRunPage';
 import { TrialComparePanel } from './TrialCompare';
 import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
+import { RunDiffPanel } from '@/components/rundiff/RunDiffPanel';
 import {
   defaultRunTab,
   forecastSummary,
@@ -134,6 +139,7 @@ export function RunPage() {
   const tabItems: TabItem<RunTabId>[] = [
     { value: 'leaderboard', label: t('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: t('runPage.tabs.compare') },
+    { value: 'diff', label: t('runPage.tabs.diff') },
     { value: 'charts', label: t('runPage.tabs.charts') },
     ...(isImageRun ? [{ value: 'images' as const, label: t('runPage.tabs.images') }] : []),
     ...(isTextRun ? [{ value: 'text' as const, label: t('runPage.tabs.text') }] : []),
@@ -232,7 +238,7 @@ export function RunPage() {
   const metaParts: ReactNode[] = [
     source,
     task ? t(`taskType.${task}`, { defaultValue: task }) : null,
-    target,
+    target ? <WithHelp id="terms.target">{target}</WithHelp> : null,
     task === 'time_series' ? forecastSummary(snap.setup_params, t) : null,
     items.length > 0 ? t('runPage.models', { count: items.length, n: formatInteger(items.length) }) : null,
     r.duration_ms != null ? (
@@ -355,8 +361,11 @@ export function RunPage() {
       <PageHeader
         title={title}
         status={
-          <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
-            {statusKey ? t(statusKey) : r.status}
+          <span className="inline-flex items-center gap-1">
+            <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
+              {statusKey ? t(statusKey) : r.status}
+            </span>
+            <HelpTip id="runs.trialStatus" />
           </span>
         }
         meta={meta}
@@ -378,14 +387,17 @@ export function RunPage() {
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'leaderboard' && (
           <>
+            {succeeded && <RunScaleBanner runId={runId} bestTrial={best ? { id: best.id, model_id: best.model_id } : null} canEdit={canEdit} />}
             <RunLeaderboard data={data} onCompare={openCompare} />
             {succeeded && <RunExplainerCard runId={runId} />}
             {succeeded && r.workspace_id && (
               <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
             )}
+            {r.workspace_id && <LineageToggle wsId={r.workspace_id} kind="run" id={runId} />}
           </>
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'diff' && <RunDiffPanel runId={runId} experimentId={r.experiment_id} />}
         {tab.value === 'charts' && <RunChartsPanel data={data} />}
         {tab.value === 'images' && isImageRun && (
           <ImageResultsPanel

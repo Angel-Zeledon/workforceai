@@ -1,0 +1,46 @@
+{
+  "inbox": {
+    "title": "Inbox",
+    "body": "Everything addressed to you in one list: mentions, approvals waiting for you, failures of things you own or follow, and the outcome of your requests. Unread items also show as a number on the bell."
+  },
+  "categories": {
+    "title": "Kinds of notification",
+    "body": "Mentions: someone wrote @you. Approvals: a decision waits for you. Failures and alerts: something you own or follow broke or crossed a limit. Your requests: the answer to what you asked. Followed items: other changes. You choose, per kind, bell and email."
+  },
+  "digest": {
+    "title": "Email digest",
+    "body": "Never: only the bell. One email per event: a message as each event happens. One summary a day: a single email with what you have not read, at most once a day. Only kinds with the email switch on are sent."
+  },
+  "watch": {
+    "title": "Follow",
+    "body": "Follow an item to get its events in your inbox. You follow automatically what you create. Everything: every event. Failures and warnings only: just the problems. Nothing: silences it, even if you own it."
+  },
+  "approvalsInbox": {
+    "title": "Approvals list",
+    "body": "One list of everything waiting for a decision here: model go-live, challenger promotion, independent validation, registry promotion, pipeline approval steps, workspace ownership, agent actions and assistant suggestions. Deciding uses the same rules as the item's own page."
+  },
+  "activity": {
+    "title": "Activity",
+    "body": "A timeline of what changed: who did what, to which item, and when. You only see events of projects you can read. It replaces opening the audit log for everyday questions like who changed this."
+  },
+  "route": {
+    "title": "Route to chat or paging",
+    "body": "Sends this workspace's events to a destination created under Actions: Slack, Microsoft Teams, PagerDuty (Events API v2) or a webhook. Only events of the chosen kinds and from the chosen severity go out. Credentials stay in the destination."
+  },
+  "severity": {
+    "title": "Severity",
+    "body": "Info: something changed. Warning: something needs a look, such as a rejection or a limit crossed. Error: something failed. A route sends events from its severity upwards: Warning sends warnings and errors."
+  },
+  "quotaEvents": {
+    "title": "Activity events kept",
+    "body": "How many events of the activity feed this workspace keeps. When the limit is reached the oldest are removed first; events also expire after the retention period. Nothing else is affected."
+  },
+  "quotaRoutes": {
+    "title": "Chat and paging routes",
+    "body": "Routes send the workspace's events to Slack, Teams, PagerDuty or a webhook. This is how many the evaluation allows; delete one you no longer use to add another."
+  },
+  "quotaWatches": {
+    "title": "Followed items",
+    "body": "How many items (runs, models, endpoints, datasets ...) people in this workspace follow to get their events in the inbox. Stop following one to free a place."
+  }
+}

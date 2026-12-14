@@ -15,25 +15,35 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   Activity,
+  Boxes,
+  Bot,
+  Brain,
   Building2,
   Cloud,
   Cpu,
+  Network,
   Database,
   FileUp,
   FolderKanban,
   Gauge,
+  Globe,
   HardDrive,
   Infinity as InfinityIcon,
   KeyRound,
   Layers,
   Mail,
+  Play,
   Radio,
+  RotateCcw,
   Rocket,
   Server,
   Sparkles,
   Table2,
   Timer,
   Users,
+  Wallet,
+  LayoutDashboard,
+  Zap,
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -42,6 +52,7 @@ import type { UsageItem } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
 import { formatBytes, formatHours } from '@/pages/usagePlan.helpers';
+import { ScaleLimitsCard } from '@/components/scale/ScaleLimitsCard';
 import { formatInteger } from '@/i18n/format';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 
@@ -62,20 +73,51 @@ const USAGE_LABEL_KEYS = {
   deployments: 'usagePlan.usageLabels.deployments',
   training_minutes: 'usagePlan.usageLabels.trainingMinutes',
   endpoint_predictions: 'usagePlan.usageLabels.endpointPredictions',
+  automl_runs_today: 'usagePlan.usageLabels.automlRunsToday',
+  automl_minutes_today: 'usagePlan.usageLabels.automlMinutesToday',
   agency_clients: 'usagePlan.usageLabels.agencyClients',
   finetune_jobs: 'usagePlan.usageLabels.finetuneJobs',
   feature_views: 'usagePlan.usageLabels.featureViews',
   online_feature_rows: 'usagePlan.usageLabels.onlineFeatureRows',
+  feature_stream_ingests: 'usagePlan.usageLabels.featureStreams',
+  feature_transforms: 'usagePlan.usageLabels.featureTransforms',
+  quarantined_rows: 'usagePlan.usageLabels.quarantinedRows',
+  activity_events: 'usagePlan.usageLabels.activityEvents',
+  inbox_routes: 'usagePlan.usageLabels.inboxRoutes',
+  watches: 'usagePlan.usageLabels.watches',
+  transform_models: 'usagePlan.usageLabels.transformModels',
+  transform_runs_today: 'usagePlan.usageLabels.transformRunsToday',
+  data_contracts: 'usagePlan.usageLabels.dataContracts',
+  dashboards: 'usagePlan.usageLabels.dashboards',
+  saved_queries: 'usagePlan.usageLabels.savedQueries',
   traces: 'usagePlan.usageLabels.traces',
   training_jobs: 'usagePlan.usageLabels.trainingJobs',
   training_gpu_hours: 'usagePlan.usageLabels.trainingGpuHours',
   tracking_runs: 'usagePlan.usageLabels.trackingRuns',
   tracking_storage: 'usagePlan.usageLabels.trackingStorage',
   tracking_imports: 'usagePlan.usageLabels.trackingImports',
+  model_uploads: 'usagePlan.usageLabels.modelUploads',
   serving_runtimes: 'usagePlan.usageLabels.servingRuntimes',
   stream_consumers: 'usagePlan.usageLabels.streamConsumers',
   deploy_targets: 'usagePlan.usageLabels.deployTargets',
   target_deployments: 'usagePlan.usageLabels.targetDeployments',
+  online_evals: 'usagePlan.usageLabels.onlineEvals',
+  reproductions: 'usagePlan.usageLabels.reproductions',
+  cost_budgets: 'usagePlan.usageLabels.costBudgets',
+  semantic_models: 'usagePlan.usageLabels.semanticModels',
+  integration_connections: 'usagePlan.usageLabels.integrationConnections',
+  compute_pools: 'usagePlan.usageLabels.computePools',
+  pool_nodes: 'usagePlan.usageLabels.poolNodes',
+  manual_links: 'usagePlan.usageLabels.manualLinks',
+  rls_policies: 'usagePlan.usageLabels.rlsPolicies',
+  embed_tokens: 'usagePlan.usageLabels.embedTokens',
+  ai_agents: 'usagePlan.usageLabels.aiAgents',
+  agent_runs_today: 'usagePlan.usageLabels.agentRunsToday',
+  agent_triggers: 'usagePlan.usageLabels.agentTriggers',
+  agent_publications: 'usagePlan.usageLabels.agentPublications',
+  agent_memory_items: 'usagePlan.usageLabels.agentMemoryItems',
+  open_requests: 'usagePlan.usageLabels.openRequests',
+  materializations: 'usagePlan.usageLabels.materializations',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -87,20 +129,51 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   deployments: Rocket,
   training_minutes: Timer,
   endpoint_predictions: Activity,
+  automl_runs_today: Timer,
+  automl_minutes_today: Timer,
   agency_clients: Building2,
   finetune_jobs: Sparkles,
   feature_views: Layers,
   online_feature_rows: Table2,
+  feature_stream_ingests: Activity,
+  feature_transforms: Layers,
+  quarantined_rows: Table2,
+  activity_events: Activity,
+  inbox_routes: Radio,
+  watches: Layers,
+  transform_models: Layers,
+  transform_runs_today: Activity,
+  data_contracts: Table2,
+  dashboards: LayoutDashboard,
+  saved_queries: Database,
   traces: Activity,
   training_jobs: Cpu,
   training_gpu_hours: Gauge,
   tracking_runs: Activity,
   tracking_storage: HardDrive,
   tracking_imports: Activity,
+  model_uploads: Activity,
   serving_runtimes: Server,
   stream_consumers: Radio,
   deploy_targets: Cloud,
   target_deployments: Rocket,
+  online_evals: Activity,
+  reproductions: RotateCcw,
+  cost_budgets: Wallet,
+  semantic_models: Boxes,
+  integration_connections: KeyRound,
+  compute_pools: Server,
+  pool_nodes: Cpu,
+  manual_links: Network,
+  rls_policies: KeyRound,
+  embed_tokens: KeyRound,
+  ai_agents: Bot,
+  agent_runs_today: Play,
+  agent_triggers: Zap,
+  agent_publications: Globe,
+  agent_memory_items: Brain,
+  open_requests: Mail,
+  materializations: Layers,
 };
 
 const QUOTA_HELP = {
@@ -116,16 +189,47 @@ const QUOTA_HELP = {
   finetune_jobs: 'workspace.quotaFinetune',
   feature_views: 'workspace.quotaFeatureViews',
   online_feature_rows: 'workspace.quotaOnlineFeatureRows',
+  feature_stream_ingests: 'workspace.quotaFeatureStreams',
+  feature_transforms: 'workspace.quotaFeatureTransforms',
+  quarantined_rows: 'workspace.quotaQuarantinedRows',
+  activity_events: 'inbox.quotaEvents',
+  inbox_routes: 'inbox.quotaRoutes',
+  watches: 'inbox.quotaWatches',
+  transform_models: 'transforms.quotaModels',
+  transform_runs_today: 'transforms.quotaRunsToday',
+  data_contracts: 'transforms.quotaContracts',
+  dashboards: 'data.dashboardUsage',
+  saved_queries: 'data.querySavedUsage',
   traces: 'workspace.quotaTraces',
   training_jobs: 'training.quotaTrainingJobs',
   training_gpu_hours: 'training.quotaGpuHours',
   tracking_runs: 'workspace.quotaTrackingRuns',
   tracking_storage: 'workspace.quotaTrackingStorage',
   tracking_imports: 'workspace.quotaTrackingImports',
+  model_uploads: 'workspace.quotaModelUploads',
   serving_runtimes: 'workspace.quotaServingRuntimes',
   stream_consumers: 'workspace.quotaStreamConsumers',
   deploy_targets: 'workspace.quotaDeployTargets',
   target_deployments: 'workspace.quotaTargetDeployments',
+  online_evals: 'workspace.quotaOnlineEvals',
+  reproductions: 'workspace.quotaReproductions',
+  cost_budgets: 'workspace.quotaBudgets',
+  semantic_models: 'workspace.quotaSemanticModels',
+  automl_runs_today: 'workspace.quotaAutomlRuns',
+  automl_minutes_today: 'workspace.quotaAutomlMinutes',
+  integration_connections: 'workspace.quotaIntegrations',
+  compute_pools: 'workspace.quotaComputePools',
+  pool_nodes: 'workspace.quotaPoolNodes',
+  manual_links: 'entities.quotaManualLinks',
+  rls_policies: 'workspace.quotaRlsPolicies',
+  embed_tokens: 'workspace.quotaEmbedTokens',
+  ai_agents: 'workspace.quotaAiAgents',
+  agent_runs_today: 'workspace.quotaAgentRuns',
+  agent_triggers: 'workspace.quotaAgentTriggers',
+  agent_publications: 'workspace.quotaAgentPublications',
+  agent_memory_items: 'workspace.quotaAgentMemory',
+  open_requests: 'workspace.quotaOpenRequests',
+  materializations: 'workspace.quotaMaterializations',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {
@@ -198,6 +302,9 @@ function UsageMeter({ item }: { item: UsageItem }) {
       ) : (
         <p className="mt-2 text-xs text-ink-500">{t('usagePlan.noLimit')}</p>
       )}
+      {item.period === 'day' ? (
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perDay')}</p>
+      ) : null}
       {item.period === 'month' ? (
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.perMonth')}</p>
       ) : item.period === 'day' ? (
@@ -340,6 +447,8 @@ export function UsagePlan() {
               {data.storage_shared ? ` ${t('usagePlan.storageShared')}` : null}
             </p>
           </section>
+
+          <ScaleLimitsCard wsId={wsId} />
 
           {!selfHosted ? <LicenseCard salesEmail={data.sales_email} licenseUrl={data.license_url} /> : null}
         </>

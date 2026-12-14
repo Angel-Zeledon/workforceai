@@ -44,6 +44,8 @@ import { DriversPanel } from '@/components/drivers/DriversPanel';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { DataDoctor } from '@/components/doctor/DataDoctor';
+import { ContractCheckCard } from '@/components/contracts/ContractCheckCard';
+import { LargeDataCard } from '@/components/scale/LargeDataCard';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
   EMPTY_VALUE,
@@ -195,6 +197,8 @@ export function DataProfile() {
           <KpiStrip profile={profile.data} />
 
           <DataDoctor dataSourceId={dataSourceId} target={profile.data.target ?? null} />
+          <ContractCheckCard dataSourceId={dataSourceId} columns={profile.data.columns} />
+          <LargeDataCard dataSourceId={dataSourceId} canWrite={access.canWrite} target={profile.data.target ?? null} task={profile.data.suggested_task?.task ?? null} />
           {wsId && ds.data?.kind === 'csv_upload' && (
             <TextClassifyCard wsId={wsId} sourceId={dataSourceId} profile={profile.data} />
           )}

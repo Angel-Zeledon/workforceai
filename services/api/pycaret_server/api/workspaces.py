@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import authz
 from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
 from pycaret_server.auth import CurrentUser
@@ -88,7 +89,7 @@ def get_workspace(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    _require_access(user, db, ws.id)
+    _require_access(user, db, ws.id, allow_annotator=True)
     return _serialize(ws)
 
 
@@ -134,6 +135,9 @@ def delete_workspace(
         )
     stored = collect_workspace_objects(db, [ws.id])
     from pycaret_server.drivers import digest as _digests
+    from pycaret_server.scale import service as _scale
+
+    _scale.purge_workspace(db, ws.id)  # Parquet parts of large datasets
 
     _digests.unschedule_where(db, DriverDigest.workspace_id == ws.id)
     db.delete(ws)
@@ -209,6 +213,8 @@ def _require_access(
             "annotator_access_only",
             "Your role can only label the items assigned to you.",
         )
+    # The route's permission (role matrix / custom role) and the MFA policy.
+    authz.enforce_membership(db, m)
     return m
 
 
@@ -225,6 +231,10 @@ VALID_ROLES = frozenset(
         "project_admin",
         "ml_engineer",
         "data_scientist",
+        # Real job roles (``pycaret_server.authz``): analyses and reports only /
+        # labeling only (the labeling feature defines what annotators do).
+        "analyst",
+        "annotator",
         "viewer",
         "service_account",
         "annotator",

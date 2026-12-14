@@ -4,8 +4,10 @@
  */
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RunDiffView } from '@/components/rundiff/RunDiffPanel';
 import type { Run } from '@/api/types';
 import { Select } from '@/components/ui/Select';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { runNumber, useRunLabels } from '@/components/runLabels';
 import { formatDecimal, EMPTY_VALUE } from '@/i18n/format';
 import { isLowerBetter } from '@/pages/runResults.helpers';
@@ -62,10 +64,26 @@ export function RunsComparePanel({
         const olderFirst = (runNumber(runs, otherShown.id) ?? 0) < (runNumber(runs, runId) ?? 0);
         const [first, second] = olderFirst ? [otherShown, mine] : [mine, otherShown];
         return (
-          <Sides a={first!.id} b={second!.id} nameA={label(first)} nameB={label(second)} />
+          <>
+            <Sides a={first!.id} b={second!.id} nameA={label(first)} nameB={label(second)} />
+            <RunDiffSection baseId={first!.id} otherId={second!.id} />
+          </>
         );
       })()}
     </div>
+  );
+}
+
+/** What changed between the two runs (dataset, features, settings, seed) and how the metric moved. */
+function RunDiffSection({ baseId, otherId }: { baseId: string; otherId: string }) {
+  const { t } = useTranslation('runs');
+  return (
+    <section className="space-y-2" aria-labelledby="runs-diff-title" data-testid="runs-diff">
+      <h3 id="runs-diff-title" className="flex items-center gap-1 text-sm font-semibold text-ink-900 dark:text-ink-50">
+        <WithHelp id="runs.runDiff">{t('rundiff.whatChanged')}</WithHelp>
+      </h3>
+      <RunDiffView baseId={baseId} otherId={otherId} />
+    </section>
   );
 }
 

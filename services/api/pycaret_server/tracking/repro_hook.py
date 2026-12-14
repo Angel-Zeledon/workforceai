@@ -72,3 +72,49 @@ def record_run_repro(
             return False
         raise
     return True
+
+
+def _small(d: Any) -> dict[str, Any] | None:
+    """Same bounds as ``POST /runs/{id}/repro`` puts on client dicts."""
+    if not isinstance(d, dict) or not d:
+        return None
+    from pycaret_server.api.repro import _small as small
+
+    return small(d)
+
+
+def record_on_create(
+    db: Session,
+    run: Run,
+    user_id: str | None,
+    workspace_id: str,
+    payload: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Best-effort provenance for a run created through the tracking API (INT21c seam).
+
+    Called right after the run row exists. A refused payload (bad commit, bad hash, too
+    many packages) never fails the run: the answer says what happened instead, as
+    ``{"recorded": bool, "error": code | None}``; ``None`` when no payload was sent.
+    """
+    if not isinstance(payload, dict) or not payload:
+        return None
+    clean = {k: payload.get(k) for k in (*_FIELDS, "platform") if payload.get(k) is not None}
+    if isinstance(clean.get("data_hash"), str):
+        clean["data_hash"] = clean["data_hash"].strip().lower()
+    for key in ("data_ref", "seeds", "hardware"):
+        if key in clean:
+            clean[key] = _small(clean[key])
+    if isinstance(clean.get("packages"), list):
+        clean["packages"] = [str(p) for p in clean["packages"] if isinstance(p, str)]
+    try:
+        ok = record_run_repro(db, run, user_id, workspace_id, clean)
+    except ApiError as exc:
+        db.rollback()
+        return {"recorded": False, "error": exc.code}
+    except Exception:  # noqa: BLE001 - provenance must never fail a run
+        import logging
+
+        logging.getLogger(__name__).warning("repro record on run create failed", exc_info=True)
+        db.rollback()
+        return {"recorded": False, "error": "repro_record_failed"}
+    return {"recorded": ok, "error": None if ok else "repro_record_exists"}

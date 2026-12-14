@@ -150,7 +150,7 @@ describe('FeatureStore', () => {
     expect(screen.queryByRole('button', { name: 'New feature view' })).not.toBeInTheDocument();
   });
 
-  it('fills a failed refresh's values into its sentence and never shows placeholders', async () => {
+  it("fills a failed refresh's values into its sentence and never shows placeholders", async () => {
     const user = userEvent.setup();
     const failed = {
       ...view.freshness,

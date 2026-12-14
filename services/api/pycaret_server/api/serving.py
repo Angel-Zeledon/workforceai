@@ -626,19 +626,18 @@ def _get_rollout(db: Session, rollout_id: str) -> DeploymentRollout:
 
 
 def _require_rollout_admin(user: Any, db: Session, d: Deployment) -> None:
-    """A rollout changes the champion: workspace admins, and only without approvals."""
+    """A rollout changes the champion: workspace admins only.
+
+    With workspace approvals on, the challenger itself must be approved
+    (``model_approvals.require_approved_for_traffic``, checked by the callers that move
+    traffic); decisions 2026-12-09.
+    """
     require_workspace_writer(user, db, d.workspace_id)
     if not is_workspace_admin(db, user, d.workspace_id):
         raise ApiError(
             status.HTTP_403_FORBIDDEN,
             "rollout_admins_only",
             "only workspace admins can run a rollout; others can ask for a promotion",
-        )
-    if model_approvals.is_required(db, d.workspace_id):
-        raise ApiError(
-            status.HTTP_409_CONFLICT,
-            "rollout_needs_approval_off",
-            "this workspace requires approval for every champion change; promote through an approval request",
         )
 
 
@@ -735,7 +734,9 @@ def rollout_action(
     else:
         _require_rollout_admin(user, db, d)
     if action in ("resume", "advance"):
-        # More traffic to the new model: still validated (an override given at start counts).
+        # More traffic to the new model: still approved (approvals on) and validated
+        # (an override given at start counts).
+        model_approvals.require_approved_for_traffic(db, d, r.challenger_pipeline_id)
         validation.require_validated(
             db,
             workspace_id=d.workspace_id,

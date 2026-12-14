@@ -8,7 +8,7 @@
  *   - Per-row toggle / delete / run-now, each with visible feedback.
  */
 
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { buildRetrainSpec, INTERVAL_UNITS, intervalToSeconds, MIN_INTERVAL_SECONDS, summarizeCron, type CronSummary, type IntervalUnit } from './scheduleSpec';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -544,9 +544,12 @@ function NewScheduleForm({
       <h2 className="mb-3 text-sm font-medium text-ink-900 dark:text-ink-50">{t('schedules.newTitle')}</h2>
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         <div>
-          <label className="field" htmlFor="kind">
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="kind">
             {t('schedules.kindLabel')}
           </label>
+            <HelpTip id="deploy.scheduleKind" />
+          </div>
           <select
             id="kind"
             className="input"
@@ -622,9 +625,12 @@ function NewScheduleForm({
 
       {kind === 'batch_predict' && (
         <div className="mt-3">
-          <label className="field" htmlFor="batch-input">
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="batch-input">
             {t('schedules.inputSourceLabel')}
           </label>
+            <HelpTip id="deploy.schSource" />
+          </div>
           <select
             id="batch-input"
             className="input md:max-w-md"

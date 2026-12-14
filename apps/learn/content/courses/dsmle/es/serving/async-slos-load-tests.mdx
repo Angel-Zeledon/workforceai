@@ -1,0 +1,45 @@
+---
+sourceHash: "2d08074c8354"
+title: "Predicciones asíncronas, flujos, SLO y pruebas de carga"
+description: "Sirve trabajo que no puede esperar, mantén una promesa sobre latencia y errores y mide el endpoint antes de que llegue tráfico real."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring"]
+docs: ["guides/deployments/async-and-streaming", "monitoring/slos-and-load-tests"]
+checkpoint: "Deberías ver una predicción asíncrona que termina como correcta, un consumidor de flujo que cuenta las filas que puntuó, una tarjeta de SLO con un estado y un resultado de prueba de carga con p50, p95 y p99."
+---
+
+En este paso cubrirás los casos en que "envía una fila y espera la respuesta" no encaja, y pondrás números a cómo debe comportarse el endpoint. Importa porque un modelo acertado pero tardío, o que falla una de cada veinte peticiones, no es un buen servicio.
+
+## La idea
+
+Las **predicciones asíncronas** reciben las filas, responden de inmediato con un id y un estado y terminan después; el resultado se puede recoger o enviar a tu URL con una devolución de llamada firmada, que debes verificar. Un **consumidor de flujo** lee mensajes de una cola que ya usas (el Redis de la plataforma, tus propios Redis Streams o Kafka), los puntúa con el modelo del endpoint y escribe una respuesta por mensaje. Ambos cuentan como predicciones normales, así que la monitorización y la deriva siguen funcionando. Un **objetivo de nivel de servicio (SLO)** es una promesa, como "el 95 por ciento de las peticiones en menos de 300 ms y menos del 1 por ciento fallando", medida en una ventana y reportada como **Desactivado**, **Sin datos**, **Correcto** o **Incumplido**, con un webhook y una métrica sobre la que alertar. Una **prueba de carga** envía un número de peticiones con una concurrencia elegida y reporta peticiones por segundo y percentiles de latencia.
+
+## Paso a paso
+
+<Steps>
+
+1. Envía una predicción asíncrona al endpoint con el mismo cuerpo que una normal y recógela desde su dirección de estado hasta que sea `succeeded`. Añade un `callback_url` y verifica la cabecera `X-Mymlflow-Signature`.
+2. En la pestaña **Servicio** del endpoint, en **Consumidores de flujo**, pulsa **Añadir consumidor**: elige el tipo, la **Entrada** y la **Salida**, **Empezar desde**, **Lote máximo** y **Máximo por segundo**, y pulsa **Iniciar**.
+3. Rellena la tarjeta **SLO**: **Latencia p95 (ms)**, **Tasa máxima de errores** y **Ventana (segundos)**. Lee el estado y los percentiles.
+4. En **Prueba de carga**, elige **Peticiones**, **Concurrencia** y **Filas**, ejecútala y lee el caudal, los fallos y p50, p95 y p99.
+5. Crea una regla de alerta sobre la métrica `slo_breach` con "mayor o igual que 1" para que te avisen una vez por incumplimiento.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar asíncrono para una petición pequeña que una llamada normal respondería. Lo asíncrono añade un lugar donde perder la respuesta.
+- No verificar la firma de la devolución de llamada. Cualquiera podría enviar una respuesta falsa.
+- Fijar un objetivo de latencia a partir de una prueba de carga en un servidor tranquilo. Prueba con filas y concurrencia realistas.
+
+## Como científico de datos
+
+Escribe el SLO antes del lanzamiento, pruébalo con los mismos números y alerta sobre su incumplimiento. Las pruebas de carga las puntúa el modelo real pero no se registran como predicciones, así que la monitorización no se altera. La cuenta de evaluación tiene límites de consumidores y del tamaño de las pruebas de carga.

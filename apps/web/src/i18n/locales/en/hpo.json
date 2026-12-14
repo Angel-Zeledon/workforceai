@@ -68,7 +68,8 @@
       "categorical": "Choice",
       "bool": "Yes / no"
     },
-    "samplerOff": "Not installed"
+    "samplerOff": "Not installed",
+    "skipParam": "Leave {{name}} out of the search"
   },
   "detail": {
     "back": "All studies",
@@ -132,5 +133,20 @@
     "pruner": "Early stop",
     "start": "Start search",
     "loading": "Loading defaults"
+  },
+  "space": {
+    "err": {
+      "name": "Give every setting a name.",
+      "duplicate": "{{name}} appears twice.",
+      "number": "{{name}}: enter a number in both From and To.",
+      "order": "{{name}}: From must be lower than To.",
+      "integer": "{{name}}: a whole-number setting needs whole numbers.",
+      "log": "{{name}}: log scale needs values above 0.",
+      "choices": "{{name}}: give at least two different choices.",
+      "when": "{{name}}: the setting in Only when must come earlier in the list."
+    }
+  },
+  "run": {
+    "trainBest": "Train the best settings when the study finishes"
   }
 }

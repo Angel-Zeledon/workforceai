@@ -1,5 +1,6 @@
 /** One trace: its steps as a tree and a timeline, the selected step's data, and feedback. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,8 @@ import {
   Bot,
   Database,
   Layers,
+  Lock,
+  Play,
   ScrollText,
   Sparkles,
   Square,
@@ -48,6 +51,18 @@ export function KindIcon({ kind, className = 'h-3.5 w-3.5' }: { kind: string; cl
 }
 
 type TT = (key: string, options?: Record<string, unknown>) => string;
+
+/** Lock shown on traces of an app that is limited to one project's members. */
+export function RestrictedBadge({ projectId }: { projectId?: string | null }) {
+  const { t } = useTranslation('genai');
+  if (!projectId) return null;
+  return (
+    <span className="pill-neutral inline-flex items-center gap-1 text-xs font-normal" title={t('restricted.hint')}>
+      <Lock className="h-3 w-3" aria-hidden />
+      {t('restricted.label')}
+    </span>
+  );
+}
 
 export function StatusPill({ status }: { status: string }) {
   const { t } = useTranslation('genai');
@@ -187,7 +202,8 @@ function SpanDetail({ span }: { span: TraceSpan }) {
             </dt>
             <dd>
               <Link
-                to={{ search: `?tab=prompts&prompt=${encodeURIComponent(span.prompt.prompt_id)}` }}
+                to={{ pathname: `../prompts`, search: `?prompt=${encodeURIComponent(span.prompt.prompt_id)}` }}
+                relative="path"
                 className="inline-flex items-center gap-1 font-mono text-accent-700 hover:underline dark:text-accent-300"
                 aria-label={t('trace.openPrompt', { name: `${span.prompt.name}@${span.prompt.version}` })}
               >
@@ -283,6 +299,7 @@ function FeedbackItem({
         {judge ? (
           <>
             <span className="pill-accent">{f.score != null ? t('feedback.score', { score: score(f.score) }) : t('feedback.noScore')}</span>
+            {f.online_rule_id && <span className="pill-neutral">{t('feedback.online')}</span>}
             <span className="text-xs text-ink-500">
               {t('feedback.judgeBy', { name: f.judge_name ?? '-', when })}
             </span>
@@ -413,8 +430,7 @@ function FeedbackSection({
               {t('feedback.down')}
             </button>
           </div>
-          <label className="block text-xs">
-            {t('feedback.label')}
+          <HelpLabel help="deploy.trcFeedback" label={t('feedback.label')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               value={label}
@@ -422,17 +438,15 @@ function FeedbackSection({
               placeholder={t('feedback.labelPlaceholder')}
               onChange={(e) => setLabel(e.target.value)}
             />
-          </label>
-          <label className="block text-xs">
-            {t('feedback.comment')}
+          </HelpLabel>
+          <HelpLabel help="workspace.fbComment" label={t('feedback.comment')} className="block text-xs">
             <textarea className="input mt-1 w-full" rows={2} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </label>
-          <label className="block text-xs">
-            <span className="inline-flex items-center gap-1">
-              {t('feedback.expected')} <HelpTip id="workspace.genaiExpected" />
-            </span>
-            <textarea className="input mt-1 w-full" rows={3} maxLength={20000} value={expected} onChange={(e) => setExpected(e.target.value)} />
-          </label>
+          </HelpLabel>
+          <HelpLabel help="workspace.genaiExpected" label={<span className="inline-flex items-center gap-1">
+              {t('feedback.expected')} 
+            </span>} className="block text-xs">
+<textarea className="input mt-1 w-full" rows={3} maxLength={20000} value={expected} onChange={(e) => setExpected(e.target.value)} />
+</HelpLabel>
           <button type="submit" className="btn-primary" disabled={!something || add.isPending}>
             {t('feedback.save')}
           </button>
@@ -531,6 +545,7 @@ export function TraceDetailView({ traceId, canWrite, isAdmin, onBack }: TraceDet
               {tr.name || tr.trace_id}
             </span>
             <StatusPill status={tr.status} />
+            <RestrictedBadge projectId={tr.project_id} />
           </h2>
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600 dark:text-ink-300">
             <div className="flex gap-1">
@@ -580,12 +595,23 @@ export function TraceDetailView({ traceId, canWrite, isAdmin, onBack }: TraceDet
             </p>
           )}
         </div>
-        {canWrite && (
-          <button type="button" className="btn-ghost text-danger-700 dark:text-danger-400" onClick={() => setRemoving(true)}>
-            <Trash2 className="mr-1 inline h-4 w-4" aria-hidden />
-            {t('trace.delete')}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canWrite && (
+            <Link
+              to={`/workspaces/${tr.workspace_id}/rag?tab=playground&trace=${encodeURIComponent(tr.id)}`}
+              className="btn-ghost text-sm"
+            >
+              <Play className="mr-1 inline h-4 w-4" aria-hidden />
+              {t('trace.openPlayground')}
+            </Link>
+          )}
+          {canWrite && (
+            <button type="button" className="btn-ghost text-danger-700 dark:text-danger-400" onClick={() => setRemoving(true)}>
+              <Trash2 className="mr-1 inline h-4 w-4" aria-hidden />
+              {t('trace.delete')}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

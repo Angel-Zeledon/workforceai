@@ -385,7 +385,12 @@ class SupervisedExperiment(Experiment):
                 if name in leaderboard.columns and leaderboard[name].notna().sum() > 0:
                     sort = name
                     break
-        ascending = self._sort_metric_is_ascending(sort)
+        custom_sort = self._custom_metric(sort)
+        ascending = (
+            (not bool(custom_sort.greater_is_better))
+            if custom_sort is not None
+            else self._sort_metric_is_ascending(sort)
+        )
         if sort in leaderboard.columns:
             leaderboard = leaderboard.sort_values(by=sort, ascending=ascending).reset_index(
                 drop=True
@@ -424,6 +429,60 @@ class SupervisedExperiment(Experiment):
             leaderboard=leaderboard,
             ranked_ids=ranked_ids,
         )
+
+    def _custom_metric(self, name: Any) -> Any:
+        """The metric container a user added with ``add_metric`` under ``name`` (id or name), else ``None``."""
+        if not isinstance(name, str) or not name:
+            return None
+        try:
+            registry = self._get_metric_registry() or {}
+        except Exception:  # noqa: BLE001
+            return None
+        for mid, c in registry.items():
+            if getattr(c, "is_custom", False) and name in (mid, getattr(c, "name", None), getattr(c, "display_name", None)):
+                return c
+        return None
+
+    def add_estimator(
+        self,
+        id: str,
+        name: str,
+        estimator_class: Any,
+        args: dict | None = None,
+        tune_grid: dict | None = None,
+    ) -> Any:
+        """Register a scikit-learn compatible estimator class so ``create_model`` / ``compare_models`` use it.
+
+        The class must implement ``fit`` and ``predict`` (and ``get_params``); a classifier must
+        also be a scikit-learn classifier. ``tune_grid`` (``{param: [values]}``) enables tuning.
+        Returns the registered container.
+        """
+        from pycaret.core.tasks import TaskType
+
+        self._require_fitted()
+        if not isinstance(id, str) or not id.strip():
+            raise ValueError("add_estimator: id must be a non-empty string")
+        for attr in ("fit", "predict", "get_params"):
+            if not callable(getattr(estimator_class, attr, None)):
+                raise TypeError(f"add_estimator: the class has no {attr}(); it must be scikit-learn compatible")
+        registry = self._fit_state.setdefault("model_registry", {})
+        if self.task == TaskType.CLASSIFICATION:
+            from pycaret.containers.models.classification import ClassifierContainer as _C
+        elif self.task == TaskType.REGRESSION:
+            from pycaret.containers.models.regression import RegressorContainer as _C
+        else:
+            raise NotImplementedError(f"add_estimator() is not supported for task {self.task.value!r}")
+        container = _C(
+            id=id,
+            name=name,
+            class_def=estimator_class,
+            is_turbo=False,
+            args=dict(args or {}),
+            tune_grid=dict(tune_grid or {}),
+            tune_distribution={},
+        )
+        registry[id] = container
+        return container
 
     @staticmethod
     def _sort_metric_is_ascending(sort: str) -> bool:
@@ -755,7 +814,10 @@ class SupervisedExperiment(Experiment):
             )
 
         # ---- resolve scoring
-        if self.task == TaskType.CLASSIFICATION:
+        _custom = self._custom_metric(optimize)
+        if _custom is not None:
+            scoring = _custom.scorer
+        elif self.task == TaskType.CLASSIFICATION:
             scoring = self._classification_scoring(optimize)
         else:
             scoring = self._REG_OPTIMIZE_SKLEARN.get(optimize or "R2", "r2")
@@ -950,6 +1012,10 @@ class SupervisedExperiment(Experiment):
         candidate = recipe.member(deepcopy(bare_model), self._training_cache())
 
         def resolve(name: str) -> tuple[Any, float]:
+            custom = self._custom_metric(name)
+            if custom is not None:
+                # The container's scorer is sign-flipped for losses; flip back to the metric's own units.
+                return custom.scorer, (1.0 if custom.greater_is_better else -1.0)
             if self.task == TaskType.CLASSIFICATION:
                 scorer = self._classification_scoring(None if name in ("auto", "") else name)
             else:

@@ -1,0 +1,46 @@
+---
+title: "Prediction tracing"
+description: "Every prediction call records a trace id, the model version that answered and a fingerprint of the input, so you can tell which model produced a result."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/monitoring"
+---
+
+When a prediction is questioned later, you need to know which model version produced it. Each call to a deployment's predict endpoint writes an audit row that makes this possible.
+
+## What is recorded
+
+Every call to `POST /api/v1/deployments/{endpoint_slug}/predict` stores these fields next to the existing `request_id`, latency and status:
+
+- `trace_id`: the trace id from the request's W3C `traceparent` header;
+- `model_version_id`: the registered model version that answered;
+- `input_hash`: a SHA-256 hash of the input rows.
+
+The input itself is not stored. The hash is only a fingerprint: the same rows always give the same hash, and the order of the keys inside each row does not change it.
+
+## Sending a trace id
+
+A `traceparent` header has the form `00-<32 hex>-<16 hex>-<2 hex>`, and its trace id must not be all zeros. Send one with your request:
+
+```bash
+curl -X POST "$BASE/api/v1/deployments/$ENDPOINT_SLUG/predict" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -H "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" \
+  -d '{"rows": [{"age": 42, "segment": "retail"}]}'
+```
+
+The response includes the `trace_id`, so a caller can quote it later:
+
+```json
+{
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "request_id": "3f2b8c1e-5d47-4a9e-8b60-1c2d3e4f5a6b"
+}
+```
+
+If the header is missing or invalid, the `request_id` is used as the trace id instead.
+
+## Finding the model behind a result
+
+The three values are kept together in the same prediction log row, so a trace id leads to the `model_version_id` that answered and the `input_hash` of the rows it received. To check whether a set of rows is the one you have on record, hash their canonical JSON (sorted keys, no spaces) with SHA-256 and compare the result.

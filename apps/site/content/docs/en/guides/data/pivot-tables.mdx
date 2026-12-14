@@ -1,0 +1,57 @@
+---
+title: "Pivot tables and exploration"
+description: "Slice a dataset by rows, columns and measures, compare segments, follow cohorts and count funnels, choosing fields from lists with no code."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+**Explore data** turns a dataset into a table you can read: sales by region and month, the share of each product, how many customers come back, where a funnel loses people. You choose fields from lists; nothing is dragged and nothing is written back to your data.
+
+Open **Data** and select **Explore**.
+
+## Four shapes
+
+- **Pivot.** Choose row fields, column fields and measures. Each field can group a date by day, week (Monday start), month, quarter or year, split a number into ranges, and keep only the top N members with the rest grouped as **Other**. Totals are computed from the rows, not added up from cells, so averages, medians and distinct counts stay correct. A cell can show a percent of its row, column or total.
+- **Compare segments.** Define two segments with filters (for example region is north, region is south) and compare any measure by a field. You see both values, the difference and the percent change.
+- **Cohorts.** Choose who you count (a customer), the date of the event and the period (week, month or quarter). Each row is the group whose first event fell in that period, and each column is how many of them are active 0, 1, 2... periods later.
+- **Funnel.** Define steps with conditions. Each step counts the entities that reached it, as a share of the first step and of the previous one, and how many dropped.
+
+## Measures
+
+A measure is a count, sum, average, median, minimum, maximum or distinct count of a field, a **ratio** of two sums, or an **approved metric** from [Metric definitions](/docs/guides/data/metric-definitions/). A result that uses a metric names its version, so everyone sees the number from the same definition.
+
+## Save and share
+
+**Save** keeps the choices you made, not the numbers. Opening a saved exploration runs it again on the data as it is now, so it never shows stale results. Members who can write can save; anyone with access to the workspace can open and run. **Download CSV** exports the grid with raw numbers.
+
+## Limits
+
+Evaluation accounts have every feature with volume caps, shown in the page and in the error when you reach one:
+
+| Cap | Evaluation default |
+|---|---|
+| Rows read from a dataset | 200,000 (the result says when only the first rows were used) |
+| Cells in one result | 20,000 |
+| Saved explorations per workspace | 50 |
+
+A pivot is also bounded by the server's own row, memory and time limits. A field with too many distinct values needs a top N, a date bucket or ranges; the error names the field.
+
+## From the API
+
+The same spec works from code. Run it with `POST /api/v1/workspaces/{workspace_id}/datasets/{data_source_id}/pivot`:
+
+```json
+{
+  "spec": {
+    "kind": "pivot",
+    "rows": [{ "column": "order_date", "bucket": "month" }],
+    "columns": [{ "column": "product", "top_n": 3, "other": true }],
+    "measures": [{ "fn": "sum", "column": "units" }],
+    "totals": { "rows": true, "columns": true },
+    "percent_of": "row"
+  }
+}
+```
+
+`GET .../pivot/schema` lists the fields, functions, date buckets, approved metrics and your caps. Saved explorations live under `/api/v1/workspaces/{workspace_id}/pivots`. The other shapes use `"kind": "segment_compare"`, `"cohort"` or `"funnel"`; an invalid spec returns a coded `pivot_*` error that says which field to fix. Reading is allowed to any member; saving needs write access.

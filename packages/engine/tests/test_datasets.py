@@ -40,6 +40,10 @@ def test_datasets():
     ################################
 
     folder = "time_series/seasonal"
+    try:
+        get_data("index", folder=folder, verbose=False)
+    except ValueError:
+        pytest.skip("the time-series dataset folders are only on GitHub (offline run)")
     # loading list of datasets
     index = get_data("index", folder=folder)
     assert isinstance(index, pd.DataFrame)

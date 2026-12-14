@@ -29,6 +29,7 @@ _log = logging.getLogger("pycaret.actions")
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = (1.0, 3.0)
 TELEGRAM_API = "https://api.telegram.org"
+PAGERDUTY_API = "https://events.pagerduty.com/v2/enqueue"
 
 # httpx logs every request URL at INFO; a Telegram URL contains the bot token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -68,6 +69,52 @@ def cap_data(data: dict[str, Any]) -> dict[str, Any]:
     return slim
 
 
+def teams_payload(text: str, subject: str) -> dict[str, Any]:
+    """A Teams message: an Adaptive Card (Workflows) with the plain ``text`` kept for old connectors."""
+    return {
+        "type": "message",
+        "text": text[:4000],
+        "attachments": [
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "content": {
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "type": "AdaptiveCard",
+                    "version": "1.4",
+                    "body": [
+                        {"type": "TextBlock", "text": subject[:200], "weight": "Bolder", "wrap": True},
+                        {"type": "TextBlock", "text": text[:4000], "wrap": True},
+                    ],
+                },
+            }
+        ],
+    }
+
+
+_PD_SEVERITY = {"error": "error", "warning": "warning", "info": "info", "critical": "critical"}
+
+
+def pagerduty_payload(
+    routing_key: str, text: str, subject: str, data: dict[str, Any], delivery_id: str
+) -> dict[str, Any]:
+    """An Events API v2 ``trigger``; ``dedup_key`` groups repeats of one entity into one incident."""
+    entity = f"{data.get('entity_kind') or ''}:{data.get('entity_id') or ''}"
+    body: dict[str, Any] = {
+        "routing_key": routing_key,
+        "event_action": "trigger",
+        "dedup_key": (f"{data.get('event') or 'event'}:{entity}" if entity != ":" else delivery_id)[:255],
+        "payload": {
+            "summary": (subject or text)[:1024],
+            "source": "mlflow.es",
+            "severity": _PD_SEVERITY.get(str(data.get("severity") or "error"), "error"),
+            "custom_details": {"message": text[:4000], "link": data.get("link")},
+        },
+    }
+    if data.get("link"):
+        body["links"] = [{"href": str(data["link"])[:1000], "text": "Open"}]
+    return body
+
+
 def _post(url: str, *, body: bytes, headers: dict[str, str]) -> httpx.Response:
     timeout = get_settings().actions_timeout_seconds
     with guarded_http_client(timeout=timeout, follow_redirects=False) as client:
@@ -96,6 +143,12 @@ def _once(dest: Resolved, *, event: str, delivery_id: str, fired_at: str, data: 
     elif dest.kind == "slack":
         body = json.dumps({"text": text, "link_names": 0}).encode("utf-8")
         url = dest.url or ""
+    elif dest.kind == "teams":
+        body = json.dumps(teams_payload(text, subject)).encode("utf-8")
+        url = dest.url or ""
+    elif dest.kind == "pagerduty":
+        body = json.dumps(pagerduty_payload(dest.secret or "", text, subject, data, delivery_id)).encode("utf-8")
+        url = PAGERDUTY_API
     elif dest.kind == "telegram":
         body = json.dumps(
             {

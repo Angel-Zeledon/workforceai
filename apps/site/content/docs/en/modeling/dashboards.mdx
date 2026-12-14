@@ -1,0 +1,45 @@
+---
+title: "Dashboards"
+description: "Build a dashboard of numbers, tables and charts over your approved metrics, filter all panels at once, keep every saved version and share a read-only snapshot link."
+status: complete
+updated: "2026-12-13"
+---
+
+A dashboard is a document of panels. Each panel shows one number, a table, a bar, line or pie chart, or a block of text. Open **Reports > Dashboards** in a workspace to list, create and open them.
+
+## Panels
+
+| Kind | Shows |
+|---|---|
+| Number | One calculated value, such as net sales. |
+| Table | Rows of a calculation or a saved question. |
+| Bar, line, pie | A calculation grouped by a column (a pie holds at most 12 slices). |
+| Text | Plain text. It is never read as formatting or code. |
+
+A data panel is bound to one of:
+
+- an **approved metric** of a data source (see [Metrics](/docs/modeling/metrics)), optionally grouped by a column or by a date part such as month;
+- a **saved question**: the query plan shown under "How this was computed" in Ask your data;
+- a **saved SQL query**, when the saved-queries module is installed. Global filters are not applied to these: a saved query keeps its own parameters, and the panel says so.
+
+Everything is computed by the server with the same read-only engine as Ask your data. No text is evaluated as code, and each panel is limited in rows and time.
+
+## Filters
+
+A dashboard can declare one date range and up to five category filters. Viewers set them at the top of the page and every panel that has the column uses them. A panel that has no such column ignores the filter and says "Filter not applied here". Defaults are stored with the document.
+
+## Versions
+
+Every save creates a new version; the newest is the current one. Saving sends the version you edited, so if a colleague saved in the meantime you get a conflict instead of overwriting their work. Open **Versions** to restore an older one: restoring adds a new version with that content. The latest 30 versions are kept.
+
+## Share a snapshot
+
+**Share** creates a secret link to a frozen, read-only snapshot taken now with the filters you have set. Anyone with the link can see it without signing in, until it expires (7, 30 or 90 days, or never) or you turn it off. The snapshot holds only titles, text and the computed values: no data source, metric name or id. The link is shown once. Public sharing needs a public address configured for the server.
+
+## Roles and limits
+
+Viewers open and filter dashboards; members create, edit, delete and share. Evaluation accounts can keep up to 10 dashboards per workspace; each dashboard holds up to 24 panels and 6 filters.
+
+## API
+
+All routes live under the `dashboards` tag: `GET/POST /api/v1/workspaces/{id}/dashboards`, `GET/PATCH/DELETE /api/v1/dashboards/{id}`, `GET /api/v1/dashboards/{id}/render`, `GET /api/v1/dashboards/{id}/versions`, `POST /api/v1/dashboards/{id}/restore`, and `GET/POST /api/v1/dashboards/{id}/shares`.

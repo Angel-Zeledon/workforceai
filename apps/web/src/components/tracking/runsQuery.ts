@@ -19,7 +19,7 @@ export function splitColumn(id: string): { group: ColumnGroup; key: string } {
 export function quoteKey(key: string): string {
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return key;
   if (!key.includes('`')) return `\`${key}\``;
-  return `"${key.replace(/\/g, '\\').replace(/"/g, '\\"')}"`;
+  return `"${key.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
 /** `metrics.val loss` -> ``metrics.`val loss` ``. */
@@ -29,7 +29,7 @@ export function columnField(id: string): string {
 }
 
 export function quoteValue(v: string): string {
-  return `'${v.replace(/\/g, '\\').replace(/'/g, "\'")}'`;
+  return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
 export interface FilterParts {

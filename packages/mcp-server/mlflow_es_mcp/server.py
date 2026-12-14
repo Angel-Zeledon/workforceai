@@ -68,6 +68,8 @@ MAX_INLINE_CSV_CHARS = 2_000_000
 MAX_CONCURRENT_DOWNLOADS = 2
 #: Columns listed per dataset / model before the list is cut.
 MAX_COLUMNS = 200
+#: Projects get_compute_usage returns (the rest are left out).
+MAX_ROWS_COMPUTE = 100
 #: Log pages (500 lines each) get_training_job reads to find the last lines.
 MAX_LOG_PAGES = 20
 #: Environment versions listed at most.
@@ -79,6 +81,7 @@ _TASKS = ("classification", "regression", "clustering", "anomaly", "time_series"
 #: Advertised in each tool's ``_meta`` as ``mymlflow.com/scope``; enforced by the API.
 TOOL_SCOPES = {
     "list_workspaces": "read",
+    "my_permissions": "read",
     "list_projects": "read",
     "list_datasets": "read",
     "check_dataset": "read",
@@ -90,7 +93,12 @@ TOOL_SCOPES = {
     "tracking_compare_runs": "read",
     "tracking_list_experiments": "read",
     "tracking_list_reports": "read",
+    "tracking_list_dashboards": "read",
+    "tracking_list_alert_events": "read",
     "list_models": "read",
+    "list_uploaded_models": "read",
+    "list_connections": "read",
+    "browse_connection": "read",
     "list_deployments": "predict",
     "describe_deployment": "predict",
     "list_prediction_schedules": "read",
@@ -101,6 +109,7 @@ TOOL_SCOPES = {
     "list_evidence_packs": "read",
     "test_action_rule": "write",
     "describe_dataset": "read",
+    "describe_large_data": "read",
     "upload_dataset": "write",
     "start_training_run": "write",
     "get_run_status": "read",
@@ -120,6 +129,10 @@ TOOL_SCOPES = {
     "get_rai_overview": "read",
     "get_rai_scorecard": "read",
     "list_prediction_explanations": "read",
+    "get_run_reproducibility": "read",
+    "get_cost_summary": "read",
+    "get_run_cost": "read",
+    "get_deployment_cost": "read",
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
@@ -135,16 +148,42 @@ TOOL_SCOPES = {
     "list_feature_views": "read",
     "get_feature_view": "read",
     "get_online_features": "read",
+    "get_feature_store_backends": "read",
+    "list_feature_streams": "read",
+    "list_feature_transforms": "read",
+    "list_quarantined_rows": "read",
+    "get_training_set_sql": "read",
     "list_prompts": "read",
     "get_prompt": "read",
     "list_traces": "read",
     "get_trace": "read",
+    "list_rag_pipelines": "read",
+    "get_rag_pipeline": "read",
+    "query_rag_pipeline": "read",
+    # agents-ship: published AI agents (asking one needs an ``agent``, ``llm`` or ``write`` key).
+    "list_published_agents": "read",
+    "ask_agent": "agent",
+    "list_rag_runs": "read",
+    "get_rag_run": "read",
+    "get_guardrails": "read",
+    "list_guardrail_events": "read",
+    "list_sessions": "read",
+    "get_session": "read",
+    "get_tool_metrics": "read",
     "list_training_jobs": "read",
     "get_training_job": "read",
+    "list_compute_pools": "read",
+    "get_compute_usage": "read",
     "list_model_packages": "read",
     "list_training_environments": "read",
+    "list_environment_builds": "read",
+    "get_training_registry": "read",
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
+    "list_custom_metrics": "read",
+    "list_custom_estimators": "read",
+    "get_neural_networks_status": "read",
+    "list_vision_finetunes": "read",
     "get_serving_status": "read",
     "list_deploy_targets": "read",
     "list_target_deployments": "read",
@@ -157,6 +196,32 @@ TOOL_SCOPES = {
     "list_dag_pipeline_runs": "read",
     "get_dag_pipeline_run": "read",
     "run_dag_pipeline": "write",
+    "get_online_evaluation": "read",
+    "list_foundation_models": "read",
+    "list_finetune_jobs": "read",
+    "list_metric_definitions": "read",
+    "get_metric_definition": "read",
+    "get_model_validation": "read",
+    "list_notebook_servers": "read",
+    # base fix (agents-ship found it): the tool existed without its scope, so no server could be built.
+    "get_notebook_server_connect": "read",
+    "list_notebook_runs": "read",
+    "get_notebook_run": "read",
+    "get_automl_insights": "read",
+    "get_model_blueprint": "read",
+    "get_automl_search_log": "read",
+    "get_model_documentation": "read",
+    "list_model_aliases": "read",
+    "list_model_transfers": "read",
+    "get_column_lineage": "read",
+    "get_column_impact": "read",
+    "get_cross_workspace_lineage": "read",
+    "get_openlineage_events": "read",
+    "list_registry_ci_links": "read",
+    "list_catalog_connections": "read",
+    "list_audit_sinks": "read",
+    "list_model_comments": "read",
+    "list_deployment_comments": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -193,6 +258,9 @@ DagRunId = Annotated[
     Field(description="DAG pipeline run id, from list_dag_pipeline_runs or run_dag_pipeline.", pattern=_ID),
 ]
 NotebookId = Annotated[str, Field(description="Notebook id (from the Notebooks page).", pattern=_ID)]
+NotebookServerId = Annotated[
+    str, Field(description="Notebook server id, from list_notebook_servers.", pattern=_ID)
+]
 NotebookRunId = Annotated[
     str, Field(description="Notebook run id, from list_notebook_runs.", pattern=_ID)
 ]
@@ -226,16 +294,42 @@ list_deploy_targets, list_target_deployments, get_target_deployment and list_gpu
 the models deployed to customer platforms (Kubernetes, SageMaker, Azure ML, Vertex AI, Cloud Run).
 list_optimization_studies and get_optimization_study read hyperparameter searches:
 progress, best settings, importance of each setting.
+list_custom_metrics, list_custom_estimators, get_neural_networks_status and
+list_vision_finetunes read model breadth: custom metrics, your own estimators, neural
+networks in AutoML, and fine-tuned image models.
+
+RAG pipelines and agents: list_rag_pipelines -> get_rag_pipeline (policies, index,
+documents, latest evaluation metrics) -> query_rag_pipeline (retrieval only, no model
+call). list_rag_runs / get_rag_run read retrieval evaluations (recall@k, MRR, nDCG),
+session judge runs and simulations. get_guardrails and list_guardrail_events read the
+gateway guardrails of an endpoint (PII, toxicity, jailbreak, JSON-schema output) and what
+they caught. list_sessions -> get_session read multi-turn conversations found in traces,
+with judge scores; get_tool_metrics reads tool-call counts, errors and latency. All of
+these only read, and judge scores are advisory.
+
+Published AI agents: list_published_agents shows the agents a workspace published for MCP
+(alias, version); ask_agent sends one message and returns the agent's answer, or says it waits
+for a person to approve an action (run id). Its answer is advisory text; anything it wants to
+change waits for an approver in the workspace.
 
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
-package); list_model_packages and list_training_environments show what exists.
+package, image digest); list_model_packages and list_training_environments show what
+exists; list_environment_builds shows the images built for an environment version and get_training_registry the registry they are pushed to.
+list_compute_pools shows the managed compute pools (Kubernetes nodes that scale to
+zero, spot, GPUs) with their nodes and queue; get_compute_usage shows each project's
+quota, priority and what it uses now.
 These are read-only: jobs are started from the web app or the REST API.
 
 Runs logged from code (experiment tracking) are read with tracking_list_experiments
 -> tracking_search_runs (filter and order_by; see its description for the filter
 language) -> tracking_get_run, tracking_metric_history and tracking_compare_runs.
-tracking_list_reports lists the saved reports. These tools only read.
+tracking_list_reports lists the saved reports, tracking_list_dashboards the saved
+dashboards and tracking_list_alert_events the recent metric-alert breaches. These tools only read.
+
+get_run_reproducibility says what a run trained on
+(data hash, code commit, environment, seeds) and why it may not reproduce;
+get_run_cost, get_deployment_cost and get_cost_summary read what compute cost.
 
 Access follows the API key: its scopes ('read' for lookups, 'predict' to find
 and call deployed models, 'write' to upload, train, register and deploy), its
@@ -593,6 +687,22 @@ def build_server(
         with sdk(ctx) as c:
             return {
                 "workspaces": [{"workspace_id": w.id, "name": w.name} for w in c.workspaces.list()]
+            }
+
+    @tool(title="My permissions in a workspace", annotations=read_only)
+    def my_permissions(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Your role and permission keys in a workspace (e.g. whether you may deploy).
+
+        Check it before proposing an action: a call your role does not allow is
+        refused with 403 role_lacks_permission.
+        """
+        with sdk(ctx) as c:
+            mine = c.workspaces.my_permissions(workspace_id)
+            return {
+                "workspace_id": workspace_id,
+                "role": mine.get("role"),
+                "custom_role_id": mine.get("custom_role_id"),
+                "permissions": list(mine.get("permissions") or []),
             }
 
     @tool(
@@ -960,6 +1070,54 @@ def build_server(
                 **page(items, limit),
             }
 
+    @tool(title="List tracking dashboards", annotations=read_only)
+    def tracking_list_dashboards(
+        ctx: Context, workspace_id: WorkspaceId, project_id: str | None = None, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List the saved dashboards of a workspace or project (name, project, number of panels, last change)."""
+        with sdk(ctx) as c:
+            q = f"?project_id={project_id}" if project_id else ""
+            items = _items(c.request("GET", f"/workspaces/{workspace_id}/tracking/dashboards{q}"), "dashboards", "items")
+            return {
+                "dashboards": [
+                    {
+                        "dashboard_id": d.get("id"),
+                        "name": d.get("name"),
+                        "project_id": d.get("project_id"),
+                        "panels": d.get("panel_count"),
+                        "updated_at": d.get("updated_at"),
+                    }
+                    for d in items[:limit]
+                    if isinstance(d, dict)
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="List metric alert events", annotations=read_only)
+    def tracking_list_alert_events(
+        ctx: Context, workspace_id: WorkspaceId, status: str | None = None, limit: Limit = 50
+    ) -> dict[str, Any]:
+        """List recent run-metric alert breaches of a workspace; status is open or resolved."""
+        with sdk(ctx) as c:
+            q = f"?status={status}" if status in ("open", "resolved") else ""
+            items = _items(c.request("GET", f"/workspaces/{workspace_id}/tracking/alert-events{q}"), "events", "items")
+            return {
+                "events": [
+                    {
+                        "rule": e.get("rule_name"),
+                        "run_id": e.get("run_id"),
+                        "metric": e.get("metric_key"),
+                        "value": e.get("value"),
+                        "step": e.get("step"),
+                        "status": e.get("status"),
+                        "opened_at": e.get("opened_at"),
+                    }
+                    for e in items[:limit]
+                    if isinstance(e, dict)
+                ],
+                **page(items, limit),
+            }
+
     @tool(title="List notebook servers", annotations=read_only)
     def list_notebook_servers(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
         """List your notebook servers in a workspace (status, size, idle-stop countdown).
@@ -985,6 +1143,30 @@ def build_server(
                 "total": len(servers),
             }
 
+    @tool(title="Get how to connect an editor to a notebook server", annotations=read_only)
+    def get_notebook_server_connect(ctx: Context, server_id: NotebookServerId) -> dict[str, Any]:
+        """VS Code in the browser and SSH details of your notebook server (alias, ssh config, why not available).
+
+        Read only: it never opens a connection and returns no keys or tickets.
+        """
+        with sdk(ctx) as c:
+            info = c.notebooks.connect(server_id)
+            ssh = info.get("ssh") or {}
+            return {
+                "server_id": info.get("server_id", server_id),
+                "status": info.get("status"),
+                "flavor": info.get("flavor"),
+                "vscode_in_browser": info.get("vscode"),
+                "ssh": {
+                    "enabled": ssh.get("enabled"),
+                    "available": ssh.get("available"),
+                    "reason_code": ssh.get("reason_code"),
+                    "host_alias": ssh.get("host_alias"),
+                    "ssh_config": ssh.get("ssh_config"),
+                    "vscode_remote_uri": ssh.get("vscode_remote_uri"),
+                },
+            }
+
     @tool(title="List notebook runs", annotations=read_only)
     def list_notebook_runs(
         ctx: Context, notebook_id: NotebookId, limit: Limit = 20
@@ -1002,6 +1184,42 @@ def build_server(
         """Status and result of one notebook run (the executed notebook is downloaded in the app)."""
         with sdk(ctx) as c:
             return _notebook_run_row(c.notebooks.get_run(run_id))
+
+    @tool(title="List connections", annotations=read_only)
+    def list_connections(ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50) -> dict[str, Any]:
+        """List the data connections of a workspace (databases, cloud buckets, hubs).
+
+        Secrets are never returned. Use browse_connection to look inside a bucket
+        or a Databricks catalog.
+        """
+        with sdk(ctx) as c:
+            items = c.integrations.connections(workspace_id)
+            return {
+                "connections": [
+                    {
+                        "connection_id": x.get("id"),
+                        "name": x.get("name"),
+                        "kind": x.get("kind"),
+                        "last_test_status": x.get("last_test_status"),
+                    }
+                    for x in items[:limit]
+                ],
+                **page(items, limit),
+            }
+
+    @tool(title="Browse a connection", annotations=read_only)
+    def browse_connection(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        connection_id: Annotated[str, Field(description="Connection id, from list_connections.", pattern=_ID)],
+        path: Annotated[
+            str, Field(description="Folder inside a bucket, or catalog / catalog.schema; empty for the top.", max_length=1024)
+        ] = "",
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """Show one level of a bucket (folders and files) or of a Databricks catalog."""
+        with sdk(ctx) as c:
+            return c.integrations.browse(workspace_id, connection_id, path, limit=limit)
 
     @tool(title="List models", annotations=read_only)
     def list_models(ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50) -> dict[str, Any]:
@@ -1028,6 +1246,41 @@ def build_server(
                 ],
                 **page(versions, limit),
             }
+
+    @tool(title="List uploaded models", annotations=read_only)
+    def list_uploaded_models(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        registered_only: Annotated[bool, Field(description="Only uploads that became a model version.")] = False,
+        limit: Limit = 50,
+    ) -> dict[str, Any]:
+        """List models imported from files trained elsewhere (ONNX, pickle / joblib, boosters).
+
+        Each row says the format, the framework and task the sandbox check found, whether
+        the converted ONNX or the original file serves, and the registry version it became.
+        Read-only: importing a file is done in the app or with the SDK.
+        """
+        with sdk(ctx) as c:
+            items = c.models.uploads(workspace_id, registered=registered_only or None)
+            rows = []
+            for u in items[:limit]:
+                rep = u.get("report") or {}
+                rows.append(
+                    {
+                        "upload_id": u.get("id"),
+                        "filename": u.get("filename"),
+                        "format": u.get("format"),
+                        "status": u.get("status"),
+                        "framework": rep.get("framework"),
+                        "task": rep.get("task"),
+                        "served_format": rep.get("served_format"),
+                        "warnings": [w.get("code") for w in rep.get("warnings") or [] if isinstance(w, dict)],
+                        "registered_model_version_id": u.get("registered_model_version_id"),
+                        "pipeline_id": u.get("pipeline_id"),
+                        "created_at": u.get("created_at"),
+                    }
+                )
+            return {"uploads": rows, **page(items, limit)}
 
     @tool(title="List foundation models", annotations=read_only)
     def list_foundation_models(
@@ -1103,6 +1356,31 @@ def build_server(
         with sdk(ctx) as c:
             prof = c.datasets.profile(dataset_id, target_column=target_column)
             return _profile_summary(prof.raw)
+
+    @tool(title="Describe large data", annotations=read_only)
+    def describe_large_data(ctx: Context, dataset_id: DatasetId) -> dict[str, Any]:
+        """Say how a dataset is handled when it does not fit in memory.
+
+        Returns whether it has a partitioned (out-of-core) copy and, if so, its
+        rows, partitions, size on disk, the memory it would need against the
+        server's budget, and the row cap. Nothing is changed.
+        """
+        with sdk(ctx) as c:
+            info = c.scale.source(dataset_id)
+            active = info.get("active") or {}
+            return {
+                "kind": info.get("kind"),
+                "can_prepare": info.get("can_prepare"),
+                "supports_pushdown": info.get("supports_pushdown"),
+                "max_rows": info.get("max_rows"),
+                "memory_budget_bytes": info.get("memory_budget_bytes"),
+                "large_copy": {
+                    k: active.get(k)
+                    for k in ("id", "status", "rows", "columns", "partitions", "size_bytes", "memory", "truncated")
+                }
+                if active
+                else None,
+            }
 
     @tool(title="Check dataset (data doctor)", annotations=read_only)
     def check_dataset(
@@ -1721,6 +1999,123 @@ def build_server(
                 "freshness": (body.get("freshness") or {}).get("state"),
                 "results": body.get("results", []),
             }
+
+    @tool(title="Feature store backends", annotations=read_only)
+    def get_feature_store_backends(ctx: Context) -> dict[str, Any]:
+        """Online stores this server offers for feature views (database, Redis), the read cache
+        settings and whether streaming sources (platform Redis, Kafka) are available."""
+        with sdk(ctx) as c:
+            return c.feature_store.backends()
+
+    @tool(title="List feature streams", annotations=read_only)
+    def list_feature_streams(
+        ctx: Context,
+        feature_view_id: Annotated[
+            str, Field(description="Feature view id, from list_feature_views.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Streaming ingestions of a feature view: source, state (running, stopped, error),
+        rows written, rows rejected with the newest rejection reasons. Secrets are never shown."""
+        with sdk(ctx) as c:
+            body = c.feature_store.list_streams(feature_view_id)
+            return {
+                "feature_view_id": feature_view_id,
+                "streams": [
+                    {
+                        "stream_id": x.get("id"),
+                        "name": x.get("name"),
+                        "kind": x.get("kind"),
+                        "input": x.get("input"),
+                        "enabled": x.get("enabled"),
+                        "state": x.get("state"),
+                        "processed_rows": x.get("processed_rows"),
+                        "rejected_rows": x.get("rejected_rows"),
+                        "last_error": x.get("last_error"),
+                        "last_message_at": x.get("last_message_at"),
+                        "validation_suite_id": x.get("suite_id"),
+                        "recent_rejects": (x.get("recent_rejects") or [])[:5],
+                    }
+                    for x in body.get("items", [])
+                ],
+                "limits": body.get("limits"),
+            }
+
+    @tool(title="List feature transforms", annotations=read_only)
+    def list_feature_transforms(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """On-demand transform sets of a workspace: declared inputs and the formula of each output,
+        computed at prediction time by the deployments that apply them."""
+        with sdk(ctx) as c:
+            items = c.feature_store.list_transforms(workspace_id)
+            return {
+                "transforms": [
+                    {
+                        "transform_id": t.get("id"),
+                        "name": t.get("name"),
+                        "description": t.get("description"),
+                        "inputs": [i.get("name") for i in t.get("inputs", [])],
+                        "outputs": [
+                            {"name": o.get("name"), "expr": o.get("expr"), "dtype": o.get("dtype")}
+                            for o in t.get("outputs", [])
+                        ],
+                    }
+                    for t in items
+                ]
+            }
+
+    @tool(title="List quarantined rows", annotations=read_only)
+    def list_quarantined_rows(
+        ctx: Context,
+        suite_id: Annotated[str, Field(description="Validation suite id, from list_validation_suites.", pattern=_ID)],
+        status: Annotated[
+            Literal["open", "released", "discarded", "all"], Field(description="Which rows to list.")
+        ] = "open",
+        limit: Annotated[int, Field(ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        """Rows a validation suite set aside because they broke a failing row-level rule, with the
+        rules each one broke and the counts per status. Read only: rows are released or discarded
+        in the app."""
+        with sdk(ctx) as c:
+            body = c.data_quality.quarantine(suite_id, status=status, limit=limit)
+            return {
+                "suite_id": suite_id,
+                "counts": body.get("counts"),
+                "total": body.get("total"),
+                "rows": [
+                    {
+                        "id": r.get("id"),
+                        "status": r.get("status"),
+                        "origin": r.get("origin"),
+                        "reasons": r.get("reasons"),
+                        "row": r.get("row"),
+                    }
+                    for r in body.get("items", [])
+                ],
+            }
+
+    @tool(title="Training set warehouse SQL", annotations=read_only)
+    def get_training_set_sql(
+        ctx: Context,
+        workspace_id: Annotated[str, Field(description="Workspace id, from list_workspaces.", pattern=_ID)],
+        label_data_source_id: Annotated[
+            str, Field(description="Label table (data source id, from list_datasets).", pattern=_ID)
+        ],
+        feature_view_ids: Annotated[
+            list[str], Field(description="Feature view ids to join.", min_length=1, max_length=8)
+        ],
+        timestamp_column: Annotated[
+            str | None, Field(description="Time column of the label table.", max_length=200)
+        ] = None,
+    ) -> dict[str, Any]:
+        """The SQL statement a point-in-time training set would run in the warehouse, or the reason
+        it cannot be pushed down (different connections, not a SQL table, too many views). Nothing
+        is executed."""
+        with sdk(ctx) as c:
+            return c.feature_store.training_set_sql(
+                workspace_id, label_data_source_id, feature_view_ids, timestamp_column=timestamp_column
+            )
 
     @tool(
         title="Create scheduled prediction",
@@ -2464,6 +2859,100 @@ def build_server(
                 "importance": an.get("importance"),
             }
 
+    @tool(title="Get run reproducibility", annotations=read_only)
+    def get_run_reproducibility(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """What a run was trained on, with and where: data hash and version, pipeline spec,
+        code commit, environment (Python, key package versions), seeds, hardware, and the
+        determinism warnings that explain why a re-run could differ. Also lists earlier
+        reproductions with their verdict (reproduced / diverged). Read-only."""
+        with sdk(ctx) as c:
+            prov = c.repro.get(run_id)
+            reps = c.repro.reproductions(run_id)
+            return {
+                "run_id": run_id,
+                "recorded": prov.get("recorded"),
+                "run": prov.get("run"),
+                "trial_environments": prov.get("environments_used"),
+                "warnings": prov.get("warnings", []),
+                "reproductions": [
+                    {
+                        "reproduction_id": r.get("id"),
+                        "status": r.get("status"),
+                        "new_run_id": r.get("new_run_id"),
+                        "explanations": (r.get("report") or {}).get("explanations"),
+                    }
+                    for r in reps[:10]
+                ],
+            }
+
+    @tool(title="Get run cost", annotations=read_only)
+    def get_run_cost(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """What a training run cost: compute time of its trials priced with the workspace's
+        own unit prices (zero until prices are set), one line per trial."""
+        with sdk(ctx) as c:
+            return c.costs.run(run_id)
+
+    @tool(title="Get deployment cost", annotations=read_only)
+    def get_deployment_cost(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """What serving a deployment costs: total, this month, last 30 days and per day."""
+        with sdk(ctx) as c:
+            return c.costs.deployment(deployment_id)
+
+    @tool(title="Get cost summary", annotations=read_only)
+    def get_cost_summary(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        group_by: Annotated[
+            str,
+            Field(
+                description="kind, project, experiment, user, target, day or month.",
+                pattern=r"^(kind|project|experiment|user|target|day|month)$",
+            ),
+        ] = "kind",
+        start: Annotated[
+            str | None, Field(description="ISO date or time; default: start of this month.", max_length=40)
+        ] = None,
+        end: Annotated[str | None, Field(description="ISO date or time.", max_length=40)] = None,
+    ) -> dict[str, Any]:
+        """Compute and LLM cost of a workspace over a period, grouped. Members see their own
+        usage; workspace admins see everyone's."""
+        with sdk(ctx) as c:
+            out = c.costs.summary(workspace_id, group_by=group_by, start=start, end=end)
+            out["items"] = list(out.get("items", []))[:100]
+            return out
+
+    @tool(title="List custom metrics", annotations=read_only)
+    def list_custom_metrics(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Custom model metrics of a workspace (an expression, or a Python function that runs
+        on a compute agent), usable in AutoML leaderboards, tuning and monitoring."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "metrics": c.model_metrics.list(workspace_id)}
+
+    @tool(title="List custom estimators", annotations=read_only)
+    def list_custom_estimators(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Bring-your-own estimators of a workspace and the result of their last check."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "estimators": c.custom_estimators.list(workspace_id)}
+
+    @tool(title="Neural networks status", annotations=read_only)
+    def get_neural_networks_status(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Whether neural networks can join an AutoML comparison on this server, and which."""
+        with sdk(ctx) as c:
+            return c.neural_networks.status(workspace_id)
+
+    @tool(title="List vision fine-tunings", annotations=read_only)
+    def list_vision_finetunes(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Image classification and object detection fine-tunings: status, base model with its
+        licence, and metrics."""
+        with sdk(ctx) as c:
+            return {"workspace_id": workspace_id, "finetunes": c.vision_finetuning.list(workspace_id)}
+
     @tool(title="Get drift report", annotations=read_only)
     def get_drift_report(
         ctx: Context,
@@ -2632,6 +3121,126 @@ def build_server(
         affected if this source changes'."""
         with sdk(ctx) as c:
             return c.data_quality.impact(workspace_id, node_kind, node_id)
+
+    @tool(title="List model aliases", annotations=read_only)
+    def list_model_aliases(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Aliases (such as champion or challenger) of a registered model and the version
+        number each one points at."""
+        with sdk(ctx) as c:
+            return {"model_id": model_id, "aliases": c.governance.aliases(model_id)}
+
+    @tool(title="List model transfers", annotations=read_only)
+    def list_model_transfers(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        model_id: Annotated[
+            str | None, Field(description="Only transfers of this registered model.", pattern=_ID)
+        ] = None,
+    ) -> dict[str, Any]:
+        """Model versions copied to, exported from or imported into a workspace: where they
+        came from, whether the signature checked out and the validation state on arrival."""
+        with sdk(ctx) as c:
+            rows = c.governance.transfers(workspace_id, model_id=model_id, limit=100)
+            return {"transfers": rows}
+
+    @tool(title="Column lineage of a model version", annotations=read_only)
+    def get_column_lineage(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+        version_id: Annotated[str, Field(description="Model version id.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """Which source columns reach a model version and through which recipe steps:
+        model inputs, dropped columns, target and notes about what could not be traced."""
+        with sdk(ctx) as c:
+            out = dict(c.governance.version_column_lineage(model_id, version_id))
+            return {
+                "model": out.get("model"),
+                "inputs": out.get("inputs"),
+                "dropped": out.get("dropped"),
+                "target": out.get("target"),
+                "dataset_id": out.get("dataset_id"),
+                "notes": out.get("notes"),
+                "nodes": len(out.get("nodes") or []),
+                "edges": out.get("edges"),
+            }
+
+    @tool(title="Impact of changing a source column", annotations=read_only)
+    def get_column_impact(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        data_source_id: Annotated[str, Field(description="Data source id.", pattern=_ID)],
+        column: Annotated[str, Field(description="Column name.", min_length=1, max_length=256)],
+    ) -> dict[str, Any]:
+        """Recipes, model versions and deployments that read a column of a data source.
+        Answers 'what breaks if this column changes or disappears'."""
+        with sdk(ctx) as c:
+            return c.governance.column_impact(workspace_id, data_source_id, column)
+
+    @tool(title="Cross-workspace lineage", annotations=read_only)
+    def get_cross_workspace_lineage(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Where this workspace's model versions came from and went: copies, exports and
+        imports as edges (a peer workspace is named only when you are a member of it)."""
+        with sdk(ctx) as c:
+            return c.governance.cross_workspace_lineage(workspace_id)
+
+    @tool(title="OpenLineage events", annotations=read_only)
+    def get_openlineage_events(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        version_id: Annotated[
+            str | None, Field(description="Only the run that made this model version.", pattern=_ID)
+        ] = None,
+        limit: Annotated[int, Field(description="Events to return.", ge=1, le=50)] = 10,
+    ) -> dict[str, Any]:
+        """OpenLineage run events (JSON) of training runs that produced model versions, with
+        the input dataset schema and the column lineage of the model output."""
+        with sdk(ctx) as c:
+            events = c.governance.openlineage(workspace_id, limit=limit, version_id=version_id)
+            return {"count": len(events), "events": events}
+
+    @tool(title="List registry CI links", annotations=read_only)
+    def list_registry_ci_links(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Links that report registry events as GitHub commit statuses: repository, model,
+        events and the result of the last status sent."""
+        with sdk(ctx) as c:
+            return {"links": c.governance.ci_links(workspace_id)}
+
+    @tool(title="List catalog connections", annotations=read_only)
+    def list_catalog_connections(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """External catalogs (Unity Catalog, Microsoft Purview) the workspace publishes to and
+        the result of the last sync. Credentials are never returned."""
+        with sdk(ctx) as c:
+            rows = c.governance.catalogs(workspace_id)
+            keep = ("id", "kind", "name", "enabled", "last_sync_at", "last_status", "last_error", "last_summary")
+            return {"connections": [{k: r.get(k) for k in keep} for r in rows]}
+
+    @tool(title="List audit streams", annotations=read_only)
+    def list_audit_sinks(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Audit-log streams (syslog, HTTP, S3 Object Lock) of the workspace: kind, state,
+        rows shipped and the last error. Needs a workspace admin; destinations and
+        credentials are never returned."""
+        with sdk(ctx) as c:
+            rows = c.governance.audit_sinks(workspace_id)
+            keep = ("id", "kind", "name", "enabled", "last_ship_at", "last_status", "last_error", "shipped_total")
+            return {"streams": [{k: r.get(k) for k in keep} for r in rows]}
+
+    @tool(title="List model comments", annotations=read_only)
+    def list_model_comments(
+        ctx: Context,
+        model_id: Annotated[str, Field(description="Registered model id, from list_models.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """The discussion thread of a registered model, oldest first."""
+        with sdk(ctx) as c:
+            return c.governance.model_comments(model_id)
+
+    @tool(title="List deployment comments", annotations=read_only)
+    def list_deployment_comments(ctx: Context, deployment_id: DeploymentId) -> dict[str, Any]:
+        """The discussion thread of a deployment, oldest first."""
+        with sdk(ctx) as c:
+            return c.governance.deployment_comments(deployment_id)
 
     @tool(title="Get model monitoring", annotations=read_only)
     def get_model_monitor(ctx: Context, deployment_id: DeploymentId) -> dict[str, Any]:
@@ -3212,6 +3821,53 @@ def build_server(
             ],
         }
 
+    @tool(title="Get online evaluation of LLM traces", annotations=read_only)
+    def get_online_evaluation(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Quality of live LLM traffic: each online evaluation rule (judge kind, share of
+        traces scored, last-24-hour mean score and pass rate, spend, last error) and the open
+        alerts. Verdicts are advisory; nothing is changed or blocked."""
+        with sdk(ctx) as c:
+            rules = c.request("GET", f"/workspaces/{workspace_id}/genai/online-rules") or []
+            alerts = (
+                c.request(
+                    "GET",
+                    f"/workspaces/{workspace_id}/genai/online-alerts",
+                    params={"status": "open"},
+                )
+                or []
+            )
+        return {
+            "rules": [
+                {
+                    "rule_id": r.get("id"),
+                    "name": r.get("name"),
+                    "enabled": r.get("enabled"),
+                    "kind": r.get("kind"),
+                    "check": r.get("heuristic") or r.get("endpoint"),
+                    "service": r.get("service"),
+                    "sample_rate": r.get("sample_rate"),
+                    "scored_24h": (r.get("stats_24h") or {}).get("samples"),
+                    "mean_score_24h": (r.get("stats_24h") or {}).get("mean_score"),
+                    "pass_rate_24h": (r.get("stats_24h") or {}).get("pass_rate"),
+                    "spent_today_usd": r.get("spent_today_usd"),
+                    "daily_budget_usd": r.get("daily_budget_usd"),
+                    "last_error": r.get("last_error"),
+                }
+                for r in rules
+            ],
+            "open_alerts": [
+                {
+                    "alert_id": a.get("id"),
+                    "rule": a.get("rule_name"),
+                    "mean_score": a.get("mean_score"),
+                    "threshold": a.get("threshold"),
+                    "samples": a.get("samples"),
+                    "opened_at": a.get("opened_at"),
+                }
+                for a in alerts
+            ],
+        }
+
     @tool(title="Get an LLM trace", annotations=read_only)
     def get_trace(
         ctx: Context,
@@ -3263,6 +3919,391 @@ def build_server(
                 }
                 for f in (t.get("feedback") or [])[:50]
             ],
+        }
+
+    # --------------------------------------------- RAG pipelines, guardrails, sessions
+
+    # --------------------------------------------- published AI agents (agents-ship)
+
+    @tool(title="List published agents", annotations=read_only)
+    def list_published_agents(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """The AI agents a workspace published for MCP clients: alias, agent name, pinned
+        version. Ask one with ask_agent."""
+        with sdk(ctx) as c:
+            rows = c.request("GET", f"/workspaces/{workspace_id}/agent-publications")
+        return {
+            "agents": [
+                {"alias": p.get("alias"), "agent": p.get("agent_name"), "version": p.get("version")}
+                for p in (rows or [])[:100]
+                if p.get("enabled") and p.get("mcp")
+            ]
+        }
+
+    @tool(
+        title="Ask a published agent",
+        annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False, idempotent_hint=False),
+    )
+    def ask_agent(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        alias: Annotated[str, Field(description="Alias, from list_published_agents.", pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")],
+        message: Annotated[str, Field(description="What to ask.", min_length=1, max_length=4000)],
+        thread: Annotated[
+            str | None,
+            Field(description="Conversation id to continue (any short text).", max_length=100),
+        ] = None,
+    ) -> dict[str, Any]:
+        """One message to a published agent; returns its final answer (status succeeded), or
+        waiting_approval when an action it asked for needs a person (nothing changes until
+        then), with the run id. The answer is advisory text written by a model."""
+        with sdk(ctx) as c:
+            body: dict[str, Any] = {"message": message}
+            if thread:
+                body["thread"] = thread
+            r = c.request("POST", f"/workspaces/{workspace_id}/agent-chat/{alias}", json=body)
+        return {
+            "status": r.get("status"),
+            "answer": clean_text(str(r.get("content") or ""), 8000),
+            "run_id": r.get("run_id"),
+            "thread": r.get("thread"),
+        }
+
+    @tool(title="List RAG pipelines", annotations=read_only)
+    def list_rag_pipelines(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """The RAG pipelines of a workspace: name, status (ready, empty or stale = needs a
+        rebuild), index backend (pgvector, hnswlib or exact), documents, chunks and whether
+        the pipeline is served on the LLM gateway."""
+        with sdk(ctx) as c:
+            rows = c.request("GET", f"/workspaces/{workspace_id}/ragops/pipelines")
+        return {
+            "pipelines": [
+                {
+                    "pipeline_id": p["id"],
+                    "name": p.get("name"),
+                    "description": clean_text(p.get("description") or "", 300) or None,
+                    "status": p.get("status"),
+                    "index": p.get("index"),
+                    "deployed": p.get("deployed"),
+                    "serve_name": p.get("serve_name"),
+                }
+                for p in (rows or [])[:100]
+            ]
+        }
+
+    @tool(title="Get a RAG pipeline", annotations=read_only)
+    def get_rag_pipeline(
+        ctx: Context,
+        pipeline_id: Annotated[
+            str, Field(description="Pipeline id, from list_rag_pipelines.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """One RAG pipeline: its chunking, embedding, index, retrieval and generation
+        policies, index state (backend, embedding model, documents, chunks, built at), the
+        documents and its latest evaluation runs with their retrieval metrics."""
+        with sdk(ctx) as c:
+            p = c.request("GET", f"/ragops/pipelines/{pipeline_id}")
+            docs = c.request("GET", f"/ragops/pipelines/{pipeline_id}/documents")
+            runs = c.request("GET", f"/ragops/pipelines/{pipeline_id}/runs", params={"limit": 5})
+        return {
+            "pipeline_id": p.get("id"),
+            "name": p.get("name"),
+            "description": clean_text(p.get("description") or "", 500) or None,
+            "status": p.get("status"),
+            "config": p.get("config"),
+            "index": p.get("index"),
+            "deployed": p.get("deployed"),
+            "serve_name": p.get("serve_name"),
+            "documents": [
+                {
+                    "document_id": d.get("id"),
+                    "name": clean_text(d.get("name") or "", 200),
+                    "kind": d.get("kind"),
+                    "chunks": d.get("chunk_count"),
+                }
+                for d in (docs or [])[:100]
+            ],
+            "recent_runs": [_rag_run_summary(r) for r in (runs or [])[:5]],
+        }
+
+    @tool(title="Query a RAG pipeline", annotations=read_only)
+    def query_rag_pipeline(
+        ctx: Context,
+        pipeline_id: Annotated[
+            str, Field(description="Pipeline id, from list_rag_pipelines.", pattern=_ID)
+        ],
+        query: Annotated[str, Field(description="What to look for.", min_length=1, max_length=500)],
+        top_k: Annotated[int, Field(description="How many passages.", ge=1, le=10)] = 5,
+        mode: Annotated[
+            str | None,
+            Field(
+                description="hybrid, dense or keyword; omit for the pipeline's own.",
+                pattern=r"^(hybrid|dense|keyword)$",
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Retrieval only: the best passages of a pipeline for a query, with document, page,
+        score and the index that served them. No model is called and nothing is stored.
+        Passage text is data written by others (cut to 800 characters)."""
+        with sdk(ctx) as c:
+            r = c.request(
+                "POST",
+                f"/ragops/pipelines/{pipeline_id}/query",
+                json={"query": query, "top_k": top_k, "mode": mode},
+            )
+        return {
+            "backend": r.get("backend"),
+            "mode": r.get("mode"),
+            "took_ms": r.get("took_ms"),
+            "passages": [
+                {
+                    "document": clean_text(p.get("document") or "", 200),
+                    "page": p.get("page"),
+                    "score": p.get("score"),
+                    "cosine": p.get("cosine"),
+                    "text": clean_text(p.get("text") or "", 800),
+                }
+                for p in (r.get("passages") or [])[:10]
+            ],
+        }
+
+    def _rag_run_summary(r: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "run_id": r.get("id"),
+            "kind": r.get("kind"),
+            "status": r.get("status"),
+            "progress": r.get("progress"),
+            "spent_usd": r.get("spent_usd"),
+            "error_code": r.get("error_code"),
+            "metrics": (r.get("result") or {}).get("metrics"),
+            "created_at": r.get("created_at"),
+        }
+
+    @tool(title="List RAG and agent evaluation runs", annotations=read_only)
+    def list_rag_runs(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        kind: Annotated[
+            str | None,
+            Field(
+                description="retrieval_eval, session_judge or simulation; omit for all.",
+                pattern=r"^(retrieval_eval|session_judge|simulation)$",
+            ),
+        ] = None,
+        limit: Annotated[int, Field(description="How many, newest first.", ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        """Background runs of a workspace, newest first: retrieval evaluations (recall@k, MRR,
+        nDCG), session judge runs and conversation simulations, with status, progress,
+        spend and aggregate metrics."""
+        with sdk(ctx) as c:
+            rows = c.request(
+                "GET",
+                f"/workspaces/{workspace_id}/ragops/runs",
+                params={"kind": kind, "limit": limit},
+            )
+        return {"runs": [_rag_run_summary(r) for r in (rows or [])[:50]]}
+
+    @tool(title="Get a RAG or agent evaluation run", annotations=read_only)
+    def get_rag_run(
+        ctx: Context,
+        run_id: Annotated[str, Field(description="Run id, from list_rag_runs.", pattern=_ID)],
+    ) -> dict[str, Any]:
+        """One run with its aggregate metrics and up to 20 per-item results (question,
+        retrieved documents, whether the expected passage was found, judge scores and
+        reasons; texts cut to 400 characters). Judge scores are advisory."""
+        with sdk(ctx) as c:
+            r = c.request("GET", f"/ragops/runs/{run_id}")
+
+        def cut(v: Any) -> Any:
+            if isinstance(v, str):
+                return clean_text(v, 400)
+            if isinstance(v, dict):
+                return {k: cut(x) for k, x in list(v.items())[:30]}
+            if isinstance(v, list):
+                return [cut(x) for x in v[:10]]
+            return v
+
+        res = r.get("result") or {}
+        return {
+            **_rag_run_summary(r),
+            "config": r.get("config"),
+            "items": [cut(i) for i in (res.get("items") or [])[:20]],
+        }
+
+    @tool(title="Get guardrails", annotations=read_only)
+    def get_guardrails(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        endpoint_id: Annotated[
+            str | None,
+            Field(
+                description="LLM endpoint id from the first call; omit to list the endpoints.",
+                pattern=_ID,
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Without endpoint_id: every LLM gateway endpoint of the workspace with whether
+        guardrails are configured and active. With it: that endpoint's rules (input and
+        output checks for PII, toxicity and jailbreak attempts, the JSON-schema output check
+        and the optional LLM judge), each with its action (flag, mask or block).
+        Heuristics are a first line of defence, not a guarantee."""
+        with sdk(ctx) as c:
+            if endpoint_id is None:
+                rows = c.request("GET", f"/workspaces/{workspace_id}/ragops/guardrails")
+                return {
+                    "endpoints": [
+                        {
+                            "endpoint_id": r.get("endpoint_id"),
+                            "name": r.get("endpoint_name"),
+                            "configured": r.get("configured"),
+                            "enabled": r.get("enabled"),
+                            "active": r.get("active"),
+                        }
+                        for r in (rows or [])[:200]
+                    ]
+                }
+            g = c.request("GET", f"/llm-endpoints/{endpoint_id}/guardrails")
+        return {
+            "endpoint": g.get("endpoint_name"),
+            "configured": g.get("configured"),
+            "enabled": g.get("enabled"),
+            "config": g.get("config"),
+            "updated_at": g.get("updated_at"),
+        }
+
+    @tool(title="List guardrail events", annotations=read_only)
+    def list_guardrail_events(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        endpoint_id: Annotated[
+            str | None, Field(description="Only this endpoint id.", pattern=_ID)
+        ] = None,
+        rule: Annotated[
+            str | None, Field(description="Only this rule, e.g. pii.", max_length=60)
+        ] = None,
+        days: Annotated[int, Field(description="How far back.", ge=1, le=90)] = 7,
+        limit: Annotated[int, Field(description="How many, newest first.", ge=1, le=100)] = 30,
+    ) -> dict[str, Any]:
+        """Calls where a guardrail rule fired: endpoint, request id, direction (input or
+        output), rule, action taken and score, plus counts per rule. The text of the call is
+        never stored."""
+        params = {"endpoint_id": endpoint_id, "rule": rule, "days": days, "limit": limit}
+        with sdk(ctx) as c:
+            e = c.request(
+                "GET", f"/workspaces/{workspace_id}/ragops/guardrails/events", params=params
+            )
+        return {
+            "total": e.get("total", 0),
+            "by_rule": e.get("by_rule") or {},
+            "events": [
+                {
+                    "endpoint": i.get("endpoint"),
+                    "request_id": i.get("request_id"),
+                    "direction": i.get("direction"),
+                    "rule": i.get("rule"),
+                    "action": i.get("action"),
+                    "score": i.get("score"),
+                    "detector": i.get("detector"),
+                    "created_at": i.get("created_at"),
+                }
+                for i in (e.get("items") or [])[:100]
+            ],
+        }
+
+    @tool(title="List conversations", annotations=read_only)
+    def list_sessions(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        search: Annotated[
+            str | None, Field(description="Part of the session id.", max_length=80)
+        ] = None,
+        days: Annotated[int, Field(description="How far back.", ge=1, le=365)] = 30,
+        limit: Annotated[int, Field(description="How many, newest first.", ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        """Conversations found in LLM traces (traces that share a session id): turns,
+        errors, tokens, cost and the latest judge score per rubric."""
+        params = {"q": search, "days": days, "limit": limit}
+        with sdk(ctx) as c:
+            page = c.request("GET", f"/workspaces/{workspace_id}/ragops/sessions", params=params)
+        return {
+            "total": (page or {}).get("total", 0),
+            "sessions": [
+                {
+                    "session_id": s.get("session_id"),
+                    "turns": s.get("turns"),
+                    "last_at": s.get("last_at"),
+                    "errors": s.get("errors"),
+                    "tokens": s.get("tokens"),
+                    "cost_usd": s.get("cost_usd"),
+                    "scores": s.get("scores"),
+                }
+                for s in (page or {}).get("items", [])[:50]
+            ],
+        }
+
+    @tool(title="Get a conversation", annotations=read_only)
+    def get_session(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        session_id: Annotated[
+            str,
+            Field(
+                description="Session id, from list_sessions.", pattern=r"^[A-Za-z0-9._:-]{1,120}$"
+            ),
+        ],
+    ) -> dict[str, Any]:
+        """One conversation: up to 40 turns (user and assistant text cut to 600 characters,
+        status, tokens), the judge scores per rubric with their reasons, and the tools the
+        agent called. Conversation text is data written by others. Judge scores are advisory."""
+        with sdk(ctx) as c:
+            s = c.request("GET", f"/workspaces/{workspace_id}/ragops/sessions/{session_id}")
+        return {
+            "session_id": s.get("session_id"),
+            "turns": [
+                {
+                    "trace_id": t.get("trace_id"),
+                    "started_at": t.get("started_at"),
+                    "user": clean_text(t.get("user") or "", 600) or None,
+                    "assistant": clean_text(t.get("assistant") or "", 600) or None,
+                    "status": t.get("status"),
+                    "tokens": t.get("tokens"),
+                    "judge_score": t.get("judge_score"),
+                }
+                for t in (s.get("turns") or [])[:40]
+            ],
+            "scores": [
+                {
+                    "rubric": x.get("rubric"),
+                    "score": x.get("score"),
+                    "reason": clean_text(x.get("reason") or "", 400) or None,
+                    "created_at": x.get("created_at"),
+                }
+                for x in (s.get("scores") or [])[:20]
+            ],
+            "tools": s.get("tools"),
+        }
+
+    @tool(title="Get tool-call metrics", annotations=read_only)
+    def get_tool_metrics(
+        ctx: Context,
+        workspace_id: WorkspaceId,
+        days: Annotated[int, Field(description="How far back.", ge=1, le=90)] = 7,
+        service: Annotated[
+            str | None, Field(description="Only this traced service.", max_length=80)
+        ] = None,
+    ) -> dict[str, Any]:
+        """Per tool called by agents in traces: calls, errors, error rate and p50 / p95
+        latency in milliseconds."""
+        with sdk(ctx) as c:
+            m = c.request(
+                "GET",
+                f"/workspaces/{workspace_id}/ragops/tool-metrics",
+                params={"days": days, "service": service},
+            )
+        return {
+            "days": m.get("days"),
+            "traces_scanned": m.get("traces_scanned"),
+            "traces_with_tools": m.get("traces_with_tools"),
+            "tools": (m.get("tools") or [])[:100],
         }
 
     # ------------------------------------------------------------ training from code
@@ -3370,6 +4411,66 @@ def build_server(
             "log_scan_stopped_early": more,
         }
 
+    # ------------------------------------------------------------ managed compute
+
+    @tool(title="List compute pools", annotations=read_only)
+    def list_compute_pools(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """List the workspace's managed compute pools (nodes started on a Kubernetes cluster
+        when work waits, stopped when idle): size of a node, GPUs, spot, min / max nodes,
+        nodes up and work waiting, plus the cluster connections (never their credentials)."""
+        with sdk(ctx) as c:
+            ov = c.compute.overview(workspace_id)
+            clusters = {cl["id"]: cl for cl in _items(ov.get("clusters"))}
+            return {
+                "pools": [
+                    {
+                        "pool_id": p.get("id"),
+                        "name": p.get("name"),
+                        "cluster": (clusters.get(p.get("cluster_id")) or {}).get("name"),
+                        "purposes": p.get("purposes"),
+                        "enabled": p.get("enabled"),
+                        "cpu": p.get("cpu"),
+                        "memory_gb": p.get("memory_gb"),
+                        "gpu_count": p.get("gpu_count"),
+                        "gpu_type": p.get("gpu_type"),
+                        "spot": p.get("spot"),
+                        "min_nodes": p.get("min_nodes"),
+                        "max_nodes": p.get("max_nodes"),
+                        "nodes_active": p.get("nodes_active"),
+                        "queued": p.get("queued"),
+                    }
+                    for p in _items(ov.get("pools"))
+                ],
+                "clusters": [
+                    {"cluster_id": cl.get("id"), "name": cl.get("name"), "status": cl.get("status"),
+                     "namespace": cl.get("namespace")}
+                    for cl in clusters.values()
+                ],
+                "limits": _cap(ov.get("limits") or {}),
+            }
+
+    @tool(title="Get compute usage", annotations=read_only)
+    def get_compute_usage(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Per project of the workspace: its compute quota (priority, CPU / memory / GPU /
+        job limits on pools, per-trial limits), what its pool nodes hold now, trials
+        training on the server, GPU hours this month and work waiting for a node."""
+        with sdk(ctx) as c:
+            u = c.compute.usage(workspace_id)
+            return {
+                "projects": [
+                    {
+                        "project_id": r.get("project_id"),
+                        "project_name": r.get("project_name"),
+                        "quota": _cap(r.get("quota") or {}),
+                        "usage": _cap(r.get("usage") or {}),
+                        "queued": r.get("queued"),
+                    }
+                    for r in _items(u.get("projects"))[:MAX_ROWS_COMPUTE]
+                ],
+                "nodes_active": u.get("nodes_active"),
+                "max_pool_nodes": u.get("max_pool_nodes"),
+            }
+
     @tool(title="List model packages", annotations=read_only)
     def list_model_packages(
         ctx: Context, workspace_id: WorkspaceId, limit: Limit = 50
@@ -3406,6 +4507,53 @@ def build_server(
                 **page(pkgs, limit),
             }
 
+    @tool(title="List environment builds", annotations=read_only)
+    def list_environment_builds(
+        ctx: Context,
+        environment_id: Annotated[
+            str, Field(description="Environment version id, from list_training_environments.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """List the container images compute agents built or pulled for one environment
+        version, newest first: image digest (sha256), reference, source (built, pulled,
+        local), base image, build seconds, size and how many jobs used it. A job's
+        digest says exactly which image its code ran in."""
+        with sdk(ctx) as c:
+            rows = c.training_environments.builds(environment_id)
+            return {
+                "builds": [
+                    {
+                        "digest": b.get("image_digest"),
+                        "image": b.get("image_ref"),
+                        "source": b.get("source"),
+                        "base_image": b.get("base_image"),
+                        "build_seconds": b.get("build_seconds"),
+                        "size_bytes": b.get("size_bytes"),
+                        "jobs_used": b.get("use_count"),
+                        "registry_image": b.get("registry_ref"),
+                        "registry_digest": b.get("registry_digest"),
+                        "agent_id": b.get("agent_id"),
+                        "last_used_at": b.get("last_used_at"),
+                    }
+                    for b in rows[:MAX_ENVIRONMENTS]
+                ],
+                **page(rows, MAX_ENVIRONMENTS),
+            }
+
+    @tool(title="Get the workspace image registry", annotations=read_only)
+    def get_training_registry(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Show the container registry agents push built environment images to (address and user
+        name only; the password is never returned). `configured` is false when there is none."""
+        with sdk(ctx) as c:
+            r = c.training_registry.get(workspace_id)
+            return {
+                "configured": bool(r.get("configured")),
+                "url": r.get("url"),
+                "username": r.get("username"),
+                "has_password": bool(r.get("has_password")),
+                "updated_at": r.get("updated_at"),
+            }
+
     @tool(title="List training environments", annotations=read_only)
     def list_training_environments(
         ctx: Context,
@@ -3437,6 +4585,73 @@ def build_server(
                 ],
                 **page(envs, MAX_ENVIRONMENTS),
             }
+
+    @tool(title="Get AutoML leaderboard insights", annotations=read_only)
+    def get_automl_insights(
+        ctx: Context,
+        run_id: RunId,
+        metric: Annotated[
+            str | None, Field(description="Metric to rank by; default the run's own.", max_length=64)
+        ] = None,
+        limit: Annotated[int, Field(description="Maximum models to return.", ge=1, le=100)] = 20,
+    ) -> dict[str, Any]:
+        """Read-only. Per model: cross-validation vs holdout score, training time, prediction
+        latency, size, whether it sits on the accuracy-vs-speed frontier, plus up to three
+        recommendations (most accurate, fast and accurate, best for deployment) with the reason
+        for each. Nothing is changed."""
+        with sdk(ctx) as c:
+            res = c.automl.insights(run_id, metric=metric)
+        rows = list(res.get("rows") or res.get("trials") or [])
+        out = {k: v for k, v in res.items() if k not in ("rows", "trials")}
+        out["run_id"] = run_id
+        out["rows"] = rows[:limit]
+        out["truncated"] = len(rows) > limit
+        return out
+
+    @tool(title="Get a model's blueprint", annotations=read_only)
+    def get_model_blueprint(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """Read-only. The trained model as a graph of steps (imputing, encoding, scaling, feature
+        steps, the algorithm) with each step's parameters and the columns it works on."""
+        with sdk(ctx) as c:
+            res = c.automl.blueprint(run_id, trial_id)
+        return {"run_id": run_id, "trial_id": trial_id, **res}
+
+    @tool(title="Get the AutoML search log", annotations=read_only)
+    def get_automl_search_log(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """Read-only. What the AutoML search tried, stage by stage, with each candidate's score,
+        time and why it was kept, skipped (budget, early stop) or advanced to the next stage."""
+        with sdk(ctx) as c:
+            res = c.automl.log(run_id)
+        return {"run_id": run_id, **res}
+
+    @tool(title="Get a model's documentation", annotations=read_only)
+    def get_model_documentation(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+        lang: Annotated[str, Field(description="Language: en or es.", pattern="^(en|es)$")] = "en",
+    ) -> dict[str, Any]:
+        """Read-only. The technical documentation of a trained model as an HTML page built from
+        stored data (overview, data, features and importance, blueprint, validation, limitations),
+        using the workspace's documentation template. Download PDF or Word in the app."""
+        with sdk(ctx) as c:
+            raw = c.automl.autodoc(run_id, trial_id, format="html", lang=lang)
+        html = raw.decode("utf-8", errors="replace")
+        return {
+            "run_id": run_id,
+            "trial_id": trial_id,
+            "lang": lang,
+            "truncated": len(html) > 200_000,
+            "html": html[:200_000],
+        }
 
     devpath.register(
         devpath.Helpers(

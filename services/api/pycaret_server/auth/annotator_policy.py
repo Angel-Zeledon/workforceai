@@ -47,6 +47,10 @@ ALLOWED_PREFIXES = ("/api/v1/labeling/", "/api/v1/auth/")
 ALLOWED_ROUTES = (
     ("GET", re.compile(r"^/api/v1/workspaces$")),
     ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}/labeling/projects$")),
+    # INT22 (central RBAC): the workspace itself and the caller's own permissions,
+    # which the app shell reads for every member (role matrix: workspace.read).
+    ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}$")),
+    ("GET", re.compile(r"^/api/v1/workspaces/\{[^}/]+\}/my-permissions$")),
 )
 
 
@@ -75,8 +79,8 @@ def enforce(request: Request, db: Session, user: Any) -> None:
     if not roles:
         return
     workspace_id = (request.scope.get("path_params") or {}).get("workspace_id")
-    if workspace_id is not None:
-        restricted = roles.get(workspace_id) == ROLE
+    if workspace_id is not None and workspace_id in roles:
+        restricted = roles[workspace_id] == ROLE
     else:
         restricted = all(r == ROLE for r in roles.values())
     if restricted:

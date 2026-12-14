@@ -1,0 +1,218 @@
+---
+title: "Two-factor authentication"
+description: "Protect your account with an authenticator app, a security key or a passkey, sign in without a password using a passkey, keep recovery codes, and require a second factor in a workspace or on the whole installation."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+With two-factor authentication (2FA), signing in takes two things: your password, and proof that you hold a device. Someone who learns your password still cannot get in without the device. mymlflow supports two kinds of second factor:
+
+- **Authenticator app.** An app on your phone or computer shows a six-digit code that changes every 30 seconds. Any app that follows the TOTP standard works.
+- **Security key.** A hardware key, or a key stored on your device. You touch the key or confirm with your fingerprint or screen lock. A security key is only ever a second factor: you still type your password first.
+
+A **passkey** goes one step further and replaces the password. It lives on your device or in your password manager, and each time you use it, the device checks that it is you with a PIN, your fingerprint or your face. That is why a passkey on its own counts as two-factor: you hold the device, and you unlock it. See [Sign in with a passkey](#sign-in-with-a-passkey).
+
+You can register one authenticator app and up to 10 security keys and passkeys. Each one works on its own; you only need one of them to sign in.
+
+## Turn on two-factor with an authenticator app
+
+<Steps>
+
+### Open your security settings
+
+Open the user menu at the bottom of the sidebar and select **Account**. Find the **Two-factor authentication** section. If your account has a password, mymlflow asks you to type it again before you change anything here.
+
+### Scan the QR code
+
+Choose to add an authenticator app. mymlflow shows a QR code. Scan it with the app. If you cannot scan it, type the secret shown under the code into the app by hand. The entry appears in the app under the name **mymlflow** with your email address.
+
+### Confirm with a code
+
+Type the six-digit code that the app shows now and confirm. If the code is refused, check that the clock of your phone is set automatically, then try the next code.
+
+### Save your recovery codes
+
+When you add your first second factor, mymlflow shows 10 recovery codes. They are shown only once. Store them now, see [Recovery codes](#recovery-codes).
+
+</Steps>
+
+To replace the app, for example on a new phone, first add the new app or a security key, then remove the old app. Only one authenticator app can be registered at a time.
+
+## Add a security key
+
+Security keys need the server to know its own public address. If the option is missing or shows an error, ask the administrator of your installation, see [For administrators](#for-administrators).
+
+<Steps>
+
+### Start the registration
+
+In **Two-factor authentication**, choose to add a security key and give it a name you will recognise later, such as "Blue USB key" or "Work laptop".
+
+### Confirm on the device
+
+Your browser asks you to touch the key, or to confirm with your fingerprint, face or screen lock. When it finishes, the key appears in the list with its name and the date of its last use.
+
+</Steps>
+
+Register a second key and keep it somewhere safe. If you lose one key, the other still works.
+
+## Add a passkey
+
+A passkey needs the same server setting as a security key, see [For administrators](#for-administrators).
+
+<Steps>
+
+### Start the registration
+
+In **Account**, in the **Two-factor authentication** section, select **Add passkey** and give it a name, such as "Personal phone" or "Password manager". mymlflow asks for your current password first.
+
+### Confirm on the device
+
+Follow your browser's prompt. The passkey is saved on this device or in your password manager, and the device asks for your PIN, fingerprint or face. The device must be able to check that it is you: a hardware key without a PIN or biometrics cannot become a passkey. Add such a key as a security key instead.
+
+</Steps>
+
+In the list of factors, passkeys carry the label **Passkey**. If this is your first factor, mymlflow shows your recovery codes now, as for any other factor.
+
+## Sign in with a passkey
+
+On the sign-in page, select **Sign in with a passkey**. Your browser offers the passkeys it knows for this server; pick yours and unlock it with your PIN, fingerprint or face. You are signed in without typing an email address or a password.
+
+- **It counts as two-factor.** A passkey sign-in proves both that you hold the device and that you could unlock it. A workspace or installation that requires two-factor accepts it, and mymlflow does not ask for a second step.
+- **It also works as a second step.** If you sign in with your password instead, you can use the passkey for the second step, like a security key.
+- **Single sign-on still applies.** When one of your workspaces requires sign-in through its identity provider, a passkey sign-in is refused, exactly like a password sign-in, with `403` and the code `sso_required`. Use your organization's sign-in instead.
+- **Each answer counts once.** mymlflow refuses a passkey answer that it has already seen, so a recorded answer cannot be replayed.
+
+If the passkey cannot be verified, the sign-in page shows the code `passkey_invalid`. Try again, or sign in with your password.
+
+## Recovery codes
+
+Recovery codes are your way back in when you do not have your device.
+
+- You receive **10 codes** when you turn on two-factor for the first time.
+- **Each code works once.** After you use one, it is gone. The section shows how many codes you have left.
+- **Store them outside mymlflow**: in a password manager, or printed and kept in a safe place. Do not keep them only on the phone that runs your authenticator app.
+- **Get new codes** at any time with **Generate new recovery codes**. The old codes stop working at once, so replace what you stored.
+
+mymlflow keeps only a fingerprint of each code, so nobody, not even an administrator, can show you your codes again.
+
+## Sign in with two-factor
+
+<Steps>
+
+### Enter your email and password
+
+Sign in as usual. When the password is correct and your account has a second factor, mymlflow asks for the second step.
+
+### Prove that you hold the device
+
+Type the code from your authenticator app, use your security key or passkey, or type one of your recovery codes. You have five minutes and a few attempts to finish this step. If time runs out, start the sign-in again.
+
+</Steps>
+
+**Sign in with Google** works the same way: after Google confirms who you are, mymlflow shows the same second step before you reach the app.
+
+**Single sign-on through your company** is different. When you sign in through your organization's identity provider ([SAML](/docs/security/sso-saml/) or OIDC), mymlflow does not ask for its own second factor. Your identity provider decides how you prove who you are, and that is where your organization turns on its own multi-factor rules.
+
+## Turn two-factor off
+
+To remove an authenticator app, a security key or a passkey, select **Remove** next to it and confirm with your password. When you remove your last factor, two-factor is off and your recovery codes are deleted too. A workspace or installation that requires two-factor then refuses your next sign-in until you set it up again.
+
+## API keys and two-factor
+
+An API key is used by code, so it cannot answer a second-factor prompt. Instead mymlflow looks at the person who owns the key:
+
+- If the owner has two-factor turned on, the key is accepted where two-factor is required.
+- If the owner has no second factor, the key is refused in a workspace or installation that requires two-factor.
+
+Creating and deleting API keys always needs a signed-in session, so an attacker with only a key cannot make new ones. See [API keys and scopes](/docs/api/api-keys/).
+
+## Require two-factor in a workspace
+
+A workspace owner or admin can require two-factor for every member of the workspace. Open **Settings** for the workspace, find the security policy and turn on **Require two-factor authentication**.
+
+- **You must meet the rule first.** mymlflow only accepts the change when your own session passed a second factor. Otherwise it answers with the code `mfa_policy_needs_your_mfa`. This keeps an administrator from locking themselves out.
+- **Sign-ins through the identity provider.** By default, a sign-in through the workspace's single sign-on counts as two-factor, because the identity provider is trusted to check it. Turn this off if your identity provider does not require multi-factor sign-in.
+
+### What members see
+
+A member whose session has no second factor can still sign in, but every page and API call of that workspace answers `403` with the code `workspace_requires_mfa`. The answer also says whether the member already has a second factor (`enrolled`):
+
+- **Not set up yet:** the member turns on two-factor in **Account**, then signs out and back in.
+- **Set up, but the session is older:** the member signs out and back in, this time with the second factor.
+
+Other workspaces of the same person are not affected. In **Account**, the two-factor section lists the workspaces that require it.
+
+## For administrators
+
+### Require two-factor on the whole installation
+
+On a self-hosted server, set `PYCARET_MFA_REQUIRED=true` to require a second factor from every user in every workspace. A user without it can still sign in and open **Account** to set it up, but workspace pages and API calls answer `403` with the code `installation_requires_mfa`. Sign-ins through single sign-on are accepted, because the identity provider handles the extra check.
+
+### Make security keys and passkeys available
+
+Security keys and passkeys are bound to the address of your server. They work once the public address of the installation is configured (`PYCARET_PUBLIC_BASE_URL`). Two optional settings cover special setups:
+
+| Setting | What it does |
+|---|---|
+| `PYCARET_WEBAUTHN_RP_ID` | The domain that keys and passkeys are bound to. Default: the host name of the public address. |
+| `PYCARET_WEBAUTHN_ORIGINS` | Extra web addresses, separated by commas, from which keys may be used. |
+
+Changing the domain later makes keys and passkeys registered for the old domain stop working. Pick it once.
+
+### Passkeys in the API
+
+A passkey sign-in takes two calls. The first returns the options for the browser and a signed `state`:
+
+<Endpoint method="POST" path="/api/v1/auth/passkey/options" />
+
+The answer is `{options, state}`. Pass `options` to the browser's WebAuthn API, then send its answer back together with `state`:
+
+<Endpoint method="POST" path="/api/v1/auth/passkey/login" />
+
+The body is `{state, credential}`. On success, the answer holds an access token and a refresh token, like a password sign-in that passed its second factor. Without a public address the first call answers `409` with `webauthn_not_available`.
+
+To register a passkey, use the same call as for a security key and add `"passkey": true`:
+
+<Endpoint method="POST" path="/api/v1/auth/mfa/webauthn/register/options" />
+
+```json
+{"password": "your current password", "passkey": true}
+```
+
+In the list of factors, each security key carries a `passkey` field that tells passkeys and plain security keys apart.
+
+### When someone loses their device
+
+The person should first try a recovery code. If they have no codes left, an installation administrator (a platform superuser) can reset their two-factor:
+
+<Endpoint method="POST" path="/api/v1/admin/users/{user_id}/mfa/reset" />
+
+The reset removes every second factor and recovery code of that user and ends all of their sessions. The answer reports how many factors were removed (`removed_factors`). The person then signs in with the password alone and sets up two-factor again; a workspace that requires it lets them in only after that.
+
+Before you reset, confirm the person's identity through a channel other than email, for example in a call. A reset is recorded in the audit log.
+
+## Error codes
+
+| Code | Status | Meaning |
+|---|---|---|
+| `mfa_required` | 401 | The password was correct. Finish the sign-in with a second factor. |
+| `mfa_code_invalid` | 400 | The code or recovery code was wrong or already used. |
+| `passkey_invalid` | 400 | This passkey could not be verified. Try again or sign in with your password. |
+| `sso_required` | 403 | A workspace of yours requires sign-in through its identity provider. Passkey and password sign-ins are refused. |
+| `webauthn_not_available` | 409 | The server's public address is not set, so security keys and passkeys cannot be used. |
+| `mfa_token_invalid`, `mfa_token_expired` | 401 | The second step took too long or is no longer valid. Sign in again. |
+| `password_confirmation_required` | 403 | Type your current password to change two-factor settings. |
+| `workspace_requires_mfa` | 403 | This workspace requires two-factor. Set it up and sign in again. |
+| `installation_requires_mfa` | 403 | This installation requires two-factor. Set it up and sign in again. |
+| `mfa_policy_needs_your_mfa` | 409 | Sign in with your own second factor before you require it for everyone. |
+| `too_many_requests` | 429 | Too many attempts. Wait and try again. |
+
+## Next steps
+
+<CardGrid>
+<Card title="Roles and permissions" href="/docs/security/roles-and-permissions/">What each role may do, custom roles and group mappings.</Card>
+<Card title="Single sign-on with SAML" href="/docs/security/sso-saml/">Let people sign in through your identity provider.</Card>
+<Card title="Security overview" href="/docs/security/overview/">Every built-in protection in one place.</Card>
+</CardGrid>

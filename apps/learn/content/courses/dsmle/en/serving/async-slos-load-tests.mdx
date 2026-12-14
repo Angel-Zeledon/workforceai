@@ -1,0 +1,44 @@
+---
+title: "Async predictions, streams, SLOs and load tests"
+description: "Serve work that cannot wait, keep a promise about latency and errors, and measure the endpoint before real traffic arrives."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring"]
+docs: ["guides/deployments/async-and-streaming", "monitoring/slos-and-load-tests"]
+checkpoint: "You should see an async prediction that ends succeeded, a stream consumer that counts the rows it scored, an SLO card with a state, and a load test result with p50, p95 and p99."
+---
+
+In this step you will cover the cases where "send a row, wait for the answer" does not fit, and put numbers on how the endpoint should behave. It matters because a model that is right but late, or that fails one request in twenty, is not a good service.
+
+## The idea
+
+**Async predictions** take the rows, answer at once with an id and a status, and finish later; the result can be collected or posted to your URL with a signed callback, which you should verify. A **stream consumer** reads messages from a queue you already use (the platform Redis, your own Redis Streams or Kafka), scores them with the endpoint's model and writes one answer per message. Both count as normal predictions, so monitoring and drift keep working. A **service level objective (SLO)** is a promise, such as "95 percent of requests within 300 ms and fewer than 1 percent failing", measured over a window and reported as **Off**, **No data**, **OK** or **Breach**, with a webhook and a metric you can alert on. A **load test** sends a chosen number of requests at a chosen concurrency and reports requests per second and the latency percentiles.
+
+## Step by step
+
+<Steps>
+
+1. Send an async prediction to the endpoint with the same body as a normal prediction, and collect it from its status address until it is `succeeded`. Add a `callback_url` and verify the `X-Mymlflow-Signature` header.
+2. On the endpoint's **Serving** tab, under **Stream consumers**, select **Add consumer**: choose the kind, the **Input** and **Output**, **Start from**, **Max batch** and **Max per second**, then **Start**.
+3. Fill in the **SLO** card: **p95 latency (ms)**, **Max error rate** and **Window (seconds)**. Read the state and the percentiles.
+4. Under **Load test**, choose **Requests**, **Concurrency** and **Rows**, run it and read the throughput, failures and the p50, p95 and p99.
+5. Create an alert rule on the metric `slo_breach` with "greater than or equal to 1" to be told once per breach.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using async for a small request that a normal call would answer. Async adds a place to lose the answer.
+- Not verifying the callback signature. Anyone could post a fake answer.
+- Setting a latency target from a load test on a quiet server. Test with realistic rows and concurrency.
+
+## As a data scientist
+
+Write the SLO before the launch, test it with the same numbers and alert on its breach. Load tests are scored by the real model but are not recorded as predictions, so monitoring is unaffected. The evaluation account has caps on consumers and on the size of load tests.

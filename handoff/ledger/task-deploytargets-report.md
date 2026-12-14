@@ -23,7 +23,7 @@ deploy-k8s: kubernetes>=29 (Apache-2.0); deploy-aws: boto3>=1.34 (Apache-2.0); d
 PYCARET_DEPLOY_TARGET_AMBIENT_CREDENTIALS (false), PYCARET_DEPLOY_TARGET_RUN_INLINE (false), PYCARET_DEPLOY_TARGET_SYNC_SECONDS (60), PYCARET_DEPLOY_TARGET_SYNC_BATCH (25), PYCARET_DEPLOY_VLLM_IMAGE (vllm/vllm-openai:latest).
 
 ## Migration
-`b715b3d3e5b2` down `n1b3d5f7a9c2` (single head).
+`b715b3d3e5b2` down `e56a92c1cb12` (after merging int22) (single head).
 
 ## Seams
 - scale branch `ExecutionBackend`: none duplicated; targets use their own adapter contract (`deploytargets/spec.py`).

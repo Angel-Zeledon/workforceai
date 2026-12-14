@@ -33,10 +33,22 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy import select
 
 from pycaret_server.db import ScheduledJob, get_session
 
 _log = logging.getLogger(__name__)
+
+class _LeaderGatedScheduler(BackgroundScheduler):
+    """Every job it runs fires only on the replica that holds the scheduler lease."""
+
+    def add_job(self, func, trigger=None, args=None, kwargs=None, id=None, **kw):  # noqa: A002
+        from pycaret_server.scheduler_lock import gate_scheduler_job
+
+        if callable(func):
+            func = gate_scheduler_job(func, id or getattr(func, "__name__", "job"))
+        return super().add_job(func, trigger, args, kwargs, id, **kw)
+
 
 # Single in-process scheduler. Lazily created on first ``get_scheduler()``.
 _scheduler: BackgroundScheduler | None = None
@@ -48,9 +60,17 @@ def get_scheduler() -> BackgroundScheduler:
     global _scheduler
     with _lock:
         if _scheduler is None:
-            _scheduler = BackgroundScheduler(timezone="UTC")
-            _scheduler.start(paused=False)
-            _log.info("Scheduler started.")
+            from pycaret_server.config import get_settings
+
+            # Every job fires only on the replica holding the leader lease
+            # (``pycaret_server.leader``: Redis or DB lease, see _LeaderGatedScheduler).
+            _scheduler = _LeaderGatedScheduler(timezone="UTC")
+            # ``PYCARET_SCHEDULER_ENABLED=false`` (API pods behind a separate
+            # scheduler Deployment): jobs are still registered, so the API's
+            # bookkeeping works, but nothing fires in this process.
+            enabled = get_settings().scheduler_enabled
+            _scheduler.start(paused=not enabled)
+            _log.info("Scheduler started%s.", "" if enabled else " paused (scheduler_enabled=false)")
         return _scheduler
 
 
@@ -88,12 +108,81 @@ def register_jobs_from_db() -> int:
     except Exception:  # noqa: BLE001 - the other schedules are already loaded
         _log.exception("failed to load scheduled predictions")
     try:
+        from pycaret_server.analyst_reports.jobs import register_from_db as register_reports
+
+        n += register_reports()
+    except Exception:  # noqa: BLE001
+        _log.exception("failed to load scheduled reports")
+    try:
         from pycaret_server.drivers.digest import register_from_db as register_digests
 
         n += register_digests()
     except Exception:  # noqa: BLE001
         _log.exception("failed to load saved summaries")
     return n
+
+
+#: APScheduler id of the periodic resync from ``scheduled_jobs``.
+RECONCILE_JOB_ID = "system:scheduled-jobs-reconcile"
+#: ``ScheduledJob`` ids this process scheduled, with what they were scheduled as.
+_db_jobs: dict[str, tuple[str, str]] = {}
+
+
+def _fingerprint(row: ScheduledJob) -> tuple[str, str]:
+    import json
+
+    return (str(row.kind), json.dumps(row.schedule or {}, sort_keys=True, default=str))
+
+
+def reconcile_jobs_from_db() -> tuple[int, int]:
+    """Bring the live scheduler in line with ``scheduled_jobs``: ``(added_or_changed, removed)``.
+
+    A schedule created, edited or deleted through another replica's API only
+    reaches this process's scheduler through the table, so the process that
+    runs the jobs re-reads it every minute. Idempotent; safe on every replica.
+    """
+    sched = get_scheduler()
+    with get_session() as s:
+        rows = s.query(ScheduledJob).filter(ScheduledJob.enabled.is_(True)).all()
+        wanted = {row.id: row for row in rows}
+        changed = 0
+        for job_id, row in wanted.items():
+            fp = _fingerprint(row)
+            if _db_jobs.get(job_id) == fp and sched.get_job(job_id) is not None:
+                continue
+            try:
+                _add_to_scheduler(sched, row)
+                changed += 1
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("reconcile: cannot schedule job %s: %s", job_id, exc)
+    removed = 0
+    for job_id in [j for j in list(_db_jobs) if j not in wanted]:
+        try:
+            sched.remove_job(job_id)
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+        _db_jobs.pop(job_id, None)
+        removed += 1
+    return changed, removed
+
+
+def run_reconcile() -> None:
+    try:
+        reconcile_jobs_from_db()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("scheduled-jobs reconcile failed")
+
+
+def schedule_reconcile() -> None:
+    """Resync ``scheduled_jobs`` every minute (multi-replica installs)."""
+    get_scheduler().add_job(
+        run_reconcile,
+        IntervalTrigger(seconds=60),
+        id=RECONCILE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
 
 
 def schedule_job(job: ScheduledJob) -> None:
@@ -108,6 +197,7 @@ def schedule_job(job: ScheduledJob) -> None:
 
 
 def unschedule_job(job_id: str) -> None:
+    _db_jobs.pop(job_id, None)
     sched = get_scheduler()
     try:
         sched.remove_job(job_id)
@@ -142,6 +232,7 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
         replace_existing=True,
         misfire_grace_time=300,
     )
+    _db_jobs[row.id] = _fingerprint(row)
 
 
 #: ``last_error`` text written when a retrain tick cannot find its experiment.
@@ -584,6 +675,14 @@ def run_data_validation(job_id: str) -> None:
 
 
 @_emits_schedule_failed
+def run_data_contract_check(job_id: str) -> None:
+    """Scheduled check of a stored data contract (target = the contract id)."""
+    from pycaret_server.contracts.service import run_scheduled
+
+    run_scheduled(job_id)
+
+
+@_emits_schedule_failed
 def run_fairness_check(job_id: str) -> None:
     """Check the fairness of a deployment's recent decisions (`fairness.monitor`)."""
     from pycaret_server.fairness.monitor import run_check
@@ -618,6 +717,21 @@ def run_validation_monitor(job_id: str) -> None:
     run_scheduled(job_id)
 
 
+@_emits_schedule_failed
+def run_agent_trigger(job_id: str) -> None:
+    """A schedule trigger of an AI agent (``agent_runtime.triggers``)."""
+    from pycaret_server.agent_runtime.triggers import run_schedule_tick
+
+    run_schedule_tick(job_id)
+
+
+def run_materialize(job_id: str) -> None:
+    """Scheduled run of a materialisation: a saved query or pivot kept as a dataset (requests-materialize)."""
+    from pycaret_server.requests.jobs import run_scheduled
+
+    run_scheduled(job_id)
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
@@ -628,10 +742,14 @@ JOB_HANDLERS = {
     "validation_monitor": run_validation_monitor,
     "fairness_check": run_fairness_check,
     "data_validation": run_data_validation,
+    "data_contract_check": run_data_contract_check,
     "feature_materialize": run_feature_materialize,
     "model_monitor": run_model_monitor,
     "pipedag_run": run_pipedag,
     "notebook_run": run_notebook_run,
+    # agents-ship: schedule triggers of AI agents.
+    "agent_trigger": run_agent_trigger,
+    "materialize": run_materialize,
 }
 
 
@@ -698,6 +816,34 @@ def schedule_agent_sweep() -> None:
     )
 
 
+#: APScheduler id of the partition sweep (requeue partitions whose lease expired).
+SCALE_SWEEP_JOB_ID = "system:scale-sweep"
+
+
+def run_scale_sweep() -> None:
+    from pycaret_server.db import session as _sess
+    from pycaret_server.scale.batch import sweep
+
+    try:
+        with _sess.session_factory() as db:
+            sweep(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("scale sweep failed")
+
+
+def schedule_scale_sweep() -> None:
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_scale_sweep,
+        IntervalTrigger(seconds=get_settings().scale_sweep_interval_seconds),
+        id=SCALE_SWEEP_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the public-share clean-up (expired images, old revoked rows, stuck renders).
 SHARE_PURGE_JOB_ID = "system:share-purge"
 
@@ -746,6 +892,32 @@ def schedule_audit_retention() -> None:
         run_audit_retention,
         IntervalTrigger(hours=get_settings().audit_retention_interval_hours),
         id=AUDIT_RETENTION_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
+#: APScheduler id of the audit-stream shipper (syslog / HTTP / S3 Object Lock).
+AUDIT_SINKS_JOB_ID = "system:audit-sinks"
+
+
+def run_audit_sinks() -> None:
+    from pycaret_server.govern2.sinks import run_all
+
+    try:
+        run_all()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("audit streams failed")
+
+
+def schedule_audit_sinks() -> None:
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_audit_sinks,
+        IntervalTrigger(seconds=get_settings().audit_sink_interval_seconds),
+        id=AUDIT_SINKS_JOB_ID,
         replace_existing=True,
         max_instances=1,
         coalesce=True,
@@ -961,3 +1133,79 @@ def schedule_notebook_reaper() -> None:
         max_instances=1,
         coalesce=True,
     )
+
+
+#: APScheduler id of the periodic pricing of always-on resources and budget check.
+COST_ACCRUAL_JOB_ID = "system:cost-accrual"
+
+
+def run_cost_accrual() -> None:
+    """Price deployments and notebook sessions up to now and raise budget alerts (idempotent)."""
+    from pycaret_server.costs.budgets import evaluate_budgets
+    from pycaret_server.costs.usage import accrue_always_on
+    from pycaret_server.db import Workspace
+    from pycaret_server.db import session as sess_mod
+
+    try:
+        with sess_mod.session_factory() as db:
+            accrue_always_on(db)
+            for ws_id in db.scalars(select(Workspace.id)).all():
+                evaluate_budgets(db, ws_id)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("cost accrual failed")
+
+
+def schedule_cost_accrual() -> None:
+    """Accrue serving and notebook cost every 15 minutes."""
+    get_scheduler().add_job(
+        run_cost_accrual,
+        IntervalTrigger(minutes=15),
+        id=COST_ACCRUAL_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
+#: APScheduler id of the cost-control idle stop of notebook sessions and notebook servers.
+NOTEBOOK_IDLE_STOP_JOB_ID = "system:notebook-idle-stop"
+
+
+def run_notebook_idle_stop() -> list[dict]:
+    """Stop notebook sessions and servers idle longer than ``cost_notebook_idle_stop_hours``.
+
+    Separate from the cost accrual so a pricing failure never keeps idle notebooks running.
+    Returns what was stopped (empty when the setting is 0 = off).
+    """
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import session as sess_mod
+
+    if not get_settings().cost_notebook_idle_stop_hours:
+        return []
+    try:
+        from pycaret_server import seams
+        from pycaret_server.costs.notebook_hook import stop_idle_sessions
+
+        seams.install()  # registers the notebook-server stopper (idempotent)
+        with sess_mod.session_factory() as db:
+            return stop_idle_sessions(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("notebook idle stop failed")
+        return []
+
+
+def schedule_notebook_idle_stop() -> bool:
+    """Every 15 minutes, only when ``PYCARET_COST_NOTEBOOK_IDLE_STOP_HOURS`` is above 0."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().cost_notebook_idle_stop_hours:
+        return False
+    get_scheduler().add_job(
+        run_notebook_idle_stop,
+        IntervalTrigger(minutes=15),
+        id=NOTEBOOK_IDLE_STOP_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    return True

@@ -690,6 +690,44 @@ def _import_one_run(j: _Job, src: Source, exp: Experiment, sr: dict[str, Any], o
     j.counts["runs"] += 1
 
 
+def _model_folder(source: str | None) -> str:
+    """Folder of the model inside its run from a source address (``runs:/<id>/model``, an artifacts URL)."""
+    if not source:
+        return "model"
+    if source.startswith("runs:/"):
+        return source[len("runs:/") :].partition("/")[2].strip("/") or "model"
+    if "/artifacts/" in source:
+        return source.split("/artifacts/", 1)[1].strip("/") or "model"
+    return "model"
+
+
+def _make_servable(j: _Job, run_id: str, source: str | None, version: Any, name: str) -> None:
+    """When the imported run files hold an MLflow-format model, package it and link it to the version.
+
+    Best effort: a model the reader cannot serve (custom code, no MLmodel, files not imported) stays
+    a record for lineage, exactly as before.
+    """
+    from pycaret_server.tracking import mlflow_models
+
+    try:
+        files = [(f.name, f.uri, int(f.size_bytes)) for f in svc.files_of(j.db, run_id)]
+        if not files:
+            return
+        p = mlflow_models.package_from_files(
+            j.db, j.user, j.workspace_id, files, _model_folder(source),
+            name=name, register=False,
+        )
+    except ApiError:
+        j.db.rollback()
+        return
+    except Exception:  # noqa: BLE001 - never fail an import because a model could not be packaged
+        j.db.rollback()
+        return
+    p.registered_model_version_id = version.id
+    j.db.commit()
+    j.counts["servable"] = j.counts.get("servable", 0) + 1  # shown in the job counts
+
+
 def _import_models(j: _Job, src: Source, fallback_exp: Callable[[], Experiment], names_filter: bool) -> None:
     for n, rm in enumerate(src.registered_models()):
         if n >= MAX_MODELS:
@@ -726,7 +764,7 @@ def _import_models(j: _Job, src: Source, fallback_exp: Callable[[], Experiment],
                     vtags["import.source_stage"] = stage
                 vtags["import.source_version"] = version
                 source = ver.get("source") if isinstance(ver.get("source"), str) else None
-                svc.register_logged_model(
+                rv = svc.register_logged_model(
                     j.db,
                     j.user,
                     m,
@@ -737,6 +775,8 @@ def _import_models(j: _Job, src: Source, fallback_exp: Callable[[], Experiment],
                     run_id=run_id,
                 )
                 j.counts["models"] += 1
+                if run_id:
+                    _make_servable(j, run_id, source, rv, name)
             except ApiError as err:
                 j.db.rollback()
                 if err.code == "tracking_workspace_limit" and "experiments" in str(err.detail):

@@ -213,6 +213,16 @@ def evaluate_suite(
         run.error = "validation_failed_to_run"
     run.duration_ms = round((time.monotonic() - t0) * 1000, 1)
     db.add(run)
+    if getattr(suite, "quarantine_enabled", False) and run.failed and isinstance(df, pd.DataFrame):
+        try:
+            from pycaret_server.dataval import quarantine
+
+            db.flush()
+            run.quarantined = quarantine.capture(
+                db, suite, run, df, dataset_id=snap.id if snap is not None else None
+            )
+        except Exception:  # noqa: BLE001 - setting rows aside never fails a run
+            _log.warning("suite %s could not quarantine rows", suite.id, exc_info=True)
     if commit:
         db.commit()
         db.refresh(run)

@@ -1,0 +1,48 @@
+---
+sourceHash: "7537aa7d7711"
+title: "Costes y presupuestos"
+description: "Pon tus propios precios al cómputo, mira cuánto cuestan los entrenamientos, notebooks y despliegues, y fija presupuestos mensuales que avisan y pueden pausar nuevas ejecuciones."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+mymlflow se vende con licencia, no por consumo: nunca te factura por el uso. **Costes** muestra cuánto te cuesta **a ti** el cómputo que ejecutas. La plataforma mide el uso. Los precios son tuyos y empiezan en cero.
+
+Abre **Ajustes** y después **Costes**. Todos los miembros del espacio ven su propio uso. Los administradores ven el de todos y pueden cambiar precios y presupuestos.
+
+## Precios unitarios
+
+En **Precios unitarios**, indica el coste por hora de CPU, por hora de GPU y por GB de memoria por hora para cada destino:
+
+| Destino | Se usa para |
+|---|---|
+| **Predeterminado** | Todo lo que no tenga un precio más específico |
+| **Este servidor** | Entrenar en el servidor de mymlflow |
+| **Cualquier agente de cómputo** | Entrenar en tus propias máquinas. También puedes poner precio a un agente concreto por su id mediante la API |
+| **Sesiones de notebook** | Ejecutar notebooks |
+| **Despliegues** | Servir modelos las 24 horas |
+
+Para notebooks y despliegues también indicas el tamaño del recurso (núcleos y GB), porque funcionan todo el día. Elige una moneda; los precios van en la moneda del espacio.
+
+## Ver cuánto costó
+
+La parte superior muestra totales de **Este mes**, **Últimos 30 días** o **Últimos 90 días**, agrupados por tipo, proyecto, experimento, usuario, destino de cómputo, día o mes. Los **tokens de IA** de la pasarela de IA se muestran junto al cómputo, en USD. **Exportar CSV** descarga una fila por tramo de uso.
+
+Una ejecución muestra su propio coste en su tarjeta **Reproducibilidad**, y un despliegue muestra lo que cuesta servirlo en su pestaña **Versiones**.
+
+## Presupuestos
+
+Un presupuesto es un límite mensual para todo el espacio, un proyecto, un experimento o una persona. Recibes una alerta al llegar al porcentaje de aviso (80 % por defecto) y otra al agotarlo. Cada nivel avisa una vez al mes, y el mes empieza el día 1 (UTC). Las alertas también se envían como los eventos de webhook `cost.budget.warn` y `cost.budget.exceeded`.
+
+Marca **Pausar nuevos entrenamientos al agotarse** para convertir el presupuesto en un tope firme: se rechazan los nuevos entrenamientos, incluidas las reproducciones, hasta el mes siguiente o hasta que lo subas. Las ejecuciones en curso no se detienen.
+
+Las cuentas de evaluación pueden tener 5 presupuestos por espacio de trabajo.
+
+## Recursos inactivos
+
+**Recursos inactivos** lista los despliegues sin predicciones durante 7 días y los notebooks que nadie usó en 2 horas, con lo que cuesta dejarlos encendidos cada mes. Páralos o archívalos para ahorrar cómputo. Un servidor también puede detener por sí solo las sesiones de notebook inactivas: define `PYCARET_COST_NOTEBOOK_IDLE_STOP_HOURS`.
+
+## Desde código y agentes
+
+`client.costs.summary(workspace_id, group_by="project")`, `client.costs.run(run_id)`, `client.costs.deployment(deployment_id)` y `client.costs.create_budget(...)` usan los mismos endpoints. Las herramientas MCP `get_cost_summary`, `get_run_cost` y `get_deployment_cost` son de solo lectura.

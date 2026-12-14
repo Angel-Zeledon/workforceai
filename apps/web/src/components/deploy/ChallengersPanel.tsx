@@ -24,7 +24,7 @@ import { StatusChip } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
@@ -605,9 +605,12 @@ function AddDialog({
     >
       <div className="space-y-3">
         <div className="space-y-1">
-          <label htmlFor="ch-model" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="ch-model" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('challengers.model')}
           </label>
+            <HelpTip id="deploy.challenger" />
+          </div>
           {options.length === 0 && !pipelines.isLoading ? (
             <p className="text-[13px] text-ink-500">{t('challengers.noModels')}</p>
           ) : (
@@ -640,9 +643,12 @@ function AddDialog({
         </div>
         {mode === 'split' && (
           <div className="space-y-1">
-            <label htmlFor="ch-share" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+            <div className="flex items-center gap-1">
+              <label htmlFor="ch-share" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
               {t('challengers.share')}
             </label>
+              <HelpTip id="deploy.splitMode" />
+            </div>
             <input
               id="ch-share"
               type="number"
@@ -655,9 +661,12 @@ function AddDialog({
           </div>
         )}
         <div className="space-y-1">
-          <label htmlFor="ch-label" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="ch-label" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('challengers.label')}
           </label>
+            <HelpTip id="deploy.chLabel" />
+          </div>
           <input
             id="ch-label"
             maxLength={80}

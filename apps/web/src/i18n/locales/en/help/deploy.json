@@ -369,6 +369,10 @@
     "title": "Leave out customers you acted on",
     "body": "If you contacted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows makes the model worse with each retraining, so they are left out. The control group stays in."
   },
+  "scaleBatch": {
+    "title": "Scoring in partitions",
+    "body": "For files too big for one pass. The data is split into partitions scored in parallel; if some fail, Resume retries only those and keeps the finished ones."
+  },
   "backtestVerdict": {
     "title": "Still as good?",
     "body": "Compares the model's numbers on new data with the numbers it was approved with. It is called worse only when the drop is bigger than 5% and bigger than the chance noise of a file that size, so a small file never raises a false alarm."
@@ -548,6 +552,443 @@
   "crmReasons": {
     "title": "Reasons in the CRM",
     "body": "When the deployment has reason codes on, each 'no' also gets its main reasons (code: text) in this field. Everyone else gets it emptied, so an old reason never stays on a person."
+  },
+  "monitorEmbed": {
+    "title": "Text and embedding drift",
+    "body": "Mark an input as text to track its length, vocabulary and share of unseen words, or as embedding (a list of numbers) to track how far the centroid and distribution move. The baseline is the reference period, or the first traffic."
+  },
+  "pubFormTitle": {
+    "title": "Form title",
+    "body": "The heading people see at the top of the public form. Say what the form does, for example \"Check your loan offer\", so visitors know it is the right page."
+  },
+  "pubFormDescription": {
+    "title": "Form description",
+    "body": "A short text under the title with what to fill in and what the answer means. Keep it plain; do not promise more than the model can deliver."
+  },
+  "pubDecisionLimit": {
+    "title": "Decision limit",
+    "body": "The score at which the answer turns from one outcome to the other. Raise it to say yes less often and be more certain; lower it to say yes more often."
+  },
+  "pubDecisionText": {
+    "title": "Answer text",
+    "body": "The sentence shown to the visitor for this outcome. Write what happens next, in words a customer understands, not the model score."
+  },
+  "rcInputs": {
+    "title": "Input columns",
+    "body": "The data columns this reason points to. When one of them drives a decision, the matching reason text is shown."
+  },
+  "rcText": {
+    "title": "Reason text",
+    "body": "The sentence shown to the person in this language when the reason applies. Write it in plain words and avoid internal column names."
+  },
+  "valSeverity": {
+    "title": "Severity",
+    "body": "How serious the finding is. High means fix before relying on the model; low is a note. It decides how fast someone must act."
+  },
+  "valDue": {
+    "title": "Due date",
+    "body": "The day the finding must be addressed by. Open findings past this date stand out so they are not forgotten."
+  },
+  "valDecision": {
+    "title": "Validation decision",
+    "body": "The validator verdict on the model: approve, approve with conditions or reject. It is recorded with your name and cannot be edited later."
+  },
+  "valRationale": {
+    "title": "Rationale",
+    "body": "Why you decided this way, in your words. Future reviewers and auditors read it to understand the decision."
+  },
+  "monRuleName": {
+    "title": "Rule name",
+    "body": "A label you recognise in the alert list, such as \"Drift on churn model\". It also appears in the message that is sent."
+  },
+  "monDeployment": {
+    "title": "Deployment",
+    "body": "The deployment this rule watches. Leave it empty to apply the rule to every deployment of the workspace."
+  },
+  "monMetric": {
+    "title": "Metric",
+    "body": "The number the rule watches, such as error rate, latency or drift. Pick the one that tells you the model is going wrong."
+  },
+  "monComparator": {
+    "title": "Comparison",
+    "body": "Whether the alert fires when the metric goes above or below the threshold. Use \"above\" for errors and \"below\" for quality scores."
+  },
+  "monThreshold": {
+    "title": "Threshold",
+    "body": "The value that triggers the alert. Start near what you consider a problem; too tight alerts on noise, too loose alerts too late."
+  },
+  "monOpenAfter": {
+    "title": "Open after",
+    "body": "How many checks in a row must break the threshold before the alert opens. A higher number avoids false alarms from one odd reading."
+  },
+  "monCloseAfter": {
+    "title": "Close after",
+    "body": "How many checks in a row must be back to normal before the alert closes. It stops an alert from flapping open and closed."
+  },
+  "monRetrain": {
+    "title": "Retrain on alert",
+    "body": "When on, an open alert also starts a retraining proposal. The new model is compared before anything is replaced."
+  },
+  "monEnabled": {
+    "title": "Rule enabled",
+    "body": "Turn it off to pause the rule without deleting it. No alerts are raised while it is off."
+  },
+  "srvStartFrom": {
+    "title": "Start from",
+    "body": "Where a new consumer begins reading the stream: from the oldest message or only new ones. Pick oldest to process history, newest to ignore it."
+  },
+  "srvMaxBatch": {
+    "title": "Max batch size",
+    "body": "How many messages are scored together in one call. Bigger batches are faster per message but use more memory and delay the first result."
+  },
+  "srvMaxRate": {
+    "title": "Max messages per second",
+    "body": "A cap on how fast messages are read. It protects the model and downstream systems from a sudden flood. Empty means no cap."
+  },
+  "actDestKind": {
+    "title": "Destination type",
+    "body": "Where messages go: a web address (webhook), Slack, email or Telegram. The type decides which details you must fill in below."
+  },
+  "actDestName": {
+    "title": "Destination name",
+    "body": "A name for you to recognise this destination when you pick it in an action rule, such as \"Sales Slack\"."
+  },
+  "actDestUrl": {
+    "title": "Address",
+    "body": "The web address that receives the message. It must be reachable from this server and should use https."
+  },
+  "actBotToken": {
+    "title": "Bot token",
+    "body": "The key that lets mymlflow send as your Telegram bot. Create the bot with BotFather and paste its token; it is stored encrypted."
+  },
+  "actChatId": {
+    "title": "Chat ID",
+    "body": "The number that identifies the Telegram chat or group to message. The bot must already be a member of it."
+  },
+  "recName": {
+    "title": "Recommender name",
+    "body": "A name you recognise this recommender by, for example \"Cross-sell 2026\". It is only a label."
+  },
+  "recSource": {
+    "title": "Purchase data",
+    "body": "The table with one row per purchase or interaction. The recommender learns which customers buy which products from it."
+  },
+  "recUserCol": {
+    "title": "Customer column",
+    "body": "The column that identifies who bought. Recommendations are produced per value of this column."
+  },
+  "recItemCol": {
+    "title": "Product column",
+    "body": "The column that identifies what was bought. These are the items that can be recommended."
+  },
+  "recValueCol": {
+    "title": "Quantity column",
+    "body": "Optional. How much was bought or how strong the interaction was. Leave empty to count each row once."
+  },
+  "recTimeCol": {
+    "title": "Date column",
+    "body": "Optional. When it happened. With it, recent purchases weigh more and the last days can be held out to check quality."
+  },
+  "recMethod": {
+    "title": "Method",
+    "body": "How recommendations are computed: from what similar customers bought, from items bought together, or simply best sellers. Start with the default."
+  },
+  "schName": {
+    "title": "Schedule name",
+    "body": "A name to recognise this scheduled prediction in the list, such as \"Weekly churn scores\"."
+  },
+  "schSource": {
+    "title": "Data to score",
+    "body": "The data source whose rows are scored each time. It is read again at every run, so new rows are picked up automatically."
+  },
+  "schFrequency": {
+    "title": "Frequency",
+    "body": "How often it runs: hourly, daily, weekly or monthly. Choose the rhythm at which the answer is useful, not the fastest one."
+  },
+  "schWeekday": {
+    "title": "Day of the week",
+    "body": "Which weekday the weekly run happens on."
+  },
+  "schDayOfMonth": {
+    "title": "Day of the month",
+    "body": "Which day of the month the run happens on. Days 29 to 31 are skipped in shorter months, so prefer 1 to 28."
+  },
+  "schHour": {
+    "title": "Hour",
+    "body": "The hour of the day the run starts, in the time zone chosen for the schedule."
+  },
+  "vrNotify": {
+    "title": "Notify on a change",
+    "body": "Sends a message when a light turns worse, such as green to yellow, so you do not have to open the report to find out."
+  },
+  "vrSource": {
+    "title": "Monitoring data source",
+    "body": "Where the fresh data for each check comes from: the predictions logged by a deployment or a data source you pick."
+  },
+  "vrLookback": {
+    "title": "Look-back window",
+    "body": "How many recent days of data each check uses. Shorter reacts faster but is noisier; longer is steadier but slower to notice a change."
+  },
+  "vrDataSource": {
+    "title": "Data source",
+    "body": "The table holding the fresh rows to compare against the data the model was trained on."
+  },
+  "vrTarget": {
+    "title": "Real outcome column",
+    "body": "The column with what actually happened. With it, quality metrics can be checked over time, not only drift in the inputs."
+  },
+  "llmMaxTokens": {
+    "title": "Max output tokens",
+    "body": "The longest answer the model may write. A cap keeps cost and latency predictable; too low cuts answers off mid-sentence."
+  },
+  "llmRate": {
+    "title": "Requests per minute",
+    "body": "A limit on how many calls per minute this endpoint receives. It protects your provider quota and bill from a runaway job."
+  },
+  "llmEnabled": {
+    "title": "Endpoint enabled",
+    "body": "Turn it off to stop using this endpoint without deleting it. Anything that depends on it will fail or use its fallback."
+  },
+  "llmProviderName": {
+    "title": "Provider name",
+    "body": "A label for this provider in lists, for example \"Company gateway\". It is not sent to the provider."
+  },
+  "genaiPromptName": {
+    "title": "Prompt name",
+    "body": "The name other people and code use to find this prompt. Keep it short and stable; renaming later breaks references."
+  },
+  "genaiPromptDescription": {
+    "title": "Prompt description",
+    "body": "What the prompt is for and when to use it. It helps teammates choose the right prompt."
+  },
+  "genaiTemplate": {
+    "title": "Template",
+    "body": "The text sent to the model. Put variables in double curly braces, like {customer}, and they are filled in at call time."
+  },
+  "genaiRole": {
+    "title": "Message role",
+    "body": "Who is speaking: system sets rules and tone, user is the question, assistant is an example answer."
+  },
+  "genaiCommit": {
+    "title": "Commit message",
+    "body": "A short note on what changed in this version. It shows in the history so you can tell versions apart."
+  },
+  "genaiJudgeName": {
+    "title": "Judge name",
+    "body": "A name for this evaluation, shown next to its scores so you can compare several judges."
+  },
+  "trcSearch": {
+    "title": "Search",
+    "body": "Looks for the text in the inputs and outputs of traces. Use it to find a particular conversation or error message."
+  },
+  "trcStatus": {
+    "title": "Status filter",
+    "body": "Show only traces that finished fine or with an error."
+  },
+  "trcSource": {
+    "title": "Source filter",
+    "body": "Show only traces from one place, such as your code, a gateway or an import."
+  },
+  "trcKind": {
+    "title": "Kind filter",
+    "body": "Show only one kind of step, such as model calls or tool calls."
+  },
+  "trcFeedback": {
+    "title": "Feedback filter",
+    "body": "Show traces that received a thumbs up, a thumbs down or none, to review the ones people did not like."
+  },
+  "trcRange": {
+    "title": "Date range",
+    "body": "Limits the list to traces started within these dates."
+  },
+  "trcMinMs": {
+    "title": "Minimum duration",
+    "body": "Show only traces that took at least this many milliseconds. Use it to find the slow ones."
+  },
+  "genaiOnlineName": {
+    "title": "Evaluation name",
+    "body": "A name for this online evaluation, shown on its score chart and alerts."
+  },
+  "genaiHeuristicParam": {
+    "title": "Check value",
+    "body": "The value the rule-based check uses, such as the text to look for or the maximum length."
+  },
+  "genaiService": {
+    "title": "Service name",
+    "body": "The name your app reports for itself when it sends traces. Only traces with this name are included."
+  },
+  "genaiSource": {
+    "title": "Trace source",
+    "body": "Limit to traces that arrive from one origin, such as your code or an import. Leave empty to include all."
+  },
+  "genaiMinSamples": {
+    "title": "Minimum samples",
+    "body": "How many scored traces are needed before the alert can fire. It avoids alarms from the first few results."
+  },
+  "genaiOnlineEnabled": {
+    "title": "Evaluation enabled",
+    "body": "Turn it off to stop scoring new traces. Existing scores stay."
+  },
+  "genaiAllApps": {
+    "title": "Apply to all apps",
+    "body": "When on, the setting covers every app that sends traces. Turn it off to set it per service."
+  },
+  "genaiMaskName": {
+    "title": "Rule name",
+    "body": "A label for this masking rule so you can recognise it in the list."
+  },
+  "genaiMaskPattern": {
+    "title": "Pattern",
+    "body": "A regular expression that matches the text to hide, such as an email or card number. Test it on a sample before relying on it."
+  },
+  "genaiMaskReplacement": {
+    "title": "Replacement",
+    "body": "What is stored instead of the matched text, such as [EMAIL]. The original is never kept."
+  },
+  "genaiMaskEnabled": {
+    "title": "Rule enabled",
+    "body": "Turn it off to stop applying this rule to new traces. Traces already stored are not changed."
+  },
+  "llmRunLabel": {
+    "title": "Run label",
+    "body": "A name for this run so you can find it later and compare it with other runs."
+  },
+  "llmSystemPrompt": {
+    "title": "System prompt",
+    "body": "Standing instructions given to the model before every test case, such as its role and tone. Keep the same one to compare models fairly."
+  },
+  "llmCheckContains": {
+    "title": "Text to contain",
+    "body": "The answer passes only if it includes this text. Good for facts that must appear."
+  },
+  "llmCheckPattern": {
+    "title": "Pattern to match",
+    "body": "A regular expression the answer must match, such as a date or id format."
+  },
+  "llmCheckSchema": {
+    "title": "JSON schema",
+    "body": "A description of the JSON the answer must have. The answer fails if it is not valid JSON or does not fit."
+  },
+  "llmCheckTol": {
+    "title": "Tolerance",
+    "body": "How far a numeric answer may be from the expected value and still pass: absolute is a fixed amount, relative a percentage."
+  },
+  "llmTextCol": {
+    "title": "Text column",
+    "body": "The column with the text sent to the model, one row per item to classify or summarise."
+  },
+  "llmRows": {
+    "title": "Rows to try",
+    "body": "How many rows are sent to each model. A small sample is cheap and fast; more rows give a steadier comparison."
+  },
+  "chPercent": {
+    "title": "Traffic share",
+    "body": "The percentage of requests sent to the challenger. A small share limits the risk while you collect evidence."
+  },
+  "chLabel": {
+    "title": "Challenger label",
+    "body": "A short name for this challenger, shown in the comparison so you can tell candidates apart."
+  },
+  "bpFormats": {
+    "title": "Output formats",
+    "body": "The file types to produce with the scored rows. Choose the ones the people or systems receiving them can open."
+  },
+  "exportModel": {
+    "title": "Model to export",
+    "body": "The model whose files are packaged. Export the one you plan to deploy."
+  },
+  "schEmail": {
+    "title": "Send by email",
+    "body": "Emails the results to the people you pick each time the schedule runs. Only people who agreed to receive them are listed."
+  },
+  "monAutoRetrain": {
+    "title": "Automatic retraining",
+    "body": "Lets the model be retrained on a schedule. A new model replaces the current one only if it beats it by the margin you set."
+  },
+  "rmDeploySlug": {
+    "title": "Endpoint name",
+    "body": "The short name used in the prediction address, lowercase letters, numbers and hyphens. It cannot be reused by another deployment in this workspace."
+  },
+  "apprComment": {
+    "title": "Decision comment",
+    "body": "A note explaining your approval or rejection. It is stored with the decision so the reason can be found later."
+  },
+  "dryRun": {
+    "title": "Dry run",
+    "body": "Sends a payload through the real prediction route but records nothing: no log row, count, metric or challenger copy. Use it to check a new input before sending real traffic."
+  },
+  "payloadContract": {
+    "title": "Payload contract",
+    "body": "The columns this model reads and their types. Extra columns are dropped, missing ones are an error, and the target column is never sent."
+  },
+  "dryRunBody": {
+    "title": "Payload",
+    "body": "Rows as a list of objects, or a spreadsheet-style columns plus values. A single row object is accepted too."
+  },
+  "artifactIntegrity": {
+    "title": "Artifact integrity",
+    "body": "Saved model files carry a signature that is checked before they are loaded. If the check fails the file was changed after saving, so it is not loaded."
+  },
+  "ignoredColumns": {
+    "title": "Ignored columns",
+    "body": "Input columns the model was not trained on. They are dropped rather than rejected, and listed so a typo in a name is easy to spot."
+  },
+  "traceAudit": {
+    "title": "Trace and audit",
+    "body": "Trace id ties the call to your own tracing (W3C traceparent, else the request id). The model version and an input fingerprint let you prove which model answered which input."
+  },
+  "byoFile": {
+    "title": "Model file",
+    "body": "The file your model was saved to outside this app: .onnx, a scikit-learn .pkl / .joblib, an XGBoost .json / .ubj, a LightGBM .txt or a CatBoost .cbm file. It is checked before anything else happens."
+  },
+  "byoFormat": {
+    "title": "Format",
+    "body": "How the file stores the model. ONNX and booster files only hold numbers and trees. Pickle and joblib files hold Python objects and can run code when opened, so they are treated with extra care."
+  },
+  "byoFramework": {
+    "title": "Framework",
+    "body": "The library that built the model (for example scikit-learn or XGBoost), read from the file. The same library must be installed on this server to serve it, unless it was converted to ONNX."
+  },
+  "byoTask": {
+    "title": "Task",
+    "body": "Classification predicts a category (yes / no, a product type); regression predicts a number. Read from the model; change it only if the check guessed wrong."
+  },
+  "byoSchema": {
+    "title": "Input columns",
+    "body": "The column names the model expects, in order. Many files record them. If yours does not, type them separated by commas or add sample data with a header row."
+  },
+  "byoClasses": {
+    "title": "Classes",
+    "body": "The labels the model can predict, in the order of its probabilities. Booster files often store only positions (0, 1, 2); type the real labels so predictions read well."
+  },
+  "byoSample": {
+    "title": "Sample data",
+    "body": "A few example rows (CSV with a header, or JSON) that the check runs through the model to prove it works. They also become the example in the test panel and the first reference for drift.",
+    "example": "Optional. Without it, rows of zeros are used."
+  },
+  "byoSandbox": {
+    "title": "Sandbox",
+    "body": "Your file is opened in a separate, locked-down process with no passwords, no network, little memory and a time limit. If it tries anything a model never needs, it is stopped and refused."
+  },
+  "byoVersionMismatch": {
+    "title": "Version mismatch",
+    "body": "The file was saved with a different version of the library than the one installed here. Predictions may differ slightly or fail. Check the sample predictions, or save the model again with the installed version."
+  },
+  "byoOnnx": {
+    "title": "ONNX conversion",
+    "body": "When possible the model is also converted to ONNX, a portable format that runs faster and safer. If the converted model gives the same answers on the sample, it is the one that serves; your original file is kept."
+  },
+  "byoPermission": {
+    "title": "Who can import pickles",
+    "body": "Pickle and joblib files can run any code when opened, so only workspace admins (and roles your operator allowed) can import them. ONNX and booster files can be imported by any member who can write."
+  },
+  "byoWarnings": {
+    "title": "Warnings",
+    "body": "Things to know before you deploy, for example a version mismatch or that no sample was given. They do not stop the import."
+  },
+  "byoServedAs": {
+    "title": "Served as",
+    "body": "Which file answers predictions once deployed: the converted ONNX model or your original file running in its sandbox."
   },
   "deployTargets": {
     "title": "Deploy target",

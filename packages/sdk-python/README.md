@@ -134,6 +134,23 @@ pkg = client.model_packages.get(job.package_id)
 client.model_packages.serve(pkg.id, gpu=True)
 ```
 
+On a managed compute pool (Kubernetes nodes that scale to zero, spot, checkpoints):
+
+```python
+ov = client.compute.overview(ws.id)                       # clusters, pools, caps
+pool = client.compute.create_pool(ws.id, ov["clusters"][0]["id"], "gpu-spot",
+                                  gpu_count=1, spot=True, spot_provider="gke", min_nodes=0)
+job = client.training_jobs.create(
+    ws.id, project_id=project.id, name="resnet", command="python train.py", bundle_id=bundle["id"],
+    compute={"pool_id": pool["id"], "spot": "prefer", "checkpoint": {"enabled": True}},
+)
+client.compute.set_quota(project.id, priority="high", max_gpus=2, trial_cpu=4)
+print(client.compute.usage(ws.id)["projects"])
+```
+
+The code saves checkpoints in `$MLFLOW_CHECKPOINT_DIR`; after a preemption the next attempt
+finds them there and gets `MLFLOW_RESUME=1`.
+
 Inside the job (`train.py`):
 
 ```python
@@ -199,7 +216,8 @@ unless it is installed, and a logging failure never interrupts training:
 
 ```python
 tracking.autolog()                      # scikit-learn, xgboost, lightgbm, catboost,
-                                        # lightning, keras, transformers
+                                        # lightning, keras, transformers, statsmodels,
+                                        # raw PyTorch loops, Spark ML
 tracking.autolog(["sklearn"], log_models=False, log_input_examples=True)
 tracking.autolog(disable=True)          # restore every original function
 ```
@@ -207,6 +225,17 @@ tracking.autolog(disable=True)          # restore every original function
 With no active run, autologging starts one for each `fit` and ends it after.
 Pipelines and searches create one run; `GridSearchCV` also logs up to 50
 candidate child runs.
+
+| Library | What is logged |
+|---|---|
+| statsmodels | fit options, `aic`/`bic`/`llf`/`rsquared`/`nobs`..., `coefficients.json` (params, bse, tvalues, pvalues), the results object |
+| raw PyTorch (`"torch"`) | optimizer class and hyperparameters, parameter count, `train_loss`, `lr` and `grad_norm` every N optimizer steps (`log_every_n_steps`, default 50) |
+| Spark ML (`"pyspark"`) | estimator params, stage names, the fitted model (`spark-model/`), `eval_<metric>` from an `Evaluator` inside a run |
+| xgboost, lightgbm, catboost | also `feature_importance.json` |
+
+A plain PyTorch loop has no `fit`, so autologging hooks torch's own optimizer-step
+hook and `autograd.backward`; it opens a run named `torch-training` when none is
+active. Inside Lightning, Keras or Transformers fits it stays quiet.
 
 Everything is also on `client.tracking` with explicit ids:
 
@@ -299,3 +328,25 @@ run = c.pipelines.run(pipe["id"], {"min_auc": 0.85}, wait=True)   # raises Pipel
 
 Shell: `python -m mlflow_es.pipelines validate|apply|run --wait|export` with `PYCARET_URL` and `PYCARET_TOKEN`
 (`run --wait` exits 1 on a failed run, 2 on timeout). Use it from CI (GitHub Actions / GitLab CI).
+
+## Reproducibility and cost
+
+```python
+# What a run trained on, and its environment as a lock file
+prov = client.repro.get(run.id)                  # data hash, commit, environment, seeds, warnings
+open("requirements.txt", "w").write(client.repro.environment(run.id))   # or format="conda"
+
+# Run it again with the same inputs and compare the metrics
+rep = client.repro.reproduce(run.id, rtol=1e-6)
+rep = client.repro.wait(rep["id"])               # "reproduced" or "diverged" (see report["explanations"])
+
+# Your own training code: log its provenance (git commit, packages, data hash) once per run
+client.repro.log_current(run_id, data_path="train.csv")   # key scope `track` is enough
+
+# Cost of your own compute (prices are yours; they start at zero)
+client.costs.set_price(ws.id, "default", cpu_hour=0.04)
+client.costs.run(run.id)["cost"]
+client.costs.summary(ws.id, group_by="project")["items"]
+client.costs.create_budget(ws.id, "Team", 500, block_new_jobs=True)
+```
+

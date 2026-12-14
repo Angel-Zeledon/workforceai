@@ -21,9 +21,13 @@ CFG = ServerConfig(base_url=BASE, api_key="pck_stdio", extra_client_kwargs={"max
 
 READ_ONLY = {
     "list_workspaces",
+    "my_permissions",
     "list_pipelines",
     "list_runs",
     "list_models",
+    "list_uploaded_models",
+    "list_connections",
+    "browse_connection",
     "list_projects",
     "list_datasets",
     "describe_dataset",
@@ -33,12 +37,20 @@ READ_ONLY = {
     "get_drift_report",
     "get_model_validation",
     "get_reason_codes",
+    "get_run_reproducibility",
+    "get_cost_summary",
+    "get_run_cost",
+    "get_deployment_cost",
     "explain_run",
     "list_prediction_schedules",
     "list_action_rules",
     "list_evidence_packs",
     "get_uplift_options",
     "get_fairness_summary",
+    "get_automl_insights",
+    "get_model_blueprint",
+    "get_automl_search_log",
+    "get_model_documentation",
     "analyze_customers",
     "get_new_data_check",
     "list_metric_definitions",
@@ -56,22 +68,47 @@ READ_ONLY = {
     "list_feature_views",
     "get_feature_view",
     "get_online_features",
+    "get_feature_store_backends",
+    "list_feature_streams",
+    "list_feature_transforms",
+    "list_quarantined_rows",
+    "get_training_set_sql",
     "list_prompts",
     "get_prompt",
     "list_traces",
     "get_trace",
+    "list_rag_pipelines",
+    "get_rag_pipeline",
+    "query_rag_pipeline",
+    "list_rag_runs",
+    "get_rag_run",
+    "get_guardrails",
+    "list_guardrail_events",
+    "list_sessions",
+    "get_session",
+    "get_tool_metrics",
     "list_training_jobs",
     "get_training_job",
+    "list_compute_pools",
+    "get_compute_usage",
     "list_model_packages",
     "list_training_environments",
+    "list_environment_builds",
+    "get_training_registry",
     "tracking_search_runs",
     "tracking_get_run",
     "tracking_metric_history",
     "tracking_compare_runs",
     "tracking_list_experiments",
     "tracking_list_reports",
+    "tracking_list_dashboards",
+    "tracking_list_alert_events",
     "list_optimization_studies",
     "get_optimization_study",
+    "list_custom_metrics",
+    "list_custom_estimators",
+    "get_neural_networks_status",
+    "list_vision_finetunes",
     "get_serving_status",
     "list_deploy_targets",
     "list_target_deployments",
@@ -90,9 +127,26 @@ READ_ONLY = {
     "list_dag_pipeline_runs",
     "get_dag_pipeline_run",
     "list_notebook_servers",
+    "get_notebook_server_connect",
     "list_notebook_runs",
     "get_notebook_run",
+    "get_online_evaluation",
+    "describe_large_data",
+    "list_model_aliases",
+    "list_model_transfers",
+    "get_column_lineage",
+    "get_column_impact",
+    "get_cross_workspace_lineage",
+    "get_openlineage_events",
+    "list_registry_ci_links",
+    "list_catalog_connections",
+    "list_audit_sinks",
+    "list_model_comments",
+    "list_deployment_comments",
+    "list_published_agents",  # agents-ship
 }
+#: agents-ship: asking a published agent (an ``agent`` / ``llm`` / ``write`` key).
+AGENT_TOOLS = {"ask_agent"}
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
     "start_training_run",
@@ -127,7 +181,7 @@ def test_tool_catalogue_and_annotations():
 
     tools = {t.name: t for t in asyncio.run(go())}
     lookups = READ_ONLY | PREDICT_LOOKUPS
-    assert set(tools) == lookups | REQUIRES_CONFIRM | DEV_PATH | {"upload_dataset", "predict"}
+    assert set(tools) == lookups | REQUIRES_CONFIRM | DEV_PATH | AGENT_TOOLS | {"upload_dataset", "predict"}
     for name, tool in tools.items():
         assert tool.description and tool.input_schema["type"] == "object"
         assert "ctx" not in tool.input_schema["properties"]
@@ -360,6 +414,7 @@ def test_get_model_validation_summarises_status_findings_and_override():
     assert out["emergency_override"]["reason"] == "fraud spike" and out["evidence_chain_ok"] is True
 
 
+@respx.mock
 def test_get_reason_codes_is_a_read_only_lookup():
     respx.get(f"{API}/deployments/dep1/reason-codes").mock(
         return_value=httpx.Response(
@@ -782,6 +837,7 @@ def test_metric_definition_tools_are_read_only_and_trimmed():
     assert one["spec"]["filters"][0]["column"] == "counts_as_sale" and len(one["versions"]) == 2
 
 
+@respx.mock
 def test_list_evidence_packs_summarises_without_leaking_paths():
     listing = respx.get(f"{API}/deployments/d1/evidence-packs").mock(
         return_value=httpx.Response(
@@ -1560,6 +1616,35 @@ def test_tracking_tools_are_read_only_calls():
 
 
 @respx.mock
+def test_compute_tools_read_pools_and_usage():
+    respx.get(f"{API}/workspaces/w1/compute").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "clusters": [{"id": "c1", "name": "gke", "status": "ok", "namespace": "mymlflow-compute"}],
+                "pools": [{"id": "p1", "name": "gpu-spot", "cluster_id": "c1", "spot": True, "gpu_count": 1,
+                           "min_nodes": 0, "max_nodes": 4, "nodes_active": 1, "queued": 2}],
+                "limits": {"max_pool_nodes": 2},
+                "server": {},
+            },
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/compute/usage").mock(
+        return_value=httpx.Response(
+            200,
+            json={"projects": [{"project_id": "pr1", "project_name": "Churn", "quota": {"priority": "high"},
+                                "usage": {"cpu": 8}, "queued": 1}],
+                  "nodes_active": 1, "max_pool_nodes": 2},
+        )
+    )
+    pools = payload(call(build_server(CFG), "list_compute_pools", {"workspace_id": "w1"}))
+    assert pools["pools"][0]["cluster"] == "gke" and pools["pools"][0]["queued"] == 2
+    assert pools["clusters"] == [{"cluster_id": "c1", "name": "gke", "status": "ok", "namespace": "mymlflow-compute"}]
+    usage = payload(call(build_server(CFG), "get_compute_usage", {"workspace_id": "w1"}))
+    assert usage["projects"][0]["quota"] == {"priority": "high"} and usage["nodes_active"] == 1
+
+
+@respx.mock
 def test_training_job_tools_are_read_only_gets():
     lst = respx.get(f"{API}/workspaces/w1/training-jobs").mock(
         return_value=httpx.Response(
@@ -1681,6 +1766,40 @@ def test_model_package_and_environment_listings():
 
 
 @respx.mock
+def test_list_environment_builds_is_a_read_only_get():
+    route = respx.get(f"{API}/training-environments/e1/builds").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "b1", "image_digest": "sha256:" + "ab" * 32, "image_ref": "mymlflow-env:0123", "source": "built",
+                 "base_image": "python:3.12-slim", "build_seconds": 12.5, "size_bytes": 99, "use_count": 3,
+                 "agent_id": "a1", "last_used_at": "2026-12-09T10:00:00+00:00"}
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_environment_builds", {"environment_id": "e1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    (b,) = out["builds"]
+    assert b["digest"].startswith("sha256:") and b["jobs_used"] == 3 and b["source"] == "built"
+    assert out["truncated"] is False
+
+
+@respx.mock
+def test_get_training_registry_never_returns_a_password():
+    route = respx.get(f"{API}/workspaces/w1/training-registry").mock(
+        return_value=httpx.Response(
+            200,
+            json={"configured": True, "url": "registry.example.com/team", "username": "bot", "has_password": True,
+                  "password_hint": "wxyz", "password": "must-not-pass", "updated_at": "2026-12-09T10:00:00+00:00"},
+        )
+    )
+    out = payload(call(build_server(CFG), "get_training_registry", {"workspace_id": "w1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["configured"] is True and out["url"] == "registry.example.com/team" and out["has_password"] is True
+    assert "password" not in out and "must-not-pass" not in str(out)
+
+
+@respx.mock
 def test_prompt_and_trace_tools_are_read_only_gets():
     respx.get(f"{API}/workspaces/w1/genai/prompts").mock(
         return_value=httpx.Response(
@@ -1744,6 +1863,195 @@ def test_prompt_and_trace_tools_are_read_only_gets():
     t = payload(call(build_server(CFG), "get_trace", {"trace_id": "t1"}))
     assert t["spans"][0]["input"].endswith("[truncated]") and len(t["spans"][0]["input"]) < 2100
     assert t["feedback"][0]["score"] == 0.9
+
+
+@respx.mock
+def test_feature_platform_read_tools():
+    respx.get(f"{API}/feature-store/backends").mock(
+        return_value=httpx.Response(200, json={"db": {"available": True}, "redis": {"available": False}})
+    )
+    got = payload(call(build_server(CFG), "get_feature_store_backends", {}))
+    assert got["db"]["available"] is True
+
+    respx.get(f"{API}/feature-views/fv1/streams").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [{"id": "s1", "name": "orders", "kind": "kafka", "state": "running", "has_secret": True, "rejected_rows": 2}],
+                "limits": {"max_feature_stream_ingests": 2},
+            },
+        )
+    )
+    st = payload(call(build_server(CFG), "list_feature_streams", {"feature_view_id": "fv1"}))
+    assert st["streams"][0]["stream_id"] == "s1" and "has_secret" not in st["streams"][0]
+
+    respx.get(f"{API}/workspaces/w1/feature-transforms").mock(
+        return_value=httpx.Response(
+            200,
+            json={"items": [{"id": "t1", "name": "ratios", "inputs": [{"name": "amount"}], "outputs": [{"name": "u", "expr": "amount / 2", "dtype": "float"}]}]},
+        )
+    )
+    tr = payload(call(build_server(CFG), "list_feature_transforms", {"workspace_id": "w1"}))
+    assert tr["transforms"][0]["outputs"][0]["expr"] == "amount / 2" and tr["transforms"][0]["inputs"] == ["amount"]
+
+    q = respx.get(f"{API}/validation/suites/su1/quarantine").mock(
+        return_value=httpx.Response(
+            200,
+            json={"items": [{"id": "r1", "status": "open", "origin": "suite", "reasons": [{"code": "x"}], "row": {"a": 1}}], "total": 1, "counts": {"open": 1}},
+        )
+    )
+    qr = payload(call(build_server(CFG), "list_quarantined_rows", {"suite_id": "su1"}))
+    assert q.calls[0].request.url.params["status"] == "open" and qr["rows"][0]["id"] == "r1"
+
+    sql = respx.post(f"{API}/workspaces/w1/training-sets/sql").mock(
+        return_value=httpx.Response(200, json={"pushable": True, "sql": "SELECT 1", "dialect": "postgres"})
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "get_training_set_sql",
+            {"workspace_id": "w1", "label_data_source_id": "ds1", "feature_view_ids": ["fv1"]},
+        )
+    )
+    assert out["pushable"] is True
+    assert json.loads(sql.calls[0].request.content)["features"] == [{"feature_view_id": "fv1"}]
+
+
+@respx.mock
+def test_ragops_read_tools():
+    respx.get(f"{API}/workspaces/w1/ragops/pipelines").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "p1",
+                    "name": "handbook",
+                    "status": "ready",
+                    "deployed": True,
+                    "serve_name": "handbook",
+                    "index": {"backend": "exact", "chunks": 12},
+                }
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_rag_pipelines", {"workspace_id": "w1"}))
+    assert out["pipelines"][0]["pipeline_id"] == "p1" and out["pipelines"][0]["deployed"] is True
+
+    respx.get(f"{API}/ragops/pipelines/p1").mock(
+        return_value=httpx.Response(
+            200, json={"id": "p1", "name": "handbook", "status": "ready", "config": {"a": 1}}
+        )
+    )
+    respx.get(f"{API}/ragops/pipelines/p1/documents").mock(
+        return_value=httpx.Response(200, json=[{"id": "d1", "name": "faq.md", "chunk_count": 4}])
+    )
+    respx.get(f"{API}/ragops/pipelines/p1/runs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "r1",
+                    "kind": "retrieval_eval",
+                    "status": "succeeded",
+                    "result": {"metrics": {"mrr": 0.8}},
+                }
+            ],
+        )
+    )
+    p = payload(call(build_server(CFG), "get_rag_pipeline", {"pipeline_id": "p1"}))
+    assert p["documents"][0]["chunks"] == 4 and p["recent_runs"][0]["metrics"] == {"mrr": 0.8}
+
+    q = respx.post(f"{API}/ragops/pipelines/p1/query").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "backend": "exact",
+                "mode": "hybrid",
+                "took_ms": 3,
+                "passages": [{"document": "faq.md", "score": 0.9, "text": "x" * 2000}],
+            },
+        )
+    )
+    r = payload(
+        call(build_server(CFG), "query_rag_pipeline", {"pipeline_id": "p1", "query": "refunds"})
+    )
+    assert json.loads(q.calls.last.request.content)["top_k"] == 5
+    assert len(r["passages"][0]["text"]) < 900
+    assert call(
+        build_server(CFG), "query_rag_pipeline", {"pipeline_id": "../x", "query": "a"}
+    ).is_error
+
+    respx.get(f"{API}/ragops/runs/r1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "r1",
+                "status": "succeeded",
+                "result": {"metrics": {"mrr": 1}, "items": [{"question": "q" * 900}]},
+            },
+        )
+    )
+    run = payload(call(build_server(CFG), "get_rag_run", {"run_id": "r1"}))
+    assert len(run["items"][0]["question"]) < 500 and run["metrics"] == {"mrr": 1}
+
+    lst = respx.get(f"{API}/workspaces/w1/ragops/runs").mock(
+        return_value=httpx.Response(200, json=[{"id": "r1", "kind": "simulation"}])
+    )
+    payload(call(build_server(CFG), "list_rag_runs", {"workspace_id": "w1", "kind": "simulation"}))
+    assert lst.calls.last.request.url.params["kind"] == "simulation"
+
+    respx.get(f"{API}/workspaces/w1/ragops/guardrails").mock(
+        return_value=httpx.Response(
+            200, json=[{"endpoint_id": "e1", "endpoint_name": "chat", "active": True}]
+        )
+    )
+    g = payload(call(build_server(CFG), "get_guardrails", {"workspace_id": "w1"}))
+    assert g["endpoints"][0]["endpoint_id"] == "e1"
+    respx.get(f"{API}/llm-endpoints/e1/guardrails").mock(
+        return_value=httpx.Response(
+            200, json={"endpoint_name": "chat", "configured": True, "enabled": True, "config": {}}
+        )
+    )
+    g = payload(call(build_server(CFG), "get_guardrails", {"workspace_id": "w1", "endpoint_id": "e1"}))
+    assert g["endpoint"] == "chat" and g["configured"] is True
+    respx.get(f"{API}/workspaces/w1/ragops/guardrails/events").mock(
+        return_value=httpx.Response(
+            200,
+            json={"total": 1, "by_rule": {"pii": 1}, "items": [{"rule": "pii", "action": "mask"}]},
+        )
+    )
+    ev = payload(call(build_server(CFG), "list_guardrail_events", {"workspace_id": "w1"}))
+    assert ev["by_rule"] == {"pii": 1} and ev["events"][0]["action"] == "mask"
+
+    respx.get(f"{API}/workspaces/w1/ragops/sessions").mock(
+        return_value=httpx.Response(
+            200, json={"total": 1, "items": [{"session_id": "s1", "turns": 3}]}
+        )
+    )
+    assert payload(call(build_server(CFG), "list_sessions", {"workspace_id": "w1"}))["sessions"][0][
+        "turns"
+    ] == 3
+    respx.get(f"{API}/workspaces/w1/ragops/sessions/s1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "session_id": "s1",
+                "turns": [{"trace_id": "t1", "user": "hi", "assistant": "a" * 2000}],
+                "scores": [{"rubric": "resolution", "score": 0.5, "reason": "ok"}],
+                "tools": {"calls": 2},
+            },
+        )
+    )
+    s = payload(call(build_server(CFG), "get_session", {"workspace_id": "w1", "session_id": "s1"}))
+    assert len(s["turns"][0]["assistant"]) < 700 and s["scores"][0]["rubric"] == "resolution"
+    assert call(
+        build_server(CFG), "get_session", {"workspace_id": "w1", "session_id": "a/b"}
+    ).is_error
+    respx.get(f"{API}/workspaces/w1/ragops/tool-metrics").mock(
+        return_value=httpx.Response(200, json={"days": 7, "tools": [{"name": "search", "calls": 4}]})
+    )
+    tm = payload(call(build_server(CFG), "get_tool_metrics", {"workspace_id": "w1"}))
+    assert tm["tools"][0]["name"] == "search"
 
 
 @respx.mock
@@ -2073,3 +2381,235 @@ def test_deploy_target_read_tools():
     )
     out = payload(call(build_server(CFG), "list_gpu_pools", {"workspace_id": "w1"}))
     assert out["pools"][0]["gpus_free"] == 1
+def test_get_online_evaluation_summarises_rules_and_open_alerts():
+    respx.get(f"{API}/workspaces/w1/genai/online-rules").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "r1",
+                    "name": "quality",
+                    "enabled": True,
+                    "kind": "llm",
+                    "endpoint": "judge",
+                    "sample_rate": 0.1,
+                    "stats_24h": {"samples": 12, "mean_score": 0.55, "pass_rate": 0.5},
+                    "spent_today_usd": 0.25,
+                    "daily_budget_usd": 1,
+                    "last_error": None,
+                }
+            ],
+        )
+    )
+    alerts = respx.get(f"{API}/workspaces/w1/genai/online-alerts").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"id": "a1", "rule_name": "quality", "mean_score": 0.55, "threshold": 0.6, "samples": 10}],
+        )
+    )
+    out = payload(call(build_server(CFG), "get_online_evaluation", {"workspace_id": "w1"}))
+    assert out["rules"][0]["check"] == "judge" and out["rules"][0]["mean_score_24h"] == 0.55
+    assert out["open_alerts"][0]["rule"] == "quality"
+    assert alerts.calls.last.request.url.params["status"] == "open"
+
+
+@respx.mock
+def test_describe_large_data_summarises_the_copy_and_is_read_only():
+    respx.get(f"{API}/data-sources/d1/scale").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "kind": "postgres",
+                "can_prepare": True,
+                "supports_pushdown": True,
+                "max_rows": 2_000_000,
+                "memory_budget_bytes": 1 << 30,
+                "active": {"id": "s1", "status": "ready", "rows": 1_500_000, "partitions": 3, "secret": "x"},
+                "copies": [],
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "describe_large_data", {"dataset_id": "d1"}))
+    assert out["large_copy"]["rows"] == 1_500_000 and "secret" not in out["large_copy"]
+    assert out["max_rows"] == 2_000_000
+
+
+@respx.mock
+def test_reproducibility_and_cost_tools():
+    respx.get(f"{API}/runs/r1/repro").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "run_id": "r1",
+                "recorded": True,
+                "run": {"data_hash": "a" * 64, "git_commit": None},
+                "environments_used": 1,
+                "warnings": [{"code": "no_seed"}],
+            },
+        )
+    )
+    respx.get(f"{API}/runs/r1/reproductions").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"id": "rep1", "status": "diverged", "new_run_id": "r2", "report": {"explanations": ["no_seed"]}}],
+        )
+    )
+    respx.get(f"{API}/runs/r1/cost").mock(return_value=httpx.Response(200, json={"run_id": "r1", "cost": 1.25}))
+    respx.get(f"{API}/deployments/d1/cost").mock(return_value=httpx.Response(200, json={"total": 4.0}))
+    summary = respx.get(f"{API}/workspaces/w1/costs/summary").mock(
+        return_value=httpx.Response(200, json={"total": 5.0, "items": [{"key": "p1"}]})
+    )
+    server = build_server(CFG)
+    repro = payload(call(server, "get_run_reproducibility", {"run_id": "r1"}))
+    assert repro["run"]["data_hash"] == "a" * 64 and repro["warnings"][0]["code"] == "no_seed"
+    assert repro["reproductions"][0]["explanations"] == ["no_seed"]
+    assert payload(call(server, "get_run_cost", {"run_id": "r1"}))["cost"] == 1.25
+    assert payload(call(server, "get_deployment_cost", {"deployment_id": "d1"}))["total"] == 4.0
+    out = payload(call(server, "get_cost_summary", {"workspace_id": "w1", "group_by": "project"}))
+    assert out["total"] == 5.0 and summary.calls.last.request.url.params["group_by"] == "project"
+    bad = call(server, "get_cost_summary", {"workspace_id": "w1", "group_by": "everything"})
+    assert bad.is_error
+
+
+@respx.mock
+def test_my_permissions_tool():
+    respx.get(f"{API}/workspaces/w1/my-permissions").mock(
+        return_value=httpx.Response(
+            200, json={"role": "analyst", "custom_role_id": None, "permissions": ["workspace.read", "analysis.write"]}
+        )
+    )
+    out = payload(call(build_server(CFG), "my_permissions", {"workspace_id": "w1"}))
+    assert out["role"] == "analyst" and "analysis.write" in out["permissions"]
+
+
+@respx.mock
+def test_notebook_server_connect_tool_returns_no_ticket():
+    respx.get(f"{API}/notebook-servers/s1/connect").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "server_id": "s1",
+                "status": "running",
+                "flavor": "code-server",
+                "vscode": {"available": True, "reason_code": None},
+                "ssh": {
+                    "enabled": True, "available": True, "reason_code": None,
+                    "host_alias": "mymlflow-s1", "ssh_config": "Host mymlflow-s1",
+                    "vscode_remote_uri": "vscode://vscode-remote/ssh-remote+mymlflow-s1/home/jovyan/work",
+                    "proxy_command": "mymlflow ssh-proxy s1",
+                },
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_notebook_server_connect", {"server_id": "s1"}))
+    assert out["ssh"]["host_alias"] == "mymlflow-s1" and out["vscode_in_browser"]["available"] is True
+    assert "ticket" not in json.dumps(out)
+
+
+@respx.mock
+def test_tracking_dashboard_and_alert_tools():
+    respx.get(f"{API}/workspaces/w1/tracking/dashboards").mock(
+        return_value=httpx.Response(200, json=[{"id": "d1", "name": "main", "project_id": "p1", "panel_count": 3, "updated_at": "t"}])
+    )
+    respx.get(f"{API}/workspaces/w1/tracking/alert-events").mock(
+        return_value=httpx.Response(
+            200,
+            json=[{"rule_name": "loss", "run_id": "r1", "metric_key": "val_loss", "value": 3.5, "step": 2, "status": "open", "opened_at": "t"}],
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "tracking_list_dashboards", {"workspace_id": "w1", "project_id": "p1"}))
+    assert out["dashboards"][0] == {"dashboard_id": "d1", "name": "main", "project_id": "p1", "panels": 3, "updated_at": "t"}
+    ev = payload(call(server, "tracking_list_alert_events", {"workspace_id": "w1", "status": "open"}))
+    assert ev["events"][0]["metric"] == "val_loss" and ev["total"] == 1
+    assert {c.request.method for c in respx.calls} == {"GET"}
+
+
+@respx.mock
+def test_govern2_tools_are_read_only_gets_and_hide_secrets():
+    server = build_server(CFG)
+    respx.get(f"{API}/registered-models/m1/aliases").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v1", "version": 3}])
+    )
+    out = payload(call(server, "list_model_aliases", {"model_id": "m1"}))
+    assert out["aliases"][0]["version"] == 3
+    respx.get(f"{API}/workspaces/w1/model-transfers").mock(
+        return_value=httpx.Response(200, json=[{"id": "t1", "direction": "import", "validation": "requested"}])
+    )
+    assert payload(call(server, "list_model_transfers", {"workspace_id": "w1"}))["transfers"][0]["id"] == "t1"
+    respx.get(f"{API}/registered-models/m1/versions/v1/column-lineage").mock(
+        return_value=httpx.Response(
+            200,
+            json={"inputs": ["age"], "dropped": ["id"], "target": "y", "nodes": [{}, {}], "edges": [], "notes": []},
+        )
+    )
+    lin = payload(call(server, "get_column_lineage", {"model_id": "m1", "version_id": "v1"}))
+    assert lin["inputs"] == ["age"] and lin["nodes"] == 2
+    respx.get(f"{API}/workspaces/w1/lineage/column-impact").mock(
+        return_value=httpx.Response(200, json={"column": "age", "models": [{"version_id": "v1"}]})
+    )
+    imp = payload(call(server, "get_column_impact", {"workspace_id": "w1", "data_source_id": "d1", "column": "age"}))
+    assert imp["models"][0]["version_id"] == "v1"
+    respx.get(f"{API}/workspaces/w1/lineage/cross-workspace").mock(
+        return_value=httpx.Response(200, json={"workspace_id": "w1", "edges": []})
+    )
+    assert payload(call(server, "get_cross_workspace_lineage", {"workspace_id": "w1"}))["edges"] == []
+    respx.get(f"{API}/workspaces/w1/lineage/openlineage").mock(
+        return_value=httpx.Response(200, json=[{"eventType": "COMPLETE"}])
+    )
+    assert payload(call(server, "get_openlineage_events", {"workspace_id": "w1"}))["count"] == 1
+    respx.get(f"{API}/workspaces/w1/registry-ci-links").mock(return_value=httpx.Response(200, json=[{"id": "l1"}]))
+    assert payload(call(server, "list_registry_ci_links", {"workspace_id": "w1"}))["links"][0]["id"] == "l1"
+    respx.get(f"{API}/workspaces/w1/catalog-connections").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "c1", "kind": "purview", "name": "pv", "config": {"endpoint": "https://x"}, "has_secret": True}]
+        )
+    )
+    cats = payload(call(server, "list_catalog_connections", {"workspace_id": "w1"}))["connections"]
+    assert cats[0]["kind"] == "purview" and "config" not in cats[0] and "has_secret" not in cats[0]
+    respx.get(f"{API}/workspaces/w1/audit-sinks").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "s1", "kind": "http", "name": "siem", "config": {"url": "https://h?token=1"}, "shipped_total": 9}]
+        )
+    )
+    sinks = payload(call(server, "list_audit_sinks", {"workspace_id": "w1"}))["streams"]
+    assert sinks[0]["shipped_total"] == 9 and "config" not in sinks[0]
+    respx.get(f"{API}/registered-models/m1/comments").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": "c1", "body": "ok"}], "total": 1})
+    )
+    assert payload(call(server, "list_model_comments", {"model_id": "m1"}))["total"] == 1
+    respx.get(f"{API}/deployments/dep1/comments").mock(
+        return_value=httpx.Response(200, json={"items": [], "total": 0})
+    )
+    assert payload(call(server, "list_deployment_comments", {"deployment_id": "dep1"}))["total"] == 0
+
+
+@respx.mock
+def test_list_uploaded_models_is_read_only_and_compact():
+    route = respx.get(f"{API}/workspaces/w1/model-uploads").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "u1",
+                    "filename": "churn.joblib",
+                    "format": "pickle",
+                    "status": "registered",
+                    "report": {
+                        "framework": "sklearn",
+                        "task": "classification",
+                        "served_format": "onnx",
+                        "warnings": [{"code": "pickle_runs_code", "params": {}}],
+                    },
+                    "registered_model_version_id": "v1",
+                    "pipeline_id": "p1",
+                    "sha256": "x" * 64,
+                }
+            ],
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "list_uploaded_models", {"workspace_id": "w1", "registered_only": True}))
+    assert out["uploads"][0]["served_format"] == "onnx" and out["uploads"][0]["warnings"] == ["pickle_runs_code"]
+    assert "sha256" not in out["uploads"][0]
+    assert route.calls.last.request.url.params["registered"] == "true"

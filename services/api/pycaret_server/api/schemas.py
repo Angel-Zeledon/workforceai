@@ -170,6 +170,8 @@ class NotificationPrefs(BaseModel):
     run_finished: bool
     run_failed: bool
     drift_alert: bool
+    # Budget alert emails (costs); omitted by older clients, which keeps the stored value.
+    cost_alert: bool | None = None
 
 
 class NotificationPrefsResponse(NotificationPrefs):
@@ -514,6 +516,8 @@ class PipelineSpecExecuteRequest(BaseModel):
     llm_confirm_usd: float | None = Field(default=None, ge=0, le=1_000_000)
     #: Train on this compute agent of the workspace instead of the mymlflow server.
     compute_agent_id: str | None = Field(default=None, max_length=36)
+    #: Train the trials on this compute pool (managed Kubernetes nodes) of the workspace.
+    compute_pool_id: str | None = Field(default=None, max_length=36)
 
 
 class PipelinePreflightRequest(PipelineSpecExecuteRequest):
@@ -744,6 +748,25 @@ class RunCreate(BaseModel):
         description=(
             "Train on this compute agent of the workspace instead of the mymlflow server "
             "(see GET /workspaces/{id}/compute-agents). 409 compute_agent_offline when it is not online."
+        ),
+    )
+    sample: dict | None = Field(
+        default=None,
+        description=(
+            "Training sample of a large data source (one with a partitioned copy, see "
+            "POST /data-sources/{id}/scale/materialize): {rows, strategy: auto | random | "
+            "stratified | time_recent | time_ordered, time_column, seed}. Model search runs on "
+            "the sample; algorithms that can learn from every row are refit on the whole data "
+            "with POST /runs/{id}/trials/{trial_id}/full-fit."
+        ),
+    )
+
+    compute_pool_id: str | None = Field(
+        default=None,
+        max_length=36,
+        description=(
+            "Train the trials on this compute pool (nodes the platform launches on Kubernetes, see "
+            "GET /workspaces/{id}/compute/pools). The pool must take automl work."
         ),
     )
 

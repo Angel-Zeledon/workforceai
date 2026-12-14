@@ -17,8 +17,10 @@ vi.mock('@/pages/GitRepositories', () => ({ GitRepositories: () => <h2>Git</h2> 
 vi.mock('@/components/ApprovalSettingsCard', () => ({ ApprovalSettingsCard: () => <h2>Model approvals</h2> }));
 vi.mock('@/components/ValidationSettingsCard', () => ({ ValidationSettingsCard: () => <h2>Independent validation</h2> }));
 vi.mock('@/components/PublicLinksCard', () => ({ PublicLinksCard: () => <h2>Public links</h2> }));
-vi.mock('@/pages/Schedules', () => ({ Schedules: () => <h2>Schedules</h2> }));
-vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <h2>Experiment templates</h2> }));
+vi.mock('@/components/govern2/TrustedInstallationsCard', () => ({ TrustedInstallationsCard: () => <h2>Trusted installations</h2> }));
+vi.mock('@/components/govern2/AuditStreamsCard', () => ({ AuditStreamsCard: () => <h2>Audit streams</h2> }));
+vi.mock('@/components/govern2/CatalogConnectionsCard', () => ({ CatalogConnectionsCard: () => <h2>Data catalogs</h2> }));
+vi.mock('@/pages/WorkspaceRoles', () => ({ WorkspaceRoles: () => <h2>Roles</h2> }));
 
 import { WorkspaceSettings } from './WorkspaceSettings';
 
@@ -43,30 +45,34 @@ function renderAt(path: string) {
 }
 
 describe('WorkspaceSettings', () => {
-  it('renders the hub header and the sub-nav with every section', async () => {
+  it('renders the hub header and the sub-nav: admin sections only, under two headings', async () => {
     renderAt('/workspaces/ws-1/settings');
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    for (const name of [
-      'General',
-      'Members',
-      'Usage & limits',
-      'Connections & secrets',
-      'Integrations',
-      'Automation',
-      'Templates',
-    ]) {
+    expect(within(nav).getByRole('heading', { name: 'Workspace' })).toBeInTheDocument();
+    expect(within(nav).getByRole('heading', { name: 'Connections & platform' })).toBeInTheDocument();
+    for (const name of ['General', 'Members', 'Usage & limits', 'Connections & secrets', 'Integrations', 'Workers & compute']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
     }
     expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+    // nav-personas: daily-work places left Settings; the hub links to their new pages.
+    for (const [name, to] of [
+      ['Knowledge', '/workspaces/ws-1/knowledge'],
+      ['Metrics', '/workspaces/ws-1/metrics'],
+      ['Costs', '/workspaces/ws-1/costs'],
+      ['Schedules', '/workspaces/ws-1/schedules'],
+      ['Templates', '/workspaces/ws-1/templates'],
+    ]) {
+      expect(within(nav).getByRole('link', { name })).toHaveAttribute('href', to);
+    }
   });
 
   it('shows the section named in the URL without its own page header', async () => {
-    renderAt('/workspaces/ws-1/settings/automation');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Schedules' })).toBeInTheDocument();
+    renderAt('/workspaces/ws-1/settings/members');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Members' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(within(nav).getByRole('link', { name: 'Automation' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('stacks connections and secrets, and exposes sub-areas by id', async () => {

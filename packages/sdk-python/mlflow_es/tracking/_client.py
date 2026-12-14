@@ -18,6 +18,12 @@ from mlflow_es._http import HTTPTransport
 from mlflow_es.errors import BadRequestError, ConfigurationError, MlflowEsError, NotFoundError
 from mlflow_es.tracking import _models
 
+#: Logged-model flavor -> model package flavor (``mlflow_es.packages``).
+_PACKAGE_FLAVORS = {
+    "sklearn": "sklearn", "xgboost": "xgboost", "lightgbm": "lightgbm", "catboost": "catboost",
+    "torch": "pytorch", "keras": "tensorflow", "transformers": "transformers", "onnx": "onnx",
+}
+
 #: Per-request caps the server enforces on one ``log-batch``.
 MAX_BATCH_METRICS = 1000
 MAX_BATCH_PARAMS = 100
@@ -177,8 +183,13 @@ class TrackingClient:
         tags: Mapping[str, Any] | None = None,
         parent_run_id: str | None = None,
         notes: str | None = None,
+        repro: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Start a run (status ``running``)."""
+        """Start a run (status ``running``).
+
+        ``repro`` is the run's provenance (see :func:`mlflow_es.reproducibility.capture_provenance`),
+        recorded once with the run; a refused value never fails the run.
+        """
         body: dict[str, Any] = {"experiment_id": experiment_id}
         if name is not None:
             body["name"] = name
@@ -192,6 +203,8 @@ class TrackingClient:
             body["parent_run_id"] = parent_run_id
         if notes is not None:
             body["notes"] = notes
+        if repro:
+            body["repro"] = dict(repro)
         return self._http.json("POST", "/tracking/runs", json=body)
 
     def get_run(self, run_id: str) -> dict[str, Any]:
@@ -534,6 +547,7 @@ class TrackingClient:
         sample_output: Any = None,
         params: Mapping[str, Any] | None = None,
         tags: Mapping[str, Any] | None = None,
+        package: bool | Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Serialise ``model`` with its library's own format and store it as a logged model.
 
@@ -542,6 +556,13 @@ class TrackingClient:
         ``sample_input`` / ``input_example`` (pandas DataFrame or numpy array) when not given.
         Models without a native format are saved with joblib or pickle: the server stores
         those files but never loads them.
+
+        ``package`` additionally writes the model in the ``mymlflow-package/1`` format under
+        ``package/`` so it can be imported, served on an agent and registered. ``True`` uses
+        the defaults; a mapping passes the flavor options of :func:`mlflow_es.packages.save_package`.
+        A plain PyTorch ``nn.Module`` (for example after a raw training loop) needs
+        ``{"module": "pkg.mod:Class", "init_kwargs": {...}}`` to be rebuilt from its
+        ``state_dict``, or ``{"torchscript": True}``.
         """
         flavor = flavor or _models.detect_flavor(model)
         example_source = input_example if input_example is not None else sample_input
@@ -550,6 +571,8 @@ class TrackingClient:
         example = _models.make_input_example(input_example) if input_example is not None else None
         with tempfile.TemporaryDirectory(prefix="mlflow-es-model-") as tmp:
             files = _models.serialize(model, flavor, Path(tmp))
+            if package:
+                files += self._package_files(model, flavor, Path(tmp), package, input_example)
             body: dict[str, Any] = {
                 "name": name,
                 "flavor": flavor,
@@ -587,6 +610,24 @@ class TrackingClient:
             )
         return done or created
 
+    @staticmethod
+    def _package_files(
+        model: Any, flavor: str, workdir: Path, package: bool | Mapping[str, Any], input_example: Any
+    ) -> list[tuple[str, Path]]:
+        from mlflow_es import packages
+
+        target = _PACKAGE_FLAVORS.get(flavor)
+        if target is None:
+            raise ConfigurationError(f"package=... is not available for the {flavor!r} flavor")
+        opts = {} if package is True else dict(package)
+        opts.setdefault("input_example", input_example)
+        dest = workdir / "package"
+        try:
+            packages.save_package(dest, flavor=target, model=model, **opts)
+        except packages.PackageError as exc:
+            raise ConfigurationError(f"cannot write the model package: {exc}") from exc
+        return _models._walk(dest, "package")  # noqa: SLF001
+
     def get_model(self, model_id: str) -> dict[str, Any]:
         return self._http.json("GET", f"/tracking/models/{model_id}")
 
@@ -611,6 +652,119 @@ class TrackingClient:
         if tags:
             body["tags"] = {str(k): str(v) for k, v in tags.items()}
         return self._http.json("POST", f"/tracking/models/{model_id}/register", json=body)
+
+    # ---------------------------------------------- dashboards, alerts, tables, serving
+
+    def list_dashboards(self, workspace_id: str, *, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Saved dashboards of a workspace (or one project), without their panels."""
+        params = {"project_id": project_id} if project_id else None
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/dashboards", params=params)
+
+    def get_dashboard(self, dashboard_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/tracking/dashboards/{dashboard_id}")
+
+    def create_dashboard(
+        self,
+        workspace_id: str,
+        project_id: str,
+        name: str,
+        panels: Sequence[Mapping[str, Any]] = (),
+        *,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a dashboard of panels in a project (panel shapes: see the dashboards guide)."""
+        body: dict[str, Any] = {"project_id": project_id, "name": name, "panels": [dict(p) for p in panels]}
+        if description is not None:
+            body["description"] = description
+        return self._http.json("POST", f"/workspaces/{workspace_id}/tracking/dashboards", json=body)
+
+    def save_dashboard(self, dashboard_id: str, **fields: Any) -> dict[str, Any]:
+        """Change ``name``, ``description`` and/or ``panels`` of a dashboard."""
+        return self._http.json("PUT", f"/tracking/dashboards/{dashboard_id}", json=fields)
+
+    def delete_dashboard(self, dashboard_id: str) -> None:
+        self._http.json("DELETE", f"/tracking/dashboards/{dashboard_id}")
+
+    def dashboard_data(self, dashboard_id: str) -> dict[str, Any]:
+        """The live numbers behind every panel (only runs the caller may read)."""
+        return self._http.json("GET", f"/tracking/dashboards/{dashboard_id}/data")
+
+    def create_alert_rule(
+        self,
+        workspace_id: str,
+        name: str,
+        metric_key: str,
+        op: str,
+        threshold: float,
+        *,
+        consecutive: int = 1,
+        project_id: str | None = None,
+        experiment_id: str | None = None,
+        channels: Sequence[Mapping[str, Any]] = (),
+    ) -> dict[str, Any]:
+        """Alert when ``consecutive`` points of ``metric_key`` in a row are past ``threshold`` (op: gt, gte, lt, lte)."""
+        body: dict[str, Any] = {
+            "name": name,
+            "metric_key": metric_key,
+            "op": op,
+            "threshold": threshold,
+            "consecutive": consecutive,
+            "channels": [dict(c) for c in channels],
+        }
+        if project_id:
+            body["project_id"] = project_id
+        if experiment_id:
+            body["experiment_id"] = experiment_id
+        return self._http.json("POST", f"/workspaces/{workspace_id}/tracking/alert-rules", json=body)
+
+    def list_alert_rules(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/alert-rules")
+
+    def delete_alert_rule(self, rule_id: str) -> None:
+        self._http.json("DELETE", f"/tracking/alert-rules/{rule_id}")
+
+    def list_alert_events(
+        self,
+        workspace_id: str,
+        *,
+        run_id: str | None = None,
+        rule_id: str | None = None,
+        status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        params = {k: v for k, v in {"run_id": run_id, "rule_id": rule_id, "status": status}.items() if v}
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/alert-events", params=params or None)
+
+    def query_table(
+        self,
+        run_id: str,
+        path: str,
+        *,
+        q: str | None = None,
+        where: Sequence[str] = (),
+        sort: str | None = None,
+        desc: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Filter, sort and page a table logged in a run's files (CSV, TSV, JSON lines, ``{columns, data}``)."""
+        params: dict[str, Any] = {"offset": offset, "limit": limit}
+        if q:
+            params["q"] = q
+        if where:
+            params["where"] = list(where)
+        if sort:
+            params["sort"] = sort
+            params["desc"] = "true" if desc else "false"
+        return self._http.json("GET", f"/tracking/runs/{run_id}/table/{_quote_path(path)}", params=params)
+
+    def package_model(
+        self, run_id: str, name: str, *, path: str = "model", environment_id: str | None = None
+    ) -> dict[str, Any]:
+        """Make the MLflow-format model folder of a run a servable model package (registers a version)."""
+        body: dict[str, Any] = {"name": name, "path": path}
+        if environment_id:
+            body["environment_id"] = environment_id
+        return self._http.json("POST", f"/tracking/runs/{run_id}/model-package", json=body)
 
 
 def describe_dataset(data: Any) -> dict[str, Any]:

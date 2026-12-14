@@ -58,6 +58,10 @@ client that can, or the `mcp-remote` bridge.
 | `tracking_list_reports` | Saved experiment reports of a workspace | read-only | `read` |
 | `get_run_status` | Run status and per-trial progress | read-only | `read` |
 | `get_leaderboard` | Ranked trials with CV metrics; best trial id | read-only | `read` |
+| `get_automl_insights` | Leaderboard insights: CV vs holdout, time, latency, size, recommendations | read-only | `read` |
+| `get_model_blueprint` | A trained model as a graph of steps with parameters | read-only | `read` |
+| `get_automl_search_log` | What the AutoML search tried and why it stopped | read-only | `read` |
+| `get_model_documentation` | Technical documentation of a model (HTML, from the workspace template) | read-only | `read` |
 | `list_models` | Registered model versions that can be deployed | read-only | `read` |
 | `list_deployments` | Deployed models the key can call | read-only | `predict` or `read` |
 | `describe_deployment` | Input columns, types, categories and an example request | read-only | `predict` or `read` |
@@ -72,16 +76,29 @@ client that can, or the `mcp-remote` bridge.
 | `list_feature_views` | Feature store catalogue: features, entity keys, freshness, drift | read-only | `read` |
 | `get_feature_view` | One feature view: features, statistics, drift, freshness, what uses it | read-only | `read` |
 | `get_online_features` | Newest published feature values for up to 100 entities | read-only | `read` |
+| `get_feature_store_backends` | Online stores of the server (database, Redis), cache settings | read-only | `read` |
+| `list_feature_streams` | Streaming feature ingestions of a view: state, rows, rejections | read-only | `read` |
+| `list_feature_transforms` | On-demand transform sets with their formulas | read-only | `read` |
+| `list_quarantined_rows` | Rows a validation suite set aside, with the rules they broke | read-only | `read` |
+| `get_training_set_sql` | Warehouse SQL of a point-in-time training set, or why it cannot run there | read-only | `read` |
 | `list_training_jobs` | Training jobs of a workspace (your own code on your compute agents): status, nodes, GPU hours, package | read-only | `read` |
 | `get_training_job` | One training job: nodes, error, last log lines, tracking run, package and registry version | read-only | `read` |
+| `list_compute_pools` | Managed compute pools of a workspace: node size, GPUs, spot, nodes up, work waiting, clusters (no credentials) | read-only | `read` |
+| `get_compute_usage` | Per project: compute quota and priority, what it uses now, GPU hours this month, work waiting | read-only | `read` |
 | `list_model_packages` | Model packages (trained by a job or imported): flavor, origin, serving status, registry version | read-only | `read` |
 | `list_training_environments` | Environment versions for training jobs: kind, Python, GPU, spec, archived | read-only | `read` |
+| `list_environment_builds` | Container images agents built or pulled for an environment version: digest, source, base image, size, uses | read-only | `read` |
+| `get_training_registry` | The container registry agents push built environment images to: address and user name (never the password) | read-only | `read` |
 | `get_model_monitor` | Model-monitoring settings, baseline, rules and last run of a deployment | read-only | `read` |
 | `list_monitor_windows` | Monitoring windows with their metrics (drift, quality, accuracy) | read-only | `read` |
 | `list_monitor_alerts` | Alerts opened by the monitoring rules | read-only | `read` |
 | `list_prediction_explanations` | Sampled explanations of production rows | read-only | `read` |
 | `get_rai_overview` | What can be assessed for a model (explanations, error analysis, balance) | read-only | `read` |
 | `get_rai_scorecard` | Responsible AI scorecard of a model as data | read-only | `read` |
+| `get_run_reproducibility` | Data hash, code commit, environment, seeds and determinism warnings of a run, plus its reproductions | read-only | `read` |
+| `get_run_cost` | What a run cost, per trial | read-only | `read` |
+| `get_deployment_cost` | What serving a deployment costs (month, last 30 days, per day) | read-only | `read` |
+| `get_cost_summary` | Compute and LLM cost of a workspace over a period, grouped | read-only | `read` |
 | `check_fairness` | Per-group results and bias checks on the holdout (stored for the model report) | stores the analysis | `write` |
 | `get_fairness_summary` | Stored fairness evidence of a model version (stable JSON: decision-level rates, four-fifths flags, monitoring history) | read-only | `read` |
 | `upload_dataset` | New dataset from a URL or inline CSV | writes | `write` |

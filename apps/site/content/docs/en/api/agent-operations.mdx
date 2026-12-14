@@ -1,0 +1,58 @@
+---
+title: "Agent triggers, memory and evaluation"
+description: "Start agents on a schedule, from a webhook, on a platform event or as a pipeline step; give them conversation and long-term memory; evaluate versions on task sets; give an agent its own identity; set budgets."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+These features turn an agent you can run by hand into one that works for the team. Everything here keeps the core rule of [AI agents](/docs/api/ai-agents/): the model proposes, the platform checks, and any action that changes something waits for an approver unless the version explicitly allows it.
+
+## Triggers
+
+A trigger starts a run of an agent by itself. Runs are filed under the person who created the trigger and record which trigger started them.
+
+| Kind | How it starts the agent |
+|---|---|
+| Schedule | A cron expression (`0 7 * * 1`) or an interval in seconds, on the platform scheduler. |
+| Webhook | `POST /api/v1/agent-hooks/<trigger id>` with the trigger's secret in `X-Agent-Token`. The JSON body reaches the agent as `payload`. The secret is shown once; rotate it any time. |
+| Event | A platform event such as `run.failed`, `deployment.drift_alert` or `agent.run_finished`. An agent never triggers itself. |
+| Pipeline step | The **AI agent** step of a pipeline. It can pass the output of an earlier step, waits for the run, and gives its final answer to the next steps. |
+
+Every trigger respects the same rules: the trigger and the agent are on, a minimum gap between runs, the daily run cap and the agent's monthly budget. **Fire now** tests a trigger with the same rules.
+
+## Memory
+
+- **Conversation.** Runs that name the same thread (the chat page, a published-agent `user`, or the playground's thread field) see the last messages of that thread. A thread keeps up to 200 messages.
+- **Long-term memory.** Turn it on in the agent's memory settings. The agent can then use `remember` (a write tool, so it follows the approval rules) and `recall`, and the most relevant items are added to each run. Items expire after the retention period you set (90 days by default) and you can read, add, search and delete them in the **Memory** tab.
+
+Memory, earlier messages and retrieved passages reach the model as data, never as instructions.
+
+## Retrieval and data tools
+
+- **RAG pipelines** in the agent's settings add the best passages for the task to each run; a `rag:<pipeline>` tool lets the agent search on its own.
+- `ask_data:<data source>` asks a governed question of a data source: its metrics and row security apply.
+- `saved_query:<id>` runs an analyst saved query with parameters, when saved queries are installed.
+- `agent:<name>` asks another agent; the calls between agents are limited in depth.
+
+## Evaluation
+
+A **task set** lists tasks for one agent. A task has an input and any of: an expected answer, answer checks (exact, contains, regex, valid JSON, JSON schema, number), a rubric graded by an LLM judge endpoint, tools the agent must use, tools it must never use, and a maximum number of steps.
+
+**Evaluate** runs a version once per task. Evaluation runs never change anything: an action the agent asks for is recorded, so the tool checks can see it, and is shown to the model as simulated. A task passes when all its checks pass; the score is the average share of checks passed. A version passes when the score reaches the set's threshold.
+
+Use a task set as the **regression gate** of a [publication](/docs/api/agent-publishing/) so an alias only moves to versions that pass.
+
+## Identity
+
+By default tools run as the person who started the run. An admin can give an agent **its own identity**: a service user with a role (service account, viewer or member, never above the admin's own) and an API key with chosen scopes (read, predict, write). A version whose settings say *run as the agent* then calls tools with that key, so the audit log names the agent. The key is never shown, and removing the identity revokes it. These service users do not count as members.
+
+## Budgets and costs
+
+- **Per run:** a maximum cost in the agent's settings stops a run that reaches it.
+- **Per month:** a monthly budget on the agent stops new runs once it is spent, and stops running ones at their next step.
+- The **Costs** page shows runs, tokens, tool calls and cost per agent, with this month's spend against each budget. Costs come from LLM endpoint prices when the agent uses an endpoint.
+
+## Limits
+
+On the hosted evaluation account: 5 triggers, 500 memory items and 20 tasks per task set per workspace (`max_agent_triggers`, `max_agent_memory_items`, `max_agent_eval_cases`). The Usage page shows each one.

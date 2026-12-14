@@ -264,15 +264,93 @@ def feature_view_count(db: Session, workspace_id: str) -> int:
 
 
 def online_feature_row_count(db: Session, workspace_id: str, *, excluding_view: str | None = None) -> int:
-    """Rows held in the workspace's online feature store (optionally without one view)."""
-    from pycaret_server.db import FeatureOnlineRow
+    """Rows held in the workspace's online feature store (optionally without one view).
+
+    Database-backed views count their stored rows; Redis-backed views count what their
+    last refresh (or stream) wrote.
+    """
+    from pycaret_server.db import FeatureOnlineRow, FeatureView
 
     q = select(func.count()).select_from(FeatureOnlineRow).where(
         FeatureOnlineRow.workspace_id == workspace_id
     )
     if excluding_view is not None:
         q = q.where(FeatureOnlineRow.feature_view_id != excluding_view)
-    return int(db.scalar(q) or 0)
+    n = int(db.scalar(q) or 0)
+    rq = select(func.coalesce(func.sum(FeatureView.online_row_count), 0)).where(
+        FeatureView.workspace_id == workspace_id, FeatureView.online_store == "redis"
+    )
+    if excluding_view is not None:
+        rq = rq.where(FeatureView.id != excluding_view)
+    return n + int(db.scalar(rq) or 0)
+
+
+def feature_stream_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.featstore.models import FeatureStreamIngest
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FeatureStreamIngest)
+            .where(FeatureStreamIngest.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def feature_transform_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.featstore.models import FeatureTransform
+
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(FeatureTransform)
+            .where(FeatureTransform.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def quarantined_row_count(db: Session, workspace_id: str) -> int:
+    from pycaret_server.dataval import quarantine
+
+    return quarantine.open_count(db, workspace_id)
+
+
+def check_feature_stream_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already runs as many feature streams as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_feature_stream_ingests
+    if cap is None:
+        return
+    used = feature_stream_count(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "feature_stream_limit_reached",
+            f"This workspace already has {used} of the {cap} feature streams the evaluation "
+            "allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
+
+
+def check_feature_transform_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace already holds as many transform sets as its limits allow."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = None if limits is None else limits.max_feature_transforms
+    if cap is None:
+        return
+    used = feature_transform_count(db, workspace_id)
+    if used >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "feature_transform_limit_reached",
+            f"This workspace already has {used} of the {cap} transform sets the evaluation "
+            "allows. Delete one you no longer use, or ask sales@mlflow.es for a license (no limits).",
+            used=used,
+            cap=cap,
+        )
 
 
 def check_feature_view_create(db: Session, workspace_id: str) -> None:
@@ -710,3 +788,80 @@ def training_budget(db: Session, run_id: str | None, *, whole_run: bool = True) 
     if per_trial is not None and per_trial <= left:
         return TrainingBudget(per_trial, "trial", per_trial)
     return TrainingBudget(left, "run", per_run)
+
+
+# ------------------------------------------------------------ AutoML daily
+
+
+def _automl_keys(ws: Workspace) -> tuple[str, str, str]:
+    """``(ledger user, runs bucket, minutes bucket)`` of a workspace's daily AutoML budget.
+
+    The ledger is keyed by user, so the workspace's owner holds the rows and the
+    bucket names carry the workspace: every member shares one budget, and
+    inviting people never multiplies it.
+    """
+    tag = ws.id.replace("-", "")[:24]
+    return ws.created_by, f"ar:{tag}", f"am:{tag}"
+
+
+def claim_automl_day(
+    db: Session, workspace_id: str, user_id: str | None, minutes: int | None
+) -> None:
+    """Spend one AutoML run and its ``minutes`` of the workspace's budget for today (UTC), or 429.
+
+    ``minutes`` is the run's wall-clock budget (already cut to the per-run cap).
+    Superusers and uncapped accounts pass. The caller commits the claim together
+    with the run row.
+    """
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    user = db.get(User, user_id) if user_id else None
+    ws = db.get(Workspace, workspace_id)
+    if limits is None or ws is None or user is None or user.is_superuser:
+        return
+    owner, runs_bucket, minutes_bucket = _automl_keys(ws)
+    runs_cap, minutes_cap = limits.max_automl_runs_per_day, limits.max_automl_minutes_per_day
+    if minutes_cap is not None and minutes:
+        if not _claim_daily(db, owner, minutes_bucket, minutes, minutes_cap):
+            used = automl_used_today(db, workspace_id)[1]
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "automl_daily_minutes_reached",
+                f"This run needs {minutes} AutoML minutes and only {max(0, minutes_cap - used)} "
+                f"of the workspace's {minutes_cap} for today are left. "
+                "The counter starts again at 00:00 UTC.",
+                headers=_until_midnight(),
+                needed=minutes,
+                cap=minutes_cap,
+            )
+    if runs_cap is not None and not _claim_daily(db, owner, runs_bucket, 1, runs_cap):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "automl_daily_runs_reached",
+            f"This workspace has started the {runs_cap} AutoML runs allowed per day. "
+            "The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+            cap=runs_cap,
+        )
+
+
+def automl_used_today(db: Session, workspace_id: str) -> tuple[int, int]:
+    """``(runs, minutes)`` of AutoML this workspace has claimed today (UTC)."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return 0, 0
+    owner, *buckets = _automl_keys(ws)
+    day = datetime.now(UTC).date().isoformat()
+
+    def used(bucket: str) -> int:
+        return int(
+            db.scalar(
+                select(UserDailyUsage.used).where(
+                    UserDailyUsage.user_id == owner,
+                    UserDailyUsage.day == day,
+                    UserDailyUsage.bucket == bucket,
+                )
+            )
+            or 0
+        )
+
+    return used(buckets[0]), used(buckets[1])

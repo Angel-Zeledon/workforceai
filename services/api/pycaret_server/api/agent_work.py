@@ -8,7 +8,9 @@ short-lived URL handed out in the claim answer.
   POST /agent/work/{id}/heartbeat          lease, GPU time, ``ready``; answers ``cancel``
   POST /agent/work/{id}/logs               stdout / stderr lines of a training job
   PUT  /agent/work/{id}/uploads/{kind}     package (training job, rank 0) | batch_output (signed)
-  POST /agent/work/{id}/finish             succeeded | failed (+ exit code, rows)
+  POST /agent/work/{id}/finish             succeeded | failed (+ exit code, rows, ``preempted``)
+  PUT  /agent/work/{id}/checkpoint         training job on a pool, rank 0: the latest checkpoint (tar.gz)
+  GET  /agent/work/{id}/checkpoint         the latest checkpoint of the job (resume after preemption)
   POST /agent/work/{id}/requests?wait=     serving: next relayed predictions (long poll)
   POST /agent/work/{id}/requests/{rid}     serving: the answer to one of them
 """
@@ -50,6 +52,8 @@ class WorkHeartbeat(BaseModel):
     progress: str | None = Field(default=None, max_length=300)
     #: Serving: the model is loaded and answers requests.
     ready: bool | None = None
+    #: Training: the container image the job runs in (ref, digest, source, ...); checked by dltrain.builds.
+    image: dict[str, Any] | None = None
 
 
 class LogLine(BaseModel):
@@ -67,6 +71,9 @@ class WorkFinish(BaseModel):
     exit_code: int | None = Field(default=None, ge=-1023, le=1023)
     error: str | None = Field(default=None, max_length=4000)
     rows: int | None = Field(default=None, ge=0)
+    #: ``preempted``: a pool node's pod is being taken away (SIGTERM before a spot reclaim).
+    reason: Literal["preempted"] | None = None
+    image: dict[str, Any] | None = None
 
 
 class Answer(BaseModel):
@@ -155,6 +162,74 @@ async def work_upload(
     finally:
         with _uploading_lock:
             _uploading.discard(agent.id)
+
+
+def _check_ckpt(agent: AgentPrincipal, job_id: str, length: int) -> None:
+    from pycaret_server.compute import checkpoints
+
+    with _session_mod.session_factory() as db:
+        checkpoints.check_upload(db, agent, job_id, length)
+
+
+def _store_ckpt(agent: AgentPrincipal, job_id: str, fh: Any, sha: str, size: int) -> dict:
+    from pycaret_server.compute import checkpoints
+
+    with _session_mod.session_factory() as db:
+        return checkpoints.store(db, agent, job_id, fh, sha, size)
+
+
+@router.put("/{job_id}/checkpoint")
+async def work_checkpoint_put(job_id: str, request: Request, agent: CurrentAgent) -> dict:
+    """Store the job's latest checkpoint (a tar.gz of ``MLFLOW_CHECKPOINT_DIR``); replaces the previous one.
+
+    Only rank 0 of a training job on a compute pool with checkpoints on. The archive is kept
+    under the quarantine prefix and is never opened by the server.
+    """
+    s = get_settings()
+    cl = request.headers.get("content-length", "")
+    if not cl.isdigit():
+        raise ApiError(status.HTTP_411_LENGTH_REQUIRED, "agent_length_required", "the upload must declare its size")
+    if int(cl) == 0:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "agent_upload_empty", "the upload is empty")
+    with _uploading_lock:
+        if agent.id in _uploading or len(_uploading) >= s.agent_max_concurrent_uploads:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "agent_upload_busy",
+                "this agent already has an upload in progress",
+                headers={"Retry-After": "5"},
+            )
+        _uploading.add(agent.id)
+    try:
+        await run_in_threadpool(_check_ckpt, agent, job_id, int(cl))
+        with tempfile.NamedTemporaryFile(dir=await run_in_threadpool(_spool_dir)) as tmp:
+            digest, total = await _spool_body(request, tmp, int(cl), s.k8s_checkpoint_max_bytes)
+            if total == 0:
+                raise ApiError(status.HTTP_400_BAD_REQUEST, "agent_upload_empty", "the upload is empty")
+            return await run_in_threadpool(_store_ckpt, agent, job_id, tmp, digest, total)
+    finally:
+        with _uploading_lock:
+            _uploading.discard(agent.id)
+
+
+@router.get("/{job_id}/checkpoint")
+def work_checkpoint_get(job_id: str, agent: CurrentAgent, db: DbDep) -> StreamingResponse:
+    """The job's latest checkpoint, for the next attempt to resume from (404 when none)."""
+    from pycaret_server.compute import checkpoints
+
+    fp = checkpoints.open_latest(db, agent, job_id)
+
+    def chunks():
+        try:
+            while block := fp.read(1 << 20):
+                yield block
+        finally:
+            fp.close()
+
+    return StreamingResponse(
+        chunks(), media_type="application/gzip",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.post("/{job_id}/finish", dependencies=[BodyCap])

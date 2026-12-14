@@ -19,13 +19,14 @@ export function DataVersionsPanel({ dataSourceId }: { dataSourceId: string }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [key, setKey] = useState('');
-  const diff = useMutation({
-    mutationFn: () => datavalApi.diff(dataSourceId, from, to, key),
-  });
   const list = versions.data?.versions ?? [];
   const options = list.map((v) => ({ value: v.id, label: t('versions.option', { version: v.version }) }));
+  // The boxes show the newest two versions until the user picks; compare exactly what they show.
   const fromId = from || list[1]?.id || '';
   const toId = to || list[0]?.id || '';
+  const diff = useMutation({
+    mutationFn: () => datavalApi.diff(dataSourceId, fromId, toId, key),
+  });
   const d = diff.data;
   return (
     <div className="space-y-4">

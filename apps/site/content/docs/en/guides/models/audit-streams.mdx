@@ -1,0 +1,77 @@
+---
+title: "Audit streams: syslog, HTTP and S3 Object Lock"
+description: "Send a workspace's audit log to your SIEM or to write-once storage as it happens."
+status: complete
+updated: "2026-12-09"
+---
+
+An **audit stream** sends the audit log of a workspace to another system as new rows appear, so your security team has its own copy that the workspace cannot change. A workspace admin manages streams in **Settings, Audit**.
+
+Each record has the fields of the audit export (time, user, action, target, status, address, payload) plus the hash-chain fields of the log (`chain_seq`, `prev_hash`, `entry_hash`), so the receiver can check that nothing is missing or altered.
+
+Delivery is **in order and at least once**. A stream remembers the last row delivered. If the destination is down, the next run resumes from the same place, and a row can arrive twice after a failure in the middle of a batch. Rows younger than a few seconds wait, so a late commit keeps its place. On creation choose **Only new rows** or **Start from the beginning** (sends the existing log first).
+
+## Syslog
+
+Messages follow RFC 5424 (facility `local0`, severity informational) with the JSON record as the message and the action as the message id.
+
+Settings: `host`, `port` (default 514), `protocol` (`udp` or `tcp`), `app_name`.
+
+> UDP is **best-effort**: the server cannot know whether a datagram arrived, so a stream over UDP never reports a delivery error. Use `tcp` when you must not lose records. TCP sends one message per line.
+
+The host must be reachable from the server and not a private or internal address, unless your operator allows it.
+
+## HTTP (JSON or Splunk HEC)
+
+Settings: `url`, `style`, and the token as the credential.
+
+- `json`: a `POST` with `{"source": "mymlflow", "events": [...]}` and `Authorization: Bearer <token>`.
+- `splunk_hec`: Splunk HTTP Event Collector events (`time`, `source`, `sourcetype` `mymlflow:audit`, `event`) with `Authorization: Splunk <token>`.
+
+Any non-2xx answer counts as a failure and is retried on the next run. Redirects are not followed.
+
+## S3 with Object Lock
+
+Each batch is written as one NDJSON object, `prefix/workspace-id/YYYY/MM/DD/firstid_lastid.ndjson`, with an **Object Lock** retention date. Until it ends, nobody (not even the account owner in compliance mode) can change or delete the object.
+
+Settings: `bucket`, `prefix` (default `audit`), `region`, `endpoint_url` (optional, for S3-compatible storage), `lock_mode` (`COMPLIANCE` or `GOVERNANCE`, default `COMPLIANCE`), `retention_days` (default 365). The credential is an access key id and secret.
+
+> **The bucket must have Object Lock enabled when it is created.** It cannot be turned on later for an existing bucket without help from your cloud provider. With a bucket that has no Object Lock, every upload fails and the stream shows the error. Use credentials limited to `s3:PutObject` (and `s3:PutObjectRetention`) on that prefix. Server ambient credentials are never used.
+
+The S3 destination needs `boto3` on the server (`pip install pycaret-server[s3]`; the standard image has it).
+
+## Create and check a stream
+
+1. **Add stream**, choose the kind and fill the settings.
+2. Select **Send test record**. A marker record (`audit.stream.test`, not an audit row) is sent so you can see it arrive.
+3. Select **Ship now** to deliver what is pending, or wait for the schedule.
+
+The list shows the state, the rows shipped, the time of the last delivery and the last error.
+
+```bash
+curl -X POST "$MYMLFLOW/api/v1/workspaces/$WS/audit-sinks" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"kind":"s3","name":"vault","start":"now",
+       "config":{"bucket":"acme-audit","region":"eu-west-1","retention_days":730},
+       "secret":{"access_key_id":"AKIA...","secret_access_key":"..."}}'
+```
+
+```python
+sink = c.governance.create_audit_sink(
+    ws, "http", "splunk", {"url": "https://splunk.example.com:8088/services/collector", "style": "splunk_hec"},
+    secret="hec-token",
+)
+print(c.governance.test_audit_sink(sink["id"]))
+print(c.governance.ship_audit_sink(sink["id"]))
+```
+
+## Settings and limits
+
+| Name | Default | Meaning |
+|---|---|---|
+| `PYCARET_AUDIT_SINK_INTERVAL_SECONDS` | 30 | How often the server ships pending rows |
+| `PYCARET_AUDIT_SINK_BATCH` | 500 | Rows per delivery (1 to 5000) |
+| `PYCARET_AUDIT_SINK_LAG_SECONDS` | 5 | Rows younger than this wait |
+| `max_audit_sinks` | 2 | Evaluation accounts: streams per workspace |
+
+Streams are independent of the workspace's audit **retention** setting: rows already shipped stay at the destination after the workspace deletes them. Credentials are stored encrypted and never returned.

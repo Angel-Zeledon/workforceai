@@ -426,6 +426,7 @@ def _write(
     special, plain = _special(list(tags))
     _apply_special(db, user, tr, special)
     if plain or params or metrics:
+        db.commit()  # log_batch re-reads the counters row and would drop pending field changes
         svc.log_batch(db, tr.run_id, params=params, tags=plain, metrics=metrics)
     else:
         db.commit()
@@ -619,16 +620,22 @@ def runs_create(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = 
     )
     try:
         _apply_special(db, user, tr, special)
+        # Commit first: log_batch re-reads the counters row (populate_existing) and would
+        # discard the pending name / notes / parent.
+        db.commit()
         if plain:
             svc.log_batch(db, run.id, tags=plain)
-        else:
-            db.commit()
     except ApiError:
         db.rollback()
         svc.delete_rows_of_runs(db, [run.id])
         db.delete(db.get(Run, run.id))
         db.commit()
         raise
+    if isinstance(body.get("repro"), dict) and body["repro"]:
+        # mymlflow extension: provenance recorded with the run, best effort (never fails it).
+        from pycaret_server.tracking.repro_hook import record_on_create
+
+        record_on_create(db, run, user.id, tr.workspace_id, body["repro"])
     db.refresh(tr)
     return {"run": _run_json(db, run, tr)}
 

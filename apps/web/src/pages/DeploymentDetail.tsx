@@ -21,6 +21,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { DeploymentCostCard } from '@/components/DeploymentCostCard';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { BacktestPanel } from '@/components/backtest/BacktestPanel';
 import { HoldoutPanel } from '@/components/deploy/HoldoutPanel';
@@ -37,6 +38,7 @@ import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { CrmPushTab } from '@/components/deploy/CrmPushTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
+import { PartitionedBatchCard } from '@/components/scale/PartitionedBatchCard';
 import {
   authLabel,
   formatLatency,
@@ -51,11 +53,14 @@ import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { ActionsTab } from '@/components/actions/ActionsTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
+import { DryRunPanel } from '@/components/deploy/DryRunPanel';
 import { PublicFormCard } from '@/components/deploy/PublicFormCard';
 import { ReasonCodesCard } from '@/components/deploy/ReasonCodesCard';
 import { FeatureLookupsCard } from '@/components/featstore/FeatureLookupsCard';
+import { DeploymentTransformsCard } from '@/components/featstore/FeaturePlatformPanels';
 import { Card } from '@/components/ui/Card';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -64,6 +69,7 @@ import { formatDateTime, formatInteger } from '@/i18n/format';
 import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { CommentsPanel } from '@/components/CommentsPanel';
 
 type DepTab =
   | 'overview'
@@ -283,6 +289,9 @@ export function DeploymentDetail() {
             <FeatureLookupsCard deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
           )}
           {depTab === 'overview' && (
+            <DeploymentTransformsCard deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
+          )}
+          {depTab === 'overview' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
               <div className="min-w-0 space-y-5">
                 <section aria-label={t('detail.metricsAria')} className="space-y-2">
@@ -342,6 +351,7 @@ export function DeploymentDetail() {
                 pipelineId={d.pipeline_id}
                 active={d.status === 'active'}
               />
+              <DryRunPanel deploymentId={d.id} endpointSlug={d.endpoint_slug} active={d.status === 'active'} />
               <BatchPredictPanel
                 deploymentId={d.id}
                 active={d.status === 'active'}
@@ -350,6 +360,7 @@ export function DeploymentDetail() {
                 defaultControlPct={d.default_control_pct ?? 0}
               />
               <SavedBatchCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+              <PartitionedBatchCard deploymentId={d.id} workspaceId={d.workspace_id} active={d.status === 'active'} canWrite={canWrite} />
               <HoldoutPanel deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
               <BacktestPanel
                 target={{ kind: 'deployment', deploymentId: d.id }}
@@ -423,6 +434,13 @@ export function DeploymentDetail() {
           {depTab === 'approvals' && (
             <ValidationPanel deploymentId={d.id} workspaceId={d.workspace_id} canWrite={canWrite} />
           )}
+          {depTab === 'versions' && <DeploymentCostCard deploymentId={d.id} />}
+          {depTab === 'overview' && (
+            <section aria-label={t('detail.discussion')} className="space-y-3">
+              <CommentsPanel target="deployment" targetId={d.id} projectId={null} workspaceId={d.workspace_id} />
+            </section>
+          )}
+          {depTab === 'overview' && <LineageToggle wsId={d.workspace_id} kind="deployment" id={d.id} />}
           {depTab === 'versions' && (
             <DeploymentVersionsCard
               deploymentId={d.id}

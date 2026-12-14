@@ -68,6 +68,8 @@ import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { plainStepName } from '@/components/pipelineNames';
 import type { PipelineNode, PlotEnvelope, SeriesResults, TaskType } from '@/api/types';
+import { ForecastBacktestPanel } from '@/components/automl/ForecastBacktestPanel';
+import { TrialTools } from '@/components/automl/TrialTools';
 import { SeriesResultsSection } from '@/components/SeriesResultsSection';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -83,6 +85,7 @@ import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { FairnessDecisionPanel } from '@/components/fairness/FairnessDecisionPanel';
+import { MitigationPanel } from '@/components/fairness/MitigationPanel';
 import { FairnessPanel } from '@/components/fairness/FairnessPanel';
 import { UpliftPanel } from '@/components/uplift/UpliftPanel';
 import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
@@ -749,6 +752,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         {tab.value === 'fairness' && (
           <>
             <FairnessPanel runId={runId} trialId={trialId} />
+            {task === 'classification' && <MitigationPanel runId={runId} trialId={trialId} />}
             {task === 'classification' && (
               <FairnessDecisionPanel
                 runId={runId}
@@ -994,6 +998,18 @@ function OverviewTab({
       )}
       {params._series != null && typeof params._series === 'object' && (
         <SeriesResultsSection results={params._series as SeriesResults} />
+      )}
+      {/* automl: forecast backtest (time-series trials only) */}
+      {String(snapshot.task) === 'time_series' && (<ForecastBacktestPanel runId={runId} trialId={trialId} />)}
+      {['classification', 'regression', 'time_series'].includes(String(snapshot.task)) && (
+        <TrialTools
+          runId={runId}
+          trialId={trialId}
+          workspaceId={_run?.workspace_id ?? null}
+          canEdit={canEdit}
+          canChallenge={['classification', 'regression'].includes(String(snapshot.task))}
+          modelId={_modelName}
+        />
       )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (

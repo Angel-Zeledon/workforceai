@@ -5,10 +5,12 @@
  * (servers, hours, jobs) are shown next to the form.
  */
 
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ExternalLink, Play, Square } from 'lucide-react';
+import { Code2, ExternalLink, Play, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -23,9 +25,20 @@ import type {
   NotebookServerUsage,
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { CopyField } from '@/components/deploy/CopyField';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
+
+/** One OpenSSH public key per line; blank lines are ignored (none = SSH stays off). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function splitKeys(text: string): string[] | undefined {
+  const keys = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return keys.length ? keys : undefined;
+}
 
 /** How often a server that is changing state is read again. */
 export const POLL_MS = 3000;
@@ -67,6 +80,7 @@ export function NotebookServers() {
   const [access, setAccess] = useState<NotebookServerAccess>('full');
   const [agentId, setAgentId] = useState('');
   const [idleMinutes, setIdleMinutes] = useState('60');
+  const [sshKeys, setSshKeys] = useState('');
 
   const agents = useQuery({
     queryKey: ['compute-agents', wsId],
@@ -104,6 +118,7 @@ export function NotebookServers() {
         access,
         agent_id: agentId || null,
         idle_timeout_seconds: Math.max(1, Number(idleMinutes) || 60) * 60,
+        ssh_public_keys: splitKeys(sshKeys),
       }),
     onSuccess: refresh,
   });
@@ -162,10 +177,13 @@ export function NotebookServers() {
         sizes.data && (
           <section className="card space-y-4" aria-labelledby="nbs-start">
             <h2 id="nbs-start" className="text-base font-semibold">
-              {t('start.title')}
+              <WithHelp id="platform.nbServer">{t('start.title')}</WithHelp>
             </h2>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">{t('start.size')}</legend>
+              <legend className="inline-flex items-center gap-1 text-sm font-medium">
+                {t('start.size')}
+                <HelpTip id="platform.nbSize" />
+              </legend>
               <div role="radiogroup" aria-label={t('start.size')} className="grid gap-2 sm:grid-cols-2">
                 {sizes.data.sizes.map((s) => (
                   <SizeOption
@@ -179,8 +197,7 @@ export function NotebookServers() {
             </fieldset>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="field">
-                <span className="muted small">{t('start.flavor')}</span>
+              <HelpLabel help="platform.nbEditor" label={<span className="muted small">{t('start.flavor')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={flavor}
@@ -192,9 +209,9 @@ export function NotebookServers() {
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.agent')}</span>
+                <span className="text-xs text-ink-500 dark:text-ink-400">{t(`flavorHelp.${flavor}`)}</span>
+              </HelpLabel>
+              <HelpLabel help="workspace.computeAgent" label={<span className="muted small">{t('start.agent')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={agentId}
@@ -209,9 +226,8 @@ export function NotebookServers() {
                       </option>
                     ))}
                 </select>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.access')}</span>
+              </HelpLabel>
+              <HelpLabel help="platform.nbAccess" label={<span className="muted small">{t('start.access')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={access}
@@ -221,9 +237,8 @@ export function NotebookServers() {
                   <option value="read_only">{t('access.read_only')}</option>
                 </select>
                 <span className="text-xs text-ink-500 dark:text-ink-400">{t(`accessHelp.${access}`)}</span>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.idle')}</span>
+              </HelpLabel>
+              <HelpLabel help="platform.nbIdle" label={<span className="muted small">{t('start.idle')}</span>} className="field">
                 <input
                   className="input w-full"
                   type="number"
@@ -238,6 +253,18 @@ export function NotebookServers() {
                     max: Math.round(sizes.data.idle.max / 60),
                   })}
                 </span>
+              </HelpLabel>
+              <label className="field sm:col-span-2">
+                <span className="muted small">{t('start.sshKeys')}</span>
+                <textarea
+                  className="input w-full font-mono text-xs"
+                  rows={2}
+                  spellCheck={false}
+                  placeholder={t('start.sshKeysPlaceholder')}
+                  value={sshKeys}
+                  onChange={(e) => setSshKeys(e.target.value)}
+                />
+                <span className="text-xs text-ink-500 dark:text-ink-400">{t('start.sshKeysHelp')}</span>
               </label>
             </div>
 
@@ -344,13 +371,13 @@ function ServerCard({
         </span>
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <Row k={t('current.size')} v={t('sizeSpec', { cpu: server.cpu, ram: Math.round(server.memory_mb / 1024), gpu: server.gpu })} />
+        <Row help="platform.nbSize" k={t('current.size')} v={t('sizeSpec', { cpu: server.cpu, ram: Math.round(server.memory_mb / 1024), gpu: server.gpu })} />
         <Row k={t('current.flavor')} v={t(`flavors.${server.flavor}`)} />
-        <Row k={t('current.agent')} v={server.agent_name ?? '-'} />
+        <Row help="workspace.computeAgent" k={t('current.agent')} v={server.agent_name ?? '-'} />
         <Row k={t('current.access')} v={t(`access.${server.access}`)} />
         <Row k={t('current.started')} v={server.started_at ? formatDateTime(server.started_at) : '-'} />
         {idleIn != null && (
-          <Row k={t('current.idle')} v={t('current.idleIn', { minutes: Math.max(1, Math.ceil(idleIn / 60)) })} />
+          <Row help="platform.nbIdle" k={t('current.idle')} v={t('current.idleIn', { minutes: Math.max(1, Math.ceil(idleIn / 60)) })} />
         )}
       </dl>
       {server.status === 'running' && !server.connected && (
@@ -361,14 +388,15 @@ function ServerCard({
           {server.error}
         </p>
       )}
+      {server.status === 'running' && <ConnectPanel server={server} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="primary"
-          icon={ExternalLink}
+          icon={server.flavor === 'code-server' ? Code2 : ExternalLink}
           disabled={server.status !== 'running' || opening}
           onClick={onOpen}
         >
-          {t('current.open')}
+          {server.flavor === 'code-server' ? t('current.openVscode') : t('current.open')}
         </Button>
         <Button
           icon={Square}
@@ -382,10 +410,57 @@ function ServerCard({
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+const CONNECT_REASONS = [
+  'notebook_flavor_not_code_server',
+  'notebook_server_not_running',
+  'notebook_ssh_not_enabled',
+  'notebook_ssh_unavailable',
+] as const;
+
+/** VS Code in the browser and over SSH: what to copy, or why it is not available on this server. */
+function ConnectPanel({ server }: { server: NotebookServer }) {
+  const { t } = useTranslation('nbservers');
+  const info = useQuery({
+    queryKey: ['notebook-servers', 'connect', server.id],
+    queryFn: () => notebookServersApi.connect(server.id),
+    retry: false,
+  });
+  if (!info.data) return null;
+  const { ssh, vscode } = info.data;
+  const why = (code: string | null) =>
+    code && (CONNECT_REASONS as readonly string[]).includes(code)
+      ? t(`connect.reason.${code as (typeof CONNECT_REASONS)[number]}`)
+      : code;
+  return (
+    <section className="space-y-3 rounded-lg border border-ink-200 p-3 text-sm dark:border-ink-700" aria-label={t('connect.title')}>
+      <h3 className="font-semibold">{t('connect.title')}</h3>
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        {vscode.available ? t('connect.vscodeBrowser') : (why(vscode.reason_code) ?? '')}
+      </p>
+      {ssh.available ? (
+        <div className="space-y-2">
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('connect.sshIntro')}</p>
+          <CopyField label={t('connect.sshCommand')} value={`mymlflow ssh ${server.id}`} />
+          <CopyField label={t('connect.sshConfig')} value={ssh.ssh_config} multiline />
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('connect.vscodeDesktop', { alias: ssh.host_alias })}</p>
+          <a className="text-xs underline" href={ssh.vscode_remote_uri}>
+            {t('connect.openDesktop')}
+          </a>
+        </div>
+      ) : (
+        <p className="text-xs text-ink-500 dark:text-ink-400">{why(ssh.reason_code) ?? ''}</p>
+      )}
+    </section>
+  );
+}
+
+function Row({ k, v, help }: { k: string; v: string; help?: HelpId }) {
   return (
     <div className="flex gap-2">
-      <dt className="text-ink-500 dark:text-ink-400">{k}</dt>
+      <dt className="inline-flex items-center gap-1 text-ink-500 dark:text-ink-400">
+        {k}
+        {help ? <HelpTip id={help} /> : null}
+      </dt>
       <dd className="font-medium">{v}</dd>
     </div>
   );
@@ -395,10 +470,10 @@ function UsageCard({ usage }: { usage: NotebookServerUsage }) {
   const { t } = useTranslation('nbservers');
   return (
     <section className="card space-y-3" aria-label={t('usage.title')}>
-      <h2 className="text-base font-semibold">{t('usage.title')}</h2>
-      <Bar label={t('usage.servers')} used={usage.servers_active} cap={usage.servers_cap} unit="" />
-      <Bar label={t('usage.hours')} used={usage.hours_used} cap={usage.hours_cap} unit="h" />
-      <Bar label={t('usage.runs')} used={usage.runs_used} cap={usage.runs_cap} unit="" />
+      <h2 className="text-base font-semibold"><WithHelp id="workspace.usage">{t('usage.title')}</WithHelp></h2>
+      <Bar help="platform.nbUsageServers" label={t('usage.servers')} used={usage.servers_active} cap={usage.servers_cap} unit="" />
+      <Bar help="platform.nbUsageHours" label={t('usage.hours')} used={usage.hours_used} cap={usage.hours_cap} unit="h" />
+      <Bar help="platform.nbUsageRuns" label={t('usage.runs')} used={usage.runs_used} cap={usage.runs_cap} unit="" />
       {(usage.servers_cap != null || usage.hours_cap != null || usage.runs_cap != null) && (
         <p className="text-xs text-ink-500 dark:text-ink-400">{t('usage.evaluationNote')}</p>
       )}
@@ -406,14 +481,17 @@ function UsageCard({ usage }: { usage: NotebookServerUsage }) {
   );
 }
 
-function Bar({ label, used, cap, unit }: { label: string; used: number; cap: number | null; unit: string }) {
+function Bar({ label, used, cap, unit, help }: { label: string; used: number; cap: number | null; unit: string; help: HelpId }) {
   const { t } = useTranslation('nbservers');
   const pct = cap ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   const full = cap != null && used >= cap;
   return (
     <div className="text-sm">
       <div className="flex justify-between">
-        <span>{label}</span>
+        <span className="inline-flex items-center gap-1">
+          {label}
+          <HelpTip id={help} />
+        </span>
         <span data-testid={`usage-${label}`}>
           {cap == null
             ? t('usage.noLimit', { used: `${used}${unit}` })

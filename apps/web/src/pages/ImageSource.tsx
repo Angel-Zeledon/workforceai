@@ -3,6 +3,7 @@
  * it (a preview per class, warnings) and the three steps to a classifier:
  * upload (done), prepare the images, train. Training opens the normal run page.
  */
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -99,7 +100,7 @@ export function ImageSource() {
           <>
             <span>{t('page.images', { count: s.n_images, n: formatInteger(s.n_images) })}</span>
             <span aria-hidden> · </span>
-            <span>{t('page.classes', { count: s.classes.length, n: formatInteger(s.classes.length) })}</span>
+            <WithHelp id="data.imageClasses">{t('page.classes', { count: s.classes.length, n: formatInteger(s.classes.length) })}</WithHelp>
             <span aria-hidden> · </span>
             <span>{formatBytes(s.size_bytes)}</span>
           </>

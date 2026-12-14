@@ -143,7 +143,8 @@
     "projectField": "Proyecto (opcional)",
     "noProject": "Sin proyecto",
     "deleteTitle": "¿Eliminar este informe?",
-    "deleteBody": "Se eliminarán \"{{name}}\" y todas sus versiones. Las ejecuciones que muestra no se tocan."
+    "deleteBody": "Se eliminarán \"{{name}}\" y todas sus versiones. Las ejecuciones que muestra no se tocan.",
+    "dashboards": "Gráficas de ejecuciones y alertas"
   },
   "import": {
     "open": "Importar ejecuciones",

@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { membersApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
-import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/api/types';
+import { ADMIN_WORKSPACE_ROLES, type CustomRole, type InviteRequest, type MemberRead, type PatchRoleRequest, type WorkspaceRole } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -31,6 +31,8 @@ const ROLE_OPTIONS: WorkspaceRole[] = [
   'ml_engineer',
   'data_scientist',
   'member',
+  'analyst',
+  'annotator',
   'viewer',
   'service_account',
   'annotator',
@@ -44,10 +46,21 @@ const ROLE_LABEL = {
   ml_engineer: 'roles.ml_engineer',
   data_scientist: 'roles.data_scientist',
   member: 'roles.member',
+  analyst: 'roles.analyst',
+  annotator: 'roles.annotator',
   viewer: 'roles.viewer',
   service_account: 'roles.service_account',
-  annotator: 'roles.annotator',
 } as const satisfies Record<WorkspaceRole, string>;
+
+/** Invite body for a select value: a built-in role, or `custom:<id>` (sent with its base role). */
+function inviteBody(email: string, value: string, customRoles: CustomRole[]): InviteRequest {
+  if (value.startsWith('custom:')) {
+    const id = value.slice('custom:'.length);
+    const cr = customRoles.find((c) => c.id === id);
+    return { email, role: (cr?.base_role ?? 'member') as WorkspaceRole, custom_role_id: id };
+  }
+  return { email, role: value as WorkspaceRole };
+}
 
 export function WorkspaceMembers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -80,9 +93,17 @@ export function WorkspaceMembers() {
     [members.data],
   );
 
+  // Custom roles of the workspace, offered next to the built-in ones (admins only).
+  const customRoles = useQuery({
+    queryKey: ['custom-roles', wsId],
+    queryFn: () => membersApi.customRoles(wsId),
+    enabled: !!wsId && isAdmin,
+  });
+
   // ────────── invite form
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<WorkspaceRole>('member');
+  // A built-in role id, or `custom:<id>` for a workspace custom role.
+  const [inviteRole, setInviteRole] = useState<string>('member');
 
   const [invited, setInvited] = useState<string | null>(null);
   // The members page and the Settings > General tile count members under different keys.
@@ -93,7 +114,7 @@ export function WorkspaceMembers() {
 
   const invite = useMutation({
     mutationFn: () =>
-      membersApi.invite(wsId, { email: inviteEmail.trim(), role: inviteRole }),
+      membersApi.invite(wsId, inviteBody(inviteEmail.trim(), inviteRole, customRoles.data ?? [])),
     onSuccess: () => {
       setInvited(inviteEmail.trim());
       setInviteEmail('');
@@ -103,13 +124,8 @@ export function WorkspaceMembers() {
   });
 
   const changeRole = useMutation({
-    mutationFn: ({
-      userId,
-      role,
-    }: {
-      userId: string;
-      role: WorkspaceRole;
-    }) => membersApi.changeRole(wsId, userId, { role }),
+    mutationFn: ({ userId, body }: { userId: string; body: PatchRoleRequest }) =>
+      membersApi.changeRole(wsId, userId, body),
     onSuccess: refreshMembers,
   });
 
@@ -123,12 +139,12 @@ export function WorkspaceMembers() {
 
   // Removing someone, or lowering your own role, asks first (in a dialog, not window.confirm).
   const [confirmAction, setConfirmAction] = useState<
-    { kind: 'remove'; m: MemberRead } | { kind: 'demote'; m: MemberRead; role: WorkspaceRole } | null
+    { kind: 'remove'; m: MemberRead } | { kind: 'demote'; m: MemberRead; body: PatchRoleRequest } | null
   >(null);
   const runConfirmed = () => {
     if (!confirmAction) return;
     if (confirmAction.kind === 'remove') remove.mutate(confirmAction.m.user_id);
-    else changeRole.mutate({ userId: confirmAction.m.user_id, role: confirmAction.role });
+    else changeRole.mutate({ userId: confirmAction.m.user_id, body: confirmAction.body });
     setConfirmAction(null);
   };
 
@@ -173,13 +189,32 @@ export function WorkspaceMembers() {
                 id="inv-role"
                 className="input"
                 value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as WorkspaceRole)}
+                onChange={(e) => setInviteRole(e.target.value)}
               >
-                {ROLE_OPTIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {t(ROLE_LABEL[r])}
-                  </option>
-                ))}
+                {(customRoles.data ?? []).length > 0 ? (
+                  <>
+                    <optgroup label={t('workspaceMembers.builtinRoles')}>
+                      {ROLE_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {t(ROLE_LABEL[r])}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('workspaceMembers.customRoles')}>
+                      {(customRoles.data ?? []).map((c) => (
+                        <option key={c.id} value={`custom:${c.id}`}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  ROLE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(ROLE_LABEL[r])}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <button
@@ -238,12 +273,13 @@ export function WorkspaceMembers() {
                       isMe={isMe}
                       isLastAdmin={isLastAdmin}
                       isAdmin={isAdmin}
-                      onChangeRole={(role) => {
+                      customRoles={customRoles.data ?? []}
+                      onChangeRole={(body, role) => {
                         // Lowering your own admin role cannot be undone by yourself.
                         if (isMe && ADMIN_WORKSPACE_ROLES.has(m.role) && !ADMIN_WORKSPACE_ROLES.has(role)) {
-                          setConfirmAction({ kind: 'demote', m, role });
+                          setConfirmAction({ kind: 'demote', m, body });
                         } else {
-                          changeRole.mutate({ userId: m.user_id, role });
+                          changeRole.mutate({ userId: m.user_id, body });
                         }
                       }}
                       onRemove={() => setConfirmAction({ kind: 'remove', m })}
@@ -300,7 +336,10 @@ interface MemberRowProps {
   isMe: boolean;
   isLastAdmin: boolean;
   isAdmin: boolean;
-  onChangeRole: (role: WorkspaceRole) => void;
+  /** Custom roles that can be picked besides the built-in ones. */
+  customRoles: CustomRole[];
+  /** `role` is the resulting base role (a custom role's `base_role`). */
+  onChangeRole: (body: PatchRoleRequest, role: WorkspaceRole) => void;
   onRemove: () => void;
   disabled: boolean;
 }
@@ -310,6 +349,7 @@ function MemberRow({
   isMe,
   isLastAdmin,
   isAdmin,
+  customRoles,
   onChangeRole,
   onRemove,
   disabled,
@@ -330,21 +370,54 @@ function MemberRow({
         {isAdmin ? (
           <select
             className="input py-1 px-2 text-sm"
-            value={m.role}
+            value={m.custom_role_id ? `custom:${m.custom_role_id}` : m.role}
             aria-label={t('workspaceMembers.roleAria', { member: m.display_name ?? m.email })}
             aria-describedby={isLastAdmin ? lastAdminId : undefined}
             disabled={disabled || isLastAdmin}
             title={isLastAdmin ? t('workspaceMembers.lastAdminDemote') : undefined}
-            onChange={(e) => onChangeRole(e.target.value as WorkspaceRole)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v.startsWith('custom:')) {
+                const cr = customRoles.find((c) => `custom:${c.id}` === v);
+                onChangeRole({ custom_role_id: v.slice('custom:'.length) }, (cr?.base_role ?? m.role) as WorkspaceRole);
+              } else {
+                onChangeRole({ role: v as WorkspaceRole }, v as WorkspaceRole);
+              }
+            }}
           >
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r} value={r}>
-                {t(ROLE_LABEL[r])}
-              </option>
-            ))}
+            {customRoles.length > 0 || m.custom_role_id ? (
+              <>
+                <optgroup label={t('workspaceMembers.builtinRoles')}>
+                  {ROLE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(ROLE_LABEL[r])}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={t('workspaceMembers.customRoles')}>
+                  {customRoles.map((c) => (
+                    <option key={c.id} value={`custom:${c.id}`}>
+                      {c.name}
+                    </option>
+                  ))}
+                  {/* Still selectable while the custom roles load. */}
+                  {m.custom_role_id && !customRoles.some((c) => c.id === m.custom_role_id) && (
+                    <option value={`custom:${m.custom_role_id}`}>{m.custom_role_name ?? m.custom_role_id}</option>
+                  )}
+                </optgroup>
+              </>
+            ) : (
+              ROLE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {t(ROLE_LABEL[r])}
+                </option>
+              ))
+            )}
           </select>
         ) : (
-          <span className="font-mono text-xs">{m.role in ROLE_LABEL ? t(ROLE_LABEL[m.role]) : m.role}</span>
+          <span className="font-mono text-xs">
+            {m.custom_role_name ?? (m.role in ROLE_LABEL ? t(ROLE_LABEL[m.role]) : m.role)}
+          </span>
         )}
         {/* Disabled controls never show their `title`; spell the reason out. */}
         {isAdmin && isLastAdmin && (

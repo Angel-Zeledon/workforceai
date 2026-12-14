@@ -28,7 +28,7 @@ import {
 } from '@/components/labeling/helpers';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 
@@ -368,7 +368,7 @@ function Review({ project }: { project: Project }) {
       <div className="flex gap-2 text-sm">
         {['conflict', 'open', 'agreed', 'adjudicated'].map((s) => (
           <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={`rounded-md border px-2 py-1 ${status === s ? 'font-semibold' : ''}`}>
-            {t(`labeling.itemStatus.${s}`)}
+            {t(`labeling.itemStatus.${s}` as 'labeling.itemStatus.open')}
           </button>
         ))}
       </div>
@@ -427,7 +427,7 @@ function Progress({ project }: { project: Project }) {
       <Card header={<span className="inline-flex items-center gap-1">{t('labeling.progress.agreement')} <HelpTip id="data.labelingKappa" /></span>}>
         <p className="text-sm">
           {t('labeling.progress.percentAgreement')}: {pct(a.percent_agreement)} · Fleiss: {a.fleiss_kappa?.toFixed(2) ?? '-'} · Cohen:{' '}
-          {a.cohen_kappa_mean?.toFixed(2) ?? '-'} {band ? `(${t(`labeling.band.${band}`)})` : ''}
+          {a.cohen_kappa_mean?.toFixed(2) ?? '-'} {band ? `(${t(`labeling.band.${band}` as 'labeling.band.slight')})` : ''}
         </p>
       </Card>
       <Card header={t('labeling.progress.people')}>
@@ -480,17 +480,19 @@ function Setup({ project }: { project: Project }) {
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select aria-label={t('labeling.setup.person')} className={field} value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">-</option>
             {(people.data ?? []).map((m) => (
               <option key={m.user_id} value={m.user_id}>{m.display_name ?? m.email}</option>
             ))}
           </select>
+          <HelpTip id="data.lblPerson" />
           <select aria-label={t('labeling.setup.role')} className={field} value={role} onChange={(e) => setRole(e.target.value as 'annotator' | 'reviewer')}>
             <option value="annotator">{t('labeling.role.annotator')}</option>
             <option value="reviewer">{t('labeling.role.reviewer')}</option>
           </select>
+          <HelpTip id="data.lblRole" />
           <Button disabled={!who} onClick={() => add.mutate()}>{t('labeling.setup.add')}</Button>
         </div>
         {add.isError ? <p className="text-sm text-red-600">{errorMessage(add.error)}</p> : null}
@@ -505,10 +507,11 @@ function Setup({ project }: { project: Project }) {
         </div>
         {rank.isError ? <p className="text-sm text-red-600">{errorMessage(rank.error)}</p> : null}
       </Card>
-      <Card header={t('labeling.setup.export')}>
+      <Card header={<WithHelp id="data.lblExport">{t('labeling.setup.export')}</WithHelp>}>
         <p className="text-sm text-ink-500">{t('labeling.setup.exportBody')}</p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex items-center gap-2">
           <input aria-label={t('labeling.setup.column')} className={field} value={column} onChange={(e) => setColumn(e.target.value)} />
+          <HelpTip id="data.lblExportColumn" />
           <Button variant="primary" onClick={() => exp.mutate()} disabled={!column || exp.isPending}>{t('labeling.setup.exportNow')}</Button>
         </div>
         {exp.data ? <p className="mt-2 text-sm">{t('labeling.setup.exported', { rows: exp.data.rows, version: exp.data.version })}</p> : null}

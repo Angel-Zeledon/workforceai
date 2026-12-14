@@ -129,5 +129,281 @@
   "autofeOnnx": {
     "title": "ONNX",
     "body": "ONNX es un formato de archivo portátil para un modelo entrenado. Algunas columnas nuevas, como la longitud del texto o los días desde la última fecha, no se pueden escribir en él. El modelo sigue funcionando en la app y a través de la API."
+  },
+  "cfgFeatureSelection": {
+    "title": "Selección de variables",
+    "body": "Quita las columnas que aportan poco y deja las que más ayudan. Puede hacer el modelo más simple y rápido, y a veces más preciso."
+  },
+  "cfgNormalize": {
+    "title": "Normalizar",
+    "body": "Reescala las columnas numéricas a un rango común para que los números grandes no dominen a los pequeños. Importa para modelos que comparan distancias."
+  },
+  "cfgRemoveOutliers": {
+    "title": "Quitar valores atípicos",
+    "body": "Quita filas de entrenamiento con valores extremos. Puede estabilizar el modelo, pero también descarta datos; revisa que los extremos no sean casos reales."
+  },
+  "cfgTransformation": {
+    "title": "Transformación",
+    "body": "Cambia la forma de columnas numéricas sesgadas para que se parezcan más a una campana. Muchos modelos funcionan mejor con esos datos."
+  },
+  "dpAggFn": {
+    "title": "Cálculo",
+    "body": "Cómo se combinan las filas de cada grupo en un valor: conteo, suma, promedio, mínimo, máximo, etc."
+  },
+  "dpAsOfColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna de fecha u hora de este lado. Cada fila de la izquierda se une con la fila más cercana de la derecha según esta columna."
+  },
+  "dpAsOfDirection": {
+    "title": "Dirección de unión",
+    "body": "Hacia atrás usa la fila derecha más reciente igual o anterior a la fecha; hacia adelante la más temprana igual o posterior; la más cercana, la que esté más próxima."
+  },
+  "dpAsOfTolerance": {
+    "title": "Tolerancia (días)",
+    "body": "La mayor diferencia en días permitida entre filas unidas. Más allá, la fila queda sin pareja. Vacío es sin límite."
+  },
+  "dpCoerceKeys": {
+    "title": "Igualar tipos de claves",
+    "body": "Convierte las columnas clave al mismo tipo antes de unir, por ejemplo el texto \"1\" y el número 1. Úsalo cuando las claves parecen iguales pero no coinciden."
+  },
+  "dpComputeName": {
+    "title": "Nombre de la columna nueva",
+    "body": "El nombre de la columna que crea esta fórmula. Usa un nombre que no exista en la tabla, o activa sobrescribir."
+  },
+  "dpDedupeColumns": {
+    "title": "Columnas que definen un duplicado",
+    "body": "Dos filas son duplicadas si coinciden en todas estas columnas. Sin elegir ninguna se comparan filas completas."
+  },
+  "dpDedupeKeep": {
+    "title": "Qué fila conservar",
+    "body": "Conservar la primera o la última fila de cada conjunto duplicado, o ninguna para quitar toda fila que tenga duplicado."
+  },
+  "dpFilterCondition": {
+    "title": "Condición del filtro",
+    "body": "Una regla sobre una columna, como país igual a España. Solo se conservan las filas que la cumplen. Agrega más reglas para acotar."
+  },
+  "dpFilterMode": {
+    "title": "Conservar filas cuando",
+    "body": "Todas significa que la fila debe cumplir todas las condiciones. Cualquiera significa que basta con una."
+  },
+  "dpJoinWith": {
+    "title": "Unir con",
+    "body": "La segunda tabla de la que traer columnas. Las filas se unen por las columnas clave que elijas abajo."
+  },
+  "dpOverwrite": {
+    "title": "Sobrescribir",
+    "body": "Permite que la fórmula reemplace una columna existente con el mismo nombre. Desactivado, el paso falla con un error."
+  },
+  "dpPivotColumns": {
+    "title": "Columnas desde",
+    "body": "La columna cuyos valores se convierten en encabezados de columnas nuevas, como el mes."
+  },
+  "dpPivotIndex": {
+    "title": "Filas",
+    "body": "Las columnas que quedan como etiquetas de fila, una fila de salida por cada combinación distinta."
+  },
+  "dpPivotValues": {
+    "title": "Valores",
+    "body": "La columna cuyos números llenan las celdas nuevas. Si varias filas caen en una celda se combinan con el cálculo de abajo."
+  },
+  "dpRename": {
+    "title": "Renombrar columnas",
+    "body": "Dale un nombre nuevo a una columna. Los pasos y modelos siguientes usan el nombre nuevo."
+  },
+  "dpSampleMode": {
+    "title": "Muestrear por",
+    "body": "Tomar un número fijo de filas o una proporción. Muestrear acelera los pasos siguientes en tablas grandes."
+  },
+  "dpSampleSize": {
+    "title": "Tamaño de la muestra",
+    "body": "Cuántas filas, o qué proporción entre 0 y 1, conservar. Es una elección aleatoria, repetible con la semilla."
+  },
+  "dpSelectColumns": {
+    "title": "Columnas",
+    "body": "Las columnas que este paso conserva o quita. Elígelas de la lista."
+  },
+  "dpSelectMode": {
+    "title": "Conservar o quitar",
+    "body": "Conservar solo las columnas elegidas, o quitar las elegidas y conservar el resto."
+  },
+  "dpSort": {
+    "title": "Orden",
+    "body": "Ordena las filas por una o más columnas. La primera es la principal; las siguientes desempatan."
+  },
+  "dpUnionOrigin": {
+    "title": "Columna de origen",
+    "body": "Agrega una columna que indica de qué tabla viene cada fila. Déjala vacía para omitirla."
+  },
+  "dpUnionWith": {
+    "title": "Tabla a añadir",
+    "body": "La tabla cuyas filas se agregan debajo de esta. Las columnas se emparejan por nombre."
+  },
+  "dpUnpivotKeep": {
+    "title": "Columnas a conservar",
+    "body": "Las columnas que quedan igual y se repiten en cada fila nueva, como un identificador."
+  },
+  "dpUnpivotName": {
+    "title": "Columna de nombres",
+    "body": "La columna nueva que guardará los nombres de las columnas anteriores."
+  },
+  "dpUnpivotRows": {
+    "title": "Columnas a convertir en filas",
+    "body": "Las columnas cuyos valores pasan a una sola columna de valores, una fila por columna. Convierte una tabla ancha en una larga."
+  },
+  "dpUnpivotValue": {
+    "title": "Columna de valores",
+    "body": "La columna nueva que guardará los valores tomados de las columnas anteriores."
+  },
+  "orchBackoff": {
+    "title": "Espera entre reintentos",
+    "body": "Segundos de espera antes de reintentar un paso fallido. Una espera mayor ayuda cuando un servicio necesita tiempo para recuperarse."
+  },
+  "orchCache": {
+    "title": "Reutilizar resultados",
+    "body": "Si el paso y sus entradas no cambiaron, reutiliza el resultado anterior en vez de ejecutarlo de nuevo. Ahorra tiempo. No disponible para pasos con efectos secundarios."
+  },
+  "orchCron": {
+    "title": "Programación cron",
+    "body": "Cinco campos: minuto, hora, día del mes, mes y día de la semana. Por ejemplo 0 6 * * 1 corre cada lunes a las 06:00. Tiene prioridad sobre el intervalo."
+  },
+  "orchEveryMinutes": {
+    "title": "Cada N minutos",
+    "body": "Ejecuta el pipeline con este intervalo fijo. Se ignora si hay una programación cron."
+  },
+  "orchForeach": {
+    "title": "Para cada uno",
+    "body": "Una lista para recorrer. El paso corre una vez por elemento, así que puedes entrenar varios modelos con un solo paso. Suele ser un parámetro con una lista."
+  },
+  "orchMaxParallel": {
+    "title": "Máximo en paralelo",
+    "body": "Cuántas repeticiones de este paso pueden correr a la vez. Bájalo para proteger recursos compartidos."
+  },
+  "orchNeeds": {
+    "title": "Corre después de",
+    "body": "Los pasos que deben terminar antes de que este empiece. Definen el orden; los pasos sin dependencia pueden correr en paralelo."
+  },
+  "orchOnFailure": {
+    "title": "Si el paso falla",
+    "body": "Detener todo el pipeline, o continuar con los pasos que no dependen de este."
+  },
+  "orchParams": {
+    "title": "Parámetros del paso",
+    "body": "Las opciones que necesita este tipo de paso. Las obligatorias llevan asterisco. Los valores pueden usar expresiones que leen resultados anteriores."
+  },
+  "orchParamsJson": {
+    "title": "Parámetros en JSON",
+    "body": "Las opciones del paso escritas como objeto JSON. El JSON inválido no se guarda."
+  },
+  "orchRetries": {
+    "title": "Intentos",
+    "body": "Cuántas veces puede correr un paso en total si falla. 1 significa sin reintento."
+  },
+  "orchStepId": {
+    "title": "Id del paso",
+    "body": "Un nombre corto y único que usan los otros pasos para referirse a este. Cambiarlo actualiza las referencias que apuntan a él."
+  },
+  "orchStepName": {
+    "title": "Nombre del paso",
+    "body": "Una etiqueta amigable que se muestra en el grafo. No cambia cómo corre el paso."
+  },
+  "orchStepParam": {
+    "title": "Opción del paso",
+    "body": "Una opción de este paso. Las obligatorias llevan asterisco. Elige de la lista cuando se ofrezca."
+  },
+  "orchStepType": {
+    "title": "Tipo de paso",
+    "body": "Lo que hace el paso, como entrenar un modelo o ejecutar una comprobación. Cambiarlo restablece qué opciones aplican."
+  },
+  "orchTimeout": {
+    "title": "Límite de tiempo (segundos)",
+    "body": "El paso se detiene y se marca como fallido si dura más. Vacío es sin límite."
+  },
+  "orchTrigger": {
+    "title": "Disparador",
+    "body": "Lo que inicia el pipeline por sí solo: una programación, datos nuevos, una alerta de deriva, un webhook o un push de Git. Sin disparadores solo corre cuando lo inicias."
+  },
+  "orchTriggerBranches": {
+    "title": "Ramas",
+    "body": "Solo los push a estas ramas inician el pipeline. Separa varias con comas."
+  },
+  "orchTriggerDeployment": {
+    "title": "Despliegue (opcional)",
+    "body": "Limita el disparador a alertas de un solo despliegue. Vacío significa cualquier despliegue del espacio."
+  },
+  "orchTriggerEnabled": {
+    "title": "Activado",
+    "body": "Un disparador desactivado se conserva pero no inicia el pipeline. Úsalo para pausar la automatización."
+  },
+  "orchTriggerKind": {
+    "title": "Tipo de disparador",
+    "body": "El evento que inicia el pipeline. Cada tipo pide sus propios datos abajo."
+  },
+  "orchTriggerRepo": {
+    "title": "Id del repositorio",
+    "body": "El repositorio Git, tal como está conectado en este espacio, cuyos push inician el pipeline."
+  },
+  "orchTriggerSource": {
+    "title": "Id de la fuente de datos",
+    "body": "La fuente de datos a vigilar. Cuando se actualiza, el pipeline inicia."
+  },
+  "orchWhen": {
+    "title": "Ejecutar solo si",
+    "body": "Una expresión que debe ser verdadera para que el paso corra, por ejemplo la salida de una comprobación anterior. Si es falsa, el paso se omite. Vacío es siempre."
+  },
+  "stepColumns": {
+    "title": "Columnas",
+    "body": "Las columnas a las que se aplica este paso. Las que el paso no puede manejar aparecen como no disponibles."
+  },
+  "stepOperation": {
+    "title": "Operación",
+    "body": "Lo que este paso hace con los datos, como rellenar valores faltantes o codificar categorías. Los pasos corren en orden."
+  },
+  "stepResult": {
+    "title": "Vista previa del resultado",
+    "body": "Una muestra de los datos tras este paso, para comprobar que hizo lo esperado antes de entrenar."
+  },
+  "stepSettings": {
+    "title": "Ajustes",
+    "body": "Las opciones de esta operación. Cada una tiene un valor por defecto; cambia solo lo necesario. Restablecer las devuelve a los valores por defecto."
+  },
+  "etName": {
+    "title": "Nombre de la plantilla",
+    "body": "El nombre que verás al iniciar un experimento desde esta plantilla."
+  },
+  "etDescription": {
+    "title": "Descripción de la plantilla",
+    "body": "Una línea sobre cuándo usar esta plantilla, para que tus compañeros elijan la correcta."
+  },
+  "pmName": {
+    "title": "Nombre",
+    "body": "El nombre del pipeline nuevo. Un nombre claro ayuda cuando tienes varias versiones de una idea."
+  },
+  "pmDataset": {
+    "title": "Dataset",
+    "body": "Los datos con los que entrenará el pipeline. Mantén el mismo para copiar tal cual, o cambia a otro para reusar los pasos con otros datos."
+  },
+  "pmTargetOptional": {
+    "title": "Columna objetivo (opcional)",
+    "body": "La columna que el modelo aprende a predecir. Vacío conserva la ya definida; indícala si el dataset nuevo la llama distinto."
+  },
+  "pmTemplateName": {
+    "title": "Nombre de la plantilla",
+    "body": "El nombre que verán otras personas al iniciar un pipeline desde esta plantilla."
+  },
+  "pmTarget": {
+    "title": "Columna objetivo",
+    "body": "La columna que el modelo aprenderá a predecir en este dataset. Debe existir en los datos elegidos."
+  },
+  "cpTask": {
+    "title": "Tarea",
+    "body": "Qué tipo de respuesta quieres, lo que define modelos y métricas. El asistente sugiere una; puedes cambiarla."
+  },
+  "cpTarget": {
+    "title": "Columna objetivo",
+    "body": "La columna a predecir. Elígela con cuidado, porque todo lo demás se usa para explicarla."
+  },
+  "rcName": {
+    "title": "Nombre de la receta",
+    "body": "Un nombre para encontrar esta receta después. Guarda tus elecciones actuales para reusarlas."
   }
 }

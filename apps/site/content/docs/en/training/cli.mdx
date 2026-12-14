@@ -1,0 +1,83 @@
+---
+title: "Run code from your terminal"
+description: "Package a folder or a git ref, pick an environment and compute, stream the logs and fetch the results with the mymlflow command."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+The `mymlflow` command turns the folder you are working in into a [training job](/docs/training/custom-jobs/) on your workspace's compute agents. It packages the code, picks the [environment](/docs/training/environments/), submits the job, streams the logs to your terminal and links the tracking run.
+
+```bash
+pip install mlflow-es
+mymlflow login                 # browser approval, stores a 30-day key
+mymlflow init                  # writes a starter mymlflow.yaml
+mymlflow run                   # package, submit and follow the logs
+```
+
+The job is described in a [project file](/docs/training/project-file/) (`mymlflow.yaml`, or an `MLproject`-style file). Everything in it can be overridden on the command line.
+
+## Run and submit
+
+| Command | What it does |
+|---|---|
+| `mymlflow run [PATH]` | Packages the folder, submits the job and follows its logs until it ends. The exit code is 0 when the job succeeded, 1 when it failed and 2 when it was cancelled. |
+| `mymlflow submit [PATH]` | The same, but returns as soon as the job is queued. Add `--wait` to block without printing logs. |
+| `mymlflow run --dry-run` | Shows the command, parameters and compute that would be used. Nothing is uploaded. |
+| `mymlflow logs JOB_ID [-f] [--tail N] [--node N]` | Prints the logs of a job; `-f` follows them. |
+| `mymlflow jobs list \| get \| cancel \| retry` | Lists and manages jobs. |
+
+Useful options (all of them also work with `submit`):
+
+| Option | Meaning |
+|---|---|
+| `-P lr=0.1` | Sets a parameter declared in the project file. A name that is not declared is refused, so typing mistakes do not pass silently. |
+| `-e NAME` | Runs another entry point of the file (default `main`). |
+| `--env NAME[:VERSION]` | Uses an existing environment instead of the one in the file. |
+| `--gpus N`, `--cpus N`, `--memory GB`, `--nodes N`, `--agent ID` | Compute request. More than one node uses `torchrun`; see [distributed training](/docs/training/distributed/). |
+| `--git-ref REF` | Packages that git ref of the local repository (`git archive`), not your working folder. Uncommitted changes are left out on purpose, so the run is exactly one commit. |
+| `--repository ID --ref REF` | Runs a git repository linked to the workspace; the compute agent clones it. |
+| `--register MODEL` | A model package written to `$MLFLOW_OUTPUT_DIR` becomes a version of this registry model. |
+| `--project NAME_OR_ID` | The platform project that owns the job (needed when the workspace has more than one). |
+| `--detach` | With `run`: submit and return. |
+| `--cancel-on-interrupt` | Ctrl-C cancels the job. By default Ctrl-C only stops watching: the job keeps running and `mymlflow logs JOB_ID -f` picks it up again. |
+
+## What is uploaded
+
+- **A folder** is zipped without links. The same files always give the same archive. Left out: version-control folders, virtualenvs, caches, `node_modules`, `.env` files and private keys (listed in a warning; `--include-secrets-files` uploads them anyway and warns), everything in `.mymlflowignore` (or `.gitignore` when there is no such file) and the `exclude` list of the project file. At most 5000 files and 200 MB.
+- **A git ref** goes up as `git archive` of that commit.
+- The job gets `GIT_COMMIT`, `GIT_DIRTY` and `GIT_BRANCH` as environment variables, so the tracking run can be tied to the code.
+
+Secrets never travel in the archive: use [connections](/docs/training/custom-jobs/) for credentials.
+
+## After the job
+
+```bash
+mymlflow runs list --project PROJECT_ID --filter "metrics.acc > 0.9"
+mymlflow runs get RUN_ID                  # params and final metrics
+mymlflow artifacts list RUN_ID
+mymlflow artifacts get RUN_ID model/ -o ./model
+mymlflow models list
+mymlflow models versions churn
+mymlflow envs                             # environments of the workspace
+```
+
+The summary printed at the end of `mymlflow run` shows the tracking run, the model package and registry version if one was registered, and the image digest when the agent builds images (see [Images and digests](/docs/training/environments/)).
+
+## Settings
+
+The server address, workspace and key come from `mymlflow login`, or from `MLFLOW_ES_URL`, `MLFLOW_ES_WORKSPACE_ID` and `MLFLOW_ES_API_KEY`. `--url` and `--workspace` before the command override both.
+
+From Python the same flow is `mlflow_es.devx.load_and_submit(Client(), ".", RunOptions(params={"lr": 0.1}))`.
+
+## Notebook servers: VS Code and SSH
+
+`mymlflow servers start --flavor code-server --ssh` starts a server with VS Code in the browser and SSH turned on (it authorizes `~/.ssh/id_ed25519.pub`, or the keys you pass with `--ssh-key`). Then:
+
+| Command | What it does |
+|---|---|
+| `mymlflow code SERVER_ID` | Opens VS Code in the browser. |
+| `mymlflow ssh SERVER_ID` | Opens a shell over SSH. |
+| `mymlflow ssh-config SERVER_ID` | Prints a block for `~/.ssh/config`, so VS Code Remote-SSH and `scp` work with the host name `mymlflow-<id>`. |
+
+The connection uses your SSH key plus a one-minute ticket, and the compute agent never opens a public port; the notebook server documentation has the details.

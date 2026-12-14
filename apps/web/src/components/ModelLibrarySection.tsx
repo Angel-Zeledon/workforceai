@@ -8,6 +8,7 @@
  * (``runs.dispatch.disabled_models``).
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,6 +73,7 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <HelpTip id="data.mlTask" />
           <select
             aria-label={t('modelLibrary.taskAria')}
             className="input py-1.5 text-sm w-auto"

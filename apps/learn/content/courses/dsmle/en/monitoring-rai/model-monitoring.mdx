@@ -1,0 +1,44 @@
+---
+title: "Monitor a model window by window"
+description: "Turn traffic into hourly, daily or weekly windows, compare against a baseline, add late answers and alert without noise."
+kind: app
+minutes: 9
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/monitoring", "mlops/drift"]
+docs: ["guides/deployments/model-monitoring", "monitoring/drift-and-alerts"]
+checkpoint: "You should see the Model monitoring card with a baseline, windows with drift and quality metrics, and a performance status that says Provisional or Final."
+---
+
+In this step you will turn the traffic of a deployment into a time series of metrics. It matters because a model rarely fails with an error: it quietly gets worse, and you want to see it before the business does.
+
+## The idea
+
+**Model monitoring** builds **windows** (hour, day or week) from live traffic. Each holds metrics in families: volume, data quality (missing, out-of-range, new categories, schema violations), **prediction drift**, **input drift** (PSI of each input and the largest), attribution drift and **performance**. Drift is measured against a **baseline**: the model's own test rows, or a reference period of your traffic that you consider normal. Performance needs the **real outcomes**, which arrive late: a window is **Provisional** while answers keep coming and **Final** when the label delay has passed, and a window with too few answers is **Too few answers**. Alerts use **hysteresis**: they wait for several bad windows in a row to fire and several good ones to clear, which avoids both missed problems and noisy pages.
+
+## Step by step
+
+<Steps>
+
+1. Open the deployment and its monitoring settings (**Model monitoring**). Switch on **Monitoring on**, choose the **Window size**, how many windows to keep in view and **Compare against**: **Training data** or **A reference period**.
+2. Select **Run now**. Read the first check: the baseline (**Compared against**, rows, build date) and the windows computed.
+3. Read the families: **Prediction drift**, **Input drift** and **Data quality**. Open the largest input shift and check whether it is a real change or a broken feed.
+4. Send the real outcomes for past predictions. Read **Performance** and its status: **Provisional**, **Final** or too few answers.
+5. Add a custom metric from a formula (**Custom metrics**) and an alert rule with a channel (Slack, email or webhook) and a threshold that must be broken for several windows.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using a baseline from a period that was already odd.
+- Alerting on a single window. Hysteresis exists for a reason.
+- Reading provisional performance as final.
+
+## As a data scientist
+
+Pick the metrics that match what hurts: drift to anticipate, performance to confirm. Drift is a symptom, not a diagnosis: pair it with data quality and with the explanations of the next step. The monitor reads only live traffic, not test calls from the app.

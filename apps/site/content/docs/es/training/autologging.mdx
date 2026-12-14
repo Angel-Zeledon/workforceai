@@ -1,0 +1,68 @@
+---
+sourceHash: "5318e2715663"
+title: "Autologging"
+description: "Registra parámetros, métricas y modelos de scikit-learn, XGBoost, LightGBM, CatBoost, Lightning, Keras, Transformers, statsmodels, bucles de PyTorch puro y Spark ML con una línea."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+`autolog()` modifica las librerías de entrenamiento que ya usas para que cada llamada de entrenamiento registre sus parámetros, métricas y modelo en una ejecución de mymlflow. No cambias tu código de entrenamiento.
+
+```python
+from mlflow_es import tracking
+
+tracking.autolog()                           # todas las librerías compatibles instaladas
+tracking.autolog(["torch", "statsmodels"])   # solo estas
+tracking.autolog(disable=True)               # devuelve cada función original
+```
+
+Una librería se importa solo si está instalada, y un fallo al registrar nunca interrumpe el entrenamiento: se avisa una vez (o en silencio con `silent=True`) y el entrenamiento continúa. Sin una ejecución activa, la llamada de entrenamiento abre una y la cierra después; dentro de `tracking.start_run()` todo va a tu ejecución.
+
+## Qué registra cada librería
+
+| Librería | Nombre | Qué se registra |
+|---|---|---|
+| scikit-learn | `sklearn` | Parámetros del estimador, puntajes de entrenamiento, el modelo; una búsqueda en rejilla o aleatoria registra además hasta 50 ejecuciones hijas por candidato |
+| XGBoost, LightGBM, CatBoost | `xgboost`, `lightgbm`, `catboost` | Parámetros, la métrica de cada ronda, mejor iteración, importancia de variables (`feature_importance.json`), el modelo |
+| Lightning | `lightning` | Hiperparámetros, métricas por época, el modelo |
+| Keras | `keras` | Optimizador y ajustes de `fit`, métricas por época (por lote con `log_every_n_steps`), el modelo |
+| Transformers | `transformers` | Argumentos de entrenamiento, cada registro del `Trainer`, el modelo |
+| statsmodels | `statsmodels` | Opciones de `fit`, `aic`, `bic`, `llf`, `rsquared`, `nobs` y demás estadísticos, `coefficients.json` (parámetros, errores estándar, valores t y p), los resultados ajustados |
+| Bucle de PyTorch puro | `torch` | Clase y hiperparámetros del optimizador, número de parámetros y, cada N pasos del optimizador, `train_loss`, `lr` y `grad_norm` |
+| Spark ML | `pyspark` | Parámetros del estimador, etapas del pipeline, el modelo ajustado (artefactos `spark-model/`) y `eval_<métrica>` por cada llamada a un `Evaluator` |
+
+statsmodels cubre OLS, WLS, GLS, GLM, Logit, Probit, Poisson, ARIMA, SARIMAX, AutoReg, suavizado exponencial y los demás modelos construidos sobre el mismo `fit`.
+
+## Bucles de PyTorch puro
+
+Un bucle escrito a mano no tiene una llamada `fit` que envolver, así que el autologging usa el gancho de paso del optimizador de PyTorch y `autograd.backward`. Se cuenta cada `optimizer.step()`. Cada N pasos (`log_every_n_steps`, 50 por defecto, y siempre el paso 1) registra la última pérdida escalar, la tasa de aprendizaje y la norma global del gradiente. La pérdida se lee solo en esos pasos, de modo que la GPU no se sincroniza en cada lote.
+
+```python
+tracking.autolog(["torch"], log_every_n_steps=20)
+
+with tracking.start_run("mi-bucle"):
+    for x, y in loader:
+        opt.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        opt.step()
+```
+
+Si no hay una ejecución activa, se abre una ejecución llamada `torch-training` en el primer paso del optimizador y se cierra al terminar el programa. Dentro del entrenamiento de Lightning, Keras o Transformers el gancho se mantiene en silencio para no registrar dos veces. Un segundo optimizador se registra como `optimizer_1`. El modelo no se guarda desde un bucle puro; regístralo tú con `tracking.log_model(model, "net", package={"module": "mipaquete.modelo:Net", "init_kwargs": {...}})` al terminar. Eso guarda el `state_dict` y además escribe el modelo en el formato de paquete de modelo, de modo que se puede importar, servir en un agente y registrar; con `package={"torchscript": True}` se guarda un modelo TorchScript.
+
+## Spark ML
+
+Se envuelve `Estimator.fit`, así que los pipelines, `CrossValidator` y los estimadores simples crean una sola ejecución. Pon tu evaluación dentro de la misma ejecución para conservar su métrica:
+
+```python
+with tracking.start_run("spark-lr"):
+    model = LogisticRegression(maxIter=20).fit(train)
+    auc = BinaryClassificationEvaluator().evaluate(model.transform(test))   # eval_areaUnderROC
+```
+
+## Opciones
+
+- `log_models=False` no guarda el modelo. `log_input_examples=True` guarda además las primeras filas de los datos de entrenamiento.
+- `silent=True` oculta los avisos de registro.
+- Llamar de nuevo a `autolog()` cambia las opciones sin apilar parches.

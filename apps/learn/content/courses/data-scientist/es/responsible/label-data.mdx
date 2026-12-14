@@ -1,0 +1,47 @@
+---
+sourceHash: "4a24f5a108a6"
+title: "Etiqueta datos con un equipo"
+description: "Crea un proyecto de etiquetado, etiqueta elementos, resuelve desacuerdos y guarda las etiquetas como una nueva versión del conjunto de datos."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/labeling", "guides/data/label-and-extract"]
+checkpoint: "Deberías ver un proyecto de etiquetado con progreso y concordancia, y una nueva versión del conjunto de datos con la columna de etiquetas y quién decidió cada una."
+---
+
+En este paso crearás las respuestas de las que aprende un modelo cuando todavía no las tienes. Importa porque las etiquetas son la parte de un proyecto que más a menudo decide su calidad.
+
+## La idea
+
+El **etiquetado de datos** te deja elegir un conjunto de datos (o una fuente de imágenes), definir etiquetas, invitar a personas y guardar el resultado como una **nueva versión** del conjunto de datos. Cubre filas de tabla, texto (una etiqueta, varias o fragmentos marcados) e imágenes (etiquetas o cajas). Un **gestor** lo configura, un **anotador** ve solo su cola y un **revisor** ve todas las respuestas y resuelve los desacuerdos. **Kappa** descuenta la concordancia por azar: por encima de 0,6 suele ser bueno, por debajo de 0,4 las instrucciones necesitan trabajo.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, elige **Etiquetado de datos** y luego **Nuevo proyecto de etiquetado**. Elige el conjunto de datos, el tipo de datos y la tarea.
+2. Escribe las etiquetas, una por línea (las nueve primeras reciben las teclas de 1 a 9) y unas instrucciones breves. Elige cuántas personas etiquetan cada elemento.
+3. En la pestaña **Etiquetar** pulsa el número de la etiqueta, **Enter** para guardar y pasar al siguiente, **s** para omitir. En fragmentos de texto elige una etiqueta y selecciona las palabras; en imágenes elige una etiqueta y arrastra una caja.
+4. Abre **Progreso** para leer los elementos hechos, la concordancia y kappa. Como revisor, decide cada desacuerdo; esa decisión queda registrada.
+5. Añade sugerencias de un modelo desplegado si lo tienes; nunca son una respuesta hasta que una persona las confirma. Activa el orden inteligente en **Configuración** y luego **Exportar etiquetas** para crear la nueva versión del conjunto de datos.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Saltarse las instrucciones. Un kappa bajo suele ser un problema de instrucciones, no de personas.
+- Aceptar sugerencias en bloque sin leer una muestra.
+- Empezar con un conjunto de datos muy grande. Las cuentas de evaluación admiten hasta 2000 elementos por proyecto; fija un número menor al crearlo.
+
+## Si vienes de…
+
+- **SageMaker / Vertex AI.** Los servicios de etiquetado gestionados ejecutan trabajos con un grupo de trabajadores. Aquí invitas a tu propia gente, con roles y estadísticas de concordancia, y la exportación conserva el origen de cada etiqueta.
+- **Jupyter.** Un bucle rápido de etiquetado en un notebook sirve para un puñado de filas. Un proyecto añade colas, roles, concordancia y un resultado versionado, así que los datos etiquetados son reproducibles.
+- **scikit-learn.** El orden inteligente entrena un modelo rápido con las etiquetas hasta el momento y muestra primero los elementos de los que está menos seguro, la misma idea que el muestreo por incertidumbre.

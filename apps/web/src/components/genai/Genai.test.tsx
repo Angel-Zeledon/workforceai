@@ -263,3 +263,31 @@ describe('trace tree', () => {
     expect(screen.queryByRole('button', { name: /save feedback/i })).not.toBeInTheDocument();
   });
 });
+
+describe('restricted traces and online verdicts', () => {
+  it('shows a lock on a trace limited to a project, in the detail and in the list', async () => {
+    api.trace.mockResolvedValue({ ...row({ project_id: 'p1' }), spans: [], feedback: [] } satisfies TraceDetail);
+    render(wrap(<TraceDetailView traceId="t1" canWrite={false} isAdmin={false} onBack={() => undefined} />));
+    expect(await screen.findByText('Project only')).toBeInTheDocument();
+
+    api.traces.mockResolvedValue({ items: [row({ project_id: 'p1' }), row({ id: 't2', name: 'open-one' })], total: 2, offset: 0, limit: 50 });
+    render(wrap(<TracesPanel wsId="w1" canWrite={false} isAdmin={false} />));
+    expect(await screen.findByText('open-one')).toBeInTheDocument();
+    expect(screen.getAllByText('Project only')).toHaveLength(2);
+  });
+
+  it('marks a verdict written by an online rule', async () => {
+    const base = { trace_id: 't1', span_id: null, thumb: null, label: null, comment: null, expected: null, reason: 'ok', judge_job_id: null, created_by: null, created_by_name: null, created_at: NOW };
+    api.trace.mockResolvedValue({
+      ...row(),
+      spans: [],
+      feedback: [
+        { ...base, id: 'f1', source: 'judge', score: 0.9, judge_name: 'quality', online_rule_id: 'r1' },
+        { ...base, id: 'f2', source: 'judge', score: 0.4, judge_name: 'manual', online_rule_id: null },
+      ],
+    } satisfies TraceDetail);
+    render(wrap(<TraceDetailView traceId="t1" canWrite={false} isAdmin={false} onBack={() => undefined} />));
+    await screen.findByText(/Judge quality/);
+    expect(screen.getAllByText('Online')).toHaveLength(1);
+  });
+});

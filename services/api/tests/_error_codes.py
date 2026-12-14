@@ -24,6 +24,7 @@ HELPERS = {
     "_bad",
     "_too_large",
     "_forbidden",
+    "_deny",
     "_auth_error",
     "AnalysisProcedureError",
     "NormalizeError",
@@ -32,14 +33,20 @@ HELPERS = {
     "RagError",
     "UrlImportError",
     "DataPrepError",
+    "ScaleError",
     "SyntheticError",
     "OrdersError",
     "LabelingError",
     "ExplainError",
     "FormulaError",
+    "MetricExprError",
     "StepError",
     "TargetError",
     "EdgeError",
+    "TransformError",
+    "RefError",
+    "InteropError",
+    "AgentError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -60,19 +67,81 @@ EXTRA = {
     # ``dltrain.jobs``, never raised as an ApiError.
     "training_command_failed": "The training command exited with an error.",
     "training_node_failed": "A node of the training job failed.",
+    # Managed compute (``compute/``): why pool work or a local trial failed, stored on the
+    # job / trial, never raised as an ApiError.
+    "training_node_preempted": "A node of the training job was preempted (spot reclaim or eviction).",
+    "compute_pool_queue_timeout": "No node of the compute pool was free in time.",
+    "trial_memory_limit": "The trial used more memory than its project allows.",
+    "trial_slot_timeout": "The project already ran its maximum number of trials at once for too long.",
     "training_node_lost": "A compute agent stopped responding during the training job.",
     "training_agent_revoked": "A compute agent of this job was removed.",
     "training_agent_offline": "A compute agent of this job has been offline too long.",
     "training_job_timeout": "The training job ran longer than its time limit.",
     "training_package_invalid": "The training job finished, but its model package is not valid.",
     "training_job_unusable": "The training job could not start on the compute agent.",
+    # Stored as a rule's ``last_error`` / a trace verdict reason (``genai/online.py``), never raised.
+    "genai_online_budget_reached": "The daily budget of this rule is used up. It resumes at 00:00 UTC.",
+    "genai_online_cap_reached": "The daily limit of model-judged evaluations of this workspace is reached. It resumes at 00:00 UTC.",
+    "genai_online_judge_failed": "The judge could not score the latest traces. Check the endpoint and its budget.",
+    "genai_online_rule_stopped": "This rule was switched off.",
+    # Stored on a batch / task row (``scale/batch.py``, ``scale/core.py``), never raised as an ApiError.
+    "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
+    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
+    "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
+    # Second sign-in step refusals: ``mfa.MfaError`` codes forwarded by ``api/mfa._refused``.
+    "mfa_code_invalid": "That code is not valid. Check the time on your phone and try again.",
+    "mfa_token_invalid": "The sign-in step expired or is not valid. Sign in again.",
+    "mfa_token_expired": "The sign-in step expired. Sign in again.",
+    "webauthn_invalid": "The security key answer could not be verified.",
+    "webauthn_unsupported_key": "This security key uses a type of key we do not support.",
+    # Stored on an agent run / step (``agent_runtime.executor``), never raised as an ApiError.
+    "agent_cancelled": "The run was cancelled.",
+    "agent_limit_steps": "The run reached its maximum number of steps.",
+    "agent_limit_tool_calls": "The run reached its maximum number of tool calls.",
+    "agent_limit_write_calls": "The run reached its maximum number of actions that change something.",
+    "agent_limit_tokens": "The run used up its token budget.",
+    "agent_limit_timeout": "The run took longer than its time limit.",
+    "agent_tool_outcome_unknown": "The server stopped while an action was running, so its outcome is unknown. Check it before running the agent again.",
+    "agent_initiator_unavailable": "The person who started this run no longer has an active account.",
+    "agent_run_crashed": "The run stopped because of an unexpected error.",
+    "agent_tool_not_allowed": "The agent asked for a tool it was not given.",
+    "agent_tool_denied": "This tool is blocked for this agent.",
+    "agent_tool_args_invalid": "The agent sent arguments that do not match the tool's schema.",
+    "agent_output_invalid": "The final answer did not match the required format.",
+    "agent_tool_rejected": "A person rejected this action.",
+    # agents-ship: stored on an evaluation step / evaluation run, never raised as an ApiError.
+    "agent_eval_simulated": "Evaluation run: this action was recorded but not executed.",
+    "agent_eval_failed": "The evaluation could not be scored because of an unexpected error.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
+    # Why a vision fine-tuning failed: stored on the record (``VisionFinetune.error_code``) from the job's result line.
+    "vision_ft_failed": "The fine-tuning stopped because of an unexpected error.",
+    "vision_ft_oom": "The GPU ran out of memory. Use a smaller batch or image size.",
+    "vision_ft_cancelled": "The fine-tuning was cancelled.",
+    "vision_ft_dependency_missing": "The compute agent lacks a library the fine-tuning needs.",
+    "vision_dataset_invalid": "The image archive does not have the expected folders or annotations.",
     "hpo_no_launcher": "This study has no way to start jobs here.",
     "hpo_data_unavailable": "The data of this model could not be loaded.",
     "hpo_failed": "The study stopped because of an unexpected error.",
     "hpo_no_trial_succeeded": "No trial finished successfully.",
     "hpo_worker_lost": "The compute agent running the study stopped answering.",
+    # Why a RAG / agent-evaluation run ended: stored on the run (``ragops_runs.error_code``).
+    "ragops_run_crashed": "The run stopped because of an unexpected error.",
+    "ragops_run_budget_reached": "The run stopped when its budget was used up. The results so far are kept.",
+    "ragops_run_no_results": "The run finished without any result.",
+    # Dataset contract violations: returned in the body of POST /data-contracts/check.
+    "contract_column_missing": "A column required by the contract is missing from the data.",
+    "contract_type_mismatch": "A column does not have the type the contract expects.",
+    "contract_null_not_allowed": "A column that cannot be empty has empty cells.",
+    "contract_out_of_range": "A column has values outside the range allowed by the contract.",
+    "contract_unexpected_value": "A column has values that are not allowed by the contract.",
+    "contract_dates_unparseable": "A date column has values that cannot be read as dates.",
+    "contract_too_few_rows": "The data has fewer rows than the contract requires.",
+    "contract_stale_data": "The newest date in the data is older than the contract allows.",
+    "contract_too_many_rows": "The data has more rows than the contract allows.",
+    "contract_volume_change": "The number of rows changed by more than the contract allows since the last check.",
+    "contract_sla_missed": "The data was not brought up to date within the freshness limit of the contract.",
+    "contract_unreadable": "The dataset could not be read for the check.",
 }
 #: Errors raised with ``code=`` + params kwargs by the engine and the API domain
 #: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``
@@ -148,6 +217,8 @@ def scan() -> dict[str, dict]:
                 continue
             if isinstance(code_node, ast.Name) and code_node.id == "code":
                 continue  # a helper's own pass-through
+            if isinstance(code_node, ast.Attribute) and code_node.attr == "code":
+                continue  # re-raising another coded error (``exc.code``): its own site is scanned
             if isinstance(code_node, ast.Constant) and isinstance(code_node.value, str):
                 code = code_node.value
             elif isinstance(code_node, ast.Name) and code_node.id in NON_LITERAL:

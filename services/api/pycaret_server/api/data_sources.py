@@ -128,12 +128,45 @@ def _registrable_kinds() -> set[str]:
 # without one must not be served to a caller that supplied one.
 _PROFILE_CACHE: dict[str, tuple] = {}
 _PROFILE_CACHE_LOCK = threading.Lock()
+#: data source id -> monotonic time its profile was cached (see ``shared_cache_ttl_seconds``).
+_PROFILE_AT: dict[str, float] = {}
+
+
+def _profile_hit(data_source_id: str, head: tuple) -> dict | None:
+    """The cached profile when its ``(stamp, sample_rows, target)`` matches and it is not too old.
+
+    The TTL (``shared_cache_ttl_seconds``) only applies to entries whose stamp cannot
+    detect a change (driver sources and object-store uploads), so another API replica's
+    refresh shows up within the TTL.
+    """
+    import time as _time
+
+    from pycaret_server.config import get_settings
+
+    with _PROFILE_CACHE_LOCK:
+        cached = _PROFILE_CACHE.get(data_source_id)
+        if cached is None or cached[:3] != head:
+            return None
+        ttl = get_settings().shared_cache_ttl_seconds
+        weak = head[0] == "remote" or (isinstance(head[0], tuple) and head[0][:1] == (0,))
+        if ttl and weak and _time.monotonic() - _PROFILE_AT.get(data_source_id, 0.0) > ttl:
+            return None
+        return cached[3]
+
+
+def _profile_store(data_source_id: str, entry: tuple) -> None:
+    import time as _time
+
+    with _PROFILE_CACHE_LOCK:
+        _PROFILE_CACHE[data_source_id] = entry
+        _PROFILE_AT[data_source_id] = _time.monotonic()
 
 
 def invalidate_profile_cache(data_source_id: str) -> None:
     """Drop the cached dataset profile for one data source (Refresh button)."""
     with _PROFILE_CACHE_LOCK:
         _PROFILE_CACHE.pop(data_source_id, None)
+        _PROFILE_AT.pop(data_source_id, None)
     from pycaret_server.data_doctor import cache as _doctor_cache
 
     _doctor_cache.clear(data_source_id)
@@ -847,15 +880,26 @@ def get_data_source_usage(
     }
 
 
-def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
+def _require_profile_access(user: Any, db: Session, ds: DataSource, *, raw: bool = True) -> None:
     """Profiling re-runs a database source's SQL, so it needs the same role as
-    running SQL (refresh / preview); file sources only need membership."""
+    running SQL (refresh / preview); file sources only need membership.
+
+    ``raw`` (the default) is for paths that return unfiltered data (profile, doctor,
+    validation): a viewer under a row-security policy is refused there. Query paths pass
+    ``raw=False`` and apply the policy themselves (``bi_security``).
+    """
     from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
 
     if ds.kind in SQL_SOURCE_KINDS:
         _require_sql_role(user, db, ds.workspace_id)
     else:
         _require_access(user, db, ds.workspace_id)
+    if raw:
+        from pycaret_server import bi_security
+
+        bi_security.guard_raw_access(
+            db, bi_security.viewer_for(db, user, ds.workspace_id), "data_source", ds.id
+        )
 
 
 def read_source_frame(db: Session, ds: DataSource):
@@ -1023,33 +1067,29 @@ def _dataset_profile_cached(
                 "uploaded_file_no_longer_exists_in_storage",
                 "uploaded file no longer exists in storage",
             )
-        with _PROFILE_CACHE_LOCK:
-            cached = _PROFILE_CACHE.get(data_source_id)
-        if cached is not None and cached[:3] == (stamp, sample_rows, target):
-            return cached[3]
+        hit = _profile_hit(data_source_id, (stamp, sample_rows, target))
+        if hit is not None:
+            return hit
 
         df = read_source_frame(db, ds)
 
         payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
-        with _PROFILE_CACHE_LOCK:
-            _PROFILE_CACHE[data_source_id] = (stamp, sample_rows, target, payload)
+        _profile_store(data_source_id, (stamp, sample_rows, target, payload))
         return payload
 
     # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
-    with _PROFILE_CACHE_LOCK:
-        cached = _PROFILE_CACHE.get(data_source_id)
-    if cached is not None and cached[:3] == ("remote", sample_rows, target):
-        return cached[3]
+    hit = _profile_hit(data_source_id, ("remote", sample_rows, target))
+    if hit is not None:
+        return hit
 
     df = read_source_frame(db, ds)
 
     payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
-    with _PROFILE_CACHE_LOCK:
-        # The "remote" sentinel keeps remote entries from being
-        # invalidated by a CSV upload's mtime check.
-        _PROFILE_CACHE[data_source_id] = ("remote", sample_rows, target, payload)
+    # The "remote" sentinel keeps remote entries from being
+    # invalidated by a CSV upload's mtime check.
+    _profile_store(data_source_id, ("remote", sample_rows, target, payload))
     return payload
 
 
@@ -1427,7 +1467,9 @@ def delete_data_source(
 
     invalidate_profile_cache(data_source_id)
     from pycaret_server.drivers import digest as _digests
+    from pycaret_server.scale import service as _scale
 
+    _scale.purge_source(db, data_source_id)  # partitioned copies: rows and Parquet parts
     _digests.unschedule_where(db, DriverDigest.data_source_id == data_source_id)
     db.delete(ds)
     db.commit()

@@ -32,6 +32,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -75,10 +76,12 @@ from pycaret_server.model_identity import model_block, suggest_trial_name
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
+from pycaret_server.runs import estimator
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 from pycaret_server.runs.ranking import run_ranked_by
+from pycaret_server.runs.run_diff import diff_runs
 from pycaret_server.tuning_limits import (
     MAX_TUNING_FOLDS,
     MAX_TUNING_ITER,
@@ -209,6 +212,82 @@ def submit_run(
         raise
     idem.complete(run.id)
     return _serialise_run(run, db)
+
+
+class EstimateRequest(BaseModel):
+    """Body of ``POST /runs/estimate``: the shape of a run about to be launched."""
+
+    workspace_id: str
+    task: str = "classification"
+    n_rows: int = Field(ge=1, le=10_000_000_000)
+    n_cols: int = Field(ge=1, le=1_000_000)
+    models: list[str] | None = Field(
+        default=None, max_length=500, description="Kinds: fit|compare|tune|ensemble|blend|stack."
+    )
+    n_models: int | None = Field(default=None, ge=1, le=5000)
+    n_steps: int = Field(default=0, ge=0, le=500)
+
+
+class EstimateResponse(BaseModel):
+    low: float
+    expected: float
+    high: float
+    basis: str
+    n_samples: int
+
+
+@router.post("/runs/estimate", response_model=EstimateResponse)
+def estimate_run(
+    payload: EstimateRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> EstimateResponse:
+    """Read-only time estimate (seconds) for a run, from this workspace's history."""
+    if db.get(Workspace, payload.workspace_id) is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_access(user, db, payload.workspace_id)
+    if payload.task not in estimator.TASK_FACTOR:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "estimate_unknown_task",
+            "Unknown task for an estimate.",
+        )
+    rows = db.execute(
+        select(Run.duration_ms, Run.snapshot, Run.leaderboard)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .where(
+            Project.workspace_id == payload.workspace_id,
+            Run.status == "completed",
+            Run.duration_ms.is_not(None),
+            Experiment.task == payload.task,
+        )
+        .order_by(Run.created_at.desc())
+        .limit(200)
+    ).all()
+    history = [h for h in (_history_sample(*r) for r in rows) if h is not None]
+    est = estimator.estimate(
+        n_rows=payload.n_rows,
+        n_cols=payload.n_cols,
+        task=payload.task,
+        kinds=payload.models,
+        n_models=payload.n_models,
+        n_steps=payload.n_steps,
+        history=history,
+    )
+    return EstimateResponse(**est.as_dict())
+
+
+def _history_sample(duration_ms, snapshot, leaderboard) -> estimator.Sample | None:
+    """Best-effort (rows, cols, models, seconds) of a finished run; None when unknown."""
+    snap = snapshot or {}
+    inline = snap.get("data_inline")
+    n_rows = int(snap.get("data_inline_rows") or 0)
+    n_cols = len(inline[0]) if inline and isinstance(inline[0], dict) else 0
+    if not n_rows or not n_cols:
+        return None
+    n_models = len(leaderboard) if isinstance(leaderboard, list) and leaderboard else 1
+    return estimator.Sample(n_rows, n_cols, n_models, float(duration_ms) / 1000.0)
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunResponse)
@@ -515,6 +594,33 @@ def get_run(
     db: Annotated[Session, Depends(get_db)],
 ) -> RunResponse:
     return _serialise_run(_run_access(run_id, user, db, "viewer"), db)
+
+
+def _run_view(run: Run, db: Session) -> dict[str, Any]:
+    """Snapshot plus the best trial's metrics (run summary when none)."""
+    trials = db.scalars(select(Trial).where(Trial.run_id == run.id)).all()
+    ok = [t for t in trials if t.metrics]
+    best = next((t for t in ok if t.is_best), None) or min(
+        ok, key=lambda t: t.rank if t.rank is not None else 10**9, default=None
+    )
+    return {
+        "snapshot": run.snapshot or {},
+        "metrics": (best.metrics if best else None) or run.metrics_summary or {},
+    }
+
+
+@router.get("/runs/{run_id}/diff/{other_run_id}")
+def diff_runs_endpoint(
+    run_id: str,
+    other_run_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Read-only smart diff: what changed from ``run_id`` (base) to ``other_run_id``."""
+    base = _run_access(run_id, user, db, "viewer")
+    other = _run_access(other_run_id, user, db, "viewer")
+    result = diff_runs(_run_view(base, db), _run_view(other, db))
+    return {"run_id": base.id, "other_run_id": other.id, **result}
 
 
 def _run_failure_fields(run: Run, db: Session | None) -> dict[str, Any]:
@@ -1082,6 +1188,7 @@ def download_trial(
 _EXPORT_FORMATS = (
     "python_script",
     "notebook",
+    "training_notebook",
     "joblib",
     "pickle",
     "onnx",
@@ -1093,6 +1200,7 @@ _EXPORT_FORMATS = (
 _EXPORT_MEDIA_TYPES = {
     "python_script": "text/x-python",
     "notebook": "application/x-ipynb+json",
+    "training_notebook": "application/x-ipynb+json",
     "joblib": "application/octet-stream",
     "pickle": "application/octet-stream",
     "onnx": "application/octet-stream",
@@ -1107,6 +1215,7 @@ def _export_filename(export_format: str, safe_model_id: str) -> str:
     return {
         "python_script": f"{safe_model_id}_export.py",
         "notebook": f"{safe_model_id}_export.ipynb",
+        "training_notebook": f"{safe_model_id}_training.ipynb",
         "joblib": f"{safe_model_id}.joblib",
         "pickle": f"{safe_model_id}.pickle",
         "onnx": f"{safe_model_id}.onnx",
@@ -1254,6 +1363,15 @@ def export_trial(
 
         try:
             content = notebook.render(ctx)
+        except ExportDependencyError as exc:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
+            ) from exc
+    elif export_format == "training_notebook":
+        from pycaret_server.exports import training_notebook
+
+        try:
+            content = training_notebook.render(ctx)
         except ExportDependencyError as exc:
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
@@ -2529,6 +2647,14 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
         session.close()
 
     await websocket.accept()
+
+    # Redis backend: bridge the worker pods' events into this process BEFORE the
+    # stored events are read, so nothing published in between is lost.
+    from starlette.concurrency import run_in_threadpool
+
+    from pycaret_server.runs.pubsub import ensure_subscribed
+
+    await run_in_threadpool(ensure_subscribed, run_id)
 
     # If the run already reached a terminal state before the client subscribed,
     # replay the stored events then close. Otherwise subscribe for live fan-out.

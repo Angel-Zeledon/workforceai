@@ -16,7 +16,8 @@ EVENT_TO_TRIGGER = {
     "schedule.failed": "deployment.error",
 }
 
-KINDS = ("webhook", "zapier", "make", "n8n", "slack", "telegram", "email")
+# inbox-activity: Microsoft Teams (incoming webhook / Workflows) and PagerDuty (Events API v2).
+KINDS = ("webhook", "zapier", "make", "n8n", "slack", "telegram", "email", "teams", "pagerduty")
 #: Kinds that POST the signed JSON envelope.
 JSON_KINDS = ("webhook", "zapier", "make", "n8n")
 #: Kinds that get a signing secret generated when none is given.

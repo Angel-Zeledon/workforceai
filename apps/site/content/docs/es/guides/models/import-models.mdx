@@ -1,0 +1,94 @@
+---
+title: "Importar modelos entrenados fuera"
+description: "Sube un modelo que entrenaste fuera de la app (ONNX, pickle o joblib de scikit-learn, XGBoost, LightGBM, CatBoost), revísalo en un entorno aislado, regístralo y despliégalo."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+No hace falta entrenar un modelo aquí para servirlo aquí. Si lo entrenaste en un notebook, en tu portátil o en otra plataforma, puedes subir el archivo. Se revisa en un entorno aislado, se registra como una nueva versión del modelo y se despliega como cualquier otro: endpoint, panel de prueba, registro de predicciones, monitorización, deriva y vuelta atrás funcionan igual.
+
+<Note>
+Importar requiere un rol del espacio de trabajo con permiso de escritura. Los archivos pickle y joblib requieren un administrador del espacio (mira la nota de seguridad más abajo).
+</Note>
+
+## Archivos compatibles
+
+| Archivo | Formato | Quién puede importarlo | Notas |
+|---|---|---|---|
+| `.onnx` | ONNX | Miembros con permiso de escritura | Pasa las mismas revisiones de ONNX que los modelos registrados desde código |
+| `.pkl`, `.pickle`, `.joblib`, `.sav` | Estimador o pipeline de scikit-learn (también los envoltorios de scikit-learn de XGBoost, LightGBM y CatBoost) | Administradores del espacio, y los roles que permita el operador | Ejecuta código al abrirse: solo se abre en el entorno aislado |
+| `.json`, `.ubj` | Booster de XGBoost | Miembros con permiso de escritura | Requiere XGBoost instalado en el servidor |
+| `.txt` | Booster de LightGBM | Miembros con permiso de escritura | Requiere LightGBM instalado en el servidor |
+| `.cbm` | Modelo de CatBoost | Miembros con permiso de escritura | Requiere CatBoost instalado en el servidor |
+
+Las carpetas en formato de modelo MLflow se traen con [Importar ejecuciones](/docs/guides/runs/import-runs/), no aquí. Los archivos de PyTorch y Keras todavía no son compatibles.
+
+## Importar un modelo
+
+<Steps>
+
+### Abre el diálogo de importación
+
+Selecciona **Modelos** en la barra lateral y luego **Importar modelo**.
+
+### Elige el archivo y, mejor, datos de ejemplo
+
+Elige el archivo del modelo. Si puedes, añade unas filas de ejemplo (un CSV con encabezado, o filas en JSON): la revisión las pasa por el modelo para comprobar que funciona, y quedan como ejemplo del panel de prueba y como primera referencia de deriva. Sin ejemplo se usan filas de ceros.
+
+Si el modelo no guarda los nombres de sus columnas de entrada, escríbelos separados por comas. Para boosters que solo guardan posiciones de clase (0, 1, 2), escribe las etiquetas de clase en orden.
+
+### Revisa
+
+Selecciona **Revisar modelo**. El informe muestra el formato, la biblioteca y el tipo de modelo del archivo, la tarea (clasificación o regresión), las columnas de entrada, las clases, las predicciones con el ejemplo, las versiones de bibliotecas y los avisos. Corrige la tarea, las columnas o las clases si hace falta y selecciona **Revisar de nuevo con estos datos**.
+
+### Registra y despliega
+
+Ponle un nombre al modelo y selecciona **Registrar modelo**. Se convierte en una nueva versión (en `staging`) del modelo con ese nombre. Después escribe un nombre de endpoint y selecciona **Desplegar**, o despliégalo más tarde desde la página del modelo.
+
+</Steps>
+
+## Qué hace la revisión
+
+- Carga el archivo en un proceso aparte y lee qué tipo de modelo es, sus columnas de entrada y sus clases.
+- Ejecuta `predict` (y `predict_proba` cuando el modelo lo tiene) con el ejemplo.
+- Compara las versiones de bibliotecas con las que se guardó el archivo (cuando las guarda) con las instaladas aquí, y avisa si difieren.
+- Para modelos de scikit-learn también intenta convertirlo a ONNX. Si el modelo convertido da las mismas respuestas con el ejemplo, se sirve el ONNX (más rápido y seguro); tu archivo original se guarda.
+- Si el archivo necesita un módulo de Python que no está instalado, recibes un error con el nombre del módulo. Nunca se instala nada automáticamente.
+
+<Warning title="Los archivos pickle y joblib ejecutan código">
+Abrir un archivo pickle puede ejecutar cualquier programa que su autor haya metido. Importa solo archivos de confianza. Este servidor nunca abre un pickle subido dentro de la app. Solo lo abre en un proceso aislado que no tiene contraseñas ni claves, no puede iniciar programas, abrir conexiones de red ni escribir fuera de su carpeta temporal, solo puede nombrar clases de bibliotecas de machine learning conocidas y tiene límites de memoria, tiempo de CPU y archivos. Un proceso que rompe una regla o un límite se detiene y el archivo se rechaza.
+</Warning>
+
+## Desde el SDK
+
+```python
+from mlflow_es import Client
+
+client = Client("https://tu-servidor", api_key="pck_...")
+out = client.models.upload(
+    "WORKSPACE_ID",
+    "churn.joblib",
+    name="churn-desde-notebook",
+    sample="ejemplo.csv",          # opcional: ruta CSV, DataFrame o bytes
+)
+print(out["upload"]["report"]["warnings"], out["registered_model_version_id"])
+```
+
+Sin `name`, `upload` solo revisa el archivo y devuelve el informe. `client.models.uploads(workspace_id)` lista las importaciones recientes; los asistentes de IA conectados con el servidor MCP pueden leerlas con `list_uploaded_models`.
+
+## Para operadores
+
+| Ajuste | Por defecto | Qué hace |
+|---|---|---|
+| `PYCARET_MODEL_UPLOAD_PICKLE` | `sandbox` | `off` rechaza archivos pickle y joblib y deja de servir los ya importados |
+| `PYCARET_MODEL_UPLOAD_EXECUTABLE_ROLES` | vacío | Roles del espacio que pueden importar pickles además de los administradores, por ejemplo `member` |
+| `PYCARET_MODEL_UPLOAD_MAX_BYTES` | 200 MB | Tamaño máximo del archivo del modelo |
+| `PYCARET_MODEL_UPLOAD_MAX_PER_DAY` | 50 | Importaciones por espacio de trabajo en 24 horas (0 = sin límite) |
+| `PYCARET_MODEL_UPLOAD_MEMORY_MB` | 3072 | Límite de memoria de cada proceso aislado |
+| `PYCARET_MODEL_UPLOAD_MAX_WORKERS` | 4 | Procesos aislados que se mantienen vivos para servir modelos importados |
+| `PYCARET_MODEL_UPLOAD_EXTRA_MODULES` | vacío | Módulos de Python de primer nivel adicionales que un pickle puede nombrar |
+
+Las cuentas de evaluación pueden importar modelos con un límite de 200 MB por archivo y 5 importaciones al día.
+
+El entorno aislado es un proceso hijo de la API con el mismo usuario del sistema. Es robusto frente a lo que hace normalmente un pickle, pero código nativo que escape del nivel de Python podría llegar a lo que ese usuario alcanza. Si aceptas pickles de personas en las que no confías del todo, usa `PYCARET_MODEL_UPLOAD_PICKLE=off` y pide archivos ONNX.

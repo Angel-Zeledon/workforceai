@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from typing import Any
 
 INTERNAL_PORT = 8888
+#: sshd inside the container (non-root, so above 1024); published only when SSH was asked for.
+SSH_PORT = 2222
 HOME = "/home/jovyan"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
 _IMAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}")
@@ -35,6 +37,7 @@ RESERVED_ENV = frozenset(
         "JUPYTER_BASE_URL",
         "NB_FLAVOR",
         "PYCARET_NOTEBOOK_SERVER_ID",
+        "MLFLOW_SSH_AUTHORIZED_KEYS_B64",
     }
 )
 
@@ -90,6 +93,7 @@ class ServerSpec:
     env: Mapping[str, str]
     network: str | None = None
     publish_host: str = "127.0.0.1"
+    ssh: bool = False
 
     def public(self) -> dict[str, Any]:
         """The spec without ``env`` values (safe to log)."""
@@ -148,6 +152,9 @@ def build_container_args(spec: ServerSpec) -> list[str]:
         "--restart",
         "no",
     ]
+    if spec.ssh:
+        # Loopback only: the agent bridges it to the tunnel; nothing listens on a public address.
+        args += ["--publish", f"127.0.0.1::{SSH_PORT}"]
     if spec.gpu:
         args += ["--gpus", str(int(spec.gpu))]
     if spec.network:
@@ -185,7 +192,7 @@ def kubernetes_manifests(spec: ServerSpec, *, namespace: str = "mlfes-notebooks"
                 {
                     "name": "notebook",
                     "image": spec.image,
-                    "ports": [{"containerPort": INTERNAL_PORT}],
+                    "ports": [{"containerPort": INTERNAL_PORT}] + ([{"containerPort": SSH_PORT}] if spec.ssh else []),
                     "securityContext": {
                         "allowPrivilegeEscalation": False,
                         "capabilities": {"drop": ["ALL"]},
@@ -246,10 +253,13 @@ class DockerLauncher:
         if not handle:
             raise RuntimeError_("docker did not return a container id")
         port = self._host_port(handle)
-        return {"handle": handle[:64], "upstream": f"{spec.publish_host}:{port}"}
+        out = {"handle": handle[:64], "upstream": f"{spec.publish_host}:{port}"}
+        if spec.ssh:
+            out["ssh_upstream"] = f"127.0.0.1:{self._host_port(handle, SSH_PORT)}"
+        return out
 
-    def _host_port(self, handle: str) -> int:
-        res = self._run([self._docker, "port", handle, f"{INTERNAL_PORT}/tcp"], {})
+    def _host_port(self, handle: str, internal: int = INTERNAL_PORT) -> int:
+        res = self._run([self._docker, "port", handle, f"{internal}/tcp"], {})
         text = (res.stdout or "").strip().splitlines()
         if res.returncode != 0 or not text:
             raise RuntimeError_("could not read the published port")

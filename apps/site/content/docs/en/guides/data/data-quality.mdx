@@ -38,6 +38,23 @@ Every refresh keeps a version that never changes: a fingerprint of the content, 
 
 Choose a node on the **Lineage** page. The **Impact** card lists the runs, model versions and deployments that were built from it. Use it before changing or deleting a data source.
 
+## Custom rules, quarantine and imports
+
+Besides the built-in rule types, two rules need no code:
+
+- **Expression** checks every row with a formula that must be true, for example `end_date >= start_date`. It uses the safe expression language of data preparation (own parser, nothing is run as code), with an optional **only when** condition and a tolerated share of violations.
+- **Aggregate** checks one number about a column or the table (mean, median, standard deviation, minimum, maximum, sum, distinct count, share of distinct or missing values, or column count) against a minimum and a maximum.
+
+Regular-expression rules can be inverted ("must not match").
+
+### Quarantine
+
+Turn on **Quarantine** in a suite and the rows that break a `fail` row-level rule are kept, with the rules each one broke, instead of only being counted. Open the suite's **Quarantine** tab to read them, then **release** rows you judge fine or **discard** them; both free room under the evaluation cap (20,000 open rows). **Clean copy** saves the data without those rows as a new data source you can train on. Rows rejected by a [feature stream](/docs/guides/data/feature-store/) that has a suite are quarantined too.
+
+### Import from Great Expectations or pandera
+
+**Import** converts a Great Expectations expectation suite (JSON, old and 1.x layout) or a pandera schema (YAML or JSON from `to_yaml`) into rules. The platform has its own parser, so neither package is needed and nothing from the file is executed. Preview first: the result lists the rules and every expectation that was **skipped** with a code, for instance a custom check written as code, an unsupported statistic or a type with no equivalent. Then create the suite, optionally with quarantine on.
+
 ## API
 
-The routes are tagged `data-validation`, `data-versions` and `lineage-graph`. In the Python client use `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). The MCP server offers read tools `list_validation_suites`, `get_validation_run`, `list_dataset_versions` and `get_lineage_impact`.
+The routes are tagged `data-validation`, `data-versions` and `lineage-graph`. In the Python client use `client.data_quality` (`suites`, `create_suite`, `suggest`, `run`, `versions`, `diff_versions`, `lineage`, `impact`). Quarantine is under `/validation/suites/{id}/quarantine` (list, `resolve`), `clean-copy` and `/data-sources/{id}/validation/import`. The MCP server offers read tools `list_validation_suites`, `get_validation_run`, `list_dataset_versions` and `get_lineage_impact`.

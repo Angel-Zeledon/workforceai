@@ -1,0 +1,298 @@
+{
+  "common": {
+    "loading": "Cargando…",
+    "cancel": "Cancelar",
+    "close": "Cerrar"
+  },
+  "page": {
+    "title": "Modelos SQL",
+    "subtitle": "Construye tablas con sentencias SELECT que se leen entre sí, pruébalas y guarda cada resultado como una versión de dataset."
+  },
+  "tab": {
+    "label": "Secciones de modelos SQL",
+    "models": "Modelos",
+    "dag": "DAG",
+    "runs": "Ejecuciones",
+    "contracts": "Contratos y frescura",
+    "docs": "Documentación"
+  },
+  "models": {
+    "intro": "Un modelo es un SELECT. Puede leer datasets, tablas de una conexión y otros modelos, y su resultado pasa a ser un dataset.",
+    "new": "Nuevo modelo",
+    "cap": "{{used}} modelos (límite: {{max}})",
+    "noCap": "sin límite",
+    "emptyTitle": "Aún no hay modelos SQL",
+    "emptyBody": "Crea un modelo, por ejemplo SELECT ciudad, SUM(importe) FROM [[data:Pedidos]] GROUP BY ciudad, y ejecútalo.",
+    "col": {
+      "name": "Modelo",
+      "kept": "Se guarda como",
+      "reads": "Lee",
+      "status": "Última ejecución",
+      "freshness": "Frescura",
+      "rows": "Filas"
+    },
+    "testsCount_one": "{{count}} prueba",
+    "testsCount_other": "{{count}} pruebas"
+  },
+  "editor": {
+    "back": "Volver a los modelos",
+    "newTitle": "Nuevo modelo",
+    "sqlTitle": "SQL",
+    "sqlHint": "Un solo SELECT de solo lectura. Refiérete a otras cosas con [[model:nombre]], [[data:Dataset]], [[table:Conexión/esquema.tabla]] y [[var:nombre]].",
+    "placeholder": {
+      "model": "nombre_modelo",
+      "data": "Nombre del dataset",
+      "table": "Conexión/esquema.tabla",
+      "var": "start"
+    },
+    "preview": "Previsualizar 100 filas",
+    "previewMeta": "{{rows}} filas mostradas · motor: {{engine}}",
+    "compiled": "SQL compilado",
+    "runTests": "Ejecutar las pruebas sobre el resultado guardado",
+    "noTests": "Este modelo no tiene pruebas.",
+    "testsTitle": "Pruebas",
+    "testsHint": "Una lista de reglas de validación de datos, más relaciones. Si una prueba falla, el nuevo resultado no se guarda.",
+    "testsJsonError": "Las pruebas no son una lista JSON válida.",
+    "askColumn": "Nombre de la columna",
+    "addNotNull": "Añadir: sin vacíos",
+    "addUnique": "Añadir: único",
+    "docsTitle": "Documentación",
+    "description": "Descripción",
+    "columnNotes": "Notas de columnas",
+    "columnNotesHint": "Una por línea: columna: qué contiene",
+    "tags": "Etiquetas (separadas por comas)",
+    "settingsTitle": "Cómo se ejecuta",
+    "name": "Nombre",
+    "nameHint": "Minúsculas, dígitos y _. Otros modelos lo leen como [[model:nombre]].",
+    "materialize": "Guardar el resultado como",
+    "key": "Clave única",
+    "keyHint": "Columnas que identifican una fila, separadas por comas.",
+    "incColumn": "Columna incremental",
+    "engine": "Motor",
+    "sla": "Límite de frescura (horas)",
+    "slaHint": "Se marca como desactualizado si la última ejecución correcta es más antigua.",
+    "writeTitle": "Escribir también en una tabla",
+    "writeConn": "Conexión",
+    "writeNone": "No escribir fuera",
+    "writeTable": "Tabla",
+    "writeTableHint": "esquema.tabla",
+    "writeMode": "Modo de escritura",
+    "append": "Añadir filas",
+    "merge": "Combinar por la clave",
+    "versionNote": "Nota de esta versión",
+    "save": "Guardar",
+    "saved": "Guardado.",
+    "run": "Ejecutar este modelo",
+    "delete": "Eliminar",
+    "deleteConfirm": "¿Eliminar este modelo? Su dataset de salida se conserva.",
+    "versions": "Versiones",
+    "useVersion": "Usar este SQL"
+  },
+  "mat": {
+    "view": "Vista (no se guarda)",
+    "table": "Tabla (se reconstruye cada vez)",
+    "incremental": "Tabla incremental"
+  },
+  "eng": {
+    "auto": "Automático",
+    "duckdb": "Local (DuckDB)",
+    "source": "En el origen"
+  },
+  "modelStatus": {
+    "pending": "Pendiente",
+    "running": "En curso",
+    "succeeded": "Construido",
+    "unchanged": "Sin cambios",
+    "failed": "Falló",
+    "skipped": "Omitido",
+    "cancelled": "Cancelado"
+  },
+  "runStatus": {
+    "queued": "En cola",
+    "running": "En curso",
+    "succeeded": "Correcta",
+    "failed": "Fallida",
+    "partial": "Parcial",
+    "cancelled": "Cancelada"
+  },
+  "testStatus": {
+    "pass": "Correcta",
+    "warn": "Aviso",
+    "fail": "Fallida"
+  },
+  "freshness": {
+    "fresh": "Al día",
+    "stale": "Desactualizado",
+    "never": "Nunca construido",
+    "n/a": "No se guarda",
+    "unknown": "Desconocido",
+    "no_sla": "Sin límite",
+    "age": "Actualizado hace {{hours}} h",
+    "limit": "límite {{hours}} h"
+  },
+  "dag": {
+    "intro": "Datasets y tablas a la izquierda, luego una columna por capa. Las líneas muestran qué modelo lee a cuál.",
+    "emptyTitle": "Aún no hay nada que dibujar",
+    "emptyBody": "Crea modelos y aquí aparece el grafo de qué lee a qué.",
+    "kind": {
+      "data": "Dataset",
+      "table": "Tabla"
+    }
+  },
+  "runs": {
+    "runTitle": "Ejecutar modelos",
+    "names": "Modelos (vacío = todos)",
+    "namesPlaceholder": "pedidos_limpios, ventas_diarias",
+    "opt": {
+      "upstream": "Y lo que leen",
+      "downstream": "Y lo que los lee",
+      "full_refresh": "Reconstruir los incrementales",
+      "tests": "Ejecutar pruebas"
+    },
+    "start": "Ejecutar",
+    "backfill": "Rellenar por fechas…",
+    "cancel": "Cancelar ejecución",
+    "emptyTitle": "Aún no hay ejecuciones",
+    "emptyBody": "Aquí aparecen las ejecuciones de tus modelos con lo que hizo cada una.",
+    "summary": "{{ok}} de {{total}} modelos · {{rows}} filas añadidas",
+    "trigger": {
+      "manual": "Manual",
+      "schedule": "Programada",
+      "pipeline": "Pipeline",
+      "backfill": "Relleno",
+      "api": "API"
+    },
+    "col": {
+      "rowsIn": "Filas leídas",
+      "rowsAdded": "Filas añadidas",
+      "version": "Dataset",
+      "engine": "Motor",
+      "ms": "ms"
+    }
+  },
+  "backfill": {
+    "title": "Relleno por fechas",
+    "intro": "Ejecuta una vez por partición de fechas, unas pocas a la vez, reintentando las que fallan.",
+    "start": "Primer día",
+    "end": "Último día (incluido)",
+    "dateHint": "Como 2025-01-31",
+    "granularity": "Tamaño de partición",
+    "gran": {
+      "day": "Día",
+      "hour": "Hora",
+      "week": "Semana",
+      "month": "Mes"
+    },
+    "models": "Modelos",
+    "modelsHint": "Nombres separados por comas. El SQL recibe [[var:start]], [[var:end]] y [[var:key]].",
+    "pipelineHint": "El pipeline recibe los parámetros partition_start, partition_end y partition_key.",
+    "concurrency": "A la vez",
+    "retries": "Reintentos por partición",
+    "go": "Iniciar relleno",
+    "progress": "{{done}} de {{total}} particiones hechas",
+    "failed": "{{count}} fallidas",
+    "stop": "No iniciar más",
+    "part": {
+      "pending": "En espera",
+      "running": "En curso",
+      "succeeded": "Hecha",
+      "failed": "Fallida",
+      "cancelled": "Detenida"
+    }
+  },
+  "docs": {
+    "intro": "Generada a partir de tus modelos: qué guarda, lee y prueba cada uno.",
+    "markdown": "Descargar en Markdown",
+    "emptyTitle": "No hay modelos que documentar",
+    "emptyBody": "La referencia aparece aquí cuando crees modelos.",
+    "undocumented": "Faltan notas",
+    "noDescription": "Aún sin descripción.",
+    "reads": "Lee",
+    "readBy": "Lo leen",
+    "column": "Columna",
+    "type": "Tipo",
+    "description": "Descripción",
+    "tests": "Pruebas"
+  },
+  "contracts": {
+    "intro": "Lo al día que está cada dataset frente a su límite, y si se cumple su contrato de datos.",
+    "attention": "{{count}} datasets necesitan atención.",
+    "allGood": "Todo está dentro de sus límites ({{count}} contratos).",
+    "emptyTitle": "Aún no hay datasets",
+    "emptyBody": "Añade datos y aquí aparecerá su frescura.",
+    "col": {
+      "dataset": "Dataset",
+      "freshness": "Frescura",
+      "asOf": "Actualizado a",
+      "contract": "Contrato"
+    },
+    "none": "Sin contrato"
+  },
+  "contract": {
+    "title": "Contrato de datos",
+    "intro": "Lo que promete este dataset: tamaño, columnas y qué tan reciente es. Se comprueba tras cada actualización y con una programación; un incumplimiento avisa una sola vez.",
+    "status": {
+      "ok": "Se cumple",
+      "breached": "Incumplido",
+      "error": "No se pudo comprobar"
+    },
+    "lastCheck": "Última comprobación {{when}}",
+    "breachSince": "incumplido desde {{when}}",
+    "violations": "Incumplimientos",
+    "wholeTable": "Tabla",
+    "minRows": "Filas mínimas",
+    "maxRows": "Filas máximas",
+    "change": "Mayor cambio de filas (%)",
+    "sla": "Límite de frescura (horas)",
+    "slaHint": "Horas desde la última actualización de los datos.",
+    "maxAge": "Valor más reciente de como mucho (horas)",
+    "dateColumn": "Columna de fecha",
+    "columns": "Columnas (JSON)",
+    "columnsHint": "[{\"name\": \"id\", \"dtype\": \"int\", \"nullable\": false}]",
+    "columnsJsonError": "Las columnas no son una lista JSON válida.",
+    "onRefresh": "Comprobar tras cada actualización o ejecución de modelo",
+    "alertWebhook": "Enviar un webhook",
+    "alertEmail": "Enviar un correo",
+    "schedule": "Comprobar también con una programación",
+    "nextRun": "Próxima comprobación {{when}}",
+    "freq": {
+      "off": "Desactivada",
+      "hourly": "Cada hora",
+      "daily": "Cada día",
+      "weekly": "Cada semana"
+    },
+    "create": "Crear contrato",
+    "save": "Guardar contrato",
+    "suggest": "Proponer a partir de los datos",
+    "suggested": "Propuesta rellenada. Revísala y guarda cuando sea correcta.",
+    "check": "Comprobar ahora",
+    "remove": "Quitar contrato",
+    "removeConfirm": "¿Quitar este contrato de datos y su historial?",
+    "history": "Comprobaciones recientes",
+    "trigger": {
+      "refresh": "tras actualizar",
+      "schedule": "programada",
+      "manual": "manual",
+      "transform": "tras un modelo"
+    },
+    "violationCount_one": "{{count}} incumplimiento",
+    "violationCount_other": "{{count}} incumplimientos"
+  },
+  "sync": {
+    "title": "Sincronización incremental",
+    "intro": "Lee solo las filas nuevas en cada actualización en vez de toda la tabla.",
+    "mode": "Modo",
+    "modes": {
+      "full": "Leer todo",
+      "incremental": "Filas nuevas, combinadas por clave",
+      "append": "Filas nuevas, añadidas al final"
+    },
+    "cursor": "Columna cursor",
+    "cursorHint": "Una columna que solo crece, como updated_at o id.",
+    "keys": "Columnas clave",
+    "position": "Posición alcanzada: {{cursor}} · última lectura: {{rows}} filas",
+    "save": "Guardar sincronización",
+    "readAll": "Actualizar y leer todo",
+    "reset": "Olvidar la posición"
+  }
+}

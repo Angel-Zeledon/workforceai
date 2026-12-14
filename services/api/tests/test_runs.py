@@ -391,3 +391,19 @@ def test_list_workspace_runs(client: TestClient) -> None:
     )
     other = {"Authorization": f"Bearer {login.json()['access_token']}"}
     assert client.get(f"/api/v1/workspaces/{ws_id}/runs", headers=other).status_code in (403, 404)
+
+
+def test_estimate_endpoint(client: TestClient) -> None:
+    tok = _bootstrap(client)
+    h = _headers(tok)
+    ws_id = client.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    body = {"workspace_id": ws_id, "task": "classification", "n_rows": 5000, "n_cols": 12, "n_models": 3}
+    r = client.post("/api/v1/runs/estimate", json=body, headers=h)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["basis"] == "heuristic" and 0 < j["low"] < j["expected"] < j["high"]
+    assert client.post("/api/v1/runs/estimate", json=body).status_code == 401
+    bad = client.post("/api/v1/runs/estimate", json={**body, "task": "nope"}, headers=h)
+    assert bad.status_code == 422 and bad.json()["code"] == "estimate_unknown_task"
+    missing = client.post("/api/v1/runs/estimate", json={**body, "workspace_id": "x"}, headers=h)
+    assert missing.status_code == 404

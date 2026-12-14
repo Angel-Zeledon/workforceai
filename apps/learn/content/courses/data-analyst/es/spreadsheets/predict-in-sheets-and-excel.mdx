@@ -1,0 +1,47 @@
+---
+sourceHash: "45d88ca3a16f"
+title: "Predice desde una celda con =PREDECIR() en Sheets y Excel"
+description: "Instala las fórmulas, guarda una clave solo de predicción y puntúa un rango con un modelo desplegado."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/sheets-and-excel", "api/api-keys"]
+checkpoint: "Deberías ver una columna de predicciones junto a tus datos, encabezada por prediccion, producida por una fórmula en una celda."
+---
+
+En este paso llamarás a un modelo desplegado desde una fórmula de hoja de cálculo. Importa porque tus colegas ya viven en la hoja de cálculo y un ciclo de exportar, puntuar y pegar no escala.
+
+## La idea
+
+Tres funciones llaman a un modelo desplegado desde una celda: `PREDECIR(endpoint, rango)` devuelve la predicción de cada fila, `PREDECIR_PROB(endpoint, rango, [clase])` devuelve la probabilidad de una clase (o la confianza en la clase predicha) y `PREDECIR_DECISION(endpoint, rango)` devuelve sí o no según la regla de acción del despliegue. En Google Sheets son `=PREDECIR()` y similares; en Excel viven en el espacio `MLFLOW`: `=MLFLOW.PREDECIR()`. La hoja no necesita el orden de columnas del modelo: los encabezados se emparejan por nombre, sin distinguir mayúsculas, acentos, espacios ni guiones.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el despliegue (debe estar en modo **Clave de API** o público) y su pestaña **Sheets y Excel**. Muestra los pasos de instalación con tu endpoint y el orden de columnas del modelo ya rellenados, las fórmulas para copiar y una hoja de ejemplo para descargar.
+2. Pulsa **Crear clave de API con permiso predict** y copia la clave; se muestra una vez. Una clave que solo puede predecir es todo lo que necesita la hoja.
+3. En Google Sheets elige **Extensiones**, **Apps Script**, pega el script de la pestaña y guarda. Recarga: aparece un menú **mymlflow**; elige **Clave de API** y pégala. La clave se queda en las propiedades de tu script, nunca en la hoja.
+4. En Excel elige **Insertar**, **Complementos**, **Mis complementos**, **Cargar mi complemento**, sube el manifiesto de la pestaña, abre el panel **mymlflow** en la pestaña **Inicio** y pega la clave.
+5. Junto a tus datos escribe `=PREDECIR("my-model", A1:D100)` (Sheets) o `=MLFLOW.PREDECIR("my-model", A1:D100)` (Excel); la primera fila del rango contiene los nombres de columna. Prueba `PREDECIR_PROB` y, con la regla de acción activada en el **Resumen** del despliegue, `PREDECIR_DECISION`.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Usar una clave con más alcance que el de predecir. Una hoja filtrada no debería poder hacer nada más.
+- Olvidar la fila de encabezados en el rango. El modelo necesita los nombres de columna.
+- Esperar que `PREDECIR_DECISION` funcione con la regla de acción apagada. La celda lo dice.
+
+## Si vienes de…
+
+- **Excel.** Las fórmulas de previsión y regresión integradas ajustan un modelo dentro del libro. Aquí el modelo se entrena y se gobierna en otro sitio y la celda es solo su cliente, así que todos obtienen la misma respuesta.
+- **Google Sheets.** Las funciones son funciones personalizadas de Apps Script, así que se comportan como las que quizá hayas escrito. El script viene dado y la clave queda fuera de la hoja.
+- **Power BI.** Allí la puntuación suele pasar por un paso de IA en una actualización de datos. Aquí la puntuación es una función en la celda, en vivo para un rango.

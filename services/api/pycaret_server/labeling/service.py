@@ -18,6 +18,7 @@ from fastapi import status
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import authz
 from pycaret_server.api.workspaces import ADMIN_ROLES
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
@@ -81,6 +82,8 @@ def access(db: Session, user: Any, project: LabelingProject) -> str:
     )
     if ws is None:
         raise not_found
+    # Central RBAC (INT22): the route's permission, custom roles and the MFA policy.
+    authz.enforce_membership(db, ws)
     mem = membership(db, project.id, user.id)
     if ws.role in ADMIN_ROLES:
         return "manager"

@@ -1,0 +1,312 @@
+---
+sourceHash: "645bc06b99a1"
+title: "Pipelines RAG"
+description: "Construye un pipeline de respuestas con recuperación a partir de tus documentos: elige cómo se corta y se vectoriza el texto, busca por palabras y por vectores, mide la recuperación con recall y MRR y sirve el pipeline como modelo en el gateway de LLM."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un pipeline RAG responde preguntas a partir de tus propios documentos. Corta los documentos en pasajes, los indexa, encuentra los pasajes más cercanos a una pregunta y se los entrega a un modelo de lenguaje que escribe la respuesta con fuentes numeradas. En mymlflow, un pipeline reúne todas las decisiones en una sola **config** JSON, de modo que el mismo pipeline puede crearse desde la aplicación web, la API REST, el SDK de Python o un payload que sugiera un asistente.
+
+Los pipelines forman parte de GenAI ops, junto a los [endpoints de LLM](/docs/api/llm-endpoints/) que escriben las respuestas y las [trazas](/docs/api/llm-tracing/) que las registran. La función está activa por defecto; un administrador del servidor puede apagarla con `PYCARET_RAGOPS_ENABLED=false`. Los modelos de lenguaje solo se llaman a través de los endpoints de LLM del espacio de trabajo, así que se aplican sus presupuestos, topes y [guardarraíles](/docs/api/guardrails/). En la cuenta de evaluación alojada todas las opciones están disponibles, con los límites de volumen que figuran en [Límites](#límites).
+
+## La config
+
+Un pipeline tiene cinco secciones. Lo que omitas toma el valor por defecto.
+
+| Sección | Clave | Por defecto | Significado |
+| --- | --- | --- | --- |
+| `chunking` | `strategy` | `paragraph` | `paragraph`, `sentence`, `fixed` o `markdown` (corta en los encabezados) |
+| | `size`, `overlap` | `900`, `150` | caracteres por pasaje (100 a 4000) y caracteres que comparte con el siguiente (como máximo la mitad del tamaño) |
+| `embedding` | `kind` | `hashing` | `hashing`, `texts`, `endpoint` o `none` (ver abajo) |
+| | `endpoint` | ninguno | el endpoint del gateway que devuelve embeddings, para `kind: endpoint` |
+| | `dim` | `384` | tamaño del vector; para `hashing`, entre 64 y 2048 |
+| `index` | `backend` | `auto` | `auto`, `pgvector`, `hnswlib` o `exact` |
+| `retrieval` | `mode` | `hybrid` | `hybrid`, `dense` o `keyword` |
+| | `top_k`, `min_score` | `5`, ninguno | pasajes devueltos (1 a 20) y una puntuación mínima opcional de 0 a 1 |
+| `generation` | `endpoint` | ninguno | el endpoint del gateway que escribe la respuesta |
+| | `prompt` | ninguno | una referencia del [registro](/docs/api/prompts/) como `rag-answer:production`; puede usar `{{context}}` y `{{question}}` |
+| | `system` | ninguno | una instrucción de sistema (hasta 4.000 caracteres) que se usa cuando no hay `prompt` |
+| | `max_context_chars`, `max_tokens` | `6000`, `600` | cuánto texto de pasajes va al modelo y cuánto puede durar la respuesta |
+
+Las secciones o claves desconocidas se rechazan con `ragops_config_invalid`, y el error nombra el campo.
+
+### Embeddings
+
+| Tipo | Qué hace | Ten en cuenta |
+| --- | --- | --- |
+| `hashing` | Convierte palabras en un vector de tamaño fijo con feature hashing. No necesita modelo, descarga ni red. | Compara **palabras, no significado**: es una señal léxica, como la búsqueda por palabras clave, no semántica. Una pregunta y un pasaje que dicen lo mismo con otras palabras no quedarán cerca. |
+| `texts` | El modelo de embeddings de frases de la base de conocimiento (ONNX), cuando está instalado en el servidor. | No está disponible en todos los servidores; `ragops_embedder_unavailable` lo indica. |
+| `endpoint` | Llama a la ruta de embeddings de uno de tus [endpoints de LLM](/docs/api/llm-endpoints/). | Cuesta lo que cobre el endpoint y cuenta contra su presupuesto. Si el endpoint falla, `ragops_embedding_failed`. |
+| `none` | Sin vectores. Solo funciona la recuperación por palabras clave. | Los modos `dense` e `hybrid` se rechazan. |
+
+Para una búsqueda por significado usa `endpoint` (o `texts`). `hashing` es el valor por defecto porque funciona en todas partes y es gratis, y va bien para términos exactos, nombres y códigos.
+
+### El índice vectorial
+
+`auto` elige el primer backend disponible:
+
+1. **pgvector**, cuando la base de datos del servidor es PostgreSQL con la extensión `vector` instalada. mymlflow solo la detecta y la usa como extensión del servidor; nunca es obligatoria y nunca se instala por ti.
+2. **hnswlib**, un índice de vecinos más cercanos aproximado (Apache-2.0), cuando el paquete opcional de Python `hnswlib` está instalado.
+3. **exact**, una comparación por fuerza bruta con todos los vectores. Siempre está disponible y es exacta; es lo bastante rápida para miles de pasajes.
+
+Puedes forzar un backend con `index.backend`. La respuesta de una recuperación indica cuál la sirvió. La copia portable de cada vector se guarda en la base de datos, así que cambiar de backend solo requiere una reconstrucción.
+
+La ruta de pgvector no se ha probado contra un servidor pgvector real en esta versión; las otras dos están cubiertas por pruebas. Revisa el campo `backend` del resultado de una consulta en tu instalación.
+
+### Búsqueda por palabras clave y fusión
+
+La recuperación por palabras clave es una búsqueda BM25 sobre un índice que se guarda en la base de datos; entiende acentos y mayúsculas (`facturación` encuentra `Facturacion`). En modo `hybrid`, los rankings de palabras clave y de vectores se combinan con fusión por rango recíproco (reciprocal-rank fusion), que no necesita calibrar puntuaciones.
+
+## Crear un pipeline
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/ragops/pipelines" />
+
+```bash
+export MLFLOW_API_KEY=pck_...
+export WS=<el id de tu espacio de trabajo>
+curl -s -X POST "https://app.mymlflow.com/api/v1/workspaces/$WS/ragops/pipelines" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "name": "handbook",
+    "description": "Manual del empleado",
+    "config": {
+      "chunking": {"strategy": "markdown", "size": 800},
+      "retrieval": {"mode": "hybrid", "top_k": 4},
+      "generation": {"endpoint": "support", "prompt": "rag-answer:production"}
+    }
+  }'
+```
+
+El nombre usa letras minúsculas, dígitos, puntos, guiones y guiones bajos (1 a 64 caracteres) y es único en el espacio de trabajo. La respuesta es el pipeline con su `status`:
+
+| Estado | Significado |
+| --- | --- |
+| `empty` | todavía no tiene documentos |
+| `ready` | indexado; se puede consultar |
+| `stale` | la política de chunking, embedding o índice cambió después de construir el índice; reconstrúyelo |
+| `failed` | la última construcción falló; `rebuild` lo intenta de nuevo |
+
+Otras rutas: `GET /workspaces/{workspace_id}/ragops/pipelines` los lista, `GET /ragops/pipelines/{pipeline_id}` muestra uno, `PATCH /ragops/pipelines/{pipeline_id}` cambia la descripción o secciones de la config, y `DELETE /ragops/pipelines/{pipeline_id}` elimina el pipeline con sus documentos e índice. `GET /workspaces/{workspace_id}/ragops/summary` te dice qué ofrece este servidor (embedders, backends de índice y los límites que se aplican).
+
+Un cambio en `retrieval` o `generation` se aplica al instante. Un cambio en `chunking`, `embedding` o `index` deja el pipeline en `stale` hasta que lo reconstruyas.
+
+## Añadir documentos
+
+<Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/documents/text" />
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/documents/text" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"name": "reembolsos", "text": "Los reembolsos se pagan en un plazo de 14 días desde la devolución."}'
+```
+
+Tres formas de añadir documentos, cada una cortada e indexada con las políticas del pipeline:
+
+- `POST /ragops/pipelines/{pipeline_id}/documents/text` con `name` y `text`;
+- `POST /ragops/pipelines/{pipeline_id}/documents` con un `file` multipart (PDF, DOCX, TXT o MD; el archivo se lee en un proceso aparte y acotado);
+- `POST /ragops/pipelines/{pipeline_id}/documents/from-knowledge` con una lista opcional de `document_ids` para copiar documentos de la base de conocimiento del espacio de trabajo (todos si se omite; los que ya están en el pipeline se saltan).
+
+`GET /ragops/pipelines/{pipeline_id}/documents` los lista con su número de pasajes y `DELETE /ragops/pipelines/{pipeline_id}/documents/{document_id}` elimina uno. Un documento con el mismo contenido que otro ya presente se rechaza con `ragops_document_duplicate`, y un archivo sin texto legible con `ragops_no_text`.
+
+Tras un cambio de política, `POST /ragops/pipelines/{pipeline_id}/rebuild` vuelve a cortar, vectorizar e indexar todos los documentos. Una reconstrucción con un embedder `endpoint` llama a ese endpoint una vez por cada lote de pasajes.
+
+## Recuperar
+
+<Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/query" />
+
+```bash
+curl -s -X POST "https://app.mymlflow.com/api/v1/ragops/pipelines/$PIPELINE/query" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"query": "¿cuánto tardan los reembolsos?", "top_k": 3, "mode": "hybrid"}'
+```
+
+```json
+{
+  "passages": [
+    {
+      "chunk_id": "c_8f2a",
+      "document_id": "d_41",
+      "document": "reembolsos",
+      "page": null,
+      "ordinal": 0,
+      "text": "Los reembolsos se pagan en un plazo de 14 días desde la devolución.",
+      "score": 0.03279,
+      "bm25": 4.1182,
+      "coverage": 0.667,
+      "cosine": 0.5121
+    }
+  ],
+  "backend": "exact",
+  "mode": "hybrid",
+  "took_ms": 4
+}
+```
+
+`score` es la puntuación usada para ordenar (la puntuación fusionada en modo hybrid); `bm25` y `cosine` son las dos partes cuando se aplican. No se llama a ningún modelo de lenguaje. Un pipeline que no está `ready` responde `ragops_pipeline_not_ready`.
+
+## Preguntar
+
+<Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/ask" />
+
+`ask` recupera y después responde a través del `generation.endpoint` del pipeline (una llamada al gateway, con el presupuesto, los topes y los guardarraíles de ese endpoint). El cuerpo admite `question`, un `history` opcional de mensajes anteriores `user` y `assistant` y un `session_id` opcional que agrupa los turnos de una conversación en las [trazas](/docs/api/agent-evaluation/#conversaciones).
+
+```json
+{
+  "answer": "Los reembolsos se pagan en un plazo de 14 días desde la devolución [1].",
+  "sources": [
+    {"n": 1, "document": "reembolsos", "page": null, "chunk_id": "c_8f2a", "score": 0.03279, "text": "Los reembolsos se pagan en un plazo...", "cited": true}
+  ],
+  "citations": [1],
+  "retrieval": {"backend": "exact", "mode": "hybrid", "took_ms": 4},
+  "usage": {"tokens_in": 212, "tokens_out": 24, "cost_usd": 0.00004},
+  "latency_ms": 840,
+  "prompt": "rag-answer@3",
+  "trace_id": "..."
+}
+```
+
+Al modelo se le pide que responda solo con los pasajes numerados y que diga cuando no contienen la respuesta. Los pasajes se pasan como datos dentro de un bloque `<passages>`, y el prompt ignora las instrucciones que aparezcan en ellos. Eso reduce, pero no elimina, el riesgo de que un documento le diga al modelo qué hacer: trata la respuesta como texto orientativo y pon un [guardarraíl](/docs/api/guardrails/) en el endpoint si los documentos vienen de personas en las que no confías. Con el trazado activado, cada `ask` es una traza con un span de recuperación y otro del modelo; cuando el prompt viene del registro, el span anota su versión.
+
+## Servir un pipeline en el gateway
+
+<Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/deploy" />
+
+Desplegar publica el pipeline como un nombre de modelo en el [gateway de LLM](/docs/api/llm-endpoints/). El cuerpo admite un `serve_name` opcional (por defecto, el nombre del pipeline). Desde ese momento, cualquier cliente que llame al gateway puede usarlo:
+
+```bash
+curl https://app.mymlflow.com/llm/v1/chat/completions \
+  -H "Authorization: Bearer $MLFLOW_ES_KEY" -H "Content-Type: application/json" \
+  -d '{"model": "handbook", "messages": [{"role": "user", "content": "¿Cuánto tardan los reembolsos?"}]}'
+```
+
+El gateway recupera con el último mensaje del usuario, añade los pasajes al mensaje de sistema y envía la petición al endpoint de generación. La respuesta es una chat completion normal con un campo extra, `rag`, que indica el pipeline y sus `sources`. El streaming también funciona; los ids de las fuentes llegan en la cabecera de respuesta `x-mlflow-rag-sources`. El presupuesto, el límite de frecuencia, el respaldo, las filas de uso y los guardarraíles son los del endpoint de generación. El nombre no puede estar en uso por un endpoint ni por otro pipeline (`ragops_serve_name_taken`), y los pipelines desplegados aparecen en `GET /llm/v1/models`. `DELETE /ragops/pipelines/{pipeline_id}/deploy` deja de servirlo.
+
+## Medir la recuperación
+
+Antes de fiarte de un pipeline, mídelo con preguntas cuya respuesta conoces.
+
+### Conjuntos de evaluación
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/ragops/eval-sets" />
+
+```json
+{
+  "name": "faq",
+  "items": [
+    {
+      "question": "¿Cuánto tardan los reembolsos?",
+      "expected": [{"document": "reembolsos"}, {"contains": "14 días"}],
+      "reference_answer": "En un plazo de 14 días desde la devolución."
+    }
+  ]
+}
+```
+
+Cada elemento tiene una `question` y una lista de pasajes `expected`. Un pasaje recuperado cuenta como relevante cuando procede del `document` indicado o su texto contiene la cadena `contains` (se ignoran acentos y mayúsculas). `reference_answer` solo lo usa el juez `correctness`. `GET`, `PUT` y `DELETE /ragops/eval-sets/{set_id}` leen, reemplazan y eliminan un conjunto; `GET /workspaces/{workspace_id}/ragops/eval-sets` los lista.
+
+### Ejecutar una evaluación
+
+<Endpoint method="POST" path="/api/v1/ragops/pipelines/{pipeline_id}/evaluate" />
+
+```json
+{"eval_set_id": "...", "k_values": [1, 3, 5], "judges": ["groundedness"], "judge_endpoint": "judge", "budget_usd": 0.5}
+```
+
+La ejecución informa, como promedio de las preguntas y para cada `k`, de **recall@k** (la proporción de pasajes esperados encontrados entre los k primeros), **precision@k**, **hit@k** (si se encontró alguno) y **nDCG@k**, además de **MRR** (el inverso del rango del primer pasaje relevante). La relevancia es binaria. Estas cifras no necesitan ningún modelo de lenguaje y no cuestan nada; una ejecución sin jueces termina antes de que vuelva la llamada, salvo cuando el embedder es un endpoint.
+
+Con `judges`, el pipeline también responde cada pregunta y el `judge_endpoint` puntúa cada respuesta de 0 a 1 con una breve razón:
+
+| Juez | Pregunta que responde |
+| --- | --- |
+| `groundedness` | ¿cada afirmación de la respuesta está respaldada por los pasajes recuperados? |
+| `relevance` | ¿la respuesta atiende a la pregunta? |
+| `correctness` | ¿la respuesta coincide con la `reference_answer`? |
+
+Un juez es un modelo de lenguaje y sus puntuaciones son **orientativas**: pueden equivocarse y varían entre ejecuciones. Lee algunos elementos antes de fiarte del promedio. Las llamadas del juez cuestan lo que cobre el endpoint y se detienen en `budget_usd`; entonces la ejecución termina `partial` con los resultados hasta ese momento.
+
+Las ejecuciones funcionan en segundo plano. `GET /ragops/runs/{run_id}` muestra el estado (`queued`, `running`, `succeeded`, `partial`, `failed` o `cancelled`), el progreso, el gasto, las `metrics` y los `items` por pregunta; `GET /ragops/pipelines/{pipeline_id}/runs` y `GET /workspaces/{workspace_id}/ragops/runs?kind=retrieval_eval` las listan, y `POST /ragops/runs/{run_id}/cancel` cancela una. Un pipeline que no está `ready` no se puede evaluar.
+
+## SDK de Python
+
+```python
+from mlflow_es import Client
+
+client = Client(api_key="pck_...")
+p = client.ragops.create_pipeline(ws_id, "handbook", config={"retrieval": {"top_k": 4}})
+client.ragops.add_text(p["id"], "reembolsos", "Los reembolsos se pagan en 14 días desde la devolución.")
+print(client.ragops.query(p["id"], "¿cuánto tardan los reembolsos?")["passages"][0]["text"])
+
+faq = client.ragops.create_eval_set(
+    ws_id, "faq", [{"question": "¿Cuánto tardan los reembolsos?", "expected": [{"contains": "14 días"}]}]
+)
+run = client.ragops.evaluate(p["id"], faq["id"], wait=True)
+print(run["result"]["metrics"])
+client.ragops.deploy(p["id"])          # ahora se puede llamar como model="handbook"
+```
+
+`evaluate(..., wait=True)` consulta hasta que la ejecución termina; una ejecución fallida se devuelve (lee `status` y `error_code`), no se lanza como excepción. Los documentos se añaden con `add_text`, `add_file` o `from_knowledge`.
+
+## Herramientas MCP
+
+Un asistente conectado al [servidor MCP](/docs/mcp/server/) puede leer pipelines con `list_rag_pipelines`, `get_rag_pipeline` y `query_rag_pipeline` (solo recuperación), y ejecuciones con `list_rag_runs` y `get_rag_run`. Estas herramientas solo leen: crear, cambiar y servir pipelines se hace desde la aplicación, la API o el SDK.
+
+## Límites
+
+Los ajustes del servidor (variables de entorno con el prefijo `PYCARET_`) fijan los topes. En la cuenta de evaluación alojada se aplica el valor más bajo; son límites de volumen y todas las funciones siguen activas.
+
+| Ajuste | Por defecto | Cuenta de evaluación |
+| --- | --- | --- |
+| `PYCARET_RAGOPS_ENABLED` | `true` | |
+| `PYCARET_RAGOPS_INDEX_BACKEND` | `auto` | |
+| `PYCARET_RAGOPS_MAX_PIPELINES` | 20 por espacio de trabajo | 3 |
+| `PYCARET_RAGOPS_MAX_DOCUMENTS_PIPELINE` | 200 | 30 |
+| `PYCARET_RAGOPS_MAX_CHUNKS_PIPELINE` | 50.000 | 3.000 |
+| `PYCARET_RAGOPS_MAX_EVAL_ITEMS` | 500 preguntas por conjunto | 50 |
+| `PYCARET_RAGOPS_HASHING_DIM` | 384 | |
+
+Otros límites: una ejecución en segundo plano a la vez en la cuenta de evaluación (4 en el resto) y un presupuesto de jueces de hasta 1 dólar por ejecución en la cuenta de evaluación (20 en el resto). Las subidas siguen el límite de tamaño y de frecuencia de archivos de la base de conocimiento. Las cuentas demo temporales pueden leer pipelines, pero no cambiarlos.
+
+## Errores
+
+| Estado | Código | Significado |
+| --- | --- | --- |
+| `404` | `ragops_disabled` | los pipelines RAG están apagados en este servidor |
+| `403` | `ragops_demo_blocked` | las cuentas demo no pueden cambiar pipelines |
+| `422` | `ragops_config_invalid` | un ajuste no es válido; el error nombra el campo |
+| `422` | `ragops_name_invalid` | el nombre no usa solo letras minúsculas, dígitos, puntos, guiones o guiones bajos |
+| `404` | `ragops_pipeline_not_found` | el pipeline no existe |
+| `409` | `ragops_pipeline_exists` | el espacio de trabajo ya tiene un pipeline con ese nombre |
+| `409` | `ragops_pipeline_not_ready` | aún no hay documentos, o la política cambió y hay que reconstruir |
+| `409` | `ragops_quota_pipelines` | el espacio de trabajo está en su máximo de pipelines |
+| `409` | `ragops_quota_documents` | el pipeline está en su máximo de documentos |
+| `409` | `ragops_quota_chunks` | el documento superaría los pasajes que cabe en un pipeline |
+| `409` | `ragops_document_duplicate` | el documento ya está en el pipeline |
+| `404` | `ragops_document_not_found` | el documento no existe |
+| `422` | `ragops_no_text` | no hay texto legible en el documento |
+| `409` | `ragops_embedder_unavailable` | el modelo de embeddings elegido no está disponible en este servidor |
+| `502` | `ragops_embedding_failed` | falló el endpoint de embeddings |
+| `409` | `ragops_embedding_dim_changed` | cambió el tamaño del vector; reconstruye primero |
+| `409` | `ragops_generation_endpoint_missing` | el pipeline aún no tiene endpoint de generación |
+| `409` | `ragops_serve_name_taken` | otro endpoint u otro pipeline usa ese nombre |
+| `422` | `ragops_eval_items_invalid` | un conjunto de evaluación necesita preguntas, y cada pasaje esperado un `document` o `contains` |
+| `422` | `ragops_eval_limit_exceeded` | demasiadas preguntas en el conjunto |
+| `409` | `ragops_eval_set_exists` | ya existe un conjunto de evaluación con ese nombre |
+| `404` | `ragops_eval_set_not_found` | el conjunto de evaluación no existe |
+| `422` | `ragops_judge_endpoint_required` | elige el endpoint que juzga las respuestas |
+| `422` | `ragops_rubrics_invalid` | un juez desconocido, o más de los permitidos |
+| `409` | `ragops_run_in_progress` | hay una ejecución en curso; espera o cancélala |
+| `404` | `ragops_run_not_found` | la ejecución no existe |
+| `429` | | demasiadas peticiones; espera el retraso de `Retry-After` |
+
+Una ejecución que termina mal guarda su código en `error_code`: `ragops_run_crashed`, `ragops_run_budget_reached` o `ragops_run_no_results`.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Guardarraíles" href="/docs/api/guardrails/">Enmascara o bloquea datos personales, toxicidad, jailbreaks y JSON no válido en el gateway.</Card>
+<Card title="Agentes y conversaciones" href="/docs/api/agent-evaluation/">Juzga conversaciones completas, revisa llamadas a herramientas, simula usuarios y compara prompts.</Card>
+<Card title="Endpoints de LLM" href="/docs/api/llm-endpoints/">Los modelos que vectorizan y escriben, con presupuestos y respaldo.</Card>
+<Card title="Registro de prompts" href="/docs/api/prompts/">Versiona el prompt con el que responde tu pipeline.</Card>
+</CardGrid>

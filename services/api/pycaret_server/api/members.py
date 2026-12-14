@@ -31,7 +31,7 @@ from pycaret_server import audit
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
-from pycaret_server.db import ApiKey, User, Workspace, WorkspaceMember, get_db
+from pycaret_server.db import ApiKey, User, Workspace, WorkspaceMember, WorkspaceRole, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 
@@ -46,6 +46,8 @@ Role = Literal[
     "project_admin",
     "ml_engineer",
     "data_scientist",
+    "analyst",
+    "annotator",
     "viewer",
     "service_account",
     "annotator",
@@ -58,6 +60,10 @@ class MemberRead(BaseModel):
     email: str  # output only; may be a reserved ``demo.invalid`` address
     display_name: str | None
     role: Role
+    custom_role_id: str | None = Field(
+        default=None, description="Custom role narrowing `role` (its base role)."
+    )
+    custom_role_name: str | None = None
     is_active: bool
     created_at: str
 
@@ -65,18 +71,29 @@ class MemberRead(BaseModel):
 class InviteRequest(BaseModel):
     email: EmailStr
     role: Role = Field(default="member")
+    custom_role_id: str | None = Field(
+        default=None,
+        description="Give a custom role of this workspace instead; `role` becomes its base role.",
+    )
 
 
 class PatchRoleRequest(BaseModel):
-    role: Role
+    role: Role | None = None
+    custom_role_id: str | None = Field(
+        default=None,
+        description="Give a custom role of this workspace; `role` becomes its base role.",
+    )
 
 
-def _serialise(m: WorkspaceMember, u: User) -> MemberRead:
+def _serialise(m: WorkspaceMember, u: User, role_names: dict[str, str] | None = None) -> MemberRead:
+    custom = getattr(m, "custom_role_id", None)
     return MemberRead(
         user_id=u.id,
         email=u.email,
         display_name=u.display_name,
         role=m.role,  # type: ignore[arg-type]
+        custom_role_id=custom,
+        custom_role_name=(role_names or {}).get(custom) if custom else None,
         is_active=u.is_active,
         created_at=m.created_at.isoformat(),
     )
@@ -85,6 +102,33 @@ def _serialise(m: WorkspaceMember, u: User) -> MemberRead:
 def ws_owner_id(db: Session, workspace_id: str) -> str | None:
     """The owner of record (``Workspace.created_by``); only a transfer changes it."""
     return db.scalar(select(Workspace.created_by).where(Workspace.id == workspace_id))
+
+
+def _role_names(db: Session, workspace_id: str) -> dict[str, str]:
+    return {
+        r.id: r.name
+        for r in db.scalars(select(WorkspaceRole).where(WorkspaceRole.workspace_id == workspace_id))
+    }
+
+
+def _resolve_role(
+    db: Session, workspace_id: str, role: str | None, custom_role_id: str | None
+) -> tuple[str, str | None]:
+    """``(role, custom_role_id)`` to store: a custom role stores its base role."""
+    if custom_role_id:
+        cr = db.get(WorkspaceRole, custom_role_id)
+        if cr is None or cr.workspace_id != workspace_id:
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND, "custom_role_not_found", "custom role not found"
+            )
+        return cr.base_role, cr.id
+    if role is None:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "role_or_custom_role_required",
+            "give a role or a custom role",
+        )
+    return role, None
 
 
 def _admin_count(db: Session, workspace_id: str) -> int:
@@ -128,7 +172,8 @@ def list_members(
         .where(WorkspaceMember.workspace_id == workspace_id)
         .order_by(WorkspaceMember.created_at.asc())
     ).all()
-    return [_serialise(m, u) for (m, u) in rows]
+    names = _role_names(db, workspace_id)
+    return [_serialise(m, u, names) for (m, u) in rows]
 
 
 @router.post("", response_model=MemberRead, status_code=status.HTTP_201_CREATED)
@@ -185,12 +230,13 @@ def invite_member(
 
     from pycaret_server.api.workspaces import VALID_ROLES
 
-    if payload.role not in VALID_ROLES:
+    new_role, custom_id = _resolve_role(db, workspace_id, payload.role, payload.custom_role_id)
+    if new_role not in VALID_ROLES:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "invalid_role_role_valid_valid_roles",
-            f"invalid role {payload.role!r}; valid: {sorted(VALID_ROLES)}",
-            role=payload.role,
+            f"invalid role {new_role!r}; valid: {sorted(VALID_ROLES)}",
+            role=new_role,
             valid_roles=sorted(VALID_ROLES),
         )
 
@@ -201,7 +247,8 @@ def invite_member(
     m = WorkspaceMember(
         workspace_id=workspace_id,
         user_id=target.id,
-        role=payload.role,
+        role=new_role,
+        custom_role_id=custom_id,
     )
     db.add(m)
     audit.record_event(
@@ -212,11 +259,11 @@ def invite_member(
         workspace_id=workspace_id,
         target_type="user",
         target_id=target.id,
-        payload={"email": target.email, "role": payload.role},
+        payload={"email": target.email, "role": new_role, "custom_role_id": custom_id},
     )
     db.commit()
     db.refresh(m)
-    return _serialise(m, target)
+    return _serialise(m, target, _role_names(db, workspace_id))
 
 
 @router.patch("/{user_id}", response_model=MemberRead)
@@ -244,17 +291,19 @@ def change_role(
 
     from pycaret_server.api.workspaces import ADMIN_ROLES, VALID_ROLES
 
-    if payload.role not in VALID_ROLES:
+    new_role, custom_id = _resolve_role(db, workspace_id, payload.role, payload.custom_role_id)
+    if new_role not in VALID_ROLES:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "invalid_role_role_valid_valid_roles",
-            f"invalid role {payload.role!r}; valid: {sorted(VALID_ROLES)}",
-            role=payload.role,
+            f"invalid role {new_role!r}; valid: {sorted(VALID_ROLES)}",
+            role=new_role,
             valid_roles=sorted(VALID_ROLES),
         )
 
-    # Last-admin guard: refuse if this change drops the admin-class count to 0.
-    is_demotion = m.role in ADMIN_ROLES and payload.role not in ADMIN_ROLES
+    # Last-admin guard: refuse if this change drops the admin-class count to 0
+    # (an admin-based custom role still counts as admin-class here).
+    is_demotion = m.role in ADMIN_ROLES and new_role not in ADMIN_ROLES
     if is_demotion and _admin_count(db, workspace_id) <= 1:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -262,14 +311,15 @@ def change_role(
             "cannot demote the last admin of this workspace",
         )
 
-    if user_id == ws_owner_id(db, workspace_id) and payload.role not in ADMIN_ROLES:
+    if user_id == ws_owner_id(db, workspace_id) and new_role not in ADMIN_ROLES:
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "workspace_owner_cannot_be_demoted",
             "the workspace owner cannot be demoted; transfer ownership first",
         )
-    old_role = m.role
-    m.role = payload.role
+    old_role, old_custom = m.role, m.custom_role_id
+    m.role = new_role
+    m.custom_role_id = custom_id
     audit.record_event(
         db,
         "member.role.change",
@@ -278,7 +328,12 @@ def change_role(
         workspace_id=workspace_id,
         target_type="user",
         target_id=user_id,
-        payload={"from": old_role, "to": payload.role},
+        payload={
+            "from": old_role,
+            "to": new_role,
+            "custom_role_from": old_custom,
+            "custom_role_to": custom_id,
+        },
     )
     db.commit()
     db.refresh(m)
@@ -287,7 +342,7 @@ def change_role(
         raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR, "user_disappeared", "user disappeared"
         )
-    return _serialise(m, target)
+    return _serialise(m, target, _role_names(db, workspace_id))
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

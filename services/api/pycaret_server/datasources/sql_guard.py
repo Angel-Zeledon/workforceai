@@ -45,7 +45,7 @@ from pycaret_server.datasources.base import DatasourceDriverError
 MAX_QUERY_CHARS = 20_000
 
 SQL_DIALECTS = frozenset(
-    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery"}
+    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery", "spark", "databricks"}
 )
 
 
@@ -211,6 +211,24 @@ _FORBIDDEN_PREFIXES = (
     "SYSTEM$",
 )
 
+# Databricks SQL functions that call out, spend money or run JVM code from a query.
+_DATABRICKS_FORBIDDEN = frozenset(
+    {
+        "HTTP_REQUEST",
+        "AI_QUERY",
+        "AI_GENERATE_TEXT",
+        "REFLECT",
+        "TRY_REFLECT",
+        "JAVA_METHOD",
+        "READ_FILES",
+        "READ_KAFKA",
+        "READ_KINESIS",
+        "READ_PUBSUB",
+        "STREAM",
+        "REMOTE_QUERY",
+    }
+)
+
 # T-SQL table / locking hints (``WITH (...)`` is rejected separately).
 _SQLSERVER_HINTS = frozenset(
     {
@@ -245,8 +263,12 @@ _SQLSERVER_FORBIDDEN = frozenset(
     }
 )
 
-_DOLLAR_DIALECTS = frozenset({"postgres", "redshift", "snowflake"})
-_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery"})
+# Spark SQL substitutes ``${var}`` (session configuration) into the text, so
+# ``$`` is refused there too.
+_DOLLAR_DIALECTS = frozenset({"postgres", "redshift", "snowflake", "spark"})
+_BACKTICK_DIALECTS = frozenset({"mysql", "bigquery", "spark", "databricks"})
+# Spark SQL: functions that call arbitrary Java methods on the cluster.
+_SPARK_FORBIDDEN = frozenset({"REFLECT", "JAVA_METHOD", "TRY_REFLECT", "CACHE", "UNCACHE", "MSCK"})
 _BLANKS = " \t\r\n"
 _WS = frozenset(_BLANKS)
 
@@ -298,7 +320,8 @@ def _scan_quoted(sql: str, i: int, quote: str, dialect: str) -> tuple[int, str]:
     while j < n:
         if sql[j] == quote:
             if j + 1 < n and sql[j + 1] == quote:
-                if dialect == "bigquery":
+                # Spark SQL reads 'a''b' as two adjacent literals ("ab"), not an escape.
+                if dialect in ("bigquery", "spark"):
                     raise _reject(
                         "Doubled or triple quotes are not allowed in BigQuery queries. "
                         "Use the other quote character to include a quote."
@@ -349,7 +372,7 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 "The $ character is not allowed here (dollar-quoted strings, "
                 "SYSTEM$ functions and variables are not supported)."
             )
-        if c in "{}" and dialect in ("sqlserver", "mysql"):
+        if c in "{}" and dialect in ("sqlserver", "mysql", "spark"):
             raise _reject("Curly braces (ODBC escape sequences) are not allowed.")
         if c == "`" and dialect not in _BACKTICK_DIALECTS:
             raise _reject("Backticks are not valid quotes for this database.")
@@ -490,7 +513,15 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
             code="sql_only_select",
         )
 
-    extra = _SQLSERVER_FORBIDDEN if dialect == "sqlserver" else frozenset()
+    extra = (
+        _SQLSERVER_FORBIDDEN
+        if dialect == "sqlserver"
+        else _SPARK_FORBIDDEN
+        if dialect == "spark"
+        else _DATABRICKS_FORBIDDEN
+        if dialect == "databricks"
+        else frozenset()
+    )
     # On Postgres / Redshift / MySQL a word glued to a period that is glued to a
     # name (``alias.load``, ``"t".load``) is always an identifier, never a statement
     # keyword; a qualified name that is *called* (``pg_catalog.set_config(``) is
@@ -615,7 +646,7 @@ def resolve_user_query(config: dict[str, Any], dialect: str) -> str | None:
 
 # ---------------------------------------------------------------- limits
 
-_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery"})
+_LIMIT_KINDS = frozenset({"postgres", "redshift", "mysql", "snowflake", "bigquery", "spark", "databricks"})
 
 
 def limited_select(dialect: str, query: str, n: int) -> str:
@@ -709,15 +740,17 @@ def guarded_engine(url: Any, dialect: str) -> Any:
     )
 
 
-def session_guard_statements(dialect: str) -> list[str]:
+def session_guard_statements(dialect: str, timeout_s: int | None = None) -> list[str]:
     """Statements run at the start of every transaction, before the user's query.
 
     The transaction is always rolled back, so a read-only transaction
     leaves nothing behind even if validation were bypassed. They are
     re-run for each user-SQL execution (preview and count each get their
     own transaction), so nothing the first statement changed carries over.
+    ``timeout_s`` overrides the statement timeout (a streamed extraction to
+    Parquet runs longer than a preview; see ``scale/extract.py``).
     """
-    qt = query_timeout_s()
+    qt = int(timeout_s) if timeout_s else query_timeout_s()
     if dialect == "postgres":
         return ["SET TRANSACTION READ ONLY", f"SET LOCAL statement_timeout = {qt * 1000}"]
     if dialect == "redshift":

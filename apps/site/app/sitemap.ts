@@ -21,6 +21,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       alternates: { languages: { en: `${SITE}/`, es: `${SITE}/es/` } },
     })),
   ];
+  for (const p of ['/features', '/es/features']) {
+    out.push({
+      url: `${SITE}${p}/`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.9,
+      alternates: { languages: { en: `${SITE}/features/`, es: `${SITE}/es/features/` } },
+    });
+  }
   for (const slug of allSlugs()) {
     const locales = LOCALES.filter((l) => hasTranslation(l, slug) && getDoc(l, slug)?.frontmatter.status !== 'stub');
     if (!locales.length) continue;

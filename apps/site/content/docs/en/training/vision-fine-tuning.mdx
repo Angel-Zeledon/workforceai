@@ -1,0 +1,20 @@
+---
+title: "Fine-tune an image model"
+description: "Teach a pre-trained image classifier or object detector your own pictures in four steps, and follow the training from the same screen."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+**Settings > Metrics > Fine-tune an image model** is a four-step wizard.
+
+1. **Base model.** Pick classification (one label per picture) or detection (boxes around objects), then a base model. Each card shows its size, the licence of the code and of the weights, whether commercial use is allowed and when the licence was checked. Weights that come with no licence of their own need you to confirm that you checked their terms.
+2. **Images.** Upload a zip or tar.gz. For classification, one folder per class inside `train/`. For detection, an `images/` folder and an `annotations.json` in COCO format.
+3. **Settings.** Name, project, and the numbers the server accepts, shown with their range: epochs, batch size, image size, learning rate, validation share and seed. Leave one blank for its default. Choose whether to use the GPU, which compute agent to use, an optional registry name and a time limit.
+4. **Review** and start.
+
+It runs as a training job on one of your compute agents. The list below the wizard shows the state, the last epoch, the final metrics and a **Cancel** button while it runs. A failed job shows its reason in your language.
+
+## Estimate and node logs
+
+The training job form shows the most the job can use before you start it. On the job page, a job with several nodes has chips above the log to show one node's output at a time.

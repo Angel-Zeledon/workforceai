@@ -1,0 +1,45 @@
+---
+sourceHash: "e69cd0a03f2e"
+title: "Linaje y búsqueda"
+description: "Mira de dónde viene cada elemento y qué depende de él, busca todos los tipos de elementos a la vez desde la paleta de comandos y vincula elementos a mano."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/deployment"
+---
+
+Todo lo que construyes en un espacio de trabajo es un elemento: fuentes de datos, versiones de datos, vistas de características, ejecuciones, modelos, despliegues, cuadernos, flujos de trabajo, prompts, índices RAG, paneles, consultas, informes y agentes. mymlflow los conecta en un solo grafo de linaje y los encuentra con una sola búsqueda.
+
+## Busca todo
+
+Pulsa `Ctrl+K` (`Cmd+K` en Mac) y escribe al menos dos letras. Además de páginas y acciones, la paleta lista elementos del espacio de trabajo agrupados por tipo. Las ejecuciones se encuentran por el inicio de su id. Con el cuadro vacío, la paleta muestra los elementos que abriste hace poco.
+
+Solo ves lo que tu rol permite: los elementos de proyectos que no puedes leer nunca aparecen. La misma búsqueda está disponible para scripts en `GET /api/v1/workspaces/{id}/search?q=...`.
+
+## Lee el linaje de un elemento
+
+Abre **Modelos, Linaje** para ver el grafo de todo el espacio de trabajo, o busca un elemento para centrarte en él. El grafo se lee de izquierda a derecha: las fuentes a la izquierda y, a la derecha, lo que depende de ellas. Los colores indican el grupo del elemento. Selecciona un elemento para ver sus detalles, abrir su página o centrar el grafo en él.
+
+Las páginas de detalle que muestran un botón **Linaje** abren un panel lateral con:
+
+- **Viene de**: todo con lo que se construyó el elemento, del más cercano al más lejano.
+- **Lo usan**: todo lo construido sobre él.
+- **Si esto cambia**: cuántas ejecuciones, modelos, despliegues, paneles, informes y agentes dependen de él.
+
+## Vincula elementos a mano
+
+Algunas conexiones no se ven solas, por ejemplo un cuaderno que lee una tabla. En el panel lateral, en **Vincular con otra cosa**, elige la dirección, el otro elemento y una relación como `feeds` o `reads`, y añade una nota si ayuda. El vínculo aparece en el grafo y en el recuento de impacto. Solo se pueden quitar los vínculos añadidos a mano.
+
+La evaluación permite un número limitado de vínculos manuales por espacio de trabajo; la página de uso muestra cuántos tienes.
+
+## Para desarrolladores
+
+El código que crea o ejecuta algo registra sus aristas con una sola llamada, y el grafo, el análisis de impacto y la búsqueda las recogen:
+
+```python
+from pycaret_server.entities import link
+
+link(db, ("notebook", notebook.id), ("data_source", source.id), "reads")
+```
+
+`link` es idempotente y deja el commit a quien la llama. Los tipos se declaran una sola vez en el registro de entidades (`pycaret_server/entities/registry.py`): columna de nombre, alcance de espacio de trabajo y proyecto, URL de la página y el permiso necesario para verlo.

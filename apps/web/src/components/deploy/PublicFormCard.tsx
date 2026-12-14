@@ -6,6 +6,7 @@
  *
  * The link is shown once, right after it is made (create or "New link").
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ClipboardList, Image as ImageIcon, Loader2, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -180,8 +181,7 @@ function FormEditor({
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-              {t('publicForm.formTitle')}
+            <HelpLabel help="deploy.pubFormTitle" label={t('publicForm.formTitle')} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
               <input
                 className={`${INPUT} mt-1 font-normal`}
                 maxLength={120}
@@ -191,11 +191,10 @@ function FormEditor({
                   setTitle(e.target.value);
                 }}
               />
-            </label>
+            </HelpLabel>
           </div>
           <div>
-            <label className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
-              {t('publicForm.formDescription')}
+            <HelpLabel help="deploy.pubFormDescription" label={t('publicForm.formDescription')} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
               <input
                 className={`${INPUT} mt-1 font-normal`}
                 maxLength={500}
@@ -205,7 +204,7 @@ function FormEditor({
                   setDescription(e.target.value);
                 }}
               />
-            </label>
+            </HelpLabel>
           </div>
         </div>
 
@@ -347,7 +346,8 @@ function FormEditor({
             </div>
             {decisionOn && (
               <div className="grid gap-2 sm:grid-cols-2">
-                <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+                <div className="flex items-center gap-1">
+                  <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                   {t('publicForm.decisionClass')}
                   <select
                     className={`${INPUT} mt-1 font-normal`}
@@ -361,7 +361,10 @@ function FormEditor({
                     ))}
                   </select>
                 </label>
-                <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+                  <HelpTip id="deploy.decisionRule" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                   {t('publicForm.decisionLimit')}
                   <input
                     className={`${INPUT} mt-1 font-normal`}
@@ -377,7 +380,10 @@ function FormEditor({
                     }
                   />
                 </label>
-                <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
+                  <HelpTip id="deploy.pubDecisionLimit" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                   {t('publicForm.decisionYes')}
                   <input
                     className={`${INPUT} mt-1 font-normal`}
@@ -386,6 +392,8 @@ function FormEditor({
                     onChange={(e) => setDecision({ ...decision, yes_text: e.target.value })}
                   />
                 </label>
+                  <HelpTip id="deploy.pubDecisionText" />
+                </div>
                 <label className="text-[12.5px] font-medium text-ink-700 dark:text-ink-200">
                   {t('publicForm.decisionNo')}
                   <input

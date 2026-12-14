@@ -3,6 +3,7 @@
  * (example, file, shop, a table already here), which column holds what, the
  * data doctor for questions that train a model, then "Get my answer".
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -26,7 +27,7 @@ import { CALENDAR_COUNTRIES } from '@/components/ForecastSettings.helpers';
 import { isFixApplied } from '@/components/preflight/preflightFixes';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { settingsPath } from '@/nav/settingsSections';
 import {
@@ -270,8 +271,7 @@ export function DataStep({
             {t('start.data.exampleIs', { name: template.title, minutes: template.minutes })}
           </p>
         ) : null}
-        <label className="mt-3 block max-w-md text-[13px] text-ink-700 dark:text-ink-200">
-          <span className="mb-1 block">{t('start.data.pickExisting')}</span>
+        <HelpLabel help="data.dataSource" className="mt-3 block max-w-md text-[13px] text-ink-700 dark:text-ink-200" label={<span className="mb-1 block">{t('start.data.pickExisting')}</span>}>
           <Select
             aria-label={t('start.data.pickExisting')}
             value={dataSourceId ?? ''}
@@ -284,7 +284,7 @@ export function DataStep({
               ...(sources.data ?? []).map((d) => ({ value: d.id, label: d.name })),
             ]}
           />
-        </label>
+        </HelpLabel>
         {example.error ? <p className="error mt-2">{errorMessage(example.error)}</p> : null}
       </Card>
 
@@ -305,7 +305,7 @@ export function DataStep({
                   const col = map[r.role];
                   const ok = !!col && !dup.includes(r.role);
                   return (
-                    <label key={r.role} className="block text-[13px] text-ink-700 dark:text-ink-200">
+                    <HelpLabel key={r.role} help="analysis.startColumnRole" className="block text-[13px] text-ink-700 dark:text-ink-200" label={
                       <span className="mb-1 flex items-center gap-1.5">
                         {ok ? (
                           <CircleCheck className="h-3.5 w-3.5 text-success-600" aria-hidden />
@@ -313,7 +313,7 @@ export function DataStep({
                           <CircleAlert className="h-3.5 w-3.5 text-danger-600" aria-hidden />
                         ) : null}
                         {roleLabel(r.role)}
-                      </span>
+                      </span>}>
                       <Select
                         aria-label={roleLabel(r.role)}
                         value={col ?? ''}
@@ -326,7 +326,7 @@ export function DataStep({
                           ...columns.map((c) => ({ value: c, label: c })),
                         ]}
                       />
-                    </label>
+                    </HelpLabel>
                   );
                 })}
               </div>
@@ -341,11 +341,7 @@ export function DataStep({
                 </p>
               ) : null}
               {template?.task === 'time_series' ? (
-                <label className="block max-w-xs text-[13px] text-ink-700 dark:text-ink-200">
-                  <span className="mb-1 flex items-center gap-1">
-                    {t('start.data.country')}
-                    <HelpTip id="workspace.startHolidays" />
-                  </span>
+                <HelpLabel help="workspace.startHolidays" className="block max-w-xs text-[13px] text-ink-700 dark:text-ink-200" label={<span className="mb-1 block">{t('start.data.country')}</span>}>
                   <Select
                     aria-label={t('start.data.country')}
                     value={country}
@@ -358,7 +354,7 @@ export function DataStep({
                       })),
                     ]}
                   />
-                </label>
+                </HelpLabel>
               ) : null}
               {trains && target && missing.length === 0 ? (
                 <div className="space-y-2 border-t border-[#f1f1f3] pt-3 dark:border-ink-800">

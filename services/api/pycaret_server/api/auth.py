@@ -371,12 +371,19 @@ def login(
             "sso_required",
             "Your workspace requires single sign-on. Sign in with your organization account.",
         )
+    # Second factor: the password was right; the session comes from /auth/login/mfa.
+    from pycaret_server import mfa as mfa_core
+    from pycaret_server.api.mfa import mfa_challenge
+
+    if mfa_core.has_factor(db, user.id):
+        raise mfa_challenge(db, user, auth_method="pwd")
 
     access_token = create_access_token(
         user_id=user.id,
         email=user.email,
         is_superuser=user.is_superuser,
         token_version=user.token_version or 0,
+        auth_method="pwd",
     )
     refresh_plain, refresh_hash, expires_at = create_refresh_token()
     db.add(
@@ -384,6 +391,8 @@ def login(
             user_id=user.id,
             refresh_token_hash=refresh_hash,
             expires_at=expires_at,
+            mfa=False,
+            auth_method="pwd",
         )
     )
     audit.record_event(
@@ -534,11 +543,16 @@ def refresh(
     session.revoked_at = now
     session.rotated_at = now
     new_plain, new_hash, new_expires = create_refresh_token()
+    # The session keeps how it started: a two-factor sign-in stays two-factor.
+    session_mfa = bool(getattr(session, "mfa", False))
+    session_method = getattr(session, "auth_method", None)
     db.add(
         UserSession(
             user_id=user.id,
             refresh_token_hash=new_hash,
             expires_at=demo.session_expiry(user, new_expires),
+            mfa=session_mfa,
+            auth_method=session_method,
         )
     )
     db.commit()
@@ -549,6 +563,8 @@ def refresh(
             email=user.email,
             is_superuser=user.is_superuser,
             token_version=user.token_version or 0,
+            mfa=session_mfa,
+            auth_method=session_method,
         ),
         refresh_token=new_plain,
         expires_in=settings.access_token_ttl_minutes * 60,
@@ -913,6 +929,14 @@ def delete_me(
     db.execute(
         delete(UserProjectState)
         .where(UserProjectState.user_id == user.id)
+        .execution_options(synchronize_session=False)
+    )
+    # nav-personas: the person's shell state (persona, recents, pins).
+    from pycaret_server.ui_state.models import UserUiState
+
+    db.execute(
+        delete(UserUiState)
+        .where(UserUiState.user_id == user.id)
         .execution_options(synchronize_session=False)
     )
 

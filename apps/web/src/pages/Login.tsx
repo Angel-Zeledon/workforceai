@@ -1,9 +1,12 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Building2, CircleAlert, Info } from 'lucide-react';
 import { authApi, ssoApi } from '@/api/endpoints';
+import type { TokenPair } from '@/api/types';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
@@ -14,6 +17,9 @@ import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
 import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { PasskeyButton } from '@/components/auth/PasskeyButton';
+import { mfaChallengeFrom, type MfaChallengeData, type MfaRestartCode } from '@/components/auth/mfaChallenge.helpers';
 
 /** Split-layout shell shared by Login and Signup. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -77,6 +83,8 @@ export function Login() {
   const googleEnabled = !!config.data?.google_enabled;
   const googleError = new URLSearchParams(loc.search).get('google_error');
   const ssoError = new URLSearchParams(loc.search).get('sso_error');
+  // Back from the identity provider's single logout.
+  const signedOutSso = new URLSearchParams(loc.search).get('signed_out') === '1';
 
   // Single sign-on is routed by the email's domain: once the address looks complete,
   // ask whether its organization signs in through its own identity provider.
@@ -98,19 +106,61 @@ export function Login() {
   const viaSso = ssoOn && looksLikeEmail && typed === email.trim() && !!discover.data?.sso;
   const ssoActive = viaSso && !usePassword;
 
+  // Second step when the account has two-factor authentication (401 `mfa_required`).
+  const [challenge, setChallenge] = useState<MfaChallengeData | null>(null);
+  const [mfaRestart, setMfaRestart] = useState<MfaRestartCode | null>(null);
+  const finish = (pair: TokenPair) => {
+    setTokens(pair);
+    // Back to the page that sent us here (path + query + hash), else home.
+    nav(returnPath(loc.state) ?? '/', { replace: true });
+  };
+
   const login = useMutation({
     mutationFn: () => authApi.login({ email, password }),
-    onSuccess: (pair) => {
-      setTokens(pair);
-      // Back to the page that sent us here (path + query + hash), else home.
-      nav(returnPath(loc.state) ?? '/', { replace: true });
+    onMutate: () => setMfaRestart(null),
+    onSuccess: finish,
+    onError: (err) => {
+      const next = mfaChallengeFrom(err);
+      if (next) setChallenge(next);
     },
   });
+  const loginError = login.error && !mfaChallengeFrom(login.error) ? login.error : null;
 
   if (sessionEnd === 'demoExpired') {
     return (
       <AuthShell>
         <DemoEnded allowSignup={allowSignup} />
+      </AuthShell>
+    );
+  }
+
+  if (challenge) {
+    return (
+      <AuthShell>
+        <MfaChallenge
+          mfaToken={challenge.mfaToken}
+          methods={challenge.methods}
+          onSuccess={finish}
+          onRestart={(code) => {
+            setChallenge(null);
+            setPassword('');
+            login.reset();
+            setMfaRestart(code);
+          }}
+        />
+        <p className="mt-5 text-center text-sm">
+          <button
+            type="button"
+            className="text-accent-700 underline hover:no-underline dark:text-accent-400"
+            onClick={() => {
+              setChallenge(null);
+              setPassword('');
+              login.reset();
+            }}
+          >
+            {t('mfa.backToSignIn')}
+          </button>
+        </p>
       </AuthShell>
     );
   }
@@ -131,6 +181,24 @@ export function Login() {
           <span>{sessionEnd === 'expired' ? t('login.expired') : t('login.signedOutElsewhere')}</span>
         </div>
       )}
+      {mfaRestart && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{t(`mfa.restart.${mfaRestart}`)}</span>
+        </div>
+      )}
+      {signedOutSso && !ssoError && (
+        <div
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100"
+        >
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{t('sso.signedOut')}</span>
+        </div>
+      )}
       {googleError && <GoogleError code={googleError} />}
       {ssoError && (
         <div
@@ -139,7 +207,9 @@ export function Login() {
         >
           <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
           <span>
-            <strong className="block font-medium">{t('sso.errors.title')}</strong>
+            <strong className="block font-medium">
+              {ssoError.startsWith('saml_logout') ? t('sso.errors.logoutTitle') : t('sso.errors.title')}
+            </strong>
             {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.unknown') })}
           </span>
         </div>
@@ -159,9 +229,9 @@ export function Login() {
         className="card space-y-5"
       >
         <div>
-          <label className="field" htmlFor="email">
+          <HelpLabel htmlFor="email" help="account.loginEmail">
             {t('fields.email', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id="email"
             type="email"
@@ -176,7 +246,7 @@ export function Login() {
           <div className="flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100">
             <Building2 size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span>
-              {t('sso.explain')}
+              {t('sso.explain')} <HelpTip id="account.sso" />
               {discover.data?.enforced && <span className="mt-1 block text-xs">{t('sso.enforcedNote')}</span>}
             </span>
           </div>
@@ -194,7 +264,7 @@ export function Login() {
           />
         </div>
         )}
-        {login.error && <p role="alert" className="error">{errorMessage(login.error)}</p>}
+        {loginError && <p role="alert" className="error">{errorMessage(loginError)}</p>}
         <button
           type="submit"
           className="btn-accent w-full"
@@ -216,6 +286,15 @@ export function Login() {
           </button>
         )}
       </form>
+      <div className="mt-4">
+        <PasskeyButton
+          onSuccess={finish}
+          onStart={() => {
+            setMfaRestart(null);
+            login.reset();
+          }}
+        />
+      </div>
       {demoEnabled && !demoRequested && (
         <div className="mt-5">
           <p className="mb-3 text-center text-xs uppercase tracking-wide muted">{t('demo.or')}</p>

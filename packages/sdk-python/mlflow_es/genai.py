@@ -300,6 +300,25 @@ class Traces:
     def judge_job(self, job_id: str) -> dict[str, Any]:
         return self._http.json("GET", f"genai/judge-jobs/{job_id}")
 
+    # --- online evaluation (read; rules are managed by workspace admins in the web app or API)
+
+    def online_rules(self, workspace_id: str) -> list[dict[str, Any]]:
+        """Online evaluation rules with their last-24-hour scores and any open alert."""
+        return self._http.json("GET", f"workspaces/{workspace_id}/genai/online-rules")
+
+    def online_series(
+        self, rule_id: str, *, bucket: str = "day", days: int = 7
+    ) -> dict[str, Any]:
+        """Verdicts of a rule per ``hour`` or ``day``: samples, mean score, pass rate."""
+        return self._http.json(
+            "GET", f"genai/online-rules/{rule_id}/series", params={"bucket": bucket, "days": days}
+        )
+
+    def online_alerts(self, workspace_id: str, *, status: str = "open") -> list[dict[str, Any]]:
+        return self._http.json(
+            "GET", f"workspaces/{workspace_id}/genai/online-alerts", params={"status": status}
+        )
+
 
 # ------------------------------------------------------------------- tracer
 

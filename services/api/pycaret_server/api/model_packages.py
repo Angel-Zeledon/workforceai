@@ -261,3 +261,54 @@ def server_model(package_id: str, payload: ServerModelIn, user: CurrentUser, db:
 
 
 __all__ = ["router"]
+
+
+class FromRunIn(BaseModel):
+    name: str = Field(min_length=1, max_length=128, description="Name of the registered model.")
+    path: str = Field(default="model", max_length=512, description="Folder of the run's files that holds MLmodel.")
+    environment_id: str | None = Field(default=None, max_length=64)
+    register: bool = True
+
+
+@router.post(
+    "/tracking/runs/{run_id}/model-package",
+    status_code=status.HTTP_201_CREATED,
+    summary="Make a model logged in the MLflow format servable",
+)
+def package_from_run(run_id: str, payload: FromRunIn, user: CurrentUser, db: DbDep) -> dict[str, Any]:
+    """Zip the run's model folder (its ``MLmodel`` file is read by our own reader) into a model package.
+
+    sklearn, xgboost, lightgbm, catboost and onnx flavors; a custom Python model is refused. The result
+    is served on a compute agent like any imported model.
+    """
+    from pycaret_server.tracking import mlflow_models
+    from pycaret_server.tracking import service as tsvc
+
+    _run, _tr, ws = tsvc.code_run(db, user, run_id, "editor")
+    require_workspace_writer(user, db, ws)
+    files = [(f.name, f.uri, int(f.size_bytes)) for f in tsvc.files_of(db, run_id)]
+    p = mlflow_models.package_from_files(
+        db, user, ws, files, payload.path.strip("/"), name=payload.name,
+        environment_id=payload.environment_id, register=payload.register,
+    )
+    return pkgsvc.serialise(db, p)
+
+
+@router.post(
+    "/tracking/models/{model_id}/model-package",
+    status_code=status.HTTP_201_CREATED,
+    summary="Make a logged model (MLflow format) servable",
+)
+def package_from_logged_model(model_id: str, payload: FromRunIn, user: CurrentUser, db: DbDep) -> dict[str, Any]:
+    """Same as the run variant, for a logged model whose files hold ``MLmodel`` at their root."""
+    from pycaret_server.tracking import mlflow_models
+    from pycaret_server.tracking import service as tsvc
+
+    m = tsvc.logged_model(db, user, model_id, "editor")
+    require_workspace_writer(user, db, m.workspace_id)
+    files = [(f.name, f.uri, int(f.size_bytes)) for f in tsvc.model_files(db, model_id)]
+    p = mlflow_models.package_from_files(
+        db, user, m.workspace_id, files, payload.path.strip("/") if payload.path != "model" else "",
+        name=payload.name, environment_id=payload.environment_id, register=payload.register,
+    )
+    return pkgsvc.serialise(db, p)

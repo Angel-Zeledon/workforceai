@@ -12,7 +12,9 @@ vi.mock('@/api/training', async (importOriginal) => ({
 
 const AT = '2026-12-01T10:00:00Z';
 
-beforeEach(() => logsMock.mockReset());
+beforeEach(() => {
+  logsMock.mockReset();
+});
 
 describe('<TrainingLogsPanel>', () => {
   it('polls with the cursor, appends new lines and stops when the job is done', async () => {
@@ -55,7 +57,7 @@ describe('<TrainingLogsPanel>', () => {
     logsMock
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce({ lines: [{ seq: 1, node: 0, stream: 'stdout', text: 'back', at: AT }], next: 1, done: true });
-    render(<TrainingLogsPanel jobId="j2" intervalMs={5} />);
+    render(<TrainingLogsPanel jobId="j2" intervalMs={150} />); // long enough to see the alert before the retry clears it
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(await screen.findByText('back')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());

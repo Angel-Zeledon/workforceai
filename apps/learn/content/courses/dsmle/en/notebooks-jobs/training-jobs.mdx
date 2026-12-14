@@ -1,0 +1,44 @@
+---
+title: "Submit a training job from your code"
+description: "Run your own training command on your machines, with an environment, data inputs, GPUs and a model to register."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/custom-jobs", "training/environments"]
+checkpoint: "You should see a training job whose log streams in, a Results section with metrics, and a model package or a registered model version when it finishes."
+---
+
+In this step you will submit a job that runs your own training script on a compute agent. It matters because AutoML covers the common cases, and real projects also need a custom loss, a deep network or a training loop you already have.
+
+## The idea
+
+A **training job** is your command plus everything it needs to run the same way again: the **source** (a linked Git repository and ref, or an uploaded folder), an **environment**, the **data** it reads, its **hyperparameters**, the **resources** it asks for and a **timeout**. It runs only on your own compute agents, which connect out to mymlflow, so the application server never runs your code. Logs stream back, the metrics your code reports are kept, and if the code writes a model package the job can register it as a new model version.
+
+## Step by step
+
+<Steps>
+
+1. In the project, open **Training jobs** and select **New training job**. Give it a **Name**.
+2. Under **Where the code comes from**, choose **Git repository** (pick the repository and the **Branch, tag or commit**) or **Upload a folder** (a .zip or .tar.gz). Type the **Command**, for example `python train.py --epochs 10`.
+3. Choose an **Environment**, add **Data** (each data source reaches your code as a CSV named after it) and any **Hyperparameters**.
+4. Set **Resources** (CPUs, memory, GPUs per machine), **Retries and time limit**, and, if you want the result in the registry, **Save the model as (optional)**.
+5. Select **Start training job**. Watch the log, read **Results**, and use **Cancel job** or **Run again** as needed.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Putting passwords in environment variables. Keep them in a connection; they never reach the log or the job record.
+- Asking for more resources than any agent has. The job waits with no machine that fits.
+- Forgetting that every attempt starts from the same source and environment. Pin the ref and the package versions.
+
+## As a data scientist
+
+A job is a recipe, and a recipe that records its code ref, environment version and data version is a reproducible experiment. The evaluation account runs jobs with volume caps; GPUs come from your own agents. See [Training jobs from your own code](/docs/training/custom-jobs/).

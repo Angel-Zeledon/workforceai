@@ -258,6 +258,8 @@ Errors use the body described in [Errors and rate limits](/docs/api/errors-and-r
 | `409` | `genai_too_many_versions` | the prompt reached its version limit |
 | `409` | `genai_too_many_aliases` | the prompt already has 20 aliases |
 
+The [playground](/docs/api/agent-evaluation/#playground) runs one message on up to three prompt versions or aliases side by side and stores the run as a trace linked to each version, and a [RAG pipeline](/docs/api/rag-pipelines/) can answer with a registry prompt that uses `{{context}}` and `{{question}}`.
+
 ## Related
 
 <CardGrid>

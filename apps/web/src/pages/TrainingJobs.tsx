@@ -3,6 +3,7 @@
  * project (your own code on your machines), newest first, with their status,
  * GPU hours and a link to each job. Refreshes while a job is waiting or running.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -57,8 +58,8 @@ export function TrainingJobs() {
         primary={newJob}
       />
 
-      <label className="field max-w-xs">
-        <span className="muted small">{t('jobs.filterStatus')}</span>
+      <HelpLabel help="runs.trialStatus" label={<span className="muted small">{t('jobs.filterStatus')}</span>} className="field max-w-xs">
+        
         <select className="input" value={status} onChange={(e) => patch({ status: e.target.value })}>
           <option value="">{t('jobs.allStatuses')}</option>
           {TRAINING_JOB_STATUSES.map((s) => (
@@ -67,7 +68,7 @@ export function TrainingJobs() {
             </option>
           ))}
         </select>
-      </label>
+      </HelpLabel>
 
       {list.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
       {list.isError && <RetryErrorCard error={list.error} onRetry={() => void list.refetch()} />}

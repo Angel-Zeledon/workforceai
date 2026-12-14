@@ -4,6 +4,7 @@
  * workspace's import jobs and refreshes them while one is running. The access
  * token lives in this component's state only: it is sent once and cleared.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import { errorMessage } from '@/api/client';
 import { projectsApi } from '@/api/endpoints';
 import { isImportActive, trackingReportsApi, type ImportJob } from '@/api/trackingReports';
 import { Dialog } from '@/components/Dialog';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
@@ -117,9 +118,9 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
     <Dialog open={open} onClose={onClose} size="lg" title={t('import.title')} description={t('import.description')}>
       <div className="space-y-5">
         <div className="max-w-xs">
-          <label htmlFor="imp-project" className="mb-1 block text-xs text-ink-500">
+          <HelpLabel htmlFor="imp-project" help="workspace.project">
             {t('import.project')}
-          </label>
+          </HelpLabel>
           <Select
             id="imp-project"
             value={pid}
@@ -145,12 +146,13 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                 if (serverReady && !fromServer.isPending) fromServer.mutate();
               }}
               autoComplete="off"
+              noValidate // an over-large run count is capped on send, not refused by the browser
             >
               <p className="flex items-center gap-1 text-sm text-ink-600 dark:text-ink-300">
                 <WithHelp id="workspace.trkImportServer">{t('import.serverLead')}</WithHelp>
               </p>
-              <label className="block text-sm">
-                {t('import.url')}
+              <HelpLabel help="workspace.trkImportUrl" label={t('import.url')} className="block text-sm">
+                
                 <input
                   className="input mt-1 w-full"
                   type="url"
@@ -159,12 +161,8 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                 />
-              </label>
-              <label className="block text-sm">
-                <span className="inline-flex items-center gap-1">
-                  {t('import.token')}
-                  <HelpTip id="workspace.trkImportToken" />
-                </span>
+              </HelpLabel>
+              <HelpLabel help="workspace.trkImportToken" label={<span className="inline-flex items-center gap-1">{t('import.token')}</span>} className="block text-sm">
                 <input
                   className="input mt-1 w-full"
                   type="password"
@@ -172,18 +170,18 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                 />
-              </label>
-              <label className="block text-sm">
-                {t('import.experiments')}
+              </HelpLabel>
+              <HelpLabel help="workspace.trkImportExperiments" label={t('import.experiments')} className="block text-sm">
+                
                 <input
                   className="input mt-1 w-full"
                   value={experiments}
                   placeholder={t('import.experimentsHint')}
                   onChange={(e) => setExperiments(e.target.value)}
                 />
-              </label>
-              <label className="block max-w-[10rem] text-sm">
-                {t('import.maxRuns')}
+              </HelpLabel>
+              <HelpLabel help="workspace.trkImportMaxRuns" label={t('import.maxRuns')} className="block max-w-[10rem] text-sm">
+                
                 <input
                   className="input mt-1 w-full"
                   type="number"
@@ -192,16 +190,16 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   value={maxRuns}
                   onChange={(e) => setMaxRuns(Number(e.target.value))}
                 />
-              </label>
+              </HelpLabel>
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                <label className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5"><label className="inline-flex items-center gap-2">
                   <input type="checkbox" checked={artifacts} onChange={(e) => setArtifacts(e.target.checked)} />
                   {t('import.includeFiles')}
-                </label>
-                <label className="inline-flex items-center gap-2">
+                </label><HelpTip id="workspace.trkImportFiles" /></span>
+                <span className="inline-flex items-center gap-1.5"><label className="inline-flex items-center gap-2">
                   <input type="checkbox" checked={models} onChange={(e) => setModels(e.target.checked)} />
                   {t('import.includeModels')}
-                </label>
+                </label><HelpTip id="workspace.trkImportModels" /></span>
               </div>
               {fromServer.isError && (
                 <p role="alert" className="text-sm text-danger-600">
@@ -223,8 +221,8 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
               <p className="flex items-center gap-1 text-sm text-ink-600 dark:text-ink-300">
                 <WithHelp id="workspace.trkImportWandb">{t('import.wandbLead')}</WithHelp>
               </p>
-              <label className="block text-sm">
-                {t('import.csvFile')}
+              <HelpLabel help="workspace.trkImportCsv" label={t('import.csvFile')} className="block text-sm">
+                
                 <input
                   ref={csvRef}
                   className="mt-1 block w-full text-sm"
@@ -232,9 +230,9 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   accept=".csv,text/csv"
                   onChange={(e) => setCsv(e.target.files?.[0] ?? null)}
                 />
-              </label>
-              <label className="block text-sm">
-                {t('import.historyFiles')}
+              </HelpLabel>
+              <HelpLabel help="workspace.trkImportHistory" label={t('import.historyFiles')} className="block text-sm">
+                
                 <input
                   ref={histRef}
                   className="mt-1 block w-full text-sm"
@@ -243,7 +241,7 @@ export function ImportRunsDialog({ open, onClose, wsId, projectId }: ImportRunsD
                   multiple
                   onChange={(e) => setHistory(Array.from(e.target.files ?? []))}
                 />
-              </label>
+              </HelpLabel>
               {fromFiles.isError && (
                 <p role="alert" className="text-sm text-danger-600">
                   {errorMessage(fromFiles.error)}

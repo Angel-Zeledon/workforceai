@@ -30,6 +30,15 @@ Cada solicitud se comprueba dos veces: por quién eres y por lo que intentas hac
 - **Acceso a los despliegues.** Cada endpoint tiene un modo de acceso: miembros del espacio de trabajo, clave de API o público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir público. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
 - **Aprobaciones.** Para acciones sensibles, como pasar un modelo a producción, un flujo de aprobación puede exigir firmas antes de ejecutar la acción. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/).
 
+## Identidad para organizaciones
+
+Estas páginas tratan el inicio de sesión y el control de acceso para equipos:
+
+- [Autenticación en dos pasos](/docs/security/two-factor/): apps de autenticación, llaves de seguridad, códigos de recuperación y cómo exigir un segundo factor en un espacio de trabajo o en toda la instalación.
+- [Permisos, roles personalizados y asignación de grupos](/docs/security/roles-and-permissions/): cada permiso, lo que incluye cada rol, roles personalizados más restringidos y roles que siguen a los grupos de tu directorio.
+- [Inicio de sesión único con SAML](/docs/security/sso-saml/): inicia sesión a través de tu proveedor de identidad, con SSO obligatorio y las comprobaciones que se aplican a cada respuesta.
+- [Aprovisionamiento con SCIM](/docs/security/scim/): deja que tu proveedor de identidad añada y quite miembros del espacio de trabajo.
+
 ## Secretos en reposo
 
 Las credenciales que entregas a mymlflow se cifran antes de guardarse: contraseñas de bases de datos y claves guardadas en **Conexiones y secretos**, tokens de acceso a repositorios de Git, la clave de API de tu proveedor de IA y los secretos de firma de los webhooks. En las listas solo se muestran los últimos cuatro caracteres de un secreto guardado, y el valor nunca se devuelve de nuevo.

@@ -174,6 +174,23 @@ STEP_TYPES: dict[str, dict[str, Any]] = {
             _p("environment_id", description="training environment version; default the agent's Python"),
         ],
     },
+    "notebook": {
+        "label": "Notebook (agent)",
+        "category": "code",
+        "description": (
+            "Run a saved notebook of the workspace on a compute agent with parameters "
+            "(papermill-style parameters cell); the executed notebook is kept with the run."
+        ),
+        "cacheable": True,
+        "side_effects": False,
+        "waits": True,
+        "params": [
+            _p("notebook_id", required=True, description="notebook of the workspace (GET /notebooks/{id}/pipeline-step)"),
+            _p("version", "number", description="saved version to run; default the latest"),
+            _p("parameters", "object", description="values for the notebook's parameters cell"),
+            _p("agent_id", description="compute agent; default any usable agent"),
+        ],
+    },
     "batch_predict": {
         "label": "Batch predict",
         "category": "release",

@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -99,7 +100,8 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
           <p className="hint">{t('eval.run.candidatesHint')}</p>
           {cands.map((c, i) => (
             <div key={i} className="card-tight grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-              <label className="text-xs">
+              <div className="flex items-center gap-1">
+                <label className="text-xs">
                 {t('eval.run.endpoint')}
                 <select className="input mt-1" value={c.endpoint} onChange={(e) => setCand(i, { endpoint: e.target.value })}>
                   {endpoints.map((e) => (
@@ -107,19 +109,27 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
                   ))}
                 </select>
               </label>
-              <label className="text-xs">
+                <HelpTip id="workspace.llmEndpoint" />
+              </div>
+              <div className="flex items-center gap-1">
+                <label className="text-xs">
                 {t('eval.run.label')}
                 <input className="input mt-1" value={c.label} maxLength={80} onChange={(e) => setCand(i, { label: e.target.value })} />
               </label>
+                <HelpTip id="deploy.llmRunLabel" />
+              </div>
               {cands.length > 1 && (
                 <button type="button" className="btn-ghost self-end" aria-label={t('eval.run.removeCandidate')} onClick={() => setCands((cur) => cur.filter((_, j) => j !== i))}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
               )}
-              <label className="text-xs sm:col-span-3">
+              <div className="flex items-center gap-1">
+                <label className="text-xs sm:col-span-3">
                 {t('eval.run.systemPrompt')}
                 <textarea className="input mt-1 min-h-[3rem]" rows={2} maxLength={4000} value={c.system} placeholder={t('eval.run.systemPromptPlaceholder')} onChange={(e) => setCand(i, { system: e.target.value })} />
               </label>
+                <HelpTip id="deploy.llmSystemPrompt" />
+              </div>
             </div>
           ))}
           {cands.length < limits.max_candidates && (
@@ -142,37 +152,42 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
           </div>
           <p className="hint">{t('eval.run.checksHint')}</p>
           {types.has('contains') && (
-            <label className="block text-xs">{t('eval.run.containsValue')}
+            <HelpLabel help="deploy.llmCheckContains" label={t('eval.run.containsValue')} className="block text-xs">
               <input className="input mt-1" value={form.contains} onChange={(e) => setForm({ ...form, contains: e.target.value })} />
-            </label>
+            </HelpLabel>
           )}
           {types.has('regex') && (
-            <label className="block text-xs">{t('eval.run.pattern')}
+            <HelpLabel help="deploy.llmCheckPattern" label={t('eval.run.pattern')} className="block text-xs">
               <input className="input mt-1 font-mono" value={form.pattern} maxLength={200} onChange={(e) => setForm({ ...form, pattern: e.target.value })} />
-            </label>
+            </HelpLabel>
           )}
           {types.has('json_schema') && (
-            <label className="block text-xs">{t('eval.run.schema')}
+            <HelpLabel help="deploy.llmCheckSchema" label={t('eval.run.schema')} className="block text-xs">
               <textarea className="input mt-1 font-mono" rows={3} value={form.schema} onChange={(e) => setForm({ ...form, schema: e.target.value })} />
-            </label>
+            </HelpLabel>
           )}
           {types.has('numeric') && (
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs">{t('eval.run.absTol')}
+              <div className="flex items-center gap-1">
+                <label className="text-xs">{t('eval.run.absTol')}
                 <input className="input mt-1" inputMode="decimal" value={form.absTol} onChange={(e) => setForm({ ...form, absTol: e.target.value })} />
               </label>
-              <label className="text-xs">{t('eval.run.relTol')}
+                <HelpTip id="deploy.llmCheckTol" />
+              </div>
+              <div className="flex items-center gap-1">
+                <label className="text-xs">{t('eval.run.relTol')}
                 <input className="input mt-1" inputMode="decimal" value={form.relTol} onChange={(e) => setForm({ ...form, relTol: e.target.value })} />
               </label>
+                <HelpTip id="deploy.llmCheckTol" />
+              </div>
             </div>
           )}
         </section>
 
         <section className="space-y-2">
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <span className="inline-flex items-center gap-1"><label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" checked={judgeOn} onChange={(e) => setJudgeOn(e.target.checked)} />
-            {t('eval.run.judge')} <HelpTip id="workspace.llmJudge" />
-          </label>
+            {t('eval.run.judge')}</label><HelpTip id="workspace.llmJudge" /></span>
           {judgeOn && (
             <div className="space-y-2">
               <p className="hint">{t('eval.run.judgeHint')}</p>
@@ -181,17 +196,17 @@ export function RunDialog({ open, onClose, wsId, set, endpoints, limits, onStart
                   {endpoints.map((e) => (<option key={e.id} value={e.name} data-i18n-ignore>{e.name}</option>))}
                 </select>
               </label>
-              <label className="block text-xs">{t('eval.run.rubric')} <HelpTip id="workspace.llmRubric" />
-                <textarea className="input mt-1" rows={3} maxLength={2000} value={rubric} placeholder={t('eval.run.rubricPlaceholder')} onChange={(e) => setRubric(e.target.value)} />
-              </label>
+              <HelpLabel help="workspace.llmRubric" label={<>{t('eval.run.rubric')}</>} className="block text-xs">
+<textarea className="input mt-1" rows={3} maxLength={2000} value={rubric} placeholder={t('eval.run.rubricPlaceholder')} onChange={(e) => setRubric(e.target.value)} />
+</HelpLabel>
             </div>
           )}
         </section>
 
         <section className="space-y-1">
-          <label className="block text-sm font-semibold">{t('eval.run.budget')} <HelpTip id="workspace.llmRunBudget" />
-            <input className="input mt-1 max-w-[10rem]" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
-          </label>
+          <HelpLabel help="workspace.llmRunBudget" label={<>{t('eval.run.budget')}</>} className="block text-sm font-semibold">
+<input className="input mt-1 max-w-[10rem]" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
+</HelpLabel>
           <p className="hint">{t('eval.run.budgetHint', { max: limits.max_budget_usd, rows: set.row_count })}</p>
         </section>
         {formError && <p role="alert" className="error">{formError}</p>}

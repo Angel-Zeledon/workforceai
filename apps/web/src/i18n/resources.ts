@@ -15,18 +15,31 @@ import enAccount from '@/i18n/locales/en/account.json';
 import enAdmin from '@/i18n/locales/en/admin.json';
 import enAuth from '@/i18n/locales/en/auth.json';
 import enAutomation from '@/i18n/locales/en/automation.json';
+import enAutoml from '@/i18n/locales/en/automl.json';
 import enCommon from '@/i18n/locales/en/common.json';
+import enDashboards from '@/i18n/locales/en/dashboards.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
+import enEntities from '@/i18n/locales/en/entities.json';
 import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
 import enGenai from '@/i18n/locales/en/genai.json';
 import enHpo from '@/i18n/locales/en/hpo.json';
 import enImages from '@/i18n/locales/en/images.json';
+import enInbox from '@/i18n/locales/en/inbox.json';
 import enText from '@/i18n/locales/en/text.json';
 import enTraining from '@/i18n/locales/en/training.json';
+import enHelpAccount from '@/i18n/locales/en/help/account.json';
+import enHelpAnalysis from '@/i18n/locales/en/help/analysis.json';
+import enHelpPlatform from '@/i18n/locales/en/help/platform.json';
+import enTransforms from '@/i18n/locales/en/transforms.json';
+import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
+import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
+import enHelpInbox from '@/i18n/locales/en/help/inbox.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
+import enHelpEntities from '@/i18n/locales/en/help/entities.json';
+import enHelpRagops from '@/i18n/locales/en/help/ragops.json';
 import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
 import enHelpTerms from '@/i18n/locales/en/help/terms.json';
@@ -39,7 +52,13 @@ import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enModelmonitor from '@/i18n/locales/en/modelmonitor.json';
 import enNbservers from '@/i18n/locales/en/nbservers.json';
 import enNav from '@/i18n/locales/en/nav.json';
+import enHome from '@/i18n/locales/en/home.json';
+import enBoards from '@/i18n/locales/en/boards.json';
+import enQueries from '@/i18n/locales/en/queries.json';
+import enExplore from '@/i18n/locales/en/explore.json';
 import enReports from '@/i18n/locales/en/reports.json';
+import enRequests from '@/i18n/locales/en/requests.json';
+import enRagops from '@/i18n/locales/en/ragops.json';
 import enRai from '@/i18n/locales/en/rai.json';
 import enRuns from '@/i18n/locales/en/runs.json';
 import enSettings from '@/i18n/locales/en/settings.json';
@@ -51,18 +70,31 @@ import esAccount from '@/i18n/locales/es/account.json';
 import esAdmin from '@/i18n/locales/es/admin.json';
 import esAuth from '@/i18n/locales/es/auth.json';
 import esAutomation from '@/i18n/locales/es/automation.json';
+import esAutoml from '@/i18n/locales/es/automl.json';
 import esCommon from '@/i18n/locales/es/common.json';
+import esDashboards from '@/i18n/locales/es/dashboards.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
+import esEntities from '@/i18n/locales/es/entities.json';
 import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
 import esGenai from '@/i18n/locales/es/genai.json';
 import esHpo from '@/i18n/locales/es/hpo.json';
 import esImages from '@/i18n/locales/es/images.json';
+import esInbox from '@/i18n/locales/es/inbox.json';
 import esText from '@/i18n/locales/es/text.json';
 import esTraining from '@/i18n/locales/es/training.json';
+import esHelpAccount from '@/i18n/locales/es/help/account.json';
+import esHelpAnalysis from '@/i18n/locales/es/help/analysis.json';
+import esHelpPlatform from '@/i18n/locales/es/help/platform.json';
+import esTransforms from '@/i18n/locales/es/transforms.json';
+import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
+import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
+import esHelpInbox from '@/i18n/locales/es/help/inbox.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
+import esHelpEntities from '@/i18n/locales/es/help/entities.json';
+import esHelpRagops from '@/i18n/locales/es/help/ragops.json';
 import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
 import esHelpTerms from '@/i18n/locales/es/help/terms.json';
@@ -75,7 +107,13 @@ import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esModelmonitor from '@/i18n/locales/es/modelmonitor.json';
 import esNbservers from '@/i18n/locales/es/nbservers.json';
 import esNav from '@/i18n/locales/es/nav.json';
+import esHome from '@/i18n/locales/es/home.json';
+import esBoards from '@/i18n/locales/es/boards.json';
+import esQueries from '@/i18n/locales/es/queries.json';
+import esExplore from '@/i18n/locales/es/explore.json';
 import esReports from '@/i18n/locales/es/reports.json';
+import esRequests from '@/i18n/locales/es/requests.json';
+import esRagops from '@/i18n/locales/es/ragops.json';
 import esRai from '@/i18n/locales/es/rai.json';
 import esRuns from '@/i18n/locales/es/runs.json';
 import esSettings from '@/i18n/locales/es/settings.json';
@@ -88,39 +126,58 @@ export const en = {
   common: enCommon,
   errors: enErrors,
   nav: enNav,
+  home: enHome,
+  queries: enQueries,
   nbservers: enNbservers,
   auth: enAuth,
   account: enAccount,
   workspaces: enWorkspaces,
   data: enData,
+  dashboards: enDashboards,
   images: enImages,
+  inbox: enInbox,
   text: enText,
   studio: enStudio,
   tracking: enTracking,
   experiments: enExperiments,
   runs: enRuns,
   reports: enReports,
+  requests: enRequests,
+  boards: enBoards,
+  explore: enExplore,
   models: enModels,
   llm: enLlm,
   genai: enGenai,
   deploy: enDeploy,
+  entities: enEntities,
   hpo: enHpo,
   monitoring: enMonitoring,
   modelmonitor: enModelmonitor,
   rai: enRai,
+  ragops: enRagops,
   automation: enAutomation,
+  automl: enAutoml,
   settings: enSettings,
   admin: enAdmin,
   valreport: enValreport,
   training: enTraining,
+  transforms: enTransforms,
   help: {
+    account: enHelpAccount,
+    analysis: enHelpAnalysis,
+    platform: enHelpPlatform,
+    automl: enHelpAutoml,
     data: enHelpData,
+    inbox: enHelpInbox,
     deploy: enHelpDeploy,
+    entities: enHelpEntities,
+    ragops: enHelpRagops,
     runs: enHelpRuns,
     studio: enHelpStudio,
     terms: enHelpTerms,
     valreport: enHelpValreport,
     training: enHelpTraining,
+    transforms: enHelpTransforms,
     workspace: enHelpWorkspace,
   },
 } as const;
@@ -131,39 +188,58 @@ export const es: Record<Namespace, ResourceKey> = {
   common: esCommon,
   errors: esErrors,
   nav: esNav,
+  home: esHome,
+  queries: esQueries,
   nbservers: esNbservers,
   auth: esAuth,
   account: esAccount,
   workspaces: esWorkspaces,
   data: esData,
+  dashboards: esDashboards,
   images: esImages,
+  inbox: esInbox,
   text: esText,
   studio: esStudio,
   tracking: esTracking,
   experiments: esExperiments,
   runs: esRuns,
   reports: esReports,
+  requests: esRequests,
+  boards: esBoards,
+  explore: esExplore,
   models: esModels,
   llm: esLlm,
   genai: esGenai,
   deploy: esDeploy,
+  entities: esEntities,
   hpo: esHpo,
   monitoring: esMonitoring,
   modelmonitor: esModelmonitor,
   rai: esRai,
+  ragops: esRagops,
   automation: esAutomation,
+  automl: esAutoml,
   settings: esSettings,
   admin: esAdmin,
   valreport: esValreport,
   training: esTraining,
+  transforms: esTransforms,
   help: {
+    account: esHelpAccount,
+    analysis: esHelpAnalysis,
+    platform: esHelpPlatform,
+    automl: esHelpAutoml,
     data: esHelpData,
+    inbox: esHelpInbox,
     deploy: esHelpDeploy,
+    entities: esHelpEntities,
+    ragops: esHelpRagops,
     runs: esHelpRuns,
     studio: esHelpStudio,
     terms: esHelpTerms,
     valreport: esHelpValreport,
     training: esHelpTraining,
+    transforms: esHelpTransforms,
     workspace: esHelpWorkspace,
   },
 };

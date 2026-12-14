@@ -3,6 +3,7 @@
  * either by uploading a file (CSV, Excel, Parquet) or by connecting a
  * database and picking a table / SQL query.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
@@ -31,6 +32,9 @@ import {
   uploadErrorMessage,
 } from './addData.helpers';
 import { SamplesPanel, SyntheticPanel, UrlPanel } from './AddDataImport';
+import { ObjectBrowserDialog } from './integrations/ObjectBrowserDialog';
+import { HuggingFaceImportDialog } from './integrations/HuggingFaceImportDialog';
+import { isBrowsableKind } from './integrations/integrations.helpers';
 import type { DataSource } from '@/api/types';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
@@ -49,7 +53,7 @@ const ROUTES = {
 
 // -------------------------------------------------------------------- dialog
 
-export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'images';
+export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'hub' | 'images';
 type Tab = AddDataTab;
 
 export interface AddDataDialogProps {
@@ -109,6 +113,7 @@ export function AddDataDialog({
             { value: 'samples', label: t('addData.tabSamples') },
             { value: 'synthetic', label: t('addData.tabSynthetic') },
             { value: 'database', label: t('addData.tabDatabase') },
+            { value: 'hub', label: t('addData.tabHub') },
             ...(imageCaps ? [{ value: 'images' as const, label: t('addData.tabImages') }] : []),
           ]}
         />
@@ -142,8 +147,47 @@ export function AddDataDialog({
         {tab === 'database' && (
           <DatabasePanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
         )}
+        {tab === 'hub' && (
+          <HubPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+        )}
       </div>
     </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- hub panel
+
+function HubPanel({
+  workspaceId,
+  onDone,
+  onCancel,
+}: {
+  workspaceId: string;
+  onDone: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation('data');
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-600 dark:text-ink-300">{t('addData.hubIntro')}</p>
+      <Button variant="primary" onClick={() => setOpen(true)}>
+        {t('addData.openHub')}
+      </Button>
+      <HuggingFaceImportDialog
+        workspaceId={workspaceId}
+        open={open}
+        onClose={() => setOpen(false)}
+        onImported={(name, kind) => {
+          if (kind === 'dataset') onDone(name);
+        }}
+      />
+      <div className="flex items-center justify-end pt-2">
+        <Button variant="ghost" onClick={onCancel}>
+          {t('actions.cancel', { ns: 'common' })}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -336,9 +380,9 @@ function UploadPanel({
       )}
 
       <div>
-        <label className="field" htmlFor="add-data-name">
+        <HelpLabel htmlFor="add-data-name" help="data.adName">
           {t('fields.name', { ns: 'common' })}
-        </label>
+        </HelpLabel>
         <input
           id="add-data-name"
           className="input w-full"
@@ -416,9 +460,13 @@ class TestFailed extends Error {
     this.code = code;
   }
 }
-const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
+const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload',
+  'huggingface',
+  'wandb',
+  'comet',
+]);
 /** Kinds whose driver accepts a free-form SQL query. */
-const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded']);
+const NO_SQL_KINDS = new Set(['http', 'shopify', 'woocommerce', 'hubspot', 'klaviyo', 'holded', 's3', 'gcs', 'azure_blob']);
 
 function DatabasePanel({
   workspaceId,
@@ -449,6 +497,7 @@ function DatabasePanel({
   const [query, setQuery] = useState('');
   const [dsName, setDsName] = useState('');
   const [preview, setPreview] = useState<ConnectionPreview | null>(null);
+  const [browsing, setBrowsing] = useState(false);
 
   const kinds = useQuery({
     queryKey: ['datasource-kinds'],
@@ -651,8 +700,8 @@ function DatabasePanel({
           </div>
           {creating && (
             <>
-              <label className="block">
-                <span className="field">{t('addData.connectionName')}</span>
+              <HelpLabel help="data.adConnectionName" label={<span className="field">{t('addData.connectionName')}</span>} className="block">
+                
                 <input
                   className="input w-full"
                   value={connName}
@@ -660,7 +709,7 @@ function DatabasePanel({
                   onChange={(e) => setConnName(e.target.value)}
                   placeholder={t('addData.connectionNamePlaceholder')}
                 />
-              </label>
+              </HelpLabel>
               <ConnectionFields
                 wsId={workspaceId}
                 kind={kind}
@@ -696,6 +745,20 @@ function DatabasePanel({
         </section>
       )}
 
+      {tested && activeId && isBrowsableKind(kind) && (
+        <div>
+          <Button onClick={() => setBrowsing(true)}>{t('addData.browse')}</Button>
+          <ObjectBrowserDialog
+            workspaceId={workspaceId}
+            connectionId={activeId}
+            kind={kind}
+            open={browsing}
+            onClose={() => setBrowsing(false)}
+            onCreated={(n) => onDone(n)}
+          />
+        </div>
+      )}
+
       {tested && activeId && (
         <section aria-label={t('addData.importAria')} className="space-y-3">
           {sqlAllowed && (
@@ -714,7 +777,7 @@ function DatabasePanel({
           )}
           {mode === 'table' ? (
             <div>
-              <span className="field">{t('addData.table')}</span>
+              <span className="field"><WithHelp id="data.adTable">{t('addData.table')}</WithHelp></span>
               {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
               {tables.error && <p className="error">{errorMessage(tables.error)}</p>}
               {tables.data && (
@@ -769,8 +832,8 @@ function DatabasePanel({
           {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
           {preview && <PreviewTable preview={preview} />}
 
-          <label className="block">
-            <span className="field">{t('addData.dataSourceName')}</span>
+          <HelpLabel help="data.adDataSourceName" label={<span className="field">{t('addData.dataSourceName')}</span>} className="block">
+            
             <input
               className="input w-full"
               value={dsName}
@@ -781,7 +844,7 @@ function DatabasePanel({
                   : t('addData.queryNamePlaceholder')
               }
             />
-          </label>
+          </HelpLabel>
           {dsNameProblem && <p className="error">{dsNameProblem}</p>}
           {register.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}

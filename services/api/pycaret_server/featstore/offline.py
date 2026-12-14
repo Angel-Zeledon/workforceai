@@ -37,6 +37,8 @@ class JoinResult:
     renamed: dict[str, dict[str, str]] = field(default_factory=dict)
     rows_without_time: int = 0
     rows_without_key: int = 0
+    #: ``local`` (joined here) or ``warehouse`` (joined in the database).
+    engine: str = "local"
 
 
 def _key_columns(frame: Any, columns: list[str]) -> Any:

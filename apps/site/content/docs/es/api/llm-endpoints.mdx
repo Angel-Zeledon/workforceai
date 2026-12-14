@@ -1,5 +1,5 @@
 ---
-sourceHash: "c9109368fb5a"
+sourceHash: "a0c0fc5202a6"
 title: "Endpoints LLM"
 description: "Una sola dirección compatible con OpenAI delante de tus propias claves o servidores locales, con respaldo y presupuesto mensual."
 status: complete
@@ -125,6 +125,8 @@ Cada respuesta lleva `x-request-id`; las respuestas sin streaming llevan tambié
 | 413 | `llm_request_too_large` | La solicitud supera el límite de tamaño. |
 
 Los errores traen `error.message` (estilo OpenAI) y los habituales `detail`, `code` y `params`.
+
+Un endpoint puede tener [guardarraíles](/docs/api/guardrails/) (datos personales, toxicidad, jailbreaks, salida con esquema JSON), y un [pipeline RAG](/docs/api/rag-pipelines/) puede servirse en el gateway como un nombre de modelo que recupera de tus documentos antes de responder a través de uno de tus endpoints.
 
 ## Privacidad
 

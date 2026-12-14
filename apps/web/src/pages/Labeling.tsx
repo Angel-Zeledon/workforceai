@@ -1,4 +1,5 @@
 /** /workspaces/:wsId/labeling: the labeling projects of a workspace, and a form to start one. */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -15,7 +16,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { HelpTip } from '@/components/ui/HelpTip';
+
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 
@@ -119,12 +120,12 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
           create.mutate();
         }}
       >
-        <label className="block text-sm">
-          {t('labeling.form.name')}
+        <HelpLabel help="data.lblProjectName" label={t('labeling.form.name')} className="block text-sm">
+          
           <input className={field} value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
+        </HelpLabel>
         <div className="text-sm">
-          <label htmlFor="lb-source">{t('labeling.form.source')}</label>
+          <HelpLabel htmlFor="lb-source" help="data.dataSource">{t('labeling.form.source')}</HelpLabel>
           <Select
             id="lb-source"
             value={sourceId}
@@ -137,7 +138,7 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <label htmlFor="lb-modality">{t('labeling.form.modality')}</label>
+            <HelpLabel htmlFor="lb-modality" help="data.lblModality">{t('labeling.form.modality')}</HelpLabel>
             <Select
               id="lb-modality"
               value={modality}
@@ -153,7 +154,7 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
             />
           </div>
           <div>
-            <label htmlFor="lb-task">{t('labeling.form.task')}</label>
+            <HelpLabel htmlFor="lb-task" help="data.lblTask">{t('labeling.form.task')}</HelpLabel>
             <Select
               id="lb-task"
               value={task}
@@ -163,23 +164,20 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
           </div>
         </div>
         {modality === 'text' ? (
-          <label className="block text-sm">
-            {t('labeling.form.textColumn')}
+          <HelpLabel help="data.lblTextColumn" label={t('labeling.form.textColumn')} className="block text-sm">
+            
             <input className={field} value={textColumn} onChange={(e) => setTextColumn(e.target.value)} />
-          </label>
+          </HelpLabel>
         ) : null}
-        <label className="block text-sm">
-          {t('labeling.form.labels')}
+        <HelpLabel help="data.lblLabels" label={t('labeling.form.labels')} className="block text-sm">
+          
           <textarea className={field} rows={3} value={labels} onChange={(e) => setLabels(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          {t('labeling.form.instructions')}
+        </HelpLabel>
+        <HelpLabel help="data.lblInstructions" label={t('labeling.form.instructions')} className="block text-sm">
+          
           <textarea className={field} rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="inline-flex items-center gap-1">
-            {t('labeling.form.perItem')} <HelpTip id="data.labelingConsensus" />
-          </span>
+        </HelpLabel>
+        <HelpLabel help="data.labelingConsensus" label={t('labeling.form.perItem')} className="block text-sm">
           <input
             type="number"
             min={1}
@@ -188,7 +186,7 @@ function CreateForm({ wsId, onDone }: { wsId: string; onDone: () => void }) {
             value={perItem}
             onChange={(e) => setPerItem(Number(e.target.value) || 1)}
           />
-        </label>
+        </HelpLabel>
         {options.data ? (
           <p className="text-xs text-ink-500">
             {t('labeling.form.limit', { count: options.data.limits.max_items })}

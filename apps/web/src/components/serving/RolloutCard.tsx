@@ -14,7 +14,7 @@ import { modelSummary } from '@/components/deploy/modelIdentity';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatInteger } from '@/i18n/format';
@@ -277,9 +277,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
     <div className="space-y-3">
       <p className={HINT}>{t('serving.rollout.intro')}</p>
       <div className="space-y-1">
-        <label htmlFor="ro-challenger" className={LABEL}>
+        <div className="flex items-center gap-1">
+          <label htmlFor="ro-challenger" className={LABEL}>
           {t('serving.rollout.challenger')}
         </label>
+          <HelpTip id="deploy.challenger" />
+        </div>
         {options.length === 0 && !challengers.isLoading ? (
           <p className={HINT}>{t('serving.rollout.noChallengers')}</p>
         ) : (
@@ -314,9 +317,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {strategy === 'canary' && (
           <div className="space-y-1">
-            <label htmlFor="ro-steps" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ro-steps" className={LABEL}>
               {t('serving.rollout.steps')}
             </label>
+              <HelpTip id="deploy.rollout" />
+            </div>
             <input
               id="ro-steps"
               className={INPUT}
@@ -328,9 +334,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
           </div>
         )}
         <div className="space-y-1">
-          <label htmlFor="ro-minutes" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="ro-minutes" className={LABEL}>
             {t('serving.rollout.stepMinutes')}
           </label>
+            <HelpTip id="data.srvStepMinutes" />
+          </div>
           <input
             id="ro-minutes"
             type="number"
@@ -348,9 +357,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
         <p className={HINT}>{t('serving.rollout.guardHint')}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1">
-            <label htmlFor="ro-err" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ro-err" className={LABEL}>
               {t('serving.rollout.maxErrors')}
             </label>
+              <HelpTip id="deploy.rolloutGuard" />
+            </div>
             <input
               id="ro-err"
               type="number"
@@ -363,9 +375,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="ro-p95" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ro-p95" className={LABEL}>
               {t('serving.rollout.maxP95')}
             </label>
+              <HelpTip id="deploy.rolloutGuard" />
+            </div>
             <input
               id="ro-p95"
               type="number"
@@ -376,9 +391,12 @@ function StartForm({ deploymentId, onStarted }: { deploymentId: string; onStarte
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="ro-min" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ro-min" className={LABEL}>
               {t('serving.rollout.minRequests')}
             </label>
+              <HelpTip id="data.srvMinRequests" />
+            </div>
             <input
               id="ro-min"
               type="number"

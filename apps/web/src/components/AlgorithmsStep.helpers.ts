@@ -9,6 +9,7 @@ import type {
   ValidationSettings,
 } from '@/api/types';
 import { minRowsForForecast, resolveForecast } from './ForecastSettings.helpers';
+import { validateSpace } from './hpoSpace';
 import {
   hasValidationSettings,
   resolveValidation,
@@ -79,6 +80,12 @@ export function selectionFromEntries(
   if (forecast) next.forecast = { ...forecast };
   if (validation) next.validation = { ...validation };
   if (base.llm && base.llm.candidates.length > 0) next.llm = base.llm;
+  if (base.automl) next.automl = base.automl;
+  if (base.imbalance) next.imbalance = base.imbalance;
+  // Model breadth (neural networks, custom metrics, own estimators) is chosen in its own card.
+  if (base.neural === true) next.neural = true;
+  if (Array.isArray(base.custom_metrics) && base.custom_metrics.length > 0) next.custom_metrics = base.custom_metrics;
+  if (Array.isArray(base.custom_estimators) && base.custom_estimators.length > 0) next.custom_estimators = base.custom_estimators;
   return next;
 }
 
@@ -206,8 +213,11 @@ export function trainBlocker(
   | 'algorithms.step.reasonNone'
   | 'algorithms.step.reasonSeries'
   | 'algorithms.step.reasonValidation'
+  | 'algorithms.step.reasonSpace'
   | null {
-  if (entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
+  // A mode other than Manual picks the algorithms itself.
+  const picked = selection.automl !== undefined && selection.automl.mode !== 'manual';
+  if (!picked && entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
   if (
     task === 'time_series' &&
     datasetRows != null &&
@@ -220,6 +230,9 @@ export function trainBlocker(
     validationProblem(resolveValidation(selection.validation, task)) !== null
   ) {
     return 'algorithms.step.reasonValidation';
+  }
+  if (entriesFromSelection(selection).some((e) => e.tuning?.space && validateSpace(e.tuning.space).length > 0)) {
+    return 'algorithms.step.reasonSpace';
   }
   return null;
 }

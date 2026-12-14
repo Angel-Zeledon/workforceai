@@ -1,0 +1,45 @@
+---
+sourceHash: "5c3476931aff"
+title: "Ejecuta un estudio de optimización"
+description: "Define un espacio de búsqueda, elige un método y la parada temprana, lee qué importa y entrena los mejores ajustes."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: ["tuning/hyperparameters", "tuning/search-strategies", "tuning/validation-overfitting"]
+docs: ["modeling/hyperparameters", "guides/runs/improve-a-model"]
+checkpoint: "Deberías ver un estudio terminado con un Mejor resultado, un gráfico de Lo que más importa, una tabla de Ensayos y un modelo entrenado tras Entrenar los mejores ajustes."
+---
+
+En este paso buscarás mejores ajustes de un modelo con un estudio y leerás el resultado sin engañarte. Importa porque el ajuste consume mucho cómputo y es donde se esconde el sobreajuste.
+
+## La idea
+
+Un **estudio de optimización** es una lista de **ensayos**. Cada ensayo es un conjunto de ajustes puntuado con validación cruzada. Un **método de búsqueda** elige el siguiente ensayo: aleatorio, en rejilla, bayesiano (aprende de las puntuaciones anteriores) o CMA-ES. La **parada temprana** (un podador) termina un ensayo débil antes de que acabe, para que el presupuesto vaya a los prometedores. Puedes fijar un **objetivo** (una métrica y una dirección) y **límites** (por ejemplo tiempo de predicción o tamaño del modelo); con varios objetivos obtienes un **frente de Pareto**: los equilibrios que nada supera en todos los objetivos. Tras la búsqueda, la **importancia** dice qué ajustes movieron el resultado. El riesgo es sobreajustar la propia búsqueda: si pruebas suficientes combinaciones, una parece buena por azar, así que juzga el mejor ensayo con una reserva nueva, no con el número que maximizó la búsqueda.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Optimización** y pulsa **Nuevo estudio**. En **Nuevo estudio de optimización**, dale un **Nombre** y elige el modelo.
+2. En **Ajustes a explorar**, añade cada ajuste con su **Tipo** (**Decimal**, **Número entero**, **Opción**, **Sí / no**), su rango (**Desde**, **Hasta**, **Escala logarítmica**) y, si solo aplica a veces, **Solo cuando**.
+3. Elige **Método de búsqueda**, **Parada temprana**, el **Objetivo** con su dirección, un **Límite** opcional, **Número de ensayos**, **Ensayos a la vez**, **Límite de tiempo (minutos)** y **Particiones de validación**. Pulsa **Iniciar estudio**.
+4. Mientras corre, mira **Progreso** y **Curvas de aprendizaje**. Al terminar, lee **Mejor resultado**, **Mejores ajustes** y **Lo que más importa**. Abre **Ajustes frente a resultado** y, con varios objetivos, **Mejores equilibrios**.
+5. Pulsa **Entrenar los mejores ajustes** y abre el modelo entrenado, o **Hacer más** para añadir ensayos. **Usa tu propio código** muestra cómo un script reporta sus propios ensayos.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Buscar en un espacio enorme con pocos ensayos. Estrecha los rangos con lo que muestran los primeros ensayos.
+- Fiarse de la puntuación del mejor ensayo como rendimiento esperado. Es el máximo de muchos intentos.
+- Ignorar un límite como el tiempo de predicción hasta que el modelo esté desplegado.
+
+## Como científico de datos
+
+Pon en el estudio los límites que importan para servir (latencia, tamaño), de modo que el mejor ensayo sea uno que puedas desplegar. La cuenta de evaluación limita los ensayos por estudio, los ensayos a la vez y los estudios activos; una instalación con licencia tiene sus propios techos.

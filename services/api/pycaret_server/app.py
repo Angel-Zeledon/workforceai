@@ -39,8 +39,10 @@ from pycaret_server.api import (
     batch_definitions,
     batch_predictions,
     billing,
+    integrations_hub,
     comments,
     compute_agents,
+    compute_pools,
     copilot,
     compliance as compliance_api,
     evidence as evidence_api,
@@ -48,9 +50,15 @@ from pycaret_server.api import (
     customers,
     data_import,
     data_prep,
+    scale as scale_api,
+    scale_agent as scale_agent_api,
     data_refresh,
+    data_contracts,
     data_doctor,
     data_sources,
+    automl as automl_api,
+    autodoc as autodoc_api,
+    automl_forecast,
     challengers as challengers_api,
     serving as serving_api,
     deploy_targets as deploy_targets_api,
@@ -66,6 +74,7 @@ from pycaret_server.api import (
     fairness,
     fairness_decision,
     recommenders,
+    feature_platform,
     feature_store,
     git_repos,
     holdout_evaluations,
@@ -103,7 +112,9 @@ from pycaret_server.api import (
     actions,
     drivers,
     prediction_schedules,
+    analyst_reports,
     project_state,
+    ui_state,
     projects,
     public_contact,
     public_status,
@@ -154,11 +165,15 @@ from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_agent_sweep,
     schedule_notebook_reaper,
+    schedule_scale_sweep,
     schedule_demo_purge,
     schedule_genai_maintenance,
     schedule_genai_online,
+    schedule_cost_accrual,
+    schedule_notebook_idle_stop,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_reconcile,
     schedule_record_retention,
     schedule_audit_retention,
     schedule_share_purge,
@@ -222,6 +237,19 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).warning("plot cache sweep failed", exc_info=True)
 
+    # Serving runtimes of active deployments start now (decisions 2026-12-09: no cold first
+    # request after a restart); the others keep starting on demand. ``process`` launcher only.
+    try:
+        from pycaret_server.db import session as _rt_sess
+        from pycaret_server.serving_ops.launcher import start_active_runtimes
+
+        with _rt_sess.session_factory() as _db:
+            start_active_runtimes(_db)
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).warning("serving runtime boot start failed", exc_info=True)
+
     # Hydrate scheduled jobs from the DB. Best-effort: the scheduler is a
     # convenience layer, never the critical path — log + carry on if any
     # individual job fails to register.
@@ -237,16 +265,37 @@ async def _lifespan(app: FastAPI):
 
         scheduler_lock.schedule_heartbeat()
         pipedag_engine.schedule_sweep()
+        from pycaret_server.transforms import schedule as transforms_schedule
+
+        transforms_schedule.schedule_backfill_sweep()
     except Exception:  # noqa: BLE001
         import logging
 
         logging.getLogger(__name__).exception("pipeline scheduling failed")
+    try:
+        schedule_reconcile()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("scheduler reconcile scheduling failed")
     try:
         schedule_demo_purge()
     except Exception:  # noqa: BLE001
         import logging
 
         logging.getLogger(__name__).exception("demo purge scheduling failed")
+    try:
+        schedule_cost_accrual()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("cost accrual scheduling failed")
+    try:
+        schedule_notebook_idle_stop()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("notebook idle stop scheduling failed")
     try:
         schedule_llm_maintenance()
     except Exception:  # noqa: BLE001
@@ -288,18 +337,46 @@ async def _lifespan(app: FastAPI):
         logging.getLogger(__name__).exception("notebook reaper scheduling failed")
     try:
         schedule_agent_sweep()
+        schedule_scale_sweep()
     except Exception:  # noqa: BLE001
         import logging
 
         logging.getLogger(__name__).exception("agent sweep scheduling failed")
     try:
+        from pycaret_server.compute.scaler import schedule_scaler
+
+        schedule_scaler()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("compute pool scaler scheduling failed")
+    try:
         from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
 
         schedule_pred_purge()
+        from pycaret_server.analyst_reports.jobs import schedule_purge as schedule_report_purge
+
+        schedule_report_purge()
     except Exception:  # noqa: BLE001
         import logging
 
         logging.getLogger(__name__).exception("prediction purge scheduling failed")
+    try:
+        from pycaret_server.activity.jobs import schedule as schedule_activity
+
+        schedule_activity()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("inbox scheduling failed")
+    try:
+        from pycaret_server.scheduler import schedule_audit_sinks
+
+        schedule_audit_sinks()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("audit stream scheduling failed")
     try:
         schedule_audit_retention()
     except Exception:  # noqa: BLE001
@@ -549,6 +626,7 @@ def create_app() -> FastAPI:
         image_sources.router,
         image_predict.router,
         data_doctor.router,
+        data_contracts.router,
         text_features.router,
         data_import.router,
         # Customer pack: RFM / ABC / cohorts and churn + value tables from orders.
@@ -557,6 +635,9 @@ def create_app() -> FastAPI:
         tracking.router,
         # Prepare data: recipes that build a derived dataset.
         data_prep.router,
+        # Data at scale: partitioned Parquet, out-of-core stats, partitioned batch.
+        scale_api.router,
+        scale_agent_api.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,
@@ -564,6 +645,10 @@ def create_app() -> FastAPI:
         serving_api.router,
         # Deploy where the customer runs: target connections, revisions, GPU pools, edge export.
         deploy_targets_api.router,
+        # AutoML: leaderboard insights, search log, blueprint, compare, quick challenger, forecast backtest.
+        automl_api.router,
+        automl_forecast.router,
+        autodoc_api.router,
         compliance_api.router,
         evidence_api.router,
         model_approvals_api.router,
@@ -572,6 +657,7 @@ def create_app() -> FastAPI:
         agent_tools.router,
         external_deployments.router,
         batch_predictions.router,
+        integrations_hub.router,
         batch_definitions.router,
         holdout_evaluations.router,
         drift.router,
@@ -589,6 +675,7 @@ def create_app() -> FastAPI:
         recommenders.router,
         # Feature store: feature views, online store, point-in-time training sets.
         feature_store.router,
+        feature_platform.router,
         schedules.router,
         templates.router,
         webhooks.router,
@@ -623,6 +710,8 @@ def create_app() -> FastAPI:
         recommendations.router,
         # Where each person left each pipeline, and their drafts.
         project_state.router,
+        # nav-personas: the caller's persona preset, recents, pins and nav groups.
+        ui_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
         # Gains / lift / calibration of a classifier, in plain words.
@@ -657,6 +746,8 @@ def create_app() -> FastAPI:
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.
         prediction_schedules.router,
+        # Scheduled reports and threshold alerts on governed metrics / saved queries.
+        analyst_reports.router,
         # Actions after prediction: rules that message Slack, Telegram, Zapier, ...
         actions.router,
         # Key drivers ("why did it change") and saved narrated summaries.
@@ -672,6 +763,8 @@ def create_app() -> FastAPI:
         # Bring-your-own compute: agent management (users) and protocol (agents).
         compute_agents.router,
         agent_protocol.router,
+        # Managed compute: Kubernetes clusters, pools that scale to zero, project quotas.
+        compute_pools.router,
         # Real server-side notebooks, notebook versions / runs / git, agent notebook protocol, CLI sign-in.
         notebook_servers.router,
         notebook_mgmt.router,
@@ -709,6 +802,16 @@ def create_app() -> FastAPI:
 
     app.include_router(dataval_api.router, prefix="/api/v1")
 
+    # Model breadth (wave 14): custom metrics, bring-your-own estimators, neural networks in AutoML,
+    # vision fine-tuning on agents, bias mitigation.
+    from pycaret_server.api import fairness_mitigation as fairness_mitigation_api
+    from pycaret_server.api import model_metrics as model_metrics_api
+    from pycaret_server.api import vision_finetune as vision_finetune_api
+
+    app.include_router(model_metrics_api.router, prefix="/api/v1")
+    app.include_router(vision_finetune_api.router, prefix="/api/v1")
+    app.include_router(fairness_mitigation_api.router, prefix="/api/v1")
+
     # Tracking at parity: experiments lifecycle, nested runs, search, inputs, artifacts, models.
     from pycaret_server.api import tracking_v2
 
@@ -731,6 +834,13 @@ def create_app() -> FastAPI:
 
     app.include_router(tracking_compat_models.router)
     app.include_router(tracking_compat_artifacts.router)
+    from pycaret_server.api import tracking_compat_mpu
+
+    app.include_router(tracking_compat_mpu.router)
+    # Dashboards of panels and metric alerts of tracked runs.
+    from pycaret_server.api import tracking_boards
+
+    app.include_router(tracking_boards.router, prefix="/api/v1")
     from pycaret_server.api import tracking_compat_registry
 
     app.include_router(tracking_compat_registry.router)
@@ -738,14 +848,46 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_import
 
     app.include_router(tracking_import.router, prefix="/api/v1")
+    # Models trained elsewhere: upload, check in a sandbox, register, deploy.
+    from pycaret_server.api import model_uploads
+
+    app.include_router(model_uploads.router, prefix="/api/v1")
     # Ask your data: plain-language questions run as validated query plans.
     from pycaret_server.api import ask_data as ask_data_api
 
     app.include_router(ask_data_api.router, prefix="/api/v1")
+    # Viewer row security, view-as preview and signed embed tokens for BI.
+    from pycaret_server.api import bi_security as bi_security_api
+
+    app.include_router(bi_security_api.router, prefix="/api/v1")
+    app.include_router(bi_security_api.public_router, prefix="/api/v1")
+    # Dashboards: panels over governed metrics, public read-only snapshot links (/s/d/<token>).
+    from pycaret_server.api import dashboards as dashboards_api
+
+    app.include_router(dashboards_api.router, prefix="/api/v1")
+    app.include_router(dashboards_api.pages_router)
+    # SQL editor: read-only queries, visual builder, saved queries with parameters.
+    from pycaret_server.api import queries as queries_api
+
+    app.include_router(queries_api.router, prefix="/api/v1")
+    # requests-materialize: "ask data science" requests, and saved queries / pivots kept as datasets.
+    from pycaret_server.api import materialize as materialize_api
+    from pycaret_server.api import requests as requests_api
+
+    app.include_router(requests_api.router, prefix="/api/v1")
+    app.include_router(materialize_api.router, prefix="/api/v1")
     # Governed metric definitions used by Ask your data and the key drivers.
     from pycaret_server.api import metrics as metrics_api
 
     app.include_router(metrics_api.router, prefix="/api/v1")
+    # Semantic models: relationships, measures and time helpers over data sources.
+    from pycaret_server.api import semantic as semantic_api
+
+    app.include_router(semantic_api.router, prefix="/api/v1")
+    # Pivot tables and no-code exploration (segment compare, cohorts, funnels).
+    from pycaret_server.api import pivot as pivot_api
+
+    app.include_router(pivot_api.router, prefix="/api/v1")
     # Zero-shot labeling and field extraction on a text column.
     from pycaret_server.api import llm_extract as llm_extract_api
 
@@ -764,6 +906,13 @@ def create_app() -> FastAPI:
     from pycaret_server.api import hpo as hpo_api
 
     app.include_router(hpo_api.router, prefix="/api/v1")
+
+    # Reproducibility records, reproduce-a-run and environment locks; cost management.
+    from pycaret_server.api import costs as costs_api
+    from pycaret_server.api import repro as repro_api
+
+    app.include_router(repro_api.router, prefix="/api/v1")
+    app.include_router(costs_api.router, prefix="/api/v1")
     # Ask your documents: a workspace knowledge base answered with cited passages.
     from pycaret_server.api import knowledge as knowledge_api
 
@@ -776,6 +925,66 @@ def create_app() -> FastAPI:
     app.include_router(genai_prompts_api.router, prefix="/api/v1")
     app.include_router(genai_traces_api.router, prefix="/api/v1")
     app.include_router(genai_settings_api.router, prefix="/api/v1")
+
+    # Enterprise identity: two-factor, roles / group mappings / security policy,
+    # SAML 2.0 single sign-on and SCIM 2.0 provisioning (one block, so parallel
+    # branches touching the list above do not collide with it).
+    from pycaret_server.api import mfa as mfa_api
+    from pycaret_server.api import saml as saml_api
+    from pycaret_server.api import scim as scim_api
+    from pycaret_server.api import workspace_roles as workspace_roles_api
+
+    for router in (
+        mfa_api.router,
+        mfa_api.admin_router,
+        workspace_roles_api.router,
+        workspace_roles_api.policy_router,
+        saml_api.admin_router,
+        saml_api.public_router,
+        saml_api.logout_router,
+        scim_api.admin_router,
+        scim_api.router,
+    ):
+        app.include_router(router, prefix="/api/v1")
+    scim_api.install(app)
+
+    # RAG pipeline builder, gateway guardrails, session / tool evaluation and the playground.
+    from pycaret_server.api import ragops as ragops_api
+    from pycaret_server.api import ragops_agents as ragops_agents_api
+    from pycaret_server.api import ragops_guard as ragops_guard_api
+
+    app.include_router(ragops_api.router, prefix="/api/v1")
+    app.include_router(ragops_guard_api.router, prefix="/api/v1")
+    app.include_router(ragops_agents_api.router, prefix="/api/v1")
+
+    # w1-de-transforms: SQL models, DAG, backfill, stored data contracts.
+    from pycaret_server.api import data_contracts as data_contracts_api
+    from pycaret_server.api import transforms as transforms_api
+
+    app.include_router(transforms_api.router, prefix="/api/v1")
+    app.include_router(data_contracts_api.stored_router, prefix="/api/v1")
+
+    # Registry governance: aliases, transfers between workspaces / installations, CI status,
+    # column-level lineage, OpenLineage export, catalog sync, audit streams.
+    from pycaret_server.api import audit_streams as audit_streams_api
+    from pycaret_server.api import lineage_governance as lineage_governance_api
+    from pycaret_server.api import registry_governance as registry_governance_api
+
+    app.include_router(registry_governance_api.router, prefix="/api/v1")
+    app.include_router(lineage_governance_api.router, prefix="/api/v1")
+    app.include_router(audit_streams_api.router, prefix="/api/v1")
+    # entity-graph: global search, the entity registry and hand-made lineage links.
+    from pycaret_server.api import search as entity_search_api
+
+    app.include_router(entity_search_api.router, prefix="/api/v1")
+
+    # inbox-activity: the bell and inbox, activity feeds, watches, chat / paging routes, one approvals list.
+    from pycaret_server.api import approvals_inbox as approvals_inbox_api
+    from pycaret_server.api import inbox as inbox_api
+
+    app.include_router(inbox_api.router, prefix="/api/v1")
+    app.include_router(inbox_api.activity_router, prefix="/api/v1")
+    app.include_router(approvals_inbox_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).
@@ -857,6 +1066,21 @@ def create_app() -> FastAPI:
     from pycaret_server.notifications import email_notifier, register_email_notifier
 
     register_email_notifier(email_notifier)
+
+    # AI agents (agent runtime): versioned specs, governed tools, approvals, traces.
+    from pycaret_server.agent_runtime.platform import set_app as _agentrt_set_app
+    from pycaret_server.api import agent_runtime as agent_runtime_api
+
+    app.include_router(agent_runtime_api.router, prefix="/api/v1")
+    app.include_router(agent_tools.manifest_router, prefix="/api/v1")
+    # agents-ship: triggers, publishing (OpenAI-compatible, chat page, MCP), memory, evals.
+    from pycaret_server.api import agent_ship as agent_ship_api
+
+    app.include_router(agent_ship_api.router, prefix="/api/v1")
+    app.include_router(agent_ship_api.hooks_router, prefix="/api/v1")
+    app.include_router(agent_ship_api.public_router, prefix="/api/v1")
+    app.include_router(agent_ship_api.gateway_router)
+    _agentrt_set_app(app)
 
     install_openapi(app)
     return app

@@ -156,7 +156,7 @@ describe('no raw literals', () => {
       timeout: 10000,
     });
     await userEvent.click(screen.getByRole('button', { name: new RegExp(pseudo('Clustering')) }));
-    await userEvent.type(screen.getByLabelText(new RegExp(pseudo('Experiment name'))), 'my-exp');
+    await userEvent.type(screen.getByLabelText(new RegExp("^" + pseudo('Experiment name'))), 'my-exp');
     await screen.findByText(/Will create "my-exp"/, {}, { timeout: 10000 });
     await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('you chose a different task'), {
       timeout: 10000,
@@ -203,8 +203,8 @@ describe('no raw literals', () => {
     await screen.findByRole('option', { name: 'churn.csv' });
     expectNoRawLiterals(document.body, { allow: DATA });
 
-    await userEvent.selectOptions(screen.getByLabelText(new RegExp(pseudo('Dataset'))), 'ds-1');
-    await userEvent.type(screen.getByLabelText(new RegExp(pseudo('Goal'))), 'predict churn');
+    await userEvent.selectOptions(screen.getByLabelText(new RegExp("^" + pseudo('Dataset'))), 'ds-1');
+    await userEvent.type(screen.getByLabelText(new RegExp("^" + pseudo('Goal'))), 'predict churn');
     await userEvent.click(screen.getByRole('button', { name: pseudo('Design experiment') }));
     await screen.findByText('Compare tree ensembles.');
     expect(screen.getByText(pseudo('Suggested RunConfig'))).toBeInTheDocument();

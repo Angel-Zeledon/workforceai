@@ -87,7 +87,7 @@ describe('no raw literals', () => {
   it('command palette inside a workspace, and with no matches', async () => {
     renderPseudo(<CommandPalette wsId="w1" />, { wrapper: at('/') });
     act(() => openPalette());
-    expect(screen.getByText(pseudo('Projects'))).toBeInTheDocument();
+    expect(screen.getAllByText(pseudo('Projects')).length).toBeGreaterThan(0);
     expectNoRawLiterals(document.body, { allow: ['⌘K'] });
     await userEvent.type(screen.getByRole('combobox'), 'zzzzqqq');
     expect(screen.getByText(pseudo('No matches.'))).toBeInTheDocument();

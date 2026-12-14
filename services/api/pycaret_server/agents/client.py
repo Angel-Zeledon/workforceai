@@ -11,6 +11,8 @@ Outbound HTTPS only. Configuration comes from the environment:
 * ``MLFLOW_AGENT_ADVERTISE_ADDR``  address other agents reach this one on (multi-machine jobs)
 * ``MLFLOW_AGENT_ENV_CACHE``     where job environments (virtualenvs, conda) are cached
 * ``MLFLOW_AGENT_DOCKER``        ``1`` to allow jobs that run in a container image
+* ``MLFLOW_AGENT_IDLE_EXIT_SECONDS``  exit after this long without work (pool nodes scale to zero)
+* ``MLFLOW_AGENT_POOL_NODE``     ``1`` on a node the platform launched (a stop is reported as preemption)
 
 The loop: say hello (hardware), long-poll for a job, download its data from the
 signed URL, train, upload the result, repeat. A heartbeat thread keeps the job's
@@ -72,7 +74,20 @@ def collect_info() -> dict[str, Any]:
         frameworks = {"torch": bool(av.torch_available()), "keras": bool(av.keras_available())}
     except Exception:  # noqa: BLE001
         pass
+    frameworks["scale_v1"] = True  # can score partitions of a large dataset (/agent/scale/*)
+    repro: dict[str, Any] = {}
+    try:
+        from pycaret_server.repro import fingerprint as fp
+
+        repro = {
+            "python": platform.python_version(),
+            "packages": fp.pip_freeze(),
+            "image_digest": fp.container_digest() or "",
+        }
+    except Exception:  # noqa: BLE001
+        pass
     return {
+        **repro,
         "version": __version__,
         "os": f"{platform.system()} {platform.release()}"[:64],
         "hostname": platform.node()[:64],
@@ -216,6 +231,46 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
         beat.stop()
 
 
+def process_scale_task(client: AgentClient, task: dict[str, Any]) -> str:
+    """Score one leased partition: download rows and model, predict, upload Parquet."""
+    from pycaret_server.scale.batch import predict_bytes
+
+    task_id = task["task_id"]
+    base = f"/api/v1/agent/scale/tasks/{task_id}"
+    stop = threading.Event()
+
+    def beat() -> None:
+        interval = float(task.get("heartbeat_interval_seconds") or 15)
+        while not stop.wait(interval):
+            try:
+                client.call("POST", f"{base}/heartbeat")
+            except Exception:  # noqa: BLE001 - a missed beat is retried at the next tick
+                _log.warning("scale heartbeat failed", exc_info=True)
+
+    t = threading.Thread(target=beat, daemon=True, name="agent-scale-heartbeat")
+    t.start()
+    try:
+        try:
+            rows = _check(client.call("GET", f"{base}/input"), "download the partition").content
+            model = _check(client.call("GET", f"{base}/model"), "download the model").content
+            out = predict_bytes(model, rows)
+        except TokenRejected:
+            raise
+        except Exception as exc:  # noqa: BLE001 - report it, never leave the lease hanging
+            _log.exception("scoring crashed")
+            client.call("POST", f"{base}/fail", json={"message": f"{type(exc).__name__}: {exc}"[:900]})
+            return "failed"
+        r = client.call(
+            "PUT", f"{base}/output", content=out, headers={"Content-Type": "application/octet-stream"}
+        )
+        if r.status_code == 404:  # lease lost: the partition was requeued meanwhile
+            return "cancelled"
+        _check(r, "send the predictions")
+        return "succeeded"
+    finally:
+        stop.set()
+
+
 def _upload(client: AgentClient, url: str, blob: bytes) -> dict[str, Any]:
     r = _check(
         client.call("PUT", url, content=blob, headers={"Content-Type": "application/octet-stream"}),
@@ -268,14 +323,29 @@ def run_agent(
         host = NotebookHost(client, api_url=base_url)
         threading.Thread(target=host.loop, args=(stop,), name="notebook-host", daemon=True).start()
         _log.info("notebook servers and jobs enabled on this agent")
+    idle_exit = _idle_exit_seconds()
+    last_work = time.monotonic()
     while not stop.is_set():
         try:
+            sr = client.call("POST", "/api/v1/agent/scale/claim")
+            if sr.status_code == 200:
+                scale_task = sr.json()
+                _log.info("partition %s of batch %s", scale_task["index"], scale_task["batch_id"])
+                _log.info("partition %s", process_scale_task(client, scale_task))
+                backoff = 1.0
+                if once:
+                    return EXIT_OK
+                continue
             wait = wait_seconds if wait_seconds is not None else int(hello["long_poll_seconds"])
             r = client.call("POST", f"/api/v1/agent/claim?wait={wait}")
             if r.status_code == 204:
                 if once:
                     return EXIT_OK
+                if idle_exit and not [t for t in servers if t.is_alive()] and time.monotonic() - last_work > idle_exit:
+                    _log.info("no work for %ss: exiting (scale to zero)", idle_exit)
+                    return EXIT_OK
                 continue
+            last_work = time.monotonic()
             _check(r, "ask for work")
             job = r.json()
             kind = job.get("kind") or "trial"
@@ -303,6 +373,7 @@ def run_agent(
                     heartbeat_interval=heartbeat_interval,
                 )
             _log.info("job %s %s", job["job_id"], outcome)
+            last_work = time.monotonic()
             backoff = 1.0
             if once:
                 return EXIT_OK
@@ -316,6 +387,31 @@ def run_agent(
             sleep(backoff)
             backoff = min(30.0, backoff * 2)
     return EXIT_OK
+
+
+def cluster_internal_url(url: str) -> bool:
+    """A plain ``http://`` Service address inside the cluster, accepted on pool nodes only.
+
+    The platform launched the node next to the API; the traffic stays on the cluster network
+    (``name``, ``*.svc`` or ``*.svc.cluster.local``).
+    """
+    from urllib.parse import urlparse
+
+    if os.environ.get("MLFLOW_AGENT_POOL_NODE", "").strip() != "1":
+        return False
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "http" or not host:
+        return False
+    return "." not in host or host.endswith((".svc", ".svc.cluster.local"))
+
+
+def _idle_exit_seconds() -> float:
+    try:
+        v = float(os.environ.get("MLFLOW_AGENT_IDLE_EXIT_SECONDS") or 0)
+    except ValueError:
+        return 0.0
+    return v if v > 0 else 0.0
 
 
 def insecure_url(url: str) -> bool:
@@ -350,7 +446,7 @@ def main_from_env(once: bool = False) -> int:
     if not url or not token:
         print("MLFLOW_AGENT_URL and MLFLOW_AGENT_TOKEN must be set.", flush=True)
         return EXIT_BAD_CONFIG
-    if insecure_url(url):
+    if insecure_url(url) and not cluster_internal_url(url):
         print("MLFLOW_AGENT_URL must start with https:// (the token would be sent in clear).", flush=True)
         return EXIT_BAD_CONFIG
     stop = threading.Event()

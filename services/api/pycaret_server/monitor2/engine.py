@@ -38,6 +38,7 @@ from pycaret_server.db import (
     PredictionLog,
 )
 from pycaret_server.monitor2 import config as C
+from pycaret_server.monitor2 import embed as E
 from pycaret_server.monitor2 import formula as F
 from pycaret_server.monitor2 import metrics as M
 from pycaret_server.monitor2 import stats as S
@@ -333,6 +334,26 @@ def _segment_edges(rows: list[dict[str, Any]], segments: list[str]) -> dict[str,
     return out
 
 
+def _embed_cols(cfg: dict[str, Any]) -> list[str]:
+    return sorted(
+        [f"t:{c}" for c in cfg.get("text_columns") or []]
+        + [f"e:{c}" for c in cfg.get("embedding_columns") or []]
+    )
+
+
+def _embed_baseline(db: Session, dep: Deployment, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Profiles of the text / embedding columns: from the reference window, else the first logged
+    traffic (the training data rarely carries them in the form the model receives)."""
+    base = cfg.get("baseline") or {}
+    if base.get("kind") == "reference_window":
+        logs = _logs(db, dep.id, _aware(datetime.fromisoformat(base["start"])), _aware(datetime.fromisoformat(base["end"])), limit=BASELINE_ROWS)  # type: ignore[arg-type]
+    else:
+        logs = _logs(db, dep.id, datetime(2000, 1, 1, tzinfo=UTC), datetime.now(UTC), limit=BASELINE_ROWS)
+    rows = log_rows(logs, None)
+    texts, embeds = E.build_profiles(rows, cfg.get("text_columns") or [], cfg.get("embedding_columns") or [])
+    return {"text_profiles": texts, "embedding_profiles": embeds, "embed_cols": _embed_cols(cfg), "embed_rows": len(rows)}
+
+
 def ensure_baseline(
     db: Session, mon: ModelMonitor, dep: Deployment, cfg: dict[str, Any], *, force: bool = False
 ) -> dict[str, Any]:
@@ -343,6 +364,14 @@ def ensure_baseline(
         or b.get("pipeline_id") != dep.pipeline_id
         or b.get("config_baseline") != cfg.get("baseline")
         or sorted(b.get("segments") or {}) != sorted(cfg.get("segments") or [])
+        or (b.get("embed_cols") or []) != _embed_cols(cfg)
+        # Columns with no profile yet (no traffic when the baseline was built): retry.
+        or (
+            _embed_cols(cfg)
+            and not b.get("text_profiles")
+            and not b.get("embedding_profiles")
+            and (b.get("embed_rows") or 0) < int(cfg.get("min_rows", 100))
+        )
         # A reference period still too thin (it may not be over yet): try again next time.
         or (b.get("kind") == "reference_window" and (b.get("rows") or 0) < int(cfg.get("min_rows", 100)))
         or (
@@ -358,6 +387,13 @@ def ensure_baseline(
         b["config_baseline"] = cfg.get("baseline")
         b["built_at"] = datetime.now(UTC).isoformat()
         b["attribution_tried"] = cfg.get("explain_sample_rate", 0) > 0
+        if _embed_cols(cfg):
+            try:
+                b.update(_embed_baseline(db, dep, cfg))
+            except Exception:  # noqa: BLE001 - text profiles are optional
+                _log.warning("text / embedding baseline failed for %s", dep.id, exc_info=True)
+        else:
+            b["embed_cols"] = []
         mon.baseline = b
         db.commit()
     return b
@@ -406,6 +442,17 @@ def _explained_shares(
                 acc[f] = acc.get(f, 0.0) + abs(float(v))
     total = sum(acc.values()) or 1.0
     return {f: v / total for f, v in acc.items()}
+
+
+def _model_metric_value(db: Session, dep: Any, metric_id: str, rows: list[dict[str, Any]], task: Any, positive: Any) -> float | None:
+    """A workspace custom metric (expression kind) over the labelled rows of the window."""
+    from pycaret_server.modelmetrics import service as mm
+    from pycaret_server.modelmetrics.models import ModelMetric
+
+    row = db.get(ModelMetric, metric_id)
+    if row is None or row.workspace_id != getattr(dep, "workspace_id", row.workspace_id):
+        return None
+    return mm.window_value(row, rows, task=task, positive=positive)
 
 
 def _segment_of(spec: dict[str, Any], v: Any) -> str:
@@ -617,10 +664,26 @@ def compute_window(
             },
         }
 
+    # Text and embedding drift
+    if baseline.get("text_profiles") or baseline.get("embedding_profiles"):
+        if enough:
+            try:
+                e_metrics, e_details = E.window_drift(baseline, rows)
+            except Exception:  # noqa: BLE001 - never lose a window to an odd column
+                _log.warning("text / embedding drift failed for %s", dep.id, exc_info=True)
+                e_metrics, e_details = {}, {}
+            metrics.update(e_metrics)
+            details.update(e_details)
+
     # Custom metrics
     custom: dict[str, Any] = {}
     env_rows = [F.row_env({k: v for k, v in r.items() if not k.startswith("_")}) for r in rows]
     for c in cfg.get("custom_metrics") or []:
+        if c.get("metric_id"):
+            v = _model_metric_value(db, dep, c["metric_id"], rows, task, positive)
+            custom[c["name"]] = v
+            metrics[f"custom:{c['name']}"] = v
+            continue
         try:
             tree = F.parse(c["formula"])
         except F.FormulaError:

@@ -1,0 +1,63 @@
+---
+title: "Inbox, approvals and activity"
+description: "The bell, your inbox, every approval in one list, what changed, what you follow, email digests and routes to Slack, Teams or PagerDuty."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+The **Inbox** gathers everything that needs you or changed, so you do not have to open each page to find out. Open it from the bell in the top bar, or from **Start > Inbox** in the sidebar.
+
+## The bell and the inbox
+
+The bell shows how many items you have not read. Select it to see the latest eight, mark them read, or open the full **Inbox** tab. Items reach you when:
+
+- someone **mentions** you with `@name` in a comment;
+- an **approval** waits for you to decide;
+- something you **own or follow** fails or crosses a limit (a failed run, a drift alert, a missed endpoint target);
+- someone answers a **request** you made (an approval granted or rejected);
+- another change happens to something you follow.
+
+Select an item's title to open the thing it is about. Use **Mark as read** or **Mark as unread** on a row, **Mark all as read** at the top, **Unread only** and the **Kind** filter to narrow the list. Items of workspaces you left are hidden.
+
+## Approvals in one list
+
+The **Approvals** tab lists everything waiting for a decision in the workspace, whatever its kind:
+
+| Kind | Decided by |
+|---|---|
+| Model go-live | Workspace approvers |
+| Challenger promotion (including a pipeline **Request approval** step) | Workspace approvers |
+| Independent validation | Validators who did not build or request the model |
+| Registry promotion | Workspace admins, with the required signatures |
+| Workspace ownership | The person it was offered to |
+| Agent action | Workspace approvers |
+| Assistant suggestion | The person who asked |
+
+**Approve** and **Reject** use exactly the rules of each kind's own page: the inbox only calls the same decision. A rejection asks for a reason that the requester will see. Items you asked for yourself are marked, and items you cannot decide show **Waiting for someone else**. **Only what I can decide** hides the rest. The number on the tab is what is waiting for you.
+
+## What changed
+
+The **Activity** tab is a timeline of the workspace: who did what, to which item and when. Filter by kind. A project page and a detail page (run, model, endpoint) can show the same timeline for only that project or item. You only see events of projects you can read.
+
+## Follow an item
+
+Use **Follow** on a run, experiment, model, endpoint or dataset to get its events in your inbox. You follow automatically what you create. Choose what to hear: **Everything**, **Failures and warnings only**, or **Nothing (mute)**, which silences the item even when you own it. The **Following** tab lists everything you follow and lets you change or stop it.
+
+## Settings and email
+
+On the **Settings** tab, switch each kind of notification on or off for the bell and for email. Email can be **Never**, **One email per event** or **One summary a day** (at most one email a day with what you have not read). Email needs the server to have mail set up; without it the switches are kept but nothing is sent.
+
+## Routes to Slack, Teams or PagerDuty
+
+Workspace admins can send events to a chat or paging tool from **Settings > Chat and paging routes**. First create a destination (Slack, Microsoft Teams, PagerDuty, a webhook ...) under **Actions** of an endpoint, then add a route: choose the destination, the kinds of event and the lowest severity to send (**Info**, **Warning** or **Error**). **Send a test** checks it. Addresses must be public; keys and addresses are stored encrypted.
+
+For PagerDuty, use the 32-character integration (routing) key of an Events API v2 service. Repeated events of the same item are grouped into one incident.
+
+## Limits of the evaluation account
+
+The evaluation keeps up to 20,000 activity events and 30 days of history per workspace (the oldest go first), 3 routes and 500 followed items. The **Usage** page shows how much is used.
+
+## API
+
+`GET /api/v1/me/inbox`, `POST /api/v1/me/inbox/read`, `GET|PUT /api/v1/me/inbox/preferences`, `GET|PUT /api/v1/me/watches`, `GET /api/v1/workspaces/{id}/activity`, `GET /api/v1/projects/{id}/activity`, `GET /api/v1/activity/entities/{kind}/{id}`, `GET /api/v1/workspaces/{id}/approvals-inbox` and `/api/v1/workspaces/{id}/inbox-routes`. See the API reference tags **inbox**, **activity** and **approvals-inbox**.

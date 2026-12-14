@@ -5,6 +5,7 @@
  * traffic lights, finalizes (frozen, hashed) and exports PDF / JSON.
  * Used on the trial page and on a deployment (with its monitoring card).
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileCheck2, FileDown, Lock, Play, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -545,8 +546,7 @@ function SettingsCard({
     <Card header={<>{t('settings')}</>}>
       <div className="grid gap-3 text-[13px] md:grid-cols-2">
         {task === 'classification' && (options.classes?.length ?? 0) > 0 && (
-          <label className="block">
-            <span className="mb-1 block font-medium">{t('positive')}</span>
+          <HelpLabel help="data.btPositive" label=<span className="mb-1 block font-medium">{t('positive')}</span> className="block">
             <select
               className="input w-full"
               disabled={!editable}
@@ -559,13 +559,12 @@ function SettingsCard({
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
         )}
-        <label className="block">
-          <span className="mb-1 flex items-center gap-1 font-medium">
-            {t('oot')} <HelpTip id="valreport.oot" />
-          </span>
-          <select
+        <HelpLabel help="valreport.oot" label={<span className="mb-1 flex items-center gap-1 font-medium">
+            {t('oot')} 
+          </span>} className="block">
+<select
             className="input w-full"
             disabled={!editable}
             value={config.oot_data_source_id ?? ''}
@@ -578,7 +577,7 @@ function SettingsCard({
               </option>
             ))}
           </select>
-        </label>
+</HelpLabel>
         {config.oot_data_source_id && (
           <label className="block">
             <span className="mb-1 block font-medium">{t('ootTarget')}</span>

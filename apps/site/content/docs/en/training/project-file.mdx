@@ -1,0 +1,56 @@
+---
+title: "The project file"
+description: "mymlflow.yaml describes what to run, with which parameters, environment and compute. MLproject-style files are read too."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+`mymlflow.yaml` sits in the root of your code. [`mymlflow run`](/docs/training/cli/) reads it, so the same file works from your terminal, CI and notebooks.
+
+```yaml
+name: churn
+project: Churn                         # platform project (name or id); or use --project
+command: python train.py --lr {lr} --epochs {epochs}
+parameters:
+  lr: {type: float, default: 0.01}
+  epochs: 5                            # a bare value is the default
+environment:
+  pip: [scikit-learn, pandas]
+  python: "3.12"
+compute: {cpu: 4, memory_gb: 16, gpu: 1, gpu_type: A100}
+inputs:
+  - {name: train, dataset: 7f3c...}    # lands as $MLFLOW_INPUT_DIR/train.csv
+env: {SEED: "7"}
+exclude: [data/, "*.parquet"]
+register: churn-model
+timeout_minutes: 120
+retries: 1
+entry_points:                          # more named commands (run with -e evaluate)
+  evaluate:
+    command: python evaluate.py --split {split}
+    parameters: {split: {type: string, default: test}}
+```
+
+## Settings
+
+| Setting | Meaning |
+|---|---|
+| `name` | Job name (default: the folder name). |
+| `command` | What runs in the code folder. `{name}` is replaced by the parameter's value, quoted for the shell. The same values also arrive as `HP_<NAME>` variables and are logged as run parameters. |
+| `parameters` | Name to `{type, default, description}`. Types: `string`, `int`, `float`, `bool`, `path`, `uri`. No default means required. |
+| `environment` | One of `pip` (list of requirements), `requirements` (a file), `conda` (a file), `image` (a container image) or `name` (an existing environment, optionally with `version`). The same spec always gives the same environment version, so reruns reuse the cached build. `python` and `gpu` refine it. |
+| `compute` | `cpu`, `memory_gb`, `gpu`, `gpu_type`, `nodes`, `processes_per_node`, `launcher: torchrun`, `agents` (ids to pin). |
+| `inputs` | Datasets or data sources delivered to the job as files: `{name, dataset}` or `{name, data_source}`. |
+| `env`, `connections` | Plain variables; connection ids whose secrets reach the agent only. |
+| `exclude` | More patterns to leave out of the upload (gitignore style). |
+| `register` | Registry model the output package becomes a version of. |
+| `entry_points` | Extra commands with their own parameters. |
+
+Unknown settings are refused with their name, so a typo does not silently do nothing. Files named by `requirements` or `conda` must live inside the project folder.
+
+## MLproject-style files
+
+A file named `MLproject` is read into the same structure: `name`, `entry_points` (each with `command` and `parameters`), and one of `conda_env` (a file), `python_env` (a file whose `dependencies` become pip requirements) or `docker_env` with an `image`. The project, workspace and compute settings are not part of that format, so pass `--project`, `--gpus` and so on on the command line.
+
+The file is read by mymlflow's own parser. It supports the YAML most project files use (mappings, lists, quoted text, `[a, b]` and `{a: b}` on one line, `|` and `>` blocks, comments). Anchors, tags and several documents in one file are refused with the line number.

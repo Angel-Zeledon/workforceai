@@ -63,7 +63,7 @@ def _body(**over):
 
 def test_config_reflects_enabled(client) -> None:
     on = client.get("/api/v1/auth/config").json()
-    assert on == {
+    expected = {
         "allow_public_signup": True,
         "terms_version": "2026-11-11",
         "email_enabled": False,
@@ -71,6 +71,9 @@ def test_config_reflects_enabled(client) -> None:
         "demo_enabled": False,
         "google_enabled": False,
     }
+    # The public config also carries the notebook settings (added later, tested elsewhere):
+    # this test pins the sign-up related keys only.
+    assert {k: on[k] for k in expected} == expected
 
 
 def test_config_reflects_disabled(closed_client) -> None:

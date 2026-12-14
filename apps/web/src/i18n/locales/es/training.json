@@ -1,4 +1,13 @@
 {
+  "estimate": {
+    "title": "Lo máximo que puede usar este trabajo",
+    "needTimeout": "Define un límite de tiempo para ver lo máximo que puede usar este trabajo.",
+    "upTo": "Hasta {{gpu}} horas de GPU y {{cpu}} horas de CPU.",
+    "cost": "Hasta {{cost}} con tus precios.",
+    "noPrices": "Este espacio de trabajo no tiene precios definidos.",
+    "setPrices": "Definir precios",
+    "ceilingNote": "Cuenta todos los nodos durante todo el límite de tiempo. Un trabajo que termina antes cuesta menos."
+  },
   "jobs": {
     "title": "Trabajos de entrenamiento",
     "subtitle": "Ejecuta tu propio código de entrenamiento en tus máquinas, con sus registros, sus métricas y el modelo que guarda.",
@@ -107,7 +116,17 @@
       "wholeNumber": "Usa un número entero de {{min}} a {{max}}.",
       "positive": "Usa un número mayor que 0.",
       "fix": "Revisa los campos marcados en rojo."
-    }
+    },
+    "computePool": "Pool de cómputo",
+    "computePoolNone": "Sin pool: mis agentes de cómputo",
+    "spot": "Nodos spot",
+    "spotMode": {
+      "never": "Nunca",
+      "prefer": "Si hay disponibles",
+      "require": "Solo spot"
+    },
+    "checkpoint": "Guardar checkpoints y reanudar tras un desalojo",
+    "checkpointHint": "Tu código escribe checkpoints en MLFLOW_CHECKPOINT_DIR; tras un desalojo el siguiente intento los recupera y recibe MLFLOW_RESUME=1."
   },
   "detail": {
     "cancel": "Cancelar el trabajo",
@@ -158,7 +177,21 @@
     "distributionValue": "{{nodes}} máquinas × {{processes}} procesos",
     "timeout": "Límite de tiempo",
     "timeoutValue": "{{minutes}} min",
-    "none": "Ninguno"
+    "none": "Ninguno",
+    "image": "Imagen",
+    "imageNone": "Sin imagen de contenedor (corrió con el Python de la máquina)",
+    "nodeFilter": "Ver el registro de",
+    "allNodes": "Todos los nodos",
+    "nodeChip": "Nodo {{rank}}",
+    "nodeState": {
+      "queued": "en cola",
+      "running": "en curso",
+      "succeeded": "listo",
+      "failed": "fallido",
+      "cancelled": "cancelado",
+      "unknown": "desconocido"
+    },
+    "logsEmptyNode": "Aún no hay salida del nodo {{node}}."
   },
   "env": {
     "title": "Entornos",
@@ -219,6 +252,46 @@
       "failed": "No se pudo guardar el entorno. Revisa la especificación e inténtalo de nuevo.",
       "servePick": "Entorno",
       "serveNone": "El propio del paquete o el del agente"
+    },
+    "builds": {
+      "title": "Imágenes",
+      "empty": "Todavía no se ha construido ni descargado ninguna imagen para esta versión. Los agentes iniciados con MLFLOW_AGENT_BUILD_IMAGES=1 construyen una la primera vez que se usa.",
+      "digest": "Huella",
+      "ref": "Imagen",
+      "source": "Origen",
+      "sources": {
+        "built": "Construida",
+        "pulled": "Descargada",
+        "local": "Ya estaba en la máquina"
+      },
+      "base": "Imagen base",
+      "size": "Tamaño",
+      "uses": "Trabajos: {{count}}",
+      "seconds": "{{count}} s de construcción",
+      "copy": "Copiar huella",
+      "loading": "Cargando imágenes...",
+      "latest": "Última imagen",
+      "registry": "Registro"
+    },
+    "registry": {
+      "title": "Registro de imágenes",
+      "subtitle": "Opcional. Los agentes que construyen imágenes de entorno las suben aquí, y los demás agentes las descargan por huella en lugar de construirlas otra vez.",
+      "url": "Dirección del registro",
+      "urlHint": "Sin https://, por ejemplo registry.example.com/equipo",
+      "username": "Usuario",
+      "password": "Contraseña o token",
+      "passwordKeep": "Déjalo vacío para conservar la guardada (termina en {{hint}})",
+      "save": "Guardar registro",
+      "saving": "Guardando...",
+      "saved": "Registro guardado.",
+      "remove": "Dejar de usar el registro",
+      "removeTitle": "¿Dejar de usar este registro?",
+      "removeBody": "Los agentes conservarán sus imágenes en sus propias máquinas. Las imágenes ya subidas siguen en el registro.",
+      "removed": "Registro eliminado.",
+      "none": "No hay registro: las imágenes se quedan en la máquina que las construyó.",
+      "active": "Los agentes suben las imágenes nuevas a {{url}}.",
+      "required": "La primera vez hacen falta dirección, usuario y contraseña.",
+      "urlPlaceholder": "registry.example.com/equipo"
     }
   },
   "pkg": {

@@ -22,6 +22,8 @@ import { AddDataDialog } from './AddDataDialog';
 import type { AddDataTab } from './AddDataDialog';
 import { SourceOriginBadge } from './AddDataImport';
 import { useKindLabel } from './connectionForm.helpers';
+import { contractsApi } from '@/api/transforms';
+import { FreshnessPill } from '@/components/transforms/FreshnessPill';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -70,6 +72,13 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   };
   const [addedName, setAddedName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  // Freshness badge per dataset (age against the limit of its data contract).
+  const freshness = useQuery({
+    queryKey: ['freshness', workspaceId],
+    queryFn: () => contractsApi.freshness(workspaceId),
+    retry: false,
+  });
+  const freshById = new Map((freshness.data ?? []).map((f) => [f.data_source_id, f]));
   const usage = useQuery({
     queryKey: ['data-sources', workspaceId, deleting?.id, 'usage'],
     queryFn: () => dataSourcesApi.usage((deleting as { id: string }).id),
@@ -236,6 +245,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                   </div>
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
+                  {freshById.has(d.id) && freshById.get(d.id)?.status !== 'unknown' ? <FreshnessPill value={freshById.get(d.id)} /> : null}
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}/profile${projectQuery}`}
                     className={ROW_ACTION}

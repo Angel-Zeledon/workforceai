@@ -8,7 +8,7 @@ import { servingApi } from '@/api/endpoints';
 import type { LoadTestReport } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { HINT, LABEL, NUM_INPUT, fmtMs, numOrNull } from './servingUi';
 
@@ -50,9 +50,12 @@ export function LoadTestCard({ deploymentId, last, canWrite, onDone }: LoadTestC
         {canWrite && (
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <label htmlFor="lt-requests" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="lt-requests" className={LABEL}>
                 {t('serving.loadTest.requests')}
               </label>
+                <HelpTip id="deploy.loadTest" />
+              </div>
               <input
                 id="lt-requests"
                 type="number"
@@ -63,9 +66,12 @@ export function LoadTestCard({ deploymentId, last, canWrite, onDone }: LoadTestC
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="lt-concurrency" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="lt-concurrency" className={LABEL}>
                 {t('serving.loadTest.concurrency')}
               </label>
+                <HelpTip id="deploy.loadTest" />
+              </div>
               <input
                 id="lt-concurrency"
                 type="number"

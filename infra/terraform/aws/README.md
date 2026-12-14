@@ -1,17 +1,8 @@
-# `infra/terraform/aws` — AWS deployment module (V2 stub)
+# `infra/terraform/aws`
 
-See `../README.md` for the per-cloud matrix. This module targets ECS/Fargate
-(or EKS as an opt-in) + RDS Postgres + S3 + ElastiCache + ALB + Secrets Manager
-+ CloudWatch.
+The AWS modules live in `../modules/`:
 
-Minimum variables an operator provides:
+- `../modules/aws-eks` - production on EKS (managed database, cache and storage).
+- `../modules/single-vm/aws` - one EC2 server with Docker Compose.
 
-```hcl
-module "pycaret" {
-  source = "github.com/pycaret/pycaret//infra/terraform/aws?ref=v4"
-  region   = "us-east-1"
-  domain   = "ml.example.com"
-  tier     = "small"         # small | medium | large
-  # ... everything else defaulted
-}
-```
+See `../README.md` to choose between them and `../examples/` for complete calls.

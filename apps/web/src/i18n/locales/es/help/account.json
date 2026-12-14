@@ -1,0 +1,94 @@
+{
+  "deviceCode": {
+    "title": "Código del dispositivo",
+    "body": "El código corto que muestra la línea de comandos al ejecutar el comando de inicio de sesión. Escribirlo aquí vincula esa terminal con tu cuenta."
+  },
+  "adminAccount": {
+    "title": "Cuenta de administrador",
+    "body": "La primera cuenta de esta instalación. Puede gestionar espacios de trabajo, miembros y ajustes. Usa un correo real que leas, porque ahí llegan los restablecimientos de contraseña y avisos."
+  },
+  "passwordRules": {
+    "title": "Reglas de contraseña",
+    "body": "Un largo mínimo la hace difícil de adivinar y un máximo en bytes permite guardarla. Las tildes y caracteres no latinos ocupan más de un byte. Una frase larga funciona bien."
+  },
+  "sso": {
+    "title": "Inicio de sesión único (SSO)",
+    "body": "Entrar con la cuenta de tu organización en vez de una contraseña propia. El proveedor de identidad de tu empresa confirma quién eres, así el acceso se gestiona en un solo lugar."
+  },
+  "settingsHub": {
+    "title": "Ajustes del espacio de trabajo",
+    "body": "Todo lo que aplica a todo el espacio: miembros, límites de uso, conexiones, integraciones, automatización y seguridad. Los cambios afectan a todos sus proyectos."
+  },
+  "acctEmail": {
+    "title": "Correo de la cuenta",
+    "body": "La dirección con la que entras y a la que llegan restablecimientos de contraseña y avisos. Se muestra como referencia y no se edita en esta página."
+  },
+  "acctDisplayName": {
+    "title": "Nombre visible",
+    "body": "El nombre que otras personas ven junto a tus comentarios, ejecuciones y cambios. No se usa para entrar, así que puedes cambiarlo cuando quieras."
+  },
+  "acctCurrentPassword": {
+    "title": "Contraseña actual",
+    "body": "Se pide de nuevo para que alguien con tu sesión abierta no pueda cambiar la contraseña sin conocerla."
+  },
+  "acctConfirmPassword": {
+    "title": "Confirmar contraseña",
+    "body": "Escribe la misma contraseña otra vez para detectar errores antes de guardarla. Si no coinciden, no se cambia nada."
+  },
+  "acctDeleteConfirm": {
+    "title": "Escribe tu correo para confirmar",
+    "body": "Borrar una cuenta no se puede deshacer. Escribir tu propio correo evita hacerlo por accidente."
+  },
+  "acctSessions": {
+    "title": "Contraseña y sesiones",
+    "body": "Cambiar la contraseña cierra tu sesión en los otros dispositivos. Las claves de API siguen funcionando; renuévalas aparte si crees que se filtraron."
+  },
+  "acctTheme": {
+    "title": "Tema",
+    "body": "Claro, oscuro o el del sistema. Solo cambia el aspecto de la app en este navegador."
+  },
+  "acctLanguage": {
+    "title": "Idioma",
+    "body": "El idioma de menús y mensajes en este navegador. Los documentos legales se mantienen en inglés."
+  },
+  "acctNotifRunFailed": {
+    "title": "Correo de ejecución fallida",
+    "body": "Un correo cuando una de tus ejecuciones de entrenamiento termina con error, para corregirla sin vigilar la pantalla."
+  },
+  "acctNotifRunFinished": {
+    "title": "Correo de ejecución terminada",
+    "body": "Un correo cuando termina una de tus ejecuciones. Útil para entrenamientos largos que lanzas y dejas."
+  },
+  "acctYourData": {
+    "title": "Tus datos",
+    "body": "Puedes descargar una copia de lo que la app guarda sobre ti o borrar la cuenta. Los espacios donde eres el único miembro se borran con ella."
+  },
+  "acctExport": {
+    "title": "Exportar datos",
+    "body": "Un archivo JSON con tu perfil, membresías y metadatos. No incluye el contenido de tus conjuntos de datos."
+  },
+  "signupName": {
+    "title": "Nombre",
+    "body": "Cómo te ven tus compañeros en comentarios y actividad. Un nombre real facilita seguir el trabajo compartido."
+  },
+  "signupEmail": {
+    "title": "Correo",
+    "body": "Se usa para entrar y para enviar el enlace de verificación, restablecimientos de contraseña y avisos. Usa uno que puedas leer."
+  },
+  "signupAgree": {
+    "title": "Términos y privacidad",
+    "body": "Las reglas de uso del servicio y cómo se tratan tus datos. Léelas antes de crear la cuenta; debes aceptarlas para continuar."
+  },
+  "loginEmail": {
+    "title": "Correo de acceso",
+    "body": "El correo de tu cuenta. Si tu organización usa inicio de sesión único, al escribirlo aquí se cambia a ese acceso."
+  },
+  "resetLink": {
+    "title": "Enlace de restablecimiento",
+    "body": "Enviamos un enlace de un solo uso a este correo para elegir una contraseña nueva. Caduca y solo funciona el último enlace."
+  },
+  "verifyLink": {
+    "title": "Enlace de verificación",
+    "body": "Abrir el enlace demuestra que la dirección es tuya. Funciona una vez y caduca al día; pide otro si falla."
+  }
+}

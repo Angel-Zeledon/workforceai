@@ -198,7 +198,7 @@ export function JoinForm({ step, onChange, columnsOf, sources, disabled }: FormP
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Field label={tt('prepare.join.with')}>
+        <Field label={tt('prepare.join.with')} help="studio.dpJoinWith">
           <Select
             aria-label={tt('prepare.join.with')}
             value={step.with ?? ''}
@@ -232,8 +232,8 @@ export function JoinForm({ step, onChange, columnsOf, sources, disabled }: FormP
             }
           />
           {tt('prepare.join.byDate')}
-          <HelpTip id="data.asOfJoin" />
         </label>
+        <HelpTip id="data.asOfJoin" className="-ml-3" />
         <label className="flex items-center gap-2 text-[12.5px] text-ink-700 dark:text-ink-200">
           <input
             type="checkbox"
@@ -243,16 +243,17 @@ export function JoinForm({ step, onChange, columnsOf, sources, disabled }: FormP
           />
           {tt('prepare.join.coerce')}
         </label>
+        <HelpTip id="studio.dpCoerceKeys" className="-ml-3" />
       </div>
       {asOf && (
         <div className="grid grid-cols-1 gap-2 rounded-lg bg-ink-50 p-2.5 dark:bg-ink-800/50 sm:grid-cols-2">
-          <Field label={tt('prepare.join.asOfLeft')}>
+          <Field label={tt('prepare.join.asOfLeft')} help="studio.dpAsOfColumn">
             <ColSelect label={tt('prepare.join.asOfLeft')} value={asOf.left} columns={left} disabled={disabled} onChange={(v) => onChange({ as_of: { ...asOf, left: v } })} />
           </Field>
-          <Field label={tt('prepare.join.asOfRight')}>
+          <Field label={tt('prepare.join.asOfRight')} help="studio.dpAsOfColumn">
             <ColSelect label={tt('prepare.join.asOfRight')} value={asOf.right} columns={right} disabled={disabled} onChange={(v) => onChange({ as_of: { ...asOf, right: v } })} />
           </Field>
-          <Field label={tt('prepare.join.direction')}>
+          <Field label={tt('prepare.join.direction')} help="studio.dpAsOfDirection">
             <Select
               aria-label={tt('prepare.join.direction')}
               value={asOf.direction}
@@ -261,7 +262,7 @@ export function JoinForm({ step, onChange, columnsOf, sources, disabled }: FormP
               options={DIRECTIONS.map((d) => ({ value: d, label: tt(`prepare.join.dir_${d}`) }))}
             />
           </Field>
-          <Field label={tt('prepare.join.tolerance')}>
+          <Field label={tt('prepare.join.tolerance')} help="studio.dpAsOfTolerance">
             <input
               className={INPUT}
               type="number"
@@ -299,7 +300,7 @@ export function UnionForm({ step, onChange, sources, disabled }: FormProps) {
   const tt = useTt();
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <Field label={tt('prepare.union.with')}>
+      <Field label={tt('prepare.union.with')} help="studio.dpUnionWith">
         <Select
           aria-label={tt('prepare.union.with')}
           value={step.with ?? ''}
@@ -308,7 +309,7 @@ export function UnionForm({ step, onChange, sources, disabled }: FormProps) {
           options={[{ value: '', label: tt('prepare.form.choose') }, ...sources.filter((s) => s !== step.source).map((s) => ({ value: s, label: s }))]}
         />
       </Field>
-      <Field label={tt('prepare.union.origin')}>
+      <Field label={tt('prepare.union.origin')} help="studio.dpUnionOrigin">
         <input
           className={INPUT}
           aria-label={tt('prepare.union.origin')}
@@ -333,7 +334,7 @@ export function FilterForm({ step, onChange, columnsOf, disabled }: FormProps) {
   return (
     <div className="space-y-2.5">
       {conds.length > 1 && (
-        <Field label={tt('prepare.filter.keepWhen')}>
+        <Field label={tt('prepare.filter.keepWhen')} help="studio.dpFilterMode">
           <Select
             aria-label={tt('prepare.filter.keepWhen')}
             value={String(step.mode ?? 'all')}
@@ -373,9 +374,12 @@ export function FilterForm({ step, onChange, columnsOf, disabled }: FormProps) {
         );
       })}
       {conds.length < 20 && (
-        <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ conditions: [...conds, { column: '', operator: 'eq', value: '' }] })}>
+        <div className="flex items-center gap-1">
+          <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ conditions: [...conds, { column: '', operator: 'eq', value: '' }] })}>
           <Plus className="h-3.5 w-3.5" aria-hidden /> {tt('prepare.filter.add')}
         </button>
+          <HelpTip id="studio.dpFilterCondition" />
+        </div>
       )}
     </div>
   );
@@ -387,7 +391,7 @@ export function SelectForm({ step, onChange, columnsOf, disabled }: FormProps) {
   const tt = useTt();
   return (
     <div className="space-y-2.5">
-      <Field label={tt('prepare.select.mode')}>
+      <Field label={tt('prepare.select.mode')} help="studio.dpSelectMode">
         <Select
           aria-label={tt('prepare.select.mode')}
           value={String(step.mode ?? 'keep')}
@@ -399,7 +403,7 @@ export function SelectForm({ step, onChange, columnsOf, disabled }: FormProps) {
           ]}
         />
       </Field>
-      <Field label={tt('prepare.select.columns')}>
+      <Field label={tt('prepare.select.columns')} help="studio.dpSelectColumns">
         <MultiCols label={tt('prepare.select.columns')} value={(step.columns as string[]) ?? []} columns={columnsOf(step.source)} disabled={disabled} onChange={(v) => onChange({ columns: v })} />
       </Field>
     </div>
@@ -419,9 +423,12 @@ export function RenameForm({ step, onChange, columnsOf, disabled }: FormProps) {
           <input className={INPUT} aria-label={tt('prepare.rename.to')} placeholder={tt('prepare.rename.to')} disabled={disabled} value={r.to} onChange={(e) => set(i, { to: e.target.value })} />
         </Row>
       ))}
-      <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ renames: [...items, { from: '', to: '' }] })}>
+      <div className="flex items-center gap-1">
+        <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ renames: [...items, { from: '', to: '' }] })}>
         <Plus className="h-3.5 w-3.5" aria-hidden /> {tt('prepare.rename.add')}
       </button>
+        <HelpTip id="studio.dpRename" />
+      </div>
     </div>
   );
 }
@@ -441,7 +448,10 @@ export function GroupForm({ step, onChange, columnsOf, disabled }: FormProps) {
         <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{tt('prepare.group.byHint')}</p>
       </Field>
       <div className="space-y-2">
-        <div className="text-[12px] font-medium text-ink-600 dark:text-ink-300">{tt('prepare.group.calc')}</div>
+        <div className="flex items-center gap-1 text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          {tt('prepare.group.calc')}
+          <HelpTip id="studio.dpAggFn" />
+        </div>
         {aggs.map((a, i) => (
           <Row key={i} label={tt('prepare.form.remove')} disabled={disabled} onRemove={aggs.length > 1 ? () => onChange({ aggregations: aggs.filter((_, j) => j !== i) }) : undefined}>
             <Select
@@ -477,17 +487,17 @@ export function PivotForm({ step, onChange, columnsOf, disabled }: FormProps) {
   const cols = columnsOf(step.source);
   return (
     <div className="space-y-2.5">
-      <Field label={tt('prepare.pivot.index')}>
+      <Field label={tt('prepare.pivot.index')} help="studio.dpPivotIndex">
         <MultiCols label={tt('prepare.pivot.index')} value={step.index ?? []} columns={cols} disabled={disabled} onChange={(v) => onChange({ index: v })} />
       </Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Field label={tt('prepare.pivot.columns')}>
+        <Field label={tt('prepare.pivot.columns')} help="studio.dpPivotColumns">
           <ColSelect label={tt('prepare.pivot.columns')} value={String(step.columns ?? '')} columns={cols} disabled={disabled} onChange={(v) => onChange({ columns: v })} />
         </Field>
-        <Field label={tt('prepare.pivot.values')}>
+        <Field label={tt('prepare.pivot.values')} help="studio.dpPivotValues">
           <ColSelect label={tt('prepare.pivot.values')} value={step.values ?? ''} columns={cols} disabled={disabled} onChange={(v) => onChange({ values: v })} />
         </Field>
-        <Field label={tt('prepare.pivot.agg')}>
+        <Field label={tt('prepare.pivot.agg')} help="studio.dpAggFn">
           <Select aria-label={tt('prepare.pivot.agg')} value={step.agg ?? 'sum'} disabled={disabled} onChange={(v) => onChange({ agg: v as AggFn })} options={AGGS.map((f) => ({ value: f, label: tt(`prepare.group.fn_${f}`) }))} />
         </Field>
       </div>
@@ -500,17 +510,17 @@ export function UnpivotForm({ step, onChange, columnsOf, disabled }: FormProps) 
   const cols = columnsOf(step.source);
   return (
     <div className="space-y-2.5">
-      <Field label={tt('prepare.unpivot.keep')}>
+      <Field label={tt('prepare.unpivot.keep')} help="studio.dpUnpivotKeep">
         <MultiCols label={tt('prepare.unpivot.keep')} value={step.id_columns ?? []} columns={cols} disabled={disabled} onChange={(v) => onChange({ id_columns: v })} />
       </Field>
-      <Field label={tt('prepare.unpivot.rows')}>
+      <Field label={tt('prepare.unpivot.rows')} help="studio.dpUnpivotRows">
         <MultiCols label={tt('prepare.unpivot.rows')} value={step.value_columns ?? []} columns={cols.filter((c) => !(step.id_columns ?? []).includes(c))} disabled={disabled} onChange={(v) => onChange({ value_columns: v })} />
       </Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Field label={tt('prepare.unpivot.nameColumn')}>
+        <Field label={tt('prepare.unpivot.nameColumn')} help="studio.dpUnpivotName">
           <input className={INPUT} aria-label={tt('prepare.unpivot.nameColumn')} disabled={disabled} value={step.name_column ?? ''} onChange={(e) => onChange({ name_column: e.target.value })} />
         </Field>
-        <Field label={tt('prepare.unpivot.valueColumn')}>
+        <Field label={tt('prepare.unpivot.valueColumn')} help="studio.dpUnpivotValue">
           <input className={INPUT} aria-label={tt('prepare.unpivot.valueColumn')} disabled={disabled} value={step.value_column ?? ''} onChange={(e) => onChange({ value_column: e.target.value })} />
         </Field>
       </div>
@@ -535,13 +545,16 @@ export function ComputeForm({ step, onChange, columnsOf, disabled }: FormProps) 
   return (
     <div className="space-y-2.5">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Field label={tt('prepare.compute.name')}>
+        <Field label={tt('prepare.compute.name')} help="studio.dpComputeName">
           <input className={INPUT} aria-label={tt('prepare.compute.name')} disabled={disabled} value={step.name ?? ''} onChange={(e) => onChange({ name: e.target.value })} />
         </Field>
-        <label className="flex items-end gap-2 pb-1.5 text-[12.5px] text-ink-700 dark:text-ink-200">
+        <div className="flex items-end gap-1 pb-1.5">
+        <label className="flex items-end gap-2 text-[12.5px] text-ink-700 dark:text-ink-200">
           <input type="checkbox" checked={!!step.overwrite} disabled={disabled} onChange={(e) => onChange({ overwrite: e.target.checked })} />
           {tt('prepare.compute.overwrite')}
         </label>
+        <HelpTip id="studio.dpOverwrite" className="mb-0.5" />
+        </div>
       </div>
       <Field label={tt('prepare.compute.formula')} help="data.formula">
         <textarea
@@ -605,9 +618,12 @@ export function SortForm({ step, onChange, columnsOf, disabled }: FormProps) {
           />
         </Row>
       ))}
-      <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ by: [...items, { column: '', ascending: true }] })}>
+      <div className="flex items-center gap-1">
+        <button type="button" className={LINK_BTN} disabled={disabled} onClick={() => onChange({ by: [...items, { column: '', ascending: true }] })}>
         <Plus className="h-3.5 w-3.5" aria-hidden /> {tt('prepare.sort.add')}
       </button>
+        <HelpTip id="studio.dpSort" />
+      </div>
     </div>
   );
 }
@@ -616,11 +632,11 @@ export function DedupeForm({ step, onChange, columnsOf, disabled }: FormProps) {
   const tt = useTt();
   return (
     <div className="space-y-2.5">
-      <Field label={tt('prepare.dedupe.columns')}>
+      <Field label={tt('prepare.dedupe.columns')} help="studio.dpDedupeColumns">
         <MultiCols label={tt('prepare.dedupe.columns')} value={(step.columns as string[]) ?? []} columns={columnsOf(step.source)} disabled={disabled} onChange={(v) => onChange({ columns: v })} />
         <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{tt('prepare.dedupe.hint')}</p>
       </Field>
-      <Field label={tt('prepare.dedupe.keep')}>
+      <Field label={tt('prepare.dedupe.keep')} help="studio.dpDedupeKeep">
         <Select
           aria-label={tt('prepare.dedupe.keep')}
           value={step.keep ?? 'first'}
@@ -638,7 +654,7 @@ export function SampleForm({ step, onChange, disabled }: FormProps) {
   const byFraction = step.fraction != null;
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-      <Field label={tt('prepare.sample.mode')}>
+      <Field label={tt('prepare.sample.mode')} help="studio.dpSampleMode">
         <Select
           aria-label={tt('prepare.sample.mode')}
           value={byFraction ? 'fraction' : 'n'}
@@ -650,7 +666,7 @@ export function SampleForm({ step, onChange, disabled }: FormProps) {
           ]}
         />
       </Field>
-      <Field label={byFraction ? tt('prepare.sample.shareLabel') : tt('prepare.sample.rowsLabel')}>
+      <Field label={byFraction ? tt('prepare.sample.shareLabel') : tt('prepare.sample.rowsLabel')} help="studio.dpSampleSize">
         <input
           className={INPUT}
           type="number"

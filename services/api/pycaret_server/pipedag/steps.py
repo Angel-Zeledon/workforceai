@@ -653,6 +653,102 @@ def python_step(ctx: StepContext) -> Any:
     return _custom_job(ctx, "function")
 
 
+# ----------------------------------------------------------------- notebooks
+
+
+def _notebook_fingerprint(ctx: StepContext) -> Any:
+    return [ctx.params.get("notebook_id"), ctx.params.get("version"), ctx.params.get("parameters")]
+
+
+def _cancel_notebook(ctx: StepContext) -> None:
+    run_id = ctx.state.get("notebook_run_id")
+    if not run_id:
+        return
+    from pycaret_server.db import NotebookRun
+    from pycaret_server.notebooks import jobs as nb_jobs
+
+    run = ctx.db.get(NotebookRun, run_id)
+    if run is not None:
+        nb_jobs.cancel_run(ctx.db, run)
+
+
+def _notebook_user(ctx: StepContext) -> str:
+    """Who the notebook run is filed under: the person who started the pipeline run, else its owner."""
+    if ctx.user_id:
+        return ctx.user_id
+    from pycaret_server.pipedag.models import PipedagPipeline
+
+    pipe = ctx.db.get(PipedagPipeline, ctx.pipeline_id)
+    if pipe is not None and pipe.created_by:
+        return pipe.created_by
+    raise StepError(
+        "pipeline_param_missing", "a notebook step needs a person to run it", retryable=False, param="user"
+    )
+
+
+@handler("notebook", fingerprint=_notebook_fingerprint, cancel=_cancel_notebook)
+def notebook_step(ctx: StepContext) -> Any:
+    """Run a saved notebook through the notebooks job API (``notebooks.jobs.submit_run``) and follow it."""
+    from pycaret_server.db import Notebook, NotebookRun
+    from pycaret_server.errors import ApiError
+    from pycaret_server.notebooks import jobs as nb_jobs
+
+    db = ctx.db
+    run_id = ctx.state.get("notebook_run_id")
+    if not run_id:
+        nb_id = _need(ctx, "notebook_id")
+        nb = db.get(Notebook, str(nb_id))
+        if nb is None or nb.workspace_id != ctx.workspace_id:
+            raise _not_found("notebook", nb_id)
+        version = ctx.params.get("version")
+        parameters = ctx.params.get("parameters")
+        if parameters is not None and not isinstance(parameters, dict):
+            raise _failed("parameters must be an object", "parameters must be an object", retryable=False)
+        try:
+            run = nb_jobs.submit_run(
+                db,
+                nb=nb,
+                user_id=_notebook_user(ctx),
+                parameters=parameters or None,
+                version=int(version) if version not in (None, "") else None,
+                agent_id=ctx.params.get("agent_id") or None,
+                trigger="pipeline",
+            )
+        except ApiError as exc:
+            db.rollback()
+            if exc.code == "notebook_servers_disabled":
+                raise StepError(
+                    "pipeline_notebooks_unavailable", str(exc.detail), retryable=False
+                ) from exc
+            # Caps and "no agent" can clear on their own; bad input cannot.
+            retry = exc.status_code in (409, 429) or exc.status_code >= 500
+            raise _failed(str(exc.detail), f"{exc.code}: {exc.detail}", retryable=retry) from exc
+        ctx.state["notebook_run_id"] = run.id
+        ctx.artifact("notebook_run", run.id, nb.name)
+        ctx.log(f"notebook run {run.id} queued (version {run.version})")
+        return Waiting(poll_seconds=5.0)
+    run = db.get(NotebookRun, run_id)
+    if run is None:
+        raise _not_found("notebook run", run_id)
+    db.refresh(run)
+    if run.status in ("queued", "running"):
+        return Waiting(poll_seconds=5.0)
+    if run.status != "succeeded":
+        err = run.error or f"the notebook run {run.status}"
+        if run.error_cells:
+            err = f"{err} ({run.error_cells} cell(s) failed)"
+        raise _failed(err, err)
+    return {
+        "notebook_run_id": run.id,
+        "notebook_id": run.notebook_id,
+        "version": run.version,
+        "status": run.status,
+        "parameters": run.parameters or {},
+        "duration_ms": run.duration_ms,
+        "has_output": bool(run.output_uri),
+    }
+
+
 # ----------------------------------------------------------------- evaluation
 
 
@@ -1086,3 +1182,112 @@ def cache_key(ctx: StepContext, params: dict[str, Any]) -> str | None:
         default=str,
     )
     return hashlib.sha256(blob.encode("utf8")).hexdigest()
+
+
+# ------------------------------------------------------------------- agents-ship: AI agent step
+
+
+def _register_agent_step_type() -> None:
+    """The ``agent`` step type in the palette and validator (kept beside its handler)."""
+    from pycaret_server.pipedag.catalog import STEP_TYPES, _p
+
+    STEP_TYPES.setdefault(
+        "agent",
+        {
+            "label": "AI agent",
+            "category": "code",
+            "description": (
+                "Run an AI agent of the workspace on a task and use its final answer. Its tools, "
+                "limits and approvals apply: a change waits for an approver, never runs by itself."
+            ),
+            "cacheable": False,
+            "side_effects": True,
+            "waits": True,
+            "params": [
+                _p("agent", required=True, description="agent name or id"),
+                _p("version", "number", description="agent version; default the latest"),
+                _p("input", "any", description="the task given to the agent"),
+                _p("from", description="id of a step whose output is passed to the agent as upstream"),
+            ],
+        },
+    )
+
+
+_register_agent_step_type()
+
+
+def _cancel_agent(ctx: StepContext) -> None:
+    run_id = ctx.state.get("agent_run_id")
+    if not run_id:
+        return
+    from pycaret_server.agent_runtime.executor import _finish
+    from pycaret_server.agent_runtime.models import AgentRtRun
+
+    run = ctx.db.get(AgentRtRun, run_id)
+    if run is None or run.status in ("succeeded", "failed", "cancelled"):
+        return
+    run.cancel_requested = True
+    if run.status in ("queued", "waiting_approval"):
+        _finish(ctx.db, run, "cancelled", code="agent_cancelled")
+    else:
+        ctx.db.commit()
+
+
+@handler("agent", cancel=_cancel_agent)
+def agent_step(ctx: StepContext) -> Any:
+    """Start an agent run (filed under the pipeline run's person) and follow it to its answer."""
+    from pycaret_server.agent_runtime import dispatch, limits, ship
+    from pycaret_server.agent_runtime.models import AgentRtAgent, AgentRtRun, AgentRtVersion
+    from pycaret_server.db import User
+    from pycaret_server.errors import ApiError
+
+    db = ctx.db
+    run_id = ctx.state.get("agent_run_id")
+    if not run_id:
+        ref = str(_need(ctx, "agent"))
+        agent = db.get(AgentRtAgent, ref)
+        if agent is None or agent.workspace_id != ctx.workspace_id:
+            agent = db.scalar(select(AgentRtAgent).where(AgentRtAgent.workspace_id == ctx.workspace_id,
+                                                         AgentRtAgent.name == ref))  # fmt: skip
+        if agent is None or agent.status != "active":
+            raise _not_found("agent", ref)
+        number = ctx.params.get("version") or agent.latest_version
+        version = db.scalar(select(AgentRtVersion).where(AgentRtVersion.agent_id == agent.id,
+                                                         AgentRtVersion.version == int(number)))  # fmt: skip
+        if version is None:
+            raise _not_found("agent version", number)
+        user = db.get(User, _notebook_user(ctx))
+        if user is None or not user.is_active:
+            raise StepError("pipeline_param_missing", "an agent step needs a person to run it",
+                            retryable=False, param="user")  # fmt: skip
+        try:
+            limits.check_new_run(db, ctx.workspace_id)
+            ship.check_budget(db, agent)
+        except ApiError as exc:
+            db.rollback()
+            raise _failed(str(exc.detail), f"{exc.code}: {exc.detail}", retryable=True) from exc
+        run_input: Any = ctx.params.get("input")
+        if ctx.params.get("from"):
+            run_input = {"input": run_input, "upstream": ctx.output_of(ctx.params["from"], what="from")}
+        run = dispatch.start_run(db, agent, version, user, run_input,
+                                 trigger={"kind": "pipeline", "pipeline_run_id": ctx.run_id,
+                                          "step": ctx.key})  # fmt: skip
+        ctx.state["agent_run_id"] = run.id
+        ctx.artifact("agent_run", run.id, agent.name)
+        ctx.log(f"agent run {run.id} queued ({agent.name} v{version.version})")
+        return Waiting(poll_seconds=2.0)
+    run = db.get(AgentRtRun, run_id)
+    if run is None:
+        raise _not_found("agent run", run_id)
+    db.refresh(run)
+    if run.status in ("queued", "running"):
+        return Waiting(poll_seconds=2.0)
+    if run.status == "waiting_approval":
+        ctx.log("the agent waits for a person to approve one of its actions")
+        return Waiting(poll_seconds=15.0, release=True)
+    if run.status != "succeeded":
+        err = f"the agent run {run.status}" + (f" ({run.error_code})" if run.error_code else "")
+        raise _failed(err, err, retryable=False)
+    out = run.output if isinstance(run.output, dict) else {"answer": run.output}
+    return {"agent_run_id": run.id, "answer": out.get("answer"), "steps": run.steps,
+            "tool_calls": run.tool_calls, "cost_usd": round(run.cost_micro / 1e6, 6)}  # fmt: skip

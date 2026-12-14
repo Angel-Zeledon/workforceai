@@ -113,3 +113,42 @@ describe('Klaviyo and Holded', () => {
     expect(buildConnectionConfig('holded', { since: '2026-01-01' })).toEqual({ since: '2026-01-01' });
   });
 });
+
+describe('Spark / Databricks connector', () => {
+  it('asks for the host, optionally a port and cluster, and builds a typed config', () => {
+    expect(kindLabel('spark')).toBe('Spark / Databricks');
+    expect(missingRequiredFields('spark', { host: '' })).toEqual(['host']);
+    expect(missingRequiredFields('spark', { host: 'spark.example.com' })).toEqual([]);
+    expect(
+      buildConnectionConfig('spark', { host: 'spark.example.com', port: '15002', cluster_id: 'abc-123' }),
+    ).toEqual({ host: 'spark.example.com', port: 15002, cluster_id: 'abc-123' });
+  });
+
+  it('labels the token and says the server cannot force a read-only session', () => {
+    expect(i18n.t(secretLabel('spark'), { ns: 'settings' })).toMatch(/token/i);
+    expect(hint('spark')).toMatch(/only read/);
+    expect(secretKindFor('spark')).toBe('db_password');
+  });
+});
+
+describe('object storage fields', () => {
+  it('offers provider, format and write choices and keeps defaults out of the config', () => {
+    expect(selectChoices('provider').options.map((o) => o.value)).toEqual(['', 'minio', 'r2', 'wasabi', 'other']);
+    expect(selectChoices('format').options.map((o) => o.value)).toContain('delta');
+    expect(selectChoices('allow_write').options.map((o) => o.value)).toEqual(['', 'true']);
+    expect(
+      buildConnectionConfig('s3', { bucket: 'b', provider: '', format: '', allow_write: '' }),
+    ).toEqual({ bucket: 'b' });
+    expect(
+      buildConnectionConfig('gcs', { bucket: 'b', allow_write: 'true', write_prefix: 'exports/', format: 'parquet' }),
+    ).toEqual({ bucket: 'b', allow_write: 'true', write_prefix: 'exports/', format: 'parquet' });
+  });
+
+  it('has every label translated in en and es', () => {
+    for (const lng of ['en', 'es']) {
+      for (const k of ['provider', 'accountId', 'format', 'writeAccess', 'writePrefix']) {
+        expect(i18n.t(`connectionForm.fields.${k}` as 'connectionForm.fields.provider', { ns: 'settings', lng })).not.toContain('connectionForm');
+      }
+    }
+  });
+});

@@ -153,12 +153,11 @@ export function WorkspaceDetail() {
 
         {clients.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <label htmlFor="client-filter" className="text-[12.5px] font-medium text-ink-600 dark:text-ink-300">
+            <span className="inline-flex items-center gap-1"><label htmlFor="client-filter" className="text-[12.5px] font-medium text-ink-600 dark:text-ink-300">
               <span className="inline-flex items-center gap-1">
                 {t('clients.filterLabel')}
-                <HelpTip id="workspace.client" />
-              </span>
-            </label>
+
+              </span></label><HelpTip id="workspace.client" /></span>
             <select
               id="client-filter"
               className="input w-full max-w-[16rem] py-1"

@@ -25,9 +25,11 @@ export interface TrainingLogsPanelProps {
   jobId: string;
   /** Polling period in ms (tests pass a small one). */
   intervalMs?: number;
+  /** Only the lines of this node (rank); null or absent = every node. The server keeps and sends them all. */
+  node?: number | null;
 }
 
-export function TrainingLogsPanel({ jobId, intervalMs = 3000 }: TrainingLogsPanelProps) {
+export function TrainingLogsPanel({ jobId, intervalMs = 3000, node = null }: TrainingLogsPanelProps) {
   const { t } = useTranslation('training');
   const [lines, setLines] = useState<TrainingLogLine[]>([]);
   const [done, setDone] = useState(false);
@@ -64,10 +66,11 @@ export function TrainingLogsPanel({ jobId, intervalMs = 3000 }: TrainingLogsPane
     };
   }, [jobId, intervalMs]);
 
+  const visible = node == null ? lines : lines.filter((l) => l.node === node);
   useEffect(() => {
     const box = boxRef.current;
     if (follow && box) box.scrollTop = box.scrollHeight;
-  }, [lines, follow]);
+  }, [visible.length, follow]);
 
   return (
     <section className="card space-y-3" aria-labelledby="training-logs">
@@ -98,10 +101,10 @@ export function TrainingLogsPanel({ jobId, intervalMs = 3000 }: TrainingLogsPane
         tabIndex={0}
         className="max-h-[28rem] min-h-[8rem] overflow-auto rounded-lg border border-ink-200 bg-ink-950 p-3 font-mono text-xs leading-5 dark:border-ink-800"
       >
-        {lines.length === 0 ? (
-          <p className="text-ink-400">{t('detail.logsEmpty')}</p>
+        {visible.length === 0 ? (
+          <p className="text-ink-400">{node == null ? t('detail.logsEmpty') : t('detail.logsEmptyNode', { node })}</p>
         ) : (
-          lines.map((l) => (
+          visible.map((l) => (
             <div key={`${l.node}-${l.seq}`} className={`whitespace-pre-wrap break-all ${STREAM_CLASS[l.stream] ?? STREAM_CLASS.stdout}`}>
               <span className="select-none text-ink-500" data-i18n-ignore>
                 [{l.node}]{' '}

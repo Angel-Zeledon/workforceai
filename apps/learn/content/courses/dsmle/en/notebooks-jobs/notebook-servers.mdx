@@ -1,0 +1,45 @@
+---
+title: "Work in a notebook server"
+description: "Start a JupyterLab or code-server session on your compute agent, version a notebook and run it as a job."
+kind: app
+minutes: 8
+app:
+  section: overview
+  demo: false
+theory: ["craft/ml-workflow"]
+docs: ["guides/notebooks-and-analyses", "training/custom-jobs"]
+checkpoint: "You should see your server with the status Running and an Open button, a version in the notebook history, and a run listed under Runs after you ran the notebook as a job."
+---
+
+In this step you will start a notebook server on a compute machine of your workspace, save versions of a notebook and run it as a parameterised job. It matters because exploration is fast in a notebook, but only work that can be repeated without you is work you can rely on.
+
+## The idea
+
+A **notebook server** is a JupyterLab (or code-server) session that runs on one of your **compute agents**, never on the application server, with a size you choose (CPU, memory, optionally a GPU). Its kernels are signed in for you with a short-lived key, so code can read data and log runs without a password in the file. A notebook has **versions** you can compare and restore, can be pushed to Git, and can be **run as a job**: cells tagged as parameters are replaced by the values you give, and the output notebook is stored.
+
+## Step by step
+
+<Steps>
+
+1. Open **Notebook servers**. Under **Start a server**, choose a **Size**, the **Editor**, a **Compute agent** (or any online one), the **Access** (**Full access** or **Read-only**) and **Stop when idle after (minutes)**.
+2. Select **Start server**. The status goes from **Pending** and **Starting** to **Running**; then select **Open**.
+3. Write a notebook that logs a run. In a cell tagged as parameters, set the values a job may change.
+4. Select **Versions** to see the history, compare an old version with the latest and **Restore** one. Use **Git push** or **Git pull** to sync with a repository.
+5. Select **Run as job**, give the parameter values and select **Run**. Follow it under **Runs** and use **Download output** when it ends.
+6. Check **Usage and limits** for running servers, server hours and notebook runs this month.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Leaving a server running. It stops when idle, but choose the time on purpose.
+- Hard-coding paths, keys or values that a job should receive as parameters.
+- Treating the notebook as the product. Move what works into a pipeline or a training job.
+
+## As a data scientist
+
+Use the notebook to explore and the job to repeat. If the output of a job notebook is what you share, parameters and the stored output make it reproducible. The evaluation account has this feature with caps on servers, hours, runs and size; a licensed install sets its own.

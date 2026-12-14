@@ -126,7 +126,9 @@ export interface TrackingFilesUrl {
 
 export type TrackingPreview =
   | { kind: 'image'; url?: string }
-  | { kind: 'csv'; columns: string[]; rows: string[][]; truncated?: boolean }
+  | { kind: 'csv'; columns: string[]; rows: string[][]; truncated?: boolean; queryable?: boolean }
+  | { kind: 'table'; queryable?: boolean }
+  | { kind: 'audio'; content_type?: string }
   | { kind: 'json'; data: unknown; truncated?: boolean }
   | { kind: 'text'; text: string; truncated?: boolean }
   | { kind: 'html'; text?: string; html?: string; truncated?: boolean }

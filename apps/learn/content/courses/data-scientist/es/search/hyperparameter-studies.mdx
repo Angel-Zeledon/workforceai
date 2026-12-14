@@ -1,0 +1,47 @@
+---
+sourceHash: "42ba217edc00"
+title: "Ajusta parámetros con un estudio de optimización"
+description: "Define un espacio de búsqueda, ejecuta un estudio, lee qué importa más y entrena los mejores ajustes."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["tuning/hyperparameters", "tuning/validation-overfitting"]
+docs: ["modeling/hyperparameters", "guides/runs/improve-a-model"]
+checkpoint: "Deberías ver un estudio terminado con Mejor resultado, Mejores ajustes y Lo que más importa, y un modelo entrenado con los mejores ajustes."
+---
+
+En este paso buscarás los ajustes de un modelo con un estudio en lugar de a mano. Importa porque unos pocos ajustes suelen decidir el resultado, y un estudio te dice cuáles.
+
+## La idea
+
+Un **estudio de optimización** prueba muchas combinaciones de ajustes de un modelo, cada prueba puntuada en particiones de validación. Das un espacio de búsqueda (ajustes decimales, enteros, de elección o sí/no con rangos, opcionalmente condicionales), un **Método de búsqueda**, **Parada anticipada**, un **Objetivo** con su dirección y presupuestos. El resultado informa del **Mejor resultado**, los **Mejores ajustes**, un ranking de **Lo que más importa** y, con varios objetivos, los **Mejores equilibrios**. Una puntuación ajustada es optimista: se eligió como la mejor entre muchas pruebas, así que guarda una comprobación final con datos que la búsqueda nunca vio.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Optimización** y pulsa **Nuevo estudio**. En **Nuevo estudio de optimización**, ponle un **Nombre** y elige el modelo.
+2. En **Ajustes a explorar**, añade cada ajuste con un **Tipo** (**Decimal**, **Número entero**, **Opción**, **Sí / no**), su rango (**Desde**, **Hasta**, **Escala logarítmica**) y, si solo se aplica a veces, **Solo cuando**.
+3. Elige el **Método de búsqueda**, la **Parada anticipada**, el **Objetivo** con su dirección, un **Límite** opcional, el **Número de pruebas**, **Ensayos a la vez**, el **Límite de tiempo (minutos)** y las **Particiones de validación**. Pulsa **Iniciar estudio**.
+4. Mientras corre, mira **Progreso** y **Curvas de aprendizaje**. Al terminar lee **Mejor resultado**, **Mejores ajustes** y **Lo que más importa**; abre **Ajustes frente a resultado** y, con varios objetivos, **Mejores equilibrios**.
+5. Pulsa **Entrenar los mejores ajustes** y abre el modelo entrenado, o **Hacer más** para añadir pruebas. **Usa tu propio código** muestra cómo un script informa de sus propias pruebas.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Buscar en un espacio enorme con pocas pruebas. Estrecha los rangos con Lo que más importa y ejecuta más.
+- Informar la puntuación de la mejor prueba como la esperada. Compruébala con datos reservados.
+- Dejar un rango amplio en un ajuste que no importa. Quítalo y gasta las pruebas en otro sitio.
+
+## Si vienes de…
+
+- **scikit-learn.** La búsqueda en rejilla y la aleatoria tienen el mismo fin. Un estudio añade historial de pruebas, curvas de aprendizaje, parada anticipada, ajustes condicionales y el ranking de importancia, y puede ejecutarse en agentes de cómputo.
+- **SageMaker / Vertex AI.** Los trabajos de ajuste gestionados también toman rangos, una métrica objetivo y un presupuesto de pruebas. Aquí aparecen los mismos elementos, y al final los mejores ajustes se entrenan como un modelo normal.
+- **MLflow.** Las pruebas son ejecuciones registradas, así que un estudio que usó tu propio código aparece en la misma lista de ejecuciones que todo lo demás.

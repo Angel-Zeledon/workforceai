@@ -17,6 +17,7 @@
  *  - POST /workspaces/{id}/llm/test-connection -> round-trip probe.
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
 import { Check, Lock, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -379,7 +380,8 @@ export function LLMSettings() {
             </div>
           </AdvancedSection>
 
-          <label className="flex items-center gap-2 cursor-pointer">
+          <div className="flex items-center gap-1">
+            <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               className="h-4 w-4 rounded border-ink-200 bg-white text-accent-500 dark:border-ink-700 dark:bg-ink-900"
@@ -388,6 +390,8 @@ export function LLMSettings() {
             />
             <span className="text-sm text-ink-900 dark:text-ink-50">{t('llmSettings.enabled')}</span>
           </label>
+            <HelpTip id="deploy.llmEnabled" />
+          </div>
 
           {save.error && <p className="error">{errorMessage(save.error)}</p>}
 

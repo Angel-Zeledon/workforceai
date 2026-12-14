@@ -29,7 +29,7 @@ from fastapi import APIRouter, Body, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields, validation
+from pycaret_server import authz, body_fields, validation
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
@@ -104,6 +104,8 @@ def _serialise_version(v: RegisteredModelVersion) -> dict:
         "deployable": bool(v.deployable) if v.deployable is not None else True,
         "logged_model_id": v.logged_model_id,
         "source": v.source,
+        # Format / framework / task of a model imported from a file (``source == "upload"``).
+        "kv_tags": dict(v.kv_tags or {}),
     }
 
 
@@ -264,6 +266,9 @@ def delete_model(
             "registered model has deployments; delete them first",
             count=int(in_use),
         )
+    from pycaret_server.api.comments import delete_comments_for
+
+    delete_comments_for(db, "registered_model", m.id)
     db.delete(m)
     db.commit()
     return None
@@ -320,6 +325,8 @@ def set_version_status(
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
+        # A custom role based on admin may still lack "move to production".
+        authz.require(db, user, m.workspace_id, "model.production")
         validation.require_validated_for_version(
             db,
             v,

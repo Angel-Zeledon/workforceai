@@ -1,0 +1,46 @@
+---
+title: "Log runs from your code, including an existing MLflow client"
+description: "Point a client that speaks the MLflow REST protocol at mymlflow, log a run and find it, filter it and annotate it."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["api/mlflow-protocol", "api/track-experiments", "api/api-keys", "training/autologging"]
+checkpoint: "You should see the run your script logged in a project, a filtered list of runs with the columns you chose, and a Notes tab holding your text."
+---
+
+In this step you will log a run from a script you already have and read it back in the app. It matters because moving to a new platform should not mean rewriting every training script.
+
+## The idea
+
+mymlflow speaks the REST protocol that MLflow clients use, under `/api/2.0/mlflow`, so an existing client can log to it with two environment variables. An experiment name maps to a project and an experiment: `churn/baseline` lands in project `churn`, experiment `baseline`; a bare name lands in the project **Code runs**. A key with the scope `track` logs, and one with `read` only looks. Once logged, the run is a normal run: filter it with a query such as `metrics.loss < 0.3 AND params.optimizer = 'adam'`, add notes, compare it.
+
+## Step by step
+
+<Steps>
+
+1. Create an API key with the scope `track` (limit it to one workspace if you belong to several). Under **Account**, **API keys**; the key is shown once.
+2. In your shell set `MLFLOW_TRACKING_URI` to your server address without a path and `MLFLOW_TRACKING_TOKEN` to the key. Run the script that you already have, with the experiment named `project/experiment`, for example a script that calls `set_experiment("churn/baseline")`, `start_run(run_name="rf-100")`, `log_param` and `log_metric`. The metric values in this example are illustrative.
+3. In the app open the project and select **Runs from code**. Choose the **Experiment** or leave **All experiments**. In **Filter** write a query such as `metrics.auc > 0.8 AND params.model = 'rf'` and select **Apply**; **Quick filters** offers common ones.
+4. Open **Columns** to choose which attributes, params and metrics show, use **Group by** to group runs that share a param value and **Only parent runs** to hide nested ones.
+5. Open a run. Its tabs include **Inputs**, **Models** and **Notes**. Write what you tried in **Notes** (Markdown) and select **Save notes**. Switch the list from **Active** to **Deleted** to restore a deleted run.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Putting a path in the tracking address. Use the bare address; the protocol endpoints live under `/api/2.0/mlflow`.
+- Logging the same metric under different names so runs cannot be compared column by column. Agree on names first.
+- Using a key with more scope than the job needs. A `track` key is enough to log.
+
+## If you come from…
+
+- **MLflow.** Runs, params, metrics, tags, nested runs, artifacts, logged models and the model registry calls are covered by the compatible endpoints, so scripts keep working. mymlflow is its own server with its own code; it speaks the protocol, it is not that server.
+- **Weights & Biases.** If your history lives in W&B, import it from export files (runs table and history files) and keep logging through the client you prefer. Dashboards and reports here are covered in the next lesson.
+- **scikit-learn.** Autologging for scikit-learn, statsmodels, PyTorch and Spark ML is available, so a plain `fit` call can log params and metrics without extra lines.

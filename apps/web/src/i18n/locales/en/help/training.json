@@ -136,5 +136,109 @@
   "advertiseAddr": {
     "title": "Address for other machines",
     "body": "The address other machines use to reach this one in a distributed training job. Set it with MLFLOW_AGENT_ADVERTISE_ADDR on the machine."
+  },
+  "imageDigest": {
+    "title": "Image digest",
+    "body": "The fingerprint (sha256) of the container image the code ran in. Two runs with the same digest ran on exactly the same software, so you can start that image again to reproduce a result. Images stay on the machine that built them unless the workspace has an image registry."
+  },
+  "imageRegistry": {
+    "title": "Image registry",
+    "body": "A container registry your team owns. Agents push each environment image they build and other agents pull it by digest, so an environment is built once. The password is stored encrypted and only goes to agents running your jobs."
+  },
+  "trnJobName": {
+    "title": "Job name",
+    "body": "A label for this training job so you can find it in the list. It does not change how the code runs."
+  },
+  "trnGitRef": {
+    "title": "Branch, tag or commit",
+    "body": "Which version of the repository to run. A branch follows new commits; a tag or commit is fixed, which makes the run repeatable."
+  },
+  "trnCodeArchive": {
+    "title": "Code archive",
+    "body": "A .zip or .tar.gz with your code. It is stored with the job, so the run can be repeated later with exactly the same files."
+  },
+  "trnSubdir": {
+    "title": "Subdirectory",
+    "body": "The folder inside the code where the command starts. Leave it empty if the command runs from the top. Useful when the repository holds several projects."
+  },
+  "trnCpu": {
+    "title": "CPU cores",
+    "body": "How many processor cores the job asks for. Empty means any machine. More cores speed up parallel work but can leave the job waiting for a larger machine."
+  },
+  "trnMemory": {
+    "title": "Memory (GB)",
+    "body": "How much RAM the job needs. If the job asks for less than it uses, it can be killed for running out of memory. Empty means no requirement."
+  },
+  "trnGpuCount": {
+    "title": "GPU count",
+    "body": "How many graphics cards the job needs. Use 0 for code that does not use a GPU, so it does not wait for one."
+  },
+  "trnGpuType": {
+    "title": "GPU type",
+    "body": "Optional model of GPU, for example A100. Only machines with that card take the job. Leave empty to accept any GPU."
+  },
+  "trnNodes": {
+    "title": "Nodes",
+    "body": "How many machines share the training. Each runs the same script and they exchange results. More than one only helps if your code supports distributed training."
+  },
+  "trnProcesses": {
+    "title": "Processes per node",
+    "body": "How many copies of the script start on each machine, usually one per GPU. Total workers equal nodes times processes."
+  },
+  "trnInputName": {
+    "title": "Input name",
+    "body": "The name your code uses to find this dataset, for example in an environment variable. Pick a short name without spaces."
+  },
+  "trnLimits": {
+    "title": "Limits",
+    "body": "Safety rules for the job: how many times to retry after a failure and how long it may run before being stopped."
+  },
+  "trnEnvName": {
+    "title": "Environment name",
+    "body": "A name to pick this environment later from a job. Use something that says what is inside, such as \"pytorch-2-gpu\"."
+  },
+  "trnEnvSpec": {
+    "title": "Environment definition",
+    "body": "What defines the environment: an image name, a list of packages or a conda file, depending on the kind. Pinning versions makes runs repeatable."
+  },
+  "trnEnvPython": {
+    "title": "Python version",
+    "body": "The Python version the job runs with, such as 3.11. Leave empty to use the one that comes with the environment."
+  },
+  "trnEnvDescription": {
+    "title": "Description",
+    "body": "A short note on what the environment is for. Shown in the list so teammates pick the right one."
+  },
+  "trnEnvGpu": {
+    "title": "Needs a GPU",
+    "body": "Mark it if the environment has GPU libraries. Jobs using it are sent only to machines with a graphics card."
+  },
+  "trnShowArchived": {
+    "title": "Show archived",
+    "body": "Also list environments that were archived. They cannot be used for new jobs but old runs still refer to them."
+  },
+  "trnPkgName": {
+    "title": "Package name",
+    "body": "The name this imported model package gets in your workspace."
+  },
+  "trnPkgGpu": {
+    "title": "Needs a GPU",
+    "body": "Mark it if the model must run on a GPU. When served it is only placed on machines that have one."
+  },
+  "trnPkgRegister": {
+    "title": "Register as model",
+    "body": "Also add the package to the model registry as a new version, so it can be approved and deployed like a trained model."
+  },
+  "estimate": {
+    "title": "Most this job can use",
+    "body": "Nodes times GPUs or cores times the time limit: the most the job can use if it runs to the limit. Real use is usually lower."
+  },
+  "estimateCost": {
+    "title": "Cost ceiling",
+    "body": "That maximum priced with the unit prices of this workspace. A job that finishes early or is cancelled costs less."
+  },
+  "nodeLogs": {
+    "title": "Node logs",
+    "body": "A job with several nodes writes one log. Pick a node to see only its lines; each node is one machine or pod, named by the agent that runs it."
   }
 }

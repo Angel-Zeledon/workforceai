@@ -1,0 +1,47 @@
+---
+sourceHash: "69feefa6f2eb"
+title: "Explora en un notebook: en el navegador, en un servidor, en VS Code"
+description: "Abre un notebook en el navegador, inicia un servidor de notebooks en un agente de cómputo y conecta VS Code por SSH."
+kind: app
+minutes: 12
+app:
+  section: overview
+  demo: false
+theory: ["craft/ml-workflow"]
+docs: ["guides/notebooks-and-analyses", "training/cli"]
+checkpoint: "Deberías ver un notebook abierto en el navegador con sus límites listados, un servidor de notebooks en estado En ejecución y, o bien el editor en el navegador, o bien una entrada de host SSH que llega al mismo servidor."
+---
+
+En este paso elegirás dónde se ejecuta un notebook y lo abrirás. Importa porque explorar es rápido en cualquier sitio, pero el lugar donde exploras decide qué datos, librerías y hardware puedes alcanzar.
+
+## La idea
+
+Un proyecto puede tener **notebooks en el navegador** (JupyterLite, sin servidor): nada que instalar, así que sirven para echar un vistazo rápido a una muestra, un ejemplo didáctico o un experimento pequeño, pero con límites (solo las librerías incluidas para el navegador, sin GPU, sin ejecuciones en segundo plano, muestras de datos limitadas y una clave de lectura de corta duración para la API). Para trabajo serio, como datos más grandes, el motor completo, una GPU, ejecuciones en segundo plano o VS Code, inicias un **servidor de notebooks**: una sesión de JupyterLab o VS Code (code-server) en uno de tus **agentes de cómputo**, con el tamaño que elijas, nunca en el servidor de la aplicación. Sus kernels entran con una clave de corta duración, así que el código lee datos y registra ejecuciones sin contraseña en el archivo.
+
+## Paso a paso
+
+<Steps>
+
+1. En el proyecto, abre **Herramientas** en el **Resumen** del proyecto y elige **Notebooks**, luego **Nuevo notebook**. Ponle nombre, elige el **Kernel** y pulsa **Crear**. Lee **Notebooks en el navegador: límites** y, si necesitas la API, pulsa **Crear clave de lectura** y copia el fragmento; la clave se muestra una vez.
+2. Para trabajo más pesado, abre **Servidores de notebooks** y en **Iniciar un servidor** elige un **Tamaño**, el **Editor** (JupyterLab o VS Code en el navegador), un **Agente de cómputo** (o cualquiera en línea), el **Acceso** (**Acceso completo** o **Solo lectura**) y **Detener por inactividad tras (minutos)**. Pulsa **Iniciar servidor**; el estado pasa por **Pendiente**, **Iniciando**, **En ejecución**. Luego pulsa **Abrir**.
+3. Para usar VS Code en tu ordenador, añade una **clave pública SSH** por línea al iniciar el servidor (hasta cinco). En **Conecta tu editor** copia el comando de terminal o el bloque para `~/.ssh/config` y en VS Code elige **Remote-SSH: Connect to Host**. SSH pasa por la plataforma, así que no se abre ningún puerto en el agente de cómputo.
+4. Registra una ejecución desde una celda y guarda versiones del notebook: **Versiones** permite comparar una versión antigua con la última y **Restaurar** una. Usa **Git push** o **Git pull** para sincronizar con un repositorio.
+5. Etiqueta una celda como parámetros, pulsa **Ejecutar como trabajo**, da los valores y síguelo en **Ejecuciones**. Revisa **Uso y límites** para ver servidores en ejecución y horas de servidor.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Hacer trabajo largo en un notebook del navegador. Solo se ejecuta mientras la pestaña está abierta; usa un servidor.
+- Escribir en el código rutas, claves o valores que un trabajo debería recibir como parámetros.
+- Elegir un tiempo de inactividad largo y olvidar el servidor. Se detiene por inactividad, pero elige el tiempo a propósito.
+
+## Si vienes de…
+
+- **Jupyter.** El editor es el JupyterLab que conoces. Lo que cambia es dónde se ejecuta (un agente de cómputo tuyo), cómo entra (una clave de corta duración, sin contraseña en el archivo) y los extras: versiones, sincronización con Git y ejecutar como trabajo desde una celda de parámetros.
+- **scikit-learn.** El código del notebook puede ser scikit-learn sin más. El motor de AutoML está construido sobre scikit-learn, así que estimadores, pipelines y métricas se trasladan sin traducción.
+- **SageMaker / Vertex AI.** Las instancias de notebooks gestionadas viven en una cuenta de nube. Aquí el servidor se ejecuta en tu propio agente de cómputo, con tamaño por servidor y apagado por inactividad, y la misma ruta SSH sirve para VS Code.

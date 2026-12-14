@@ -1,0 +1,47 @@
+---
+title: "Informes programados y alertas"
+description: "Envía por correo una métrica gobernada o una pregunta guardada en un horario, o recibe un aviso solo cuando un número cruza un umbral, por correo con CSV o con un webhook firmado."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/monitoring"
+---
+
+Un informe programado envía el mismo número a las mismas personas a su hora, sin que nadie abra un panel. Una alerta es lo mismo, pero solo habla cuando se cumple una condición.
+
+Lo encuentras en **Ajustes > Automatización > Informes programados y alertas**. El elemento **Informes** del menú principal es otra cosa: documentos versionados sobre ejecuciones registradas.
+
+## Qué puede mostrar un informe
+
+- **Una métrica gobernada.** Solo se pueden enviar métricas aprobadas en **Definiciones de métricas**, así el número del correo es el mismo que ve todo el mundo. Puedes agruparla por una columna.
+- **Una pregunta guardada.** Una pregunta hecha en **Pregunta a tus datos** se guarda como un plan y se repite en cada informe. Nunca ejecuta SQL libre.
+
+Ambas leen de nuevo la fuente de datos en cada ejecución, así que una base de datos o una dirección web aportan las filas más recientes.
+
+## Informe o alerta
+
+- **Informe**: se envía siempre, en cada ejecución del horario.
+- **Alerta**: el origen debe dar un solo número (una métrica sin agrupar, o una pregunta que termina en un valor). Solo envía cuando el número cumple una condición: mayor que, al menos, menor que, como máximo, o sube o baja más de un porcentaje respecto a la ejecución anterior.
+
+Una alerta se dispara una vez por incumplimiento. No vuelve a dispararse mientras la condición siga cumpliéndose. Cuando el valor vuelve a lo normal, además debe esperar el **periodo de silencio** (en minutos) contado desde su último mensaje.
+
+## Cuándo y a quién
+
+Elige diario, semanal, mensual o cada N minutos, y una zona horaria. El intervalo más corto depende de tus límites (ver abajo).
+
+- **Correo**: un mensaje por destinatario, en el idioma que elijas (inglés o español), con la tabla en el mensaje y un CSV adjunto. Los destinatarios deben ser miembros del espacio de trabajo con correo verificado.
+- **Webhook**: un evento firmado que se envía a las suscripciones de webhook del espacio de trabajo (**Ajustes > Integraciones**). Los eventos son `report.delivered`, `report.alert` y `report.failed`. La cabecera de firma es `X-PyCaret-Signature`, un HMAC-SHA256 del cuerpo, igual que en los demás webhooks.
+
+## Vista previa, enviar ahora, historial
+
+**Vista previa** calcula el informe sin enviar nada y te dice si una alerta se dispararía ahora mismo. **Enviar ahora** lo ejecuta de inmediato, aunque esté en pausa. Cada ejecución, programada o manual, queda en el **Historial de ejecuciones** con su estado, filas, valor, quién lo recibió y el error si falló.
+
+Un informe que falla varias veces se muestra como con errores. Si se borra su fuente de datos o su creador ya no puede ejecutarlo en el espacio de trabajo, se pausa y el historial indica por qué.
+
+## Límites
+
+Cada espacio de trabajo tiene topes de informes, destinatarios por informe, intervalo mínimo entre dos ejecuciones y ejecuciones al día. La página muestra cuántos usas. Las cuentas de evaluación tienen todas las funciones con topes menores. Las instalaciones propias pueden cambiar las redes de seguridad con las variables de entorno `PYCARET_REPORT_*`.
+
+## Para desarrolladores
+
+Las rutas están bajo la etiqueta `analyst-reports` de la referencia de la API: listar, crear, vista previa, actualizar, pausar, reanudar, borrar, enviar ahora y ejecuciones. Los lectores pueden consultar; los miembros pueden crear y cambiar informes; los informes pertenecen a un espacio de trabajo. El origen de un informe es una interfaz pequeña, así que más adelante se podrán añadir paneles y otras consultas guardadas como orígenes.

@@ -30,6 +30,15 @@ vi.mock('@/api/endpoints', () => ({
   computeAgentsApi: {
     list: () => Promise.resolve([{ id: 'a1', name: 'GPU box', status: 'online' }]),
   },
+  computePoolsApi: {
+    overview: () =>
+      Promise.resolve({
+        clusters: [],
+        pools: [{ id: 'pool-1', name: 'gpu-spot', enabled: true, purposes: ['training'], spot: true }],
+        limits: {},
+        server: {},
+      }),
+  },
 }));
 
 function renderForm() {
@@ -122,6 +131,26 @@ describe('<NewTrainingJob>', () => {
     });
     expect(uploadMock).not.toHaveBeenCalled();
     expect(await screen.findByText('job page')).toBeInTheDocument();
+  }, 30_000); // a long form walk-through: slow when the whole suite runs in parallel
+
+  it('sends the compute pool, spot use and checkpoints instead of agents', async () => {
+    uploadMock.mockResolvedValue({ id: 'bundle-2', filename: 'code.zip' });
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('radio', { name: 'Upload a folder' }));
+    await user.upload(screen.getByLabelText('Folder as .zip or .tar.gz'), new File(['PK'], 'code.zip'));
+    await user.type(screen.getByLabelText('Name'), 'on-pool');
+    await user.type(screen.getByLabelText('Command'), 'python main.py');
+    await screen.findByRole('option', { name: 'gpu-spot' });
+    await user.selectOptions(screen.getByLabelText('Compute pool'), 'pool-1');
+    expect(screen.queryByRole('checkbox', { name: /GPU box/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Save checkpoints/ })).toBeChecked();
+    await user.selectOptions(screen.getByLabelText(/Spot nodes/, { selector: 'select' }), 'prefer');
+    await user.click(screen.getByRole('button', { name: 'Start training job' }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    const body = createMock.mock.calls[0]![1];
+    expect(body.compute).toEqual({ pool_id: 'pool-1', spot: 'prefer', checkpoint: { enabled: true } });
+    expect(body.agent_ids).toBeUndefined();
   });
 
   it('uploads the folder first, then starts the job with its bundle', async () => {

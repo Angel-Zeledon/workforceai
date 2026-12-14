@@ -10,6 +10,10 @@ Validation suites (rules a data source's data must satisfy):
   PUT    /validation/suites/{id}/schedule               hourly / daily / weekly / off (writer)
   GET    /validation/runs/{id}
   GET    /workspaces/{ws}/validation/summary            latest status per suite + caps in use
+  POST   /data-sources/{id}/validation/import           suite from a Great Expectations / pandera file (writer)
+  GET    /validation/suites/{id}/quarantine             rows set aside by the suite (filter by status)
+  POST   /validation/suites/{id}/quarantine/resolve     release or discard rows (writer)
+  POST   /validation/suites/{id}/clean-copy             new data source without the bad rows (writer)
 Dataset versions (immutable, with parent):
   GET    /data-sources/{id}/versions
   GET    /data-sources/{id}/versions/diff?from=&to=&key=
@@ -30,7 +34,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -42,8 +46,8 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.account_limits import check_schedule
 from pycaret_server.config import get_settings
-from pycaret_server.dataval import frames, lineage, rules, service, versions
-from pycaret_server.dataval.models import DataSuite, DataSuiteRun
+from pycaret_server.dataval import frames, importers, lineage, quarantine, rules, service, versions
+from pycaret_server.dataval.models import DataSuite, DataSuiteRun, QuarantinedRow
 from pycaret_server.db import Dataset, DataSource, ScheduledJob, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
@@ -76,6 +80,10 @@ class SuiteWrite(BaseModel):
         default=None, description="Version that `distribution` rules compare with (default: the previous version)."
     )
     enabled: bool = True
+    quarantine_enabled: bool = Field(
+        default=False,
+        description="Keep the rows that break a `fail` row-level rule (with the reasons) instead of only counting them.",
+    )
 
 
 class SuitePatch(BaseModel):
@@ -85,6 +93,30 @@ class SuitePatch(BaseModel):
     policy: dict[str, str] | None = None
     reference_dataset_id: str | None = None
     enabled: bool | None = None
+    quarantine_enabled: bool | None = None
+
+
+class ImportBody(BaseModel):
+    content: str = Field(
+        min_length=2,
+        max_length=importers.MAX_DOCUMENT_CHARS,
+        description="The text of a Great Expectations expectation suite (JSON) or a pandera schema (YAML or JSON).",
+    )
+    format: Literal["auto", "great_expectations", "pandera"] = "auto"
+    create: bool = Field(default=False, description="Save the converted rules as a new suite (otherwise a preview).")
+    name: str | None = Field(default=None, max_length=service.MAX_NAME, description="Suite name when `create` is set.")
+    policy: dict[str, str] | None = None
+    quarantine_enabled: bool = False
+
+
+class ResolveBody(BaseModel):
+    status: Literal["released", "discarded"]
+    ids: list[str] | None = Field(default=None, max_length=1000, description="Rows to resolve (default: every open row).")
+
+
+class CleanCopyBody(BaseModel):
+    dataset_id: str | None = Field(default=None, description="Version to copy (default: the active data).")
+    name: str | None = Field(default=None, max_length=service.MAX_NAME)
 
 
 class RunBody(BaseModel):
@@ -165,6 +197,7 @@ def run_read(r: DataSuiteRun, *, full: bool = True) -> dict[str, Any]:
         "rows_checked": r.rows_checked,
         "sampled": r.sampled,
         "blocked": r.blocked,
+        "quarantined": r.quarantined or 0,
         "error": r.error,
         "duration_ms": r.duration_ms,
         "created_at": _iso(r.created_at),
@@ -196,6 +229,15 @@ def suite_read(db: Session, s: DataSuite) -> dict[str, Any]:
         "policy": {**service.default_policy(), **(s.policy or {})},
         "reference_dataset_id": s.reference_dataset_id,
         "enabled": s.enabled,
+        "quarantine_enabled": bool(s.quarantine_enabled),
+        "quarantined_open": int(
+            db.scalar(
+                select(func.count())
+                .select_from(QuarantinedRow)
+                .where(QuarantinedRow.suite_id == s.id, QuarantinedRow.status == "open")
+            )
+            or 0
+        ),
         "schedule": {
             "frequency": spec.get("frequency", "off") if job and job.enabled else "off",
             "hour": spec.get("hour"),
@@ -220,6 +262,9 @@ def rule_types(user: CurrentUser) -> dict:
         "severities": list(rules.SEVERITIES),
         "column_types": list(rules.COLUMN_TYPES),
         "operators": list(rules.OPS),
+        "aggregate_stats": list(rules.AGGREGATE_STATS),
+        "row_level_types": list(rules.ROW_LEVEL),
+        "import_formats": list(importers.FORMATS),
         "stages": list(service.STAGES),
         "policies": list(service.POLICIES),
     }
@@ -258,6 +303,7 @@ def create_suite(
         policy=policy,
         reference_dataset_id=body.reference_dataset_id,
         enabled=body.enabled,
+        quarantine_enabled=body.quarantine_enabled,
         created_by=user.id,
     )
     db.add(suite)
@@ -329,6 +375,8 @@ def update_suite(
         s.reference_dataset_id = body.reference_dataset_id
     if "enabled" in fields and body.enabled is not None:
         s.enabled = body.enabled
+    if "quarantine_enabled" in fields and body.quarantine_enabled is not None:
+        s.quarantine_enabled = body.quarantine_enabled
     s.updated_at = datetime.now(UTC)
     try:
         db.commit()
@@ -351,6 +399,8 @@ def delete_suite(suite_id: str, user: CurrentUser, db: Annotated[Session, Depend
         db.delete(job)
     for r in db.scalars(select(DataSuiteRun).where(DataSuiteRun.suite_id == s.id)).all():
         db.delete(r)
+    for q in db.scalars(select(QuarantinedRow).where(QuarantinedRow.suite_id == s.id)).all():
+        db.delete(q)
     db.delete(s)
     db.commit()
 
@@ -482,8 +532,180 @@ def workspace_summary(
             "suites_max": getattr(limits, "max_validation_suites", None) if limits else None,
             "runs_today": service.runs_today(db, workspace_id),
             "runs_per_day_max": getattr(limits, "max_validation_runs_per_day", None) if limits else None,
+            "quarantined_rows": quarantine.open_count(db, workspace_id),
+            "quarantined_rows_max": quarantine.cap(db, workspace_id),
         },
     }
+
+
+# ------------------------------------------------- import, quarantine, clean copy
+
+
+@validation_router.post("/data-sources/{data_source_id}/validation/import")
+def import_suite(
+    data_source_id: str,
+    body: ImportBody,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Convert a Great Expectations suite or a pandera schema into rules (own parser, nothing is executed).
+
+    Without `create` this is a preview. Expectations with no equivalent are listed under `skipped`
+    with a code. With `create` the rules become a new suite of this data source (writers only).
+    """
+    ds = _source(db, data_source_id)
+    if body.create:
+        require_workspace_writer(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
+    enforce_limit(request, "validation_import", user.id, get_settings().validation_runs_per_minute, 60)
+    try:
+        res = importers.import_suite(body.content, body.format)
+    except importers.ImportFailed as exc:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "validation_import_failed",
+            f"The file could not be imported: {str(exc)[:200]}",
+            reason=str(exc)[:200],
+        ) from exc
+    out: dict[str, Any] = {
+        "format": res.format,
+        "name": res.name,
+        "rules": res.rules,
+        "skipped": res.skipped,
+        "total": res.total,
+        "imported": len(res.rules),
+        "suite": None,
+    }
+    if body.create:
+        if not res.rules:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "validation_import_empty",
+                "none of the expectations in this file has an equivalent rule, so no suite was created",
+            )
+        service.check_suite_create(db, ds.workspace_id)
+        suite = DataSuite(
+            workspace_id=ds.workspace_id,
+            data_source_id=ds.id,
+            name=(body.name or res.name or "Imported suite").strip()[: service.MAX_NAME],
+            description=f"Imported from {res.format.replace('_', ' ')}",
+            rules=res.rules,
+            policy=_check_policy(body.policy),
+            enabled=True,
+            quarantine_enabled=body.quarantine_enabled,
+            created_by=user.id,
+        )
+        db.add(suite)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise ApiError(
+                status.HTTP_409_CONFLICT, "validation_suite_exists", "this data source already has a suite with that name"
+            ) from exc
+        db.refresh(suite)
+        out["suite"] = suite_read(db, suite)
+    return out
+
+
+@validation_router.get("/validation/suites/{suite_id}/quarantine")
+def list_quarantine(
+    suite_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    status_filter: Annotated[Literal["open", "released", "discarded", "all"], Query(alias="status")] = "open",
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    """Rows set aside by this suite, with the rules each one broke. Viewers can read."""
+    s = _suite(db, suite_id)
+    _require_access(user, db, s.workspace_id)
+    q = select(QuarantinedRow).where(QuarantinedRow.suite_id == s.id)
+    if status_filter != "all":
+        q = q.where(QuarantinedRow.status == status_filter)
+    total = int(db.scalar(select(func.count()).select_from(q.subquery())) or 0)
+    rows = db.scalars(q.order_by(QuarantinedRow.created_at.desc(), QuarantinedRow.id).limit(limit).offset(offset)).all()
+    counts = dict(
+        db.execute(
+            select(QuarantinedRow.status, func.count()).where(QuarantinedRow.suite_id == s.id).group_by(QuarantinedRow.status)
+        ).all()
+    )
+    return {
+        "items": [quarantine.serialise(r) for r in rows],
+        "total": total,
+        "counts": {k: int(counts.get(k, 0)) for k in quarantine.STATUSES},
+        "cap": quarantine.cap(db, s.workspace_id),
+        "open_in_workspace": quarantine.open_count(db, s.workspace_id),
+    }
+
+
+@validation_router.post("/validation/suites/{suite_id}/quarantine/resolve")
+def resolve_quarantine(
+    suite_id: str, body: ResolveBody, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> dict:
+    """Mark rows as released (judged fine) or discarded. Both free room under the evaluation cap. Writers only."""
+    s = _suite(db, suite_id)
+    require_workspace_writer(user, db, s.workspace_id)
+    q = select(QuarantinedRow).where(QuarantinedRow.suite_id == s.id, QuarantinedRow.status == "open")
+    if body.ids:
+        q = q.where(QuarantinedRow.id.in_(body.ids))
+    n = 0
+    for r in db.scalars(q).all():
+        r.status = body.status
+        r.resolved_by = user.id
+        n += 1
+    db.commit()
+    return {"resolved": n, "status": body.status}
+
+
+@validation_router.post("/validation/suites/{suite_id}/clean-copy", status_code=201)
+def clean_copy(
+    suite_id: str,
+    body: CleanCopyBody,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Save a copy of the data without the rows that break the suite's `fail` row-level rules.
+
+    The copy is a new data source (counts toward the dataset limits) you can train on.
+    """
+    s = _suite(db, suite_id)
+    require_workspace_writer(user, db, s.workspace_id)
+    ds = _source(db, s.data_source_id)
+    _require_profile_access(user, db, ds)
+    enforce_limit(request, "validation_run", user.id, get_settings().validation_runs_per_minute, 60)
+    snap = _own_version(db, ds, body.dataset_id)
+    if snap is None:
+        snap = data_refresh.active_snapshot(db, ds)
+    if snap is None:
+        df, sampled = frames.read_current(db, ds, None)
+    else:
+        got = frames.read_version(db, ds, snap)
+        df, sampled = got if got is not None else (None, False)
+    if df is None:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "dataset_version_file_gone",
+            "the file of this version was removed to save space, so it cannot be checked",
+        )
+    quarantine.check_clean_size(sampled)
+    clean, removed = quarantine.clean_frame(df, s)
+    from pycaret_server.frame_store import save_frame_as_source
+
+    new = save_frame_as_source(
+        db,
+        user_id=user.id,
+        workspace_id=s.workspace_id,
+        name=(body.name or f"{ds.name} (clean)")[:120],
+        frame=clean,
+        description=f"{ds.name} without the rows that break the suite {s.name}",
+        source_format="validation_clean",
+    )
+    db.commit()
+    return {"data_source_id": new.id, "name": new.name, "rows": int(len(clean)), "removed": removed}
 
 
 # ------------------------------------------------------------------ versions
@@ -556,6 +778,16 @@ def _node(kind: str, ident: str) -> lineage.Node:
     return kind, ident
 
 
+def _visible_graph(db: Session, user: Any, workspace_id: str) -> lineage.Graph:
+    """The workspace graph with the names of entities in projects the caller cannot read hidden."""
+    from pycaret_server.api.project_access import visible_project_ids
+    from pycaret_server.entities import graph as entity_graph
+
+    g = lineage.build(db, workspace_id)
+    entity_graph.apply_visibility(g, visible_project_ids(db, user, workspace_id))
+    return g
+
+
 @lineage_router.get("/workspaces/{workspace_id}/lineage/graph")
 def lineage_graph(
     workspace_id: str,
@@ -568,7 +800,7 @@ def lineage_graph(
 ) -> dict:
     """The lineage graph with labelled nodes; rooted at a node (up = where it came from, down = what depends on it)."""
     _require_access(user, db, workspace_id)
-    g = lineage.build(db, workspace_id)
+    g = _visible_graph(db, user, workspace_id)
     if not node_kind or not node_id:
         return {"root": None, **lineage._serialise(g)}  # noqa: SLF001
     start = _node(node_kind, node_id)
@@ -587,7 +819,7 @@ def lineage_impact(
 ) -> dict:
     """What depends on this item: the runs, models, deployments and predictions affected if it changes."""
     _require_access(user, db, workspace_id)
-    g = lineage.build(db, workspace_id)
+    g = _visible_graph(db, user, workspace_id)
     start = _node(node_kind, node_id)
     if start not in g.nodes:
         raise ApiError(status.HTTP_404_NOT_FOUND, "lineage_node_not_found", "that item is not in the lineage graph")

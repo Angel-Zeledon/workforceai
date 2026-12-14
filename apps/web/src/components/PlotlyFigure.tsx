@@ -21,7 +21,7 @@
  * useQuery call.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 
@@ -42,6 +42,8 @@ export interface PlotlyFigureProps {
   onRetry?: () => void;
   /** Optional title shown above the chart (overrides figure.layout.title). */
   title?: string;
+  /** A "?" tip shown right after the title. */
+  titleHelp?: ReactNode;
   /** Description / caption shown beneath the title. */
   caption?: string;
   /** Pinned height in px; auto when omitted. */
@@ -79,6 +81,7 @@ export function PlotlyFigure({
   error,
   onRetry,
   title,
+  titleHelp,
   caption,
   height,
   className,
@@ -141,8 +144,9 @@ export function PlotlyFigure({
       {(title || caption) && (
         <div style={{ marginBottom: 8 }}>
           {title && (
-            <div style={{ fontWeight: 600, fontSize: 14, color: plot.strongColor }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: plot.strongColor, display: 'flex', alignItems: 'center', gap: 4 }}>
               {title}
+              {titleHelp}
             </div>
           )}
           {caption && (

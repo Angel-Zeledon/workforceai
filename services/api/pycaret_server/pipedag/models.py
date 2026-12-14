@@ -181,6 +181,8 @@ class SchedulerLease(Base):
     holder: Mapped[str] = mapped_column(String(96), nullable=False)
     acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    #: Fencing counter: +1 every time the lease changes hands.
+    epoch: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class SchedulerTick(UUIDMixin, Base):

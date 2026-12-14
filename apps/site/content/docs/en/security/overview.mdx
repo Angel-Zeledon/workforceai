@@ -29,6 +29,15 @@ Every request is checked twice: by who you are and by what you are doing.
 - **Deployment access.** Each endpoint has an access mode: workspace members, API key or public (any signed-in user). Only a workspace admin can choose public. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
 - **Approvals.** For sensitive actions, such as moving a model to production, an approval workflow can require signatures before the action runs. See [Register and manage models](/docs/guides/models/registry/).
 
+## Identity for organizations
+
+These pages cover sign-in and access control for teams:
+
+- [Two-factor authentication](/docs/security/two-factor/): authenticator apps, security keys, recovery codes, and requiring a second factor in a workspace or on the whole installation.
+- [Permissions, custom roles and group mappings](/docs/security/roles-and-permissions/): every permission, what each role holds, narrower custom roles and roles that follow your directory groups.
+- [Single sign-on with SAML](/docs/security/sso-saml/): sign in through your identity provider, with enforced SSO and the checks applied to every response.
+- [SCIM provisioning](/docs/security/scim/): let your identity provider add and remove workspace members.
+
 ## Secrets at rest
 
 Credentials that you give to mymlflow are encrypted before they are saved: database passwords and keys stored under **Connections & secrets**, access tokens for Git repositories, the API key of your AI provider and webhook signing secrets. Only the last four characters of a stored secret are shown in lists, and the value is never returned again.

@@ -6,6 +6,7 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { EMPTY_VALUE } from '@/i18n/format';
 
 /** First characters of a digest: enough to tell two versions apart. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function shortDigest(d: string | null | undefined): string {
   return d ? d.slice(0, 8) : EMPTY_VALUE;
 }

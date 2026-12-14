@@ -1,0 +1,46 @@
+---
+title: "Work with tables that do not fit in memory"
+description: "Prepare a source as partitions, train on a repeatable sample, refit on all rows and score in partitions."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/large-data"]
+checkpoint: "You should see the Large data card with rows, partitions and memory needed, a banner on a run that says how many rows it trained on, and a partitioned scoring job with progress."
+---
+
+In this step you will prepare a big table so that nothing has to hold it all in memory. It matters because most steps load a table into memory, and the server that runs them is shared.
+
+## The idea
+
+**Prepare for large data** stores a source as partitions (Parquet files) and reads one piece at a time, so statistics, samples, preparation and batch scoring never hold the whole table. A run then trains on a **sample** that is repeatable (stratified for classification, the most recent rows for time series) and says so. **Refit on all rows** trains the best algorithm again on every row, and **Score in partitions** splits a batch into pieces scored in parallel. Evaluation accounts have clear caps, listed in **Usage & limits**.
+
+## Step by step
+
+<Steps>
+
+1. Open a database, warehouse or file source from **Data** and find the **Large data** card. Under **If it has more rows than the limit**, choose **Stop with an error** (the safe default) or **Keep the first rows**, then select **Prepare for large data**.
+2. Watch rows and partitions written. When ready, read the rows, partitions, size on disk and the **memory needed** against what is available.
+3. Use **Preview the training sample** to see the size and class mix. Start a run and read the banner: for example "Trained on 200,000 of 48,000,000 rows (stratified)".
+4. On the run page, select **Refit on all rows** for an algorithm that supports it; the page says which do not.
+5. On a deployment, open **Test**, then **Score a large dataset**, pick the source and select **Score in partitions**. Watch progress and use **Resume** to retry only failed or stalled partitions.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Choosing **Keep the first rows** without noticing. The first rows are rarely representative; stopping with an error is safer.
+- Reading the sample ranking as final. Refit the best algorithm on all rows before you decide.
+- Expecting a control group in a partitioned batch. It is not supported there.
+
+## If you come from…
+
+- **Spark / Databricks.** Spark spreads one job over a cluster. Here the default is smaller: partitions in Parquet read piece by piece, with DuckDB for data preparation at scale and optional Dask, Ray or Spark Connect engines installed by the operator. Databricks can be a data source and a batch target.
+- **Dask / Ray.** If you already run a cluster, point the server at its scheduler or address; refits of boosted models and partition scoring then use it.
+- **Airflow.** Airflow orchestrates when work runs; the sizes and partitions here are about how a single step reads data. Use both: a DAG pipeline decides the order, large data decides how each step reads.

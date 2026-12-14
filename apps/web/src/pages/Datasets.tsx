@@ -21,6 +21,8 @@ import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataRefreshCard, SchemaChangeList } from '@/components/DataRefreshCard';
+import { DataContractCard } from '@/components/contracts/DataContractCard';
+import { DataSyncCard } from '@/components/contracts/DataSyncCard';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { Pagination } from '@/components/ui/Pagination';
@@ -157,6 +159,10 @@ export function Datasets() {
       )}
 
       <DataRefreshCard wsId={wsId} dataSourceId={dataSourceId} />
+
+      <DataSyncCard dataSourceId={dataSourceId} canWrite={canWrite} />
+
+      <DataContractCard dataSourceId={dataSourceId} canWrite={canWrite} />
 
       <DerivationCard wsId={wsId} dataSourceId={dataSourceId} canWrite={canWrite} />
 

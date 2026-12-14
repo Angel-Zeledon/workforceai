@@ -7,6 +7,7 @@
  * background, so the dialog follows the link's status. The new link is shown
  * once, with Copy; the run's active links have a "Turn off" button each.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useState, type ReactNode } from 'react';
 import { Link2, Loader2, Share2, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import type { ShareCreateBody, ShareCreated, ShareLink, SharePreview } from '@/a
 import { CopyField } from '@/components/deploy/CopyField';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Switch } from '@/components/ui/Switch';
 
 type Expiry = 'd7' | 'd30' | 'd90' | 'never';
@@ -30,10 +31,12 @@ const EXPIRY_DAYS: Record<Expiry, ShareCreateBody['expires_in_days']> = {
 
 function OptionRow({
   label,
+  help,
   note,
   checked,
   onChange,
 }: {
+  help: HelpId;
   label: string;
   note: string;
   checked: boolean;
@@ -43,9 +46,12 @@ function OptionRow({
   return (
     <div className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0">
-        <label htmlFor={id} className="block text-[13.5px] font-medium text-ink-900 dark:text-ink-50">
-          {label}
-        </label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={id} className="block text-[13.5px] font-medium text-ink-900 dark:text-ink-50">
+            {label}
+          </label>
+          <HelpTip id={help} />
+        </div>
         <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{note}</p>
       </div>
       <span id={id} className="mt-0.5">
@@ -292,33 +298,37 @@ export function ShareDialog({ runId, open, onClose }: { runId: string; open: boo
             <div className="divide-y divide-[#f1f1f3] dark:divide-ink-800">
               <OptionRow
                 label={t('share.columnNames')}
+                help="runs.shColumnNames"
                 note={t('share.columnNamesNote')}
                 checked={columnNames}
                 onChange={setColumnNames}
               />
               <OptionRow
                 label={t('share.classLabels')}
+                help="runs.shClassLabels"
                 note={t('share.classLabelsNote')}
                 checked={classLabels}
                 onChange={setClassLabels}
               />
               <OptionRow
                 label={t('share.datasetName')}
+                help="runs.shDatasetName"
                 note={t('share.datasetNameNote')}
                 checked={datasetName}
                 onChange={setDatasetName}
               />
               <OptionRow
                 label={t('share.allModels')}
+                help="runs.shAllModels"
                 note={t('share.allModelsNote')}
                 checked={allModels}
                 onChange={setAllModels}
               />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label htmlFor={expiryId} className="text-[13px] font-medium text-ink-800 dark:text-ink-100">
+              <HelpLabel htmlFor={expiryId} help="runs.shExpiry">
                 {t('share.expiry')}
-              </label>
+              </HelpLabel>
               <select
                 id={expiryId}
                 value={expiry}

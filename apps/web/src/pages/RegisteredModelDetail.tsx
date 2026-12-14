@@ -12,10 +12,14 @@
  * else requests a promotion.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
+import { PushToHubDialog } from '@/components/integrations/PushToHubDialog';
+import { pushBlockedByLicense } from '@/components/integrations/integrations.helpers';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -28,6 +32,10 @@ import type {
 import { Rocket, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { CommentsPanel } from '@/components/CommentsPanel';
+import { AliasesCard } from '@/components/govern2/AliasesCard';
+import { TransfersCard } from '@/components/govern2/TransfersCard';
+import { CiLinksCard } from '@/components/govern2/CiLinksCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { modelSummary } from '@/components/deploy/modelIdentity';
@@ -96,6 +104,7 @@ export function RegisteredModelDetail() {
 
   const [deployingVersion, setDeployingVersion] =
     useState<RegisteredModelVersion | null>(null);
+  const [pushingVersion, setPushingVersion] = useState<RegisteredModelVersion | null>(null);
 
   const setStatus = useMutation({
     mutationFn: ({
@@ -415,6 +424,7 @@ export function RegisteredModelDetail() {
                 }
                 onRollback={() => rollback.mutate(v.id)}
                 onDeploy={() => setDeployingVersion(v)}
+                onPushToHub={() => setPushingVersion(v)}
                 canWrite={canWrite}
                 canRollback={isAdmin}
                 disabled={
@@ -426,6 +436,29 @@ export function RegisteredModelDetail() {
             ))}
           </ul>
         )}
+      </section>
+
+      {pushingVersion && (
+        <PushToHubDialog
+          workspaceId={wsId}
+          version={pushingVersion}
+          modelName={model.data?.name ?? 'model'}
+          open
+          onClose={() => setPushingVersion(null)}
+        />
+      )}
+      <AliasesCard modelId={modelId} versions={versions.data ?? []} canWrite={canWrite} />
+      <TransfersCard
+        wsId={wsId}
+        modelId={modelId}
+        modelName={model.data?.name ?? 'model'}
+        versions={versions.data ?? []}
+        canWrite={canWrite}
+      />
+      <CiLinksCard wsId={wsId} modelId={modelId} canAdmin={isAdmin} />
+      <section aria-labelledby="g2-comments" className="space-y-3">
+        <h2 id="g2-comments" className="h-section">{t('govern2.comments.modelTitle')}</h2>
+        <CommentsPanel target="registered_model" targetId={modelId} projectId={null} workspaceId={wsId} />
       </section>
 
       {deployingVersion && (
@@ -455,6 +488,7 @@ export function RegisteredModelDetail() {
           onConfirm={() => deleteModel.mutate()}
         />
       )}
+      <LineageToggle wsId={wsId} kind="registered_model" id={modelId} />
     </div>
   );
 }
@@ -468,6 +502,7 @@ function VersionRow({
   onArchive,
   onRollback,
   onDeploy,
+  onPushToHub,
   canWrite,
   canRollback,
   disabled,
@@ -480,6 +515,7 @@ function VersionRow({
   onArchive: () => void;
   onRollback: () => void;
   onDeploy: () => void;
+  onPushToHub: () => void;
   canWrite: boolean;
   canRollback: boolean;
   disabled: boolean;
@@ -524,6 +560,13 @@ function VersionRow({
       },
     });
   }
+  rowMenu.push({ type: 'separator' });
+  rowMenu.push({
+    label: t('hubPush.menu'),
+    onSelect: onPushToHub,
+    // Versions imported under a restrictive license are never offered for upload.
+    disabled: pushBlockedByLicense(version.params),
+  });
   const primary =
     metrics.Accuracy ?? metrics.AUC ?? metrics.F1 ?? metrics.R2 ?? null;
 
@@ -676,9 +719,9 @@ function DeployDialog({
     >
       <div className="space-y-4">
         <div>
-          <label className="field" htmlFor="dep-slug">
+          <HelpLabel htmlFor="dep-slug" help="deploy.rmDeploySlug">
             {t('deployDialog.slugLabel')} <span className="text-danger-700 dark:text-danger-400" aria-hidden>*</span>
-          </label>
+          </HelpLabel>
           <input
             id="dep-slug"
             className="input"
@@ -712,9 +755,9 @@ function DeployDialog({
         </div>
 
         <div>
-          <label className="field" htmlFor="dep-auth">
+          <HelpLabel htmlFor="dep-auth" help="deploy.accessMode">
             {t('deployDialog.authLabel')}
-          </label>
+          </HelpLabel>
           <select
             id="dep-auth"
             className="input"
@@ -782,9 +825,9 @@ function DeleteModelDialog({
           </p>
         ) : (
           <div>
-            <label className="field" htmlFor="del-model-name">
+            <HelpLabel htmlFor="del-model-name" help="workspace.rmConfirmName">
               {t('modelDetail.deleteTypeName')}
-            </label>
+            </HelpLabel>
             <input
               id="del-model-name"
               className="input w-full"

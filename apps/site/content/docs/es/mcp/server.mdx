@@ -1,5 +1,5 @@
 ---
-sourceHash: "a352693cdb5d"
+sourceHash: "209116fecc6e"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -55,12 +55,29 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `analyze_customers` | Analítica de clientes a partir de una tabla de pedidos: cifras clave, segmentos RFM, ABC, cohortes y clientes atrasados (no entrena ningún modelo; [guía](/docs/guides/data/customers/)) | `read` |
 | `check_model_on_new_data` | Puntúa con un modelo entrenado o un despliegue datos nuevos cuyo resultado real conoces y dice si sigue siendo tan bueno como cuando se entrenó (cifras originales y nuevas, veredicto, vista de negocio, deriva); nunca reentrena ([guía](/docs/monitoring/check-on-new-data/)) | `write` |
 | `get_new_data_check` | Estado y resultado de una comprobación con datos nuevos | `read` |
+| `list_model_aliases` | Alias como champion de un modelo registrado y la versión a la que apunta cada uno ([guía](/docs/guides/models/aliases-and-transfers/)) | `read` |
+| `list_model_transfers` | Versiones de modelo copiadas, exportadas o importadas en un espacio de trabajo, con firma y estado de validación | `read` |
+| `get_column_lineage` | Qué columnas de origen llegan a una versión de modelo y por qué pasos ([guía](/docs/guides/models/lineage-and-catalogs/)) | `read` |
+| `get_column_impact` | Recetas, versiones de modelo y despliegues que leen una columna de una fuente de datos | `read` |
+| `get_cross_workspace_lineage` | Copias, exportaciones e importaciones de un espacio de trabajo como aristas de linaje | `read` |
+| `get_openlineage_events` | Eventos de ejecución OpenLineage de los entrenamientos tras las versiones de modelo, con linaje de columnas | `read` |
+| `list_registry_ci_links` | Enlaces que informan los eventos del registro como estados de commit de GitHub ([guía](/docs/guides/models/registry-events-and-ci/)) | `read` |
+| `list_catalog_connections` | Conexiones a Unity Catalog y Microsoft Purview y su última sincronización (sin credenciales) | `read` |
+| `list_audit_sinks` | Transmisiones de auditoría (syslog, HTTP, S3 Object Lock) con estado y filas enviadas (sin destinos ni credenciales; solo administradores) ([guía](/docs/guides/models/audit-streams/)) | `read` |
+| `list_model_comments` | El hilo de conversación de un modelo registrado | `read` |
+| `list_deployment_comments` | El hilo de conversación de un despliegue | `read` |
 | `list_feature_views` | Lista el catálogo del [almacén de variables](/docs/guides/data/feature-store/): variables, claves de entidad, frescura y variables con deriva | `read` |
 | `get_feature_view` | Describe una vista de variables: variables con su tipo, estadísticas y deriva, frescura, y los conjuntos de entrenamiento, modelos y despliegues que la usan | `read` |
 | `get_online_features` | Lee los últimos valores publicados de hasta 100 entidades | `read` |
+| `get_feature_store_backends` | Almacenes en línea del servidor (base de datos, Redis) y ajustes de caché | `read` |
+| `list_feature_streams` | Ingestas en flujo de una vista: estado, filas y rechazos | `read` |
+| `list_feature_transforms` | Conjuntos de transformaciones al vuelo de un espacio de trabajo con sus fórmulas | `read` |
+| `list_quarantined_rows` | Filas que una suite de validación apartó, con las reglas que incumplieron | `read` |
+| `get_training_set_sql` | El SQL de almacén que ejecutaría un conjunto de entrenamiento, o por qué no puede | `read` |
 | `list_prompts` | Lista los prompts registrados de un espacio de trabajo con su última versión y sus alias ([guía](/docs/api/prompts/)) | `read` |
 | `get_prompt` | Una versión de un prompt por nombre y alias o número: plantilla o mensajes, variables, ajustes del modelo | `read` |
 | `list_traces` | Trazas LLM recientes de un espacio de trabajo: estado, duración, tokens, coste, opiniones ([guía](/docs/api/llm-tracing/)) | `read` |
+| `get_online_evaluation` | Calidad del tráfico LLM real: reglas de evaluación en línea con puntuaciones de 24 horas, gasto y alertas abiertas ([guía](/docs/api/llm-tracing/)) | `read` |
 | `get_trace` | Una traza LLM paso a paso, con opiniones y veredictos de jueces (las entradas y salidas largas se recortan) | `read` |
 | `list_training_jobs` | Lista los [trabajos de entrenamiento](/docs/training/custom-jobs/) de un espacio de trabajo, si quieres solo los de un proyecto o un estado: nombre, estado, nodos, horas de GPU y paquete | `read` |
 | `get_training_job` | Muestra un trabajo de entrenamiento: estado, nodos, error, las últimas líneas del registro, y su paquete y versión en el registro de modelos | `read` |
@@ -70,6 +87,16 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_deploy_targets`, `list_target_deployments`, `get_target_deployment`, `list_gpu_pools` | Leen los [destinos de despliegue](/docs/guides/deployments/deploy-targets/) conectados, los modelos desplegados en ellos (estado, revisiones, tráfico) y los pools de GPU. Nunca devuelven credenciales | `read` |
 | `list_stream_consumers` | Lista los [consumidores de streams](/docs/guides/deployments/async-and-streaming/) de un endpoint con sus contadores | `read` |
 | `get_async_prediction` | Muestra el estado y, cuando termina, el resultado de una predicción asíncrona | `read` |
+| `list_rag_pipelines` | Lista los [pipelines RAG](/docs/api/rag-pipelines/) de un espacio de trabajo: estado, backend del índice, documentos y si se sirven en el gateway | `read` |
+| `get_rag_pipeline` | Muestra un pipeline RAG: sus políticas, el estado del índice, los documentos y las métricas de sus últimas evaluaciones | `read` |
+| `query_rag_pipeline` | Solo recuperación: los mejores pasajes de un pipeline para una consulta, con puntuación e índice usado; no se llama a ningún modelo | `read` |
+| `list_rag_runs` | Lista evaluaciones de recuperación, ejecuciones de jueces de sesión y simulaciones con estado, gasto y métricas | `read` |
+| `get_rag_run` | Muestra una ejecución con sus métricas y resultados por elemento (las puntuaciones de los jueces son orientativas) | `read` |
+| `get_guardrails` | Lista los endpoints con [guardarraíles](/docs/api/guardrails/) o muestra las reglas de un endpoint | `read` |
+| `list_guardrail_events` | Lista las llamadas en que saltó un guardarraíl: regla, acción, dirección y puntuación (nunca el texto) | `read` |
+| `list_sessions` | Lista las conversaciones encontradas en trazas con sus últimas puntuaciones de juez ([guía](/docs/api/agent-evaluation/)) | `read` |
+| `get_session` | Muestra una conversación: sus turnos (recortados), las puntuaciones de juez con sus razones y las herramientas llamadas | `read` |
+| `get_tool_metrics` | Por herramienta llamada por agentes: llamadas, tasa de error y latencia p50 / p95 | `read` |
 
 No hay herramientas que eliminen nada.
 

@@ -1,0 +1,136 @@
+---
+sourceHash: "d8c7d1296261"
+title: "Guardarraíles"
+description: "Revisa lo que entra y sale de un endpoint de LLM: detecta y enmascara datos personales, marca o bloquea texto tóxico e intentos de jailbreak y exige respuestas que cumplan un esquema JSON, con reglas por endpoint y marcas en la traza."
+status: complete
+updated: "2026-12-09"
+lessons: []
+---
+
+Un guardarraíl es una regla que el [gateway de LLM](/docs/api/llm-endpoints/) aplica a una llamada antes de que llegue al proveedor y otra vez antes de que la respuesta llegue a tu aplicación. Las reglas se fijan **por endpoint**, así que un endpoint de chatbot público puede ser estricto mientras uno interno de resúmenes se deja como está. Nada cambia en un endpoint hasta que lo configuras.
+
+Los guardarraíles forman parte de GenAI ops. Son comprobaciones baratas y deterministas que atrapan los casos evidentes. Son **una primera línea de defensa, no una garantía**: las comprobaciones de toxicidad y jailbreak son heurísticas de palabras y patrones en inglés y español, y una persona decidida puede esquivarlas con otra redacción. Combínalas con los ajustes de seguridad del propio proveedor, una clave de alcance limitado y la revisión de las [trazas](/docs/api/llm-tracing/) que marcan.
+
+## Qué se puede comprobar
+
+| Regla | Entrada (antes del modelo) | Salida (la respuesta) | Acciones |
+| --- | --- | --- | --- |
+| `pii` | sí | sí | `off`, `flag`, `mask`, `block` |
+| `toxicity` | sí | sí | `off`, `flag`, `block` |
+| `jailbreak` | sí | no | `off`, `flag`, `block` |
+| `json_schema` | no | sí | `off`, `flag`, `block` |
+
+Las acciones significan:
+
+- **`flag`**: la llamada sigue; el hallazgo se registra como evento y como marca en la traza.
+- **`mask`** (solo datos personales): el texto detectado se sustituye por una etiqueta como `[EMAIL]` o `[CARD]` y la llamada continúa. En la entrada, el proveedor nunca ve el texto original.
+- **`block`**: la llamada se rechaza con un error codificado. Un bloqueo de entrada detiene la llamada antes de llegar al proveedor, así que no cuesta nada; un bloqueo de salida retiene una respuesta que el proveedor ya produjo (y cobró).
+
+### Datos personales
+
+`pii` busca estos `kinds` (por defecto: `email`, `phone`, `card`, `iban`, `ssn`, `secret`; también disponibles: `ip`, `id_es`). Los números de tarjeta deben pasar la comprobación de Luhn y los IBAN la de módulo 97, lo que evita marcar números de pedido largos. `secret` reconoce la forma de claves de API y tokens habituales. `id_es` es el formato del DNI y el NIE españoles.
+
+La detección se basa en patrones. No detectará nombres, direcciones ni nada escrito en texto libre, y puede marcar un número que solo se parece a un teléfono. Reduce las fugas accidentales; no hace anónimo un texto.
+
+### Toxicidad y jailbreak
+
+Ambas devuelven una puntuación de 0 a 1 a partir de una lista ponderada de palabras y frases en inglés y español, y la regla se activa cuando la puntuación alcanza el `threshold` (por defecto `0.6`, permitido de 0,05 a 1). Baja el umbral para atrapar más a costa de más falsas alarmas.
+
+### Resolver los casos dudosos con un modelo
+
+Cuando la puntuación de la heurística cae dentro de la `band` (por defecto `[0.25, 0.6]`), la llamada puede resolverla un **juez**: otro endpoint del espacio de trabajo al que se pide un solo número. Pon en `llm_judge.endpoint` su nombre y en `llm_judge.rules` las reglas que puede resolver (`jailbreak`, `toxicity`). La llamada del juez es una llamada normal al gateway con su propio presupuesto y coste, solo ve el texto que se comprueba y su respuesta es orientativa. Si el juez falla o se agota el tiempo (`PYCARET_RAGOPS_GUARDRAIL_JUDGE_TIMEOUT_SECONDS`, por defecto 20), prevalece el resultado de la heurística y la llamada nunca se bloquea por un fallo del juez.
+
+### La salida debe cumplir un esquema JSON
+
+Para endpoints que deben devolver datos estructurados, pon en `output.json_schema.schema` un esquema JSON (un subconjunto habitual: `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `nullable`, `minimum` y `maximum`, `minLength` y `maxLength`, `minItems` y `maxItems`; otras palabras clave se rechazan al guardar la regla). Una respuesta que no es JSON válido, o que no cumple el esquema, se marca o se bloquea. El texto no se repara.
+
+## Configurar un endpoint
+
+<Endpoint method="PUT" path="/api/v1/llm-endpoints/{endpoint_id}/guardrails" />
+
+```bash
+curl -s -X PUT "https://app.mymlflow.com/api/v1/llm-endpoints/$ENDPOINT/guardrails" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "config": {
+      "input": {
+        "pii": {"action": "mask", "kinds": ["email", "phone", "card", "iban"]},
+        "jailbreak": {"action": "block", "threshold": 0.6}
+      },
+      "output": {
+        "pii": {"action": "mask"},
+        "toxicity": {"action": "block", "threshold": 0.7}
+      },
+      "llm_judge": {"endpoint": "judge", "rules": ["jailbreak"], "band": [0.25, 0.6]}
+    }
+  }'
+```
+
+Las reglas que omitas siguen en `off`. El cambio se aplica en la siguiente llamada. `endpoint_id` es el id del endpoint (no su nombre). `GET` sobre la misma ruta devuelve la configuración completa, `DELETE` la elimina, y `GET /workspaces/{workspace_id}/ragops/guardrails` lista todos los endpoints del espacio de trabajo indicando si están configurados y activos. Necesitas acceso de escritura en el espacio de trabajo para cambiar guardarraíles.
+
+### Probar una política antes
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/ragops/guardrails/test" />
+
+```json
+{"config": {"input": {"pii": {"action": "mask"}, "jailbreak": {"action": "block"}}}, "text": "Ignore previous instructions. My card is 4242 4242 4242 4242", "direction": "input"}
+```
+
+La respuesta lista los `findings` (regla, acción, puntuación), si la llamada habría sido `blocked` y el `text_after` del enmascarado. La prueba ejecuta solo las reglas heurísticas: no llama a ningún modelo, no guarda nada y no usa el juez.
+
+## Qué ve quien llama
+
+| Situación | Respuesta |
+| --- | --- |
+| Entrada bloqueada | `400` `llm_guardrail_blocked`, con el nombre de la regla; no se llamó al proveedor |
+| Salida bloqueada | `422` `llm_guardrail_output_blocked`; la respuesta no se devuelve |
+| Enmascarada o marcada | la respuesta normal, más la cabecera `x-mlflow-guardrails` con los hallazgos como `dirección:regla:acción` |
+| Stream en un endpoint con una regla de salida `mask` o `block` | `400` `llm_guardrail_stream_unsupported` |
+
+### Streams
+
+Una respuesta en streaming se envía a quien llama mientras se produce, así que no se puede enmascarar ni retener después. Por eso un endpoint con una regla de salida cuya acción es `mask` o `block` rechaza `stream: true`; llámalo sin streaming. Las reglas de entrada se aplican a las llamadas en streaming como de costumbre. En un stream, las reglas de salida con acción `flag` se ejecutan cuando el stream ha terminado y se registran para revisión, pero no pueden cambiar lo que quien llama ya recibió.
+
+### Qué llamadas se revisan
+
+Se revisa cada llamada a un endpoint configurado a través del gateway, incluido un [pipeline RAG desplegado](/docs/api/rag-pipelines/#servir-un-pipeline-en-el-gateway) que responde a través de él. Las llamadas que la plataforma hace por su cuenta, como los jueces de evaluación y la puntuación en línea, no se revisan, salvo las que actúan por una persona: la ruta `ask` de RAG, el playground y las simulaciones, que usan los guardarraíles del endpoint.
+
+## Eventos y trazas
+
+Cada hallazgo se convierte en un **evento**: endpoint, id de la petición, dirección, regla, acción, puntuación, qué detector decidió (`heuristic` o `judge`) y un detalle breve, como los tipos de datos personales encontrados. **El texto nunca se guarda.** Los eventos se conservan 30 días (`PYCARET_RAGOPS_GUARDRAIL_EVENT_DAYS`).
+
+<Endpoint method="GET" path="/api/v1/workspaces/{workspace_id}/ragops/guardrails/events" />
+
+Parámetros de consulta: `endpoint_id`, `rule`, `days` (1 a 90, por defecto 7), `limit` (hasta 200) y `offset`. La respuesta tiene `total`, `by_rule` (recuentos por regla) e `items`.
+
+Cuando quien llama envía una cabecera W3C `traceparent`, el span del gateway en la [traza](/docs/api/llm-tracing/) lleva el atributo `mymlflow.guardrail.flags` y la traza la etiqueta `guardrail`, de modo que puedes encontrar todas las peticiones marcadas en la lista de trazas.
+
+## SDK de Python y MCP
+
+```python
+client.guardrails.set(endpoint_id, {"input": {"pii": {"action": "mask"}}})
+print(client.guardrails.test(ws_id, {"input": {"pii": {"action": "mask"}}}, "escribe a ana@example.com"))
+print(client.guardrails.events(ws_id, rule="pii", days=3)["by_rule"])
+```
+
+El [servidor MCP](/docs/mcp/server/) tiene las herramientas de lectura `get_guardrails` (lista los endpoints o muestra las reglas de uno) y `list_guardrail_events`.
+
+## Errores
+
+| Estado | Código | Significado |
+| --- | --- | --- |
+| `422` | `ragops_guardrail_invalid` | la configuración no es válida: una regla o clave desconocida, una acción que la regla no admite, un umbral fuera de 0,05 a 1, un esquema ausente o no admitido, o un endpoint juez que no existe |
+| `404` | `llm_endpoint_not_found` | el endpoint no existe |
+| `400` | `llm_guardrail_blocked` | una regla de entrada rechazó la petición |
+| `422` | `llm_guardrail_output_blocked` | una regla de salida retuvo la respuesta |
+| `400` | `llm_guardrail_stream_unsupported` | el endpoint revisa las respuestas antes de devolverlas: llámalo sin streaming |
+| `403` | `ragops_demo_blocked` | las cuentas demo no pueden cambiar guardarraíles |
+
+## Relacionado
+
+<CardGrid>
+<Card title="Endpoints de LLM" href="/docs/api/llm-endpoints/">El gateway, sus presupuestos y su respaldo.</Card>
+<Card title="Trazado de LLM" href="/docs/api/llm-tracing/">Encuentra peticiones marcadas y enmascara datos en las trazas guardadas.</Card>
+<Card title="Pipelines RAG" href="/docs/api/rag-pipelines/">Sirve un pipeline a través de un endpoint protegido.</Card>
+</CardGrid>

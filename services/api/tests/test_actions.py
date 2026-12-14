@@ -341,7 +341,7 @@ def test_catalog(world):
     w = world
     c = w.client.get("/api/v1/actions/catalog", headers=w.h("viewer")).json()
     assert c["triggers"] == ["prediction.completed", "drift.alert", "retrain.finished", "deployment.error"]
-    assert {"slack", "telegram", "zapier", "make", "n8n", "webhook", "email"} == set(c["kinds"])
+    assert {"slack", "telegram", "zapier", "make", "n8n", "webhook", "email", "teams", "pagerduty"} == set(c["kinds"])
     assert c["signature"]["header"] == "X-Mlflow-Signature" and c["limits"]["attempts"] == 3
     assert c["samples"]["prediction.completed"]["sample"][0]["customer_id"]
     assert w.client.get("/api/v1/actions/catalog").status_code in (401, 403)

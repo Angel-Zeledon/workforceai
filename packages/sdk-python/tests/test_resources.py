@@ -700,3 +700,180 @@ def test_finetune_wait_polls_until_done_or_times_out(client, monkeypatch):
     )
     with pytest.raises(WaitTimeoutError):
         client.finetuning.wait("j2", timeout=0, poll=0)
+
+
+@respx.mock
+def test_scale_resource_maps_routes_and_bodies(client):
+    src = respx.get(f"{API}/data-sources/d1/scale").mock(
+        return_value=httpx.Response(200, json={"kind": "postgres", "active": None})
+    )
+    mat = respx.post(f"{API}/data-sources/d1/scale/materialize").mock(
+        return_value=httpx.Response(202, json={"id": "s1", "status": "queued"})
+    )
+    batch = respx.post(f"{API}/deployments/dep1/batch/partitioned").mock(
+        return_value=httpx.Response(202, json={"id": "b1"})
+    )
+    resume = respx.post(f"{API}/batch-jobs/b1/resume").mock(
+        return_value=httpx.Response(202, json={"requeued": 2})
+    )
+    assert client.scale.source("d1")["kind"] == "postgres" and src.called
+    out = client.scale.materialize(
+        "d1", columns=["a"], filters=[{"column": "a", "op": "gt", "value": 1}], on_cap="truncate"
+    )
+    assert out["status"] == "queued"
+    body = json.loads(mat.calls.last.request.content)
+    assert body["on_cap"] == "truncate" and body["columns"] == ["a"]
+    client.scale.batch("dep1", scale_dataset_id="s1", partition_rows=5000)
+    assert json.loads(batch.calls.last.request.content)["scale_dataset_id"] == "s1"
+    assert client.scale.resume("b1")["requeued"] == 2 and resume.called
+
+
+@respx.mock
+def test_automl_reads_and_challenger(client):
+    lim = respx.get(f"{API}/automl/limits").mock(
+        return_value=httpx.Response(200, json={"modes": ["quick"]})
+    )
+    ins = respx.get(f"{API}/runs/r1/automl/insights").mock(
+        return_value=httpx.Response(200, json={"rows": []})
+    )
+    cmp_ = respx.get(f"{API}/runs/r1/automl/compare").mock(
+        return_value=httpx.Response(200, json={"trials": []})
+    )
+    ch = respx.post(f"{API}/runs/r1/trials/t1/challenger").mock(
+        return_value=httpx.Response(201, json={"promoted": True})
+    )
+    assert client.automl.limits("e1")["modes"] == ["quick"]
+    assert lim.calls[0].request.url.params["experiment_id"] == "e1"
+    client.automl.insights("r1", metric="F1")
+    assert ins.calls[0].request.url.params["metric"] == "F1"
+    client.automl.compare("r1", ["t1", "t2"])
+    assert cmp_.calls[0].request.url.params["trial_ids"] == "t1,t2"
+    assert client.automl.challenger("r1", "t1", "d1", mode="split", split_percent=10)["promoted"]
+    body = json.loads(ch.calls[0].request.content)
+    assert body == {"deployment_id": "d1", "mode": "split", "split_percent": 10}
+
+
+@respx.mock
+def test_automl_autodoc_and_notebook(client):
+    doc = respx.get(f"{API}/runs/r1/trials/t1/autodoc").mock(
+        return_value=httpx.Response(200, content=b"<html></html>")
+    )
+    nb = respx.get(f"{API}/runs/r1/trials/t1/export/training_notebook").mock(
+        return_value=httpx.Response(200, content=b"{}")
+    )
+    tpl = respx.put(f"{API}/workspaces/w1/autodoc-template").mock(
+        return_value=httpx.Response(200, json={"sections": ["overview"]})
+    )
+    assert client.automl.autodoc("r1", "t1", format="pdf", lang="es") == b"<html></html>"
+    assert doc.calls[0].request.url.params["format"] == "pdf"
+    assert doc.calls[0].request.url.params["lang"] == "es"
+    assert client.automl.training_notebook("r1", "t1") == b"{}"
+    assert nb.called
+    client.automl.set_autodoc_template("w1", sections=["overview"], title="T")
+    sent = json.loads(tpl.calls[0].request.content)
+    assert sent["sections"] == ["overview"] and "logo_png_b64" not in sent
+
+
+@respx.mock
+def test_permission_reads(client):
+    respx.get(f"{API}/workspaces/w1/my-permissions").mock(
+        return_value=httpx.Response(200, json={"role": "viewer", "custom_role_id": None, "permissions": ["workspace.read"]})
+    )
+    respx.get(f"{API}/workspaces/w1/roles").mock(return_value=httpx.Response(200, json=[{"id": "r1", "name": "Builder"}]))
+    respx.get(f"{API}/workspaces/w1/security-policy").mock(
+        return_value=httpx.Response(200, json={"require_mfa": True, "sso_satisfies_mfa": True, "group_role_sync": False})
+    )
+    respx.get(f"{API}/auth/mfa").mock(return_value=httpx.Response(200, json={"enabled": False, "factors": []}))
+    assert client.workspaces.my_permissions("w1")["permissions"] == ["workspace.read"]
+    assert client.workspaces.roles("w1")[0]["name"] == "Builder"
+    assert client.workspaces.security_policy("w1")["require_mfa"] is True
+    assert client.auth.mfa_status()["enabled"] is False
+
+
+@respx.mock
+def test_governance_aliases_and_comments(client):
+    respx.get(f"{API}/registered-models/m1/aliases").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v1", "version": 1}])
+    )
+    put = respx.put(f"{API}/registered-models/m1/aliases/champion").mock(
+        return_value=httpx.Response(200, json=[{"alias": "champion", "version_id": "v2", "version": 2}])
+    )
+    respx.delete(f"{API}/registered-models/m1/aliases/champion").mock(return_value=httpx.Response(200, json=[]))
+    post = respx.post(f"{API}/registered-models/m1/comments").mock(
+        return_value=httpx.Response(201, json={"id": "c1", "body": "ok"})
+    )
+    gov = client.governance
+    assert gov.aliases("m1")[0]["alias"] == "champion"
+    assert gov.set_alias("m1", "champion", version=2)[0]["version"] == 2
+    assert json.loads(put.calls.last.request.content)["version"] == 2
+    assert gov.delete_alias("m1", "champion") == []
+    assert gov.comment_model("m1", "ok")["id"] == "c1"
+    assert json.loads(post.calls.last.request.content) == {"body": "ok"}
+
+
+@respx.mock
+def test_governance_transfers_and_bundles(client, tmp_path):
+    respx.post(f"{API}/registered-models/m1/versions/v1/copy").mock(
+        return_value=httpx.Response(201, json={"version_id": "v9", "validation": "requested"})
+    )
+    respx.get(f"{API}/registered-models/m1/versions/v1/bundle").mock(
+        return_value=httpx.Response(200, content=b"PK-bundle")
+    )
+    imp = respx.post(f"{API}/workspaces/w2/model-bundles").mock(
+        return_value=httpx.Response(201, json={"version_id": "v3", "status": "staging"})
+    )
+    respx.post(f"{API}/workspaces/w2/model-bundles/inspect").mock(
+        return_value=httpx.Response(200, json={"signature_valid": True, "would_import": True})
+    )
+    keys = respx.post(f"{API}/workspaces/w2/transfer-keys").mock(
+        return_value=httpx.Response(201, json={"id": "k1", "key_id": "abc"})
+    )
+    gov = client.governance
+    assert gov.copy_version("m1", "v1", "w2")["validation"] == "requested"
+    assert gov.export_bundle("m1", "v1") == b"PK-bundle"
+    saved = gov.export_bundle("m1", "v1", tmp_path / "out" / "m.zip")
+    assert saved.read_bytes() == b"PK-bundle"
+    assert gov.inspect_bundle("w2", saved)["would_import"] is True
+    assert gov.import_bundle("w2", saved, name="renamed")["status"] == "staging"
+    assert imp.calls.last.request.url.params["name"] == "renamed"
+    assert b"PK-bundle" in imp.calls.last.request.content
+    assert gov.trust_key("w2", "A" * 44, "partner")["key_id"] == "abc"
+    assert json.loads(keys.calls.last.request.content)["label"] == "partner"
+
+
+@respx.mock
+def test_governance_ci_lineage_catalogs_and_sinks(client):
+    respx.post(f"{API}/registry-ci-links/l1/test").mock(return_value=httpx.Response(200, json={"ok": True}))
+    link = respx.post(f"{API}/workspaces/w1/registry-ci-links").mock(
+        return_value=httpx.Response(201, json={"id": "l1"})
+    )
+    impact = respx.get(f"{API}/workspaces/w1/lineage/column-impact").mock(
+        return_value=httpx.Response(200, json={"column": "age", "models": []})
+    )
+    ol = respx.get(f"{API}/workspaces/w1/lineage/openlineage").mock(
+        return_value=httpx.Response(200, json=[{"eventType": "COMPLETE"}])
+    )
+    cat = respx.post(f"{API}/workspaces/w1/catalog-connections").mock(
+        return_value=httpx.Response(201, json={"id": "cc1", "has_secret": True})
+    )
+    respx.post(f"{API}/catalog-connections/cc1/sync").mock(
+        return_value=httpx.Response(200, json={"status": "ok"})
+    )
+    sink = respx.post(f"{API}/workspaces/w1/audit-sinks").mock(
+        return_value=httpx.Response(201, json={"id": "s1"})
+    )
+    respx.post(f"{API}/audit-sinks/s1/ship").mock(return_value=httpx.Response(200, json={"shipped": 3}))
+    gov = client.governance
+    assert gov.create_ci_link("w1", "g1", events=["registry.stage_changed"])["id"] == "l1"
+    assert json.loads(link.calls.last.request.content)["events"] == ["registry.stage_changed"]
+    assert gov.test_ci_link("l1", "abc1234")["ok"] is True
+    assert gov.column_impact("w1", "d1", "age")["column"] == "age"
+    assert impact.calls.last.request.url.params["data_source_id"] == "d1"
+    assert gov.openlineage("w1", limit=5)[0]["eventType"] == "COMPLETE"
+    assert ol.calls.last.request.url.params["limit"] == "5"
+    gov.create_catalog("w1", "purview", "pv", {"endpoint": "https://x"}, "s3cret")
+    assert json.loads(cat.calls.last.request.content)["kind"] == "purview"
+    assert gov.sync_catalog("cc1")["status"] == "ok"
+    gov.create_audit_sink("w1", "s3", "lock", {"bucket": "b"}, secret={"access_key_id": "a", "secret_access_key": "b"})
+    assert json.loads(sink.calls.last.request.content)["secret"]["access_key_id"] == "a"
+    assert gov.ship_audit_sink("s1")["shipped"] == 3

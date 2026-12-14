@@ -87,8 +87,10 @@ def test_evaluation_overview_lists_every_limit_and_sells_nothing(evaluation: Wor
         "training_minutes",
         "endpoint_predictions",
         "agency_clients",
+        "online_evals",
     } <= set(usage)
     assert all(u["max"] is not None for u in usage.values())
+    assert usage["online_evals"]["max"] == 200 and usage["online_evals"]["period"] == "day"
     assert usage["training_minutes"]["period"] == "month" and usage["datasets"]["period"] is None
 
 

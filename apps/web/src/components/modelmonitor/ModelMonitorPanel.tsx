@@ -28,6 +28,7 @@ import { RuleEditor } from './RuleEditor';
 import {
   DEFAULT_LOOKBACK,
   GRANULARITIES,
+  MAX_EMBED_COLUMNS,
   fromLocalInput,
   sameConfig,
   toBody,
@@ -122,10 +123,13 @@ export function ModelMonitorPanel({ deploymentId, canWrite, canAdmin }: ModelMon
               <HelpTip id="deploy.modelMonitor" />
             </span>
             <span className="ml-auto flex flex-wrap items-center gap-3 font-normal">
-              <label className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
                 {t('enabled')}
                 <Switch checked={cfg.enabled} disabled={!canEdit} aria-label={t('enabled')} onChange={(v) => update({ enabled: v })} />
               </label>
+                <HelpTip id="deploy.modelMonitor" />
+              </div>
               <Button icon={Play} disabled={!canWrite || !s.configured || run.isPending} onClick={() => run.mutate()}>
                 {run.isPending ? t('running') : t('runNow')}
               </Button>
@@ -295,10 +299,10 @@ function RunStatus({
 function Field({ label, help, htmlFor, children }: { label: string; help?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
-        {label}
+      <div className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+        <label htmlFor={htmlFor}>{label}</label>
         {help}
-      </label>
+      </div>
       {children}
     </div>
   );
@@ -331,6 +335,13 @@ function SettingsForm({
         start: patch.start ?? ref?.start ?? '',
         end: patch.end ?? ref?.end ?? '',
       },
+    });
+  const embedKind = (c: string): 'off' | 'text' | 'embedding' =>
+    (cfg.text_columns ?? []).includes(c) ? 'text' : (cfg.embedding_columns ?? []).includes(c) ? 'embedding' : 'off';
+  const setEmbedKind = (c: string, kind: 'off' | 'text' | 'embedding') =>
+    update({
+      text_columns: [...(cfg.text_columns ?? []).filter((x) => x !== c), ...(kind === 'text' ? [c] : [])],
+      embedding_columns: [...(cfg.embedding_columns ?? []).filter((x) => x !== c), ...(kind === 'embedding' ? [c] : [])],
     });
   const toggleSegment = (name: string, on: boolean) =>
     update({ segments: on ? [...cfg.segments, name] : cfg.segments.filter((x) => x !== name) });
@@ -372,15 +383,21 @@ function SettingsForm({
         {ref && (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <div>
-              <label htmlFor={`${id}-rs`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${id}-rs`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
                 {t('settings.refStart')}
               </label>
+                <HelpTip id="deploy.monitorBaseline" />
+              </div>
               <input id={`${id}-rs`} className="input w-full" type="datetime-local" disabled={disabled} value={toLocalInput(ref.start)} onChange={(e) => setRef({ start: fromLocalInput(e.target.value) })} />
             </div>
             <div>
-              <label htmlFor={`${id}-re`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${id}-re`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
                 {t('settings.refEnd')}
               </label>
+                <HelpTip id="deploy.monitorBaseline" />
+              </div>
               <input id={`${id}-re`} className="input w-full" type="datetime-local" disabled={disabled} value={toLocalInput(ref.end)} onChange={(e) => setRef({ end: fromLocalInput(e.target.value) })} />
             </div>
           </div>
@@ -427,6 +444,42 @@ function SettingsForm({
             </ul>
           )}
           <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{t('settings.segmentsHint', { max: limits.max_segments })}</p>
+        </fieldset>
+      </div>
+
+      <div className="md:col-span-2" data-testid="embed-settings">
+        <fieldset>
+          <legend className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+            {t('settings.embed.title')}
+            <HelpTip id="deploy.monitorEmbed" />
+          </legend>
+          {columns.length === 0 ? (
+            <p className="text-[12px] text-ink-500 dark:text-ink-400">{t('settings.segmentsNone')}</p>
+          ) : (
+            <ul className="flex max-h-40 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto">
+              {columns.map((c) => (
+                <li key={c} className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
+                  {c}
+                  <select
+                    className="input !w-auto !py-0.5 text-[12px]"
+                    aria-label={t('settings.embed.aria', { column: c })}
+                    disabled={disabled}
+                    value={embedKind(c)}
+                    onChange={(e) => setEmbedKind(c, e.target.value as 'off' | 'text' | 'embedding')}
+                  >
+                    <option value="off">{t('settings.embed.off')}</option>
+                    <option value="text" disabled={embedKind(c) !== 'text' && (cfg.text_columns ?? []).length >= MAX_EMBED_COLUMNS}>
+                      {t('settings.embed.text')}
+                    </option>
+                    <option value="embedding" disabled={embedKind(c) !== 'embedding' && (cfg.embedding_columns ?? []).length >= MAX_EMBED_COLUMNS}>
+                      {t('settings.embed.embedding')}
+                    </option>
+                  </select>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-[11.5px] text-ink-500 dark:text-ink-400">{t('settings.embed.hint', { max: MAX_EMBED_COLUMNS })}</p>
         </fieldset>
       </div>
 

@@ -97,10 +97,31 @@ def callback(
         user = g.resolve_user(db, identity, terms_accepted=flow.terms)
         if sso.password_login_blocked(db, user):
             raise g.GoogleAuthError("sso_required", "workspace enforces single sign-on")
+        from pycaret_server import mfa as mfa_core
+
+        if mfa_core.has_factor(db, user.id):
+            # The account has a second factor: the web app asks for it, then
+            # exchanges this proof at POST /auth/login/mfa for the session.
+            db.commit()  # a just-provisioned account keeps its row
+            pending = mfa_core.issue_mfa_token(user.id, user.token_version or 0, "google")
+            r = _redirect(
+                "/auth/google/callback#"
+                + urlencode({"mfa_token": pending, "methods": ",".join(mfa_core.methods(db, user.id))})
+            )
+            r.delete_cookie(g.COOKIE_NAME, path=g.COOKIE_PATH)
+            return r
         now = datetime.now(UTC)
         user.last_login_at = now
         plain, token_hash, expires_at = create_refresh_token()
-        db.add(UserSession(user_id=user.id, refresh_token_hash=token_hash, expires_at=expires_at))
+        db.add(
+            UserSession(
+                user_id=user.id,
+                refresh_token_hash=token_hash,
+                expires_at=expires_at,
+                mfa=False,
+                auth_method="google",
+            )
+        )
         db.commit()
     except g.GoogleAuthError as e:
         db.rollback()

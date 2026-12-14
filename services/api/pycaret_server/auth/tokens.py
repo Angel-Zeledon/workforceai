@@ -20,8 +20,6 @@ import jwt
 
 from pycaret_server.config import get_settings
 
-_settings = get_settings()
-
 
 @dataclass(frozen=True)
 class TokenPayload:
@@ -34,6 +32,8 @@ class TokenPayload:
     iat: int
     typ: str  # "access" | "refresh"
     tv: int = 0  # the user's token_version when minted (AU-3)
+    mfa: bool = False  # the sign-in passed a second factor
+    am: str | None = None  # how the session started: pwd / sso / google / demo
 
 
 def _now_ts() -> int:
@@ -47,13 +47,15 @@ def create_access_token(
     is_superuser: bool = False,
     ttl_minutes: int | None = None,
     token_version: int = 0,
+    mfa: bool = False,
+    auth_method: str | None = None,
 ) -> str:
     """Encode a signed access JWT for ``user_id``.
 
     ``token_version`` is the user's current ``User.token_version``; the
     token stops working as soon as that counter moves on.
     """
-    ttl_minutes = ttl_minutes or _settings.access_token_ttl_minutes
+    ttl_minutes = ttl_minutes or get_settings().access_token_ttl_minutes
     now = _now_ts()
     claims: dict[str, Any] = {
         "sub": user_id,
@@ -61,10 +63,13 @@ def create_access_token(
         "is_superuser": is_superuser,
         "typ": "access",
         "tv": int(token_version),
+        "mfa": bool(mfa),
         "iat": now,
         "exp": now + ttl_minutes * 60,
     }
-    return jwt.encode(claims, _settings.jwt_secret, algorithm=_settings.jwt_algorithm)
+    if auth_method:
+        claims["am"] = auth_method
+    return jwt.encode(claims, get_settings().jwt_secret, algorithm=get_settings().jwt_algorithm)
 
 
 def create_refresh_token() -> tuple[str, str, datetime]:
@@ -75,7 +80,7 @@ def create_refresh_token() -> tuple[str, str, datetime]:
     """
     plaintext = secrets.token_urlsafe(48)
     token_hash = hash_refresh_token(plaintext)
-    expires_at = datetime.now(UTC) + timedelta(days=_settings.refresh_token_ttl_days)
+    expires_at = datetime.now(UTC) + timedelta(days=get_settings().refresh_token_ttl_days)
     return plaintext, token_hash, expires_at
 
 
@@ -88,8 +93,8 @@ def decode_token(token: str) -> TokenPayload:
     """Decode and verify a JWT. Raises jwt.InvalidTokenError on any failure."""
     claims = jwt.decode(
         token,
-        _settings.jwt_secret,
-        algorithms=[_settings.jwt_algorithm],
+        get_settings().jwt_secret,
+        algorithms=[get_settings().jwt_algorithm],
     )
     return TokenPayload(
         sub=claims["sub"],
@@ -99,4 +104,6 @@ def decode_token(token: str) -> TokenPayload:
         iat=int(claims["iat"]),
         typ=claims.get("typ", "access"),
         tv=int(claims.get("tv", 0)),
+        mfa=claims.get("mfa") is True,
+        am=claims.get("am") if isinstance(claims.get("am"), str) else None,
     )

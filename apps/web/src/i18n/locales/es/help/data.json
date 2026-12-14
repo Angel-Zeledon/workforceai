@@ -426,6 +426,79 @@
     "title": "Precios con impuestos",
     "body": "Actívalo si los importes de tu archivo incluyen el IVA, como en la mayoría de tiendas europeas, para que los ingresos cuadren con tu contabilidad. Con una columna de impuestos, se resta; sin ella, indica el tipo de IVA y los importes se dividen entre 1 + el tipo. Desactivado por defecto."
   },
+  "bucketPath": {
+    "title": "Archivo o carpeta",
+    "body": "Elige un archivo o una carpeta entera: todos los archivos de dentro se leen como un solo conjunto. Las carpetas con nombre como year=2026 se vuelven columnas. Una carpeta con _delta_log dentro es una tabla Delta."
+  },
+  "hfToken": {
+    "title": "Token de acceso",
+    "body": "Opcional para repositorios públicos. Hace falta para los privados y para los restringidos cuyos términos aceptó tu cuenta. Crea una conexión de Hugging Face con un token de lectura en Ajustes > Conexiones."
+  },
+  "hfLicense": {
+    "title": "Clase de licencia",
+    "body": "Las licencias permisivas (como MIT o Apache 2.0) se importan directo. Las demás, incluidas las no comerciales, de compartir igual o sin declarar, piden tu confirmación. La licencia se guarda con la importación y los modelos con ellas no se pueden subir de vuelta."
+  },
+  "hfGated": {
+    "title": "Repositorio restringido",
+    "body": "El autor pide a cada usuario aceptar un acuerdo en el Hub antes de descargar. Acéptalo allí con tu cuenta y luego usa aquí un token de esa cuenta."
+  },
+  "wandbKey": {
+    "title": "Conexión de Weights & Biases",
+    "body": "Una conexión que guarda tu clave de API de W&B (y la dirección del servidor si es W&B propio). Solo sirve para leer proyectos y ejecuciones; no se cambia nada en W&B."
+  },
+  "wandbCaps": {
+    "title": "Límites de importación",
+    "body": "Cada importación trae hasta un número fijo de ejecuciones, y los historiales largos de métricas se reducen de forma pareja a un tope de puntos. Las ejecuciones ya importadas se omiten, así que puedes repetirlo para traer el resto."
+  },
+  "objectProvider": {
+    "title": "Proveedor de almacenamiento",
+    "body": "Qué servicio compatible con S3 guarda el bucket. Amazon S3 es el predeterminado. Cloudflare R2 pide además su ID de cuenta; MinIO, Wasabi y otros necesitan una dirección de endpoint."
+  },
+  "objectFormat": {
+    "title": "Formato de archivo",
+    "body": "Cómo se leen los archivos. Detectar mira el nombre del archivo (en una carpeta, el tipo más común). Elige un formato para forzarlo, o Tabla Delta si la carpeta tiene un registro Delta."
+  },
+  "allowWrite": {
+    "title": "Escribir en el bucket",
+    "body": "Las conexiones son de solo lectura. Permite escribir para guardar aquí resultados de predicción por lotes y exportaciones de modelos. Puedes limitarlo a una carpeta; nada fuera de ella se escribe."
+  },
+  "trackerExport": {
+    "title": "Exportar a un rastreador",
+    "body": "Copia esta ejecución a un proyecto de Weights & Biases o Comet, con la clave de API de la conexión que elijas. Allí se crea una ejecución nueva; esta no cambia. Los historiales largos de métricas se reducen a un tope de puntos."
+  },
+  "scaleOutOfCore": {
+    "title": "Procesamiento fuera de memoria",
+    "body": "La tabla se guarda como archivos Parquet y se lee un trozo cada vez, así que las estadísticas, las muestras y la preparación funcionan con datos mayores que la memoria del servidor.",
+    "example": "Ejemplo: 50 millones de filas perfiladas sin cargarlas todas."
+  },
+  "scalePartition": {
+    "title": "Partición",
+    "body": "Un archivo Parquet con una parte de las filas. Las particiones se leen y puntúan una a una, en paralelo, y una fallida se reintenta sin repetir el resto."
+  },
+  "scaleMemory": {
+    "title": "Estimación de memoria",
+    "body": "Lo que haría falta para cargar toda la tabla en memoria, frente a la parte de la memoria del servidor permitida. Pasado el presupuesto, solo se ejecutan pasos por trozos."
+  },
+  "scaleStratified": {
+    "title": "Muestra estratificada",
+    "body": "Una muestra que conserva todas las clases del objetivo, con un mínimo por clase, para no perder una clase rara cuando se dejan fuera la mayoría de filas."
+  },
+  "scaleTimeSample": {
+    "title": "Muestra por tiempo",
+    "body": "Para datos ordenados en el tiempo: conserva las filas más recientes, o un sorteo mantenido en orden de fecha, para no entrenar con un pasado barajado."
+  },
+  "scalePushdown": {
+    "title": "Ejecución en la base de datos",
+    "body": "Los filtros, la elección de columnas y los totales se ejecutan dentro de tu base de datos, así que solo viajan al servidor las filas que necesitas."
+  },
+  "scaleFullRefit": {
+    "title": "Reentrenar con todas las filas",
+    "body": "La búsqueda se hace con una muestra. Reentrenar vuelve a entrenar el mejor algoritmo con todas las filas, con la misma preparación, y lo comprueba con una décima parte retenida."
+  },
+  "sparkConnect": {
+    "title": "Spark Connect",
+    "body": "Un clúster de Spark o Databricks al que se llega por Spark Connect (puerto 15002 por defecto). Las tablas se leen por trozos y las predicciones se pueden escribir en una tabla. Necesita el paquete de Spark en el servidor."
+  },
   "metricDefinition": {
     "title": "Definición de métrica",
     "body": "La forma acordada de calcular una cifra como las ventas netas: qué sumar, qué filas dejar fuera (pedidos cancelados) y qué fecha usar. Cuando un administrador la aprueba, las respuestas y los análisis la usan e indican la versión."
@@ -509,8 +582,8 @@
     "example": "Ejemplo: 30 días para una foto mensual."
   },
   "onlineStore": {
-    "title": "Almacén en línea",
-    "body": "El último valor de cada entidad, publicado en cada actualización para que los despliegues lean las variables por clave en milisegundos."
+    "title": "Almacén online",
+    "body": "Dónde se guardan los últimos valores de una vista para consultarlos al predecir. La base de datos no necesita configuración; Redis responde más rápido con muchas peticiones. Al cambiar se vacía el almacén anterior, así que actualiza la vista después."
   },
   "featureFreshness": {
     "title": "Frescura",
@@ -531,5 +604,1115 @@
   "featureVersion": {
     "title": "Versiones",
     "body": "Cambiar el conjunto de datos, las claves, la columna de tiempo o las variables crea una nueva versión. Las anteriores siguen legibles para que conjuntos de entrenamiento y modelos apunten a lo que usaron."
+  },
+  "featureStream": {
+    "title": "Ingesta en streaming",
+    "body": "Un consumidor lee filas de variables de un stream de Redis o un topic de Kafka y actualiza el almacén online al llegar. Cada fila necesita la clave de entidad y la hora del evento; los eventos antiguos nunca pisan a los nuevos. Una suite de validación puede revisar las filas antes."
+  },
+  "featureTransform": {
+    "title": "Transformaciones en la petición",
+    "body": "Fórmulas que se evalúan en cada petición con los campos enviados y las variables consultadas, como el cociente de dos campos. Usan un lenguaje de fórmulas seguro, nunca código. Un valor enviado con el mismo nombre prevalece."
+  },
+  "warehouseJoin": {
+    "title": "Cruce en el almacén de datos",
+    "body": "Cuando la tabla de etiquetas y los orígenes de variables son tablas de la misma conexión, el cruce temporal se ejecuta allí en una consulta de solo lectura en lugar de cargar las tablas aquí. Muestra el SQL para revisarlo."
+  },
+  "quarantine": {
+    "title": "Cuarentena",
+    "body": "Las filas que incumplen una regla de fila se apartan con sus motivos en lugar de desaparecer. Libera una fila que consideres correcta, descártala o guarda una copia de los datos sin las filas erróneas."
+  },
+  "validationImport": {
+    "title": "Importar una suite",
+    "body": "Convierte una suite de Great Expectations o un esquema de pandera en reglas con un analizador propio. Las comprobaciones sin equivalente se indican como omitidas; el código personalizado del archivo nunca se ejecuta."
+  },
+  "askCalculate": {
+    "title": "Calcular",
+    "body": "Qué calcular: un conteo, una suma, un promedio, un mínimo o un máximo. Contar no necesita columna."
+  },
+  "askChart": {
+    "title": "Gráfico",
+    "body": "Cómo se dibuja el resultado. Elige automático si dudas; las barras sirven para categorías y las líneas para tiempo."
+  },
+  "askFilters": {
+    "title": "Filtros",
+    "body": "Condiciones que dejan solo algunas filas antes de calcular, como país es España. Deben cumplirse todos los filtros."
+  },
+  "askGroupHow": {
+    "title": "Cómo agrupar",
+    "body": "Cómo agrupar la columna elegida: usar los valores tal cual, tomar una parte de la fecha (mes, año) o un rango numérico."
+  },
+  "askLimit": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas de resultado que se muestran. Usa un número pequeño para ver solo las primeras."
+  },
+  "askMeasure": {
+    "title": "Columna a calcular",
+    "body": "La columna numérica que lee el cálculo, como importe o cantidad."
+  },
+  "askOrder": {
+    "title": "Orden",
+    "body": "Ordena el resultado de mayor a menor o de menor a mayor según el valor calculado."
+  },
+  "drvBaselineValue": {
+    "title": "Valor base",
+    "body": "El grupo contra el que comparas, como el segmento habitual. Las diferencias se miden desde él."
+  },
+  "drvCompare": {
+    "title": "Qué comparar",
+    "body": "Dos periodos de tiempo, o dos segmentos como dos regiones. El análisis explica por qué se movió la métrica entre ellos."
+  },
+  "drvCompareValue": {
+    "title": "Valor a comparar",
+    "body": "El grupo cuyo resultado quieres explicar, medido contra el grupo base."
+  },
+  "drvDateColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna que ubica cada fila en un periodo. Las filas fuera de ambos periodos se ignoran."
+  },
+  "drvDays": {
+    "title": "Días a incluir",
+    "body": "Cuántos días recientes de datos comparar. Una ventana más larga es más estable pero reacciona más lento."
+  },
+  "drvDenominator": {
+    "title": "Denominador",
+    "body": "La columna por la que se divide la tasa, como las visitas en una tasa de conversión. Convierte la métrica en una razón y no en un total."
+  },
+  "drvDigestDay": {
+    "title": "Día del mes",
+    "body": "El día del mes en que se envía el resumen. Usa un día hasta el 28 para que exista en todos los meses."
+  },
+  "drvDigestEmail": {
+    "title": "Enviar el resumen por correo",
+    "body": "Envía cada resumen por correo a las personas elegidas. Desactívalo para dejar los resúmenes solo en la app."
+  },
+  "drvDigestFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se produce el resumen: a diario, cada semana o cada mes."
+  },
+  "drvDigestHour": {
+    "title": "Hora",
+    "body": "La hora del día en que se produce el resumen, en la zona horaria elegida."
+  },
+  "drvDigestLanguage": {
+    "title": "Idioma",
+    "body": "El idioma del texto del resumen y del correo."
+  },
+  "drvDigestName": {
+    "title": "Nombre del resumen",
+    "body": "Un nombre corto para reconocer este resumen programado en la lista y en el asunto del correo."
+  },
+  "drvDigestWeekday": {
+    "title": "Día de la semana",
+    "body": "El día de la semana en que se produce el resumen."
+  },
+  "drvDigestZone": {
+    "title": "Zona horaria",
+    "body": "La zona horaria a la que se refiere la hora, para que el resumen llegue cuando lo esperas."
+  },
+  "drvPeriod": {
+    "title": "Periodo",
+    "body": "Las fechas de inicio y fin del rango. La métrica se suma o promedia en esas fechas."
+  },
+  "drvPvmProduct": {
+    "title": "Columna de producto",
+    "body": "La columna que identifica cada producto. Permite separar el efecto del precio, del volumen y de la mezcla de productos."
+  },
+  "drvSegmentColumn": {
+    "title": "Columna de segmento",
+    "body": "La columna cuyos valores definen los segmentos a comparar, como región o canal."
+  },
+  "drvUnit": {
+    "title": "Unidad de tiempo",
+    "body": "El tamaño de cada periodo en la comparación: día, semana o mes. Elige el que coincida con cómo se reportan tus datos."
+  },
+  "fsName": {
+    "title": "Nombre de la vista de features",
+    "body": "El nombre con que training sets y código se refieren a esta vista de features. Que sea corto y estable."
+  },
+  "fsDescription": {
+    "title": "Descripción de la vista",
+    "body": "Qué describen estas features y de dónde vienen, para que tus compañeros sepan cuándo reutilizarlas."
+  },
+  "fsSource": {
+    "title": "Dataset de origen",
+    "body": "La tabla de la que se calculan las features. Al reconstruir la vista se vuelve a leer."
+  },
+  "fsSetName": {
+    "title": "Nombre del training set",
+    "body": "Un nombre para la tabla construida con las features elegidas, para encontrarla y reutilizarla al entrenar."
+  },
+  "fsLabels": {
+    "title": "Tabla de etiquetas",
+    "body": "La tabla con el resultado que quieres predecir y el momento en que se conoció. Las features se buscan tal como estaban en ese momento."
+  },
+  "hfRepo": {
+    "title": "Repositorio",
+    "body": "El nombre del dataset en Hugging Face, escrito como propietario/nombre. Revisa su licencia antes de usar los datos."
+  },
+  "hfSplit": {
+    "title": "Partición",
+    "body": "Qué parte del dataset descargar, normalmente train, validation o test. Elige train salvo que necesites otra."
+  },
+  "hfName": {
+    "title": "Nombre de la fuente",
+    "body": "Cómo se llamará la tabla importada en tu espacio de trabajo."
+  },
+  "hubRepo": {
+    "title": "Repositorio de destino",
+    "body": "Dónde se sube el modelo en Hugging Face, escrito como propietario/nombre. Se crea si no existe."
+  },
+  "hubPrivate": {
+    "title": "Repositorio privado",
+    "body": "Si está activo, solo tú y quienes inviten pueden ver el modelo subido. Los públicos los puede descargar cualquiera."
+  },
+  "wandbEntity": {
+    "title": "Entidad",
+    "body": "El nombre del equipo o usuario dueño de los proyectos en Weights & Biases, tal como aparece en su dirección web."
+  },
+  "rfKeep": {
+    "title": "Versiones a conservar",
+    "body": "Cuántas versiones antiguas de los datos actualizados se guardan. Las más viejas se borran, así que deja las suficientes para volver atrás."
+  },
+  "rfRetrain": {
+    "title": "Reentrenar despliegues",
+    "body": "Tras actualizar, reentrena los modelos de los despliegues vinculados con los datos nuevos. Se compara el resultado antes de reemplazar nada."
+  },
+  "rfRerun": {
+    "title": "Repetir pipelines",
+    "body": "Tras actualizar, vuelve a ejecutar los pipelines vinculados para que sus resultados usen los datos nuevos."
+  },
+  "rfDrift": {
+    "title": "Revisar deriva tras actualizar",
+    "body": "Compara los datos nuevos con la versión anterior y señala cambios grandes en las columnas."
+  },
+  "rfNotify": {
+    "title": "Avisar al actualizar",
+    "body": "Envía un aviso cuando una actualización termina o falla, para no tener que mirar."
+  },
+  "btDataset": {
+    "title": "Datos recientes",
+    "body": "La tabla con filas más nuevas y sus resultados reales. Se puntúa el modelo con ella para ver si sigue tan bien como al entrenarlo."
+  },
+  "btTarget": {
+    "title": "Columna de resultado",
+    "body": "La columna con lo que realmente pasó, contra la que se comparan las predicciones."
+  },
+  "btPositive": {
+    "title": "Valor positivo",
+    "body": "El resultado que cuenta como acierto, como \"sí\" o 1. Métricas como la exhaustividad se miden para él."
+  },
+  "wiVary": {
+    "title": "Feature a variar",
+    "body": "La columna que cambias paso a paso para ver cómo responde la predicción, manteniendo las demás fijas."
+  },
+  "wiClass": {
+    "title": "Clase",
+    "body": "De qué resultado muestra la gráfica la probabilidad. Elige el que te interesa."
+  },
+  "wiWantedClass": {
+    "title": "Resultado deseado",
+    "body": "El resultado que quieres lograr. La búsqueda encuentra los cambios más pequeños que lo consiguen."
+  },
+  "wiWantedValue": {
+    "title": "Valor deseado",
+    "body": "El número objetivo de una predicción numérica. La búsqueda encuentra cambios que acerquen la predicción a él."
+  },
+  "upOutcome": {
+    "title": "Columna de resultado",
+    "body": "El resultado que quieres mejorar, como compró o se quedó. El efecto del tratamiento se mide sobre él."
+  },
+  "upTop": {
+    "title": "Porcentaje a contactar",
+    "body": "La fracción superior de clientes, ordenados por beneficio esperado, a los que piensas actuar. Define cuántos se cuentan."
+  },
+  "upValue": {
+    "title": "Valor por éxito",
+    "body": "Cuánto vale para ti un éxito adicional. Convierte el efecto en dinero."
+  },
+  "upCost": {
+    "title": "Costo por contacto",
+    "body": "Lo que cuesta actuar sobre un cliente, como un descuento o una llamada. Contactar solo compensa si la ganancia es mayor."
+  },
+  "upRedeem": {
+    "title": "Tasa de canje",
+    "body": "La proporción de contactados que realmente usa la oferta. Escala la ganancia esperada."
+  },
+  "actRuleName": {
+    "title": "Nombre de la regla",
+    "body": "Un nombre para reconocer esta regla de acción en la lista, como \"Avisar a ventas si hay riesgo de baja\"."
+  },
+  "actSample": {
+    "title": "Filas de muestra",
+    "body": "Cuántas filas se revisan para previsualizar lo que haría la regla. La vista previa no envía nada."
+  },
+  "actMinRows": {
+    "title": "Mínimo de filas",
+    "body": "La regla solo salta cuando coinciden al menos tantas filas. Evita mensajes por una sola fila rara."
+  },
+  "srvStepMinutes": {
+    "title": "Minutos por paso",
+    "body": "Cuánto se mantiene cada porcentaje de tráfico antes de pasar al siguiente. Pasos más largos dan más evidencia antes de enviar más tráfico."
+  },
+  "srvMinRequests": {
+    "title": "Mínimo de solicitudes",
+    "body": "Cuántas solicitudes debe atender la versión nueva en un paso antes de juzgar sus números. Muy pocas hacen poco fiable la comprobación."
+  },
+  "conTable": {
+    "title": "Tabla",
+    "body": "La tabla o vista a leer desde esta conexión. Elige la que tenga las filas que quieres; puedes usar una consulta SQL para algo más específico."
+  },
+  "conDescription": {
+    "title": "Descripción",
+    "body": "Una nota sobre qué contiene estos datos y de dónde vienen, para que otros sepan cuándo usarlos."
+  },
+  "conName": {
+    "title": "Nombre de la conexión",
+    "body": "Cómo aparece esta conexión al añadir datos. Usa algo que distinga sistemas, como \"Almacén de ventas\"."
+  },
+  "fsShowArchived": {
+    "title": "Mostrar archivadas",
+    "body": "Incluye las vistas de features retiradas. Conservan su historial pero ya no se actualizan."
+  },
+  "lblProjectName": {
+    "title": "Nombre del proyecto",
+    "body": "Un nombre para encontrar este proyecto de etiquetado después. Es solo una etiqueta; no afecta los datos."
+  },
+  "lblModality": {
+    "title": "Tipo de dato",
+    "body": "Qué se etiqueta: texto, una fila de tabla o una imagen. Define qué tareas hay y cómo se muestra cada ítem a quien etiqueta."
+  },
+  "lblTask": {
+    "title": "Tarea de etiquetado",
+    "body": "Qué hace la persona con cada ítem: elegir una categoría, varias u otro tipo de respuesta. Elige la que coincida con la pregunta que debe responder tu modelo."
+  },
+  "lblTextColumn": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto que ve quien etiqueta. Las demás columnas se conservan pero no se muestran."
+  },
+  "lblLabels": {
+    "title": "Etiquetas",
+    "body": "Las respuestas permitidas, una por línea. Pocas, distintas y bien nombradas: las etiquetas confusas hacen que las personas no coincidan."
+  },
+  "lblInstructions": {
+    "title": "Instrucciones",
+    "body": "Guía que ven quienes etiquetan: qué significa cada etiqueta y cómo tratar casos límite. Buenas instrucciones suben el acuerdo entre personas."
+  },
+  "lblPerson": {
+    "title": "Persona",
+    "body": "El miembro del espacio de trabajo que se añade a este proyecto de etiquetado."
+  },
+  "lblRole": {
+    "title": "Rol de etiquetado",
+    "body": "Quien anota da respuestas. Quien revisa comprueba y resuelve desacuerdos, y su decisión es la final."
+  },
+  "lblExport": {
+    "title": "Exportar etiquetas",
+    "body": "Guarda las etiquetas terminadas como una versión nueva del dataset para entrenar con ellas. Solo se incluyen los ítems etiquetados."
+  },
+  "lblExportColumn": {
+    "title": "Nombre de la columna de etiquetas",
+    "body": "El nombre de la columna nueva con las etiquetas en el dataset exportado. Usa el nombre que tu modelo tratará como objetivo."
+  },
+  "mdName": {
+    "title": "Nombre de la métrica",
+    "body": "El nombre de negocio que la gente reconoce, como \"Ingresos mensuales\". Un nombre por idea, para que todos los informes signifiquen lo mismo."
+  },
+  "mdAggregation": {
+    "title": "Agregación",
+    "body": "Cómo se combinan las filas en un número: suma, promedio, conteo, conteo de valores distintos o razón entre dos métricas. Es el núcleo de la definición."
+  },
+  "mdCountColumn": {
+    "title": "Columna a contar",
+    "body": "La columna cuyos valores distintos se cuentan, como el id de cliente. Los valores repetidos cuentan una vez."
+  },
+  "mdNumerator": {
+    "title": "Numerador",
+    "body": "La métrica de arriba en la razón. En una tasa de conversión, es el número de pedidos."
+  },
+  "mdDenominator": {
+    "title": "Denominador",
+    "body": "La métrica por la que se divide. En una tasa de conversión, son las visitas. Si es cero el resultado queda vacío, no da error."
+  },
+  "mdTimeColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna que ubica cada fila en el tiempo. Permite ver la métrica por día, semana o mes y comparar periodos."
+  },
+  "mdUnit": {
+    "title": "Unidad",
+    "body": "Cómo se muestra el número: simple, porcentaje o dinero. Solo cambia la presentación, no el cálculo."
+  },
+  "mdCurrency": {
+    "title": "Moneda",
+    "body": "El código de tres letras de la moneda, como EUR o USD, cuando la métrica es dinero."
+  },
+  "mdDescription": {
+    "title": "Descripción",
+    "body": "Una frase corta sobre qué significa la métrica y qué deja fuera. Se muestra junto al número para que nadie tenga que adivinar."
+  },
+  "cusColumnRole": {
+    "title": "Significado de la columna",
+    "body": "Indica qué columna tiene cada dato, como id de cliente, fecha del pedido o importe. Una elección errónea da totales erróneos; revisa cada una con tu archivo."
+  },
+  "cusVatRate": {
+    "title": "Tasa de IVA (%)",
+    "body": "El porcentaje de impuesto incluido en tus precios, por ejemplo 21. Se descuenta para contar los ingresos sin impuesto."
+  },
+  "prepSaveName": {
+    "title": "Nombre del dataset nuevo",
+    "body": "El nombre del dataset creado con esta receta. Elige uno que diga a los demás cómo se preparó."
+  },
+  "prepAddInput": {
+    "title": "Entrada adicional",
+    "body": "Añade otro dataset a la receta para que pasos como los cruces puedan usarlo. Solo se listan los datasets aún no usados."
+  },
+  "nbName": {
+    "title": "Nombre del notebook",
+    "body": "Un nombre para encontrar el notebook en la lista. Puedes cambiarlo después."
+  },
+  "nbTemplate": {
+    "title": "Plantilla inicial",
+    "body": "Un primer notebook ya hecho con código de ejemplo. Elige el más cercano a tu tarea, o uno en blanco."
+  },
+  "nbKernel": {
+    "title": "Kernel",
+    "body": "El motor de lenguaje que ejecuta las celdas: Python, R o Julia. No se mezclan en un notebook, así que elige según las librerías que necesites."
+  },
+  "nbDataset": {
+    "title": "Dataset a insertar",
+    "body": "El dataset cuyo código de carga se añade al notebook. Elige la tabla con la que quieres trabajar."
+  },
+  "repTitle": {
+    "title": "Título del informe",
+    "body": "El título que aparece arriba del informe y en la lista. Di qué pregunta responde."
+  },
+  "repNote": {
+    "title": "Nota",
+    "body": "Un comentario guardado con esta versión del informe que explica qué cambió. Ayuda al revisar el historial."
+  },
+  "adName": {
+    "title": "Nombre del dataset",
+    "body": "El nombre que verás en listas y selectores. No tiene que coincidir con el nombre del archivo."
+  },
+  "adConnectionName": {
+    "title": "Nombre de la conexión",
+    "body": "Una etiqueta para esta conexión guardada, para reusarla con otras tablas sin volver a escribir las credenciales."
+  },
+  "adDataSourceName": {
+    "title": "Nombre de la fuente de datos",
+    "body": "El nombre que recibe esta tabla o consulta en tu espacio. Ponle uno por lo que contiene, no por cómo se leyó."
+  },
+  "adTable": {
+    "title": "Tabla",
+    "body": "La tabla a leer desde la conexión. Usa una consulta si necesitas filtrar o unir antes."
+  },
+  "adSynthRows": {
+    "title": "Filas a generar",
+    "body": "Cuántas filas artificiales crear. Más filas dan una copia más completa pero tardan más. La copia conserva la forma de los datos, no registros reales."
+  },
+  "adAlsoPipeline": {
+    "title": "Crear también un pipeline",
+    "body": "Además de agregar los datos de ejemplo, arma un pipeline listo para correr sobre ellos y poder entrenar de inmediato."
+  },
+  "nbJobParam": {
+    "title": "Parámetro del trabajo",
+    "body": "Un valor que se pasa al notebook cuando corre como trabajo. Reemplaza el valor por defecto del notebook solo en esta ejecución."
+  },
+  "mlTask": {
+    "title": "Tarea del modelo",
+    "body": "Filtra la biblioteca de modelos por tipo de problema, como clasificación o regresión, para activar solo los que encajan."
+  },
+  "lxColumn": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto a leer. Cada fila se analiza por separado."
+  },
+  "lxExamples": {
+    "title": "Ejemplos",
+    "body": "Unas pocas respuestas de muestra que muestran la salida esperada. Buenos ejemplos mejoran la precisión más que instrucciones largas."
+  },
+  "lxInstruction": {
+    "title": "Instrucción",
+    "body": "Qué extraer o decidir en cada fila, en palabras simples. Sé específico con los casos límite."
+  },
+  "lxTruth": {
+    "title": "Columna de respuestas conocidas",
+    "body": "Una columna con las respuestas correctas de algunas filas. Sirve para medir cuánto coincide la extracción con ellas."
+  },
+  "lxMaskPii": {
+    "title": "Ocultar datos personales",
+    "body": "Oculta nombres, correos y datos parecidos antes de enviar el texto al modelo de lenguaje. Es más seguro, aunque puede quitar pistas."
+  },
+  "lxConfirm": {
+    "title": "Confirmar la ejecución",
+    "body": "Márcalo para confirmar que aceptas el costo estimado y que se procesa todo el dataset."
+  },
+  "contractCheck": {
+    "title": "Contrato de datos",
+    "body": "Una lista de reglas que debe cumplir un conjunto de datos: columnas, tipos, celdas vacías, rangos, valores permitidos, filas mínimas y frescura. La revisión informa qué reglas rompen los datos ahora."
+  },
+  "contractType": {
+    "title": "Tipo de columna",
+    "body": "Entero, decimal, texto, sí/no o fecha. Una columna de otro tipo rompe el contrato."
+  },
+  "contractNullable": {
+    "title": "Puede estar vacía",
+    "body": "Si está desactivado, cada celda vacía de la columna se informa como una infracción."
+  },
+  "contractRange": {
+    "title": "Rango",
+    "body": "El menor y el mayor valor permitidos en una columna numérica o de fecha. Se cuentan los valores fuera de él."
+  },
+  "contractAllowed": {
+    "title": "Valores permitidos",
+    "body": "Una lista corta separada por comas. Cualquier otro valor en la columna se informa."
+  },
+  "contractRegex": {
+    "title": "Patrón",
+    "body": "Una expresión regular que debe cumplir cada valor de texto, por ejemplo el formato de un identificador."
+  },
+  "contractMinRows": {
+    "title": "Filas mínimas",
+    "body": "Los datos deben tener al menos estas filas, por ejemplo para detectar una carga que quedó vacía."
+  },
+  "contractFreshness": {
+    "title": "Frescura",
+    "body": "Indica la columna de fecha y cuántas horas puede tener su valor más reciente. Los datos más viejos se informan como aviso."
+  },
+  "semanticModel": {
+    "title": "Modelo semántico",
+    "body": "Una descripción reutilizable de tus tablas, cómo se enlazan y las medidas que reportas. Después cualquiera puede pedir una medida por una columna y las uniones se hacen solas, siempre igual."
+  },
+  "semanticEntity": {
+    "title": "Tabla",
+    "body": "Una tabla de datos (una fuente de datos) que el modelo lee, como pedidos o clientes. Dale una clave corta para referirte a ella y elige la fuente de la que viene."
+  },
+  "semanticKey": {
+    "title": "Clave",
+    "body": "Un nombre corto con minúsculas, dígitos y guiones bajos, que empieza por letra. Otras partes del modelo la usan para apuntar aquí, así que elígela bien antes de que otros dependan de ella."
+  },
+  "semanticRelationship": {
+    "title": "Relación",
+    "body": "Indica que una columna de una tabla apunta a una columna de otra, como el cliente de un pedido. Permite agrupar una medida de pedidos por una columna del cliente sin escribir la unión."
+  },
+  "semanticCardinality": {
+    "title": "Tipo de relación",
+    "body": "Muchos a uno: muchas filas de aquí apuntan a una fila de allí (pedidos a clientes). El lado \"uno\" no puede repetir su clave. Uno a uno: cada fila encaja con como máximo una fila de la otra tabla."
+  },
+  "semanticActive": {
+    "title": "Activa",
+    "body": "Solo una relación activa puede unir dos tablas, así el camino nunca es ambiguo. Deja las demás inactivas; se pueden activar para una sola consulta."
+  },
+  "semanticMeasure": {
+    "title": "Medida",
+    "body": "Una cifra con nombre que reportas, como ingresos o tasa de devolución. La defines una vez aquí y toda consulta usa esa definición. Puede ser un agregado, una métrica gobernada o una fórmula de otras medidas."
+  },
+  "semanticAggregate": {
+    "title": "Cálculo",
+    "body": "Qué calcular sobre las filas de una tabla: una suma, una media, un recuento de filas o de valores distintos. Indica una columna o una fórmula simple como precio * cantidad. Sin SQL."
+  },
+  "semanticMetricRef": {
+    "title": "Métrica gobernada",
+    "body": "La clave de una métrica ya aprobada por un administrador. La medida usa siempre la versión aprobada, así la cifra coincide con Pregunta a tus datos y los factores clave."
+  },
+  "semanticFormula": {
+    "title": "Fórmula",
+    "body": "Combina otras medidas con + - * / y funciones. Ayudas de tiempo: prev_period(x), yoy(x), ytd(x), qtd(x), mtd(x), rolling(x, 3), rolling_avg(x, 3), growth(x), yoy_growth(x)."
+  },
+  "semanticHierarchy": {
+    "title": "Jerarquía",
+    "body": "Un conjunto ordenado de niveles por los que puedes profundizar: año, trimestre, mes, día para una columna de fecha, o columnas como país, región, ciudad. Una consulta elige un nivel."
+  },
+  "semanticLevel": {
+    "title": "Nivel de periodo",
+    "body": "Cómo se agrupan las fechas: por año, trimestre, mes o día. Las ayudas de tiempo, como periodo anterior o acumulado del año, trabajan sobre este nivel y exigen exactamente una agrupación por fecha."
+  },
+  "semanticDimension": {
+    "title": "Agrupar por",
+    "body": "La columna por la que dividir las medidas. Sirve una columna de otra tabla si una relación llega hasta ella; si repetiría las cifras de la medida, se rechaza con un mensaje."
+  },
+  "semanticUnit": {
+    "title": "Unidad",
+    "body": "Cómo se muestra la cifra: dinero, un recuento, un porcentaje (una razón mostrada por 100) o simple. Cambia solo la presentación, nunca el cálculo."
+  },
+  "semanticImport": {
+    "title": "Añadir métricas gobernadas",
+    "body": "Añade una medida por cada métrica gobernada aprobada de las fuentes de datos de las tablas. Si lo repites no duplica nada. Cada medida sigue la versión aprobada."
+  },
+  "semanticPreview": {
+    "title": "Vista previa",
+    "body": "Ejecuta el modelo guardado sobre los datos actuales. Elige medidas y una columna para agrupar. Las cifras usan las mismas definiciones que obtiene todo el mundo."
+  },
+  "dashboardBuilder": {
+    "title": "Panel de control",
+    "body": "Una página de paneles (cifras, tablas, gráficos, notas) sobre tus métricas aprobadas y preguntas guardadas. Cada guardado crea una versión que puedes restaurar. Las cifras se calculan en el servidor con los datos al abrirlo."
+  },
+  "dashboardPanel": {
+    "title": "Panel",
+    "body": "Una cifra, tabla o gráfico. Básalo en una métrica aprobada, para que todos vean la misma definición, o en una pregunta guardada de Pregunta a tus datos. Los gráficos necesitan una columna para agrupar, como mes o región."
+  },
+  "dashboardFilters": {
+    "title": "Filtros del panel de control",
+    "body": "Un rango de fechas o una lista de categorías que se aplica a cada panel que tenga esa columna. Un panel sin la columna ignora el filtro y lo indica. Los valores por defecto se guardan; quien lo ve puede cambiarlos.",
+    "example": "Ejemplo: Región = norte, sur"
+  },
+  "dashboardPlan": {
+    "title": "Pregunta guardada",
+    "body": "El plan de consulta que Pregunta a tus datos muestra en \"Cómo se calculó\". Pégalo para reutilizar aquí esa misma pregunta. Nuestro propio código lo ejecuta sobre los datos guardados: sin SQL ni scripts."
+  },
+  "dashboardShare": {
+    "title": "Enlace de solo lectura",
+    "body": "Un enlace secreto a una instantánea congelada de este panel de control con los filtros puestos ahora. Quien lo tenga ve las cifras sin iniciar sesión, hasta que caduque o lo desactives. Nunca abre tus orígenes de datos."
+  },
+  "dashboardName": {
+    "title": "Nombre del panel",
+    "body": "El nombre que aparece en la lista y arriba de la página. Puedes cambiarlo cuando quieras; cada guardado conserva las versiones anteriores."
+  },
+  "dashboardDescription": {
+    "title": "Descripción",
+    "body": "Una línea corta bajo el título que explica para qué sirve esta página. Texto plano."
+  },
+  "dashboardPanelKind": {
+    "title": "Tipo de bloque",
+    "body": "Número muestra un valor; tabla muestra filas; barras, líneas y sectores dibujan un valor por grupo; texto es una nota. Elige el que responda más rápido."
+  },
+  "dashboardWidth": {
+    "title": "Ancho del bloque",
+    "body": "Cuántas de las 12 columnas de la página ocupa. Con 3 caben cuatro números en una fila; con 12 ocupa todo el ancho. En pantallas pequeñas va uno por fila."
+  },
+  "dashboardText": {
+    "title": "Texto del bloque",
+    "body": "Una nota para quien mira el panel, por ejemplo cómo leer los números. Se muestra como texto plano: nada se ejecuta ni se formatea."
+  },
+  "dashboardPanelTitle": {
+    "title": "Título del bloque",
+    "body": "El encabezado de este bloque. Corto y concreto, como Ventas netas del mes. Los lectores de pantalla lo usan como nombre."
+  },
+  "dashboardSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla o archivo que lee el bloque. Las métricas y las preguntas guardadas pertenecen a una fuente de datos, así que elígela primero."
+  },
+  "dashboardMode": {
+    "title": "Basado en",
+    "body": "Una métrica aprobada da a todos la misma definición de un número. Una pregunta guardada es un plan de consulta de Pregunta a tus datos para lo que una métrica no cubre."
+  },
+  "dashboardMetric": {
+    "title": "Métrica",
+    "body": "Una definición aprobada y versionada, como ventas netas. Si la lista está vacía, nadie ha aprobado aún una métrica en esta fuente de datos."
+  },
+  "dashboardGroup": {
+    "title": "Agrupar por",
+    "body": "La columna que divide la métrica en barras, puntos o sectores, como región o mes. Los gráficos la necesitan; los números y las tablas no."
+  },
+  "dashboardDatePart": {
+    "title": "Parte de la fecha",
+    "body": "Para una columna de fecha: agrupa por año, trimestre, mes, día, día de la semana u hora en lugar de cada valor exacto. Mes convierte filas diarias en una barra por mes."
+  },
+  "dashboardSort": {
+    "title": "Orden",
+    "body": "Qué grupos van primero: el valor mayor, el menor o el orden alfabético de la etiqueta. Usa el alfabético para meses o fechas."
+  },
+  "dashboardRows": {
+    "title": "Filas",
+    "body": "El máximo de grupos o filas que muestra el bloque, hasta 100. Un gráfico de sectores muestra como mucho 12 para que se lean los pequeños."
+  },
+  "dashboardDateColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna sobre la que actúa el filtro de fechas del panel en este bloque. Déjala vacía para usar la columna de tiempo propia de la métrica."
+  },
+  "dashboardLastDays": {
+    "title": "Últimos N días",
+    "body": "Muestra solo los N días más recientes hasta hoy, por ejemplo 30. Al fijarlo se borran las fechas Desde y Hasta."
+  },
+  "dashboardFrom": {
+    "title": "Fecha desde",
+    "body": "El primer día que se incluye. Déjala vacía para no poner inicio. Solo se filtran los bloques con columna de fecha."
+  },
+  "dashboardTo": {
+    "title": "Fecha hasta",
+    "body": "El último día que se incluye. Déjala vacía para no poner fin. Solo se filtran los bloques con columna de fecha."
+  },
+  "dashboardCategoryFilter": {
+    "title": "Filtro por categoría",
+    "body": "Escribe uno o más valores separados por comas, como norte, sur. Solo se cuentan las filas con esos valores en los bloques que tienen la columna."
+  },
+  "dashboardFilterLabel": {
+    "title": "Etiqueta del filtro",
+    "body": "El nombre que ve quien mira el panel, como Región. Texto plano."
+  },
+  "dashboardFilterColumn": {
+    "title": "Columna del filtro",
+    "body": "La columna sobre la que actúa el filtro. En un rango de fechas, déjala vacía para usar la columna de fecha de cada bloque."
+  },
+  "dashboardFilterDefs": {
+    "title": "Filtros de este panel",
+    "body": "Los filtros que ve quien mira el panel. Un rango de fechas y algunos filtros por categoría actúan en todos los bloques que tienen la columna y se guardan con el panel."
+  },
+  "dashboardVersions": {
+    "title": "Versiones",
+    "body": "Cada guardado añade una versión; la más reciente es la vigente. Restaurar una antigua añade una versión nueva con ese contenido, así que no se pierde nada."
+  },
+  "dashboardExpiry": {
+    "title": "Caducidad del enlace",
+    "body": "Pasado este plazo el enlace deja de funcionar. También puedes desactivarlo antes desde la lista de enlaces activos."
+  },
+  "dashboardLinks": {
+    "title": "Enlaces activos",
+    "body": "Enlaces que siguen abiertos. Cada uno muestra la instantánea tomada al crearlo; al desactivarlo termina el acceso de inmediato."
+  },
+  "dashboardUsage": {
+    "title": "Paneles usados",
+    "body": "Cuántos paneles guarda este espacio de trabajo del máximo de las cuentas de evaluación. Elimina uno que ya no uses para hacer sitio."
+  },
+  "dashboardPanels": {
+    "title": "Bloques",
+    "body": "Cuántos bloques tiene este panel. Un panel admite hasta 24."
+  },
+  "queryReadOnly": {
+    "title": "Consultas de solo lectura",
+    "body": "El editor ejecuta una sola sentencia SELECT o WITH a la vez. Todo lo que escriba, cambie o borre datos se rechaza antes de llegar a tu base de datos, y la sesión es de solo lectura con límite de tiempo y de filas.",
+    "example": "Ejemplo: SELECT region, COUNT(*) FROM orders GROUP BY region"
+  },
+  "queryParams": {
+    "title": "Parámetros de la consulta",
+    "body": "Escribe :nombre donde va un valor, por ejemplo WHERE dia >= :desde. Cada parámetro tiene un tipo y un valor por defecto opcional. El valor que escribes se comprueba según su tipo y nunca se pega en el SQL como texto.",
+    "example": "Ejemplo: WHERE region IN (:regiones) con una lista de textos."
+  },
+  "queryVisual": {
+    "title": "Constructor visual",
+    "body": "Elige una tabla, columnas, totales, filtros, agrupación y orden sin escribir SQL. El diseño se convierte en SQL para tu base de datos y se comprueba como cualquier otra consulta. Usa Editar como SQL para seguir a mano."
+  },
+  "querySaved": {
+    "title": "Consultas guardadas",
+    "body": "Una consulta guardada conserva su texto o diseño, sus parámetros y su origen. Cada cambio de la consulta crea una versión nueva que puedes cargar o volver a ejecutar. Cualquier miembro del espacio la lee y la ejecuta; su propietario o un administrador la edita."
+  },
+  "querySource": {
+    "title": "Dónde se ejecuta",
+    "body": "La conexión de base de datos o el archivo subido que lee la consulta. En una conexión se ejecuta tu SQL en esa base; un archivo subido es una tabla llamada data. Solo se permiten consultas de solo lectura."
+  },
+  "queryMode": {
+    "title": "SQL o visual",
+    "body": "Escribe el SQL tú mismo o diseña la consulta eligiendo tabla, columnas, totales y filtros. El diseño visual se convierte en SQL y después puedes editarlo a mano."
+  },
+  "queryTables": {
+    "title": "Tablas y columnas",
+    "body": "Lo que contiene el origen. Abre una tabla para ver sus columnas y tipos, y haz clic en un nombre para ponerlo en la consulta."
+  },
+  "queryParamType": {
+    "title": "Tipo de parámetro",
+    "body": "Cómo se lee el valor: texto, número, fecha, verdadero/falso o lista. El valor se valida contra el tipo antes de ejecutar, así que uno incorrecto se rechaza en vez de cambiar la consulta."
+  },
+  "queryParamDefault": {
+    "title": "Valor por defecto",
+    "body": "El valor que se usa cuando dejas el campo vacío. Una consulta guardada conserva sus valores por defecto para que otros la ejecuten sin escribir nada."
+  },
+  "queryResults": {
+    "title": "Resultados",
+    "body": "Las filas que devolvió la consulta, con el tipo de cada columna. Hay un tope de filas; si se alcanza, un aviso lo indica. Descargar CSV guarda todas las filas devueltas."
+  },
+  "queryColumns": {
+    "title": "Columnas a mostrar",
+    "body": "Las columnas que aparecen en el resultado. Deja todas sin marcar para mostrar todas las columnas de la tabla."
+  },
+  "queryTotals": {
+    "title": "Totales",
+    "body": "Cálculos sobre muchas filas, como conteo, suma o promedio. Combínalos con Agrupar por para obtener una línea por grupo, por ejemplo unidades por región."
+  },
+  "queryFilters": {
+    "title": "Filtros",
+    "body": "Condiciones que debe cumplir una fila para incluirse, como unidades mayores que 10. Un filtro puede leer su valor de un parámetro para que la misma consulta sirva con distintos valores."
+  },
+  "queryFilterParam": {
+    "title": "Valor desde un parámetro",
+    "body": "Usa un parámetro con nombre en lugar de un valor escrito. El parámetro se completa cada vez que se ejecuta la consulta y, en las guardadas, conserva su tipo y valor por defecto."
+  },
+  "queryGroupBy": {
+    "title": "Agrupar por",
+    "body": "Junta en una línea las filas que comparten el mismo valor en las columnas elegidas, de modo que los totales se calculan por grupo."
+  },
+  "querySort": {
+    "title": "Ordenar por",
+    "body": "Ordena las filas por una columna o por el nombre de un total, de forma ascendente o descendente."
+  },
+  "queryLimit": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas que devuelve esta consulta. El espacio de trabajo puede fijar un techo menor y aparece un aviso cuando se cortan los resultados."
+  },
+  "queryName": {
+    "title": "Nombre de la consulta",
+    "body": "Un nombre corto y único en el espacio de trabajo. Los demás encuentran la consulta por él, así que describe qué responde."
+  },
+  "queryNote": {
+    "title": "Qué cambió",
+    "body": "Una línea opcional que se guarda con la nueva versión, para que el historial diga por qué cambió la consulta."
+  },
+  "queryHistory": {
+    "title": "Historial de versiones",
+    "body": "Cada cambio de la consulta crea una versión nueva. Carga una anterior para verla o ejecutarla de nuevo; las versiones anteriores nunca se sobrescriben."
+  },
+  "querySavedUsage": {
+    "title": "Consultas guardadas",
+    "body": "Cuántas consultas SQL guardadas tiene este espacio de trabajo frente al máximo de las cuentas de evaluación. Borra una que ya no uses para guardar otra."
+  },
+  "dashboardSavedQuery": {
+    "title": "Consulta SQL guardada",
+    "body": "Una consulta guardada en el editor SQL. Su primera columna etiqueta las barras o porciones y sus columnas numéricas son los valores. Los filtros globales reducen las filas cuando el resultado tiene su columna."
+  },
+  "exploreWhat": {
+    "title": "Explorar",
+    "body": "Construye una tabla dinámica, compara dos segmentos, sigue cohortes o cuenta un embudo eligiendo campos de listas. No se escribe nada en tus datos y las métricas aprobadas sirven como medidas.",
+    "example": "Ejemplo: ventas por región y mes, con los 5 mejores productos y el resto como Otros."
+  },
+  "exploreEntity": {
+    "title": "Entidad",
+    "body": "Lo que cuentas una sola vez tenga las filas que tenga: un cliente, un usuario o el titular de un pedido. Las cohortes agrupan entidades por el periodo de su primera fila; los embudos cuentan cuántas llegan a cada paso."
+  },
+  "exploreSaved": {
+    "title": "Exploración guardada",
+    "body": "Una exploración guardada conserva solo tus elecciones, no los números. Al abrirla se vuelve a ejecutar con los datos de ahora, así que nunca muestra resultados antiguos."
+  },
+  "exploreDataset": {
+    "title": "Conjunto de datos",
+    "body": "La tabla que divides aquí. Solo sus columnas pueden usarse como campos. Explorar la lee tal como está ahora y nunca la modifica."
+  },
+  "exploreShape": {
+    "title": "Qué construir",
+    "body": "Tabla dinámica: filas por columnas con medidas en las celdas. Comparar segmentos: dos grupos lado a lado. Cohortes: cómo siguen activos grupos que empezaron juntos. Embudo: cuántos llegan a cada paso en orden."
+  },
+  "exploreRows": {
+    "title": "Campos de fila",
+    "body": "Los campos que forman una línea por valor a la izquierda de la tabla. Añade varios para anidarlos. Las fechas se pueden agrupar, los números dividir en rangos y las listas largas recortar al top N.",
+    "example": "Ejemplo: región y luego producto."
+  },
+  "exploreColumns": {
+    "title": "Campos de columna",
+    "body": "Los campos que se extienden arriba de la tabla, una columna por valor. Déjalo vacío para una lista simple. Funcionan mejor con pocos valores distintos; usa un top N en listas largas."
+  },
+  "exploreGrouping": {
+    "title": "Agrupación",
+    "body": "Cómo se corta un campo en miembros. Una fecha se agrupa por día, semana, mes, trimestre o año, o por una parte como el día de la semana. Un número se divide en rangos iguales."
+  },
+  "exploreTopN": {
+    "title": "Top N y Otros",
+    "body": "Conserva solo los N miembros con la primera medida más alta y agrupa el resto en una línea Otros. Otros se calcula con sus propias filas, así que sus promedios y recuentos distintos son correctos."
+  },
+  "exploreMeasures": {
+    "title": "Medidas",
+    "body": "Los números de las celdas: un recuento, suma, promedio, mediana, mínimo, máximo o recuento distinto de un campo. Puedes añadir varias."
+  },
+  "exploreMeasureKind": {
+    "title": "Tipo de medida",
+    "body": "Cálculo: una función de un campo. Razón: la suma de un campo dividida por la suma de otro, como ingresos por unidad. Métrica aprobada: una definición que aprobaron tus administradores, así todos obtienen la misma cifra."
+  },
+  "explorePercent": {
+    "title": "Porcentaje de",
+    "body": "Muestra cada celda como parte de su fila, de su columna o de toda la tabla en lugar del valor bruto. Solo se pueden mostrar así las sumas y los recuentos; las demás medidas conservan sus valores."
+  },
+  "exploreTotals": {
+    "title": "Totales",
+    "body": "Los totales se calculan con las filas de origen, no sumando celdas, así que los promedios, las medianas y los recuentos distintos siguen siendo correctos. Los subtotales aparecen con dos o más campos de fila."
+  },
+  "exploreFilters": {
+    "title": "Filtros",
+    "body": "Las filas que no cumplen todas las condiciones se dejan fuera antes de calcular nada. En listas, separa los valores con comas; las fechas usan AAAA-MM-DD."
+  },
+  "exploreSegments": {
+    "title": "Segmentos",
+    "body": "Un segmento es un grupo de filas elegido con condiciones, como región es norte. La comparación muestra cada segmento, la diferencia entre ellos y el cambio porcentual."
+  },
+  "exploreCohortPeriod": {
+    "title": "Periodo de la cohorte",
+    "body": "El tamaño de un paso de tiempo. Cada entidad entra en la cohorte del periodo de su primer evento y la tabla sigue a ese grupo periodo a periodo."
+  },
+  "exploreCohortPeriods": {
+    "title": "Periodos a seguir",
+    "body": "Cuántos periodos después del primero se muestran, de 1 a 24. Una cohorte no tiene valor en los periodos que aún no han ocurrido."
+  },
+  "exploreCohortValue": {
+    "title": "Qué seguir",
+    "body": "Por defecto, el número de entidades distintas aún activas en cada periodo. Elige un campo numérico para seguir su suma, como los ingresos."
+  },
+  "exploreFunnelSteps": {
+    "title": "Pasos del embudo",
+    "body": "Cada paso es una condición sobre las filas. Una entidad llega a un paso cuando tiene una fila que la cumple. La tabla muestra cuántas llegan a cada paso, como parte del primero y del anterior, y cuántas se pierden."
+  },
+  "exploreFunnelDate": {
+    "title": "Orden de los pasos en el tiempo",
+    "body": "Con una fecha, una entidad cuenta en un paso solo si lo cumple en la fecha del paso anterior o después. Sin ella se ignora el orden y solo importa si cada paso se cumplió alguna vez."
+  },
+  "exploreResult": {
+    "title": "Cómo leer el resultado",
+    "body": "Total se calcula con todas las filas de ese nivel. Otros agrupa los miembros fuera del top N. (vacío) agrupa las filas sin valor en ese campo. Un guion significa que no hay nada que mostrar."
+  },
+  "exploreMatched": {
+    "title": "Filas coincidentes",
+    "body": "Filas que pasaron tus filtros de entre las filas leídas. Si se aplica el límite de filas de la evaluación, solo se leyeron las primeras filas del conjunto y el resultado cubre solo esas."
+  },
+  "scheduledReport": {
+    "title": "Informe programado",
+    "body": "Una métrica o pregunta guardada enviada por correo (tabla y CSV) y/o a un webhook en un horario. La variante alerta calla hasta que se cumple una condición.",
+    "example": "Ejemplo: ingresos por región, cada lunes a las 08:00."
+  },
+  "reportSource": {
+    "title": "Origen del informe",
+    "body": "Lo que muestra el informe. Una métrica debe estar aprobada en Definiciones de métricas, así todos leen el mismo número. Una pregunta guardada repite su plan, nunca SQL libre.",
+    "example": "Ejemplo: la métrica aprobada ingresos_mensuales."
+  },
+  "reportAlert": {
+    "title": "Alerta de umbral",
+    "body": "Solo envía cuando el número cruza tu condición, una vez por incumplimiento. Se rearma cuando el valor vuelve a lo normal y pasa el periodo de silencio.",
+    "example": "Ejemplo: tasa_de_baja mayor que 5."
+  },
+  "reportCooldown": {
+    "title": "Periodo de silencio",
+    "body": "Minutos tras disparar una alerta durante los cuales no volverá a dispararse, aunque la condición siga cumpliéndose. Evita mensajes repetidos del mismo problema.",
+    "example": "Ejemplo: 1440 es como máximo una alerta al día."
+  },
+  "reportDelivery": {
+    "title": "Entrega",
+    "body": "El correo llega a miembros con correo verificado, con la tabla en el mensaje y un CSV adjunto. El webhook envía un evento firmado a las suscripciones de webhook del espacio de trabajo.",
+    "example": "Ejemplo: dos analistas por correo y un webhook a un chat."
+  },
+  "reportName": {
+    "title": "Nombre del informe",
+    "body": "El nombre que ves tú y tus compañeros en la lista, el asunto del correo y el historial. Elige algo que diga qué número es.",
+    "example": "Ejemplo: Ingresos semanales por región."
+  },
+  "reportKind": {
+    "title": "Qué enviar",
+    "body": "Una métrica gobernada (una definición aprobada, así todos reciben el mismo número) o una pregunta que guardaste en Pregunta a tus datos. Ambas se leen de nuevo en cada ejecución.",
+    "example": "Ejemplo: la métrica ingresos."
+  },
+  "reportDataSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla o archivo que lee el informe. Solo ve esta fuente y sus datos se leen de nuevo en cada ejecución.",
+    "example": "Ejemplo: pedidos."
+  },
+  "reportMetric": {
+    "title": "Métrica",
+    "body": "Una métrica aprobada de la fuente de datos elegida. Si la lista está vacía, aprueba una primero en Definiciones de métricas.",
+    "example": "Ejemplo: ingresos_mensuales."
+  },
+  "reportGroupBy": {
+    "title": "Agrupar por",
+    "body": "Columna opcional que divide la métrica en una fila por valor. Déjala vacía para un único número. Una alerta necesita un solo número, así que no se puede agrupar.",
+    "example": "Ejemplo: región."
+  },
+  "reportQuestion": {
+    "title": "Pregunta guardada",
+    "body": "Una pregunta que hiciste en Pregunta a tus datos. Su plan guardado se repite en cada informe; nunca ejecuta SQL libre.",
+    "example": "Ejemplo: Los 10 mejores clientes por ingresos."
+  },
+  "reportMode": {
+    "title": "Informe o alerta",
+    "body": "Un informe se envía en cada hora programada. Una alerta también se evalúa en el horario, pero solo envía cuando se cumple su condición.",
+    "example": "Ejemplo: alerta cuando la baja supera 5."
+  },
+  "reportLanguage": {
+    "title": "Idioma del correo",
+    "body": "Idioma del texto del correo. El CSV conserva los nombres de columna originales.",
+    "example": "Ejemplo: español para un equipo en Madrid."
+  },
+  "reportCondition": {
+    "title": "Condición de la alerta",
+    "body": "Cómo se compara el valor con tu número. Las opciones de porcentaje comparan con el valor de la ejecución anterior, así que necesitan al menos dos ejecuciones.",
+    "example": "Ejemplo: es mayor que 1000."
+  },
+  "reportThreshold": {
+    "title": "Número umbral",
+    "body": "El número con el que se compara el valor. En las condiciones de porcentaje es un porcentaje mayor que 0.",
+    "example": "Ejemplo: 5 significa 5 por ciento."
+  },
+  "reportFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se ejecuta el informe: cada día, semana, mes o cada N minutos. El intervalo más corto lo limita este espacio de trabajo.",
+    "example": "Ejemplo: cada semana, lunes 08:00."
+  },
+  "reportInterval": {
+    "title": "Cada N minutos",
+    "body": "Minutos entre dos ejecuciones. Un informe no puede ejecutarse con más frecuencia que el intervalo mínimo que permite este espacio de trabajo.",
+    "example": "Ejemplo: 60 se ejecuta una vez por hora."
+  },
+  "reportWeekday": {
+    "title": "Día de la semana",
+    "body": "El día en que se ejecuta el informe semanal, en la zona horaria que elijas abajo.",
+    "example": "Ejemplo: lunes."
+  },
+  "reportDayOfMonth": {
+    "title": "Día del mes",
+    "body": "El día de cada mes en que se ejecuta el informe. Los meses más cortos usan su último día.",
+    "example": "Ejemplo: 1 para el primero de cada mes."
+  },
+  "reportHour": {
+    "title": "Hora",
+    "body": "Hora del día, de 0 a 23, en la zona horaria elegida.",
+    "example": "Ejemplo: 8 para las ocho de la mañana."
+  },
+  "reportMinute": {
+    "title": "Minuto",
+    "body": "Minuto de la hora, de 0 a 59.",
+    "example": "Ejemplo: 30 para y media."
+  },
+  "reportTimezone": {
+    "title": "Zona horaria",
+    "body": "La zona horaria del horario, para que las 08:00 sean las 08:00 de donde están tus lectores. Sigue el cambio de hora.",
+    "example": "Ejemplo: Europe/Madrid."
+  },
+  "reportRecipients": {
+    "title": "Destinatarios del correo",
+    "body": "Solo reciben informes los miembros de este espacio de trabajo con correo verificado, hasta el límite indicado. Cada uno recibe su propio mensaje.",
+    "example": "Ejemplo: los dos analistas del equipo."
+  },
+  "reportWebhook": {
+    "title": "Webhook firmado",
+    "body": "Además publica el resultado como evento en los webhooks de este espacio de trabajo, firmado para que quien lo reciba compruebe que viene de aquí. Úsalo para alimentar un chat u otros sistemas.",
+    "example": "Ejemplo: publicar en un chat del equipo."
+  },
+  "reportStatus": {
+    "title": "Estado del informe",
+    "body": "Activo se ejecuta según el horario. En pausa no se ejecuta hasta que lo reanudes. Con errores significa que las últimas ejecuciones fallaron: abre el historial para ver por qué.",
+    "example": "Ejemplo: con errores tras borrar la fuente de datos."
+  },
+  "reportBreached": {
+    "title": "Condición cumplida",
+    "body": "La condición de la alerta es verdadera en la última comprobación. Ya envió su mensaje y no lo repetirá hasta que el valor vuelva a lo normal y pase el periodo de silencio.",
+    "example": "Ejemplo: la baja sigue por encima de 5."
+  },
+  "reportLimits": {
+    "title": "Límites de informes",
+    "body": "Cuántos informes programados tiene este espacio de trabajo y cuántos puede tener, y cuántas ejecuciones usó hoy, programadas y manuales. Se reinician cada día a medianoche UTC.",
+    "example": "Ejemplo: 2 de 10 informes."
+  },
+  "reportColWhen": {
+    "title": "Hora de ejecución",
+    "body": "Cuándo empezó la ejecución y si la lanzó el horario o una persona.",
+    "example": "Ejemplo: hoy 08:00 (horario)."
+  },
+  "reportColStatus": {
+    "title": "Estado de la ejecución",
+    "body": "Si la ejecución fue correcta o falló. La etiqueta alerta indica que la condición se disparó y se envió un mensaje.",
+    "example": "Ejemplo: correcta, alerta."
+  },
+  "reportColRows": {
+    "title": "Filas",
+    "body": "Cuántas filas tenía el informe. El correo muestra las primeras; el CSV incluye el resto hasta un límite.",
+    "example": "Ejemplo: 120."
+  },
+  "reportColValue": {
+    "title": "Valor",
+    "body": "El número único de la ejecución, cuando el origen da uno. Las alertas de porcentaje lo comparan con el valor de la ejecución anterior.",
+    "example": "Ejemplo: 1250,5."
+  },
+  "reportColDelivered": {
+    "title": "Enviado a",
+    "body": "Las personas que recibieron el correo y si se envió el evento webhook. Vacío significa que no se entregó nada, por ejemplo porque la alerta no se disparó.",
+    "example": "Ejemplo: ana@example.com, webhook."
+  },
+  "reportColError": {
+    "title": "Error",
+    "body": "Por qué falló una ejecución, en palabras sencillas. Corrige la causa (por ejemplo la fuente de datos o la métrica) y usa Enviar ahora para comprobar.",
+    "example": "Ejemplo: El informe tardó más de 60 segundos."
+  },
+  "reportSavedQuery": {
+    "title": "Consulta SQL guardada",
+    "body": "Una consulta guardada en el editor SQL. Cada ejecución la lanza con los valores por defecto de sus parámetros y envía la tabla resultante. Con datos protegidos por filas, cada destinatario recibe solo sus filas."
+  },
+  "reportDashboard": {
+    "title": "Panel",
+    "body": "Envía cada elemento del panel como filas de elemento, etiqueta y valor. Con datos protegidos por filas, cada destinatario recibe solo sus filas. Las alertas necesitan un único número, así que aquí no están disponibles."
+  },
+  "requestWhat": {
+    "title": "Solicitudes a ciencia de datos",
+    "body": "Una solicitud es una pregunta para el equipo de ciencia de datos, con lo que estabas mirando adjunto. El equipo la acepta, trabaja en ella y enlaza la respuesta, así nada se pierde en el chat."
+  },
+  "requestTitle": {
+    "title": "Título de la solicitud",
+    "body": "Un nombre corto que el equipo verá en su lista. Di qué quieres saber, no cómo hacerlo."
+  },
+  "requestQuestion": {
+    "title": "Pregunta",
+    "body": "Lo que quieres averiguar y lo que decidirás con la respuesta. Cuanto más concreta la decisión, mejor puede enfocar el trabajo el equipo."
+  },
+  "requestMetric": {
+    "title": "Métrica objetivo",
+    "body": "El número que la respuesta debe mover o explicar, por ejemplo la tasa de renovación o los ingresos mensuales. Es opcional, pero ayuda a elegir un modelo."
+  },
+  "requestPriority": {
+    "title": "Prioridad",
+    "body": "Qué tan pronto la necesitas. El equipo ve primero las urgentes. Úsala con medida: es una señal, no un salto de cola."
+  },
+  "requestDue": {
+    "title": "Fecha límite",
+    "body": "El día en que necesitas la respuesta. Las solicitudes abiertas que pasan de ese día se marcan como vencidas."
+  },
+  "requestAbout": {
+    "title": "De qué trata",
+    "body": "La consulta, tabla dinámica, panel o conjunto de datos que estabas mirando. El equipo lo abre desde la solicitud y queda un enlace en el linaje."
+  },
+  "requestAssignee": {
+    "title": "Asignar a",
+    "body": "Un miembro que trabaje con modelos. Si lo dejas vacío se avisa a todo el equipo; quien la acepte la toma."
+  },
+  "requestStatus": {
+    "title": "Estado de la solicitud",
+    "body": "Abierta: espera al equipo. Aceptada: alguien la tomó. En curso: empezó el trabajo. Entregada: la respuesta está enlazada. Rechazada o cancelada: cerrada sin respuesta."
+  },
+  "requestBrief": {
+    "title": "Resumen de trabajo",
+    "body": "Un plan breve: la pregunta, la métrica, los datos que necesita y qué confirmar contigo. Parte de una plantilla estándar y el equipo lo edita."
+  },
+  "requestDraft": {
+    "title": "Redactar con el asistente",
+    "body": "Tu propio modelo de lenguaje escribe una propuesta a partir de la solicitud. Es solo un borrador: no se guarda nada hasta que una persona lo lea y lo guarde."
+  },
+  "requestDeliverables": {
+    "title": "Lo que la responde",
+    "body": "El modelo, ejecución, despliegue o panel que responde la pregunta. Vincularlos permite abrir la respuesta desde aquí y ver la conexión en el linaje."
+  },
+  "requestDecline": {
+    "title": "Motivo del rechazo",
+    "body": "Explica por qué la solicitud no se puede hacer tal como se pidió, para que quien pidió cambie la pregunta o los datos."
+  },
+  "requestComment": {
+    "title": "Comentario",
+    "body": "Habla de la solicitud aquí en lugar del chat. Escribe @nombre para avisar a un miembro."
+  },
+  "requestAccept": {
+    "title": "Aceptar una solicitud",
+    "body": "Aceptar toma la solicitud y puede abrir un proyecto borrador y preparar los datos como conjunto de datos, para empezar el trabajo con las entradas correctas."
+  },
+  "requestProject": {
+    "title": "Proyecto borrador",
+    "body": "Un proyecto nuevo con el nombre de la solicitud. Eres su propietario y quien pidió puede leerlo. Renómbralo o elimínalo cuando quieras."
+  },
+  "requestDataset": {
+    "title": "Preparar los datos",
+    "body": "Si la solicitud trata de una consulta guardada o una tabla dinámica, su resultado se conserva como conjunto de datos versionado, para que el modelo entrene con la misma tabla que vio la persona analista."
+  },
+  "materializeWhat": {
+    "title": "Conservar como conjunto de datos",
+    "body": "Convierte una consulta guardada o una tabla dinámica en un conjunto de datos con versiones. Cada ejecución escribe la versión siguiente solo si los datos cambiaron, y cada versión sigue siendo legible."
+  },
+  "materializeName": {
+    "title": "Nombre del conjunto de datos",
+    "body": "Cómo aparece el conjunto en Datos. Debe ser único en el espacio de trabajo."
+  },
+  "materializeFrequency": {
+    "title": "Actualización",
+    "body": "Solo ahora conserva una versión. Cada hora, día o semana (UTC) vuelve a ejecutarse y escribe una versión nueva si el resultado cambió."
+  },
+  "materializeRows": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas que conserva una ejecución. También se aplica el límite de la cuenta. Si el resultado es mayor se corta y la versión lo indica."
+  },
+  "materializeRunAs": {
+    "title": "Se ejecuta como su propietario",
+    "body": "Cada ejecución usa el acceso del propietario, también las programadas. Si el propietario pierde el acceso la ejecución se detiene y lo dice. Quien tenga permiso de escritura puede asumirla."
+  },
+  "materializeRls": {
+    "title": "Seguridad por filas",
+    "body": "Si el conjunto de origen limita filas por persona, el conjunto nuevo recibe las mismas reglas. Si el resultado no tiene la columna que la regla necesita, no se escribe nada."
+  },
+  "materializeVersions": {
+    "title": "Versiones del conjunto de datos",
+    "body": "Una versión nunca cambia una vez escrita. Una ejecución programada cuyas columnas cambiaron queda retenida hasta que una persona la acepta, para que los modelos no se rompan en silencio."
   }
 }

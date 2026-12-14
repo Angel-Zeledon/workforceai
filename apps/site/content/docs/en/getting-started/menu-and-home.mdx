@@ -1,0 +1,56 @@
+---
+title: "Your menu and home page"
+description: "Pick what you mostly do, and the menu, your home page and your phone tabs follow it."
+status: complete
+updated: "2026-12-13"
+---
+
+mymlflow serves data engineers, data scientists, data analysts, ML engineers and AI or agent engineers in one place. To keep it simple for each of them, you tell it what you mostly do once, and the menu and your home page are arranged around that. Nothing is hidden and your permissions do not change: those come from your [workspace role](/docs/concepts/roles-and-permissions/).
+
+## The menu
+
+The sidebar has seven groups:
+
+| Group | What is in it |
+|---|---|
+| **Home** | Your role home, **Inbox** and **Requests** |
+| **Data** | **Datasets**, **Prepare data**, **Transformations**, **Feature store**, **Labeling** |
+| **Analyze** | **Ask a question**, **SQL**, **Explore**, **Dashboards**, **Metrics**, **Semantic models**, **Reports**, **Subscriptions**, **My customers** |
+| **Build** | **Projects**, **Project overview**, **Notebooks**, **Recipes**, **Runs**, **Optimization**, **Training jobs**, **Statistical tests**, **Templates**, **Custom metrics & estimators** |
+| **AI** | **LLM gateway**, **Prompts**, **Traces**, **RAG**, **Knowledge**, **Agents**, **Fine-tuning** |
+| **Ship** | **Models**, **Model packages**, **Endpoints**, **Costs** |
+| **Automate** | **Workflows**, **Schedules** |
+
+Select a group name to open or close it; the menu remembers your choice. The group of the page you are on is always open. Items marked **Soon** open a page that explains what is arriving and what to use meanwhile.
+
+**Settings**, at the bottom, keeps administration only: members, roles, security, sign-in, usage and limits, connections, integrations, workers and environments. Pages that used to live there (Knowledge, Metrics, Costs, Schedules, Templates) are in the menu now, and their old links still work.
+
+## Pick what you mostly do
+
+The first time you open a workspace, its home page asks **What do you mostly do?**. Tick one or more:
+
+| Choice | Groups that come first and start open | Phone tabs after Home |
+|---|---|---|
+| Data engineer | Data, Automate | Data, Automate, Analyze |
+| Data scientist | Build, Data | Build, Data, Ship |
+| Data analyst | Analyze, Data | Analyze, Data, Build |
+| ML engineer | Ship, Automate | Ship, Automate, Build |
+| AI / agent engineer | AI, Ship | AI, Ship, Data |
+
+The first one you tick is your main choice: it picks your phone tabs and your home page. Select **Not now** to keep every group open. To change it later, open **Account** from the user menu and use **What you mostly do**. The choice is yours only and follows you to other devices.
+
+## Your home page
+
+Selecting the workspace name or the logo opens **Home**. It shows:
+
+- **Your role section**: a few numbers and a short list for your main choice (for example, endpoints with problems first for an ML engineer, workflows that failed for a data engineer).
+- **Quick actions**: the pages people in that role start most often.
+- **Needs your attention**: approval requests, failed runs, workflows whose last run failed and endpoints that are paused or waiting for approval.
+- **Continue where you left off**: the datasets, models, endpoints, runs and projects you opened last. Select the pin to keep one at the top.
+- **Projects**: the first projects of the workspace, **All projects** and **New project**.
+
+If you ticked several choices, **View as** switches the role section without changing your setting. The list of all projects is at **Build > Projects**.
+
+## On a phone
+
+Under the menu bar width, a bar at the bottom shows **Home** and the three groups of your main choice. **More** opens every group with the same headings as the sidebar, plus Settings and your account.

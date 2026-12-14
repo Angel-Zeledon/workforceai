@@ -1,0 +1,86 @@
+---
+title: "SQL models and backfill"
+description: "Build tables from SELECT statements that read each other: references, the DAG, view, table and incremental results, tests before storing, versions, generated docs, runs, date-partition backfill and the pipeline steps that run them."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+A **SQL model** is one `SELECT` with a name. It can read datasets, tables of a connection and other models. Every run keeps the result as a normal dataset (one version per change), so a model is something dashboards, notebooks, training jobs and other models can read like any other table. The layer is on by default; an administrator can turn it off with `PYCARET_TRANSFORMS_ENABLED=false`.
+
+## Writing a model
+
+A model is plain SQL plus four reference tokens in double brackets.
+
+| Token | Reads |
+| --- | --- |
+| `[[model:orders_clean]]` | another model of the workspace |
+| `[[data:Shopify orders]]` | a dataset, by name or id |
+| `[[table:Warehouse/public.orders]]` | a table of a connection, read where it lives |
+| `[[var:start]]` | a value of the run (a backfill partition sets `start`, `end` and `key`) |
+
+```sql
+SELECT o.city, SUM(o.amount) AS total
+FROM [[model:orders_clean]] o
+WHERE o.day >= [[var:start]] AND o.day < [[var:end]]
+GROUP BY o.city
+```
+
+Only one read-only `SELECT` (optionally starting with `WITH`) is accepted: no comments, no semicolons, nothing that changes data. A variable holds a number, a date or a short plain text and is written into the SQL as a literal.
+
+Model names use lowercase letters, digits and `_`. The order of a run follows the references: a model runs after everything it reads, and a circle of references is refused with `transform_cycle`.
+
+## How the result is kept
+
+| `materialize` | What happens |
+| --- | --- |
+| `view` | Never stored. Models that read it include its SQL. Running it checks the SQL and its tests on a preview of 1,000 rows. |
+| `table` | Rebuilt on every run. A new dataset version is created only when the content changed. |
+| `incremental` | New rows are merged into the stored table. Set `unique_key` (rows with a known key are replaced) and/or `incremental_column` (only rows above the stored maximum are read again). |
+
+`write_to: {connection_id, table, mode, keys}` also writes the result into a table of a connection (`append`, or `merge` on the keys). It uses the driver's `write_frame`; a connection kind that cannot be written to answers `transform_write_unavailable`.
+
+### Where it runs
+
+`engine: auto` pushes the query down to the source when everything the model reads lives on one SQL connection, so the database does the work and nothing is copied; otherwise it runs locally on DuckDB (SQLite when DuckDB is not installed) over the datasets it loads. `source` and `duckdb` force one. The local engine gets no file or network access, a memory cap, a time limit (`PYCARET_TRANSFORM_TIMEOUT_SECONDS`) and row caps (`PYCARET_TRANSFORM_MAX_INPUT_ROWS`, `PYCARET_TRANSFORM_MAX_OUTPUT_ROWS`). Runs go to the worker queue, never to a request thread.
+
+## Tests, versions and docs
+
+`tests` is a list of [data-validation rules](/docs/api/overview/) (`not_null`, `unique`, `range`, `allowed_set`, `row_count`, `expression`, ...) plus `{"type": "relationships", "column": "customer_id", "to_model": "customers", "to_column": "id"}`. Tests run on the result **before it is stored**: a failing `fail` rule keeps the previous version in place (`transform_tests_failed`), a `warn` rule only reports.
+
+Every change of the SQL or of how the model runs saves a new model version (`GET /transforms/models/{id}/versions`); the dataset versions it produced are listed on the dataset. `description`, `column_docs` and `tags` feed the generated reference at `GET /workspaces/{id}/transforms/docs` (add `?format=markdown` for a file). The DAG, with each model's last status and freshness, is at `GET /workspaces/{id}/transforms/dag`. A model with `freshness_sla_hours` shows as stale when its last good run is older.
+
+## Runs
+
+```
+POST /api/v1/workspaces/{workspace_id}/transforms/runs
+{"models": ["daily_sales"], "upstream": true, "full_refresh": false, "variables": {"start": "2025-01-01"}}
+```
+
+`upstream` adds what the chosen models read, `downstream` what reads them, `tags` selects by tag, `full_refresh` rebuilds incremental models. A failure skips only the models that depend on it (`transform_upstream_failed`); the run ends `succeeded`, `partial` or `failed`. A retryable failure (time-out, connection) is tried once more. History: `GET /workspaces/{id}/transforms/runs`, each with the compiled SQL, rows read and written, the dataset version and the test results of every model. A failed run sends the webhook `transform.run_failed`.
+
+## Backfill
+
+```
+POST /api/v1/workspaces/{workspace_id}/transforms/backfills
+{"start": "2025-01-01", "end": "2025-01-31", "granularity": "day",
+ "selection": {"models": ["daily_sales"]}, "concurrency": 2, "max_retries": 1}
+```
+
+The range (both ends included) is cut into hour, day, week or calendar-month partitions. Each partition is one run with `start`, `end` (excluded) and `key` set; at most `concurrency` run at once and a failed partition is retried `max_retries` times. Give `pipeline_id` instead of `selection` to backfill a DAG pipeline: every partition is a pipeline run with the parameters `partition_start`, `partition_end` and `partition_key`. Progress survives a restart. The most partitions of one backfill is `PYCARET_TRANSFORM_BACKFILL_MAX_PARTITIONS` (366), lower on the evaluation account.
+
+## Pipeline steps
+
+The [DAG pipelines](/docs/concepts/pipelines/) have five data steps.
+
+| Step | Does |
+| --- | --- |
+| `sql_model` | runs models (same selection as a run) and fails the step if one fails (`on_fail: continue` to go on) |
+| `sync_source` | refreshes a data source; with an [incremental sync](/docs/api/incremental-sync/) only new rows are read |
+| `export` | writes a dataset to a table of a connection |
+| `wait_for` | waits until a dataset was brought up to date (`max_age_hours`, or `since_run_start`) without holding a worker |
+| `for_each` | splits a date range into partitions; give a later step `foreach: "{{ steps.parts.output.items }}"` |
+
+## Limits
+
+On the hosted evaluation account every option is available with these caps, shown under Usage and limits: models per workspace, model runs per day and partitions per backfill. Beyond them the API answers `transform_model_limit_reached`, `transform_runs_per_day_reached` or `backfill_too_many_partitions`.

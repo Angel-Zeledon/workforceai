@@ -1,0 +1,45 @@
+---
+sourceHash: "746c79ec571c"
+title: "Encuentra y organiza ejecuciones desde código"
+description: "Busca ejecuciones que registró tu propio código, elige columnas, agrúpalas y guarda notas."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["api/track-experiments", "api/mlflow-protocol"]
+checkpoint: "Deberías ver una lista filtrada de ejecuciones con las columnas que elegiste, y la página de una ejecución con una pestaña Notas donde se guarda tu texto."
+---
+
+En este paso abrirás las ejecuciones que registró tu propio código, las filtrarás con una consulta y escribirás notas en una de ellas. Importa porque un equipo que entrena muchos modelos necesita responder "¿cuál fue la mejor ejecución y por qué la probamos?" sin abrirlas todas.
+
+## La idea
+
+Una **ejecución registrada** es una corrida de tu código con sus parámetros, métricas a lo largo del tiempo, etiquetas y archivos. Las ejecuciones viven en **experimentos**, y una ejecución puede tener **ejecuciones anidadas** (un padre que lanza hijas, por ejemplo una por partición). Registrar es barato y buscar es donde se aprovecha: un filtro como `metrics.loss < 0.3 AND params.optimizer = 'adam'` convierte cientos de ejecuciones en las pocas que vale la pena leer. Apunta lo que probaste y aprendiste junto a la ejecución: los números dicen qué pasó y tus notas dicen por qué.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre tu proyecto y elige **Ejecuciones desde código**. Escoge un **Experimento** o deja **Todos los experimentos**.
+2. En **Filtro**, escribe una consulta como `metrics.loss < 0.3 AND params.optimizer = 'adam'` y pulsa **Aplicar**. El menú **Filtros rápidos** ofrece los más comunes; **Borrar** los quita.
+3. Abre **Columnas** y elige qué atributos, parámetros y métricas se muestran. Usa **Agrupar por** para agrupar ejecuciones que comparten un valor de parámetro, y **Solo ejecuciones padre** para ocultar las anidadas.
+4. Abre una ejecución. Sus pestañas incluyen **Entradas** (los conjuntos de datos que usó), **Modelos** (los modelos que registró) y **Notas**. Escribe lo que probaste en **Notas** (admite Markdown) y pulsa **Guardar notas**.
+5. Cambia la lista de **Activas** a **Eliminadas** para ver las ejecuciones borradas; una ejecución eliminada se puede restaurar.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Registrar cada métrica con un nombre distinto, de modo que las ejecuciones no se pueden comparar columna a columna. Acordad los nombres antes.
+- Dejar vacío el nombre de la ejecución. Un nombre corto y con sentido es la clave de búsqueda más barata que tienes.
+- Leer las notas como sustituto de las métricas. Conserva ambas: números para el qué, notas para el porqué.
+
+## Como científico de datos
+
+Registra desde el primer experimento, no desde el final. Cuando alguien pregunte por qué se eligió un modelo, el filtro y las notas son tu respuesta. Para registrar desde código, consulta [Seguimiento de experimentos desde tu código](/docs/api/track-experiments/); los clientes que hablan el protocolo REST de MLflow también pueden registrar aquí, consulta [Usa clientes que hablan el protocolo REST de MLflow](/docs/api/mlflow-protocol/).

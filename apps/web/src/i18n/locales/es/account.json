@@ -29,7 +29,9 @@
     "runFinished": "Ejecución terminada",
     "runFinishedHint": "Avísame por correo cuando una de mis ejecuciones termine correctamente.",
     "driftAlert": "Alerta de deriva",
-    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva."
+    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva.",
+    "costAlert": "Alerta de presupuesto",
+    "costAlertHint": "Avísame por correo cuando un presupuesto de costes de un espacio que administro llegue al aviso o se agote."
   },
   "apiKeys": {
     "header": "Claves de API",
@@ -73,6 +75,96 @@
     "connect": "Conecta tu editor",
     "profile": "Perfil",
     "apiKeys": "Claves de API",
-    "label": "Secciones de la cuenta"
+    "label": "Secciones de la cuenta",
+    "security": "Seguridad"
+  },
+  "security": {
+    "title": "Verificación en dos pasos",
+    "intro": "Pide una segunda prueba después de tu contraseña: un código de una app de autenticación o una llave de seguridad. Quien descubra tu contraseña seguirá sin poder entrar.",
+    "statusOn": "La verificación en dos pasos está activada.",
+    "statusOff": "La verificación en dos pasos está desactivada.",
+    "requiredByOn": "La exigen estos espacios de trabajo: {{workspaces}}.",
+    "requiredByOff": "Estos espacios de trabajo exigen verificación en dos pasos: {{workspaces}}. Actívala y vuelve a iniciar sesión para seguir usándolos.",
+    "noFactors": "Aún no tienes app de autenticación ni llave de seguridad.",
+    "factorsLabel": "Tus segundos factores",
+    "kindTotp": "App de autenticación",
+    "kindKey": "Llave de seguridad",
+    "added": "Añadida el {{date}}",
+    "lastUsed": "último uso el {{date}}",
+    "neverUsed": "sin usar",
+    "remove": "Quitar",
+    "removeAria": "Quitar {{name}}",
+    "removeTitle": "¿Quitar {{name}}?",
+    "removeBody": "Ya no podrás usarla para iniciar sesión.",
+    "removeLast": "Es tu último segundo factor: la verificación en dos pasos se desactiva y tus códigos de recuperación dejan de funcionar.",
+    "removeLastRequired": "Es tu último segundo factor. {{workspaces}} exigen verificación en dos pasos, así que perderás el acceso hasta que la vuelvas a activar.",
+    "removed": "Se quitó {{name}}.",
+    "setupTotp": "Configurar app de autenticación",
+    "addKey": "Añadir llave de seguridad",
+    "appsHint": "Sirve cualquier app de autenticación, por ejemplo Google Authenticator, Microsoft Authenticator, 1Password o Authy.",
+    "totp": {
+      "title": "Configurar una app de autenticación",
+      "scan": "Escanea este código QR con tu app de autenticación.",
+      "qrLabel": "Código QR para tu app de autenticación",
+      "cantScan": "¿No puedes escanearlo? Escribe la clave a mano",
+      "secretHint": "Escribe esta clave en la app (basada en tiempo, 6 dígitos):",
+      "copySecret": "Copiar clave",
+      "code": "Escribe el código de 6 dígitos que muestra la app ahora",
+      "name": "Nombre (opcional)",
+      "namePlaceholder": "App de autenticación",
+      "confirm": "Activar",
+      "confirming": "Comprobando…",
+      "added": "Se añadió la app de autenticación."
+    },
+    "key": {
+      "title": "Añadir una llave de seguridad",
+      "body": "Ponle un nombre y sigue las indicaciones del navegador (toca la llave o usa la huella o el PIN de tu dispositivo).",
+      "name": "Nombre",
+      "defaultName": "Llave de seguridad",
+      "register": "Continuar",
+      "waiting": "Esperando la llave…",
+      "added": "Se añadió la llave de seguridad.",
+      "cancelled": "La solicitud a la llave de seguridad se canceló o caducó. Inténtalo de nuevo."
+    },
+    "codes": {
+      "header": "Códigos de recuperación",
+      "intro": "Si pierdes el teléfono o la llave, un código de recuperación te deja entrar una vez.",
+      "left_one": "Queda {{count}} código.",
+      "left_other": "Quedan {{count}} códigos.",
+      "regenerate": "Crear códigos nuevos",
+      "regenerateTitle": "¿Crear códigos de recuperación nuevos?",
+      "regenerateBody": "Tus códigos actuales dejan de funcionar al momento.",
+      "title": "Guarda tus códigos de recuperación",
+      "body": "Guárdalos en un lugar seguro, como un gestor de contraseñas. Cada código sirve una vez.",
+      "once": "Estos códigos solo se muestran ahora.",
+      "listLabel": "Códigos de recuperación",
+      "copy": "Copiar",
+      "copied": "Copiados",
+      "download": "Descargar",
+      "done": "Ya los guardé"
+    },
+    "reauth": {
+      "title": "Confirma tu contraseña",
+      "body": "Por seguridad, escribe tu contraseña para cambiar la verificación en dos pasos.",
+      "password": "Contraseña actual",
+      "confirm": "Confirmar"
+    },
+    "banner": {
+      "workspace": "Este espacio de trabajo exige verificación en dos pasos.",
+      "installation": "Esta instalación exige verificación en dos pasos.",
+      "setUp": "Configúrala ahora",
+      "signInAgain": "Cierra sesión y vuelve a entrar con tu segundo factor.",
+      "dismiss": "Cerrar"
+    },
+    "kindPasskey": "Llave de acceso",
+    "passkey": {
+      "add": "Añadir llave de acceso",
+      "badge": "Llave de acceso",
+      "explain": "Una llave de acceso te permite entrar sin contraseña, con la huella, la cara o el PIN de tu dispositivo. Cuenta por sí sola como verificación en dos pasos.",
+      "title": "Añadir una llave de acceso",
+      "body": "Ponle un nombre y sigue las indicaciones del navegador. La llave de acceso se guarda en este dispositivo o en tu gestor de contraseñas y te pide la huella, la cara o el PIN.",
+      "defaultName": "Llave de acceso",
+      "added": "Se añadió la llave de acceso. La próxima vez, elige «Entrar con una llave de acceso» en la página de inicio de sesión."
+    }
   }
 }

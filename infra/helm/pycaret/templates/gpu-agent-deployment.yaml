@@ -1,5 +1,6 @@
-{{- if .Values.gpuAgents.enabled }}
-{{- $g := .Values.gpuAgents }}
+{{- if .Values.gpu.agents.enabled }}
+{{- $g := .Values.gpu.agents }}
+{{- $sched := .Values.gpu }}
 {{- $resources := deepCopy (default (dict) $g.resources) }}
 {{- $limits := default (dict) $resources.limits }}
 {{- $_ := set $limits "nvidia.com/gpu" (int $g.gpusPerAgent) }}
@@ -30,15 +31,18 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
-      {{- with $g.nodeSelector }}
+      {{- if $sched.runtimeClassName }}
+      runtimeClassName: {{ $sched.runtimeClassName }}
+      {{- end }}
+      {{- with $sched.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with $g.tolerations }}
+      {{- with $sched.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with $g.affinity }}
+      {{- with $sched.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}

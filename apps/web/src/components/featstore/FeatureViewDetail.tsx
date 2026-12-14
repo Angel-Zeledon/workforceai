@@ -18,6 +18,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
 import type { FeatureView, FeatureViewStats, OnlineResponse } from './featstoreTypes';
 import { FreshnessPill } from './FreshnessPill';
+import { OnlineStorePanel, StreamsPanel } from './FeaturePlatformPanels';
 import {
   ONLINE_STATUS_LABEL,
   SCHEDULE_OPTIONS,
@@ -26,7 +27,7 @@ import {
   useScheduleLabel,
 } from './featstoreUi';
 
-type DetailTab = 'features' | 'freshness' | 'versions' | 'lineage' | 'try';
+type DetailTab = 'features' | 'freshness' | 'store' | 'streams' | 'versions' | 'lineage' | 'try';
 
 const TRIGGER_LABEL = {
   manual: 'featureStore.detail.trigger.manual',
@@ -157,6 +158,8 @@ export function FeatureViewDetail({
           tabs={[
             { value: 'features', label: t('featureStore.detail.tabs.features') },
             { value: 'freshness', label: t('featureStore.detail.tabs.freshness') },
+            { value: 'store', label: t('featureStore.platform.tabs.store'), disabled: !v.online_enabled },
+            { value: 'streams', label: t('featureStore.platform.tabs.streams'), disabled: !v.online_enabled },
             { value: 'versions', label: t('featureStore.detail.tabs.versions') },
             { value: 'lineage', label: t('featureStore.detail.tabs.lineage') },
             { value: 'try', label: t('featureStore.detail.tabs.try'), disabled: !v.online_enabled },
@@ -174,6 +177,8 @@ export function FeatureViewDetail({
               }
             />
           )}
+          {tab === 'store' && <OnlineStorePanel view={v} editable={editable && !archived} />}
+          {tab === 'streams' && <StreamsPanel view={v} editable={editable && !archived} />}
           {tab === 'versions' && <VersionsPanel viewId={v.id} />}
           {tab === 'lineage' && <LineagePanel viewId={v.id} workspaceId={v.workspace_id} />}
           {tab === 'try' && <TryPanel view={v} />}
@@ -297,9 +302,12 @@ function FreshnessPanel({
         </p>
       ) : null}
       <div className="max-w-xs">
-        <label className="field" htmlFor={`fv-sched-${view.id}`}>
+        <div className="flex items-center gap-1">
+          <label className="field" htmlFor={`fv-sched-${view.id}`}>
           {t('featureStore.create.schedule')}
         </label>
+          <HelpTip id="data.autoRefresh" />
+        </div>
         {editable ? (
           <Select
             id={`fv-sched-${view.id}`}

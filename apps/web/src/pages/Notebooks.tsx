@@ -13,6 +13,7 @@
  * dialog closes (the idle timeout is only the safety net).
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -214,8 +215,8 @@ export function Notebooks() {
         size="sm"
       >
         <div className="space-y-3">
-          <label className="field">
-            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
+          <HelpLabel help="data.nbName" label={<span className="muted small">{t('fields.name', { ns: 'common' })}</span>} className="field">
+            
             <input
               className="input w-full"
               value={newName}
@@ -223,10 +224,10 @@ export function Notebooks() {
               placeholder={t('notebooks.namePlaceholder')}
               autoFocus
             />
-          </label>
+          </HelpLabel>
           {lite && (
-            <label className="field">
-              <span className="muted small">{t('notebooks.lite.template')}</span>
+            <HelpLabel help="data.nbTemplate" label={<span className="muted small">{t('notebooks.lite.template')}</span>} className="field">
+              
               <select
                 className="input w-full"
                 value={template}
@@ -238,12 +239,12 @@ export function Notebooks() {
                   </option>
                 ))}
               </select>
-            </label>
+            </HelpLabel>
           )}
           {lite && <p className="text-xs text-ink-500">{t('notebooks.lite.privacyNote')}</p>}
           {!lite && (
-          <label className="field">
-            <span className="muted small">{t('notebooks.kernel')}</span>
+          <HelpLabel help="data.nbKernel" label={<span className="muted small">{t('notebooks.kernel')}</span>} className="field">
+            
             <select
               className="input w-full"
               value={newKernel}
@@ -253,7 +254,7 @@ export function Notebooks() {
               <option value="ir">R (ir)</option>
               <option value="julia-1.9">Julia 1.9</option>
             </select>
-          </label>
+          </HelpLabel>
           )}
           {create.isError && (
             <div role="alert" className="text-sm text-danger-700 dark:text-danger-400">

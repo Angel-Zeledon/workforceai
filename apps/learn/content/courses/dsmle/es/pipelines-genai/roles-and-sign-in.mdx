@@ -1,0 +1,45 @@
+---
+sourceHash: "f9b776a38981"
+title: "Roles, inicio de sesión y quién puede hacer qué"
+description: "Cómo encajan los roles de espacio de trabajo y de proyecto, las claves de API y los controles de inicio de sesión, y cómo dar a una persona el menor acceso que funcione."
+kind: concept
+minutes: 7
+app:
+  section: settings
+  demo: false
+theory: ["responsible-ml/privacy"]
+docs: ["concepts/roles-and-permissions", "security/overview"]
+checkpoint: "Deberías ver la lista de Miembros con un rol por persona, una clave de API limitada a un alcance y una idea clara de quién puede registrar, desplegar y aprobar."
+---
+
+En este paso mirarás el acceso como debe hacerlo quien administra una plataforma de machine learning. Importa porque las mismas reglas que protegen un modelo de la persona equivocada protegen también a la persona de las culpas.
+
+## La idea
+
+El acceso tiene dos capas. Un **rol de espacio de trabajo** dice qué puede hacer alguien en todo el espacio (propietario, administrador, ML engineer, científico de datos, miembro, lector) y un **rol de proyecto** dice qué puede hacer dentro de un proyecto; el rol efectivo es el mismo en la app, la API REST y el servidor MCP. El código usa **claves de API** con un alcance (read, write, predict, admin), y una clave nunca tiene más derechos que quien la creó, así que una clave que solo predice limita el daño si se filtra. Los controles de inicio de sesión añaden capas: autenticación de dos factores, inicio de sesión único y aprovisionamiento desde tu proveedor de identidad, y una política del espacio que los exige. Una persona revisora externa puede ser **lectora** y tener además la capacidad de validar, lo que concede revisión sin derechos de exportar ni editar.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes** y **Miembros**. Lee el rol de cada persona y elige el más bajo que le permita hacer su trabajo; para añadir a alguien, escribe su **Correo**, elige un **Rol** y pulsa **Invitar**.
+2. Abre **Claves de API** y crea una con el menor alcance que funcione, por ejemplo `predict` para un servicio que solo llama a un endpoint. Se muestra una sola vez.
+3. Abre **Cuenta** y mira la sección de seguridad de tu propia cuenta: configura un segundo factor si se ofrece.
+4. Pregunta a una persona propietaria qué acciones necesitan un aprobador o un validador en tu espacio (aprobación de modelos, validación independiente) y quién tiene esos roles.
+5. Lee el registro de auditoría del espacio y busca las entradas de las acciones que acabas de hacer.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Dar administración a todo el mundo para evitar fricción. Entonces las aprobaciones y la validación no protegen nada.
+- Usar un inicio de sesión personal para un servicio. Usa una clave con un alcance estrecho.
+- Olvidar que no se puede quitar a la última persona administradora de un espacio: mantén dos.
+
+## Como científico de datos
+
+El mínimo privilegio es barato de configurar y caro de añadir después. Los espacios autoalojados pueden conectar inicio de sesión único con SAML y aprovisionamiento, y exigir dos factores; pregunta a tu administración qué está activado en el tuyo. Consulta la [Visión general de seguridad](/docs/security/overview/).

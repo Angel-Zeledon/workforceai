@@ -109,14 +109,20 @@
         "percentile": "Percentile",
         "asha": "ASHA",
         "hyperband": "Hyperband"
-      }
+      },
+      "ranges": "Search ranges ({{count}})",
+      "rangesEdited": "edited",
+      "rangesHint": "Narrow or widen the range of each setting, or leave one out. Without changes the model's own ranges are used.",
+      "rangesLegend": "Search ranges of {{name}}",
+      "rangesReset": "Use the model's own ranges"
     },
     "step": {
       "selected_one": "{{count}} algorithm selected",
       "selected_other": "{{count}} algorithms selected",
       "reasonNone": "Select at least one algorithm to train.",
       "reasonSeries": "The series is too short for these forecast settings. Shorten the horizon or the folds.",
-      "reasonValidation": "Fix the validation settings in Models to continue."
+      "reasonValidation": "Fix the validation settings in Models to continue.",
+      "reasonSpace": "Fix the search ranges in Models to continue."
     },
     "recipe": {
       "title": "Transformations",
@@ -145,6 +151,20 @@
         "non_negative_input": "This algorithm only accepts values that are zero or more, so Automatic shifts the columns up.",
         "not_assessed": "We have not studied this algorithm, so Automatic keeps the base steps."
       }
+    },
+    "breadth": {
+      "title": "More models and metrics",
+      "lead": "Optional: add neural networks, rank by your own metric or bring your own estimator.",
+      "neural": "Include neural networks",
+      "neuralAbsent": "Neural networks are not installed on this server.",
+      "neuralCpu": "No GPU image: neural networks will train on CPU and take longer.",
+      "metrics": "Custom metrics",
+      "noMetrics": "No custom metrics for this task yet.",
+      "estimators": "Your own estimators",
+      "noEstimators": "No own estimators for this task yet.",
+      "define": "Define them in Settings",
+      "pythonMetric": "Python metric: needs a compute agent.",
+      "needsAgent": "Your own code runs only on a compute agent. Pick one in the Train step before you start."
     }
   },
   "forecast": {

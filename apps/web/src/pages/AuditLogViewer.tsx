@@ -108,9 +108,9 @@ export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
           }}
         >
           <div>
-            <label className="field" htmlFor="f-action">
+            <HelpLabel htmlFor="f-action" help="workspace.auditAction">
               {t('auditLog.filterAction')}
-            </label>
+            </HelpLabel>
             <input
               id="f-action"
               className="input"

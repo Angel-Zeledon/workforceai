@@ -6,6 +6,9 @@ workspace):
 
   GET /agent-tools                   active deployments the caller is a member of
   GET /agent-tools/{endpoint_slug}   one of them, with its input columns
+  GET /deployments/{endpoint_slug}/tool-manifest
+                                     the same deployment as a JSON-schema tool definition
+                                     (name, description, input/output schema, how to call it)
 
 Predictions themselves stay on ``POST /deployments/{endpoint_slug}/predict``.
 The column description never contains a row of the training data: numbers are
@@ -40,6 +43,8 @@ from pycaret_server.serving import get_registry
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/agent-tools", tags=["agent-tools"])
+#: ``/deployments/{slug}/tool-manifest`` (same tag; mounted next to ``router``).
+manifest_router = APIRouter(tags=["agent-tools"])
 
 #: Rows an agent should send per call (the MCP ``predict`` tool enforces it).
 MAX_ROWS = 1000
@@ -194,6 +199,18 @@ def list_agent_tools(
     return [_summary(db, d) for d in rows]
 
 
+def _visible_deployment(db: Session, user: User, endpoint_slug: str) -> Deployment:
+    d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
+    member = d is not None and (
+        user.is_superuser
+        or db.scalar(_member_workspaces(user).where(WorkspaceMember.workspace_id == d.workspace_id))
+        is not None
+    )
+    if d is None or not member or d.status != "active":
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
+    return d
+
+
 @router.get("/{endpoint_slug}", response_model=AgentToolDetail, summary="Describe a callable model")
 def get_agent_tool(
     endpoint_slug: str,
@@ -206,13 +223,110 @@ def get_agent_tool(
     Columns with ``required: false`` were in the dataset but the model does
     not use them. Works with a ``predict`` key.
     """
-    d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
-    member = d is not None and (
-        user.is_superuser
-        or db.scalar(_member_workspaces(user).where(WorkspaceMember.workspace_id == d.workspace_id))
-        is not None
-    )
-    if d is None or not member or d.status != "active":
-        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
+    d = _visible_deployment(db, user, endpoint_slug)
     columns, example = _columns(db, d)
     return {**_summary(db, d), "columns": columns, "example_request": example}
+
+
+# ------------------------------------------------------------------ tool manifest
+
+_JSON_TYPES: dict[str, dict[str, Any]] = {
+    "number": {"type": "number"},
+    "integer": {"type": "integer"},
+    "boolean": {"type": "boolean"},
+    "datetime": {"type": "string", "format": "date-time"},
+    "string": {"type": "string"},
+}
+
+
+def build_manifest(summary: dict[str, Any], columns: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """A deployment as one tool definition any agent framework can load.
+
+    ``input_schema`` is a JSON schema of ``{"rows": [...]}``; a column of unknown type (the
+    dataset is gone) leaves the row schema open. Values of a text column are listed as an
+    ``enum`` only when ``agent-tools`` would list them (few, repeated categories).
+    """
+    row: dict[str, Any] = {"type": "object"}
+    if columns is not None:
+        props: dict[str, Any] = {}
+        for c in columns:
+            prop = dict(_JSON_TYPES.get(c["type"], {}))
+            if c.get("values"):
+                prop["enum"] = c["values"]
+            props[c["name"]] = {"anyOf": [prop, {"type": "null"}]} if prop else {}
+        row = {
+            "type": "object",
+            "properties": props,
+            "required": [c["name"] for c in columns if c.get("required")],
+        }
+    title = summary.get("title") or summary["slug"]
+    target = summary.get("target")
+    what = f" It predicts {target}." if target else ""
+    task = f" ({summary['task']})" if summary.get("task") else ""
+    return {
+        "schema_version": "1",
+        "name": f"deployment:{summary['slug']}",
+        "title": title,
+        "description": (
+            f"Model {title}{task}, version {summary.get('version') or '?'}.{what} "
+            f"Send up to {summary.get('max_rows', MAX_ROWS)} rows per call."
+        ),
+        "risk": "read",
+        "deployment_id": summary["deployment_id"],
+        "workspace_id": summary["workspace_id"],
+        "version": summary.get("version"),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": summary.get("max_rows", MAX_ROWS),
+                    "items": row,
+                }
+            },
+            "required": ["rows"],
+            "additionalProperties": False,
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "predictions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "index": {"type": "integer"},
+                            "prediction": {},
+                            "probabilities": {"type": "object"},
+                        },
+                    },
+                },
+                "request_id": {"type": "string"},
+            },
+        },
+        "invoke": {
+            "method": "POST",
+            "path": f"/api/v1/deployments/{summary['slug']}/predict",
+            "auth": summary.get("auth_mode") or "workspace",
+            "scope": "predict",
+        },
+    }
+
+
+@manifest_router.get(
+    "/deployments/{endpoint_slug}/tool-manifest",
+    summary="Tool manifest of a deployed model",
+)
+def get_tool_manifest(
+    endpoint_slug: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """The deployment as a JSON-schema tool (input and output schema, risk class, how to
+    call it). The agent runtime loads ``deployment:<slug>`` tools from here; any other agent
+    framework can too. No row of the training data is included. Works with a ``predict`` key.
+    """
+    d = _visible_deployment(db, user, endpoint_slug)
+    columns, _example = _columns(db, d)
+    return build_manifest({**_summary(db, d), "max_rows": MAX_ROWS}, columns)

@@ -1,0 +1,39 @@
+---
+sourceHash: "6df110aea4f3"
+title: "Sincronización incremental"
+description: "Lee solo las filas nuevas de una fuente de base de datos o almacén en cada actualización: una columna cursor, combinación por clave y un modo por fuente."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+Por defecto una actualización copia la tabla entera. Con una tabla grande que crece, eso es un desperdicio. Una **sincronización incremental** recuerda hasta dónde llegó la última actualización y pide a la base de datos solo lo más nuevo.
+
+Se aplica a las fuentes que se leen con SQL: Postgres, MySQL, SQL Server, Oracle, Redshift, Snowflake, BigQuery y Databricks. Otros tipos responden `sync_unsupported_source`.
+
+## Modos
+
+| Modo | Lee | Resultado |
+| --- | --- | --- |
+| `full` | toda la tabla (el valor por defecto) | la tabla tal cual |
+| `incremental` | las filas cuyo valor de cursor supera el último | las filas con un valor de `keys` conocido reemplazan a las guardadas; el resto se añade |
+| `append` | las filas por encima del cursor | se añaden al final (para registros que nunca cambian) |
+
+```
+PUT /api/v1/data-sources/{data_source_id}/sync
+{"mode": "incremental", "cursor_column": "updated_at", "keys": ["id"]}
+```
+
+La columna cursor solo debe crecer (`updated_at`, un id autoincremental). El delta se pide a la base como una consulta de solo lectura, `WHERE cursor_column > ultimo_valor`, con el mismo tope de filas, límite de tiempo y guarda de solo lectura que cualquier consulta de fuente. La tabla combinada pasa a ser la siguiente versión del dataset, así que todo lo que viene después (suites de validación, contratos, pipelines, modelos) ve una versión normal, y una tabla sin cambios no crea versión.
+
+## Estado
+
+`GET .../sync` muestra la configuración y la posición alcanzada (`cursor`, cuántas filas devolvió la última lectura y si fue una lectura completa). La primera actualización tras cambiar la configuración lee todo. Una versión retenida por una suite de validación o por un cambio de esquema que rompe no mueve la posición: la siguiente sincronización parte de nuevo de la copia guardada.
+
+- `POST .../sync/reset` olvida la posición; la siguiente actualización lee todo.
+- `POST /data-sources/{id}/refresh?full=true` actualiza ahora, ignorando el cursor.
+- El [paso de pipeline](/docs/api/sql-models/#pasos-de-pipeline) `sync_source` ejecuta una sincronización dentro de un DAG, con `full: true` para ignorar el cursor.
+
+## Lo que no hace
+
+No se detectan las filas eliminadas (el cursor solo ve las filas que existen) y una fila cuyo cursor no cambia no se vuelve a leer. Cuando alguna de las dos cosas importa, programa una actualización `full` periódica. La captura de cambios desde un registro es otra función.

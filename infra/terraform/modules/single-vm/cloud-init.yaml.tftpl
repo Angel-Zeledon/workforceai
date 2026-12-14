@@ -1,0 +1,23 @@
+#cloud-config
+# Rendered by the mymlflow single-vm Terraform module. Runs once at first boot.
+package_update: true
+package_upgrade: false
+packages:
+  - ca-certificates
+  - curl
+  - openssl
+  - tar
+  - gzip
+%{ for p in extra_packages ~}
+  - ${p}
+%{ endfor ~}
+
+write_files:
+  - path: /usr/local/sbin/mymlflow-bootstrap.sh
+    permissions: "0700"
+    owner: root:root
+    encoding: b64
+    content: ${bootstrap_script_b64}
+
+runcmd:
+  - [ bash, -c, "umask 077; /usr/local/sbin/mymlflow-bootstrap.sh >> /var/log/mymlflow-bootstrap.log 2>&1" ]

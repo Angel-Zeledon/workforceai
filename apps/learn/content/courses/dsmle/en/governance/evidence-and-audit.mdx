@@ -1,0 +1,44 @@
+---
+title: "Evidence pack and audit chain"
+description: "Generate a signed evidence pack for a deployment, verify that it was not altered and understand what the audit chain proves."
+kind: app
+minutes: 7
+app:
+  section: deployments
+  demo: false
+theory: ["responsible-ml/model-documentation", "mlops/reproducibility"]
+docs: ["model-validation/evidence-pack", "model-validation/audit-log-integrity"]
+checkpoint: "You should see an evidence pack with the status Ready, a verification that says Intact, and a list of the parts it contains."
+---
+
+In this step you will package everything known about a deployment into one download and prove that it was not changed afterwards. It matters because the hard part of an audit is rarely the model: it is gathering the evidence quickly and showing nobody edited it.
+
+## The idea
+
+An **evidence pack** is a ZIP for one deployment and one period (identity of the model and its data, model card, fairness, holdout and backtest results, validation, approvals, deployments, drift, monitoring and audit entries). A manifest lists every file with its SHA-256 and is **signed**, so changing a file, removing one or adding one is detected when you verify. A part with nothing to say is listed with a reason, never left out silently. The **audit log** is also chained: each entry carries a hash that includes the previous one, one chain per workspace, so an edit in the middle breaks the chain at that entry. It makes tampering **visible**; it does not prevent it, so keep a copy of a chain head outside the server (every pack stores it). It is documentation support, not a certification.
+
+## Step by step
+
+<Steps>
+
+1. Open the deployment and its **Evidence** tab. Choose the period (30, 90 or 365 days, or your own dates) and select **Generate evidence pack**.
+2. Wait for the status **Ready** and select **Download**. Only owners, admins and validators can create, list or download packs.
+3. Open **Verify evidence** (a link on the tab) and upload the ZIP. Read **Intact** or **Altered**, with the files that changed, went missing or were added.
+4. Open `providers.json` in the pack and read what each part contributed, including parts that had nothing to say and why.
+5. Ask an owner or admin to verify the audit chain of the workspace and read the result: `ok`, `broken` or `empty`.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Treating the pack as proof of compliance. It records what mymlflow stores.
+- Assuming the chain covers history from before it began. It starts at the upgrade.
+- Keeping the only copy of the pack on the same server.
+
+## As a data scientist
+
+Generate a pack at each release and at each review, and keep it with your own records. The signing key belongs to your installation; production should set it explicitly.

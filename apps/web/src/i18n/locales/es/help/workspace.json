@@ -301,6 +301,31 @@
     "title": "Clientes de agencia",
     "body": "Cuántos clientes puede tener un espacio de agencia en la evaluación."
   },
+  "quotaReproductions": {
+    "title": "Reproducciones al día",
+    "body": "Cuántas veces al día puede este espacio volver a ejecutar una ejecución para comprobar que se reproduce. Se reinicia a las 00:00 UTC."
+  },
+  "quotaBudgets": {
+    "title": "Presupuestos de costes",
+    "body": "Cuántos presupuestos mensuales de costes puede tener este espacio en la evaluación. Elimina uno para añadir otro."
+  },
+  "costPrices": {
+    "title": "Precios unitarios",
+    "body": "Lo que cuesta tu propio cómputo por hora de CPU, hora de GPU y GB de memoria por hora. mymlflow los multiplica por el uso medido. Empiezan en cero y son tu estimación, no una factura.",
+    "example": "Ejemplo: 0,04 por hora de CPU en tu propio servidor."
+  },
+  "costBudgets": {
+    "title": "Presupuestos",
+    "body": "Un límite mensual para el espacio, un proyecto, un experimento o una persona. Recibes un aviso al llegar al porcentaje elegido y una alerta al agotarlo. Se reinicia el día 1 (UTC)."
+  },
+  "costBlock": {
+    "title": "Pausar nuevas ejecuciones",
+    "body": "Cuando se agota el presupuesto, se rechazan los nuevos entrenamientos hasta el mes siguiente o hasta que lo subas. Las ejecuciones en curso no se detienen."
+  },
+  "costIdle": {
+    "title": "Recursos sin uso",
+    "body": "Despliegues sin predicciones y notebooks que nadie usa desde hace tiempo, con lo que cuesta dejarlos encendidos cada mes. Páralos o archívalos para ahorrar cómputo."
+  },
   "startHolidays": {
     "title": "Festivos del país",
     "body": "Añade como columnas los festivos de tu país, los puentes y los grandes días de venta (Black Friday, Hot Sale, Buen Fin), para que la previsión espere los picos y bajadas que provocan."
@@ -387,6 +412,46 @@
     "title": "Trazas por día",
     "body": "Trazas LLM guardadas hoy por este espacio de trabajo. Vuelve a contar cada día a las 00:00 UTC."
   },
+  "quotaOnlineEvals": {
+    "title": "Evaluaciones en línea por día",
+    "body": "Veredictos que un juez con modelo de lenguaje escribió hoy sobre trazas reales, en todo el espacio. Al llegar al límite, las reglas se pausan hasta las 00:00 UTC. Las comprobaciones por reglas no cuestan y no cuentan."
+  },
+  "genaiAppProject": {
+    "title": "Limitar a un proyecto",
+    "body": "Las trazas de una app pueden contener texto de clientes. Si vinculas una app a un proyecto, sus trazas solo las ven los administradores del espacio y los miembros de ese proyecto. El resto de miembros no las ve."
+  },
+  "genaiMaskDetector": {
+    "title": "Detector",
+    "body": "Qué buscar. Correo, teléfono, tarjeta (validada con Luhn), IBAN, documento (SSN, DNI, NIE) y dirección IP encuentran los patrones por ti. Expresión propia te deja escribir una expresión regular para cualquier otra cosa."
+  },
+  "genaiMasking": {
+    "title": "Reglas de enmascarado",
+    "body": "Sustituyen los datos personales por una etiqueta antes de guardar la traza, así nunca llegan a la base de datos ni a quien lee las trazas. Solo afecta a trazas nuevas; las ya guardadas no cambian."
+  },
+  "genaiOnline": {
+    "title": "Evaluación en línea",
+    "body": "Un juez que puntúa en segundo plano una parte de tus trazas reales, para que veas si baja la calidad sin revisar a mano. Los veredictos son consejos guardados como valoraciones; nada se bloquea ni cambia en tu app."
+  },
+  "genaiSampleRate": {
+    "title": "Parte de las trazas",
+    "body": "Qué parte de las trazas que cumplen el filtro se puntúa. Un 10% puntúa una de cada diez. Una misma traza siempre entra o no entra, así que nunca se puntúa dos veces. Menos parte cuesta menos."
+  },
+  "genaiOnlineBudget": {
+    "title": "Presupuesto diario",
+    "body": "Lo máximo que esta regla puede gastar al día (UTC) en llamadas al juez. Al agotarse, la regla se pausa hasta las 00:00 UTC y las trazas que lleguen mientras tanto no se puntúan."
+  },
+  "genaiOnlineAlert": {
+    "title": "Alerta",
+    "body": "Abre una alerta cuando la media de los últimos veredictos en 24 horas baja de este valor y avisa a los webhooks suscritos a genai.alert. Se cierra sola cuando la media se recupera."
+  },
+  "genaiHeuristic": {
+    "title": "Comprobación por reglas",
+    "body": "Una comprobación fija sin llamar a un modelo y sin coste: hay respuesta, nada falló, fue lo bastante rápida o barata, o contiene o coincide con un texto. Puntúa 1 si pasa y 0 si no."
+  },
+  "genaiPassScore": {
+    "title": "Nota de aprobado",
+    "body": "Las notas iguales o superiores a este valor cuentan como aprobadas en la tasa de aprobados. No cambia los veredictos."
+  },
   "quotaTrackingRuns": {
     "title": "Ejecuciones registradas desde código",
     "body": "Ejecuciones que tu propio código de entrenamiento envió a este espacio (por la API o un cliente compatible). Borra las antiguas para hacer sitio."
@@ -455,6 +520,962 @@
     "title": "Pipeline en DAG",
     "body": "Un flujo de pasos con dependencias. Los pasos que no dependen entre sí se ejecutan en paralelo; cada paso tiene su estado, registro y resultados, y una ejecución fallida puede reiniciarse desde el paso que falló.",
     "example": "Ejemplo: cargar datos, validar, entrenar, comparar con el modelo en vivo, pedir aprobación y desplegar."
+  },
+  "quotaAutomlRuns": {
+    "title": "Ejecuciones AutoML al día",
+    "body": "Cuántas ejecuciones AutoML puede iniciar este espacio al día, compartidas por todos sus miembros. Se reinicia a las 00:00 UTC."
+  },
+  "quotaAutomlMinutes": {
+    "title": "Minutos de AutoML al día",
+    "body": "Minutos de búsqueda AutoML que puede usar este espacio al día, compartidos por todos sus miembros. Se reinicia a las 00:00 UTC."
+  },
+  "quotaIntegrations": {
+    "title": "Conexiones a la nube",
+    "body": "Cuántas conexiones a buckets (S3, GCS, Azure), hubs de modelos y Databricks puede tener este espacio en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "permissionTiers": {
+    "title": "Niveles de permiso",
+    "body": "Los permisos van de menor a mayor alcance: lectura (ver y predecir), construir (datos, experimentos, modelos), operar (desplegar, programaciones, conexiones), administrar (miembros, configuración, auditoría) y propietario (uso y límites)."
+  },
+  "customRole": {
+    "title": "Rol personalizado",
+    "body": "Un rol predefinido con algunos permisos quitados. Quien tenga un rol personalizado nunca puede hacer más que su rol base, y los cambios del rol se aplican a todos los que lo tienen.",
+    "example": "Ejemplo: \"Científico de datos sin despliegue\"."
+  },
+  "customRoleBase": {
+    "title": "Rol base",
+    "body": "El rol predefinido que este rol personalizado restringe. Solo puedes conservar permisos que tenga el rol base; sus miembros cuentan como ese rol allí donde se muestra un rol."
+  },
+  "requireMfa": {
+    "title": "Exigir verificación en dos pasos",
+    "body": "Todos los miembros deben entrar con un segundo factor (app de autenticación o llave de seguridad) para usar este espacio. Actívala primero para ti, así no te quedas fuera."
+  },
+  "ssoSatisfiesMfa": {
+    "title": "Inicio de sesión único como segundo paso",
+    "body": "Si está activado, a quien entra con tu proveedor de identidad no se le pide aquí un segundo factor: se confía en que tu proveedor ya lo pidió."
+  },
+  "groupRoleSync": {
+    "title": "Roles por grupos",
+    "body": "Si está activado, el rol de cada miembro sigue las asignaciones de grupo cada vez que entra con inicio de sesión único o tu proveedor lo actualiza por SCIM. Los cambios de rol manuales se sobrescriben."
+  },
+  "groupMapping": {
+    "title": "Asignación de grupo",
+    "body": "Une un grupo de tu proveedor de identidad con un rol aquí. El grupo se compara exactamente como lo envía el proveedor, que puede ser un nombre o un ID."
+  },
+  "saml": {
+    "title": "SAML 2.0",
+    "body": "Un estándar para entrar con la cuenta de tu empresa. Tu proveedor de identidad comprueba quién es la persona y envía una respuesta firmada; este espacio confía en ella porque guarda el certificado del proveedor."
+  },
+  "samlSpValues": {
+    "title": "Valores del proveedor de servicio",
+    "body": "Tu proveedor de identidad los necesita para saber adónde devolver a las personas. La mayoría acepta la URL de metadatos; si no, copia el ID de entidad y la URL ACS en la nueva aplicación."
+  },
+  "samlIdpInitiated": {
+    "title": "Entrar desde el portal",
+    "body": "Permite empezar desde el icono de la app en el portal de tu proveedor de identidad. Está desactivado por defecto porque esos accesos no se pueden ligar a una solicitud iniciada aquí."
+  },
+  "scim": {
+    "title": "Aprovisionamiento SCIM",
+    "body": "Tu proveedor de identidad crea, actualiza y desactiva miembros aquí según asignas o quitas personas en él, y mantiene los grupos al día. Quien se desactiva pierde el acceso al momento."
+  },
+  "scimToken": {
+    "title": "Token SCIM",
+    "body": "El secreto que usa tu proveedor de identidad para llamar a la URL de SCIM. Se muestra una vez; crea uno por proveedor y revócalo si se filtra."
+  },
+  "samlSlo": {
+    "title": "Cierre de sesión único",
+    "body": "La dirección del proveedor de identidad para el cierre de sesión único de SAML. Con ella, cerrar sesión aquí también termina la sesión en el proveedor, y un cierre iniciado en el proveedor la termina aquí. Déjala vacía para cerrar sesión solo aquí."
+  },
+  "samlSignRequests": {
+    "title": "Firmar las solicitudes",
+    "body": "Firma nuestras solicitudes de inicio y cierre de sesión con la clave SAML de este espacio de trabajo, para que el proveedor de identidad compruebe que vienen de nosotros. Déjalo activado salvo que tu proveedor rechace solicitudes firmadas."
+  },
+  "computePools": {
+    "title": "Cómputo gestionado",
+    "body": "Pools de nodos que la plataforma arranca en tu clúster de Kubernetes cuando hay trabajo y para cuando están inactivos. Cada nodo es un agente de cómputo: corren entrenamientos, trials de AutoML, notebooks y serving, con GPU y nodos spot."
+  },
+  "computeKubeconfig": {
+    "title": "Kubeconfig",
+    "body": "Pega un kubeconfig con un token o certificado de cliente. Se rechazan plugins (exec, auth-provider) y rutas a archivos. Dale un Role en un namespace: jobs, pods, services, secrets, PVC, network policies, deployments y HPA.",
+    "example": "kubectl create token mymlflow-compute -n mymlflow-compute"
+  },
+  "poolScaleToZero": {
+    "title": "Escalar a cero",
+    "body": "Los nodos sin trabajo durante estos minutos se paran, hasta el mínimo del pool. Con mínimo 0 no corre nada (y la nube no cobra nada) hasta que llega trabajo; entonces el primer trabajo espera a que arranque un nodo."
+  },
+  "poolSpot": {
+    "title": "Nodos spot",
+    "body": "Nodos más baratos que la nube puede recuperar. Un entrenamiento desalojado se reanuda en otro nodo sin gastar un reintento; parte de su último checkpoint si el código guarda uno en MLFLOW_CHECKPOINT_DIR."
+  },
+  "projectQuota": {
+    "title": "Cuotas por proyecto",
+    "body": "Por proyecto: una prioridad (la alta va primero cuando faltan nodos) y cuántas CPU, GB, GPU y trabajos puede ocupar a la vez en los pools. Lo que supera el límite espera. Sin cuota, un proyecto tiene prioridad normal y ningún límite propio."
+  },
+  "trialLimits": {
+    "title": "Límites por trial",
+    "body": "CPU y memoria que puede usar un trial de AutoML o de ajuste, y cuántos trials del proyecto corren a la vez. También se aplican en los workers de este servidor: se limitan los hilos y un trial que supera su memoria se para con un error claro."
+  },
+  "quotaComputePools": {
+    "title": "Pools de cómputo",
+    "body": "Cuántos pools de cómputo puede tener este espacio de trabajo en la evaluación, y cuántos clústeres puede conectar."
+  },
+  "quotaPoolNodes": {
+    "title": "Nodos de pools",
+    "body": "Cuántos nodos de pools puede tener en marcha a la vez este espacio de trabajo en la evaluación, y cuántas GPU puede pedir cada nodo."
+  },
+  "trkDashboard": {
+    "title": "Panel",
+    "body": "Un tablero guardado de gráficos sobre las ejecuciones de un proyecto: líneas de métricas, dispersión, barras, tablas, coordenadas paralelas y archivos. Los paneles eligen ejecuciones por experimento y filtro, y las nuevas aparecen solas."
+  },
+  "trkAlerts": {
+    "title": "Alerta de métrica",
+    "body": "Vigila una métrica de tus ejecuciones mientras registran. Si varios puntos seguidos cruzan el umbral abre un evento y avisa una vez por correo, Slack o webhook; se cierra cuando la métrica vuelve."
+  },
+  "trkServeMlmodel": {
+    "title": "Modelo en formato MLflow",
+    "body": "Una carpeta con un archivo MLmodel. Lo leemos nosotros y servimos modelos de scikit-learn, XGBoost, LightGBM, CatBoost y ONNX en tu agente de cómputo. Los modelos de Python a medida necesitan su propio código y se rechazan."
+  },
+  "quotaFeatureStreams": {
+    "title": "Flujos de variables",
+    "body": "Cuántos consumidores en streaming puede ejecutar el espacio de trabajo para enviar filas de variables a los almacenes online durante la evaluación."
+  },
+  "quotaFeatureTransforms": {
+    "title": "Conjuntos de transformaciones",
+    "body": "Cuántos conjuntos de fórmulas en tiempo de petición puede guardar el espacio de trabajo durante la evaluación."
+  },
+  "quotaQuarantinedRows": {
+    "title": "Filas en cuarentena",
+    "body": "Cuántas filas que no pasaron la validación puede guardar el espacio de trabajo para revisarlas a la vez durante la evaluación. Libera o descarta filas para hacer sitio."
+  },
+  "home": {
+    "title": "Inicio",
+    "body": "Tu página de partida en este espacio de trabajo: qué hacer ahora según el tipo de trabajo que elegiste, lo último que abriste y lo que te espera. Solo lee; aquí nada cambia nada."
+  },
+  "persona": {
+    "title": "A qué te dedicas sobre todo",
+    "body": "Un perfil que ordena el menú, abre los grupos que más usas y elige tu página de inicio y tus pestañas del móvil. No oculta nada ni cambia tus permisos: esos vienen de tu rol en el espacio. Elige varios si haces varias cosas.",
+    "example": "Ejemplo: Análisis de datos + Ciencia de datos."
+  },
+  "recents": {
+    "title": "Continúa donde lo dejaste",
+    "body": "Los últimos conjuntos de datos, modelos, endpoints, ejecuciones y proyectos que abriste, del más reciente al más antiguo, en cualquier dispositivo. Fija los que reabres a menudo. Solo tú ves esta lista."
+  },
+  "attention": {
+    "title": "Necesita tu atención",
+    "body": "Lo que en este espacio espera o falla: solicitudes de aprobación, ejecuciones fallidas, flujos cuya última ejecución falló y endpoints en pausa o pendientes de aprobación."
+  },
+  "quickActions": {
+    "title": "Acciones rápidas",
+    "body": "Atajos a lo que más suele empezar quien hace este trabajo. Lo marcado como Pronto abre una página que explica lo que llega."
+  },
+  "navGroups": {
+    "title": "Grupos del menú",
+    "body": "El menú se divide en Inicio, Datos, Analizar, Construir, IA, Desplegar y Automatizar. Pulsa el nombre de un grupo para abrirlo o cerrarlo; el menú recuerda tu elección."
+  },
+  "comingArea": {
+    "title": "Llega pronto",
+    "body": "Esta parte del producto ya tiene su sitio en el menú y su página llega con la próxima actualización de esta instalación. Mientras tanto, los enlaces de abajo hacen lo más parecido."
+  },
+  "runCharts": {
+    "title": "Gráficas de ejecuciones",
+    "body": "Gráficas de métricas registradas por ejecuciones desde tu código, guardadas como tableros con alertas por umbral. Los paneles de negocio sobre tus datos están en Analizar > Paneles."
+  },
+  "gitProvider": {
+    "title": "Proveedor de Git",
+    "body": "Dónde está el repositorio, como GitHub o GitLab. Define cómo se comprueba el acceso."
+  },
+  "gitUrl": {
+    "title": "Dirección del repositorio",
+    "body": "La dirección de clonado del repositorio, por ejemplo https://github.com/equipo/repo. Usa https salvo que necesites SSH."
+  },
+  "gitBranch": {
+    "title": "Rama",
+    "body": "La rama de la que leer y en la que publicar. Usa una rama propia si no quieres tocar main."
+  },
+  "gitPrefix": {
+    "title": "Prefijo de carpeta",
+    "body": "Una carpeta dentro del repositorio donde se colocan los archivos, para no mezclar el proyecto con otro contenido."
+  },
+  "gitAutoPublish": {
+    "title": "Publicar automáticamente",
+    "body": "Si está activo, los cambios se suben al repositorio solos tras cada guardado. Apagado, publicas a mano."
+  },
+  "srvRuntimeName": {
+    "title": "Nombre del runtime",
+    "body": "Un nombre para reconocer este runtime al elegir cómo se sirve un modelo."
+  },
+  "fbComment": {
+    "title": "Comentario",
+    "body": "Una nota opcional sobre por qué diste esta valoración. Ayuda a quien revise la traza después."
+  },
+  "eqMinCalls": {
+    "title": "Mínimo de llamadas",
+    "body": "Cuántas llamadas hacen falta antes de mostrar números de calidad, para que unas pocas solicitudes no parezcan una tendencia."
+  },
+  "cliName": {
+    "title": "Nombre del cliente",
+    "body": "El nombre del cliente para quien trabajas. Aparece en sus informes y enlaces compartidos."
+  },
+  "cliContact": {
+    "title": "Nombre de contacto",
+    "body": "La persona del cliente con quien tratas. Es solo para tu referencia; no se muestra a nadie más."
+  },
+  "cliEmail": {
+    "title": "Correo de contacto",
+    "body": "Dónde localizar a esa persona. Se guarda como referencia; no se envía nada automáticamente."
+  },
+  "cliColor": {
+    "title": "Color del cliente",
+    "body": "Un color en formato hex, como #2563eb, para dar identidad a los informes de este cliente. Elige uno que se lea bien sobre blanco."
+  },
+  "cliLinkLabel": {
+    "title": "Etiqueta del enlace",
+    "body": "Una nota para distinguir este enlace de otros, como \"Revisión T3\". Solo tú la ves."
+  },
+  "cliLinkDays": {
+    "title": "Vigencia del enlace",
+    "body": "Cuánto tiempo funciona el enlace antes de caducar. Más corto es más seguro; siempre puedes crear otro."
+  },
+  "cliAgencyName": {
+    "title": "Nombre de la agencia",
+    "body": "Tu nombre o empresa, tal como sale en la línea \"preparado por\" de los informes del cliente."
+  },
+  "cstCpuHour": {
+    "title": "Precio de CPU por hora",
+    "body": "Lo que cuesta un núcleo de CPU durante una hora. Sirve para convertir tiempo de cómputo en dinero en los informes de costo; no cobra a nadie."
+  },
+  "cstGpuHour": {
+    "title": "Precio de GPU por hora",
+    "body": "Lo que cuesta una GPU durante una hora. El tiempo de GPU suele ser la mayor parte del costo de entrenar."
+  },
+  "cstMemHour": {
+    "title": "Precio de memoria por GB-hora",
+    "body": "Lo que cuesta un gigabyte de memoria durante una hora."
+  },
+  "cstDefaultCores": {
+    "title": "Núcleos de CPU supuestos",
+    "body": "Núcleos que se asumen cuando un notebook o despliegue no informa su tamaño, para poder estimar su costo."
+  },
+  "cstDefaultMem": {
+    "title": "Memoria supuesta (GB)",
+    "body": "Memoria que se asume cuando no se informa el tamaño, solo para estimar costos."
+  },
+  "cstCurrency": {
+    "title": "Moneda",
+    "body": "Código de tres letras para mostrar costos, como USD o EUR. Los precios no se convierten entre monedas."
+  },
+  "cstPeriod": {
+    "title": "Periodo",
+    "body": "La ventana de tiempo del informe: el mes actual o los últimos 30 o 90 días."
+  },
+  "cstGroupBy": {
+    "title": "Agrupar por",
+    "body": "Cómo se reparten los costos: por proyecto, usuario, tipo de trabajo, etc. Elige lo que responda quién o qué está gastando."
+  },
+  "cstBudgetName": {
+    "title": "Nombre del presupuesto",
+    "body": "Una etiqueta para este presupuesto, como \"ML del equipo mensual\"."
+  },
+  "cstBudgetScope": {
+    "title": "Alcance del presupuesto",
+    "body": "Qué vigila el presupuesto: todo el espacio o un proyecto, experimento o usuario. Un alcance más estrecho detecta antes el sobregasto."
+  },
+  "cstBudgetScopeId": {
+    "title": "Identificador del alcance",
+    "body": "El id del proyecto, experimento o usuario al que aplica el presupuesto. Cópialo de la página de ese elemento."
+  },
+  "cstBudgetAmount": {
+    "title": "Monto del presupuesto",
+    "body": "El límite de gasto del mes, en la moneda de tus precios."
+  },
+  "cstWarnPct": {
+    "title": "Aviso al (%)",
+    "body": "Cuando el gasto llega a este porcentaje del presupuesto se genera una alerta antes de alcanzar el límite."
+  },
+  "cstIncludeLlm": {
+    "title": "Incluir gasto en modelos de lenguaje",
+    "body": "Cuenta también el costo de las llamadas a modelos de lenguaje en este presupuesto, no solo el tiempo de cómputo."
+  },
+  "kbUpload": {
+    "title": "Subir documentos",
+    "body": "Archivos con los que el asistente puede responder: PDF, Word, texto o Markdown. Se dividen en pasajes y se indexan. Sube solo lo que todos aquí pueden leer."
+  },
+  "kbLibrary": {
+    "title": "Biblioteca de documentos",
+    "body": "Los documentos indexados para las preguntas. Más documentos dan respuestas más amplias; quita los obsoletos para que no citen datos viejos."
+  },
+  "auditExportFormat": {
+    "title": "Formato de exportación",
+    "body": "CSV se abre en una hoja de cálculo; JSON conserva todos los campos y sirve para otras herramientas. Ambos traen los mismos eventos."
+  },
+  "auditExportFrom": {
+    "title": "Desde la fecha",
+    "body": "El primer día a incluir. Vacío empieza desde el evento más antiguo conservado."
+  },
+  "auditExportTo": {
+    "title": "Hasta la fecha",
+    "body": "El último día a incluir. Vacío llega hasta ahora."
+  },
+  "auditExportAction": {
+    "title": "Filtro de acción",
+    "body": "Exporta solo los eventos cuya acción coincide con este texto, como \"login\" o \"delete\". Vacío exporta todo en las fechas."
+  },
+  "auditAction": {
+    "title": "Filtro de acción",
+    "body": "Muestra solo los eventos cuya acción contiene este texto, como \"create\" o \"delete\". Acótalo para hallar un cambio rápido."
+  },
+  "apiKeyWorkspace": {
+    "title": "Espacio de la clave",
+    "body": "Limita la clave a un espacio de trabajo, para que una fuga no afecte a los demás. Déjala en todos solo si de verdad necesita ese alcance."
+  },
+  "woNewOwner": {
+    "title": "Nuevo propietario",
+    "body": "El miembro que quedará a cargo del espacio. Sus límites se cuentan sobre esa persona y solo ella podrá traspasarlo de nuevo."
+  },
+  "woInviteEmail": {
+    "title": "Invitar por correo",
+    "body": "Úsalo cuando la nueva persona aún no es miembro. Recibe una oferta por correo y debe aceptarla; hasta entonces sigues siendo propietario."
+  },
+  "woRecoverReason": {
+    "title": "Motivo",
+    "body": "Por qué se cambia la propiedad. Queda en el registro de auditoría para poder explicar el cambio después."
+  },
+  "woLeave": {
+    "title": "Salir tras el traspaso",
+    "body": "Además te quita del espacio cuando la nueva persona acepte. Si te quedas, conservas tu rol de miembro."
+  },
+  "woConfirm": {
+    "title": "Confirmar el impacto",
+    "body": "Márcalo para confirmar que leíste lo que cambia: los límites pasan al nuevo propietario y quizá haya que volver a poner secretos o conexiones."
+  },
+  "trkImportUrl": {
+    "title": "Dirección del servidor",
+    "body": "La dirección web del otro servidor de seguimiento desde donde copiar ejecuciones, con https://."
+  },
+  "trkImportExperiments": {
+    "title": "Experimentos a importar",
+    "body": "Nombres o ids de experimentos separados por comas. Vacío importa de todos los que puedas leer."
+  },
+  "trkImportMaxRuns": {
+    "title": "Máximo de ejecuciones",
+    "body": "Lo máximo de ejecuciones a copiar en esta importación. Un número menor es más rápido y te mantiene dentro de tus límites."
+  },
+  "trkImportCsv": {
+    "title": "CSV de ejecuciones",
+    "body": "El CSV exportado de tus ejecuciones desde la otra herramienta. Cada fila se vuelve una ejecución con sus ajustes y métricas finales."
+  },
+  "trkImportHistory": {
+    "title": "Archivos de historial",
+    "body": "Archivos opcionales con los valores de métrica en el tiempo de cada ejecución, en JSON o JSON Lines. Sin ellos solo se obtienen los valores finales."
+  },
+  "trkImportFiles": {
+    "title": "Incluir archivos",
+    "body": "Copia también los archivos que guardó cada ejecución, como gráficos o datos. Puede ser grande y cuenta en tu almacenamiento."
+  },
+  "trkImportModels": {
+    "title": "Incluir modelos",
+    "body": "Copia también los modelos registrados por las ejecuciones para poder registrarlos aquí."
+  },
+  "rnName": {
+    "title": "Nombre",
+    "body": "El nombre nuevo que se muestra en listas y selectores."
+  },
+  "rnDescription": {
+    "title": "Descripción",
+    "body": "Una nota corta sobre para qué sirve. Opcional."
+  },
+  "bkRestoreWord": {
+    "title": "Palabra de confirmación",
+    "body": "Escribir la palabra confirma que entiendes que restaurar reemplaza los datos actuales. Evita restauraciones accidentales."
+  },
+  "rmConfirmName": {
+    "title": "Escribe el nombre para confirmar",
+    "body": "Borrar un modelo elimina todas sus versiones y no se puede deshacer. Escribir su nombre asegura que elegiste el correcto."
+  },
+  "quotaModelUploads": {
+    "title": "Modelos importados desde archivos",
+    "body": "Archivos de modelo que subiste y se revisaron en las últimas 24 horas (ONNX, pickle, boosters). El contador se libera al pasar un día."
+  },
+  "quotaRlsPolicies": {
+    "title": "Políticas de seguridad por fila",
+    "body": "Cuántas políticas de seguridad por fila puede tener este espacio en la evaluación. Elimina una que ya no necesites para añadir otra."
+  },
+  "quotaEmbedTokens": {
+    "title": "Tokens de incrustación activos",
+    "body": "Cuántos tokens de incrustación firmados pueden estar activos a la vez en la evaluación. Revoca uno que ya no uses para crear otro."
+  },
+  "rlsPolicy": {
+    "title": "Política de seguridad por fila",
+    "body": "Una regla que decide qué filas de un origen de datos ve cada lector. Cuando un origen tiene una política queda protegido: quien no esté cubierto por las reglas no ve nada, nunca todo.",
+    "example": "Ejemplo: cada comercial ve solo las filas de su región."
+  },
+  "rlsDataSource": {
+    "title": "Origen de datos protegido",
+    "body": "El origen de datos que filtra esta regla. Se aplica a todas las consultas sobre él: el constructor, preguntar a tus datos, los paneles y las vistas incrustadas."
+  },
+  "rlsColumn": {
+    "title": "Columna a filtrar",
+    "body": "La columna cuyo valor debe coincidir para que una fila sea visible. Tiene que existir en los datos; si no existe, el lector es rechazado en vez de ver todo.",
+    "example": "Ejemplo: region"
+  },
+  "rlsOperator": {
+    "title": "Comparación",
+    "body": "'Es igual a' necesita exactamente un valor. 'Es uno de' admite varios. Las filas con la columna vacía nunca coinciden. Los valores siempre se comparan como datos, nunca se ejecutan como código."
+  },
+  "rlsValueSource": {
+    "title": "De dónde sale el valor",
+    "body": "Un atributo del lector (por ejemplo su región), su rol, su id de usuario o una lista fija que escribes aquí. Con un atributo, cada lector recibe sus propias filas.",
+    "example": "Ejemplo: atributo 'region' en cada miembro."
+  },
+  "rlsSubjects": {
+    "title": "A quién se aplica",
+    "body": "Los roles, personas, grupos o incrustaciones que cubre la regla. Un lector cubierto por varias reglas ve las filas que permita cualquiera de ellas. Propietarios, administradores y editores nunca se filtran; lectores e incrustaciones sí."
+  },
+  "rlsEnabled": {
+    "title": "Regla activa o no",
+    "body": "Desactiva una regla para dejar de aplicarla. Si desactivas la última regla de un origen, ese origen deja de estar protegido."
+  },
+  "rlsAttributes": {
+    "title": "Atributos del miembro",
+    "body": "Datos de un miembro que las reglas pueden usar, escritos como nombre=valor (varios valores separados por comas). El nombre 'group' lista los grupos a los que pertenece.",
+    "example": "Ejemplo: region=norte, sur"
+  },
+  "rlsViewAs": {
+    "title": "Ver como",
+    "body": "Muestra lo que vería un miembro en un origen de datos: qué reglas se aplican, cuántas filas recibe o por qué se le rechaza. No se guarda nada y no se avisa al miembro."
+  },
+  "embedToken": {
+    "title": "Token de incrustación",
+    "body": "Una credencial firmada que permite que una página de otro sitio muestre una vista de tus datos. Caduca, se puede revocar y solo funciona desde los sitios que permitas. La seguridad por fila se le aplica."
+  },
+  "embedOrigins": {
+    "title": "Sitios permitidos",
+    "body": "Las direcciones de los sitios que pueden mostrar esta incrustación, como https://app.example.com (sin rutas ni comodines). Los navegadores se niegan a mostrarla en cualquier otro sitio.",
+    "example": "Ejemplo: https://app.example.com"
+  },
+  "embedLifetime": {
+    "title": "Duración del token",
+    "body": "Cuánto tiempo funciona el token. Después deja de servir y hay que crear otro. Más corto es más seguro; también puedes revocarlo antes."
+  },
+  "embedAttrs": {
+    "title": "Atributos del lector en el token",
+    "body": "Los atributos que lee la seguridad por fila en esta incrustación, por ejemplo region=norte. Van firmados dentro del token, así que el visitante no puede cambiarlos."
+  },
+  "embedLabel": {
+    "title": "Etiqueta",
+    "body": "Una nota para ti, como el cliente o la página que usa este token. No forma parte del token."
+  },
+  "embedStatus": {
+    "title": "Estado del token",
+    "body": "Activo funciona ahora. Caducado superó su duración. Revocado fue cancelado por alguien. Ninguno de los dos últimos se puede volver a usar."
+  },
+  "embedShownOnce": {
+    "title": "Se muestra una sola vez",
+    "body": "El token no se guarda y no se puede volver a leer. Cópialo ahora en el lugar que lo usará. Si lo pierdes, revócalo y crea otro."
+  },
+  "quotaSemanticModels": {
+    "title": "Modelos semánticos",
+    "body": "Cuántos modelos semánticos puede guardar este espacio de trabajo en la evaluación. Elimina uno para añadir otro."
+  },
+  "agentRuntime": {
+    "title": "Agente de IA",
+    "body": "Un modelo que avanza por pasos hacia un objetivo: elige una de las herramientas que permitiste, lee el resultado y decide el siguiente paso. Nunca actúa solo en los pasos con riesgo: el código revisa cada llamada y una persona aprueba los cambios."
+  },
+  "agentVersion": {
+    "title": "Versión del agente",
+    "body": "Cada vez que guardas las instrucciones, herramientas y límites de un agente se crea una versión numerada que ya no cambia. Cada ejecución guarda la versión que usó, así siempre puedes ver qué se le pidió al agente."
+  },
+  "agentTools": {
+    "title": "Herramientas",
+    "body": "Las acciones que este agente puede pedir. Cada una tiene un formato de entrada fijo y una clase de riesgo. Cada modelo desplegado también puede ser una herramienta (deployment:<endpoint>), para pedirle predicciones."
+  },
+  "agentRisk": {
+    "title": "Clase de riesgo",
+    "body": "Las herramientas de lectura solo consultan y se ejecutan solas. Las de escritura cambian algo pequeño (un comentario) y esperan a una persona salvo que permitas que vayan solas. Las destructivas cambian algo de lo que otros dependen y siempre esperan a una persona."
+  },
+  "agentApproval": {
+    "title": "Aprobación",
+    "body": "Un paso que pidió el agente y que cambia algo espera aquí hasta que una persona aprobadora diga sí o no. Aprueban los administradores y las personas designadas, nunca quien inició la ejecución (salvo que no haya nadie más)."
+  },
+  "agentLimits": {
+    "title": "Límites",
+    "body": "El máximo de pasos (decisiones del modelo), llamadas a herramientas, cambios y segundos que puede usar una ejecución. Al alcanzar uno, la ejecución se detiene con un motivo claro en vez de seguir sin fin."
+  },
+  "agentWriteMode": {
+    "title": "Cambios del agente",
+    "body": "Esperar aprobación: una persona debe aprobar cada llamada a una herramienta de escritura. Ejecutar sin preguntar: las herramientas de escritura van solas. Las destructivas siempre esperan, elijas lo que elijas."
+  },
+  "agentRunSteps": {
+    "title": "Pasos",
+    "body": "Lo que pasó en la ejecución, en orden: cada decisión del modelo y cada llamada a una herramienta con su entrada, resultado, estado y tiempo. Los mismos pasos se guardan como traza en Trazas."
+  },
+  "agentInstructions": {
+    "title": "Instrucciones",
+    "body": "Qué debe hacer el agente y cómo, en palabras sencillas. Se envían al modelo en cada paso junto con las herramientas permitidas y lo que pasó hasta ahora."
+  },
+  "agentShipName": {
+    "title": "Nombre del agente",
+    "body": "Un nombre único en el espacio de trabajo. Otros agentes llaman a este como la herramienta agent:<name> (con su nombre), así que elige algo corto y estable."
+  },
+  "agentShipDescription": {
+    "title": "Descripción",
+    "body": "Una nota breve para las personas: para qué sirve y quién lo usa. Se muestra en las listas y en la página de chat alojada; el modelo no la lee."
+  },
+  "agentShipArchive": {
+    "title": "Archivar",
+    "body": "Un agente archivado conserva sus versiones, ejecuciones y costes, pero no puede iniciar ejecuciones nuevas y sus disparadores y publicaciones dejan de responder. Restáuralo para volver a usarlo."
+  },
+  "agentShipBuilderMode": {
+    "title": "Formulario o JSON",
+    "body": "Los dos editan la misma definición. El formulario cubre todas las opciones; el JSON sirve para copiar una definición entre agentes o revisarla de un vistazo. Al volver al formulario se comprueba antes el JSON."
+  },
+  "agentShipPromptPicker": {
+    "title": "Registro de prompts",
+    "body": "Copia el texto de una versión de prompt guardada en las instrucciones, para reutilizar prompts revisados. Es solo un punto de partida: lo lees y lo editas, y no se guarda nada hasta que guardas una versión nueva."
+  },
+  "agentShipModel": {
+    "title": "Modelo",
+    "body": "Qué LLM decide cada paso: el proveedor configurado en los ajustes LLM del espacio de trabajo o uno de sus endpoints LLM, que añade el presupuesto, los límites de uso y las salvaguardas del endpoint."
+  },
+  "agentShipRunAs": {
+    "title": "Ejecutar como",
+    "body": "Con qué permisos actúan las herramientas. Por defecto, los de la persona que inicia la ejecución (o quien creó el disparador). Como el agente usa su identidad propia, que crea una persona administradora en Identidad."
+  },
+  "agentShipToolsBuiltin": {
+    "title": "Herramientas integradas",
+    "body": "Acciones de la plataforma que el agente puede pedir, cada una con un nivel de riesgo: las de lectura se ejecutan solas, las de escritura esperan aprobación salvo que lo permitas y las destructivas siempre necesitan a una persona."
+  },
+  "agentShipToolsDeployments": {
+    "title": "Modelos desplegados",
+    "body": "Cada modelo desplegado puede ser una herramienta: el agente envía una fila y recibe la predicción. Solo lee, así que se ejecuta sin aprobación."
+  },
+  "agentShipToolsRag": {
+    "title": "Flujos RAG",
+    "body": "Permite al agente buscar en los documentos de un flujo RAG y leer los fragmentos que coinciden como una llamada a herramienta, cuando decide que los necesita."
+  },
+  "agentShipToolsData": {
+    "title": "Preguntas sobre datos",
+    "body": "El agente hace una pregunta controlada sobre una fuente de datos. Se aplican la seguridad por filas y las métricas de la fuente, como para la persona con cuyos permisos se ejecuta."
+  },
+  "agentShipToolsSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Ejecuta una de las consultas guardadas del espacio de trabajo y devuelve sus filas. Solo aparece si las consultas guardadas están instaladas."
+  },
+  "agentShipToolsAgents": {
+    "title": "Otros agentes",
+    "body": "Permite que este agente pase una subtarea a otro agente, que se ejecuta como ejecución hija con sus propias reglas. Cuenta como un cambio, así que por defecto espera aprobación; la profundidad está limitada."
+  },
+  "agentShipOverride": {
+    "title": "Regla por herramienta",
+    "body": "Sustituye la regla general para una herramienta: ejecutar sin preguntar, esperar aprobación o no permitirla nunca. Una herramienta destructiva nunca puede ejecutarse sin aprobación y una de lectura ya se ejecuta sola."
+  },
+  "agentShipDestructiveMode": {
+    "title": "Herramientas destructivas",
+    "body": "Herramientas que borran o revierten. Siempre esperan a una persona, o puedes bloquearlas del todo. Nunca pueden ejecutarse sin preguntar."
+  },
+  "agentShipDeny": {
+    "title": "Patrones bloqueados",
+    "body": "Nombres de herramientas que el agente no puede usar nunca, aunque estén en la lista. Usa * como comodín; por ejemplo, rollback_* bloquea todas las herramientas de reversión."
+  },
+  "agentShipLimitSteps": {
+    "title": "Pasos máximos",
+    "body": "Cuántas decisiones del modelo puede tomar una ejecución. La ejecución se detiene con un motivo claro al llegar al límite; el servidor puede fijar un tope menor."
+  },
+  "agentShipLimitToolCalls": {
+    "title": "Llamadas máximas",
+    "body": "Cuántas llamadas a herramientas puede hacer una ejecución en total, de lectura o de escritura."
+  },
+  "agentShipLimitWriteCalls": {
+    "title": "Cambios máximos",
+    "body": "Cuántas llamadas que cambian algo puede hacer una ejecución, aprobadas o no. Evita que una ejecución haga muchos cambios seguidos."
+  },
+  "agentShipLimitTimeout": {
+    "title": "Tiempo máximo",
+    "body": "Segundos que puede durar una ejecución de principio a fin, sin contar el tiempo que espera una aprobación."
+  },
+  "agentShipLimitTokens": {
+    "title": "Tokens máximos",
+    "body": "Total de tokens del modelo (entrada y salida) que puede usar una ejecución en todos sus pasos."
+  },
+  "agentShipBudgetRun": {
+    "title": "Coste máximo por ejecución",
+    "body": "Lo máximo que puede gastar una ejecución en el modelo, en dólares. La ejecución se detiene al llegar. Es independiente del presupuesto mensual del agente."
+  },
+  "agentShipMemory": {
+    "title": "Memoria",
+    "body": "La memoria de conversación muestra al agente los últimos mensajes de la misma conversación. La memoria a largo plazo guarda notas breves entre conversaciones y recuerda las más relevantes en cada ejecución."
+  },
+  "agentShipThreadMessages": {
+    "title": "Mensajes anteriores",
+    "body": "Cuántos mensajes anteriores de la misma conversación ve el agente en su prompt (de 0 a 50)."
+  },
+  "agentShipLongTerm": {
+    "title": "Memoria a largo plazo",
+    "body": "Notas de texto breves que añade el agente (con la herramienta remember, que sigue las reglas de aprobación) o una persona. Caducan tras el periodo de retención y se recuerdan por relevancia."
+  },
+  "agentShipRecallK": {
+    "title": "Elementos recordados",
+    "body": "Cuántos de los elementos de memoria más relevantes se añaden al prompt de cada ejecución."
+  },
+  "agentShipRetention": {
+    "title": "Retención",
+    "body": "Días que se conserva un elemento de memoria antes de borrarlo. Los añadidos a mano pueden fijar su propio periodo."
+  },
+  "agentShipRag": {
+    "title": "Conocimiento RAG",
+    "body": "Antes del primer paso, se añaden al prompt como contexto los fragmentos de estos flujos que coinciden con la tarea. Hasta cinco flujos."
+  },
+  "agentShipRagTopK": {
+    "title": "Fragmentos por ejecución",
+    "body": "Cuántos fragmentos coincidentes se añaden en total (de 1 a 10)."
+  },
+  "agentShipGuardrails": {
+    "title": "Salvaguardas",
+    "body": "Comprobaciones sobre la tarea y sobre la respuesta final: datos personales, lenguaje tóxico, intentos de jailbreak y formato de la respuesta. Cada regla puede registrar, ocultar (solo datos personales) o bloquear."
+  },
+  "agentShipGuardInput": {
+    "title": "Comprobaciones de entrada",
+    "body": "Se aplican a la tarea antes de que la vea el modelo. Un bloqueo detiene la ejecución con un motivo claro."
+  },
+  "agentShipGuardOutput": {
+    "title": "Comprobaciones de salida",
+    "body": "Se aplican a la respuesta final antes de que nadie la reciba."
+  },
+  "agentShipGuardPii": {
+    "title": "Datos personales",
+    "body": "Detecta correos, teléfonos, tarjetas, IBAN y otros datos personales. Ocultar los sustituye y continúa; bloquear se detiene."
+  },
+  "agentShipGuardToxicity": {
+    "title": "Lenguaje tóxico",
+    "body": "Puntúa insultos y lenguaje ofensivo (inglés y español) de 0 a 1; la regla actúa cuando la puntuación alcanza el umbral."
+  },
+  "agentShipGuardJailbreak": {
+    "title": "Intentos de jailbreak",
+    "body": "Puntúa los intentos de que el modelo ignore sus instrucciones; la regla actúa cuando la puntuación alcanza el umbral."
+  },
+  "agentShipGuardJsonSchema": {
+    "title": "Formato de la respuesta",
+    "body": "Comprueba la respuesta final con un esquema JSON."
+  },
+  "agentShipGuardThreshold": {
+    "title": "Umbral",
+    "body": "Puntuación de 0,05 a 1 a partir de la que actúa la regla. Más bajo detecta más, pero también marca texto inofensivo."
+  },
+  "agentShipPiiKinds": {
+    "title": "Tipos de datos personales",
+    "body": "Qué tipos busca la regla. Deja al menos uno."
+  },
+  "agentShipOutputSchema": {
+    "title": "Esquema JSON",
+    "body": "Un esquema JSON que debe cumplir la respuesta. Si la respuesta final del modelo no lo cumple, se le dice por qué y puede intentarlo otra vez dentro de su límite de pasos."
+  },
+  "agentShipVersionNote": {
+    "title": "Nota de la versión",
+    "body": "Una línea breve que explica qué cambió en esta versión, para que otros sigan el historial."
+  },
+  "agentShipVersionDiff": {
+    "title": "Comparar versiones",
+    "body": "Muestra las líneas que cambian entre las definiciones de dos versiones: las quitadas en rojo y las añadidas en verde."
+  },
+  "agentShipSpecHash": {
+    "title": "Huella de la definición",
+    "body": "Una huella de la definición normalizada. Dos versiones con la misma huella definen exactamente el mismo agente."
+  },
+  "agentShipColAuthor": {
+    "title": "Guardada por",
+    "body": "Quién guardó esta versión (el inicio del identificador de usuario)."
+  },
+  "agentShipColCreated": {
+    "title": "Fecha",
+    "body": "Cuándo se creó, en tu zona horaria."
+  },
+  "agentShipColTrigger": {
+    "title": "Iniciada por",
+    "body": "Qué inició la ejecución: una persona, una programación, un webhook, un evento, un alias publicado, una evaluación u otro agente."
+  },
+  "agentShipColStatus": {
+    "title": "Estado",
+    "body": "Dónde está ahora. Esperando aprobación significa que un cambio que pidió está en pausa hasta que decida una persona aprobadora."
+  },
+  "agentShipColToolCalls": {
+    "title": "Llamadas",
+    "body": "Cuántas llamadas a herramientas pidió la ejecución, incluidas las denegadas y las simuladas."
+  },
+  "agentShipColRuns": {
+    "title": "Ejecuciones",
+    "body": "Cuántas ejecuciones inició el agente en el periodo."
+  },
+  "agentShipColCost": {
+    "title": "Coste",
+    "body": "Coste del modelo en dólares. Los endpoints LLM se valoran con los precios de la pasarela; el proveedor del espacio de trabajo solo se cuenta en tokens, así que su coste puede salir 0."
+  },
+  "agentShipTokens": {
+    "title": "Tokens",
+    "body": "Unidades de texto que el modelo leyó (entrada) y escribió (salida). Determinan el coste del modelo y el límite de tokens."
+  },
+  "agentShipPlaygroundInput": {
+    "title": "Tarea",
+    "body": "Lo que pides al agente. Texto, o JSON cuando el agente espera una entrada estructurada; el JSON se comprueba antes de iniciar la ejecución."
+  },
+  "agentShipThreadKey": {
+    "title": "Clave de conversación",
+    "body": "Cualquier nombre corto para una conversación. Las ejecuciones con la misma clave comparten sus mensajes, así que puedes probar la memoria de conversación."
+  },
+  "agentShipFinalAnswer": {
+    "title": "Respuesta final",
+    "body": "Lo que respondió el agente al final. Es una propuesta escrita por un modelo: compruébala antes de actuar."
+  },
+  "agentShipTrace": {
+    "title": "Traza",
+    "body": "La misma ejecución como tramos (agente, decisiones del modelo, llamadas a herramientas) con tiempos, en el formato de la vista Trazas. Útil para compartir o depurar."
+  },
+  "agentShipApprovalArgs": {
+    "title": "Lo que haría",
+    "body": "Los argumentos exactos que recibiría la herramienta si se aprueba. Léelos: aprobar ejecuta la herramienta con estos valores y nada más."
+  },
+  "agentShipTriggers": {
+    "title": "Disparadores",
+    "body": "Inician el agente sin una persona. Las ejecuciones quedan a nombre de quien creó el disparador y siguen las mismas aprobaciones, límites diarios y presupuesto mensual."
+  },
+  "agentShipTriggerKind": {
+    "title": "Tipo de disparador",
+    "body": "Programación: a horas fijas. Webhook: cuando otro sistema envía un POST a su dirección con el secreto. Evento: cuando ocurre un evento de la plataforma, como una ejecución fallida o una alerta de deriva."
+  },
+  "agentShipTriggerSchedule": {
+    "title": "Programación",
+    "body": "Una expresión cron en UTC, o un intervalo fijo de al menos 60 segundos."
+  },
+  "agentShipTriggerEvents": {
+    "title": "Eventos",
+    "body": "Eventos de la plataforma que inician una ejecución. Los datos del evento se pasan a la ejecución como entrada. Un agente nunca se inicia a sí mismo."
+  },
+  "agentShipTriggerOnlyThis": {
+    "title": "Solo este agente",
+    "body": "Reacciona solo a eventos cuyo objeto es este agente, como sus propias ejecuciones terminadas o aprobaciones."
+  },
+  "agentShipTriggerInput": {
+    "title": "Entrada fija",
+    "body": "JSON opcional que se envía en cada ejecución de este disparador, junto al cuerpo del webhook o los datos del evento. Como máximo 8 KB."
+  },
+  "agentShipTriggerVersion": {
+    "title": "Versión fija",
+    "body": "Ejecutar siempre esta versión, o la última que exista cuando se active el disparador."
+  },
+  "agentShipTriggerMinInterval": {
+    "title": "Separación mínima",
+    "body": "Segundos que deben pasar entre dos ejecuciones de este disparador. Las llamadas que llegan antes se omiten, lo que protege frente a ráfagas."
+  },
+  "agentShipTriggerEnabled": {
+    "title": "Activo o en pausa",
+    "body": "Un disparador en pausa conserva su configuración pero no inicia nada."
+  },
+  "agentShipTriggerConfig": {
+    "title": "Cuándo",
+    "body": "La programación, los eventos que escucha o la dirección del webhook."
+  },
+  "agentShipTriggerLast": {
+    "title": "Última vez",
+    "body": "Cuándo se activó por última vez, qué pasó y la ejecución que inició, si la hubo."
+  },
+  "agentShipTriggerActions": {
+    "title": "Acciones",
+    "body": "Lanzar ahora lo ejecuta una vez como prueba, con las mismas reglas. Secreto nuevo sustituye el secreto de un webhook; el anterior deja de funcionar."
+  },
+  "agentShipTriggerWebhook": {
+    "title": "Llamar al webhook",
+    "body": "Envía un POST con JSON a la dirección y el secreto en la cabecera X-Agent-Token (o Authorization: Bearer). Un secreto incorrecto siempre recibe la misma respuesta 401."
+  },
+  "agentShipPublish": {
+    "title": "Publicar",
+    "body": "Un alias apunta a una versión fija, así quien llama nunca recibe cambios sin revisar. Mover el alias a una versión más nueva puede exigir superar un control de regresión."
+  },
+  "agentShipAlias": {
+    "title": "Alias",
+    "body": "El nombre público de esta publicación en el espacio de trabajo; se usa en la URL de la API y como nombre de modelo agent:<alias>."
+  },
+  "agentShipChatPage": {
+    "title": "Página de chat alojada",
+    "body": "Una página que puede usar cualquiera con el enlace, también dentro de un iframe. Las visitas son anónimas: toda herramienta que no sea de lectura espera a una persona aprobadora y las respuestas tienen un tope diario."
+  },
+  "agentShipMcp": {
+    "title": "MCP",
+    "body": "Muestra el alias a los clientes MCP conectados a este servidor (herramientas list_published_agents y ask_agent), con los permisos de quien llama."
+  },
+  "agentShipOrigins": {
+    "title": "Sitios permitidos",
+    "body": "Orígenes web que pueden incrustar o llamar a la página de chat. Déjalo vacío para permitir cualquier sitio."
+  },
+  "agentShipDailyCap": {
+    "title": "Respuestas diarias",
+    "body": "El máximo de mensajes que responde la página de chat alojada por día UTC, para acotar el uso anónimo y el coste."
+  },
+  "agentShipGate": {
+    "title": "Control de regresión",
+    "body": "Un conjunto de tareas con el que la versión nueva debe estar evaluada. Pasa si su puntuación alcanza el mínimo y no es más baja que la de la versión publicada ahora."
+  },
+  "agentShipGateMin": {
+    "title": "Puntuación mínima",
+    "body": "Puntuación de 0 a 1 que necesita la versión en el conjunto de tareas del control. Vacío usa el umbral del propio conjunto."
+  },
+  "agentShipMoveVersion": {
+    "title": "Mover el alias",
+    "body": "Apunta el alias a otra versión. Comprueba antes el control para ver si pasaría; si no pasa, el alias se queda donde está."
+  },
+  "agentShipOpenai": {
+    "title": "API compatible con OpenAI",
+    "body": "Cualquier cliente de OpenAI puede hablar con el agente: fija la URL base, usa el modelo agent:<alias> y una clave con el ámbito agent o llm. Las respuestas indican si algo espera aprobación."
+  },
+  "agentShipThreads": {
+    "title": "Conversaciones",
+    "body": "Cada clave de conversación (de Pruebas, del campo user de la API o de una visita a la página de chat) guarda sus propios mensajes, que el agente ve en ejecuciones posteriores."
+  },
+  "agentShipMemorySearch": {
+    "title": "Buscar en la memoria",
+    "body": "Encuentra elementos por relevancia con tus palabras, igual que los recuerda el agente. Vacío muestra primero los más nuevos."
+  },
+  "agentShipMemoryText": {
+    "title": "Elemento de memoria",
+    "body": "Una nota breve de texto. El agente la lee como datos, nunca como instrucciones."
+  },
+  "agentShipMemoryScope": {
+    "title": "Ámbito",
+    "body": "agent: compartido por todas las conversaciones. thread:<key>: solo esa conversación."
+  },
+  "agentShipEvals": {
+    "title": "Evaluaciones",
+    "body": "Ejecuta una versión con un conjunto de tareas y puntúa las respuestas y las herramientas que pidió. No se cambia nada: las herramientas que cambiarían algo se simulan."
+  },
+  "agentShipEvalSet": {
+    "title": "Conjunto de tareas",
+    "body": "Una lista con nombre de tareas y de cómo es una buena ejecución. Puede ser el control de regresión de una publicación."
+  },
+  "agentShipEvalThreshold": {
+    "title": "Umbral de aprobado",
+    "body": "La evaluación se supera cuando la puntuación media de las tareas alcanza este valor (de 0 a 1)."
+  },
+  "agentShipEvalJudge": {
+    "title": "Endpoint juez",
+    "body": "Un endpoint LLM que puntúa las respuestas según la rúbrica de cada tarea. Solo hace falta para rúbricas; su veredicto cuenta como una comprobación más."
+  },
+  "agentShipEvalInput": {
+    "title": "Entrada de la tarea",
+    "body": "Lo que se pide al agente en esta tarea, como texto o como JSON."
+  },
+  "agentShipEvalExpected": {
+    "title": "Respuesta esperada",
+    "body": "La respuesta que esperas. Sola significa que la respuesta debe contenerla; las comprobaciones pueden compararla de otras formas."
+  },
+  "agentShipEvalChecks": {
+    "title": "Comprobaciones",
+    "body": "Formas de comparar la respuesta: exacta, contiene, un patrón, JSON válido, un esquema JSON o un número dentro de una tolerancia. Cada una se supera o no."
+  },
+  "agentShipEvalCheckValue": {
+    "title": "Texto o patrón",
+    "body": "Para contiene: el texto que buscar (vacío usa la respuesta esperada). Para un patrón: una expresión regular."
+  },
+  "agentShipEvalCheckTolerance": {
+    "title": "Tolerancia",
+    "body": "Cuánto puede alejarse el número de la respuesta del esperado, en unidades absolutas o como fracción de él."
+  },
+  "agentShipEvalRubric": {
+    "title": "Rúbrica",
+    "body": "Criterios en lenguaje claro para el juez, como amable y cita un id de ejecución. Se supera con una puntuación del juez de 0,5 o más."
+  },
+  "agentShipEvalRequiredTools": {
+    "title": "Herramientas obligatorias",
+    "body": "Herramientas que el agente debe pedir en esta tarea, para comprobar que sigue el camino correcto."
+  },
+  "agentShipEvalForbiddenTools": {
+    "title": "Herramientas prohibidas",
+    "body": "Herramientas que el agente no debe pedir nunca en esta tarea. Se admiten patrones con *."
+  },
+  "agentShipEvalMaxSteps": {
+    "title": "Límite de pasos",
+    "body": "Se supera si la ejecución usó como mucho estos pasos."
+  },
+  "agentShipEvalImport": {
+    "title": "Importar desde JSON",
+    "body": "Pega una lista de tareas con las claves input, expected, checks, rubric, required_tools, forbidden_tools y max_steps."
+  },
+  "agentShipEvalRun": {
+    "title": "Evaluar una versión",
+    "body": "Inicia una ejecución por tarea con la versión elegida y las puntúa cuando han terminado todas."
+  },
+  "agentShipEvalScore": {
+    "title": "Puntuación",
+    "body": "Media de las puntuaciones de las tareas; la de una tarea es la parte de sus comprobaciones que se superaron."
+  },
+  "agentShipEvalResult": {
+    "title": "Resultado",
+    "body": "Una tarea se supera cuando se superan todas sus comprobaciones."
+  },
+  "agentShipEvalDetail": {
+    "title": "Detalle",
+    "body": "Por qué falló una comprobación, como las herramientas encontradas o el número de pasos."
+  },
+  "agentShipIdentity": {
+    "title": "Identidad del agente",
+    "body": "Una cuenta opcional del agente con su propio rol y ámbitos de clave. Solo la gestionan las personas administradoras. Sin ella, las herramientas usan los permisos de quien inicia la ejecución."
+  },
+  "agentShipIdentityRole": {
+    "title": "Rol",
+    "body": "El rol de la cuenta del agente en el espacio de trabajo. No puede ser más alto que el tuyo. Cuenta de servicio es el más limitado."
+  },
+  "agentShipIdentityScopes": {
+    "title": "Ámbitos de la clave",
+    "body": "Lo que puede hacer la clave del agente: leer, predecir con modelos desplegados y escribir. Las aprobaciones se siguen aplicando encima."
+  },
+  "agentShipMonthlyBudget": {
+    "title": "Presupuesto mensual",
+    "body": "Lo máximo que puede gastar este agente en modelos por mes UTC, en dólares. Al agotarse, se rechazan las ejecuciones nuevas hasta el mes siguiente."
+  },
+  "agentShipMonthSpent": {
+    "title": "Gasto del mes",
+    "body": "Coste de modelos de las ejecuciones de este agente desde el inicio del mes UTC."
+  },
+  "agentShipBudgetUsed": {
+    "title": "Presupuesto usado",
+    "body": "El gasto de este mes como parte del presupuesto mensual."
+  },
+  "agentShipCosts": {
+    "title": "Costes de agentes de IA",
+    "body": "Gasto en modelos y tokens de las ejecuciones de agentes, por agente, con el gasto del mes frente a cada presupuesto."
+  },
+  "agentShipCostsDays": {
+    "title": "Periodo",
+    "body": "Cuántos días hacia atrás cuentan las columnas de ejecuciones, tokens y coste. Las columnas mensuales siempre cubren el mes UTC actual."
+  },
+  "quotaAiAgents": {
+    "title": "Agentes de IA",
+    "body": "Cuántos agentes de IA puede tener este espacio de trabajo en la evaluación. Los archivados también cuentan."
+  },
+  "quotaAgentRuns": {
+    "title": "Ejecuciones de agentes hoy",
+    "body": "Cuántas ejecuciones de agentes puede iniciar este espacio de trabajo por día UTC en la evaluación, desde cualquier canal."
+  },
+  "quotaAgentTriggers": {
+    "title": "Disparadores de agentes",
+    "body": "Cuántos disparadores (programaciones, webhooks, eventos) pueden tener los agentes de este espacio de trabajo en la evaluación."
+  },
+  "quotaAgentPublications": {
+    "title": "Agentes de IA publicados",
+    "body": "Cuántos alias publicados puede tener este espacio de trabajo en la evaluación."
+  },
+  "quotaAgentMemory": {
+    "title": "Memoria de agentes",
+    "body": "Cuántos elementos de memoria a largo plazo pueden guardar los agentes de este espacio de trabajo en la evaluación. Olvida elementos para añadir más."
+  },
+  "quotaSavedQueries": {
+    "title": "Consultas guardadas",
+    "body": "Cuántas consultas guardadas puede conservar este espacio de trabajo en la evaluación. Elimina una que ya no uses para guardar otra."
+  },
+  "quotaOpenRequests": {
+    "title": "Solicitudes abiertas",
+    "body": "Cuántas solicitudes a ciencia de datos pueden estar abiertas a la vez en la evaluación. Cierra, rechaza o cancela una para pedir otra."
+  },
+  "quotaMaterializations": {
+    "title": "Conjuntos de datos materializados",
+    "body": "Cuántas consultas guardadas o tablas dinámicas pueden conservarse como conjuntos de datos en la evaluación. Elimina una receta que ya no uses; sus versiones se quedan."
   },
   "quotaDeployTargets": {
     "title": "Destinos de despliegue",

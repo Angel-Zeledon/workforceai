@@ -1,0 +1,17 @@
+---
+title: "Mover ejecuciones desde y hacia Weights & Biases y Comet"
+description: "Importa ejecuciones de Weights & Biases como ejecuciones registradas y exporta una de las tuyas a Weights & Biases o Comet."
+status: complete
+updated: "2026-12-09"
+lessons:
+  - "data/exploratory-data-analysis"
+---
+
+- **Importar**: en la página **Ejecuciones** pulsa **Importar desde Weights & Biases**, elige tu conexión de W&B, lista los proyectos y elige el proyecto de W&B y el proyecto que recibe las ejecuciones. Las ejecuciones llegan como ejecuciones registradas (config como parámetros, historial de métricas, valores finales, etiquetas). Las ya importadas se omiten, así que puedes repetir la importación. Los archivos y artefactos no se descargan; sus nombres quedan en una etiqueta.
+- **Exportar**: envía una de tus ejecuciones a W&B o Comet.
+
+## Exportar una ejecución
+
+Abre una ejecución registrada, usa el menú **...** y elige **Exportar a W&B o Comet**. Elige la conexión, el nombre del proyecto y, si quieres, la entidad o el espacio de trabajo. Allí se crea una ejecución nueva con los parámetros, etiquetas, historial de métricas (reducido a un tope de puntos) y valores finales; la tuya no cambia.
+
+Vuelve a [Almacenamiento cloud, Databricks, Hugging Face y trackers](/docs/guides/data/cloud-integrations/).

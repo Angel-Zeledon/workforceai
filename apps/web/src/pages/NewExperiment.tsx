@@ -18,6 +18,7 @@
  * retries only the run instead of creating a second experiment.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -46,6 +47,7 @@ import {
 import { formatInteger } from '@/i18n/format';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { RunEstimateCard } from '@/components/estimate/RunEstimateCard';
 import { planLimitFromError } from '@/api/planLimit';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
@@ -356,9 +358,9 @@ export function NewExperiment() {
       >
         <div className="space-y-5">
           <div>
-            <label className="field" htmlFor="name">
+            <HelpLabel htmlFor="name" help="analysis.newExpName">
               {t('newExperiment.identity.nameLabel')} <span className="text-danger-500">*</span>
-            </label>
+            </HelpLabel>
             <input
               id="name"
               className="input max-w-md"
@@ -569,6 +571,16 @@ export function NewExperiment() {
           />
         )}
       </Section>
+
+      {/* Time and cost before launching, from this workspace's finished runs. */}
+      {selectedDS ? (
+        <RunEstimateCard
+          workspaceId={wsId}
+          task={task}
+          rows={getCfg(selectedDS).rows}
+          cols={getCfg(selectedDS).columns?.length}
+        />
+      ) : null}
 
       {/* ═══ Final CTA — in-flow, prominent ═════════════════════ */}
       <section className="rounded-xl bg-ink-900 dark:bg-white text-white dark:text-ink-900 p-6 shadow-soft-3">

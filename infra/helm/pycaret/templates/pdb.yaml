@@ -1,0 +1,22 @@
+{{- if .Values.observability.podDisruptionBudget.enabled }}
+{{- range $component := list "api" "web" "worker" }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ printf "%s-%s" (include "pycaret.fullname" $) $component }}
+  labels:
+    {{- include "pycaret.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  {{- if $.Values.observability.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ $.Values.observability.podDisruptionBudget.maxUnavailable }}
+  {{- else }}
+  minAvailable: {{ $.Values.observability.podDisruptionBudget.minAvailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+{{- end }}
+{{- end }}

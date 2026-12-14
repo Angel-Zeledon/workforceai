@@ -175,6 +175,9 @@ class PredictResponse(BaseModel):
         description="Only for a `columns` + `values` request: each header that was matched "
         "to a model column (`{header: model column}`).",
     )
+    # A dry run (``?dry_run=true`` or ``"dry_run": true``) also answers ``dry_run: true``:
+    # the input was validated and scored, but nothing was recorded. Absent on a normal
+    # prediction (``extra="allow"``), so the key never appears as ``null``.
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
@@ -205,6 +208,14 @@ _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
                             "description": "With `columns`: one array of cell values per row "
                             "(blank cell = missing value), at most 5000 rows.",
                             "items": {"type": "array", "items": {}},
+                        },
+                        "dry_run": {
+                            "type": "boolean",
+                            "description": "Validate and score without side effects: no "
+                            "prediction log, counters, metrics, challenger or shadow copy, "
+                            "explanation sampling or prediction-id registration. The response "
+                            "has `dry_run: true`. Also accepted as the query parameter "
+                            "`?dry_run=true`.",
                         },
                         "rows": {
                             "type": "array",
@@ -253,6 +264,17 @@ def _validated_auth_mode(db: Session, user: User, workspace_id: str, payload: di
 # ---------------------------------------------------------------- serialise
 
 
+def _upload_version_of(db: Session, pipeline_id: str) -> tuple[str, str] | None:
+    """``(registered_model_id, version_id)`` of a model imported from a file (``model_upload``)."""
+    from pycaret_server.model_upload.service import upload_for_pipeline
+
+    up = upload_for_pipeline(db, pipeline_id)
+    if up is None or not up.registered_model_version_id:
+        return None
+    v = db.get(RegisteredModelVersion, up.registered_model_version_id)
+    return (v.registered_model_id, v.id) if v is not None else None
+
+
 def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
     # Session-56 UI merge: include the registered_model_{id,version_id}
     # for this Pipeline so the frontend can deep-link to /models/{id}
@@ -269,6 +291,8 @@ def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
             if rmv is not None:
                 rmv_id = rmv.id
                 rm_id = rmv.registered_model_id
+        if rmv_id is None:
+            rm_id, rmv_id = _upload_version_of(db, p.id) or (None, None)
     return {
         "id": p.id,
         "workspace_id": p.workspace_id,
@@ -516,6 +540,11 @@ def pipeline_input_schema(
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_access(user, db, p.workspace_id)
 
+    from pycaret_server.model_upload.service import input_schema, upload_for_pipeline
+
+    up = upload_for_pipeline(db, p.id)
+    if up is not None:
+        return input_schema(up)
     origin = p.origin_run_id
     if not origin:
         return {"columns": [], "sample_row": {}, "target": None}
@@ -631,6 +660,10 @@ def create_deployment(
         from pycaret_server.tracking import onnx_check
 
         onnx_check.require_enabled()
+    if p.model_id == "upload":
+        from pycaret_server.model_upload.service import require_servable
+
+        require_servable(str((p.params or {}).get("format", "")))
 
     slug = payload.get("endpoint_slug")
     if not isinstance(slug, str) or not _SLUG_RE.match(slug):
@@ -667,6 +700,8 @@ def create_deployment(
         if rmv is not None:
             rmv_id = rmv.id
             rm_id = rmv.registered_model_id
+    if rmv_id is None:
+        rm_id, rmv_id = _upload_version_of(db, p.id) or (None, None)
 
     validation.require_validated(
         db,
@@ -760,6 +795,14 @@ def create_deployment_from_version(
         src_trial = db.get(Trial, v.trial_id)
         if src_trial is not None and src_trial.fitted_pipeline_id:
             pipe_id = src_trial.fitted_pipeline_id
+    if pipe_id is None:
+        # A model imported from a file has no trial: its upload row links the Pipeline.
+        from pycaret_server.model_upload.service import require_servable, upload_for_version
+
+        up = upload_for_version(db, version_id)
+        if up is not None and up.pipeline_id:
+            pipe_id = up.pipeline_id
+            require_servable(up.format)
 
     validation.require_validated(
         db,
@@ -924,6 +967,11 @@ def _deployment_schema(db: Session, d: Deployment) -> dict | None:
     """``{columns, sample_row, target}`` of the data a deployment's model was trained on."""
     if not d.pipeline_id:
         return None
+    from pycaret_server.model_upload.service import input_schema, upload_for_pipeline
+
+    up = upload_for_pipeline(db, d.pipeline_id)
+    if up is not None:
+        return input_schema(up)
     pipe = db.get(Pipeline, d.pipeline_id)
     run = db.get(Run, pipe.origin_run_id) if pipe is not None and pipe.origin_run_id else None
     if run is None:
@@ -1024,6 +1072,9 @@ def delete_deployment(
     event_payload = _deployment_event_payload(d, user)
     # The public form goes with its deployment even where the database does not enforce the cascade.
     db.execute(delete(PublicForm).where(PublicForm.deployment_id == d.id))
+    from pycaret_server.api.comments import delete_comments_for
+
+    delete_comments_for(db, "deployment", d.id)
     db.delete(d)
     db.commit()
     _fire_webhook("deployment.deleted", event_payload)
@@ -1455,6 +1506,15 @@ def _prediction_ids(payload: dict, n: int) -> list[str | None] | None:
     return out
 
 
+def _dry_run_flag(payload: dict, request: Request) -> bool:
+    v = payload.get("dry_run")
+    if v is None:
+        v = request.query_params.get("dry_run")
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes")
+    return v is True
+
+
 def _explain_flag(payload: dict, request: Request) -> bool:
     v = payload.get("explain")
     if v is None:
@@ -1462,6 +1522,31 @@ def _explain_flag(payload: dict, request: Request) -> bool:
     if isinstance(v, str):
         return v.strip().lower() in ("1", "true", "yes")
     return v is True
+
+
+def _trace_fields(request: Request, request_id: str, d: Deployment, rows: list) -> dict[str, Any]:
+    """``trace_id`` / ``model_version_id`` / ``input_hash`` for the audit columns of a log row.
+
+    The trace id is the trace-id of a valid W3C ``traceparent`` header, else the request id.
+    The hash is over the canonical JSON of the rows, so two identical inputs hash the same.
+    """
+    trace_id = request_id
+    try:
+        parts = (request.headers.get("traceparent") or "").split("-")
+        if len(parts) == 4 and len(parts[1]) == 32 and int(parts[1], 16):
+            trace_id = parts[1]
+    except ValueError:
+        pass
+    try:
+        blob = json.dumps(rows, sort_keys=True, default=str, separators=(",", ":")).encode()
+        input_hash: str | None = hashlib.sha256(blob).hexdigest()
+    except (TypeError, ValueError):
+        input_hash = None
+    return {
+        "trace_id": trace_id,
+        "model_version_id": d.registered_model_version_id,
+        "input_hash": input_hash,
+    }
 
 
 def _log_meta(served: Any, prediction_ids: list[str | None] | None) -> dict | None:
@@ -1537,6 +1622,7 @@ def _execute_prediction(
     # ``authorised`` is the answer of a caller (the image routes) that already
     # ran the check, so a public route's rate limit is not charged twice.
     log_call = _authorise_prediction(request, db, user, d) if authorised is None else authorised
+    dry_run = _dry_run_flag(payload, request)
     if d.status != "active":
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -1598,6 +1684,7 @@ def _execute_prediction(
                     "request_id": str(uuid.uuid4()),
                     "ignored_columns": list(dropped),
                     "column_mapping": column_mapping,
+                    **({"dry_run": True} if dry_run else {}),
                 }
 
     # Feature store: the deployment's declared features are read from the online
@@ -1641,17 +1728,28 @@ def _execute_prediction(
     request_id = str(uuid.uuid4())
     # In-process (default) or the deployment's dedicated serving runtime.
     target = serving_gateway.resolve(db, d)
-    served = _try_challenger(db, d, rows, payload, request, request_id, log_call, target)
+    # A dry run always answers from the champion: no challenger routing or bookkeeping.
+    served = (
+        None
+        if dry_run
+        else _try_challenger(db, d, rows, payload, request, request_id, log_call, target)
+    )
+    registry = get_registry()
+    latency_before = registry.latency_window(d.endpoint_slug) if dry_run else None
     try:
         if served is not None:
             _c, preds, latency, ignored = served
         else:
             preds, latency, ignored = target.predict(d.endpoint_slug, pipe_row.stored_path, rows)
         ignored = [*ignored, *(c for c in dropped if c not in ignored)]
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
     except HTTPException as exc:
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
         # A deliberate, coded refusal from the serving layer (for example
         # ``tracking_onnx_disabled``) keeps its own status and code.
-        if log_call and getattr(exc, "code", None) in (
+        if log_call and not dry_run and getattr(exc, "code", None) in (
             "serving_runtime_unavailable",
             "serving_runtime_timeout",
         ):
@@ -1673,6 +1771,8 @@ def _execute_prediction(
             db.commit()
         raise
     except Exception as exc:  # noqa: BLE001
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
         schema_error = (
@@ -1680,8 +1780,8 @@ def _execute_prediction(
             if isinstance(exc, PredictSchemaError)
             else None
         )
-        if not log_call:
-            # Outsiders on a public deployment leave no trace in the owner's
+        if not log_call or dry_run:
+            # Outsiders on a public deployment (and dry runs) leave no trace in the owner's
             # monitoring (no log, counters or metrics) and see no internals.
             if schema_error is not None:
                 raise schema_error from exc
@@ -1694,6 +1794,7 @@ def _execute_prediction(
                 deployment_id=d.id,
                 workspace_id=d.workspace_id,
                 request_id=request_id,
+                **_trace_fields(request, request_id, d, rows),
                 n_rows=len(rows),
                 latency_ms=None,
                 status="error",
@@ -1735,6 +1836,7 @@ def _execute_prediction(
             "column_mapping": column_mapping,
             # Strangers on a public route learn what answered, not internal ids.
             "model": _without_internal_ids(_answering_model(db, d, served)),
+            **({"dry_run": True} if dry_run else {}),
             **({"text_truncated": text_truncated} if text_truncated is not None else {}),
             # Explanations would make a public endpoint an oracle for copying the model.
             **(
@@ -1757,6 +1859,30 @@ def _execute_prediction(
         reason_info = reason_service.annotate_online(
             db, d, rows, preds, challenger_served=served is not None
         )
+    if dry_run:
+        # Validated and scored, nothing recorded: no log, counters, metrics, shadow copy,
+        # explanation sampling or prediction-id registration.
+        explained_dry: dict[str, Any] = {}
+        if want_explain:
+            explained_dry = _explain_predictions(
+                db, d, rows, preds, None, skipped, text_truncated, payload
+            )
+        return {
+            "deployment_id": d.id,
+            "endpoint_slug": d.endpoint_slug,
+            "predictions": explained_dry.pop("predictions", _with_suppressed(preds, skipped, n_requested)),
+            "latency_ms": latency,
+            "request_id": request_id,
+            "ignored_columns": ignored,
+            "column_mapping": column_mapping,
+            "model": _answering_model(db, d, None),
+            "dry_run": True,
+            **({"decision_rule": rule_used} if rule_used else {}),
+            **({"reason_codes": reason_info} if reason_info else {}),
+            **({"text_truncated": text_truncated} if text_truncated is not None else {}),
+            **({"feature_lookup": feature_lookup} if feature_lookup else {}),
+            **explained_dry,
+        }
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)
@@ -1768,6 +1894,7 @@ def _execute_prediction(
             deployment_id=d.id,
             workspace_id=d.workspace_id,
             request_id=request_id,
+            **_trace_fields(request, request_id, d, rows),
             n_rows=len(rows),
             latency_ms=latency,
             status="ok",
@@ -1818,6 +1945,7 @@ def _execute_prediction(
         "predictions": explained.pop("predictions", out_preds),
         "latency_ms": latency,
         "request_id": request_id,
+        "trace_id": _trace_fields(request, request_id, d, rows)["trace_id"],
         "ignored_columns": ignored,
         "column_mapping": column_mapping,
         "model": _answering_model(db, d, served),
@@ -2042,6 +2170,10 @@ def list_prediction_logs(
                 "request_sample": r.request_sample,
                 "response_sample": r.response_sample,
                 "user_id": r.user_id,
+                # Audit trail (api-only-ui): which trace, which registered version, which input.
+                "trace_id": r.trace_id,
+                "model_version_id": r.model_version_id,
+                "input_hash": r.input_hash,
             }
             for r in rows
         ],

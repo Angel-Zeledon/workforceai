@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { TransformsCard } from '@/components/featstore/FeaturePlatformPanels';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -94,10 +95,13 @@ export function FeatureStore() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <label className="flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
+            <div className="flex items-center gap-1">
+              <label className="flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
               <Checkbox checked={archived} onChange={setArchived} aria-label={t('featureStore.showArchived')} />
               {t('featureStore.showArchived')}
             </label>
+              <HelpTip id="data.fsShowArchived" />
+            </div>
             {views.isSuccess && items.length === 0 ? (
               <p className="text-sm text-ink-500">{t('featureStore.noMatch')}</p>
             ) : null}
@@ -164,6 +168,7 @@ export function FeatureStore() {
           void qc.invalidateQueries({ queryKey: ['feature-views', wsId] });
         }}
       />
+      <TransformsCard workspaceId={wsId} canWrite={canWrite} />
       <TrainingSetDialog
         open={setOpen}
         onClose={() => setSetOpen(false)}

@@ -11,6 +11,7 @@ import hashlib
 import hmac
 
 import io
+import json
 import math
 import os
 import tempfile
@@ -154,6 +155,13 @@ class Auth(_Resource):
     def revoke_api_key(self, key_id: str) -> None:
         self._http.json("DELETE", f"/auth/api-keys/{key_id}")
 
+    def mfa_status(self) -> dict[str, Any]:
+        """Your second factors, recovery codes left, and workspaces that require two-factor.
+
+        Enrolment itself is interactive (QR code, security key) and happens in the web app.
+        """
+        return dict(self._http.json("GET", "/auth/mfa"))
+
 
 # ---------------------------------------------------------------- tenancy
 
@@ -171,6 +179,24 @@ class Workspaces(_Resource):
     def create(self, name: str, *, description: str | None = None) -> Workspace:
         body = {"name": name, "description": description}
         return Workspace.from_dict(self._http.json("POST", "/workspaces", json=body))
+
+    # -- permissions (read-only; roles are managed in the web app or the REST API)
+
+    def my_permissions(self, workspace_id: str) -> dict[str, Any]:
+        """Your role, custom role and effective permission keys in ``workspace_id``."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/my-permissions"))
+
+    def permissions(self, workspace_id: str) -> dict[str, Any]:
+        """The permission catalogue, each built-in role's permissions and the custom roles."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/permissions"))
+
+    def roles(self, workspace_id: str) -> list[dict[str, Any]]:
+        """Custom roles of the workspace (name, base role, effective permissions, members)."""
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/roles"))
+
+    def security_policy(self, workspace_id: str) -> dict[str, Any]:
+        """The workspace sign-in policy (required two-factor, SSO trust, group role sync)."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/security-policy"))
 
 
 class Projects(_Resource):
@@ -815,6 +841,64 @@ class Models(_Resource):
         return list(
             paginate(self._http, f"/registered-models/{registered_model_id}/versions", lambda d: d)
         )
+
+    def upload(
+        self,
+        workspace_id: str,
+        path: FileInput,
+        *,
+        name: str | None = None,
+        sample: FileInput | None = None,
+        task: str | None = None,
+        columns: Sequence[str] | None = None,
+        classes: Sequence[Any] | None = None,
+        description: str | None = None,
+        register: bool = True,
+        filename: str | None = None,
+        timeout: float = 600.0,
+    ) -> dict[str, Any]:
+        """Import a model trained elsewhere (``.onnx``, ``.pkl`` / ``.joblib``, XGBoost
+        ``.json`` / ``.ubj``, LightGBM ``.txt``, CatBoost ``.cbm``).
+
+        The server checks the file in an isolated sandbox (pickle files run code: they need
+        a workspace admin) and returns its report. With ``register`` (default) and a
+        ``name`` the checked upload becomes a new registry version, deployable like any
+        other; the answer then holds ``registered_model_id`` / ``registered_model_version_id``
+        next to ``upload``. ``sample`` (CSV path, DataFrame or bytes) is run through the model
+        and kept as the test-panel example and first drift reference.
+        """
+        file_factory, fname = _file_factory(path, filename)
+        sample_factory = None
+        if sample is not None:
+            sample_factory, _sample_name = _file_factory(sample, None)
+        data: dict[str, Any] = {}
+        if task:
+            data["task"] = task
+        if columns:
+            data["columns"] = json.dumps(list(columns))
+        if classes:
+            data["classes"] = json.dumps(list(classes))
+
+        def files() -> dict[str, Any]:
+            out = dict(file_factory())
+            if sample_factory is not None:
+                out["sample"] = sample_factory()["file"]
+            return out
+
+        upload = self._http.json(
+            "POST", f"/workspaces/{workspace_id}/model-uploads", data=data, files=files, timeout=timeout
+        )
+        if not register or not name:
+            return {"upload": upload}
+        body: dict[str, Any] = {"name": name}
+        if description:
+            body["description"] = description
+        return dict(self._http.json("POST", f"/model-uploads/{upload['id']}/register", json=body, timeout=timeout))
+
+    def uploads(self, workspace_id: str, *, registered: bool | None = None) -> list[dict[str, Any]]:
+        """Recent model uploads of the workspace and their check reports."""
+        params = {"registered": "true"} if registered else None
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/model-uploads", params=params) or [])
 
 
 # ---------------------------------------------------- foundation models
@@ -1718,6 +1802,7 @@ class FeatureStore(_Resource):
         key_map: Mapping[str, str] | None = None,
         project_id: str | None = None,
         preview: bool = False,
+        engine: str = "auto",
     ) -> TrainingSet | dict[str, Any]:
         """Join ``label_data_source_id`` with feature views as of each label's time.
 
@@ -1731,6 +1816,7 @@ class FeatureStore(_Resource):
             "timestamp_column": timestamp_column,
             "key_map": dict(key_map or {}),
             "project_id": project_id,
+            "engine": engine,
             "features": [
                 {"feature_view_id": f} if isinstance(f, str) else dict(f) for f in features
             ],
@@ -1755,6 +1841,129 @@ class FeatureStore(_Resource):
     def get_feature_lookups(self, deployment_id: str) -> list[dict[str, Any]]:
         body = self._http.json("GET", f"/deployments/{deployment_id}/feature-lookups")
         return list((body or {}).get("items", []))
+
+
+    # --- backends, streams, transforms, warehouse joins
+    def backends(self) -> dict[str, Any]:
+        """Online stores this server offers (database, Redis) and the read cache settings."""
+        return self._http.json("GET", "/feature-store/backends") or {}
+
+    def benchmark(self, view_id: str, *, samples: int = 200) -> dict[str, Any]:
+        """Read latency (p50, p95, p99 in ms) of the view's online store."""
+        return self._http.json(
+            "GET", f"/feature-views/{view_id}/online-benchmark", params={"samples": samples}
+        ) or {}
+
+    def list_streams(self, view_id: str) -> dict[str, Any]:
+        """Streaming ingestions of a view (``items``) with the limits and what the server supports."""
+        return self._http.json("GET", f"/feature-views/{view_id}/streams") or {}
+
+    def create_stream(self, view_id: str, name: str, kind: str, input: str, **options: Any) -> dict[str, Any]:
+        """Add a stream (created stopped). ``kind``: ``platform``, ``redis_streams`` or ``kafka``.
+
+        Options: ``group``, ``start``, ``max_batch``, ``max_per_second``, ``url`` (Redis),
+        ``hosts`` / ``username`` / ``password`` / ``security_protocol`` (Kafka), ``suite_id``.
+        """
+        body = {"name": name, "kind": kind, "input": input, **options}
+        return self._http.json("POST", f"/feature-views/{view_id}/streams", json=body)
+
+    def get_stream(self, stream_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-streams/{stream_id}")
+
+    def update_stream(self, stream_id: str, **changes: Any) -> dict[str, Any]:
+        """PATCH: ``name``, ``max_batch``, ``max_per_second``, ``suite_id``, ``enabled`` (start / stop)."""
+        return self._http.json("PATCH", f"/feature-streams/{stream_id}", json=changes)
+
+    def start_stream(self, stream_id: str) -> dict[str, Any]:
+        return self.update_stream(stream_id, enabled=True)
+
+    def stop_stream(self, stream_id: str) -> dict[str, Any]:
+        return self.update_stream(stream_id, enabled=False)
+
+    def delete_stream(self, stream_id: str) -> None:
+        self._http.json("DELETE", f"/feature-streams/{stream_id}")
+
+    def list_transforms(self, workspace_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/feature-transforms")
+        return list((body or {}).get("items", []))
+
+    def create_transform(
+        self,
+        workspace_id: str,
+        name: str,
+        outputs: Sequence[Mapping[str, Any]],
+        *,
+        inputs: Sequence[Mapping[str, Any]] | None = None,
+        description: str | None = None,
+        project_id: str | None = None,
+    ) -> dict[str, Any]:
+        """A set of request-time formulas: ``outputs=[{"name", "expr", "dtype"}]``, ``inputs=[{"name", "dtype"}]``."""
+        body = {
+            "name": name,
+            "description": description,
+            "project_id": project_id,
+            "inputs": [dict(i) for i in inputs or []],
+            "outputs": [dict(o) for o in outputs],
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/feature-transforms", json=body)
+
+    def preview_transform(
+        self,
+        workspace_id: str,
+        outputs: Sequence[Mapping[str, Any]],
+        rows: Sequence[Mapping[str, Any]],
+        *,
+        inputs: Sequence[Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Run formulas over sample rows without saving; returns ``{"rows", "errors"}``."""
+        body = {
+            "inputs": [dict(i) for i in inputs or []],
+            "outputs": [dict(o) for o in outputs],
+            "rows": [dict(r) for r in rows],
+        }
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/feature-transforms/preview", json=body
+        ) or {}
+
+    def get_transform(self, transform_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/feature-transforms/{transform_id}")
+
+    def update_transform(self, transform_id: str, **changes: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/feature-transforms/{transform_id}", json=changes)
+
+    def delete_transform(self, transform_id: str) -> None:
+        self._http.json("DELETE", f"/feature-transforms/{transform_id}")
+
+    def set_deployment_transforms(self, deployment_id: str, transform_ids: Sequence[str]) -> list[dict[str, Any]]:
+        """The transform sets a deployment applies after its feature lookups, in order."""
+        body = self._http.json(
+            "PUT",
+            f"/deployments/{deployment_id}/feature-transforms",
+            json={"transforms": [{"transform_id": t} for t in transform_ids]},
+        )
+        return list((body or {}).get("items", []))
+
+    def get_deployment_transforms(self, deployment_id: str) -> list[dict[str, Any]]:
+        body = self._http.json("GET", f"/deployments/{deployment_id}/feature-transforms")
+        return list((body or {}).get("items", []))
+
+    def training_set_sql(
+        self,
+        workspace_id: str,
+        label_data_source_id: str,
+        features: Sequence[str | Mapping[str, Any]],
+        *,
+        timestamp_column: str | None = None,
+        key_map: Mapping[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """The warehouse SQL of a training set (``pushable``, ``sql``, ``dialect``) or why it cannot run there."""
+        body = {
+            "label_data_source_id": label_data_source_id,
+            "timestamp_column": timestamp_column,
+            "key_map": dict(key_map or {}),
+            "features": [{"feature_view_id": f} if isinstance(f, str) else dict(f) for f in features],
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/training-sets/sql", json=body) or {}
 
 
 class DataQuality(_Resource):
@@ -1806,6 +2015,51 @@ class DataQuality(_Resource):
 
     def delete_suite(self, suite_id: str) -> None:
         self._http.json("DELETE", f"/validation/suites/{suite_id}")
+
+    # --- quarantine and imports
+    def quarantine(self, suite_id: str, *, status: str = "open", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        """Rows a suite set aside (``items``, ``total``, ``counts``); ``status``: open, released, discarded, all."""
+        return self._http.json(
+            "GET",
+            f"/validation/suites/{suite_id}/quarantine",
+            params={"status": status, "limit": limit, "offset": offset},
+        ) or {}
+
+    def resolve_quarantine(self, suite_id: str, status: str, ids: Sequence[str] | None = None) -> dict[str, Any]:
+        """Mark open rows ``released`` or ``discarded`` (all open rows when ``ids`` is omitted)."""
+        body: dict[str, Any] = {"status": status}
+        if ids:
+            body["ids"] = list(ids)
+        return self._http.json("POST", f"/validation/suites/{suite_id}/quarantine/resolve", json=body)
+
+    def clean_copy(self, suite_id: str, *, dataset_id: str | None = None, name: str | None = None) -> dict[str, Any]:
+        """Save the data without the rows that break the suite's failing row-level rules as a new data source."""
+        return self._http.json(
+            "POST", f"/validation/suites/{suite_id}/clean-copy", json={"dataset_id": dataset_id, "name": name}
+        )
+
+    def import_suite(
+        self,
+        data_source_id: str,
+        content: str,
+        *,
+        format: str = "auto",
+        create: bool = False,
+        name: str | None = None,
+        quarantine_enabled: bool = False,
+    ) -> dict[str, Any]:
+        """Convert a Great Expectations suite or a pandera schema (JSON / YAML text) into rules.
+
+        Without ``create`` it is a preview (``rules``, ``skipped``); no package is needed.
+        """
+        body = {
+            "content": content,
+            "format": format,
+            "create": create,
+            "name": name,
+            "quarantine_enabled": quarantine_enabled,
+        }
+        return self._http.json("POST", f"/data-sources/{data_source_id}/validation/import", json=body)
 
     # --- dataset versions
     def versions(self, data_source_id: str) -> list[dict[str, Any]]:
@@ -2115,6 +2369,14 @@ class TrainingEnvironments(_Resource):
         path = f"/training-environments/{environment_id}"
         return TrainingEnvironment.from_dict(self._http.json("GET", path))
 
+    def builds(self, environment_id: str) -> list[dict[str, Any]]:
+        """Container images agents built or pulled for this version, newest first (at most 50).
+
+        Each item has ``image_digest``, ``image_ref``, ``source`` (``built`` | ``pulled`` | ``local``),
+        ``base_image``, ``build_seconds``, ``size_bytes`` and ``use_count``.
+        """
+        return _items(self._http.json("GET", f"/training-environments/{environment_id}/builds"))
+
     def archive(self, environment_id: str) -> None:
         """Hide a version from new jobs (409 while an active job still uses it)."""
         self._http.json("DELETE", f"/training-environments/{environment_id}")
@@ -2128,6 +2390,115 @@ def _items(body: Any) -> list[dict[str, Any]]:
             if isinstance(body.get(key), list):
                 return body[key]
     return []
+
+
+class Compute(_Resource):
+    """Managed compute: Kubernetes clusters, pools that scale to zero, project quotas.
+
+    Reading needs workspace membership; changing clusters, pools and quotas needs a
+    workspace admin. Kubeconfigs are write-only (never returned).
+    """
+
+    def overview(self, workspace_id: str) -> dict[str, Any]:
+        """``{clusters, pools, limits, server}`` of the workspace."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/compute")
+
+    def pools(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/compute/pools"))
+
+    def create_cluster(
+        self,
+        workspace_id: str,
+        name: str,
+        *,
+        kubeconfig: str | None = None,
+        namespace: str = "mymlflow-compute",
+        context: str | None = None,
+        in_cluster: bool = False,
+    ) -> dict[str, Any]:
+        """Connect a cluster with a kubeconfig (token / client certificate) or in-cluster access."""
+        if in_cluster == bool(kubeconfig):
+            raise ValueError("give kubeconfig= or in_cluster=True")
+        body: dict[str, Any] = {"name": name, "kind": "in_cluster" if in_cluster else "kubeconfig",
+                                "namespace": namespace}
+        if kubeconfig:
+            body["kubeconfig"] = kubeconfig
+        if context:
+            body["context"] = context
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/clusters", json=body)
+
+    def check_cluster(self, workspace_id: str, cluster_id: str) -> dict[str, Any]:
+        """Reach the cluster and check the executor's permissions."""
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/clusters/{cluster_id}/check")
+
+    def create_pool(self, workspace_id: str, cluster_id: str, name: str, **fields: Any) -> dict[str, Any]:
+        """Add a pool; ``fields``: ``purposes``, ``cpu``, ``memory_gb``, ``gpu_count``, ``gpu_type``,
+        ``spot``, ``spot_provider``, ``min_nodes``, ``max_nodes``, ``idle_seconds``, ... ."""
+        body = {"cluster_id": cluster_id, "name": name, **fields}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/compute/pools", json=body)
+
+    def update_pool(self, workspace_id: str, pool_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/workspaces/{workspace_id}/compute/pools/{pool_id}", json=fields)
+
+    def delete_pool(self, workspace_id: str, pool_id: str) -> None:
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/compute/pools/{pool_id}")
+
+    def nodes(self, workspace_id: str, pool_id: str, *, include_stopped: bool = False) -> list[dict[str, Any]]:
+        return list(self._http.json(
+            "GET", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/nodes",
+            params={"include_stopped": "true" if include_stopped else None},
+        ))
+
+    def queue(self, workspace_id: str, pool_id: str) -> list[dict[str, Any]]:
+        """Work waiting for the pool and why (``wait``: ``quota_cpu``, ``pool_full``, ...)."""
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/queue"))
+
+    def scale_down(self, workspace_id: str, pool_id: str) -> int:
+        """Stop the pool's idle nodes now; returns how many stopped."""
+        body = self._http.json("POST", f"/workspaces/{workspace_id}/compute/pools/{pool_id}/scale-down")
+        return int(body.get("stopped", 0))
+
+    def usage(self, workspace_id: str) -> dict[str, Any]:
+        """Per project: quota, what its pool nodes hold now, local trials and queued work."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/compute/usage")
+
+    def get_quota(self, project_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/projects/{project_id}/compute-quota")
+
+    def set_quota(self, project_id: str, *, priority: str = "normal", **limits: Any) -> dict[str, Any]:
+        """``limits``: ``max_cpu``, ``max_memory_gb``, ``max_gpus``, ``max_concurrent_jobs``,
+        ``trial_cpu``, ``trial_memory_gb``, ``max_concurrent_trials`` (``None`` = no limit)."""
+        return self._http.json("PUT", f"/projects/{project_id}/compute-quota",
+                               json={"priority": priority, **limits})
+
+    def reset_quota(self, project_id: str) -> None:
+        self._http.json("DELETE", f"/projects/{project_id}/compute-quota")
+
+
+class TrainingRegistry(_Resource):
+    """The optional container registry of a workspace, where agents push the environment images they build.
+
+    Agents that build images (``MLFLOW_AGENT_BUILD_IMAGES=1``) then push each new image and other
+    agents pull it by digest instead of building it again. Only workspace admins can change it;
+    the password is never returned.
+    """
+
+    def get(self, workspace_id: str) -> dict[str, Any]:
+        """``{configured, url, username, has_password, password_hint, updated_at}`` (``configured`` False when none)."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/training-registry") or {})
+
+    def set(
+        self, workspace_id: str, *, url: str, username: str, password: str | None = None
+    ) -> dict[str, Any]:
+        """Set the registry (``host[:port][/path]``, no scheme). Omit ``password`` to keep the stored one."""
+        body: dict[str, Any] = {"url": url, "username": username}
+        if password is not None:
+            body["password"] = password
+        return dict(self._http.json("PUT", f"/workspaces/{workspace_id}/training-registry", json=body) or {})
+
+    def delete(self, workspace_id: str) -> None:
+        """Stop pushing images (what was pushed stays in the registry)."""
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/training-registry")
 
 
 class TrainingJobs(_Resource):
@@ -2193,6 +2564,7 @@ class TrainingJobs(_Resource):
         max_retries: int | None = None,
         timeout_minutes: int | None = None,
         register: str | Mapping[str, Any] | None = None,
+        compute: Mapping[str, Any] | None = None,
     ) -> TrainingJob:
         """Submit a training job (returns at once with ``status='queued'``).
 
@@ -2215,6 +2587,12 @@ class TrainingJobs(_Resource):
             "master_port": 29500}``; omitted = one process on one node.
         agent_ids
             Pin the agents (one per node); omitted = the scheduler picks.
+        compute
+            Run on a managed compute pool instead:
+            ``{"pool_id": "...", "spot": "never|prefer|require",
+            "checkpoint": {"enabled": True, "interval_seconds": 300}}``. The job's
+            code gets ``MLFLOW_CHECKPOINT_DIR`` and, after a preemption,
+            ``MLFLOW_RESUME=1``.
         register
             A model name (or ``{"name", "description"}``): a package written to
             ``$MLFLOW_OUTPUT_DIR`` becomes a new version of that model.
@@ -2245,6 +2623,7 @@ class TrainingJobs(_Resource):
             "resources": dict(resources) if resources is not None else None,
             "distribution": dict(distribution) if distribution is not None else None,
             "agent_ids": list(agent_ids) if agent_ids is not None else None,
+            "compute": dict(compute) if compute is not None else None,
             "max_retries": max_retries,
             "timeout_minutes": timeout_minutes,
             "register": {"name": register} if isinstance(register, str) else (
@@ -3009,16 +3388,22 @@ class Notebooks(_Resource):
         access: str = "full",
         name: str | None = None,
         env: Mapping[str, str] | None = None,
+        ssh_public_keys: Sequence[str] | None = None,
         wait: bool = False,
         timeout: float = 600.0,
     ) -> NotebookServer:
-        """Start your server. ``access="read_only"`` gives the kernel a read-only API key."""
+        """Start your server. ``access="read_only"`` gives the kernel a read-only API key.
+
+        ``ssh_public_keys`` (up to 5 OpenSSH public key lines) turns SSH on: VS Code
+        Remote-SSH and ``mymlflow ssh`` can then log in with the matching private key.
+        """
         body: dict[str, Any] = {"size": size, "flavor": flavor, "access": access}
         for k, v in (
             ("agent_id", agent_id),
             ("idle_timeout_seconds", idle_timeout_seconds),
             ("name", name),
             ("env", dict(env) if env else None),
+            ("ssh_public_keys", list(ssh_public_keys) if ssh_public_keys else None),
         ):
             if v is not None:
                 body[k] = v
@@ -3037,6 +3422,14 @@ class Notebooks(_Resource):
     def open_server(self, server_id: str) -> dict[str, Any]:
         """``{"url", "expires_in"}``: load the URL in a browser within a minute."""
         return self._http.json("POST", f"/notebook-servers/{server_id}/open")
+
+    def connect(self, server_id: str) -> dict[str, Any]:
+        """How an IDE reaches the server: ``vscode`` (browser), ``ssh`` (alias, ssh_config, proxy command)."""
+        return dict(self._http.json("GET", f"/notebook-servers/{server_id}/connect") or {})
+
+    def ssh_ticket(self, server_id: str) -> dict[str, Any]:
+        """``{"ticket", "expires_in", "path"}``: opens the SSH WebSocket once, within a minute."""
+        return dict(self._http.json("POST", f"/notebook-servers/{server_id}/ssh-ticket") or {})
 
     def wait_running(
         self,
@@ -3404,3 +3797,529 @@ class DeployTargets(_Resource):
             body["url"] = url
         path = f"/workspaces/{workspace_id}/external-deployments"
         return dict(self._http.json("POST", path, json=body) or {})
+class Scale(_Resource):
+    """Data that does not fit in memory: partitioned copies, samples and partitioned batch scoring.
+
+    Large datasets are plain dicts as the API returns them (``id``, ``status``,
+    ``rows``, ``partitions``, ``memory`` ...). Long jobs answer 202; poll
+    :meth:`dataset` until ``status`` is ``ready`` or ``failed``.
+    """
+
+    def limits(self, workspace_id: str) -> dict[str, Any]:
+        """Row caps, memory budget, installed engines and execution backends."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/scale/limits")
+
+    def source(self, data_source_id: str) -> dict[str, Any]:
+        """Large-data facts of a data source: its active copy and memory estimate."""
+        return self._http.json("GET", f"/data-sources/{data_source_id}/scale")
+
+    def materialize(
+        self,
+        data_source_id: str,
+        *,
+        columns: Sequence[str] | None = None,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        on_cap: str = "fail",
+    ) -> dict[str, Any]:
+        """Stream a source into partitioned Parquet (filters run in the database)."""
+        body = {"columns": list(columns or []), "filters": [dict(f) for f in filters or []], "on_cap": on_cap}
+        return self._http.json("POST", f"/data-sources/{data_source_id}/scale/materialize", json=body)
+
+    def dataset(self, dataset_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/scale-datasets/{dataset_id}")
+
+    def delete(self, dataset_id: str) -> None:
+        self._http.json("DELETE", f"/scale-datasets/{dataset_id}")
+
+    def profile(self, dataset_id: str, *, refresh: bool = False) -> dict[str, Any]:
+        """Column statistics computed partition by partition."""
+        return self._http.json(
+            "GET", f"/scale-datasets/{dataset_id}/profile", params={"refresh": refresh}, timeout=600.0
+        )
+
+    def sample_preview(
+        self,
+        dataset_id: str,
+        *,
+        strategy: str = "auto",
+        rows: int | None = None,
+        task: str | None = None,
+        target: str | None = None,
+        time_column: str | None = None,
+    ) -> dict[str, Any]:
+        """How a training sample would be drawn (strategy, size, class mix)."""
+        body = {
+            "strategy": strategy,
+            "rows": rows,
+            "task": task,
+            "target": target,
+            "time_column": time_column,
+        }
+        return self._http.json("POST", f"/scale-datasets/{dataset_id}/sample-preview", json=body)
+
+    def run(self, run_id: str) -> dict[str, Any]:
+        """What a run trained on: sample vs all rows, algorithms that can refit on all rows."""
+        return self._http.json("GET", f"/runs/{run_id}/scale")
+
+    def full_fit(self, run_id: str, trial_id: str, *, epochs: int | None = None) -> dict[str, Any]:
+        """Refit a trial's algorithm on every row (a new ``full_data`` trial)."""
+        body = {"epochs": epochs} if epochs else {}
+        return self._http.json("POST", f"/runs/{run_id}/trials/{trial_id}/full-fit", json=body)
+
+    def batch(
+        self,
+        deployment_id: str,
+        *,
+        scale_dataset_id: str | None = None,
+        data_source_id: str | None = None,
+        backend: str = "auto",
+        partition_rows: int | None = None,
+    ) -> dict[str, Any]:
+        """Score a large dataset in partitions (202); follow it with :meth:`partitions`."""
+        body = {
+            "scale_dataset_id": scale_dataset_id,
+            "data_source_id": data_source_id,
+            "backend": backend,
+            "partition_rows": partition_rows,
+        }
+        return self._http.json("POST", f"/deployments/{deployment_id}/batch/partitioned", json=body)
+
+    def partitions(self, batch_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/batch-jobs/{batch_id}/partitions")
+
+    def resume(self, batch_id: str) -> dict[str, Any]:
+        """Re-queue failed and stalled partitions; finished ones are kept."""
+        return self._http.json("POST", f"/batch-jobs/{batch_id}/resume")
+
+
+class Integrations(_Resource):
+    """Cloud buckets, Databricks and the Hugging Face / Weights & Biases hubs of a workspace."""
+
+    def connections(self, workspace_id: str) -> list[dict[str, Any]]:
+        """Connections of a workspace (the secret is never included)."""
+        body = self._http.json("GET", f"/workspaces/{workspace_id}/connections")
+        return body if isinstance(body, list) else []
+
+    def browse(
+        self, workspace_id: str, connection_id: str, path: str = "", *, cursor: str | None = None, limit: int = 200
+    ) -> dict[str, Any]:
+        """One level of a bucket (folders and files) or of a Databricks Unity Catalog."""
+        params: dict[str, Any] = {"path": path, "limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        return self._http.json(
+            "GET", f"/workspaces/{workspace_id}/connections/{connection_id}/browse", params=params
+        )
+
+    def export_to_bucket(
+        self,
+        workspace_id: str,
+        connection_id: str,
+        *,
+        source_type: str,
+        source_id: str,
+        path: str,
+        format: str = "onnx",
+    ) -> dict[str, Any]:
+        """Write a batch-prediction output (``batch_prediction``) or a model export (``model_version``)."""
+        body = {"source_type": source_type, "source_id": source_id, "path": path, "format": format}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/connections/{connection_id}/export", json=body
+        )
+
+    def huggingface_preview(
+        self, workspace_id: str, repo_id: str, *, kind: str = "dataset", connection_id: str | None = None
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "kind": kind, "connection_id": connection_id}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/preview", json=body
+        )
+
+    def import_huggingface_dataset(
+        self, workspace_id: str, repo_id: str, *, accept_license: bool = False, **options: Any
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "accept_license": accept_license, **options}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/datasets/import", json=body
+        )
+
+    def import_huggingface_model(
+        self, workspace_id: str, repo_id: str, *, accept_license: bool = False, **options: Any
+    ) -> dict[str, Any]:
+        body = {"repo_id": repo_id, "accept_license": accept_license, **options}
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/models/import", json=body
+        )
+
+    def push_model_to_huggingface(self, workspace_id: str, **body: Any) -> dict[str, Any]:
+        """Needs ``connection_id``, ``version_id``, ``repo_id`` and ``license``."""
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/huggingface/models/push", json=body
+        )
+
+    def import_wandb_runs(self, workspace_id: str, **body: Any) -> dict[str, Any]:
+        """Needs ``connection_id``, ``entity``, ``project`` and ``project_id``."""
+        return self._http.json("POST", f"/workspaces/{workspace_id}/integrations/wandb/import", json=body)
+
+    def export_run(self, workspace_id: str, run_id: str, **body: Any) -> dict[str, Any]:
+        """Send a run to W&B or Comet; needs ``connection_id`` and ``project``."""
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/integrations/runs/{run_id}/export", json=body
+        )
+
+
+# ---------------------------------------------------------------- AutoML
+
+
+class Automl(_Resource):
+    """AutoML run insights: leaderboard columns, search log, blueprint, compare, challenger."""
+
+    def limits(
+        self, experiment_id: str | None = None, *, workspace_id: str | None = None
+    ) -> dict[str, Any]:
+        """Modes, the account caps on models and minutes, and the search shape."""
+        params = {
+            k: v for k, v in (("experiment_id", experiment_id), ("workspace_id", workspace_id)) if v
+        } or None
+        return self._http.json("GET", "/automl/limits", params=params)
+
+    def insights(self, run_id: str, *, metric: str | None = None) -> dict[str, Any]:
+        """Cross-validation vs holdout, time, latency, size, frontiers and recommendations."""
+        params = {"metric": metric} if metric else None
+        return self._http.json("GET", f"/runs/{run_id}/automl/insights", params=params)
+
+    def log(self, run_id: str) -> dict[str, Any]:
+        """What the search tried, per stage, and why each candidate stopped."""
+        return self._http.json("GET", f"/runs/{run_id}/automl/log")
+
+    def compare(self, run_id: str, trial_ids: Sequence[str]) -> dict[str, Any]:
+        """Two to six trials side by side."""
+        params = {"trial_ids": ",".join(trial_ids)}
+        return self._http.json("GET", f"/runs/{run_id}/automl/compare", params=params)
+
+    def blueprint(self, run_id: str, trial_id: str) -> dict[str, Any]:
+        """The trained pipeline as a graph of steps."""
+        return self._http.json("GET", f"/runs/{run_id}/trials/{trial_id}/blueprint")
+
+    def challenger(
+        self,
+        run_id: str,
+        trial_id: str,
+        deployment_id: str,
+        *,
+        mode: str = "shadow",
+        split_percent: int | None = None,
+        name: str | None = None,
+        label: str | None = None,
+    ) -> dict[str, Any]:
+        """Promote the trial if needed and add it as a challenger of a deployment."""
+        body: dict[str, Any] = {"deployment_id": deployment_id, "mode": mode}
+        if split_percent is not None:
+            body["split_percent"] = split_percent
+        if name:
+            body["name"] = name
+        if label:
+            body["label"] = label
+        return self._http.json("POST", f"/runs/{run_id}/trials/{trial_id}/challenger", json=body)
+
+    def autodoc(
+        self, run_id: str, trial_id: str, *, format: str = "html", lang: str = "en"
+    ) -> bytes:
+        """Technical documentation of a model as ``html``, ``pdf`` or ``docx`` (file bytes)."""
+        params = {"format": format, "lang": lang}
+        return self._http.download(
+            f"/runs/{run_id}/trials/{trial_id}/autodoc", params=params
+        ).content
+
+    def training_notebook(self, run_id: str, trial_id: str) -> bytes:
+        """A ``.ipynb`` that retrains the chosen model with the engine API (file bytes)."""
+        return self._http.download(f"/runs/{run_id}/trials/{trial_id}/export/training_notebook").content
+
+    def autodoc_template(self, workspace_id: str) -> dict[str, Any]:
+        """The workspace's documentation template (sections, texts, whether it has a logo)."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/autodoc-template")
+
+    def set_autodoc_template(
+        self,
+        workspace_id: str,
+        *,
+        sections: Sequence[str],
+        title: str = "",
+        header_text: str = "",
+        footer_text: str = "",
+        logo_png_b64: str | None = None,
+    ) -> dict[str, Any]:
+        """Save the template (workspace admins). ``logo_png_b64``: None keeps it, ``""`` removes it."""
+        body: dict[str, Any] = {
+            "sections": list(sections),
+            "title": title,
+            "header_text": header_text,
+            "footer_text": footer_text,
+        }
+        if logo_png_b64 is not None:
+            body["logo_png_b64"] = logo_png_b64
+        return self._http.json("PUT", f"/workspaces/{workspace_id}/autodoc-template", json=body)
+
+
+# ----------------------------------------------------- registry governance
+
+
+class Governance(_Resource):
+    """Aliases, promotion across workspaces and installations, CI status, column lineage,
+    OpenLineage, catalog sync, audit streams and comments on models and deployments."""
+
+    # --- aliases
+    def aliases(self, model_id: str) -> list[dict[str, Any]]:
+        """Aliases (``champion``...) of a registered model and the version each points at."""
+        return list(self._http.json("GET", f"/registered-models/{model_id}/aliases") or [])
+
+    def set_alias(
+        self, model_id: str, alias: str, *, version: int | None = None, version_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Create the alias or move it to ``version`` (number) or ``version_id``."""
+        body = {"version": version, "version_id": version_id}
+        return self._http.json("PUT", f"/registered-models/{model_id}/aliases/{alias}", json=body)
+
+    def delete_alias(self, model_id: str, alias: str) -> list[dict[str, Any]]:
+        return self._http.json("DELETE", f"/registered-models/{model_id}/aliases/{alias}")
+
+    def event_names(self) -> dict[str, Any]:
+        """Registry events a webhook or a CI link can listen to."""
+        return self._http.json("GET", "/registry-events")
+
+    # --- transfers
+    def copy_version(
+        self, model_id: str, version_id: str, workspace_id: str, *, name: str | None = None
+    ) -> dict[str, Any]:
+        """Copy a version into another workspace of this installation (staging there)."""
+        return self._http.json(
+            "POST",
+            f"/registered-models/{model_id}/versions/{version_id}/copy",
+            json={"workspace_id": workspace_id, "name": name},
+        )
+
+    def export_bundle(
+        self, model_id: str, version_id: str, path: str | os.PathLike[str] | None = None
+    ) -> bytes | Path:
+        """The signed bundle of a version: bytes, or saved to ``path`` (returns the path)."""
+        response = self._http.request("GET", f"/registered-models/{model_id}/versions/{version_id}/bundle")
+        if path is None:
+            return response.content
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(response.content)
+        return target
+
+    def inspect_bundle(self, workspace_id: str, source: FileInput) -> dict[str, Any]:
+        """What a bundle holds and whether this workspace would accept it (stores nothing)."""
+        factory, _name = _file_factory(source, "model.mlbundle.zip")
+        return self._http.json("POST", f"/workspaces/{workspace_id}/model-bundles/inspect", files=factory)
+
+    def import_bundle(
+        self, workspace_id: str, source: FileInput, *, name: str | None = None
+    ) -> dict[str, Any]:
+        """Import a signed bundle as a new ``staging`` version (the validator gate applies)."""
+        factory, _name = _file_factory(source, "model.mlbundle.zip")
+        return self._http.json(
+            "POST", f"/workspaces/{workspace_id}/model-bundles", files=factory, params={"name": name}
+        )
+
+    def transfers(self, workspace_id: str, *, model_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        params = {"model_id": model_id, "limit": limit}
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/model-transfers", params=params) or [])
+
+    def transfer_settings(self, workspace_id: str) -> dict[str, Any]:
+        """Whether sources must be validated, this installation's public key, imports today."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/transfer-settings")
+
+    def set_transfer_settings(self, workspace_id: str, *, require_validated_source: bool) -> dict[str, Any]:
+        return self._http.json(
+            "PUT",
+            f"/workspaces/{workspace_id}/transfer-settings",
+            json={"require_validated_source": require_validated_source},
+        )
+
+    def trusted_keys(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/transfer-keys") or [])
+
+    def trust_key(self, workspace_id: str, public_key: str, label: str) -> dict[str, Any]:
+        """Trust the (base64) public key of another installation."""
+        return self._http.json(
+            "POST",
+            f"/workspaces/{workspace_id}/transfer-keys",
+            json={"public_key": public_key, "label": label},
+        )
+
+    def untrust_key(self, workspace_id: str, key_row_id: str) -> None:
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/transfer-keys/{key_row_id}")
+
+    # --- CI commit status
+    def ci_links(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/registry-ci-links") or [])
+
+    def create_ci_link(
+        self,
+        workspace_id: str,
+        git_repository_id: str,
+        *,
+        registered_model_id: str | None = None,
+        context: str = "mymlflow/registry",
+        events: Sequence[str] | None = None,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        body = {
+            "git_repository_id": git_repository_id,
+            "registered_model_id": registered_model_id,
+            "context": context,
+            "events": list(events) if events is not None else None,
+            "enabled": enabled,
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/registry-ci-links", json=body)
+
+    def update_ci_link(self, link_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/registry-ci-links/{link_id}", json=fields)
+
+    def delete_ci_link(self, link_id: str) -> None:
+        self._http.json("DELETE", f"/registry-ci-links/{link_id}")
+
+    def test_ci_link(self, link_id: str, sha: str) -> dict[str, Any]:
+        """Send a ``pending`` commit status on ``sha`` to check the repository and token."""
+        return self._http.json("POST", f"/registry-ci-links/{link_id}/test", json={"sha": sha})
+
+    # --- lineage
+    def version_column_lineage(self, model_id: str, version_id: str) -> dict[str, Any]:
+        """Which source columns reach a model version, through which steps."""
+        return self._http.json("GET", f"/registered-models/{model_id}/versions/{version_id}/column-lineage")
+
+    def spec_column_lineage(self, spec_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/pipeline-specs/{spec_id}/column-lineage")
+
+    def column_impact(self, workspace_id: str, data_source_id: str, column: str) -> dict[str, Any]:
+        """Specs, models and deployments that read a column of a data source."""
+        return self._http.json(
+            "GET",
+            f"/workspaces/{workspace_id}/lineage/column-impact",
+            params={"data_source_id": data_source_id, "column": column},
+        )
+
+    def cross_workspace_lineage(self, workspace_id: str) -> dict[str, Any]:
+        """Copies, exports and imports of this workspace as edges."""
+        return self._http.json("GET", f"/workspaces/{workspace_id}/lineage/cross-workspace")
+
+    def openlineage(
+        self,
+        workspace_id: str,
+        *,
+        since: str | None = None,
+        limit: int = 100,
+        version_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """OpenLineage ``COMPLETE`` run events (JSON), one per training run that made a version."""
+        params = {"since": since, "limit": limit, "version_id": version_id}
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/lineage/openlineage", params=params) or [])
+
+    def emit_openlineage(
+        self,
+        workspace_id: str,
+        url: str,
+        *,
+        api_key: str | None = None,
+        version_id: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Have the server post the events to an OpenLineage collector."""
+        body = {"url": url, "api_key": api_key, "version_id": version_id, "limit": limit}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/lineage/openlineage/emit", json=body)
+
+    # --- catalogs
+    def catalogs(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/catalog-connections") or [])
+
+    def create_catalog(
+        self,
+        workspace_id: str,
+        kind: str,
+        name: str,
+        config: Mapping[str, Any],
+        secret: str,
+        *,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """``kind`` is ``unity_catalog`` or ``purview``; ``secret`` is the token / client secret."""
+        body = {"kind": kind, "name": name, "config": dict(config), "secret": secret, "enabled": enabled}
+        return self._http.json("POST", f"/workspaces/{workspace_id}/catalog-connections", json=body)
+
+    def update_catalog(self, conn_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/catalog-connections/{conn_id}", json=fields)
+
+    def delete_catalog(self, conn_id: str) -> None:
+        self._http.json("DELETE", f"/catalog-connections/{conn_id}")
+
+    def test_catalog(self, conn_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/catalog-connections/{conn_id}/test")
+
+    def sync_catalog(self, conn_id: str) -> dict[str, Any]:
+        """Publish models and lineage to the catalog now."""
+        return self._http.json("POST", f"/catalog-connections/{conn_id}/sync")
+
+    # --- audit streams
+    def audit_sinks(self, workspace_id: str) -> list[dict[str, Any]]:
+        return list(self._http.json("GET", f"/workspaces/{workspace_id}/audit-sinks") or [])
+
+    def create_audit_sink(
+        self,
+        workspace_id: str,
+        kind: str,
+        name: str,
+        config: Mapping[str, Any],
+        *,
+        secret: str | Mapping[str, str] | None = None,
+        start: str = "now",
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """``kind``: ``syslog``, ``http`` or ``s3``; ``start``: ``now`` or ``beginning``."""
+        body = {
+            "kind": kind,
+            "name": name,
+            "config": dict(config),
+            "secret": dict(secret) if isinstance(secret, Mapping) else secret,
+            "start": start,
+            "enabled": enabled,
+        }
+        return self._http.json("POST", f"/workspaces/{workspace_id}/audit-sinks", json=body)
+
+    def update_audit_sink(self, sink_id: str, **fields: Any) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/audit-sinks/{sink_id}", json=fields)
+
+    def delete_audit_sink(self, sink_id: str) -> None:
+        self._http.json("DELETE", f"/audit-sinks/{sink_id}")
+
+    def test_audit_sink(self, sink_id: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/audit-sinks/{sink_id}/test")
+
+    def ship_audit_sink(self, sink_id: str) -> dict[str, Any]:
+        """Ship the pending audit rows now."""
+        return self._http.json("POST", f"/audit-sinks/{sink_id}/ship")
+
+    # --- comments on models and deployments
+    def model_comments(self, model_id: str, *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
+        return self._http.json(
+            "GET", f"/registered-models/{model_id}/comments", params={"limit": limit, "offset": offset}
+        )
+
+    def comment_model(self, model_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/registered-models/{model_id}/comments", json={"body": body})
+
+    def deployment_comments(self, deployment_id: str, *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
+        return self._http.json(
+            "GET", f"/deployments/{deployment_id}/comments", params={"limit": limit, "offset": offset}
+        )
+
+    def comment_deployment(self, deployment_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("POST", f"/deployments/{deployment_id}/comments", json={"body": body})
+
+    def edit_comment(self, comment_id: str, body: str) -> dict[str, Any]:
+        return self._http.json("PATCH", f"/comments/{comment_id}", json={"body": body})
+
+    def delete_comment(self, comment_id: str) -> None:
+        self._http.json("DELETE", f"/comments/{comment_id}")

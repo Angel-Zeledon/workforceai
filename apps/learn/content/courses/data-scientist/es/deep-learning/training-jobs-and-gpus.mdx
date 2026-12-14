@@ -1,0 +1,47 @@
+---
+sourceHash: "1ad7e41ebe09"
+title: "Entrena tu propio código con GPU mediante un trabajo de entrenamiento"
+description: "Envía un trabajo de entrenamiento desde Git o una carpeta, fija su entorno, pide GPU y repártelo entre varias máquinas."
+kind: app
+minutes: 12
+app:
+  section: runs
+  demo: false
+theory: ["algorithms/neural-networks"]
+docs: ["training/custom-jobs", "training/distributed", "training/environments"]
+checkpoint: "Deberías ver un trabajo de entrenamiento en ejecución en un agente de cómputo con su registro, sus Resultados, un paquete de modelo del trabajo y, en un trabajo distribuido, una sección Máquinas con cada nodo."
+---
+
+En este paso ejecutarás tu propio script de entrenamiento, aprendizaje profundo incluido, en máquinas con GPU. Importa porque el aprendizaje profundo necesita un hardware que un notebook rara vez tiene, y un trabajo que otra persona puede reejecutar es el único que cuenta.
+
+## La idea
+
+Un **trabajo de entrenamiento** ejecuta tu comando (por ejemplo `python train.py --epochs 10`) en un **agente de cómputo**, nunca en el servidor de la aplicación. El código viene de un **repositorio Git** (rama, etiqueta o commit) o de una carpeta subida. Un **Entorno** (pip, conda o imagen) se fija y se versiona, los **Datos** llegan a tu código como archivos CSV con el nombre de cada fuente y los **Recursos** fijan CPU, memoria y GPU por máquina. Los trabajos distribuidos se lanzan con `torchrun` entre máquinas.
+
+## Paso a paso
+
+<Steps>
+
+1. En el proyecto abre **Trabajos de entrenamiento** y **Nuevo trabajo de entrenamiento**. Ponle un **Nombre**. En **De dónde sale el código** elige **Repositorio Git** (escoge el repositorio y la **Rama, etiqueta o commit**) o **Subir una carpeta**. Escribe el **Comando**.
+2. Elige un **Entorno** (créalo en **Ajustes**, **Entornos**: tipo `pip`, `conda` o `image`; guardar una especificación cambiada con el mismo nombre crea la versión 2). Añade **Datos** y los **Hiperparámetros** que necesites.
+3. Define los **Recursos**: **CPU**, memoria y **GPU por máquina** (y **Tipo de GPU** si importa), además de **Reintentos y límite de tiempo**. Para conservar el resultado, rellena **Guardar el modelo como (opcional)**.
+4. Para varias GPU o máquinas, en **Entrenamiento distribuido** elige **Varias GPU o máquinas (torchrun)** y define **Máquinas** y **Procesos por máquina**; para una máquina con varias GPU usa una máquina y un proceso por GPU. Lee el rango del entorno que fija `torchrun` y protege con él el registro y el guardado.
+5. Pulsa **Iniciar el trabajo**. Mira el registro y **Máquinas**, lee los **Resultados** y usa **Cancelar el trabajo** o **Ejecutar de nuevo**. Cuando un trabajo escribe un paquete, abre el enlace **Paquete de modelo** para leer el sabor, la firma y los requisitos.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Guardar o registrar desde todos los procesos. Protege esas llamadas con el rango.
+- Entrenar con un entorno sin fijar. Fíjalo, para que reejecutar signifique lo mismo.
+- Suponer que un trabajo distribuido cancelado se reintenta. Un trabajo cancelado detiene todos los nodos y no se reintenta.
+
+## Si vienes de…
+
+- **SageMaker / Vertex AI.** Los trabajos de entrenamiento y los trabajos personalizados de esos servicios toman un contenedor o un script, un tipo de instancia y una ubicación de salida. Aquí las mismas entradas son un origen Git o de carpeta, un entorno, recursos en tus propios agentes de cómputo y un paquete de modelo guardado.
+- **Jupyter.** Prototipa en un servidor de notebooks, luego pasa el código que funciona a un script y ejecútalo como trabajo. La opción de ejecutar como trabajo del notebook cubre las ejecuciones parametrizadas de notebooks.
+- **scikit-learn.** AutoML cubre modelos al estilo scikit-learn; un trabajo de entrenamiento es la ruta para PyTorch, Keras o cualquier código tuyo, con el resultado registrado como cualquier otro modelo.

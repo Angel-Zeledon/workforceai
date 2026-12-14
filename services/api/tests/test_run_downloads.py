@@ -84,7 +84,7 @@ def test_all_models_with_readme_and_metrics(world: World) -> None:
         "metrics.csv",
         "requirements.txt",
         "models/01_lr.pkl",
-        "models/02_rf.pkl",
+        "models/02_cmd.pkl",
         "models/05_baseline.pkl",
     ]
     assert z.read("models/01_lr.pkl") == b"LR" * 2000
@@ -105,7 +105,7 @@ def test_all_models_with_readme_and_metrics(world: World) -> None:
 def test_only_the_picked_models_and_spanish_readme(world: World) -> None:
     r = _download(world, trial_id=[world.ids["rf"]], headers={"Accept-Language": "es"})
     z = _zip(r)
-    assert [n for n in z.namelist() if n.startswith("models/")] == ["models/02_rf.pkl"]
+    assert [n for n in z.namelist() if n.startswith("models/")] == ["models/02_cmd.pkl"]
     assert "Instala las versiones" in z.read("README.md").decode()
 
 

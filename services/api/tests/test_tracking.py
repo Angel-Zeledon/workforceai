@@ -243,7 +243,6 @@ def test_params_cannot_change_but_tags_can(w: World) -> None:
 @pytest.mark.parametrize(
     "metric",
     [
-        {"key": "m", "value": "nan"},
         {"key": "m", "value": None},
         {"key": "m", "value": "abc"},
         {"key": "m", "value": True},
@@ -743,8 +742,26 @@ def test_nginx_routes_tracking_and_the_protocol_prefix_to_the_api() -> None:
     assert "proxy_pass http://pycaret_api;" in blocks["/api/"]
     assert "/api/2.0/".startswith("/api/")
     # File uploads may exceed the 8 MB default body size.
-    files = blocks["~ ^/api/v1/tracking/runs/[^/]+/files/"]
+    files = blocks[r"~ ^/api/(v1/tracking/runs/[^/]+/files/|2\.0/mlflow-artifacts/artifacts/)"]
     assert "client_max_body_size 55m;" in files and "proxy_pass http://pycaret_api;" in files
     assert "client_body_timeout 30s;" in files and "limit_conn tracking_uploads" in files
     assert "limit_conn_zone $binary_remote_addr zone=tracking_uploads" in conf
     assert re.search(r"^\s*client_max_body_size 8m;", conf, re.M)
+
+
+def test_nan_and_infinite_metrics_are_kept_and_shown_as_text(w: World) -> None:
+    rid = w.run()["id"]
+    r = w.c.post(
+        f"{T}/runs/{rid}/metrics",
+        content='{"metrics": [{"key": "loss", "value": 1.5, "step": 0}, {"key": "loss", "value": NaN, "step": 1}, '
+        '{"key": "big", "value": "Infinity", "step": 0}, {"key": "small", "value": -Infinity, "step": 0}]}',
+        headers={**w.admin, "content-type": "application/json"},
+    )
+    assert r.status_code == 200, r.text
+    run = w.c.get(f"{T}/runs/{rid}", headers=w.admin).json()
+    assert run["metrics"]["loss"]["value"] == "NaN"  # the last point of loss
+    assert run["metrics"]["big"]["value"] == "Infinity" and run["metrics"]["small"]["value"] == "-Infinity"
+    hist = w.c.get(f"{T}/runs/{rid}/metrics", params={"key": "loss"}, headers=w.admin)
+    assert hist.status_code == 200, hist.text
+    pts = hist.json()["metrics"]["loss"]
+    assert [p["value"] for p in pts] == [1.5, "NaN"]

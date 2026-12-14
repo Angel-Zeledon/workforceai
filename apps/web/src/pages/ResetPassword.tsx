@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -83,9 +84,9 @@ export function ResetPassword() {
         className="card space-y-5"
       >
         <div>
-          <label className="field" htmlFor="new-password">
+          <HelpLabel htmlFor="new-password" help="account.passwordRules">
             {t('reset.newPassword')}
-          </label>
+          </HelpLabel>
           <PasswordInput
             id="new-password"
             autoComplete="new-password"
@@ -99,9 +100,9 @@ export function ResetPassword() {
           />
         </div>
         <div>
-          <label className="field" htmlFor="confirm-password">
+          <HelpLabel htmlFor="confirm-password" help="account.acctConfirmPassword">
             {t('reset.confirmPassword')}
-          </label>
+          </HelpLabel>
           <PasswordInput
             id="confirm-password"
             autoComplete="new-password"

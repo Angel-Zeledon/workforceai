@@ -1,0 +1,27 @@
+---
+title: "Data contract check"
+description: "Say what a dataset must look like and see which rules it breaks right now, from the dataset's profile page."
+status: complete
+updated: "2026-12-13"
+lessons: []
+---
+
+On a dataset's **Profile** page, the **Data contract check** card compares the data with the shape you expect. Nothing is saved.
+
+## Write the contract
+
+Choose **Start from this dataset** to fill the rows with its columns, types and which columns have empty cells, or add rows yourself. For each column you can set:
+
+- the **type**: whole number, decimal, text, yes/no or date and time;
+- whether it **may be empty**;
+- a **min** and **max** for numbers and dates;
+- the **allowed values**, separated by commas;
+- a **pattern** (regular expression) for text.
+
+Below the columns, set a **minimum number of rows**, and for freshness the **date column** and how many hours old its newest value may be.
+
+## Read the result
+
+The card says whether the data passes. Each broken rule shows its severity (an error, or a warning for stale data), the column, how many rows break it and a short sentence in your language. Values are checked on a sample of at most 100 000 rows; the card says when it sampled.
+
+The same check is `POST /api/v1/data-contracts/check`, and each rule has a stable code such as `contract_null_not_allowed`.

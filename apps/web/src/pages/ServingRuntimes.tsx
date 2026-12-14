@@ -387,9 +387,12 @@ function RuntimeDialog({
     >
       <div className="space-y-3">
         <div className="space-y-1">
-          <label htmlFor="rt-name" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="rt-name" className={LABEL}>
             {t('serving.runtimes.name')}
           </label>
+            <HelpTip id="workspace.srvRuntimeName" />
+          </div>
           <input id="rt-name" className={INPUT} value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
         </div>
         <p className={LABEL}>
@@ -413,12 +416,12 @@ function RuntimeDialog({
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1">
-<label htmlFor="rt-metric" className={LABEL}>
-{t('serving.runtimes.autoscaleMetric')}
-</label>
-<HelpTip id="deploy.autoscaling" />
-</span>
+            <div className="flex items-center gap-1">
+              <label htmlFor="rt-metric" className={LABEL}>
+                {t('serving.runtimes.autoscaleMetric')}
+              </label>
+              <HelpTip id="deploy.autoscaling" />
+            </div>
             <Select
               id="rt-metric"
               value={metric}
@@ -430,9 +433,12 @@ function RuntimeDialog({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="rt-target" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="rt-target" className={LABEL}>
               {t(`serving.runtimes.target.${metric}`)}
             </label>
+              <HelpTip id="deploy.slo" />
+            </div>
             <input
               id="rt-target"
               type="number"

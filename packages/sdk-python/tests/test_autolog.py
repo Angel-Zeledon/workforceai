@@ -17,7 +17,10 @@ import mlflow_es.tracking as tracking
 from mlflow_es.tracking import _autolog, _fluent
 from mlflow_es.tracking import autolog
 
-ALL = ("xgboost", "lightgbm", "catboost", "lightning", "pytorch_lightning", "keras", "tensorflow", "transformers")
+ALL = (
+    "xgboost", "lightgbm", "catboost", "lightning", "pytorch_lightning", "keras", "tensorflow", "transformers",
+    "statsmodels", "torch", "pyspark",
+)
 
 
 @pytest.fixture

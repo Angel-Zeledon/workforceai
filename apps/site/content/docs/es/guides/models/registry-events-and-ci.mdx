@@ -1,0 +1,71 @@
+---
+title: "Eventos del registro, webhooks y estado de commit en GitHub"
+description: "Recibe un webhook cuando se crea una versión, se mueve una etapa o un alias, o se decide una aprobación, y muéstralo como estado de commit en GitHub."
+status: complete
+updated: "2026-12-09"
+---
+
+Cada cambio en el registro es un evento. Suscribe un webhook para reaccionar (lanzar un trabajo de CI, avisar a un canal), o enlaza un repositorio de GitHub para que el commit con el que se construyó un modelo muestre su estado junto a sus comprobaciones.
+
+## Los eventos
+
+| Evento | Cuándo | Campos extra |
+|---|---|---|
+| `registry.version_created` | Se registra una versión, por cualquier vía (promoción, trabajo de entrenamiento, reentrenamiento, API de seguimiento) | `version`, `status`, `source` |
+| `registry.version_imported` | Llega una versión por una copia o un paquete | los mismos |
+| `registry.stage_changed` | Una versión pasa entre staging, producción y archivada | `from_status`, `to_status` |
+| `registry.alias_moved` | Se crea un alias o se apunta a otra versión | `alias`, `version`, `from_version` |
+| `registry.alias_removed` | Se borra un alias | `alias`, `from_version` |
+| `registry.approval_requested` | Se solicita una promoción a producción | `approval_id` |
+| `registry.approval_decided` | La solicitud se aprueba, se rechaza o se ejecuta | `approval_id`, `decision` |
+
+Todos los envíos incluyen `workspace_id`, `model_id` y `model_name`. Los eventos se envían **después de guardar el cambio**: un cambio que falla o se revierte no envía nada. La entrega va en un hilo en segundo plano, así que un receptor lento nunca retrasa a quien hizo el cambio.
+
+## Webhooks
+
+Crea un webhook en **Ajustes, Integraciones** (o por la API) y elige los eventos del registro. Los envíos se firman como los demás webhooks: la cabecera `X-Mlflow-Signature` es el HMAC-SHA256 del cuerpo con el secreto que definiste. Usa `filters` para recibir solo un modelo.
+
+```bash
+curl -X POST "$MYMLFLOW/api/v1/workspaces/$WS/webhooks" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"url":"https://ci.example.com/hook","secret":"un-secreto-largo",
+       "event_types":["registry.alias_moved","registry.stage_changed"],
+       "filters":{"model_name":"churn"}}'
+```
+
+La lista de nombres también está en `GET /registry-events`.
+
+## Estado de commit en GitHub
+
+Un **enlace de estado de commit** une un repositorio de GitHub de tu espacio (la integración de Git, con su token de acceso) con un modelo o con todos.
+
+1. Abre **Ajustes, Integraciones, Git** y comprueba que el repositorio tiene un token que puede escribir estados de commit (`repo:status`).
+2. Abre el modelo, **Eventos del registro**, **Enlazar un repositorio**. Elige el repositorio, un **contexto** (por defecto `mymlflow/registry`) y los eventos que quieres informar.
+3. Selecciona **Enviar estado de prueba** e indica el SHA de un commit para comprobar la conexión.
+
+El commit sale de las etiquetas de la versión: `git_commit`, `git.commit` o `mlflow.source.git.commit`. Una versión sin ninguna se omite, y el enlace muestra "no commit on this version".
+
+| Evento | Estado en el commit |
+|---|---|
+| Versión creada | `pending`: registrada (staging) |
+| Etapa cambiada a producción | `success`: está en producción |
+| Etapa cambiada a archivada | `error`: fue archivada |
+| Alias movido | `success`: ahora es @alias |
+| Aprobación solicitada | `pending`: esperando aprobación |
+| Aprobación decidida | `success` o `failure` |
+
+```python
+link = c.governance.create_ci_link(
+    ws, git_repository_id, registered_model_id=model_id,
+    events=["registry.stage_changed", "registry.approval_requested"],
+)
+c.governance.test_ci_link(link["id"], "9fceb02d0ae598e95dc970b74767f19372d61af8")
+```
+
+En un flujo con pull requests, exige el estado `mymlflow/registry` en la protección de ramas para que un cambio no se fusione hasta que el modelo del que depende esté en producción.
+
+### Notas
+
+- Solo se admiten repositorios de GitHub. Para GitHub Enterprise Server define `PYCARET_GITHUB_API_URL` (por defecto `https://api.github.com`). La dirección debe ser alcanzable desde el servidor y no privada, salvo que tu operador la permita en los ajustes de salida.
+- Un estado fallido nunca afecta al registro. El último resultado se ve en el enlace (`last_state`, `last_error`).
+- El token se lee del secreto del repositorio y nunca sale del servidor.

@@ -107,6 +107,7 @@ class Document:
         white_label: bool = False,
         max_pages: int = MAX_PAGES,
     ) -> None:
+        self.max_pages = max_pages
         self.k = 0.93 if compact else 1.0
         self.max_pages = max_pages
         # White label (agency mode): the client's colour and logo replace the product's.

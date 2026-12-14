@@ -88,6 +88,16 @@ vi.mock('@/pages/RunDetail', async () => {
 });
 
 vi.mock('@/pages/WorkspaceDetail', () => ({ WorkspaceDetail: () => <p>PAGE WorkspaceDetail</p> }));
+vi.mock('@/pages/home/WorkspaceHome', () => ({ WorkspaceHome: () => <p>PAGE WorkspaceHome</p> }));
+// INT22b: the former placeholder areas are real pages now.
+vi.mock('@/pages/ScheduledReports', () => ({ ScheduledReports: () => <p>PAGE ScheduledReports</p> }));
+vi.mock('@/pages/SemanticModels', () => ({ SemanticModels: () => <p>PAGE SemanticModels</p> }));
+vi.mock('@/pages/Dashboards', () => ({ Dashboards: () => <p>PAGE Dashboards</p> }));
+vi.mock('@/pages/Queries', () => ({ Queries: () => <p>PAGE Queries</p> }));
+vi.mock('@/pages/Agents', () => ({ Agents: () => <p>PAGE Agents</p> }));
+vi.mock('@/pages/Knowledge', () => ({ Knowledge: () => <p>PAGE Knowledge</p> }));
+vi.mock('@/pages/MetricDefinitions', () => ({ MetricDefinitions: () => <p>PAGE MetricDefinitions</p> }));
+vi.mock('@/components/ModelBreadthPanel', () => ({ ModelBreadthPanel: () => <p>PAGE ModelBreadth</p> }));
 vi.mock('@/pages/ProjectRuns', () => ({ ProjectRuns: () => <p>PAGE ProjectRuns</p> }));
 vi.mock('@/pages/RegisteredModels', () => ({ RegisteredModels: () => <p>PAGE RegisteredModels</p> }));
 vi.mock('@/pages/Deployments', () => ({ Deployments: () => <p>PAGE Deployments</p> }));
@@ -478,8 +488,8 @@ describe('document title', () => {
 
 describe('navigation redesign routes', () => {
   const cases: Array<[string, string, string]> = [
-    ['/workspaces/w1/home', '/workspaces/w1', 'PAGE WorkspaceDetail'],
-    ['/workspaces/w1/home?new=project#x', '/workspaces/w1?new=project#x', 'PAGE WorkspaceDetail'],
+    ['/workspaces/w1/home', '/workspaces/w1', 'PAGE WorkspaceHome'],
+    ['/workspaces/w1/home?new=project#x', '/workspaces/w1?new=project#x', 'PAGE WorkspaceHome'],
     ['/runs/r1/results', '/runs/r1?tab=leaderboard', 'RUN RESULTS'],
     ['/runs/r1/results?x=1#h', '/runs/r1?x=1&tab=leaderboard#h', 'RUN RESULTS'],
     ['/runs/r1/compare?a=t1&b=t2', '/runs/r1?a=t1&b=t2&tab=compare', 'RUN RESULTS'],
@@ -501,8 +511,15 @@ describe('navigation redesign routes', () => {
     ['/workspaces/w1/admin/integrations', '/workspaces/w1/settings/integrations', 'PAGE AdminIntegrations'],
     ['/workspaces/w1/webhooks', '/workspaces/w1/settings/integrations#webhooks', 'PAGE Webhooks'],
     ['/workspaces/w1/git', '/workspaces/w1/settings/integrations#git', 'PAGE GitRepositories'],
-    ['/workspaces/w1/schedules', '/workspaces/w1/settings/automation', 'PAGE Schedules'],
-    ['/workspaces/w1/templates', '/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
+    // nav-personas: daily-work places left Settings; their old settings URLs follow them.
+    ['/workspaces/w1/settings/automation', '/workspaces/w1/schedules', 'PAGE Schedules'],
+    ['/workspaces/w1/settings/templates', '/workspaces/w1/templates', 'PAGE ExperimentTemplates'],
+    ['/workspaces/w1/settings/knowledge', '/workspaces/w1/knowledge', 'PAGE Knowledge'],
+    ['/workspaces/w1/settings/metrics', '/workspaces/w1/metrics', 'PAGE MetricDefinitions'],
+    ['/workspaces/w1/settings/metrics#model-breadth', '/workspaces/w1/model-extensions', 'PAGE ModelBreadth'],
+    ['/workspaces/w1/settings/automation#scheduled-reports', '/workspaces/w1/subscriptions', 'PAGE ScheduledReports'],
+    ['/workspaces/w1/settings/semantic', '/workspaces/w1/semantic-models', 'PAGE SemanticModels'],
+    ['/workspaces/w1/scheduled-reports', '/workspaces/w1/subscriptions', 'PAGE ScheduledReports'],
     ['/admin', '/admin/users', 'PAGE AdminUsers'],
     ['/admin/audit', '/admin/users?tab=audit', 'PAGE AdminUsers'],
     ['/admin/queues', '/admin/users?tab=queues', 'PAGE AdminUsers'],
@@ -527,9 +544,14 @@ describe('navigation redesign routes', () => {
     ['/workspaces/w1/settings/usage', 'PAGE UsagePlan'],
     ['/workspaces/w1/settings/connections', 'PAGE Secrets'],
     ['/workspaces/w1/settings/integrations', 'PAGE Webhooks'],
-    ['/workspaces/w1/settings/automation', 'PAGE Schedules'],
-    ['/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
-    ['/workspaces/w1', 'PAGE WorkspaceDetail'],
+    ['/workspaces/w1/schedules', 'PAGE Schedules'],
+    ['/workspaces/w1/templates', 'PAGE ExperimentTemplates'],
+    ['/workspaces/w1', 'PAGE WorkspaceHome'],
+    ['/workspaces/w1/projects', 'PAGE WorkspaceDetail'],
+    ['/workspaces/w1/dashboards', 'PAGE Dashboards'],
+    ['/workspaces/w1/queries', 'PAGE Queries'],
+    ['/workspaces/w1/agents', 'PAGE Agents'],
+    ['/workspaces/w1/knowledge', 'PAGE Knowledge'],
     ['/workspaces/w1/audit-logs', 'PAGE WorkspaceAuditLogs'],
   ])('%s renders without redirecting', async (path, marker) => {
     signedIn();

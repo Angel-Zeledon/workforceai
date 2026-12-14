@@ -85,6 +85,8 @@ export interface NotificationPrefs {
   run_finished: boolean;
   run_failed: boolean;
   drift_alert: boolean;
+  /** Budget alert emails; absent from older servers (treated as on). */
+  cost_alert?: boolean;
 }
 
 export interface NotificationPrefsResponse extends NotificationPrefs {
@@ -164,11 +166,18 @@ export interface ProjectMembers {
   items: ProjectMember[];
 }
 
-export type CommentTargetType = 'experiment' | 'pipeline_spec' | 'run';
+export type CommentTargetType =
+  | 'experiment'
+  | 'pipeline_spec'
+  | 'run'
+  | 'registered_model'
+  | 'deployment';
 
 export interface CommentRead {
   id: string;
-  project_id: string;
+  /** Null on workspace-level targets (registered models, deployments). */
+  project_id: string | null;
+  workspace_id?: string;
   target_type: CommentTargetType;
   target_id: string;
   author: { id: string; display_name: string | null; email: string } | null;
@@ -571,6 +580,8 @@ export interface RegisteredModelVersion {
   deployable?: boolean;
   logged_model_id?: string | null;
   source?: string | null;
+  /** Format / framework / task of a model imported from a file (`source === 'upload'`). */
+  kv_tags?: Record<string, string>;
 }
 
 // ─────────────────────────────────────────── Phase 10 monitoring
@@ -895,6 +906,8 @@ export interface ModelCard {
   tuning_limits?: TuningLimits;
   /** Discrete option count per searchable parameter (grid size = their product); only sent by `GET /describe/models/{id}`. */
   tuning_grid?: { sizes: Record<string, number> };
+  /** The optimization engine's default search space for this model; only sent by `GET /describe/models/{id}`. */
+  hpo_space?: HpoParam[];
 }
 
 /** An integer tuning setting: its default and inclusive range. */
@@ -1005,6 +1018,7 @@ export interface RunCreate {
   data_inline?: Record<string, unknown>[] | null;
   data_source_id?: string | null;
   target?: string | null;
+  compute_agent_id?: string | null;
 }
 
 // ─────────────────────────────────────────────────────────── pipelines + deployments
@@ -1291,6 +1305,8 @@ export type WorkspaceRole =
   | 'project_admin'
   | 'ml_engineer'
   | 'data_scientist'
+  | 'analyst'
+  | 'annotator'
   | 'viewer'
   | 'service_account'
   | 'annotator'
@@ -1308,6 +1324,9 @@ export interface MemberRead {
   email: string;
   display_name: string | null;
   role: WorkspaceRole;
+  /** Custom role narrowing `role` (which is then its base role). */
+  custom_role_id?: string | null;
+  custom_role_name?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -1315,10 +1334,14 @@ export interface MemberRead {
 export interface InviteRequest {
   email: string;
   role?: WorkspaceRole;
+  /** A workspace custom role; the server sets `role` to its base role. */
+  custom_role_id?: string;
 }
 
 export interface PatchRoleRequest {
-  role: WorkspaceRole;
+  role?: WorkspaceRole;
+  /** Give a custom role of the workspace instead; `role` becomes its base role. */
+  custom_role_id?: string | null;
 }
 
 // ──────────────────────────────────────────────────────────── drift reports
@@ -1784,6 +1807,8 @@ export interface TuningConfig {
   /** `hpo` only: search method and early stopping (names from the optimization options). */
   sampler?: string;
   pruner?: string | null;
+  /** `hpo` only: the edited search space (replaces the model's default ranges). */
+  space?: HpoParam[];
   /** Refuse an oversize grid instead of letting the server switch to random search. */
   strict_grid?: boolean;
   /** Written by the server when it replaced an oversize grid with random search. */
@@ -1821,8 +1846,32 @@ export interface ModelSelectionEntry {
  *  as an open record so engine-side additions don't require a frontend
  *  type change (same "don't hardcode the contract" principle as
  *  `SetupParam`). */
+export type AutomlMode = 'quick' | 'autopilot' | 'comprehensive' | 'manual';
+
+/** `model_selection.automl`: how deep the algorithm search goes and its budgets. */
+export interface AutomlSettings {
+  mode: AutomlMode;
+  /** Whole minutes from the run's start, 1 to 1440. */
+  max_minutes?: number | null;
+  /** Algorithms kept, 1 to 100. */
+  max_models?: number | null;
+  early_stopping?: { patience: number; min_delta: number } | null;
+}
+
+export type ImbalanceMethod = 'none' | 'class_weight' | 'oversample' | 'smote' | 'undersample';
+
+/** `model_selection.imbalance` (classification only). */
+export interface ImbalanceSettings {
+  method: ImbalanceMethod;
+  /** Target share of the minority class for the resampling methods. */
+  ratio?: number | null;
+}
+
 export interface ModelSelection {
   mode: 'single' | 'compare';
+  /** AutoML mode and budgets; omitted = Manual (the algorithms listed below). */
+  automl?: AutomlSettings;
+  imbalance?: ImbalanceSettings;
   /** When non-empty, authoritative: runs as a compare over these ids. */
   models?: ModelSelectionEntry[];
   model_id?: string | null;
@@ -2156,6 +2205,14 @@ export interface ExternalDeploymentWithKey extends ExternalDeployment {
 export type PlanId = 'self_hosted' | 'evaluation' | 'free' | 'pro' | 'team';
 
 export interface PlanLimits {
+  max_report_schedules?: number | null;
+  max_report_recipients?: number | null;
+  max_report_runs_per_day?: number | null;
+  min_report_interval_seconds?: number | null;
+  max_saved_pivots?: number | null;
+  max_pivot_rows?: number | null;
+  max_pivot_cells?: number | null;
+  max_dashboards?: number | null;
   max_dataset_bytes: number | null;
   max_datasets: number | null;
   max_concurrent_trials: number | null;
@@ -2175,6 +2232,23 @@ export interface PlanLimits {
   max_finetune_jobs_per_month?: number | null;
   max_feature_views?: number | null;
   max_online_feature_rows?: number | null;
+  max_feature_stream_ingests?: number | null;
+  max_feature_transforms?: number | null;
+  max_quarantined_rows?: number | null;
+  /** Audit-log streams per workspace. */
+  max_audit_sinks?: number | null;
+  /** External catalog connections per workspace. */
+  max_catalog_connections?: number | null;
+  /** Model versions copied or imported into a workspace per UTC day. */
+  max_model_transfers_per_day?: number | null;
+  /** Days an activity event is kept. */
+  max_activity_retention_days?: number | null;
+  /** Activity events kept per workspace (the oldest are dropped first). */
+  max_activity_events?: number | null;
+  /** Chat or paging routes (Slack, Teams, PagerDuty) per workspace. */
+  max_inbox_routes?: number | null;
+  /** Followed items per workspace. */
+  max_watches?: number | null;
   /** LLM traces stored per workspace per UTC day. */
   max_traces_per_day?: number | null;
   /** Days a trace is kept before it is deleted. */
@@ -2189,6 +2263,8 @@ export interface PlanLimits {
   max_tracking_runs?: number | null;
   max_tracking_bytes?: number | null;
   max_tracking_imports_per_day?: number | null;
+  max_model_upload_bytes?: number | null;
+  max_model_uploads_per_day?: number | null;
   max_hpo_trials_per_study?: number | null;
   max_hpo_parallelism?: number | null;
   max_hpo_active_studies?: number | null;
@@ -2206,6 +2282,11 @@ export interface PlanLimits {
   max_log_bytes_per_day?: number | null;
   min_schedule_seconds?: number | null;
   max_compute_agents?: number | null;
+  max_compute_clusters?: number | null;
+  max_compute_pools?: number | null;
+  max_pool_nodes?: number | null;
+  max_pool_gpus?: number | null;
+  max_manual_links?: number | null;
   max_images?: number | null;
   max_image_zip_bytes?: number | null;
   max_embed_seconds?: number | null;
@@ -2231,9 +2312,53 @@ export interface PlanLimits {
   max_labeling_items?: number | null;
   max_validation_suites?: number | null;
   max_validation_runs_per_day?: number | null;
+  /** w1-de-transforms: SQL models, model runs per day, partitions of one backfill, stored data contracts. */
+  max_transform_models?: number | null;
+  max_transform_runs_per_day?: number | null;
+  max_backfill_partitions?: number | null;
+  max_data_contracts?: number | null;
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
+  max_reproductions_per_day?: number | null;
+  max_cost_budgets?: number | null;
+  max_rls_policies?: number | null;
+  max_embed_tokens?: number | null;
+  max_semantic_models?: number | null;
+  max_semantic_join_rows?: number | null;
+  max_saved_queries?: number | null;
+  max_query_rows?: number | null;
+  max_open_requests?: number | null;
+  max_materializations?: number | null;
+  max_materialize_rows?: number | null;
+  /** Account and run caps listed since INT21c (the sync test keeps them in step with the API). */
+  max_projects?: number | null;
+  max_dataset_rows?: number | null;
+  max_dataset_columns?: number | null;
+  max_owned_workspaces?: number | null;
+  max_concurrent_runs_per_user?: number | null;
+  max_run_seconds?: number | null;
+  max_form_predictions_per_month?: number | null;
+  /** AutoML: per run, and per workspace per UTC day. */
+  max_automl_models?: number | null;
+  max_automl_minutes?: number | null;
+  max_automl_runs_per_day?: number | null;
+  max_automl_minutes_per_day?: number | null;
+  /** Rows one scale job reads, and rows one batch scoring at scale reads. */
+  max_scale_rows?: number | null;
+  max_scale_batch_rows?: number | null;
+  /** Cloud connections (buckets, hubs, Databricks) and bytes one import may bring in. */
+  max_integration_connections?: number | null;
+  max_integration_import_bytes?: number | null;
+  /** Agent runtime: agents kept, runs started per UTC day, steps (model decisions) of one run. */
+  max_agents?: number | null;
+  max_agent_runs_per_day?: number | null;
+  max_agent_steps?: number | null;
+  /** agents-ship: triggers, publications and long-term memory items per workspace; tasks per evaluation set. */
+  max_agent_triggers?: number | null;
+  max_agent_publications?: number | null;
+  max_agent_memory_items?: number | null;
+  max_agent_eval_cases?: number | null;
 }
 
 export interface UsageItem {
@@ -2250,16 +2375,47 @@ export interface UsageItem {
     | 'finetune_jobs'
     | 'feature_views'
     | 'online_feature_rows'
+    | 'feature_stream_ingests'
+    | 'feature_transforms'
+    | 'quarantined_rows'
+    | 'activity_events'
+    | 'inbox_routes'
+    | 'watches'
+    | 'transform_models'
+    | 'transform_runs_today'
+    | 'data_contracts'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'
     | 'tracking_runs'
     | 'tracking_storage'
     | 'tracking_imports'
+    | 'model_uploads'
     | 'serving_runtimes'
     | 'stream_consumers'
     | 'deploy_targets'
-    | 'target_deployments';
+    | 'target_deployments'
+    | 'online_evals'
+    | 'automl_runs_today'
+    | 'automl_minutes_today'
+    | 'reproductions'
+    | 'cost_budgets'
+    | 'integration_connections'
+    | 'compute_pools'
+    | 'pool_nodes'
+    | 'manual_links'
+    | 'rls_policies'
+    | 'embed_tokens'
+    | 'semantic_models'
+    | 'dashboards'
+    | 'saved_queries'
+    | 'ai_agents'
+    | 'agent_runs_today'
+    | 'agent_triggers'
+    | 'agent_publications'
+    | 'agent_memory_items'
+    | 'open_requests'
+    | 'materializations';
   label: string;
   current: number;
   /** `null` means unlimited. */
@@ -3258,7 +3414,16 @@ export type ActionTrigger =
   | 'drift.alert'
   | 'retrain.finished'
   | 'deployment.error';
-export type ActionKind = 'webhook' | 'zapier' | 'make' | 'n8n' | 'slack' | 'telegram' | 'email';
+export type ActionKind =
+  | 'webhook'
+  | 'zapier'
+  | 'make'
+  | 'n8n'
+  | 'slack'
+  | 'telegram'
+  | 'email'
+  | 'teams'
+  | 'pagerduty';
 
 export interface ActionCatalog {
   triggers: ActionTrigger[];
@@ -3300,6 +3465,8 @@ export interface ActionDestinationInput {
   url?: string | null;
   secret?: string | null;
   bot_token?: string | null;
+  /** PagerDuty: the 32-character integration (routing) key of an Events API v2 service. */
+  routing_key?: string | null;
   chat_id?: string | null;
   user_ids?: string[] | null;
   enabled?: boolean;
@@ -3983,7 +4150,6 @@ export interface HpoDefaults {
   folds: number;
   max_trials: number;
 }
-}
 
 // ─── Model serving: dedicated runtimes, rollouts, async, streams, load test ───
 
@@ -4327,6 +4493,8 @@ export interface NotebookServer {
   memory_mb: number;
   gpu: number;
   access: NotebookServerAccess;
+  /** SSH was asked for at start (VS Code Remote-SSH, `mymlflow ssh`). */
+  ssh_enabled?: boolean;
   agent_id: string | null;
   agent_name: string | null;
   home_volume: string;
@@ -4374,6 +4542,27 @@ export interface NotebookServerStart {
   idle_timeout_seconds?: number | null;
   access?: NotebookServerAccess;
   name?: string | null;
+  /** OpenSSH public keys allowed to log in; non-empty turns SSH on. */
+  ssh_public_keys?: string[] | null;
+}
+
+/** GET /notebook-servers/{id}/connect: how an IDE reaches the server. */
+export interface NotebookServerConnect {
+  server_id: string;
+  status: NotebookServerStatus;
+  flavor: NotebookServerFlavor;
+  vscode: { available: boolean; reason_code: string | null };
+  ssh: {
+    enabled: boolean;
+    available: boolean;
+    reason_code: string | null;
+    user: string;
+    host_alias: string;
+    proxy_command: string;
+    ssh_config: string;
+    vscode_remote_uri: string;
+  };
+  open_endpoint: string;
 }
 
 export interface NotebookServerOpen {
@@ -4664,4 +4853,376 @@ export interface EdgeExportPreview {
   effect?: string | null;
   parity: { agreement?: number | null; normalised_error?: number | null; passed: boolean };
   accepted?: boolean;
+// ──────────────────────────────────────────────────────────── two-factor authentication
+
+export type MfaFactorKind = 'totp' | 'webauthn';
+/** What a sign-in may use as its second step. */
+export type MfaMethod = 'totp' | 'webauthn' | 'recovery';
+
+export interface MfaFactor {
+  id: string;
+  kind: MfaFactorKind;
+  name: string;
+  /** A passkey: a security key that also signs in without the password. */
+  passkey?: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** GET /auth/mfa */
+export interface MfaStatus {
+  enabled: boolean;
+  methods: string[];
+  factors: MfaFactor[];
+  recovery_codes_left: number;
+  webauthn_available: boolean;
+  /** Names of the workspaces that require two-factor sign-in. */
+  required_by: string[];
+}
+
+export interface TotpSetup {
+  factor_id: string;
+  /** Base32 secret, for typing into the app by hand. */
+  secret: string;
+  /** Render as a QR code. */
+  otpauth_uri: string;
+}
+
+export interface MfaConfirmResult {
+  factor: MfaFactor;
+  /** Only with the first factor; shown once. */
+  recovery_codes: string[];
+}
+
+export interface WebauthnOptions {
+  /** `publicKey` options, binary fields as base64url. */
+  options: Record<string, unknown>;
+  /** Signed state: send back unchanged. */
+  state: string;
+}
+
+/** POST /auth/login/mfa */
+export interface LoginMfaRequest {
+  mfa_token: string;
+  code?: string;
+  recovery_code?: string;
+  webauthn?: { state: string; credential: Record<string, unknown> };
+}
+
+// ──────────────────────────────────────────────────────────── roles and permissions
+
+export interface PermissionInfo {
+  /** Stable key, e.g. `deployment.manage`. */
+  key: string;
+  /** read, write, operate, admin or owner. */
+  tier: string;
+}
+
+export interface BuiltinRoleInfo {
+  role: string;
+  permissions: string[];
+  /** May be given to a member and used as a custom role's base. */
+  assignable: boolean;
+}
+
+export interface CustomRole {
+  id: string;
+  name: string;
+  description: string | null;
+  base_role: string;
+  /** Effective permissions (the stored list within the base role). */
+  permissions: string[];
+  member_count: number;
+}
+
+export interface PermissionCatalogue {
+  permissions: PermissionInfo[];
+  roles: BuiltinRoleInfo[];
+  custom_roles: CustomRole[];
+}
+
+export interface MyPermissions {
+  role: string | null;
+  custom_role_id: string | null;
+  permissions: string[];
+}
+
+export interface CustomRoleWrite {
+  name: string;
+  description?: string | null;
+  base_role: string;
+  permissions: string[];
+}
+
+export interface GroupMapping {
+  /** Group name or id exactly as the identity provider sends it. */
+  group: string;
+  role?: string | null;
+  custom_role_id?: string | null;
+}
+
+export interface GroupMappings {
+  mappings: GroupMapping[];
+  group_role_sync: boolean;
+}
+
+export interface SecurityPolicy {
+  require_mfa: boolean;
+  sso_satisfies_mfa: boolean;
+  group_role_sync: boolean;
+}
+
+// ──────────────────────────────────────────────────────────── SAML single sign-on
+
+export interface SamlCertInfo {
+  fingerprint_sha256: string;
+  subject: string | null;
+  not_after: string | null;
+}
+
+/** GET /workspaces/{ws}/saml (null until configured). */
+export interface SamlConfig {
+  enabled: boolean;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_certs: SamlCertInfo[];
+  /** The IdP's single-logout endpoint (null: sign-out stays local). */
+  idp_slo_url: string | null;
+  /** Sign our AuthnRequest and LogoutRequest with the SP key. */
+  sign_requests: boolean;
+  allowed_domains: string[];
+  default_role: string;
+  enforce_sso: boolean;
+  allow_idp_initiated: boolean;
+  email_attribute: string | null;
+  name_attribute: string | null;
+  groups_attribute: string | null;
+  sp_entity_id: string;
+  acs_url: string;
+  metadata_url: string;
+  login_url: string;
+  /** Our single-logout endpoint, to register at the IdP. */
+  slo_url: string;
+  sp_cert_pem: string | null;
+}
+
+export interface SamlConfigWrite {
+  enabled: boolean;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  /** PEM certificates; omit to keep the stored ones. */
+  idp_certs?: string[];
+  idp_slo_url?: string | null;
+  sign_requests?: boolean;
+  allowed_domains: string[];
+  default_role: string;
+  enforce_sso: boolean;
+  allow_idp_initiated: boolean;
+  email_attribute?: string | null;
+  name_attribute?: string | null;
+  groups_attribute?: string | null;
+}
+
+/** GET /workspaces/{ws}/saml/service-provider: the values to register at the IdP, before any save. */
+export interface SamlServiceProvider {
+  sp_entity_id: string;
+  acs_url: string;
+  metadata_url: string;
+  login_url: string;
+  slo_url: string;
+}
+
+/** POST /workspaces/{ws}/saml/metadata: the parsed IdP metadata (not saved). */
+export interface SamlMetadataResult {
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_certs: string[];
+  idp_slo_url: string | null;
+}
+
+// ──────────────────────────────────────────────────────────── SCIM provisioning
+
+export interface ScimToken {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface ScimTokenList {
+  base_url: string;
+  tokens: ScimToken[];
+}
+
+export interface ScimTokenCreated extends ScimToken {
+  /** Plaintext bearer token: shown once. */
+  token: string;
+}
+
+// ───────────────────────────── managed compute (Kubernetes pools, quotas)
+
+export type ComputePurpose = 'training' | 'automl' | 'notebooks' | 'serving';
+export type ComputePriority = 'low' | 'normal' | 'high';
+
+export interface ComputeCluster {
+  id: string;
+  workspace_id: string;
+  name: string;
+  kind: 'in_cluster' | 'kubeconfig';
+  namespace: string;
+  context: string | null;
+  /** `unknown` until checked, then `ok` or `error`. */
+  status: 'unknown' | 'ok' | 'error';
+  status_detail: string | null;
+  server_version: string | null;
+  checked_at: string | null;
+  created_at: string;
+  pools: number;
+}
+
+export interface ComputeClusterCreate {
+  name: string;
+  kind: 'in_cluster' | 'kubeconfig';
+  kubeconfig?: string;
+  context?: string;
+  namespace?: string;
+}
+
+export interface ComputeClusterCheck {
+  status: ComputeCluster['status'];
+  detail: string | null;
+  server_version: string | null;
+  missing_permissions: string[];
+}
+
+export interface ComputeToleration {
+  key?: string;
+  operator?: 'Exists' | 'Equal';
+  value?: string;
+  effect?: 'NoSchedule' | 'PreferNoSchedule' | 'NoExecute';
+}
+
+export interface ComputePool {
+  id: string;
+  workspace_id: string;
+  cluster_id: string;
+  name: string;
+  purposes: ComputePurpose[];
+  image: string | null;
+  cpu: number;
+  memory_gb: number;
+  gpu_count: number;
+  gpu_type: string | null;
+  gpu_resource: string;
+  node_selector: Record<string, string>;
+  tolerations: ComputeToleration[];
+  spot: boolean;
+  spot_provider: 'gke' | 'eks' | 'aks' | 'generic' | null;
+  priority_class: string | null;
+  min_nodes: number;
+  max_nodes: number;
+  idle_seconds: number;
+  grace_seconds: number;
+  max_queue_seconds: number;
+  price_per_hour: number | null;
+  enabled: boolean;
+  created_at: string;
+  /** Active nodes by status (`launching`, `running`, `idle`, `draining`). */
+  nodes: Record<string, number>;
+  nodes_active: number;
+  queued: number;
+}
+
+export type ComputePoolWrite = Partial<
+  Omit<ComputePool, 'id' | 'workspace_id' | 'created_at' | 'nodes' | 'nodes_active' | 'queued'>
+>;
+
+export interface ComputePoolNode {
+  id: string;
+  pool_id: string;
+  agent_id: string | null;
+  k8s_name: string;
+  status: 'launching' | 'running' | 'idle' | 'draining' | 'stopped' | 'preempted' | 'failed';
+  job_id: string | null;
+  project_id: string | null;
+  reason: string | null;
+  spot: boolean;
+  cpu: number;
+  memory_gb: number;
+  gpu_count: number;
+  launched_at: string | null;
+  ready_at: string | null;
+  last_busy_at: string | null;
+  stopped_at: string | null;
+}
+
+export interface ComputeQueueItem {
+  job_id: string;
+  kind: string;
+  created_at: string;
+  project_id: string | null;
+  project_name: string | null;
+  priority: ComputePriority;
+  /** Why it waits: `quota_cpu`, `quota_memory`, `quota_gpus`, `quota_jobs`, `pool_full`, `no_api_url`, `cluster_error`. */
+  wait: string | null;
+  gang_size: number;
+  training_job_id: string | null;
+  run_id: string | null;
+}
+
+export interface ComputeOverview {
+  clusters: ComputeCluster[];
+  pools: ComputePool[];
+  limits: {
+    max_compute_clusters: number | null;
+    max_compute_pools: number | null;
+    max_pool_nodes: number | null;
+    max_pool_gpus: number | null;
+  };
+  server: {
+    in_cluster_allowed: boolean;
+    api_url_configured: boolean;
+    notebook_runtime: string;
+    spot_providers: string[];
+  };
+}
+
+export interface ProjectComputeQuota {
+  project_id: string;
+  priority: ComputePriority;
+  max_cpu: number | null;
+  max_memory_gb: number | null;
+  max_gpus: number | null;
+  max_concurrent_jobs: number | null;
+  trial_cpu: number | null;
+  trial_memory_gb: number | null;
+  max_concurrent_trials: number | null;
+  is_default: boolean;
+}
+
+export type ProjectComputeQuotaWrite = Omit<ProjectComputeQuota, 'project_id' | 'is_default'>;
+
+export interface ComputeProjectUsage {
+  project_id: string;
+  project_name: string;
+  quota: ProjectComputeQuota;
+  usage: {
+    cpu: number;
+    memory_gb: number;
+    gpus: number;
+    jobs: number;
+    nodes: number;
+    local_trials: number;
+    gpu_hours_month: number;
+  };
+  queued: number;
+}
+
+export interface ComputeUsage {
+  workspace_id: string;
+  projects: ComputeProjectUsage[];
+  nodes_active: number;
+  max_pool_nodes: number | null;
 }

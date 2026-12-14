@@ -1,0 +1,139 @@
+{
+  "title": "Home",
+  "subtitle": "What to do next in {{workspace}}",
+  "viewAs": "View as",
+  "personaHome": "{{persona}} home",
+  "continue": {
+    "title": "Continue where you left off",
+    "empty": "Pages you open (datasets, models, endpoints, runs, projects) appear here.",
+    "pin": "Pin {{name}}",
+    "unpin": "Unpin {{name}}",
+    "pinned": "Pinned"
+  },
+  "attention": {
+    "title": "Needs your attention",
+    "empty": "Nothing waiting for you right now.",
+    "approvals_one": "{{count}} approval request waiting",
+    "approvals_other": "{{count}} approval requests waiting",
+    "failedRuns_one": "{{count}} recent run failed",
+    "failedRuns_other": "{{count}} recent runs failed",
+    "failedWorkflows_one": "{{count}} workflow failed on its last run",
+    "failedWorkflows_other": "{{count}} workflows failed on their last run",
+    "pausedEndpoints_one": "{{count}} endpoint paused or waiting for approval",
+    "pausedEndpoints_other": "{{count}} endpoints paused or waiting for approval"
+  },
+  "quick": {
+    "title": "Quick actions"
+  },
+  "projects": {
+    "title": "Projects",
+    "all": "All projects",
+    "new": "New project",
+    "empty": "No projects yet."
+  },
+  "tiles": {
+    "loading": "…",
+    "unavailable": "—"
+  },
+  "kinds": {
+    "dataset": "Dataset",
+    "model": "Model",
+    "endpoint": "Endpoint",
+    "run": "Run",
+    "project": "Project",
+    "experiment": "Experiment",
+    "recipe": "Recipe"
+  },
+  "de": {
+    "title": "Data engineering",
+    "sources": "Data sources",
+    "workflows": "Workflows",
+    "failing": "Failing workflows",
+    "schedules": "Schedules",
+    "recentSources": "Newest sources",
+    "workflowList": "Workflows by last run",
+    "noSources": "No data sources yet.",
+    "noWorkflows": "No workflows yet.",
+    "addData": "Add data",
+    "prepare": "Prepare data",
+    "newWorkflow": "New workflow",
+    "transforms": "Transformations",
+    "featureStore": "Feature store",
+    "quality": "Check data quality"
+  },
+  "ds": {
+    "title": "Data science",
+    "running": "Running now",
+    "recentRuns": "Recent runs",
+    "models": "Registered models",
+    "projects": "Projects",
+    "runList": "Latest runs",
+    "noRuns": "No runs yet. Start one from a project.",
+    "newProject": "New project",
+    "notebooks": "Notebook servers",
+    "useCases": "Start from a use case",
+    "runs": "All runs",
+    "optimization": "Optimization",
+    "templates": "Templates"
+  },
+  "da": {
+    "title": "Data analysis",
+    "metrics": "Governed metrics",
+    "approvedMetrics": "Approved metrics",
+    "reports": "Reports",
+    "datasets": "Datasets",
+    "metricList": "Metrics",
+    "noMetrics": "No metrics defined yet.",
+    "ask": "Ask a question",
+    "sql": "Write SQL",
+    "explore": "Explore data",
+    "dashboards": "Dashboards",
+    "customers": "My customers",
+    "newReport": "Reports"
+  },
+  "mle": {
+    "title": "ML engineering",
+    "active": "Active endpoints",
+    "attention": "Paused or pending",
+    "approvals": "Pending approvals",
+    "models": "Registered models",
+    "endpointList": "Endpoints",
+    "noEndpoints": "No endpoints yet. Deploy a model from its page.",
+    "review": "Review approvals",
+    "health": "Endpoint health",
+    "costs": "Costs",
+    "workflows": "Retrain workflows",
+    "packages": "Model packages",
+    "lastCall": "last call {{when}}",
+    "neverCalled": "never called"
+  },
+  "ae": {
+    "title": "AI and agents",
+    "gateways": "LLM gateway endpoints",
+    "prompts": "Prompts",
+    "rag": "RAG pipelines",
+    "providers": "LLM providers",
+    "endpointList": "Gateway endpoints",
+    "noEndpoints": "No LLM endpoints yet. Add a provider, then an endpoint.",
+    "gateway": "LLM gateway",
+    "promptsAction": "Prompts",
+    "traces": "Traces",
+    "ragAction": "RAG",
+    "agents": "Agents",
+    "finetune": "Fine-tuning"
+  },
+  "statusLabels": {
+    "queued": "Queued",
+    "running": "Running",
+    "waiting": "Waiting",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "active": "Active",
+    "paused": "Paused",
+    "archived": "Archived",
+    "pending_approval": "Pending approval",
+    "rejected": "Rejected",
+    "never": "Not run yet"
+  }
+}

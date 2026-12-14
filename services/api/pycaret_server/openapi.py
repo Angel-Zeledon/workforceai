@@ -109,10 +109,19 @@ return an object report the `total` next to `items`.
 TAGS: list[dict[str, str]] = [
     {"name": "auth", "description": "Sign-in, the current user and account settings."},
     {"name": "sso", "description": "Single sign-on for a workspace through its own OpenID Connect identity provider."},
+    {"name": "saml", "description": "SAML 2.0 single sign-on for a workspace: identity provider settings, SP metadata, sign-in and the assertion consumer service."},
+    {"name": "scim", "description": "SCIM 2.0 provisioning of a workspace's people and groups by an identity provider (workspace SCIM token), and the tokens themselves."},
+    {"name": "mfa", "description": "Two-factor authentication: authenticator apps, security keys, recovery codes, the second sign-in step and the admin reset."},
+    {"name": "workspace-roles", "description": "Workspace permissions: the role matrix, your permissions, custom roles and identity-provider group mappings."},
+    {"name": "workspace-security", "description": "A workspace's sign-in policy: required two-factor and group role sync."},
     {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
     {"name": "compute-agents", "description": "Your own machines that train for a workspace: add, list, new token, remove."},
+    {"name": "managed-compute", "description": "Kubernetes clusters, compute pools that scale to zero, spot nodes, project quotas and usage."},
     {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
     {"name": "training", "description": "Training from code: versioned environments, training jobs on your own compute agents (multi-GPU and multi-machine), model packages for PyTorch, TensorFlow, Hugging Face, XGBoost, LightGBM, CatBoost, scikit-learn and ONNX, imports, serving on an agent."},
+    {"name": "inbox", "description": "Your notifications (the bell), what you follow, your email settings, and the chat or paging routes of a workspace (Slack, Teams, PagerDuty)."},
+    {"name": "activity", "description": "What changed: the timeline of a workspace, a project or one item, filtered to what you can read."},
+    {"name": "approvals-inbox", "description": "Every approval waiting in a workspace in one list (model go-live, challenger promotion, validation, registry promotion, ownership transfer, agent tool calls, assistant suggestions); each item names the route that decides it."},
     {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
     {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
     {"name": "workspace-ownership", "description": "Hand a workspace to a new owner: propose, accept, decline, cancel, and the support recovery path."},
@@ -121,12 +130,18 @@ TAGS: list[dict[str, str]] = [
     {"name": "experiments", "description": "Experiments: a task, a target and its runs."},
     {"name": "runs", "description": "Train models: submit a run, follow it, read the leaderboard."},
     {"name": "trials", "description": "One trained model of a run."},
+    {"name": "reproducibility", "description": "What a run was trained on, with and where (data hash, code commit, environment, seeds, hardware), environment lock files, and re-running a run to compare."},
+    {"name": "costs", "description": "Cost of your own compute: unit prices per target, usage and cost by project, user and day, budgets with alerts, idle resources, CSV export."},
     {"name": "data-sources", "description": "Upload files or register datasets to train on."},
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "reason-codes", "description": "Adverse-action reason codes: map model inputs to customer-facing reasons (English and Spanish), give the top reasons for every denied decision, check they are informative and stable, and print a notice of reasons."},
     {"name": "recommenders", "description": "Product recommenders: suggest what to offer each customer, with an offline test against best sellers."},
+    {
+        "name": "automl",
+        "description": "AutoML runs: modes (quick, autopilot, comprehensive) with model and time budgets, leaderboard insights and recommendations, the search log, a model's blueprint, side-by-side compare, quick challenger deploy and forecast backtests.",
+    },
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
     {"name": "evidence", "description": "Evidence packs for auditors: a signed ZIP per deployment and period (identity, documents, approvals, deployment history, audit entries), its verification, and the audit-log hash chain. Documentation support, not a certification."},
     {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
@@ -134,6 +149,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "validation", "description": "Model validation reports for credit-scoring and fraud models (discrimination, calibration by band, rank ordering, PSI/CSI stability, segments, sensitivity) and scheduled monitoring reports. Evidence for your model risk review, not a certification."},
     {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},
     {"name": "model-validation", "description": "Independent validation of a model before it goes live: validators, findings, decisions, emergency overrides and the evidence trail."},
+    {"name": "analyst-reports", "description": "Scheduled reports and threshold alerts: a governed metric or a saved question is rendered on a timetable and delivered as an HTML mail with a CSV attachment and/or a signed webhook event, with a run history, send now, pause and resume."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "images",
@@ -141,17 +157,48 @@ TAGS: list[dict[str, str]] = [
         "train a classifier and classify new photos over HTTP.",
     },
     {
+        "name": "ui-state",
+        "description": "The caller's own shell state: persona preset, recently opened items, pins and sidebar groups.",
+    },
+    {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
     },
     {
         "name": "agent-tools",
-        "description": "Deployed models an agent may call, with their columns.",
+        "description": "Deployed models an agent may call, with their columns and a "
+        "JSON-schema tool manifest per deployment.",
+    },
+    {
+        "name": "agent-runtime",
+        "description": "AI agents: versioned specs, a tool registry with risk classes, runs with "
+        "step budgets and timeouts, human approval of write and destructive tool calls, and a "
+        "trace per run; triggers, publishing with a regression gate, conversation and long-term "
+        "memory, task-set evaluations, an optional identity of the agent, and cost per agent.",
+    },
+    {
+        "name": "agent-hooks",
+        "description": "Inbound webhooks that start an agent, authenticated by the trigger's secret.",
+    },
+    {
+        "name": "agent-gateway",
+        "description": "Published agents in the OpenAI chat format (base URL /llm/v1/agents/{alias}).",
+    },
+    {
+        "name": "agent-public",
+        "description": "Hosted chat page and embeddable widget of a published agent (embed token).",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
+    {
+        "name": "integrations",
+        "description": "Cloud buckets, Databricks, Hugging Face, Weights & Biases and Comet: browse and export files, import datasets, models and runs, push models. Also a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
+    },
     {"name": "external-deployments", "description": "Monitor models served outside mymlflow."},
     {"name": "evaluations", "description": "Check a live model against a file of cases whose real results you already know."},
     {"name": "registry", "description": "Registered models and their versions."},
+    {"name": "registry-governance", "description": "Aliases such as @champion, copying a model version to another workspace, signed bundles between installations (export, inspect, import, trusted keys) and GitHub commit statuses for registry events."},
+    {"name": "lineage-governance", "description": "Column-level lineage of models and recipes, the impact of a source column, transfers across workspaces, OpenLineage JSON export and emit, and publishing to Unity Catalog or Microsoft Purview."},
+    {"name": "audit-streams", "description": "Stream a workspace's audit log to syslog, an HTTPS endpoint (JSON or Splunk HEC) or S3 with Object Lock."},
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
     {"name": "drift", "description": "Data-drift reports."},
     {"name": "drift-alerts", "description": "Drift thresholds and alerts."},
@@ -204,8 +251,28 @@ TAGS: list[dict[str, str]] = [
         "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
     },
     {
+        "name": "queries",
+        "description": "SQL editor for analysts: run read-only queries on a connection or an uploaded file, design them visually, browse the schema, and save them with typed parameters and versions.",
+    },
+    {
         "name": "ask-data",
         "description": "Plain-language questions about a data source, answered by validated query plans.",
+    },
+    {
+        "name": "bi-security",
+        "description": "Viewer row security (policies, member attributes, view-as preview) and signed expiring embed tokens with allowed parent origins.",
+    },
+    {
+        "name": "pivot",
+        "description": "Pivot tables, segment comparisons, cohort tables and funnels over a dataset, with saved pivots.",
+    },
+    {
+        "name": "requests",
+        "description": "Requests to the data-science team: a question with its context (query, pivot, dashboard, dataset), triage, delivery links, comments and an advisory brief draft.",
+    },
+    {
+        "name": "materialize",
+        "description": "Keep a saved query or pivot as a versioned dataset, once or on a schedule, with lineage and the source's row security carried over.",
     },
     {
         "name": "llm-extract",
@@ -229,6 +296,21 @@ TAGS: list[dict[str, str]] = [
         "imbalance, duplicates and type problems, each with plain-language fixes.",
     },
     {
+        "name": "data-contracts",
+        "description": "Check a dataset against a data contract (columns, types, empty cells, ranges, "
+        "allowed values, minimum rows, freshness) and get violations with stable codes.",
+    },
+    {
+        "name": "contracts",
+        "description": "Stored data contracts: schema, volume bounds and a freshness limit per dataset, checked after "
+        "every refresh and on a schedule; a breach becomes a webhook, an email and an activity event.",
+    },
+    {
+        "name": "transforms",
+        "description": "SQL models (SELECT statements that read each other, datasets and connection tables), their DAG, "
+        "runs, tests, generated docs and date-partition backfills.",
+    },
+    {
         "name": "text",
         "description": "Text classification on CPU: what the server can do with text columns, "
         "prepare a text column into numbers a model can learn from, and its progress.",
@@ -238,8 +320,35 @@ TAGS: list[dict[str, str]] = [
         "description": "Combine and reshape datasets with a recipe (join, stack, filter, group, pivot, formulas) into a new derived dataset.",
     },
     {
+        "name": "data-scale",
+        "description": "Data that does not fit in memory: store a source as partitioned Parquet, "
+        "out-of-core statistics, training samples, refit on all rows, and batch scoring in "
+        "resumable partitions.",
+    },
+    {
         "name": "llm-eval",
         "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
+    },
+    {
+        "name": "custom-metrics",
+        "description": "Custom model metrics defined once (a safe expression, or a Python function that runs only on a compute agent) "
+        "and used in AutoML leaderboards, tuning objectives and monitoring.",
+    },
+    {
+        "name": "custom-estimators",
+        "description": "Bring your own scikit-learn compatible estimator from a training environment into the AutoML leaderboard; it trains on a compute agent.",
+    },
+    {
+        "name": "neural-networks",
+        "description": "Whether neural networks can join an AutoML comparison on this server (deep-learning extras, GPU image).",
+    },
+    {
+        "name": "vision-finetuning",
+        "description": "Fine-tune an image classifier or object detector on a compute agent, from base models with checked licences.",
+    },
+    {
+        "name": "bias-mitigation",
+        "description": "Apply reweighing or a per-group threshold optimizer to a model and compare fairness before and after.",
     },
     {
         "name": "data-validation",
@@ -258,6 +367,12 @@ TAGS: list[dict[str, str]] = [
         "deployment and predictions, and impact analysis: which models are affected if a source changes.",
     },
     {
+        "name": "entity-graph",
+        "description": "Global search across every kind of entity (data, models, runs, deployments, notebooks, workflows, "
+        "prompts, RAG indexes, dashboards, agents), the entity registry, the lineage of one entity (what it came from, "
+        "what depends on it) and links added by hand between entities.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
@@ -265,10 +380,6 @@ TAGS: list[dict[str, str]] = [
         "name": "customers",
         "description": "Customer analytics from an orders table: key numbers, RFM segments, ABC, "
         "cohorts, an overdue watch list, and ready churn / value prediction tables.",
-    },
-    {
-        "name": "integrations",
-        "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
     },
     {
         "name": "tracking",
@@ -279,6 +390,11 @@ TAGS: list[dict[str, str]] = [
         "name": "tracking-reports",
         "description": "Shareable reports of tracked runs: text with live charts and tables, "
         "saved as versions and exported as a self-contained HTML or PDF file.",
+    },
+    {
+        "name": "tracking-boards",
+        "description": "Saved dashboards of panels (charts over the runs and metrics of a project) and "
+        "threshold alerts on run metrics with email, Slack and webhook delivery.",
     },
     {
         "name": "tracking-compat",
@@ -293,6 +409,12 @@ TAGS: list[dict[str, str]] = [
         "description": "Bring runs in from a server that speaks the MLflow REST protocol, or from "
         "W&B export files (runs CSV and history JSON). Imports run as background jobs; a token "
         "is used for the job only and never stored.",
+    },
+    {
+        "name": "model-uploads",
+        "description": "Import models trained elsewhere (ONNX, scikit-learn pickle / joblib, XGBoost, "
+        "LightGBM, CatBoost): checked in an isolated sandbox, registered as model versions and "
+        "deployed like any other. Pickle files run code, so they need a workspace admin.",
     },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
@@ -324,6 +446,14 @@ TAGS: list[dict[str, str]] = [
         "name": "metrics",
         "description": "Governed metric definitions (net sales, orders, average order value): one agreed formula that Ask your data and the key drivers use. Drafts are approved by a workspace owner or admin; editing an approved metric makes a new version.",
     },
+    {
+        "name": "semantic-models",
+        "description": "Semantic models: entities over data sources, relationships, measures with time helpers (previous period, year to date, rolling) and hierarchies, queried through one small JSON spec. A measure can use an approved governed metric.",
+    },
+    {
+        "name": "dashboards",
+        "description": "Dashboards: versioned documents of panels (KPI, table, bar, line, pie, text) over governed metrics or saved Ask-your-data queries, with global date and category filters computed on the server, and read-only share links that freeze a snapshot.",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
@@ -333,7 +463,7 @@ TAGS: list[dict[str, str]] = [
         "name": "labeling",
         "description": "Data labeling: projects over a dataset version, annotators and reviewers, queue, agreement metrics, pre-labels, active learning, export as a new dataset version.",
     },
-    {"name": "feature-store", "description": "Feature store: reusable feature views over your data sources, versioned; point-in-time training sets without leakage; an online store refreshed on a schedule and read by deployments, with statistics, drift and lineage."},
+    {"name": "feature-store", "description": "Feature store: reusable feature views over your data sources, versioned; point-in-time training sets without leakage; an online store (database or Redis) refreshed on a schedule or by streaming ingestion and read by deployments, request-time transforms, warehouse point-in-time joins, with statistics, drift and lineage."},
     {
         "name": "genai",
         "description": "GenAI ops: prompt registry (immutable versions, aliases, diff, lineage), "
@@ -341,6 +471,18 @@ TAGS: list[dict[str, str]] = [
         "human feedback, LLM judges on traces, exports and test sets built from traces.",
     },
     {"name": "deploy-targets", "description": "Deploy where the customer runs: connect Kubernetes (plain or KServe), AWS SageMaker, Azure ML, Google Vertex AI or Cloud Run, apply the deployment kit or a vLLM model, sync status, move traffic between revisions (canary, blue/green), roll back, set autoscaling and GPU pools, and export quantized ONNX bundles for the edge."},
+    {
+        "name": "rag-pipelines",
+        "description": "RAG pipeline builder: chunking and embedding policies, a vector index (pgvector when PostgreSQL has it, else hnswlib or an exact scan), retrieval evaluation (recall@k, MRR, nDCG, judged groundedness) and deployment of a pipeline as a model on the LLM gateway.",
+    },
+    {
+        "name": "guardrails",
+        "description": "Per-endpoint guardrails of the LLM gateway: PII, toxicity and jailbreak checks on requests, PII, toxicity and JSON-schema checks on answers, with flag, mask or block actions, an optional judge for borderline texts and a metadata-only event log.",
+    },
+    {
+        "name": "agent-evaluation",
+        "description": "Conversation and agent evaluation: multi-turn judges over sessions, tool-call metrics, simulated users, and a playground that runs registry prompt versions against gateway endpoints and links back to traces.",
+    },
     {"name": "serving", "description": "Run deployments on dedicated serving runtimes with replicas and autoscaling, roll out new models by canary or blue/green with automatic rollback, set latency SLOs, load test, and predict asynchronously or from Redis Streams and Kafka."},
     {"name": "model-monitoring", "description": "Monitoring of a deployment by hour, day or week: prediction drift, input drift, data quality, performance once the real answers arrive, custom metrics, alert rules and retraining hooks."},
     {"name": "explanations", "description": "Why a deployed model gave an answer: per-input contributions on demand and for a sample of production rows."},

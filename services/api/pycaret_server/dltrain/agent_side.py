@@ -34,6 +34,7 @@ from pycaret_server.db import (
     TrainingEnvironment,
     TrainingJob,
 )
+from pycaret_server.dltrain import builds as buildsvc
 from pycaret_server.dltrain import jobs as jobsvc
 from pycaret_server.dltrain import packages as pkgsvc
 from pycaret_server.errors import ApiError
@@ -111,6 +112,19 @@ def _env_payload(env: TrainingEnvironment | None) -> dict[str, Any] | None:
     return {"id": env.id, "name": env.name, "version": int(env.version), "kind": env.kind,
             "spec": env.spec, "python_version": env.python_version, "spec_hash": env.spec_hash,
             "gpu": bool(env.gpu)}
+
+
+def _train_env(db: Session, tj: TrainingJob) -> dict[str, Any] | None:
+    """The job's environment, plus the workspace registry (credentials, known image) when one is set."""
+    from pycaret_server.dltrain import registry as regsvc
+
+    env = db.get(TrainingEnvironment, tj.environment_id) if tj.environment_id else None
+    out = _env_payload(env)
+    if out is not None:
+        reg = regsvc.claim_payload(db, env)
+        if reg is not None:
+            out["registry"] = reg
+    return out
 
 
 def _env_name(text: str) -> str:
@@ -211,7 +225,7 @@ def _describe_train(db: Session, agent: AgentPrincipal, job: Job) -> dict[str, A
         "nodes": int(tj.nodes),
         "command": spec.get("command"),
         "source": source,
-        "environment": _env_payload(db.get(TrainingEnvironment, tj.environment_id) if tj.environment_id else None),
+        "environment": _train_env(db, tj),
         "inputs": [
             {"name": i["name"], "url": _signed(agent, job, f"input:{i['name']}"), "format": _input_format(db, i)}
             for i in spec.get("inputs") or []
@@ -230,6 +244,11 @@ def _describe_train(db: Session, agent: AgentPrincipal, job: Job) -> dict[str, A
             if rank == 0 else {}
         ),
     }
+    from pycaret_server.compute import checkpoints
+
+    ck = checkpoints.claim_info(tj, rank)
+    if ck is not None:
+        out["checkpoint"] = ck
     return out
 
 
@@ -366,6 +385,10 @@ def heartbeat(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, A
         tj = db.get(TrainingJob, str(p.get("training_job_id") or ""))
         if tj is None or tj.status in jobsvc.TERMINAL or int(p.get("attempt") or 0) != tj.attempt:
             return {"cancel": True, "status": "cancelled"}
+        if body.get("image"):
+            buildsvc.record(db, tj, agent.id, body["image"])
+        if body.get("registry_deleted") or body.get("registry_delete_failed"):
+            buildsvc.record_registry_deletes(db, tj, body)
         last = job.heartbeat_at
         if last is not None and last.tzinfo is None:
             last = last.replace(tzinfo=UTC)
@@ -504,12 +527,21 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
     if job.kind == jobsvc.KIND:
         tj = db.get(TrainingJob, str(p.get("training_job_id") or ""))
         if tj is not None:
+            if body.get("image"):
+                buildsvc.record(db, tj, agent.id, body["image"])
+                db.refresh(tj)
+            if body.get("registry_deleted") or body.get("registry_delete_failed"):
+                buildsvc.record_registry_deletes(db, tj, body)
             if tj.gpu_count and job.heartbeat_at is not None:
                 jobsvc.bump_gpu_seconds(db, tj, job, now)
                 db.commit()
                 db.refresh(tj)
             if ok:
                 jobsvc.reconcile(db, tj)
+            elif body.get("reason") == "preempted" and job.queue == "pool":
+                # A pool node told us its pod is being taken away (spot reclaim / eviction):
+                # resumable, it does not use one of the job's retries.
+                jobsvc.node_failed(db, tj, job, "training_node_preempted", "the node was preempted")
             else:
                 code = "training_command_failed" if "exit_code" in p else "training_node_failed"
                 jobsvc.node_failed(db, tj, job, code,

@@ -24,6 +24,19 @@ if [ "${1:-}" = "agent" ]; then
     exec pycaret-server agent "$@"
 fi
 
+# More than one API replica (Kubernetes): a key generated into a pod-local
+# /data would differ per pod and make tokens and stored secrets unreadable by the
+# others. Set PYCARET_REQUIRE_EXTERNAL_SECRETS=1 there to refuse to start
+# instead of generating.
+case "${PYCARET_REQUIRE_EXTERNAL_SECRETS:-}" in
+    1|true|TRUE|yes)
+        if [ -z "${PYCARET_SECRETS_KEY:-}" ] || [ -z "${PYCARET_JWT_SECRET:-}" ]; then
+            echo "[entrypoint] PYCARET_REQUIRE_EXTERNAL_SECRETS is set: PYCARET_SECRETS_KEY and PYCARET_JWT_SECRET must come from the environment (one value shared by every replica)" >&2
+            exit 1
+        fi
+        ;;
+esac
+
 SECRETS_DIR="/data/.secrets"
 KEY_FILE="$SECRETS_DIR/fernet.key"
 

@@ -14,12 +14,41 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 _log = logging.getLogger("pycaret.serving")
+
+
+def _loads(pickler: Any, blob: bytes) -> Any:
+    """Unpickle a pipeline stored with cloudpickle (training) or ``joblib.dump`` (imports, exports).
+
+    joblib's numpy framing is not plain pickle, so a joblib file is read by joblib.
+    """
+    try:
+        return pickler.loads(blob)
+    except Exception as first:  # noqa: BLE001
+        try:
+            import io
+
+            import joblib
+
+            return joblib.load(io.BytesIO(blob))
+        except Exception:  # noqa: BLE001
+            raise first from None
+
+
+def _max_models() -> int:
+    """``serving_cache_max_models`` (0 = unbounded)."""
+    try:
+        from pycaret_server.config import get_settings
+
+        return int(get_settings().serving_cache_max_models)
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 class DeploymentRegistry:
@@ -29,7 +58,7 @@ class DeploymentRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         # slug -> (pipeline, source_path_when_loaded)
-        self._loaded: dict[str, tuple[Any, str]] = {}
+        self._loaded: OrderedDict[str, tuple[Any, str]] = OrderedDict()
         # slug -> rolling latency list (last 100). Kept tiny; full histogram
         # would require a richer dependency we don't want in core.
         self._latencies: dict[str, list[float]] = {}
@@ -45,10 +74,15 @@ class DeploymentRegistry:
         with self._lock:
             cached = self._loaded.get(slug)
             if cached and cached[1] == path:
+                self._loaded.move_to_end(slug)
                 return cached[0]
         pipe = self._load(path)
         with self._lock:
             self._loaded[slug] = (pipe, path)
+            self._loaded.move_to_end(slug)
+            cap = _max_models()
+            while cap and len(self._loaded) > cap:
+                self._loaded.popitem(last=False)
         return pipe
 
     def evict(self, slug: str) -> None:
@@ -82,6 +116,18 @@ class DeploymentRegistry:
             if len(self._latencies[slug]) > 100:
                 self._latencies[slug] = self._latencies[slug][-100:]
         return preds, latency
+
+    def latency_window(self, slug: str) -> list[float]:
+        """A copy of the rolling latency samples of ``slug`` (to restore after a dry run)."""
+        with self._lock:
+            return list(self._latencies.get(slug, []))
+
+    def restore_latency_window(self, slug: str, window: list[float]) -> None:
+        with self._lock:
+            if window:
+                self._latencies[slug] = list(window)
+            else:
+                self._latencies.pop(slug, None)
 
     def note_latency(self, slug: str, latency_ms: float) -> None:
         """Record a latency measured elsewhere (a dedicated serving runtime's answer)."""
@@ -146,6 +192,7 @@ class DeploymentRegistry:
         ``s3://`` URIs through the ObjectStore and falls back to a bare
         filesystem path for pre-Phase-2 DB rows."""
         from pycaret_server.agents.trust import refuse_quarantine
+        from pycaret_server.artifact_integrity import integrity
 
         refuse_quarantine(path)
         try:
@@ -155,15 +202,28 @@ class DeploymentRegistry:
         if "://" in path:
             from pycaret_server.storage import get_object_store
 
+            store = get_object_store()
             try:
-                obj = cloudpickle.loads(get_object_store().get_bytes(path))
+                blob = store.get_bytes(path)
+            except Exception as exc:  # noqa: BLE001
+                raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
+            try:
+                sidecar = store.get_bytes(path + integrity.SIG_SUFFIX)
+            except Exception:  # noqa: BLE001 - no signature stored (older artifact)
+                sidecar = None
+            integrity.verify(blob, sidecar, name=path)
+            try:
+                obj = _loads(cloudpickle, blob)
             except Exception as exc:  # noqa: BLE001
                 raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
             return self._checked(obj)
         p = Path(path)
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")
-        return self._checked(cloudpickle.loads(p.read_bytes()))
+        blob = p.read_bytes()
+        sig = Path(str(p) + integrity.SIG_SUFFIX)
+        integrity.verify(blob, sig.read_bytes() if sig.is_file() else None, name=path)
+        return self._checked(_loads(cloudpickle, blob))
 
     @staticmethod
     def _checked(obj: Any) -> Any:
@@ -172,6 +232,10 @@ class DeploymentRegistry:
             from pycaret_server.tracking import onnx_check
 
             onnx_check.require_enabled()
+        if type(obj).__name__ in ("UploadedModel", "UploadedClassifier"):
+            from pycaret_server.model_upload.service import require_servable
+
+            require_servable(str(getattr(obj, "fmt", "")))
         return obj
 
 

@@ -6,6 +6,7 @@
  * whether each agent is online and what hardware it reported. Revoke removes it;
  * "New token" replaces its token (the old one stops working at once).
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { Check, Copy, Cpu, KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -146,9 +147,9 @@ export function ComputeAgents() {
         }}
       >
         <div className="min-w-0 flex-1">
-          <label className="field" htmlFor="agent-name">
+          <HelpLabel htmlFor="agent-name" help="workspace.computeAgent">
             {t('compute.nameLabel')}
-          </label>
+          </HelpLabel>
           <input
             id="agent-name"
             className="input"

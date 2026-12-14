@@ -1,0 +1,44 @@
+---
+title: "Find and organise runs from code"
+description: "Search runs that your own code logged, choose columns, group them and keep notes."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["api/track-experiments", "api/mlflow-protocol"]
+checkpoint: "You should see a filtered list of runs with the columns you chose, and a run page with a Notes tab where your text is saved."
+---
+
+In this step you will open the runs that your own code logged, filter them with a query and write notes on one. It matters because a team that trains many models needs to answer "which run was best, and why did we try it?" without opening every run.
+
+## The idea
+
+A **tracked run** is one execution of your code with its parameters, metrics over time, tags and files. Runs live in **experiments**, and a run can have **nested runs** (a parent that launches children, for example one per fold). Logging is cheap and searching is where it pays off: a filter such as `metrics.loss < 0.3 AND params.optimizer = 'adam'` turns hundreds of runs into the few worth reading. Write down what you tried and learned next to the run, because the numbers say what happened and your notes say why.
+
+## Step by step
+
+<Steps>
+
+1. Open your project and select **Runs from code**. Pick an **Experiment**, or leave **All experiments**.
+2. In **Filter**, type a query such as `metrics.loss < 0.3 AND params.optimizer = 'adam'` and select **Apply**. The **Quick filters** menu offers common ones; **Clear** removes them.
+3. Open **Columns** and choose which attributes, params and metrics are shown. Use **Group by** to group runs that share a param value, and **Only parent runs** to hide nested ones.
+4. Open a run. Its tabs include **Inputs** (the datasets it used), **Models** (models it logged) and **Notes**. Write what you tried in **Notes** (Markdown works) and select **Save notes**.
+5. Switch the list from **Active** to **Deleted** to see runs that were removed; a deleted run can be restored.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Logging every metric under a different name, so runs cannot be compared column by column. Agree on names first.
+- Leaving the run name empty. A short, meaningful name is the cheapest search key you have.
+- Reading notes as a replacement for metrics. Keep both: numbers for what, notes for why.
+
+## As a data scientist
+
+Log from the first experiment, not from the final one. When someone asks why a model was chosen, the filter and the notes are your answer. To log from code, see [Track experiments from your code](/docs/api/track-experiments/); clients that speak the MLflow REST protocol can log here too, see [Use clients that speak the MLflow REST protocol](/docs/api/mlflow-protocol/).

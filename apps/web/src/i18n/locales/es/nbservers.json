@@ -52,7 +52,10 @@
     "idleHelp": "Entre {{min}} y {{max}} minutos.",
     "button": "Iniciar servidor",
     "starting": "Iniciando...",
-    "addAgent": "Añadir un agente de cómputo"
+    "addAgent": "Añadir un agente de cómputo",
+    "sshKeys": "Claves públicas SSH (opcional)",
+    "sshKeysPlaceholder": "ssh-ed25519 AAAA... tu@portatil",
+    "sshKeysHelp": "Una clave por línea, hasta 5. Con una clave, VS Code en tu ordenador y `mymlflow ssh` pueden entrar. Necesita una imagen construida con sshd."
   },
   "current": {
     "title": "Tu servidor",
@@ -65,7 +68,8 @@
     "idleIn": "en unos {{minutes}} min si no se usa",
     "notConnected": "El agente aún no ha informado de este servidor. Puede tardar un minuto.",
     "open": "Abrir",
-    "stop": "Detener"
+    "stop": "Detener",
+    "openVscode": "Abrir en VS Code (navegador)"
   },
   "usage": {
     "title": "Uso y límites",
@@ -154,5 +158,24 @@
   },
   "servers": {
     "link": "Servidores de notebooks"
+  },
+  "flavorHelp": {
+    "jupyterlab": "Cuadernos, terminal y archivos en el navegador. Lo mejor para explorar datos.",
+    "code-server": "VS Code en el navegador (code-server, código abierto): editor, terminal y extensiones. Necesita una imagen construida con code-server."
+  },
+  "connect": {
+    "title": "Conecta tu editor",
+    "vscodeBrowser": "Abrir en VS Code (navegador) abre el editor en una pestaña nueva.",
+    "sshIntro": "SSH pasa por la plataforma: no hay ningún puerto abierto en el agente de cómputo. Solo entran las claves que indicaste.",
+    "sshCommand": "Terminal",
+    "sshConfig": "Añade a ~/.ssh/config",
+    "vscodeDesktop": "Después, en VS Code elige Remote-SSH: Connect to Host y selecciona {{alias}}.",
+    "openDesktop": "Abrir esta carpeta en VS Code en tu ordenador",
+    "reason": {
+      "notebook_flavor_not_code_server": "Este servidor usa JupyterLab. Inicia un servidor con code-server para tener VS Code en el navegador.",
+      "notebook_server_not_running": "El servidor aún no está en marcha.",
+      "notebook_ssh_not_enabled": "SSH está desactivado en este servidor. Detenlo e inícialo de nuevo con una clave pública SSH.",
+      "notebook_ssh_unavailable": "SSH solo está disponible en servidores que se ejecutan en un agente de cómputo."
+    }
   }
 }

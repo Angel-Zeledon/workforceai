@@ -7,6 +7,7 @@
  * Notes and "Log from your code" (copy-paste HTTP examples). The run polls
  * every 4 s while it is running, so a training loop can be watched live.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -33,6 +34,7 @@ import { Slider } from '@/components/ui/Slider';
 import { RunStatusPill } from '@/components/ui/StatusPill';
 import { Switch } from '@/components/ui/Switch';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { ExportRunDialog } from '@/components/integrations/ExportRunDialog';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDecimal, formatDuration } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
@@ -54,6 +56,7 @@ export function TrackedRunPage({ runId }: { runId: string }) {
     enabled: !!run.data,
   });
   const { canEdit } = useProjectAccess(run.data?.project_id);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const tabs: TabItem<TabId>[] = [
     { value: 'metrics', label: t('tracking.tabs.metrics'), badge: run.data?.counts.metrics || undefined },
@@ -114,6 +117,13 @@ export function TrackedRunPage({ runId }: { runId: string }) {
         status={<RunStatusPill status={r.status} />}
         meta={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">{meta}</span>}
         tabs={<Tabs {...tab.tabsProps} />}
+        overflow={canEdit ? [{ label: t('trackerExport.menu'), onSelect: () => setExportOpen(true) }] : undefined}
+      />
+      <ExportRunDialog
+        workspaceId={r.workspace_id}
+        runId={r.id}
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
       />
       <div {...tab.panelProps}>
         {tab.value === 'metrics' && <MetricsPanel run={r} series={metrics.data} loading={metrics.isLoading} />}
@@ -187,10 +197,13 @@ function MetricsPanel({
           </span>
           <Slider min={0} max={0.99} step={0.01} value={smoothing} onChange={setSmoothing} aria-label={tt('chart.smoothing')} />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={logY} onChange={setLogY} aria-label={tt('chart.logY')} />
-          <WithHelp id="runs.trackingLogScale">{tt('chart.logY')}</WithHelp>
-        </label>
+        <div className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <Switch checked={logY} onChange={setLogY} aria-label={tt('chart.logY')} />
+            {tt('chart.logY')}
+          </label>
+          <HelpTip id="runs.trackingLogScale" />
+        </div>
         <div>
           <span className="muted small">
             <WithHelp id="runs.trackingXAxis">{tt('chart.xAxis')}</WithHelp>
@@ -335,14 +348,11 @@ function RegisterDialog({ run, file, onClose }: { run: TrackingRunV2; file: { na
         <p className="text-sm">{t('tracking.registered', { name: m.data.name, version: m.data.version })}</p>
       ) : (
         <div className="space-y-3">
-          <label className="field">
-            <span className="muted small">{t('tracking.modelName')}</span>
+          <HelpLabel help="runs.trkModelName" label={<span className="muted small">{t('tracking.modelName')}</span>} className="field">
+            
             <input className="input" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="muted small">
-              <WithHelp id="runs.trackingColumns">{t('tracking.inputColumns')}</WithHelp>
-            </span>
+          </HelpLabel>
+          <HelpLabel help="runs.trackingColumns" label={<span className="muted small">{t('tracking.inputColumns')}</span>} className="field">
             <input
               className="input"
               value={columns}
@@ -350,7 +360,7 @@ function RegisterDialog({ run, file, onClose }: { run: TrackingRunV2; file: { na
               onChange={(e) => setColumns(e.target.value)}
             />
             <span className="hint">{t('tracking.inputColumnsHint')}</span>
-          </label>
+          </HelpLabel>
           {m.isError && (
             <p role="alert" className="text-sm text-danger-600 dark:text-danger-400">
               {errorMessage(m.error)}

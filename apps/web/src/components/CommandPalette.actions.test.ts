@@ -20,7 +20,8 @@ describe('buildActionCommands', () => {
   it('offers new project, theme, language and sign out', () => {
     const cmds = buildActionCommands(actions(), t);
     expect(cmds.map((c) => c.id)).toEqual(['action.newProject', 'action.theme', 'action.language', 'action.signOut']);
-    expect(cmds[0]!.to).toBe('/workspaces/w1?new=project');
+    // nav-personas: the project list lives at /projects now.
+    expect(cmds[0]!.to).toBe('/workspaces/w1/projects?new=project');
   });
 
   it('leaves out "New project" for read-only roles and outside a workspace', () => {

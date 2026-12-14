@@ -28,8 +28,27 @@ from mlflow_es.tracking import _fluent as fluent
 
 logger = logging.getLogger("mlflow_es.tracking")
 
-LIBRARIES = ("sklearn", "xgboost", "lightgbm", "catboost", "lightning", "keras", "transformers")
-_ALIASES = {"pytorch_lightning": "lightning", "pytorch-lightning": "lightning", "tensorflow": "keras"}
+LIBRARIES = (
+    "sklearn",
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "lightning",
+    "keras",
+    "transformers",
+    "statsmodels",
+    "torch",
+    "pyspark",
+)
+_ALIASES = {
+    "pytorch_lightning": "lightning",
+    "pytorch-lightning": "lightning",
+    "tensorflow": "keras",
+    "pytorch": "torch",
+    "spark": "pyspark",
+    "pyspark.ml": "pyspark",
+}
+DEFAULT_TORCH_LOG_EVERY = 50
 MAX_GRID_CHILDREN = 50
 _MAX_SCORE_ROWS = 200_000
 
@@ -46,6 +65,8 @@ class _Config:
 _cfg = _Config()
 _tls = threading.local()
 _patches: dict[str, list[tuple[Any, str, Any, bool]]] = {}
+#: Hook handles (objects with ``remove()``) a library registered instead of patching a function.
+_handles: dict[str, list[Any]] = {}
 _warned: set[str] = set()
 _callback_classes: dict[tuple[str, int], type] = {}
 
@@ -195,6 +216,11 @@ def _patch(lib: str, owner: Any, name: str, factory: Callable[[Any], Callable[..
 
 
 def _unpatch(lib: str) -> None:
+    for handle in _handles.pop(lib, []):
+        try:
+            handle.remove()
+        except Exception:  # noqa: BLE001 - already removed
+            pass
     for owner, name, original, had_own in reversed(_patches.pop(lib, [])):
         try:
             if had_own:
@@ -206,7 +232,7 @@ def _unpatch(lib: str) -> None:
 
 
 def is_patched(lib: str) -> bool:
-    return bool(_patches.get(lib))
+    return bool(_patches.get(lib) or _handles.get(lib))
 
 
 def _available(name: str) -> bool:
@@ -328,8 +354,11 @@ def _enable_sklearn() -> None:
         warnings.simplefilter("ignore")
         classes.extend(cls for _, cls in all_estimators())
     for extra in (Pipeline, GridSearchCV, RandomizedSearchCV):
-        if extra not in classes:
-            classes.append(extra)
+        # Newer scikit-learn defines ``fit`` on a base class (``BaseSearchCV``), not on
+        # the public class; patch the class that owns it or the folds each log a run.
+        owner = next((c for c in extra.__mro__ if "fit" in vars(c)), extra)
+        if owner not in classes:
+            classes.append(owner)
     factory = _fit_wrapper(_sk_before, _sk_after)
     for cls in classes:
         if isinstance(cls, type) and issubclass(cls, BaseEstimator) and "fit" in vars(cls):
@@ -359,6 +388,15 @@ def _xgb_callback(run: Any) -> Any:
     return MlflowEsCallback()
 
 
+def _xgb_importance(run: Any, booster: Any) -> None:
+    get_score = getattr(booster, "get_score", None)
+    if get_score is None:
+        return
+    scores = get_score(importance_type="gain")
+    if scores:
+        _log_importance(run, list(scores), list(scores.values()))
+
+
 def _xgb_train_factory(original: Callable[..., Any]) -> Callable[..., Any]:
     @functools.wraps(original)
     def train(*args: Any, **kwargs: Any) -> Any:
@@ -379,6 +417,7 @@ def _xgb_train_factory(original: Callable[..., Any]) -> Callable[..., Any]:
             booster = original(*args, **kwargs)
             best = getattr(booster, "best_iteration", None)
             _safe("log results", _log_metrics, run, {"best_iteration": best})
+            _safe("feature importance", _xgb_importance, run, booster)
             _safe("log model", _log_model, run, booster, "xgboost")
             return booster
 
@@ -398,6 +437,7 @@ def _estimator_after(series_attr: str, best_attr: str, flavor: str) -> Callable[
         if raw:
             _safe("log history", _log_series, run, raw)
         _safe("log results", _log_metrics, run, {"best_iteration": value(est, best_attr)})
+        _safe("feature importance", _estimator_importance, run, est)
         _safe("log model", _log_model, run, est, flavor, _arg(args, kwargs, 0, "X"))
 
     return after
@@ -419,6 +459,12 @@ def _enable_xgboost() -> None:
 
 
 # ------------------------------------------------------------------- lightgbm
+
+
+def _lgb_importance(run: Any, booster: Any) -> None:
+    if not hasattr(booster, "feature_importance"):
+        return
+    _log_importance(run, booster.feature_name(), booster.feature_importance(importance_type="gain"))
 
 
 def _lgb_train_factory(original: Callable[..., Any]) -> Callable[..., Any]:
@@ -448,6 +494,7 @@ def _lgb_train_factory(original: Callable[..., Any]) -> Callable[..., Any]:
             booster = original(*args, **kwargs)
             best = getattr(booster, "best_iteration", None)
             _safe("log results", _log_metrics, run, {"best_iteration": best} if best else {})
+            _safe("feature importance", _lgb_importance, run, booster)
             _safe("log model", _log_model, run, booster, "lightgbm")
             return booster
 
@@ -744,6 +791,367 @@ def _enable_transformers() -> None:
     _patch("transformers", transformers.Trainer, "train", train_factory)
 
 
+# ------------------------------------------------------------ feature importance
+
+
+def _log_importance(run: Any, names: Any, values: Any) -> None:
+    """Store ``feature_importance.json`` (``{name: importance}``) when the library exposes it."""
+    if values is None:
+        return
+    vals = [_num(v) for v in list(values)]
+    if not vals:
+        return
+    labels = list(names) if names is not None else []
+    if len(labels) != len(vals):
+        labels = [f"f{i}" for i in range(len(vals))]
+    data = {str(k): v for k, v in zip(labels, vals, strict=True) if v is not None}
+    if data:
+        run.client.log_dict(run.id, {"importance": data}, "feature_importance.json")
+
+
+def _estimator_importance(run: Any, est: Any) -> None:
+    values = getattr(est, "feature_importances_", None)
+    if values is None:
+        return
+    names = None
+    for attr in ("feature_names_in_", "feature_names_", "feature_name_"):
+        names = getattr(est, attr, None)
+        if names is not None:
+            break
+    _log_importance(run, names, values)
+
+
+# ---------------------------------------------------------------- statsmodels
+
+_SM_MODELS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("statsmodels.base.model", ("LikelihoodModel", "GenericLikelihoodModel")),
+    ("statsmodels.regression.linear_model", ("RegressionModel", "OLS", "WLS", "GLS", "GLSAR")),
+    (
+        "statsmodels.discrete.discrete_model",
+        ("Logit", "Probit", "Poisson", "MNLogit", "NegativeBinomial", "GeneralizedPoisson"),
+    ),
+    ("statsmodels.genmod.generalized_linear_model", ("GLM",)),
+    ("statsmodels.genmod.generalized_estimating_equations", ("GEE",)),
+    ("statsmodels.tsa.arima.model", ("ARIMA",)),
+    ("statsmodels.tsa.statespace.sarimax", ("SARIMAX",)),
+    ("statsmodels.tsa.statespace.mlemodel", ("MLEModel",)),
+    ("statsmodels.tsa.ar_model", ("AutoReg",)),
+    ("statsmodels.tsa.holtwinters", ("ExponentialSmoothing", "Holt", "SimpleExpSmoothing")),
+    ("statsmodels.regression.mixed_linear_model", ("MixedLM",)),
+    ("statsmodels.regression.quantile_regression", ("QuantReg",)),
+    ("statsmodels.duration.hazard_regression", ("PHReg",)),
+)
+_SM_SCALARS = (
+    "aic", "bic", "hqic", "llf", "llnull", "rsquared", "rsquared_adj", "prsquared", "fvalue", "f_pvalue",
+    "mse_model", "mse_resid", "mse_total", "ssr", "ess", "centered_tss", "scale", "nobs", "df_model",
+    "df_resid", "llr", "llr_pvalue", "sse",
+)
+_SM_TABLES = ("params", "bse", "tvalues", "pvalues")
+
+
+def _sm_fit_params(model: Any, args: tuple, kwargs: dict) -> dict[str, Any]:
+    info: dict[str, Any] = {}
+    for k, v in kwargs.items():
+        if isinstance(v, (int, float, str, bool)) or v is None:
+            info[f"fit.{k}"] = v
+    for k in ("nobs", "k_constant"):
+        v = getattr(model, k, None)
+        n = _num(v)
+        if n is not None:
+            info[f"model.{k}"] = int(n) if n == int(n) else n
+    names = getattr(model, "exog_names", None)
+    if names is not None:
+        try:
+            info["model.n_exog"] = len(names)
+        except TypeError:
+            pass
+    return info
+
+
+def _sm_before(run: Any, model: Any, args: tuple, kwargs: dict) -> None:
+    run.set_tag("estimator", type(model).__name__)
+    _log_params(run, _sm_fit_params(model, args, kwargs))
+
+
+def _sm_table(res: Any, attr: str) -> dict[str, float] | None:
+    values = getattr(res, attr, None)
+    if values is None:
+        return None
+    if hasattr(values, "to_dict"):
+        raw = values.to_dict()
+        return {str(k): n for k, v in raw.items() if (n := _num(v)) is not None}
+    names = getattr(getattr(res, "model", None), "exog_names", None)
+    seq = list(values)
+    labels = list(names) if names is not None and len(list(names)) == len(seq) else [f"x{i}" for i in range(len(seq))]
+    return {str(k): n for k, v in zip(labels, seq, strict=True) if (n := _num(v)) is not None}
+
+
+def _sm_after(run: Any, model: Any, result: Any, args: tuple, kwargs: dict) -> None:
+    metrics: dict[str, Any] = {}
+    for attr in _SM_SCALARS:
+        try:
+            metrics[attr] = getattr(result, attr, None)
+        except Exception:  # noqa: BLE001 - some are lazy and fail for this model type
+            continue
+    _safe("statsmodels metrics", _log_metrics, run, metrics)
+    tables: dict[str, Any] = {}
+    for attr in _SM_TABLES:
+        try:
+            table = _sm_table(result, attr)
+        except Exception:  # noqa: BLE001
+            table = None
+        if table:
+            tables[attr] = table
+    if tables:
+        _safe("statsmodels coefficients", run.client.log_dict, run.id, tables, "coefficients.json")
+        _safe("statsmodels metrics", _log_metrics, run, {"n_coefficients": len(next(iter(tables.values())))})
+    sample = getattr(getattr(result, "model", None), "exog", None)
+    _safe("log model", _log_model, run, result, "custom", sample)
+
+
+def _enable_statsmodels() -> None:
+    import statsmodels  # noqa: F401 - fails the enable cleanly when not installed
+
+    factory = _fit_wrapper(_sm_before, _sm_after)
+    patched = 0
+    for modname, names in _SM_MODELS:
+        try:
+            mod = importlib.import_module(modname)
+        except ImportError:
+            continue
+        for name in names:
+            cls = getattr(mod, name, None)
+            if isinstance(cls, type) and "fit" in vars(cls):
+                _patch("statsmodels", cls, "fit", factory)
+                patched += 1
+    if not patched:
+        raise ImportError("no statsmodels model class could be patched")
+
+
+# ---------------------------------------------------------------- raw PyTorch
+
+
+class _TorchLoop:
+    """What the optimizer and backward hooks share (one per ``autolog`` enable)."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.run_id: str | None = None
+        self.backwards = 0
+        self.steps = 0
+        self.last_loss: float | None = None
+        self.optimizers: dict[int, int] = {}
+        self.owned: Any = None
+        self.exit_registered = False
+
+    def every(self) -> int:
+        return max(1, int(_cfg.log_every_n_steps or DEFAULT_TORCH_LOG_EVERY))
+
+
+_torch_loop = _TorchLoop()
+
+
+def _torch_run() -> Any:
+    """The active run, or a new one for a loop that has none (ended at interpreter exit)."""
+    run = fluent.active_run()
+    if run is not None:
+        return run
+    st = _torch_loop
+    try:
+        run = fluent.start_run(run_name="torch-training")
+    except Exception as exc:  # noqa: BLE001
+        _warn("start_run", f"could not start a run, training continues unlogged ({exc})")
+        return None
+    st.owned = run
+    if not st.exit_registered:
+        st.exit_registered = True
+        import atexit
+
+        atexit.register(_torch_end_owned)
+    return run
+
+
+def _torch_end_owned() -> None:
+    run = _torch_loop.owned
+    if run is not None and fluent.active_run() is run:
+        _safe("end_run", run.end, "succeeded")
+
+
+def _torch_reset() -> None:
+    st = _torch_loop
+    with st.lock:
+        st.run_id = None
+        st.backwards = st.steps = 0
+        st.last_loss = None
+        st.optimizers = {}
+        st.owned = None
+
+
+def _torch_backward_factory(original: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(original)
+    def backward(tensors: Any, *args: Any, **kwargs: Any) -> Any:
+        if not _busy():
+            _safe("torch loss", _torch_note_loss, tensors)
+        return original(tensors, *args, **kwargs)
+
+    return backward
+
+
+def _torch_note_loss(tensors: Any) -> None:
+    st = _torch_loop
+    st.backwards += 1
+    if st.backwards % st.every() != 0 and st.backwards != 1:
+        return
+    first = tensors[0] if isinstance(tensors, (list, tuple)) and tensors else tensors
+    if hasattr(first, "numel") and first.numel() == 1:
+        st.last_loss = float(first.detach().item())
+
+
+def _torch_param_info(opt: Any, label: str) -> dict[str, Any]:
+    info: dict[str, Any] = {f"{label}.name": type(opt).__name__}
+    groups = list(getattr(opt, "param_groups", []) or [])
+    total = trainable = 0
+    for g in groups:
+        for p in g.get("params", []):
+            n = int(p.numel())
+            total += n
+            if getattr(p, "requires_grad", True):
+                trainable += n
+    info[f"{label}.param_groups"] = len(groups)
+    info["model.num_parameters"] = total
+    info["model.trainable_parameters"] = trainable
+    if groups:
+        for k, v in groups[0].items():
+            if k != "params" and isinstance(v, (int, float, str, bool)):
+                info[f"{label}.{k}"] = v
+    return info
+
+
+def _torch_grad_norm(opt: Any) -> float | None:
+    import torch
+
+    norms = [
+        torch.linalg.vector_norm(p.grad.detach())
+        for g in opt.param_groups
+        for p in g.get("params", [])
+        if getattr(p, "grad", None) is not None
+    ]
+    if not norms:
+        return None
+    return float(torch.linalg.vector_norm(torch.stack(norms)).item())
+
+
+def _torch_after_step(opt: Any, args: Any = None, kwargs: Any = None) -> None:
+    if _busy():
+        return
+    st = _torch_loop
+    run = _torch_run()
+    if run is None:
+        return
+    with st.lock:
+        if st.run_id != run.id:  # a different run than before: start counting again
+            if st.run_id is not None:
+                st.steps, st.backwards, st.last_loss, st.optimizers = 0, 0, None, {}
+            st.run_id = run.id
+        st.steps += 1
+        step = st.steps
+        index = st.optimizers.get(id(opt))
+        fresh = index is None
+        if fresh:
+            index = len(st.optimizers)
+            st.optimizers[id(opt)] = index
+    if fresh:
+        label = "optimizer" if index == 0 else f"optimizer_{index}"
+        _safe("torch params", _log_params, run, _torch_param_info(opt, label))
+    if step != 1 and step % st.every() != 0:
+        return
+    metrics: dict[str, Any] = {}
+    if st.last_loss is not None:
+        metrics["train_loss"] = st.last_loss
+    groups = getattr(opt, "param_groups", None) or []
+    if groups and "lr" in groups[0]:
+        metrics["lr"] = groups[0]["lr"]
+    gn = _safe("torch grad norm", _torch_grad_norm, opt)
+    if gn is not None:
+        metrics["grad_norm"] = gn
+    _safe("torch metrics", _log_metrics, run, metrics, step)
+
+
+def _enable_torch() -> None:
+    import torch
+
+    _torch_reset()
+    handle = torch.optim.optimizer.register_optimizer_step_post_hook(_torch_after_step)
+    _handles.setdefault("torch", []).append(handle)
+    _patch("torch", torch.autograd, "backward", _torch_backward_factory)
+
+
+# ---------------------------------------------------------------- Spark ML
+
+
+def _spark_param_map(stage: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for param, value in dict(stage.extractParamMap()).items():
+        name = getattr(param, "name", str(param))
+        if isinstance(value, (int, float, str, bool)) or value is None:
+            out[name] = value
+        elif isinstance(value, (list, tuple)) and len(value) <= 20:
+            out[name] = list(value)
+    return out
+
+
+def _spark_before(run: Any, est: Any, args: tuple, kwargs: dict) -> None:
+    run.set_tag("estimator", type(est).__name__)
+    _log_params(run, _spark_param_map(est))
+    stages = getattr(est, "getStages", None)
+    if callable(stages):
+        _log_params(run, {"stages": [type(s).__name__ for s in stages()]})
+
+
+def _spark_after(run: Any, est: Any, result: Any, args: tuple, kwargs: dict) -> None:
+    models = result if isinstance(result, list) else [result]
+    first = models[0] if models else None
+    if first is not None:
+        run.set_tag("model_class", type(first).__name__)
+    if not _cfg.log_models or first is None or not hasattr(first, "write"):
+        return
+
+    def save() -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="mlflow-es-spark-") as tmp:
+            target = f"{tmp}/model"
+            first.write().overwrite().save(target)
+            run.client.log_artifacts(run.id, target, "spark-model")
+
+    _safe("log spark model", save)
+
+
+def _spark_evaluate_factory(original: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(original)
+    def evaluate(self: Any, dataset: Any, *args: Any, **kwargs: Any) -> Any:
+        value = original(self, dataset, *args, **kwargs)
+        if not _busy():
+            run = fluent.active_run()
+            if run is not None:
+                def log() -> None:
+                    name = self.getMetricName() if hasattr(self, "getMetricName") else type(self).__name__
+                    _log_metrics(run, {f"eval_{name}": value})
+
+                _safe("spark metrics", log)
+        return value
+
+    return evaluate
+
+
+def _enable_pyspark() -> None:
+    from pyspark.ml.base import Estimator
+    from pyspark.ml.evaluation import Evaluator
+
+    _patch("pyspark", Estimator, "fit", _fit_wrapper(_spark_before, _spark_after))
+    _patch("pyspark", Evaluator, "evaluate", _spark_evaluate_factory)
+
+
 # ------------------------------------------------------------------ public API
 
 _ENABLERS: dict[str, tuple[Callable[[], None], Callable[[], bool]]] = {
@@ -757,6 +1165,9 @@ _ENABLERS: dict[str, tuple[Callable[[], None], Callable[[], bool]]] = {
     ),
     "keras": (_enable_keras, lambda: _available("keras") or _available("tensorflow")),
     "transformers": (_enable_transformers, lambda: _available("transformers")),
+    "statsmodels": (_enable_statsmodels, lambda: _available("statsmodels")),
+    "torch": (_enable_torch, lambda: _available("torch")),
+    "pyspark": (_enable_pyspark, lambda: _available("pyspark")),
 }
 
 
@@ -774,7 +1185,9 @@ def autolog(
     Parameters
     ----------
     libraries
-        Subset of ``sklearn xgboost lightgbm catboost lightning keras transformers``;
+        Subset of ``sklearn xgboost lightgbm catboost lightning keras transformers
+        statsmodels torch pyspark`` (``torch`` = a raw PyTorch loop, hooked through
+        torch's own optimizer-step hook and ``autograd.backward``; ``pyspark`` = Spark ML);
         default every one that is installed. Libraries are imported only if installed
         (TensorFlow's ``tf.keras`` is patched only if you already imported it).
     log_models
@@ -786,7 +1199,8 @@ def autolog(
     disable
         Restore every original function and stop logging.
     log_every_n_steps
-        Keras only: also log batch-level metrics every N batches.
+        Keras: also log batch-level metrics every N batches. Raw PyTorch loops: log
+        loss, learning rate and gradient norm every N optimizer steps (default 50).
 
     Returns
     -------
@@ -800,7 +1214,7 @@ def autolog(
     if disable:
         for name in names:
             _unpatch(name)
-        if not any(_patches.values()):
+        if not any(_patches.values()) and not any(_handles.values()):
             _cfg.enabled = False
         return [n for n in LIBRARIES if is_patched(n)]
     _cfg.enabled = True

@@ -6,7 +6,7 @@ import type { DeploymentServing, DeploymentServingConfigUpdate } from '@/api/typ
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { HINT, LABEL, NUM_INPUT, fmtMs, fmtPct, numOrNull, sloTone } from './servingUi';
 
@@ -74,9 +74,12 @@ export function SloCard({ data, canWrite, saving, onSave }: SloCardProps) {
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1">
-            <label htmlFor="srv-slo-p95" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="srv-slo-p95" className={LABEL}>
               {t('serving.slo.targetP95')}
             </label>
+              <HelpTip id="deploy.slo" />
+            </div>
             <input
               id="srv-slo-p95"
               type="number"
@@ -89,9 +92,12 @@ export function SloCard({ data, canWrite, saving, onSave }: SloCardProps) {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="srv-slo-err" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="srv-slo-err" className={LABEL}>
               {t('serving.slo.targetErrors')}
             </label>
+              <HelpTip id="deploy.slo" />
+            </div>
             <input
               id="srv-slo-err"
               type="number"
@@ -106,9 +112,12 @@ export function SloCard({ data, canWrite, saving, onSave }: SloCardProps) {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="srv-slo-window" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="srv-slo-window" className={LABEL}>
               {t('serving.slo.windowMinutes')}
             </label>
+              <HelpTip id="deploy.slo" />
+            </div>
             <input
               id="srv-slo-window"
               type="number"

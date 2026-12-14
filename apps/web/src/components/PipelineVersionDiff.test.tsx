@@ -122,7 +122,9 @@ const run = (id: string, value: number) => ({
   finished_at: null,
 });
 
-beforeEach(() => api.diff.mockReset());
+beforeEach(() => {
+  api.diff.mockReset();
+});
 
 describe('PipelineVersionDiff', () => {
   it('compares the selected version with the previous one and shows the messages', async () => {

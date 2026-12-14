@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ModelSelectionEntry, TuningConfig, TuningLimits, TuningMethod } from '@/api/types';
+import type { HpoParam, ModelSelectionEntry, TuningConfig, TuningLimits, TuningMethod } from '@/api/types';
+import { HpoSpaceEditor } from '@/components/HpoSpaceEditor';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { HelpTip } from '@/components/ui/HelpTip';
@@ -22,6 +23,8 @@ export interface AlgorithmTuningProps {
   limits?: TuningLimits;
   /** Option counts per searchable parameter (model card `tuning_grid.sizes`). */
   gridSizes?: Record<string, number>;
+  /** The model's default search space (model card `hpo_space`); enables editing the ranges of smart search. */
+  hpoSpace?: HpoParam[];
 }
 
 /** Combinations an exhaustive grid would try: the same product the server checks,
@@ -89,6 +92,7 @@ export function AlgorithmTuning({
   smartAvailable = false,
   limits,
   gridSizes,
+  hpoSpace,
 }: AlgorithmTuningProps) {
   const { t } = useTranslation('experiments');
   const itersId = useId();
@@ -106,6 +110,8 @@ export function AlgorithmTuning({
   const prunerId = useId();
   const fixedNames = entry.mode === 'manual' ? Object.keys(entry.params) : [];
   const combos = gridSizes ? gridCombinations(gridSizes, fixedNames) : null;
+  // Smart search: the edited ranges, else the model's defaults minus what the user fixed by hand.
+  const searchSpace = tuning?.space ?? (hpoSpace ?? []).filter((p) => !fixedNames.includes(p.name));
   const gridTooBig =
     !inert && method === 'grid' && limits && combos !== null && combos > limits.max_grid_combinations;
 
@@ -169,16 +175,19 @@ export function AlgorithmTuning({
         ]}
       />
       {limits && method === 'random' && (
-        <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
-          {t('algorithms.tuning.iterations')}
-          <IntBox
-            id={itersId}
-            value={tuning?.n_iter ?? limits.n_iter.default}
-            low={limits.n_iter.min}
-            high={limits.n_iter.max}
-            onCommit={(n) => update({ ...tuning, method, n_iter: n })}
-          />
-        </label>
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+          <label htmlFor={itersId} className="flex items-center gap-1.5">
+            {t('algorithms.tuning.iterations')}
+            <IntBox
+              id={itersId}
+              value={tuning?.n_iter ?? limits.n_iter.default}
+              low={limits.n_iter.min}
+              high={limits.n_iter.max}
+              onCommit={(n) => update({ ...tuning, method, n_iter: n })}
+            />
+          </label>
+          <HelpTip id="analysis.tuneIterations" />
+        </span>
       )}
       {limits && hpoLike && (
         <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
@@ -256,16 +265,52 @@ export function AlgorithmTuning({
         </>
       )}
       {limits && method !== 'none' && (
-        <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
-          {t('algorithms.tuning.folds')}
-          <IntBox
-            id={foldsId}
-            value={tuning?.folds ?? limits.folds.default}
-            low={limits.folds.min}
-            high={limits.folds.max}
-            onCommit={(n) => update({ ...tuning, method, folds: n })}
-          />
-        </label>
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+          <label htmlFor={foldsId} className="flex items-center gap-1.5">
+            {t('algorithms.tuning.folds')}
+            <IntBox
+              id={foldsId}
+              value={tuning?.folds ?? limits.folds.default}
+              low={limits.folds.min}
+              high={limits.folds.max}
+              onCommit={(n) => update({ ...tuning, method, folds: n })}
+            />
+          </label>
+          <HelpTip id="terms.cross_validation" />
+        </span>
+      )}
+      {limits && method === 'hpo' && searchSpace.length > 0 && (
+        <details className="basis-full" data-testid="hpo-ranges">
+          <summary className="cursor-pointer select-none text-xs font-medium text-accent-700 dark:text-accent-300">
+            {t('algorithms.tuning.ranges', { count: searchSpace.length })}
+            {tuning?.space ? ` (${t('algorithms.tuning.rangesEdited')})` : ''}
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
+              {t('algorithms.tuning.rangesHint')}
+              <HelpTip id="runs.hpoRanges" />
+            </p>
+            <HpoSpaceEditor
+              rangesOnly
+              legend={t('algorithms.tuning.rangesLegend', { name })}
+              space={searchSpace}
+              onChange={(space) => update({ ...tuning, method, space })}
+            />
+            {tuning?.space && (
+              <button
+                type="button"
+                className="text-xs font-medium text-accent-600 underline underline-offset-2 dark:text-accent-400"
+                onClick={() => {
+                  const { space: _drop, ...rest } = tuning;
+                  void _drop;
+                  update({ ...rest, method });
+                }}
+              >
+                {t('algorithms.tuning.rangesReset')}
+              </button>
+            )}
+          </div>
+        </details>
       )}
       {limits && method === 'grid' && combos !== null && (
         <span

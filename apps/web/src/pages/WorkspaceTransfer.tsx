@@ -1,3 +1,4 @@
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,7 @@ export function WorkspaceTransfer() {
   const error = accept.error ?? decline.error;
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <PageHeader title={t('ownership.page.title', { workspace: o?.workspace_name ?? '' })} />
+      <PageHeader title={<WithHelp id="workspace.owner">{t('ownership.page.title', { workspace: o?.workspace_name ?? '' })}</WithHelp>} />
       {offer.isError || (o && o.status !== 'pending' && !accept.isSuccess && !decline.isSuccess) ? (
         <div className="card space-y-3">
           <p>{t('ownership.page.notAvailable')}</p>

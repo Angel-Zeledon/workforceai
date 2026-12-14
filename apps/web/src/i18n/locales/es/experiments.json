@@ -109,14 +109,20 @@
         "percentile": "Percentil",
         "asha": "ASHA",
         "hyperband": "Hyperband"
-      }
+      },
+      "ranges": "Rangos de búsqueda ({{count}})",
+      "rangesEdited": "editados",
+      "rangesHint": "Estrecha o amplía el rango de cada parámetro, o deja alguno fuera. Sin cambios se usan los rangos propios del modelo.",
+      "rangesLegend": "Rangos de búsqueda de {{name}}",
+      "rangesReset": "Usar los rangos propios del modelo"
     },
     "step": {
       "selected_one": "{{count}} algoritmo seleccionado",
       "selected_other": "{{count}} algoritmos seleccionados",
       "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
       "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
-      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar."
+      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar.",
+      "reasonSpace": "Corrige los rangos de búsqueda en Modelos para continuar."
     },
     "recipe": {
       "title": "Transformaciones",
@@ -145,6 +151,20 @@
         "non_negative_input": "Este algoritmo solo acepta valores de cero o más, así que Automática desplaza las columnas hacia arriba.",
         "not_assessed": "No hemos estudiado este algoritmo, así que Automática mantiene los pasos de la base."
       }
+    },
+    "breadth": {
+      "title": "Más modelos y métricas",
+      "lead": "Opcional: añade redes neuronales, ordena por tu propia métrica o trae tu propio estimador.",
+      "neural": "Incluir redes neuronales",
+      "neuralAbsent": "Las redes neuronales no están instaladas en este servidor.",
+      "neuralCpu": "Sin imagen con GPU: las redes neuronales se entrenarán en CPU y tardarán más.",
+      "metrics": "Métricas propias",
+      "noMetrics": "Aún no hay métricas propias para esta tarea.",
+      "estimators": "Tus propios estimadores",
+      "noEstimators": "Aún no hay estimadores propios para esta tarea.",
+      "define": "Defínelos en Ajustes",
+      "pythonMetric": "Métrica en Python: necesita un agente de cómputo.",
+      "needsAgent": "Tu propio código solo se ejecuta en un agente de cómputo. Elige uno en el paso Entrenar antes de empezar."
     }
   },
   "forecast": {

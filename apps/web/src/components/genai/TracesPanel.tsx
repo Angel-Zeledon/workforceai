@@ -5,6 +5,7 @@
  * workspace writers give feedback, start judges and delete (the API enforces it).
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,9 @@ import { SPAN_KINDS, genaiApi, traceExportPath, traceParams } from '@/api/genai'
 import type { JudgeJob, TraceFilters, TraceSource } from '@/api/genai';
 import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { EvalSetDialog, JudgeDialog, JudgeProgress, JudgeRuns } from './TraceActions';
-import { StatusPill, TraceDetailView } from './TraceDetailView';
+import { RestrictedBadge, StatusPill, TraceDetailView } from './TraceDetailView';
+import { OnlineEvalPanel } from './OnlineEvalPanel';
+import { TraceSettingsPanel } from './TraceSettingsPanel';
 import { exportFilename, otelEnv, score, usd } from './helpers';
 import { useDebounced } from './useDebounced';
 
@@ -170,8 +173,7 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
       className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8"
       onSubmit={(e) => e.preventDefault()}
     >
-      <label className="col-span-2 block text-xs">
-        {t('filters.q')}
+      <HelpLabel help="deploy.trcSearch" label={t('filters.q')} className="col-span-2 block text-xs">
         <input
           type="search"
           className="input mt-1 w-full"
@@ -180,17 +182,15 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
           placeholder={t('filters.qPlaceholder')}
           onChange={(e) => set({ q: e.target.value })}
         />
-      </label>
-      <label className="block text-xs">
-        {t('filters.status')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcStatus" label={t('filters.status')} className="block text-xs">
         <select className="input mt-1 w-full" value={value.status ?? ''} onChange={(e) => set({ status: e.target.value as TraceFilters['status'] })}>
           <option value="">{t('filters.any')}</option>
           <option value="ok">{t('status.ok')}</option>
           <option value="error">{t('status.error')}</option>
         </select>
-      </label>
-      <label className="block text-xs">
-        {t('filters.source')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcSource" label={t('filters.source')} className="block text-xs">
         <select className="input mt-1 w-full" value={value.source ?? ''} onChange={(e) => set({ source: e.target.value as TraceFilters['source'] })}>
           <option value="">{t('filters.any')}</option>
           {SOURCES.map((s) => (
@@ -199,9 +199,8 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-xs">
-        {t('filters.kind')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcKind" label={t('filters.kind')} className="block text-xs">
         <select className="input mt-1 w-full" value={value.kind ?? ''} onChange={(e) => set({ kind: e.target.value as TraceFilters['kind'] })}>
           <option value="">{t('filters.any')}</option>
           {SPAN_KINDS.map((k) => (
@@ -210,9 +209,8 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-xs">
-        {t('filters.feedback')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcFeedback" label={t('filters.feedback')} className="block text-xs">
         <select
           className="input mt-1 w-full"
           value={value.feedback ?? ''}
@@ -225,17 +223,14 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-xs">
-        {t('filters.from')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcRange" label={t('filters.from')} className="block text-xs">
         <input type="date" className="input mt-1 w-full" value={value.from ?? ''} onChange={(e) => set({ from: e.target.value })} />
-      </label>
-      <label className="block text-xs">
-        {t('filters.to')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcRange" label={t('filters.to')} className="block text-xs">
         <input type="date" className="input mt-1 w-full" value={value.to ?? ''} onChange={(e) => set({ to: e.target.value })} />
-      </label>
-      <label className="block text-xs">
-        {t('filters.minMs')}
+      </HelpLabel>
+      <HelpLabel help="deploy.trcMinMs" label={t('filters.minMs')} className="block text-xs">
         <input
           type="number"
           inputMode="numeric"
@@ -244,7 +239,7 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
           value={value.min_ms ?? ''}
           onChange={(e) => set({ min_ms: e.target.value })}
         />
-      </label>
+      </HelpLabel>
       {active && (
         <div className="col-span-2 flex items-end sm:col-span-1">
           <button type="button" className="btn-ghost text-xs" onClick={() => onChange(EMPTY)}>
@@ -254,6 +249,30 @@ function Filters({ value, onChange }: { value: TraceFilters; onChange: (f: Trace
         </div>
       )}
     </form>
+  );
+}
+
+const VIEWS = ['traces', 'online', 'settings'] as const;
+type View = (typeof VIEWS)[number];
+
+/** Traces | Online evaluation | Settings, kept in `?view=` so a reload stays on the same section. */
+function ViewTabs({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const { t } = useTranslation('genai');
+  return (
+    <div role="tablist" aria-label={t('views.label')} className="flex gap-1 border-b border-ink-200 dark:border-ink-800">
+      {VIEWS.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={view === v}
+          className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${view === v ? 'border-brand-500 font-medium' : 'border-transparent text-ink-500'}`}
+          onClick={() => onChange(v)}
+        >
+          {t(`views.${v}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -300,6 +319,28 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
       { replace: true },
     );
 
+  const raw = params.get('view');
+  const view: View = VIEWS.find((v) => v === raw) ?? 'traces';
+  const setView = (v: View) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === 'traces') next.delete('view');
+        else next.set('view', v);
+        next.delete('trace');
+        return next;
+      },
+      { replace: true },
+    );
+  if (!traceId && view !== 'traces') {
+    return (
+      <div className="space-y-5">
+        <ViewTabs view={view} onChange={setView} />
+        {view === 'online' ? <OnlineEvalPanel wsId={wsId} canManage={isAdmin} /> : <TraceSettingsPanel wsId={wsId} />}
+      </div>
+    );
+  }
+
   if (traceId) {
     return <TraceDetailView key={traceId} traceId={traceId} canWrite={canWrite} isAdmin={isAdmin} onBack={() => open(null)} />;
   }
@@ -329,6 +370,7 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
 
   return (
     <div className="space-y-5">
+      <ViewTabs view={view} onChange={setView} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">
@@ -459,6 +501,11 @@ export function TracesPanel({ wsId, canWrite, isAdmin }: TracesPanelProps) {
                             {tr.name || t('table.unnamed')}
                           </span>
                         </button>
+                        {tr.project_id && (
+                          <span className="ml-2 align-middle">
+                            <RestrictedBadge projectId={tr.project_id} />
+                          </span>
+                        )}
                         {tr.input_preview && (
                           <p className="truncate text-xs text-ink-500 dark:text-ink-400" data-i18n-ignore>
                             {tr.input_preview}

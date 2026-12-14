@@ -43,6 +43,7 @@ from pycaret_server.billing.account_limits import (
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
 from pycaret_server.errors import coded_params
+from pycaret_server.automl import search as automl_search
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
@@ -340,6 +341,11 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     if isinstance(jobs, int) and not isinstance(jobs, bool):
         # Never more worker processes than cores, whatever the caller asked.
         kwargs["n_jobs"] = min(jobs, os.cpu_count() or 1)
+    from pycaret_server.compute.trial_limits import clamp_n_jobs, cpu_cap
+
+    if cpu_cap() is not None:
+        # The project's CPU limit for one trial (compute quotas).
+        kwargs["n_jobs"] = clamp_n_jobs(kwargs.get("n_jobs"))
 
     if target is not None and cls in (
         ClassificationExperiment,
@@ -471,6 +477,31 @@ class RunOrchestrator:
                     fut.result(timeout=timeout)
                 except Exception:  # noqa: BLE001
                     pass
+        # 3. Redis backend: the trials run in worker pods, so no Future of this
+        #    process knows them. With a timeout, poll the run row instead.
+        if timeout is not None:
+            self._poll_db_until_terminal(run_id, timeout)
+
+    @staticmethod
+    def _poll_db_until_terminal(run_id: str, timeout: float, interval: float = 1.0) -> None:
+        """Wait up to ``timeout`` s for the Run row to turn terminal (redis backend only)."""
+        from pycaret_server.config import get_settings
+
+        if get_settings().runs_backend != "redis":
+            return
+        import time as _time
+
+        from pycaret_server.db import Run, get_session
+
+        deadline = _time.monotonic() + max(0.0, timeout)
+        while True:
+            with get_session() as s:
+                run = s.get(Run, run_id)
+                if run is None or run.status in TERMINAL_RUN_STATUSES:
+                    return
+            if _time.monotonic() >= deadline:
+                return
+            _time.sleep(interval)
 
     def shutdown(self) -> None:
         self._executor.shutdown(wait=True, cancel_futures=True)
@@ -534,6 +565,7 @@ class RunOrchestrator:
                 exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
                 exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
                 exp.fit(df)
+                _breadth_for_run(spec.run_id, exp)
                 _checkpoint()
                 outcome = execute_plan(
                     exp,
@@ -644,6 +676,7 @@ class RunOrchestrator:
         if log_to_run:
             exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
         exp.fit(pre.df)
+        _breadth_for_run(spec.run_id, exp)
         return exp
 
     def prepare_action(self, spec: TrialActionSpec, *, log_to_run: bool = False) -> tuple[Any, list[Any]]:
@@ -685,6 +718,8 @@ class RunOrchestrator:
         with ``kind`` + ``parent_trial_ids``.
         """
         run_id = spec.run_id
+        if spec.action == "full_fit":
+            return self._run_full_fit(spec)
         try:
             # Re-load data + re-fit experiment so the verbs have a live
             # ``self._fit_state`` to draw splits from.
@@ -712,6 +747,7 @@ class RunOrchestrator:
             exp = _build_experiment(spec.task, resolved_target or spec.target, pre.setup_params)
             exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
             exp.fit(df)
+            _breadth_for_run(run_id, exp)
 
             # Load the source pickle(s) and hand them to the engine verb.
             # Phase 2: source URIs may be ``file://`` or ``s3://`` — route
@@ -830,6 +866,77 @@ class RunOrchestrator:
             )
             _tb.print_exc()
             _log.exception("trial action %s on run %s failed", spec.action, run_id)
+            _report_action_failure(spec, exc)
+            return False
+
+    def _run_full_fit(self, spec: TrialActionSpec) -> bool:
+        """Refit a trial's estimator on every row of the run's large dataset.
+
+        The searched pipeline keeps its fitted preprocessing; only the
+        estimator learns again, streamed partition by partition
+        (``scale/training.py``). The result is a new trial of kind
+        ``full_data`` with metrics on a held-out slice of the full data.
+        """
+        run_id = spec.run_id
+        try:
+            try:
+                import cloudpickle
+            except ImportError:  # noqa: BLE001
+                import pickle as cloudpickle  # type: ignore[no-redef]
+            from pycaret_server.agents.trust import refuse_quarantine
+            from pycaret_server.db import ScaleDataset
+            from pycaret_server.scale.store import PartitionedDataset
+            from pycaret_server.scale.training import full_fit
+            from pycaret_server.storage import get_object_store
+
+            params = dict(spec.action_params or {})
+            paths = spec.source_stored_paths or []
+            if not paths:
+                raise ValueError("no source trial pickles provided")
+            refuse_quarantine(paths[0])
+            if "://" not in paths[0]:
+                raise ValueError("the source trial has no stored model")
+            model = cloudpickle.loads(get_object_store().get_bytes(paths[0]))
+            session = get_session()
+            try:
+                row = session.get(ScaleDataset, str(params.get("scale_dataset_id") or ""))
+                if row is None or row.workspace_id != spec.workspace_id or row.status != "ready":
+                    raise ValueError("the large dataset of this run is no longer available")
+                ds = PartitionedDataset.from_row(row)
+            finally:
+                session.close()
+            result = full_fit(
+                model,
+                ds,
+                task=spec.task.value,
+                target=str(spec.target or ""),
+                model_id=spec.source_model_id,
+                epochs=params.get("epochs"),
+                seed=int(params.get("seed") or 0),
+            )
+            output_model_id = f"{spec.source_model_id or 'model'}_full_data"
+            artifact = self._save_trial_artifact(run_id, output_model_id, result.pipeline)
+            extra_params: dict[str, Any] = dict(artifact.get("params") or {})
+            inherited = _source_recipe(spec.source_trial_ids or [])
+            if inherited is not None:
+                extra_params["_recipe"] = inherited
+            extra_params["_full_data"] = _jsonable_dict(result.info)
+            self._insert_followon_trial(
+                run_id=run_id,
+                workspace_id=spec.workspace_id,
+                model_id=output_model_id,
+                kind="full_data",
+                parent_trial_ids=spec.source_trial_ids or [],
+                metrics=result.metrics,
+                stored_path=artifact["stored_path"],
+                sha256=artifact["sha256"],
+                size_bytes=artifact["size_bytes"],
+                params=extra_params,
+            )
+            _fire_run_event(run_id, "trial.full_fit.succeeded")
+            return True
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("full-data refit on run %s failed", run_id)
             _report_action_failure(spec, exc)
             return False
 
@@ -1128,7 +1235,23 @@ def _fail_timed_out_job(job_id: str, exc: TrainingTimeExceeded) -> None:
 
 
 def run_trial_job_limited(job_id: str, body: Callable[[str], None], *, whole_run: bool) -> None:
-    """Run ``body(job_id)`` within the training time its run's plan allows."""
+    """Run ``body(job_id)`` within the project's trial limits and the plan's training time."""
+    from pycaret_server.compute import trial_limits
+
+    try:
+        limits, project_id = trial_limits.limits_for_job(job_id)
+    except Exception:  # noqa: BLE001 - a lookup error never blocks training
+        _log.exception("could not read the trial limits of job %s", job_id)
+        limits, project_id = trial_limits.Limits(), None
+    try:
+        with trial_limits.applied(limits, project_id):
+            _run_trial_job_timed(job_id, body, whole_run=whole_run)
+    except trial_limits.TrialLimitError as exc:
+        _log.warning("trial job %s stopped by a project limit (%s)", job_id, exc.code)
+        trial_limits.fail_job_with(job_id, exc)
+
+
+def _run_trial_job_timed(job_id: str, body: Callable[[str], None], *, whole_run: bool) -> None:
     if not get_settings().billing_enabled:
         body(job_id)
         return
@@ -1456,6 +1579,18 @@ def _panel_trial_values(
     }
 
 
+def _breadth_for_run(run_id: str, exp: Any) -> None:
+    """Custom metrics of a run, for the whole-run path (bring-your-own estimators need an agent)."""
+    from pycaret_server import breadth
+
+    session = get_session()
+    try:
+        run = session.get(Run, run_id)
+        breadth.prepare_experiment(exp, run.snapshot if run else None, on_agent=False, server_actions=True)
+    finally:
+        session.close()
+
+
 def _fit_experiment_from_payload(
     payload: dict[str, Any],
     run: Run,
@@ -1490,6 +1625,21 @@ def _fit_experiment_from_payload(
     )
     df, spec.setup_params = pre.df, pre.setup_params
     spec.preflight_notes = [*pre.notes, *(df.attrs.get("notes") or [])]
+    share = automl_search.sample_share(payload)
+    if share is not None:
+        # AutoML screening stage: a reproducible sample of the rows (see automl.search).
+        total = len(df)
+        df = automl_search.sample_rows(
+            df,
+            target or spec.target,
+            spec.task.value,
+            share,
+            min_rows=int((payload.get("automl") or {}).get("min_sample_rows") or 0),
+            full_below=int((payload.get("automl") or {}).get("full_data_below_rows") or 0),
+            min_per_class=int((payload.get("automl") or {}).get("min_rows_per_class") or 0),
+            seed=int(spec.setup_params.get("session_id") or 0),
+        )
+        payload["_automl_rows"] = [len(df), total]
     setup_params = dict(spec.setup_params)
     if spec.pipeline_spec_steps is not None:
         setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
@@ -1497,6 +1647,10 @@ def _fit_experiment_from_payload(
     exp = _build_experiment(spec.task, target or spec.target, setup_params)
     exp.logger = logger or DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
     exp.fit(df)
+    # Custom metrics and bring-your-own estimators of the run (an agent passes its own ``loader``).
+    from pycaret_server import breadth
+
+    breadth.prepare_experiment(exp, run.snapshot, on_agent=loader is not None)
     return exp, spec
 
 
@@ -1554,6 +1708,8 @@ def _execute_trial_job(job_id: str) -> None:
         if trial.status in ("cancelled", "failed", "succeeded"):
             # Cancelled (or reaped) before a worker got to it.
             return
+        if _automl_skip(session, run, trial, payload):
+            return
 
         # Mark Trial running + bump Run to running on first Trial.
         now = datetime.now(UTC)
@@ -1564,6 +1720,14 @@ def _execute_trial_job(job_id: str) -> None:
             run.started_at = run.started_at or now
         session.commit()
         _fire_run_event(run_id, "trial.running")
+        try:
+            # Where this trial runs: the worker's own environment (best-effort provenance).
+            from pycaret_server.repro.service import record_trial_start
+
+            record_trial_start(session, trial, run)
+        except Exception:  # noqa: BLE001 - provenance never blocks training
+            session.rollback()
+            _log.warning("could not record trial provenance %s", trial_id, exc_info=True)
 
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
@@ -1592,11 +1756,20 @@ def _execute_trial_job(job_id: str) -> None:
             else:
                 exp, spec = _fit_experiment_from_payload(payload, run)
                 fitted_data = True
+                from pycaret_server.automl import imbalance as imbalance_mod
+
+                imbalance_block = None if payload.get("is_baseline") else payload.get("imbalance")
+                to_train, create_params, imbalance_record = imbalance_mod.prepare(
+                    exp,
+                    str(spec.model_id or trial.model_id),
+                    dict(spec.plan_params or {}),
+                    imbalance_block if isinstance(imbalance_block, dict) else None,
+                )
                 outcome = execute_plan(
                     exp,
                     "create",
-                    model_id=str(spec.model_id or trial.model_id),
-                    plan_params=spec.plan_params,
+                    model_id=to_train,
+                    plan_params=create_params,
                 )
                 # ``create`` always returns one model in outcome.models[0].
                 model = (outcome.models or [None])[0]
@@ -1612,7 +1785,14 @@ def _execute_trial_job(job_id: str) -> None:
                 tuning_skipped: str | None = None
                 cv_history: dict[str, list] | None = None
                 tuned_metrics: dict[str, Any] | None = None
-                if tuning.get("method") == "hpo" and not payload.get("is_baseline"):
+                if (
+                    tuning.get("method") in ("random", "grid", "optuna", "hpo")
+                    and imbalance_mod.is_resampling(imbalance_block)
+                    and not payload.get("is_baseline")
+                ):
+                    # The search space belongs to the wrapped algorithm (see automl.imbalance).
+                    tuning_skipped = "resampling"
+                elif tuning.get("method") == "hpo" and not payload.get("is_baseline"):
                     from pycaret_server.hpo import inline as _hpo_inline
 
                     model, tuned_info, tuned_metrics = _hpo_inline.apply(
@@ -1715,6 +1895,12 @@ def _execute_trial_job(job_id: str) -> None:
                     trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
                 if tuning_skipped is not None:
                     trial_params["_tuning_skipped"] = tuning_skipped
+                if imbalance_record is not None:
+                    trial_params["_imbalance"] = imbalance_record
+                if isinstance(payload.get("automl"), dict):
+                    from pycaret_server.automl.search import record as automl_record
+
+                    trial_params["_automl"] = automl_record(payload)
                 if isinstance(payload.get("recipe"), dict):
                     # What this model's data went through (its own recipe).
                     trial_params["_recipe"] = _recipe_record(payload["recipe"], model)
@@ -1796,7 +1982,13 @@ def _execute_trial_job(job_id: str) -> None:
         # endanger either. Stored with its own commit.
         if explain_args is not None:
             try:
-                trial.explain = _safe_explain(*explain_args)
+                explained = dict(_safe_explain(*explain_args) or {})
+                from pycaret_server.automl.latency import from_experiment as _latency
+
+                speed = _latency(explain_args[0], explain_args[1])
+                if speed is not None:
+                    explained["latency"] = speed
+                trial.explain = explained
                 session.commit()
             except Exception:  # noqa: BLE001
                 session.rollback()
@@ -1806,6 +1998,35 @@ def _execute_trial_job(job_id: str) -> None:
 
 
 TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _automl_skip(session, run: Run, trial: Trial, payload: dict[str, Any]) -> bool:
+    """End a queued trial the AutoML budget or early stopping rules out.
+
+    The trial is ``cancelled`` with ``params["_automl"]["decision"]`` saying why;
+    the run is then reconciled like after any other trial. True when skipped.
+    """
+    try:
+        reason = automl_search.skip_reason(session, run, trial, payload)
+    except Exception:  # noqa: BLE001 - when in doubt, train
+        _log.exception("AutoML skip check failed for trial %s", trial.id)
+        session.rollback()
+        return False
+    if reason is None:
+        return False
+    now = datetime.now(UTC)
+    values = {
+        "status": "cancelled",
+        "finished_at": now,
+        "params": {
+            **(trial.params or {}),
+            "_automl": automl_search.record(payload, decision=reason),
+        },
+    }
+    if _finish_trial_if_active(session, trial.id, values):
+        _fire_run_event(run.id, "trial.cancelled")
+    reconcile_run_status(session, run.id)
+    return True
 
 
 def _source_recipe(trial_ids: list[str]) -> dict[str, Any] | None:
@@ -1874,6 +2095,15 @@ def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> b
     trial = session.get(Trial, trial_id)
     if trial is not None:
         session.refresh(trial)
+    if result.rowcount and trial is not None:
+        try:
+            # Compute used by this trial, priced with the workspace's own unit prices.
+            from pycaret_server.costs.usage import record_trial_usage
+
+            record_trial_usage(session, trial)
+        except Exception:  # noqa: BLE001 - cost tracking never blocks training
+            session.rollback()
+            _log.warning("could not record usage of trial %s", trial_id, exc_info=True)
     return bool(result.rowcount)
 
 
@@ -1920,7 +2150,8 @@ def _ranked_leaderboard(
         list(leaderboard),
         ((run.snapshot or {}).get("plan_params"),),
     )
-    return [leaderboard[i] for i in order], row_trials, ranked_by
+    ranked = automl_search.screening_last([leaderboard[i] for i in order], row_trials, run)
+    return ranked, row_trials, ranked_by
 
 
 def _stamp_ranks(leaderboard: list[dict[str, Any]], row_trials: dict[int, Trial]) -> None:
@@ -2030,6 +2261,16 @@ def reconcile_run_status(session, run_id: str) -> None:
             _claim_run_status(session, run_id, "running")
             session.commit()
         return
+    # AutoML: when the screening stage is over, the retrain stage starts and
+    # the run keeps running (``automl.search.advance`` spawns it once).
+    try:
+        if automl_search.advance(session, run, list(trials)):
+            return
+    except Exception:  # noqa: BLE001 - a failed stage 2 must not leave the run hanging
+        session.rollback()
+        _log.exception("AutoML stage 2 could not start for run %s", run_id)
+        session.expire_all()
+        trials = session.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     # All terminal. Work out the outcome without touching the ORM row: the
     # conditional UPDATE below decides whether this caller finalises at all.
     error: str | None = None

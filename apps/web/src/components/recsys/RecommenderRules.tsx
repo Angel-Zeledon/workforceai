@@ -8,7 +8,7 @@ import { errorMessage } from '@/api/client';
 import { recommendersApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDate, formatInteger } from '@/i18n/format';
 import { parseCatalogCsv } from './recsysCatalog';
 import type { Recommender } from './recsysTypes';
@@ -152,15 +152,14 @@ export function RecommenderRules({ rec, canWrite }: { rec: Recommender; canWrite
       </div>
 
       <div className="space-y-1.5">
-        <label className="flex items-center gap-2 text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
+        <span className="inline-flex items-center gap-1"><label className="flex items-center gap-2 text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
           <Checkbox
             checked={rec.auto_refresh}
             disabled={!canWrite || update.isPending || !rec.data_source_id}
             aria-label={t('recsys.rules.refresh.auto')}
             onChange={(v) => update.mutate({ auto_refresh: v })}
           />
-          <WithHelp id="deploy.recsysAutoRefresh">{t('recsys.rules.refresh.auto')}</WithHelp>
-        </label>
+          {t('recsys.rules.refresh.auto')}</label><HelpTip id="deploy.recsysAutoRefresh" /></span>
         <div className="flex flex-wrap items-center gap-2">
           {canWrite && (
             <Button icon={RefreshCw} disabled={refresh.isPending || !rec.data_source_id} onClick={() => refresh.mutate()}>

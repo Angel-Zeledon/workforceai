@@ -26,6 +26,8 @@ from fastapi import status
 from pycaret_server.errors import ApiError
 
 QUARANTINE_PREFIX = "agent-quarantine"
+#: Models trained elsewhere and uploaded (``model_upload``): only the sandbox child opens them.
+UPLOAD_QUARANTINE_PREFIX = "byo-quarantine"
 
 
 def quarantine_key(workspace_id: str, run_id: str, name: str) -> str:
@@ -33,7 +35,8 @@ def quarantine_key(workspace_id: str, run_id: str, name: str) -> str:
 
 
 def is_quarantined(uri: str | None) -> bool:
-    return bool(uri) and f"/{QUARANTINE_PREFIX}/" in str(uri).replace("\\", "/")
+    norm = "/" + str(uri or "").replace("\\", "/").lstrip("/")
+    return bool(uri) and any(f"/{p}/" in norm for p in (QUARANTINE_PREFIX, UPLOAD_QUARANTINE_PREFIX))
 
 
 def _not_loadable() -> ApiError:

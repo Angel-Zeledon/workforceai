@@ -1,5 +1,5 @@
 ---
-sourceHash: "ea1a2d69f07b"
+sourceHash: "967f07c7c4f1"
 title: "Trabajos de entrenamiento con tu propio código"
 description: "Ejecuta tu propio script de entrenamiento en tus propias máquinas: código de Git o de una carpeta, un entorno, entradas, hiperparámetros, registro en vivo, métricas y un modelo registrado al final."
 status: complete
@@ -203,6 +203,10 @@ Llama a `flush()` una vez más al final del entrenamiento. En un trabajo distrib
 Cuando tu comando termina con código 0, el agente revisa `MLFLOW_OUTPUT_DIR`. Si contiene un archivo `mymlflow-package.json`, la carpeta se sube como **paquete de modelo**. mymlflow comprueba la lista de archivos y la descripción, guarda el paquete y, si el trabajo tiene un nombre para registrar, añade una nueva versión de ese modelo al registro. El formato del paquete se explica en [Paquetes de modelo](/docs/training/model-packages/).
 
 Un trabajo que termina bien sin paquete simplemente no tiene modelo: sus métricas y archivos quedan en la ejecución de seguimiento.
+
+## La imagen en la que corrió un trabajo
+
+Cuando el trabajo corrió en una imagen de contenedor (un entorno `image`, o uno `pip` / `conda` en un agente iniciado con `MLFLOW_AGENT_BUILD_IMAGES=1`), su página de detalle muestra la referencia de la imagen y su **huella**, con un botón para copiarla, y el SDK la devuelve como `job.image` (`digest`, `ref`, `source`). La misma huella se escribe como la etiqueta `mymlflow.image_digest` en la ejecución de seguimiento. Los trabajos que corrieron con el Python de la máquina no tienen imagen. Consulta [Imágenes y huellas](/docs/training/environments/#imagenes-y-huellas).
 
 ## Reintentos, cancelación y fallos
 

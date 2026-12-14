@@ -118,9 +118,8 @@ export function EndpointDialog({
           </p>
         )}
         <div>
-          <label htmlFor="llm-e-name" className="label">
-            {t('endpoints.name')} <HelpTip id="workspace.llmEndpoint" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor="llm-e-name" className="label">
+            {t('endpoints.name')}</label><HelpTip id="workspace.llmEndpoint" /></span>
           <input
             id="llm-e-name"
             className="input font-mono"
@@ -138,9 +137,12 @@ export function EndpointDialog({
         <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2">
           <legend className="label mb-1.5">{t('endpoints.primary')}</legend>
           <div>
-            <label htmlFor="llm-e-prov" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-prov" className="label">
               {t('endpoints.provider')}
             </label>
+              <HelpTip id="workspace.llmProvider" />
+            </div>
             <select
               id="llm-e-prov"
               className="input"
@@ -155,9 +157,12 @@ export function EndpointDialog({
             </select>
           </div>
           <div>
-            <label htmlFor="llm-e-model" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-model" className="label">
               {t('endpoints.model')}
             </label>
+              <HelpTip id="workspace.llmModel" />
+            </div>
             <input
               id="llm-e-model"
               className="input font-mono"
@@ -176,9 +181,12 @@ export function EndpointDialog({
             {t('endpoints.fallback')} <HelpTip id="workspace.llmFallback" />
           </legend>
           <div>
-            <label htmlFor="llm-e-fprov" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-fprov" className="label">
               {t('endpoints.provider')}
             </label>
+              <HelpTip id="workspace.llmProvider" />
+            </div>
             <select
               id="llm-e-fprov"
               className="input"
@@ -194,9 +202,12 @@ export function EndpointDialog({
             </select>
           </div>
           <div>
-            <label htmlFor="llm-e-fmodel" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-fmodel" className="label">
               {t('endpoints.model')}
             </label>
+              <HelpTip id="workspace.llmModel" />
+            </div>
             <input
               id="llm-e-fmodel"
               className="input font-mono"
@@ -212,9 +223,8 @@ export function EndpointDialog({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label htmlFor="llm-e-budget" className="label">
-              {t('endpoints.budget')} <HelpTip id="workspace.llmBudget" />
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="llm-e-budget" className="label">
+              {t('endpoints.budget')}</label><HelpTip id="workspace.llmBudget" /></span>
             <input
               id="llm-e-budget"
               className="input"
@@ -224,9 +234,12 @@ export function EndpointDialog({
             />
           </div>
           <div>
-            <label htmlFor="llm-e-tokens" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-tokens" className="label">
               {t('endpoints.maxTokens')}
             </label>
+              <HelpTip id="deploy.llmMaxTokens" />
+            </div>
             <input
               id="llm-e-tokens"
               className="input"
@@ -236,9 +249,12 @@ export function EndpointDialog({
             />
           </div>
           <div>
-            <label htmlFor="llm-e-rate" className="label">
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-e-rate" className="label">
               {t('endpoints.rate')}
             </label>
+              <HelpTip id="deploy.llmRate" />
+            </div>
             <input
               id="llm-e-rate"
               className="input"
@@ -252,10 +268,13 @@ export function EndpointDialog({
           </p>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t('endpoints.enabled')}
         </label>
+          <HelpTip id="deploy.llmEnabled" />
+        </div>
 
         {save.error && (
           <p role="alert" className="error">

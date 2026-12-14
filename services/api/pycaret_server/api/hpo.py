@@ -61,6 +61,10 @@ class StudyCreate(BaseModel):
         description="objectives, constraints, space, sampler, pruner, budget, cv, resource.",
     )
     start: bool = True
+    train_best: bool = Field(
+        default=False,
+        description="Model study with one goal: train the best settings as a new model when the study completes.",
+    )
     agent_id: str | None = Field(
         default=None, max_length=64, description="Model study only: run the trials on this compute agent."
     )
@@ -163,8 +167,38 @@ def _study_json(db: Session, study: HpoStudy, *, detail: bool = True) -> dict[st
     return out
 
 
-def _metric_names(task: str | None) -> set[str]:
-    names = set(MEASURED)
+def _direction_of(metric: str, custom: dict[str, bool] | None) -> str:
+    """Default direction: a custom metric's own, else the engine's."""
+    if custom and metric in custom:
+        return "maximize" if custom[metric] else "minimize"
+    return default_direction(metric)
+
+
+def _workspace_custom(db: Session, workspace_id: str, task: str) -> list[dict[str, Any]]:
+    """Expression metrics of the workspace a study could optimise when its source run used them."""
+    from pycaret_server.modelmetrics.models import ModelMetric
+
+    rows = db.scalars(
+        select(ModelMetric).where(
+            ModelMetric.workspace_id == workspace_id,
+            ModelMetric.archived_at.is_(None),
+            ModelMetric.task.in_(("any", task)),
+        )
+    )
+    return [
+        {"metric": m.name, "direction": "maximize" if m.greater_is_better else "minimize", "kind": m.kind}
+        for m in rows
+    ]
+
+
+def _run_custom(run: Run | None) -> dict[str, bool]:
+    """``{name: greater_is_better}`` of the custom metrics a run was trained with (frozen in its snapshot)."""
+    defs = ((run.snapshot or {}).get("custom_metrics") if run is not None else None) or []
+    return {str(d["name"]): bool(d.get("greater_is_better", True)) for d in defs if isinstance(d, dict) and d.get("name")}
+
+
+def _metric_names(task: str | None, extra: set[str] | None = None) -> set[str]:
+    names = set(MEASURED) | set(extra or ())
     if task in ("classification", "regression"):
         names |= {m["metric"] for m in metric_options(task)}
         if task == "classification":
@@ -211,7 +245,9 @@ def _source(db: Session, user: Any, project: Project, trial_id: str) -> tuple[Ru
     return run, t
 
 
-def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: list[dict[str, Any]]) -> dict[str, Any]:
+def _complete_raw_spec(
+    raw: dict[str, Any], *, task: str | None, space_default: list[dict[str, Any]], custom: dict[str, bool] | None = None
+) -> dict[str, Any]:
     """Fill what a beginner leaves out: metric, space, sampler, folds, pruner knobs."""
     spec = dict(raw)
     if not spec.get("objectives") and not spec.get("objective"):
@@ -220,7 +256,7 @@ def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: 
     else:
         objs = spec.get("objectives") or [spec.get("objective")]
         spec["objectives"] = [
-            {**o, "direction": o.get("direction") or default_direction(str(o.get("metric", "")))}
+            {**o, "direction": o.get("direction") or _direction_of(str(o.get("metric", "")), custom)}
             for o in objs
             if isinstance(o, dict)
         ]
@@ -257,8 +293,8 @@ def _complete_raw_spec(raw: dict[str, Any], *, task: str | None, space_default: 
     return spec
 
 
-def _check_metrics(spec: engine.StudySpec, task: str | None) -> None:
-    allowed = _metric_names(task) if task else None
+def _check_metrics(spec: engine.StudySpec, task: str | None, extra: set[str] | None = None) -> None:
+    allowed = _metric_names(task, extra) if task else None
     for o in spec.objectives:
         if allowed is not None and o.metric not in allowed:
             raise ApiError(_422, "hpo_metric_unknown", f"unknown metric {o.metric[:40]!r}", metric=o.metric[:40])
@@ -302,6 +338,7 @@ def options(
         "pruners": list(PRUNERS),
         "resources": list(engine.RESOURCES),
         "metrics": metric_options(task),
+        "custom_metrics": _workspace_custom(db, workspace_id, task),
         "measured_metrics": list(MEASURED),
         "param_types": ["float", "int", "categorical", "bool"],
         "limits": {
@@ -378,7 +415,9 @@ def create_study(
         run, trial = _source(db, user, project, body.source_trial_id)
         task, model_id = _task_of(run), trial.model_id
         kind = "model"
-        raw = _complete_raw_spec(body.spec, task=task, space_default=_default_space_for(task, model_id))
+        raw = _complete_raw_spec(
+            body.spec, task=task, space_default=_default_space_for(task, model_id), custom=_run_custom(run)
+        )
         if not raw.get("space"):
             raise ApiError(_422, "hpo_no_default_space", "this model has no tunable parameters; give a search space")
     else:
@@ -388,11 +427,15 @@ def create_study(
             raise ApiError(_422, "hpo_space_invalid", "the search space needs at least one parameter", reason="empty")
         if body.launcher is not None and str(body.launcher.get("kind")) not in LAUNCHERS:
             raise ApiError(_422, "hpo_launcher_unknown", "unknown job launcher", launcher=str(body.launcher.get("kind"))[:40])
+        if body.launcher is not None and str(body.launcher.get("kind")) == "scale_backend":
+            from pycaret_server.seams import check_scale_launcher_config
+
+            check_scale_launcher_config(body.launcher.get("config") or {})
     try:
         spec = engine.parse_spec(raw)
     except HpoSpecError as exc:
         raise api_error(exc) from exc
-    _check_metrics(spec, task)
+    _check_metrics(spec, task, set(_run_custom(run)))
     limits.check_budget(caps, spec)
 
     stored = spec.to_json()
@@ -402,6 +445,8 @@ def create_study(
         stored["launcher"] = {
             k: body.launcher[k] for k in ("kind", "config", "trial_timeout_s") if k in body.launcher
         }
+    if body.train_best and kind == "model" and len(spec.objectives) == 1:
+        stored["train_best"] = True
     if body.agent_id:
         if kind != "model":
             raise ApiError(_422, "hpo_agent_needs_model", "only a study that tunes a model can run on a compute agent")
@@ -601,16 +646,21 @@ def train_best(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Fit the model with the study's best parameters; it lands as a new trial of the source run, ready to register."""
-    from pycaret_server.api.runs import _build_action_spec_from_trial, _check_action_quota, _submit_action
-
     study = _study(db, user, study_id, "editor")
     _guard_write(request, user)
+    return train_best_of(db, study, user.id, body.trial_number)
+
+
+def train_best_of(db: Session, study: HpoStudy, user_id: str, trial_number: int | None = None) -> dict[str, Any]:
+    """Queue the fit of a study's best settings; shared by the endpoint and "train when finished"."""
+    from pycaret_server.api.runs import _build_action_spec_from_trial, _check_action_quota, _submit_action
+
     if study.kind != "model" or not study.source_trial_id or not study.source_run_id:
         raise ApiError(status.HTTP_409_CONFLICT, "hpo_study_not_trainable", "only a model study can train its best configuration")
     rows = {r.number: r for r in service.trial_rows(db, study.id)}
     best = service.best_json(db, study)
-    if body.trial_number is not None:
-        row = rows.get(body.trial_number)
+    if trial_number is not None:
+        row = rows.get(trial_number)
         if row is None or row.state != "complete" or not row.feasible:
             raise ApiError(status.HTTP_409_CONFLICT, "hpo_no_best_trial", "that trial cannot be trained")
         params = dict(row.params)
@@ -629,7 +679,7 @@ def train_best(
     if folds:
         action_params["fold"] = int(folds)
     spec = _build_action_spec_from_trial(run, trial, action="hpo_fit", action_params=action_params, db=db)
-    _check_action_quota(db, spec, user.id)
+    _check_action_quota(db, spec, user_id)
     _submit_action(spec)
     return {"action": "hpo_fit", "run_id": run.id, "source_trial_id": trial.id, "params": params, "status": "queued"}
 

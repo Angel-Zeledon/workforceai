@@ -301,9 +301,12 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
                 }`}
               >
                 <div>
-                  <label className={LABEL} htmlFor={`rc-code-${i}`}>
+                  <div className="flex items-center gap-1">
+                    <label className={LABEL} htmlFor={`rc-code-${i}`}>
                     {t('reasonCodes.colCode')}
                   </label>
+                    <HelpTip id="deploy.reasonCode" />
+                  </div>
                   <input
                     id={`rc-code-${i}`}
                     className={INPUT}
@@ -314,9 +317,12 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
                   />
                 </div>
                 <div>
-                  <label className={LABEL} htmlFor={`rc-feat-${i}`}>
+                  <div className="flex items-center gap-1">
+                    <label className={LABEL} htmlFor={`rc-feat-${i}`}>
                     {t('reasonCodes.colInputs')}
                   </label>
+                    <HelpTip id="deploy.rcInputs" />
+                  </div>
                   <input
                     id={`rc-feat-${i}`}
                     className={INPUT}
@@ -327,9 +333,12 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
                   />
                 </div>
                 <div>
-                  <label className={LABEL} htmlFor={`rc-en-${i}`}>
+                  <div className="flex items-center gap-1">
+                    <label className={LABEL} htmlFor={`rc-en-${i}`}>
                     {t('reasonCodes.colEn')}
                   </label>
+                    <HelpTip id="deploy.rcText" />
+                  </div>
                   <input
                     id={`rc-en-${i}`}
                     className={INPUT}
@@ -340,9 +349,12 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
                   />
                 </div>
                 <div>
-                  <label className={LABEL} htmlFor={`rc-es-${i}`}>
+                  <div className="flex items-center gap-1">
+                    <label className={LABEL} htmlFor={`rc-es-${i}`}>
                     {t('reasonCodes.colEs')}
                   </label>
+                    <HelpTip id="deploy.rcText" />
+                  </div>
                   <input
                     id={`rc-es-${i}`}
                     className={INPUT}
@@ -353,16 +365,14 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
                   />
                 </div>
                 <div className="flex items-end gap-3 sm:pb-1.5">
-                  <label className="flex items-center gap-1.5 text-[12px]">
+                  <span className="inline-flex items-center gap-1"><label className="flex items-center gap-1.5 text-[12px]">
                     <Checkbox
                       checked={e.allowed}
                       disabled={locked}
                       aria-label={t('reasonCodes.allowedFor', { code: e.code })}
                       onChange={(v) => set({ entries: patch(draft.entries, i, { allowed: v }) })}
                     />
-                    {t('reasonCodes.colAllowed')}
-                    <HelpTip id="deploy.reasonNotAllowed" />
-                  </label>
+                    {t('reasonCodes.colAllowed')}</label><HelpTip id="deploy.reasonNotAllowed" /></span>
                   <Button
                     variant="ghost"
                     icon={Trash2}
@@ -406,8 +416,8 @@ export function ReasonCodesCard({ deploymentId, canWrite }: { deploymentId: stri
           <Button disabled={locked || noRule || !server.saved || dirty || check.isPending} onClick={() => check.mutate()}>
             {check.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {t('reasonCodes.check')}
-            <HelpTip id="deploy.reasonStability" />
           </Button>
+          <HelpTip id="deploy.reasonStability" />
           {dirty ? <span className="text-[12px] text-ink-500 dark:text-ink-400">{t('reasonCodes.unsaved')}</span> : null}
         </div>
 

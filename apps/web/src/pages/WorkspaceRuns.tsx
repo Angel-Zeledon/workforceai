@@ -5,7 +5,9 @@
  * from); `GET /workspaces/{id}/runs` only returns projects the caller can read.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState } from 'react';
+import { DownloadCloud } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +15,7 @@ import { projectsApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WandbImportDialog } from '@/components/integrations/WandbImportDialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { RunRow } from '@/pages/ProjectRuns';
@@ -31,6 +34,7 @@ export function WorkspaceRuns() {
   const projectId = params.get('project') ?? '';
   const q = params.get('q') ?? '';
   const [search, setSearch] = useState(q);
+  const [wandbOpen, setWandbOpen] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -66,7 +70,19 @@ export function WorkspaceRuns() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('workspaceRuns.title')} meta={t('workspaceRuns.subtitle')} />
+      <PageHeader
+        title={t('workspaceRuns.title')}
+        meta={t('workspaceRuns.subtitle')}
+        secondary={[
+          { label: t('workspaceRuns.importWandb'), icon: DownloadCloud, onClick: () => setWandbOpen(true) },
+        ]}
+      />
+      <WandbImportDialog
+        workspaceId={wsId}
+        open={wandbOpen}
+        onClose={() => setWandbOpen(false)}
+        projectId={projectId || undefined}
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="field">
@@ -124,7 +140,7 @@ export function WorkspaceRuns() {
         <div className="rounded-xl border border-dashed border-ink-300 p-10 text-center dark:border-ink-700">
           <h2 className="text-base font-semibold">{t('workspaceRuns.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">{t('workspaceRuns.emptyBody')}</p>
-          <Link className="btn-primary mt-5 inline-flex" to={`/workspaces/${wsId}`}>
+          <Link className="btn-primary mt-5 inline-flex" to={`/workspaces/${wsId}/projects`}>
             {t('workspaceRuns.emptyCta')}
           </Link>
         </div>
@@ -138,11 +154,11 @@ export function WorkspaceRuns() {
             <table className="w-full text-sm">
               <thead className="border-b border-ink-200 bg-white text-ink-500 dark:border-ink-800 dark:bg-ink-900">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.run')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('workspaceRuns.project')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.status')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.bestModel')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('projectRuns.columns.metric')}</th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.runColumns">{t('projectRuns.columns.run')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.project">{t('workspaceRuns.project')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.trialStatus">{t('projectRuns.columns.status')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.bestModel">{t('projectRuns.columns.bestModel')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="analysis.runMetric">{t('projectRuns.columns.metric')}</WithHelp></th>
                 </tr>
               </thead>
               <tbody>

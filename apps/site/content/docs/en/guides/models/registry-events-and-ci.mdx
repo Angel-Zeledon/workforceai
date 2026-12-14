@@ -1,0 +1,71 @@
+---
+title: "Registry events, webhooks and GitHub commit status"
+description: "Get a webhook when a version is created, a stage or alias moves or an approval is decided, and show it as a commit status on GitHub."
+status: complete
+updated: "2026-12-09"
+---
+
+Every change in the registry is an event. Subscribe a webhook to react to it (start a CI job, notify a channel), or link a GitHub repository so the commit a model was built from shows the model's state next to its checks.
+
+## The events
+
+| Event | When | Extra fields |
+|---|---|---|
+| `registry.version_created` | A version is registered, by any route (promotion, training job, retraining, tracking API) | `version`, `status`, `source` |
+| `registry.version_imported` | A version arrives by a copy or a bundle | same |
+| `registry.stage_changed` | A version moves between staging, production and archived | `from_status`, `to_status` |
+| `registry.alias_moved` | An alias is created or pointed at another version | `alias`, `version`, `from_version` |
+| `registry.alias_removed` | An alias is deleted | `alias`, `from_version` |
+| `registry.approval_requested` | A promotion to production is requested | `approval_id` |
+| `registry.approval_decided` | The request is approved, rejected or executed | `approval_id`, `decision` |
+
+Every payload carries `workspace_id`, `model_id` and `model_name`. Events are sent **after the change is saved**: a change that fails or is rolled back sends nothing. Delivery is on a background thread, so a slow receiver never holds up the person who made the change.
+
+## Webhooks
+
+Create a webhook in **Settings, Integrations** (or through the API) and choose the registry events. Deliveries are signed like every other webhook: the `X-Mlflow-Signature` header is the HMAC-SHA256 of the body with the secret you set. Use `filters` to receive one model only.
+
+```bash
+curl -X POST "$MYMLFLOW/api/v1/workspaces/$WS/webhooks" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"url":"https://ci.example.com/hook","secret":"a-long-secret",
+       "event_types":["registry.alias_moved","registry.stage_changed"],
+       "filters":{"model_name":"churn"}}'
+```
+
+The list of names is also at `GET /registry-events`.
+
+## GitHub commit status
+
+A **commit-status link** ties a GitHub repository of your workspace (the Git integration, with its access token) to one model or to all of them.
+
+1. Open **Settings, Integrations, Git** and make sure the repository has a token that may write commit statuses (`repo:status`).
+2. Open the model, **Registry events**, **Link a repository**. Choose the repository, a **context** (default `mymlflow/registry`) and the events to report.
+3. Select **Send test status** and give a commit SHA to check the connection.
+
+The commit comes from the version's tags: `git_commit`, `git.commit` or `mlflow.source.git.commit`. A version without one is skipped, and the link shows "no commit on this version".
+
+| Event | State on the commit |
+|---|---|
+| Version created | `pending`: registered (staging) |
+| Stage changed to production | `success`: is in production |
+| Stage changed to archived | `error`: was archived |
+| Alias moved | `success`: is now @alias |
+| Approval requested | `pending`: waiting for approval |
+| Approval decided | `success` or `failure` |
+
+```python
+link = c.governance.create_ci_link(
+    ws, git_repository_id, registered_model_id=model_id,
+    events=["registry.stage_changed", "registry.approval_requested"],
+)
+c.governance.test_ci_link(link["id"], "9fceb02d0ae598e95dc970b74767f19372d61af8")
+```
+
+In a pull request workflow, require the `mymlflow/registry` status in branch protection so a change cannot merge until the model it depends on is in production.
+
+### Notes
+
+- Only GitHub repositories are supported. For GitHub Enterprise Server set `PYCARET_GITHUB_API_URL` (default `https://api.github.com`). The address must be reachable from the server and not private, unless your operator allows it in the egress settings.
+- A failed status never affects the registry. The last result is shown on the link (`last_state`, `last_error`).
+- The token is read from the repository's secret and never leaves the server.

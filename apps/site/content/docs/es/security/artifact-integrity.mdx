@@ -1,0 +1,63 @@
+---
+sourceHash: "f228c62ef137"
+title: "Integridad de los archivos de modelo"
+description: "Cómo mymlflow firma los archivos de modelo guardados, comprueba la firma antes de que un modelo haga predicciones y qué hacer cuando la comprobación falla."
+status: complete
+updated: "2026-12-13"
+---
+
+El servidor carga un archivo de modelo guardado antes de hacer predicciones. Los formatos pickle y joblib pueden ejecutar código al cargarse, así que nunca debe cargarse un archivo de modelo que alguien haya cambiado después de guardarlo. La integridad de los archivos de modelo hace visible ese cambio antes de que el servidor abra el archivo.
+
+## Qué protege
+
+- Un archivo de modelo reemplazado o editado en disco o en tu almacenamiento de objetos después de guardarse.
+- Un archivo de modelo copiado desde fuera de la plataforma con un contenido distinto.
+
+No comprueba lo bueno que es un modelo ni demuestra quién lo entrenó. Lo que demuestra es que el archivo es el mismo que el servidor firmó.
+
+## Qué archivos se firman
+
+Se firman al guardarse los modelos en estos formatos:
+
+- `.pkl` y `.pickle` (pickle)
+- `.joblib` (joblib)
+- `.keras` y `.h5` (Keras)
+
+Cada modelo firmado recibe un pequeño archivo de firma en la misma carpeta. Su nombre es el del archivo de modelo seguido de `.sig`, por ejemplo `modelo-abandono.joblib.sig`. El archivo de firma contiene dos valores: una suma de comprobación SHA-256 de los bytes del modelo y un HMAC calculado con una clave derivada del secreto del servidor.
+
+Esto vale tanto para el disco local como para el almacenamiento compatible con S3.
+
+## Cómo funciona la comprobación
+
+Antes de que el servidor cargue un modelo para predecir, recalcula la suma SHA-256 y el HMAC a partir de los bytes del modelo y los compara con los valores del archivo `.sig`. Si alguno no coincide, el modelo se rechaza. No se carga nada, y la petición de predicción falla con el código de error `artifact_integrity_failed` y el estado HTTP 409.
+
+Los modelos entrenados por agentes de cálculo nunca los carga el servidor. Están apartados de la ruta de predicción por una protección independiente.
+
+## Modelos guardados antes de esta comprobación
+
+Los modelos guardados antes de existir las firmas no tienen archivo `.sig`. Por defecto siguen cargándose. El operador del servidor puede rechazarlos definiendo la variable de entorno:
+
+```
+PYCARET_ARTIFACT_REQUIRE_SIGNATURE=true
+```
+
+Con este ajuste se rechaza cualquier modelo sin una firma válida. Actívalo cuando hayas reentrenado tus modelos, para que todos los que uses estén firmados.
+
+## Rotación del secreto del servidor
+
+La clave del HMAC se deriva del secreto del servidor. Si rotas el secreto del servidor, todas las firmas existentes dejan de ser válidas. Los modelos firmados fallan entonces la comprobación con `artifact_integrity_failed` hasta que se vuelven a firmar. Después de una rotación, reentrena los modelos afectados para que reciban firmas nuevas.
+
+## Qué ves cuando la comprobación falla
+
+- La petición de predicción devuelve HTTP 409 con el código de error `artifact_integrity_failed`.
+- El modelo no se carga, y el servidor no recurre a otro archivo.
+- El modelo no está disponible para predicciones hasta que se reemplace el archivo.
+
+## Qué hacer
+
+1. Averigua si el archivo del modelo se cambió a propósito. Si no fue así, trata el fallo como un incidente de seguridad y revisa quién puede escribir en la ubicación de almacenamiento del modelo.
+2. Si el fallo apareció tras rotar el secreto del servidor, reentrena el modelo. Así se genera un archivo de modelo nuevo y una firma nueva.
+3. Si el archivo se cambió a propósito, reentrena el modelo en lugar de editar el archivo a mano, para que reciba una firma nueva.
+4. No copies un archivo `.sig` de otro modelo. La firma cubre los bytes exactos de un único archivo, así que una firma copiada no coincidirá.
+
+Consulta también el [Resumen de seguridad](/docs/security/overview/) y [Confianza y protección de datos](/docs/security/trust/).

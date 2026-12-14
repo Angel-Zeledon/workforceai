@@ -1,0 +1,51 @@
+{
+  "pipeline": {
+    "title": "Pipeline RAG",
+    "body": "Generación aumentada con recuperación: tus documentos se cortan en pasajes y se indexan, se buscan los mejores pasajes para una pregunta y un modelo responde a partir de ellos. Las respuestas citan sus fuentes y son orientativas."
+  },
+  "chunking": {
+    "title": "Corte",
+    "body": "Cómo se divide un documento en pasajes. Los pasajes pequeños son más precisos y los grandes conservan más contexto. El solapamiento repite el final de un pasaje al inicio del siguiente para no partir ideas."
+  },
+  "embedding": {
+    "title": "Embeddings",
+    "body": "Números que representan un pasaje para que los parecidos queden cerca. El hashing integrado solo encuentra palabras compartidas. Un modelo o un endpoint del gateway encuentra significado y le envía los pasajes."
+  },
+  "index": {
+    "title": "Índice vectorial",
+    "body": "Dónde se buscan los embeddings. pgvector funciona dentro de PostgreSQL si el servidor lo tiene, hnswlib es una búsqueda aproximada rápida en memoria y el escaneo exacto compara todo. Automático elige lo mejor disponible.",
+    "example": "Los pipelines pequeños van bien con el escaneo exacto."
+  },
+  "evalSet": {
+    "title": "Conjunto de evaluación",
+    "body": "Preguntas con el lugar donde debería estar cada respuesta. Ejecutarlo mide con qué frecuencia el pipeline recupera el pasaje correcto, para comparar políticas antes de desplegar."
+  },
+  "retrievalMetrics": {
+    "title": "Métricas de recuperación",
+    "body": "Recall@k: cuántas veces hay un pasaje correcto entre los k primeros. Hit rate: al menos uno correcto entre los k primeros. MRR: qué alto queda el primero correcto. nDCG@k premia los correctos cerca de la cima."
+  },
+  "judges": {
+    "title": "Jueces",
+    "body": "Un modelo lee cada respuesta y la puntúa: fundamentación (respaldada por los pasajes), relevancia (responde a la pregunta) y corrección (coincide con la referencia). Las puntuaciones son orientativas y las llamadas cuestan dinero."
+  },
+  "deploy": {
+    "title": "Desplegar un pipeline",
+    "body": "Un pipeline desplegado responde a las peticiones de chat enviadas al gateway de LLM con model igual a su nombre. El endpoint que escribe las respuestas mantiene su presupuesto, límites y guardarraíles."
+  },
+  "guardrails": {
+    "title": "Guardarraíles",
+    "body": "Reglas sobre lo que entra y sale de un endpoint del gateway: datos personales, toxicidad, intentos de jailbreak y formato de la respuesta. Son heurísticas, una primera línea que se deja cosas y puede marcar texto inofensivo."
+  },
+  "sessionJudges": {
+    "title": "Jueces de conversación",
+    "body": "Un modelo lee una conversación entera, no una sola respuesta, y la puntúa con un criterio como resolución, coherencia o tono. Las puntuaciones son orientativas y cada ejecución cuesta lo que cobre el endpoint juez."
+  },
+  "toolMetrics": {
+    "title": "Métricas de herramientas",
+    "body": "Recuentos, tasa de error y latencia de los pasos de herramienta que tus agentes registran en las trazas. Muestran qué herramientas fallan o frenan una conversación, no si se eligió la herramienta correcta."
+  },
+  "playground": {
+    "title": "Playground",
+    "body": "Envía un mensaje a hasta tres configuraciones, cada una un endpoint con un prompt opcional del registro, y compara las respuestas. Cada ejecución es una llamada al gateway y se guarda como traza."
+  }
+}

@@ -1,4 +1,61 @@
 {
+  "contract": {
+    "title": "Verificación del contrato de datos",
+    "lead": "Indica cómo debe verse este conjunto de datos y mira qué reglas rompen los datos ahora mismo. No se guarda nada.",
+    "seed": "Partir de este conjunto de datos",
+    "addColumn": "Añadir una columna",
+    "columns": "Columnas del contrato",
+    "col": {
+      "name": "Columna",
+      "type": "Tipo",
+      "nullable": "Puede estar vacía",
+      "min": "Mín.",
+      "max": "Máx.",
+      "allowed": "Valores permitidos",
+      "regex": "Patrón",
+      "nameN": "Nombre de la columna, fila {{n}}",
+      "typeN": "Tipo, fila {{n}}",
+      "nullableN": "Puede estar vacía, fila {{n}}",
+      "minN": "Mínimo, fila {{n}}",
+      "maxN": "Máximo, fila {{n}}",
+      "allowedN": "Valores permitidos, fila {{n}}",
+      "regexN": "Patrón, fila {{n}}"
+    },
+    "allowedPlaceholder": "a, b, c",
+    "removeColumn": "Quitar la fila {{n}}",
+    "minRows": "Filas mínimas",
+    "dateColumn": "Columna de fecha (frescura)",
+    "maxAge": "La fecha más reciente debe tener como máximo estas horas",
+    "problem": {
+      "noColumns": "Añade una columna o un mínimo de filas.",
+      "noName": "Cada columna necesita un nombre.",
+      "duplicate": "Un nombre de columna aparece dos veces.",
+      "badNumber": "Un mínimo, máximo, número de filas o antigüedad no es un número válido.",
+      "badRegex": "Un patrón no es una expresión regular válida.",
+      "ageNeedsDate": "Para revisar la frescura, indica la columna de fecha."
+    },
+    "check": "Revisar los datos",
+    "checking": "Revisando...",
+    "passes": "Cumple",
+    "fails": "Rompe el contrato",
+    "rows": "{{checked}} de {{total}} filas revisadas",
+    "sampled": "Con muestreo: los valores se revisan en un máximo de 100 000 filas.",
+    "noViolations": "Todas las reglas se cumplen.",
+    "violations": "Reglas rotas",
+    "severity": {
+      "error": "Error",
+      "warn": "Aviso"
+    },
+    "count_one": "{{n}} fila",
+    "count_other": "{{n}} filas",
+    "dtype": {
+      "int": "Número entero",
+      "float": "Decimal",
+      "str": "Texto",
+      "bool": "Sí/no",
+      "datetime": "Fecha y hora"
+    }
+  },
   "allDatasets": {
     "title": "Conjuntos de datos",
     "subtitle": "Archivos subidos y fuentes remotas registradas. Los experimentos de cualquier proyecto pueden usarlos.",
@@ -160,7 +217,11 @@
     "notInstalled": "No instalado en este servidor",
     "previewHint": "Muestra hasta 50 filas. No se guarda nada hasta que agregues los datos.",
     "copying": "Copiando los datos… puede tardar un poco con una tabla grande.",
-    "afterAddHint": "Al agregarlos podrás mantenerlos al día automáticamente desde la página del origen de datos."
+    "afterAddHint": "Al agregarlos podrás mantenerlos al día automáticamente desde la página del origen de datos.",
+    "tabHub": "Hugging Face",
+    "browse": "Explorar archivos y tablas",
+    "hubIntro": "Importa un dataset o un modelo del Hub de Hugging Face: míralo, revisa la licencia y agrégalo.",
+    "openHub": "Abrir importación de Hugging Face"
   },
   "sources": {
     "title": "Fuentes de datos",
@@ -1690,6 +1751,131 @@
     "definition": "Métrica definida",
     "noDefinition": "Una columna o filas (sin definición)"
   },
+  "integrations": {
+    "close": "Cerrar",
+    "browser": {
+      "titleBucket": "Explorar un bucket",
+      "titleCatalog": "Explorar un catálogo",
+      "description": "Abre carpetas, elige un archivo, una carpeta entera o una tabla, mira las primeras filas y agrégalo como fuente de datos.",
+      "crumbsAria": "Ubicación actual",
+      "root": "Raíz del bucket",
+      "catalogs": "Catálogos",
+      "loading": "Cargando...",
+      "loadMore": "Cargar más",
+      "empty": "No hay nada aquí.",
+      "open": "Abrir {{name}}",
+      "pick": "Elegir",
+      "pickAria": "Elegir {{name}}",
+      "useFolder": "Usar carpeta",
+      "useFolderAria": "Usar la carpeta {{name}} como un solo conjunto de datos",
+      "useDelta": "Usar esta tabla Delta",
+      "deltaHere": "Esta carpeta es una tabla Delta.",
+      "unsupportedFile": "Este tipo de archivo no se puede leer como datos.",
+      "selectedAria": "Datos elegidos",
+      "selected": "Elegido:",
+      "folderNote": "Todos los archivos de dentro se leen como un solo conjunto; carpetas como year=2026 se vuelven columnas.",
+      "deltaNote": "Se lee como tabla Delta (última versión).",
+      "needPick": "Elige primero un archivo, una carpeta o una tabla."
+    },
+    "hf": {
+      "title": "Importar desde Hugging Face",
+      "description": "Mira un dataset o modelo, revisa su licencia y luego impórtalo a este espacio de trabajo.",
+      "kindAria": "Qué importar",
+      "dataset": "Dataset",
+      "model": "Modelo",
+      "connection": "Token de acceso",
+      "noConnection": "Sin token (solo repositorios públicos)",
+      "repo": "Repositorio",
+      "check": "Ver",
+      "checking": "Comprobando...",
+      "cardAria": "Detalles del repositorio",
+      "license": "Licencia",
+      "noLicense": "no declarada",
+      "licenseClass": {
+        "permissive": "Permisiva",
+        "conditional": "Con condiciones",
+        "non_commercial": "No comercial",
+        "unknown": "Desconocida"
+      },
+      "access": "Acceso",
+      "gated": "Restringido: requiere aceptar un acuerdo",
+      "private": "Privado",
+      "open": "Abierto",
+      "downloads": "Descargas",
+      "files": "Archivos a importar",
+      "filesValue_one": "{{count}} archivo, {{size}}",
+      "filesValue_other": "{{count}} archivos, {{size}}",
+      "gatedNote": "El autor pide que aceptes sus términos en el Hub antes. Elige un token de una cuenta que ya los haya aceptado.",
+      "noSafeFiles": "Este repositorio no tiene archivos que se puedan importar con seguridad.",
+      "modelNote": "Solo se importan tipos de archivo seguros (nunca archivos pickle). El modelo se guarda y versiona en el registro; esta plataforma no lo sirve.",
+      "datasetNote": "Las columnas de imágenes y audio se omiten y las filas por encima del límite de tu cuenta se recortan. No se ejecuta nada del repositorio.",
+      "config": "Configuración",
+      "split": "Partición",
+      "modelName": "Nombre del modelo",
+      "accept": "Revisé la licencia y mi uso está permitido.",
+      "import": "Importar",
+      "importing": "Importando...",
+      "needCheck": "Primero mira el repositorio.",
+      "needAccept": "Primero confirma la licencia.",
+      "modelDone": "Se importó {{name}} como versión {{version}} ({{size}})."
+    },
+    "wandb": {
+      "title": "Importar desde Weights & Biases",
+      "description": "Trae las ejecuciones de un proyecto de W&B como ejecuciones registradas, con sus parámetros e historial de métricas.",
+      "connection": "Conexión de W&B",
+      "pickConnection": "Elige una conexión",
+      "noConnection": "Primero crea una conexión de Weights & Biases con tu clave de API (en Ajustes > Conexiones).",
+      "entity": "Entidad (usuario o equipo)",
+      "entityPlaceholder": "Vacío para la tuya",
+      "list": "Listar proyectos",
+      "listing": "Listando...",
+      "noProjects": "No se encontraron proyectos.",
+      "project": "Proyecto de W&B",
+      "target": "Proyecto que recibe",
+      "pickTarget": "Elige un proyecto",
+      "limit": "Ejecuciones a importar",
+      "note": "Las ejecuciones ya importadas se omiten, así que puedes repetirlo. Los archivos y artefactos no se copian.",
+      "import": "Importar ejecuciones",
+      "importing": "Importando...",
+      "needAll": "Elige la conexión, el proyecto de W&B y el proyecto que recibe.",
+      "done": "Se importaron {{imported}} ejecuciones, se omitieron {{skipped}}, fallaron {{failed}}.",
+      "truncated": "Hay más ejecuciones que el límite permitido; vuelve a ejecutarlo para traer el resto."
+    }
+  },
+  "scale": {
+    "title": "Datos grandes",
+    "lead": "Cuando una tabla es demasiado grande para la memoria, prepárala para datos grandes: se guarda en particiones y se lee por trozos. Una copia admite hasta {{max}} filas aquí.",
+    "prepare": "Preparar para datos grandes",
+    "refresh": "Preparar de nuevo",
+    "remove": "Eliminar la copia",
+    "onCap": "Si tiene más filas que el límite",
+    "onCapFail": "Parar con un error",
+    "onCapTruncate": "Conservar las primeras filas",
+    "building": "Preparando: {{rows}} filas en {{partitions}} particiones hasta ahora.",
+    "rows": "Filas",
+    "partitions": "Particiones",
+    "size": "Tamaño en disco",
+    "memory": "Memoria necesaria",
+    "memoryValue": "{{need}} de {{budget}} disponibles",
+    "fits": "Cabe en memoria.",
+    "outOfCore": "No cabe en memoria, así que se procesa por trozos.",
+    "truncated": "Solo se conservaron las primeras filas.",
+    "previewSample": "Ver la muestra de entrenamiento",
+    "sampleResult": "El entrenamiento usaría {{sample}} de {{total}} filas ({{strategy}}).",
+    "strategy": {
+      "all": "todas las filas",
+      "random": "aleatoria",
+      "stratified": "estratificada por clase",
+      "time_recent": "las filas más recientes",
+      "time_ordered": "aleatoria, en orden temporal"
+    },
+    "trainedOn": "Entrenado con {{sample}} de {{total}} filas ({{strategy}}).",
+    "refit": "Reentrenar con todas las filas",
+    "refitHint": "Reentrena el mejor modelo con todas las filas",
+    "refitQueued": "Reentrenamiento en cola. Un modelo nuevo aparecerá en la clasificación al terminar.",
+    "sampleOnly": "Este algoritmo aprende solo de la muestra.",
+    "needsDask": "Este algoritmo necesita un clúster Dask, que no está configurado en este servidor."
+  },
   "labeling": {
     "title": "Etiquetado de datos",
     "subtitle": "Etiqueta filas, textos e imágenes con tu equipo y convierte el resultado en una nueva versión del dataset.",
@@ -1874,7 +2060,54 @@
       "drift": "{{column}} se movió {{value}} ({{method}}) respecto a la versión anterior.",
       "no_reference": "Aún no hay una versión anterior con la que comparar.",
       "ks_needs_numbers": "La prueba KS necesita una columna numérica; usa PSI para texto.",
-      "rule_error": "Esta regla no se pudo ejecutar."
+      "rule_error": "Esta regla no se pudo ejecutar.",
+      "expression_failed": "{{violations}} de {{checked}} filas incumplen la fórmula ({{pct}}%).",
+      "expression_error": "La fórmula no se pudo ejecutar.",
+      "expression_not_boolean": "La fórmula debe dar verdadero o falso para cada fila.",
+      "aggregate_out_of_range": "El valor de {{stat}} de {{column}} es {{value}}, fuera de {{min}} a {{max}}."
+    },
+    "addRule": {
+      "expression": "Añadir una regla con fórmula",
+      "aggregate": "Añadir una regla de tabla"
+    },
+    "quarantine": {
+      "title": "Filas en cuarentena",
+      "toggle": "Apartar las filas que incumplen una regla de fila",
+      "counts": "{{open}} abiertas, {{released}} liberadas, {{discarded}} descartadas",
+      "cap": "{{used}} de {{cap}} filas abiertas en este espacio de trabajo",
+      "none": "No hay filas pendientes de revisar.",
+      "row": "Fila",
+      "why": "Incumplió",
+      "release": "Liberar",
+      "discard": "Descartar",
+      "discardAll": "Descartar todas las abiertas",
+      "cleanCopy": "Guardar una copia limpia",
+      "copying": "Copiando...",
+      "copied": "Se guardó {{name}} con {{rows}} filas ({{removed}} eliminadas).",
+      "openCopy": "Abrir la copia"
+    },
+    "import": {
+      "title": "Importar una suite",
+      "hint": "Pega o sube una suite de Great Expectations (JSON) o un esquema de pandera (YAML o JSON). Se convierte en reglas; nada del archivo se ejecuta.",
+      "file": "Archivo de la suite",
+      "text": "Texto de la suite",
+      "preview": "Vista previa",
+      "create": "Crear la suite",
+      "summary": "{{imported}} de {{total}} expectativas tienen una regla equivalente.",
+      "skip": {
+        "column_regex_unsupported": "la selección de columnas por patrón no es compatible",
+        "custom_check_no_code": "el código personalizado nunca se ejecuta",
+        "dataframe_check_unsupported": "las comprobaciones personalizadas de toda la tabla no son compatibles",
+        "invalid_arguments": "sus argumentos no son válidos",
+        "invalid_rule": "no es una regla válida",
+        "non_numeric_bounds": "sus límites no son números",
+        "order_not_checked": "el orden no se comprueba",
+        "row_condition_unsupported": "las condiciones de fila no son compatibles",
+        "type_unsupported": "este tipo de columna no es compatible",
+        "unsupported_check": "esta comprobación no tiene equivalente",
+        "unsupported_expectation": "esta expectativa no tiene equivalente",
+        "too_many_rules": "supera el límite de reglas"
+      }
     }
   },
   "versions": {
@@ -2096,6 +2329,92 @@
       "add": "Añadir",
       "save": "Guardar búsquedas",
       "saving": "Guardando…"
+    },
+    "platform": {
+      "tabs": {
+        "store": "Almacén online",
+        "streams": "Streaming"
+      },
+      "store": {
+        "label": "Almacén online",
+        "db": "Base de datos de la aplicación",
+        "redis": "Redis (baja latencia)",
+        "redisOff": "Redis (no configurado en este servidor)",
+        "confirm": "Al cambiar se vacía el almacén online actual. Actualiza la vista después para llenar el nuevo. ¿Continuar?",
+        "hint": "El cambio se aplica a las nuevas lecturas cuando actualices la vista.",
+        "noRedis": "Redis no está disponible en este servidor. Pide al administrador que configure una dirección de Redis para el feature store."
+      },
+      "bench": {
+        "run": "Medir la latencia de lectura",
+        "running": "Midiendo...",
+        "samples": "Lecturas"
+      },
+      "streams": {
+        "title": "Ingesta en streaming",
+        "add": "Añadir un flujo",
+        "hint": "Las filas enviadas a un stream o topic actualizan el almacén online al llegar, sin esperar a la próxima actualización.",
+        "none": "Esta vista no tiene flujos.",
+        "name": "Nombre",
+        "kindLabel": "Origen",
+        "kind": {
+          "redis_streams": "Redis Streams",
+          "kafka": "Kafka",
+          "platform": "Redis de la plataforma"
+        },
+        "input": "Stream o topic",
+        "url": "Dirección de Redis",
+        "hosts": "Servidores Kafka",
+        "create": "Crear (detenido)",
+        "start": "Iniciar",
+        "stop": "Detener",
+        "delete": "Eliminar el flujo",
+        "deleteConfirm": "¿Eliminar el flujo {{name}}?",
+        "state": {
+          "running": "En marcha",
+          "stopped": "Detenido",
+          "error": "Error"
+        },
+        "counts": "{{rows}} filas escritas, {{rejected}} rechazadas",
+        "rejects": "Últimas filas rechazadas"
+      },
+      "transforms": {
+        "title": "Transformaciones en tiempo de petición",
+        "new": "Nuevo conjunto",
+        "hint": "Fórmulas calculadas con los campos de la petición y las variables consultadas en cada predicción. Se analizan, nunca se ejecutan como código.",
+        "none": "Aún no hay conjuntos de transformaciones.",
+        "name": "Nombre del conjunto",
+        "outputName": "Nueva variable",
+        "formula": "Fórmula",
+        "type": "Tipo",
+        "addFormula": "Añadir una fórmula",
+        "reads": "Lee: {{fields}}",
+        "sample": "Filas de ejemplo (un objeto JSON por línea)",
+        "sampleBad": "Las filas de ejemplo no son objetos JSON válidos.",
+        "preview": "Vista previa",
+        "save": "Guardar",
+        "delete": "Eliminar {{name}}",
+        "deleteConfirm": "¿Eliminar el conjunto {{name}}?",
+        "deployTitle": "Transformaciones en tiempo de petición"
+      },
+      "engine": {
+        "label": "Motor del cruce",
+        "auto": "Automático",
+        "local": "Leer las tablas aquí",
+        "warehouse": "Ejecutar en el almacén de datos",
+        "showSql": "Ver el SQL del almacén",
+        "ranInWarehouse": "El cruce se ejecutó en el almacén de datos.",
+        "notPushable": "Este cruce se hace en el servidor: {{reason}}",
+        "reasons": {
+          "warehouse_kind_unsupported": "los datos no están en un almacén SQL",
+          "warehouse_different_connections": "las tablas usan conexiones distintas",
+          "warehouse_source_invalid": "no se pudo leer una tabla",
+          "warehouse_schema_unreadable": "no se pudieron leer las columnas de la tabla de etiquetas",
+          "warehouse_too_many_views": "demasiadas vistas para una sola consulta",
+          "warehouse_query_too_long": "la consulta sería demasiado larga",
+          "warehouse_name_invalid": "el nombre de una columna no se puede usar en SQL",
+          "unknown": "desconocido"
+        }
+      }
     }
   }
 }

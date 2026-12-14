@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from pycaret_server import audit, crypto, sso
 from pycaret_server.api.workspaces import _require_owner_or_admin as _require_admin
 from pycaret_server.auth import CurrentUser, create_refresh_token
-from pycaret_server.billing.plans import require_team_feature
 from pycaret_server.db import Session as UserSession
 from pycaret_server.db import (
     UserIdentity,
@@ -42,7 +41,7 @@ admin_router = APIRouter(prefix="/workspaces/{workspace_id}/sso", tags=["sso"])
 _log = logging.getLogger(__name__)
 
 _LIMIT = Depends(limit_by_ip("login", "rate_limit_login_ip", "rate_limit_login_window_seconds"))
-SsoRole = Literal["viewer", "member", "data_scientist", "ml_engineer"]
+SsoRole = Literal["viewer", "annotator", "analyst", "member", "data_scientist", "ml_engineer"]
 
 
 # ------------------------------------------------------------------ admin
@@ -175,7 +174,6 @@ def put_sso(
     """Create or update the workspace's OpenID Connect provider."""
     _workspace(db, workspace_id)
     _require_admin(user, db, workspace_id)
-    require_team_feature(db, workspace_id, "Single sign-on")
     if not sso.available():
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -356,7 +354,12 @@ def discover(
     domain = sso.email_domain(str(payload.email))
     cfg = sso.find_config_for_domain(db, domain) if domain else None
     if cfg is None:
-        return DiscoverResponse(sso=False)
+        from pycaret_server import saml
+
+        scfg = saml.find_config_for_domain(db, domain) if domain else None
+        if scfg is None:
+            return DiscoverResponse(sso=False)
+        return DiscoverResponse(sso=True, enforced=scfg.enforce_sso)
     return DiscoverResponse(sso=True, enforced=cfg.enforce_sso)
 
 
@@ -366,6 +369,12 @@ def start(email: Annotated[EmailStr, Query()], db: Annotated[Session, Depends(ge
     domain = sso.email_domain(str(email))
     cfg = sso.find_config_for_domain(db, domain) if sso.available() and domain else None
     if cfg is None:
+        from pycaret_server import saml
+        from pycaret_server.api.saml import begin_login
+
+        scfg = saml.find_config_for_domain(db, domain) if sso.available() and domain else None
+        if scfg is not None:
+            return begin_login(scfg)  # SAML workspace: HTTP-Redirect AuthnRequest
         return _fail("sso_not_configured")
     flow = sso.new_flow(cfg.workspace_id)
     try:
@@ -415,7 +424,15 @@ def callback(
         user = sso.resolve_user(db, cfg, identity)
         user.last_login_at = datetime.now(UTC)
         plain, token_hash, expires_at = create_refresh_token()
-        db.add(UserSession(user_id=user.id, refresh_token_hash=token_hash, expires_at=expires_at))
+        db.add(
+            UserSession(
+                user_id=user.id,
+                refresh_token_hash=token_hash,
+                expires_at=expires_at,
+                mfa=False,
+                auth_method="sso",
+            )
+        )
         audit.record_event(
             db,
             "auth.sso.login.success",

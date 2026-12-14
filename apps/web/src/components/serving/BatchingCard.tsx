@@ -5,7 +5,7 @@ import { Layers } from 'lucide-react';
 import type { DeploymentServing, DeploymentServingConfigUpdate } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Switch } from '@/components/ui/Switch';
 import { HINT, LABEL, NUM_INPUT, numOrNull } from './servingUi';
 
@@ -55,9 +55,12 @@ export function BatchingCard({ data, canWrite, saving, onSave }: BatchingCardPro
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="srv-batch-rows" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="srv-batch-rows" className={LABEL}>
               {t('serving.batching.maxRows')}
             </label>
+              <HelpTip id="deploy.dynamicBatching" />
+            </div>
             <input
               id="srv-batch-rows"
               type="number"
@@ -69,9 +72,12 @@ export function BatchingCard({ data, canWrite, saving, onSave }: BatchingCardPro
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="srv-batch-window" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="srv-batch-window" className={LABEL}>
               {t('serving.batching.windowMs')}
             </label>
+              <HelpTip id="deploy.dynamicBatching" />
+            </div>
             <input
               id="srv-batch-window"
               type="number"

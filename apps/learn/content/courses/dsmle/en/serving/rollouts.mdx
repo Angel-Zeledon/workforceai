@@ -1,0 +1,44 @@
+---
+title: "Roll out a new model with shadow, canary and blue/green"
+description: "Add a challenger, watch it in shadow mode, then move traffic in steps with an automatic rollback."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: false
+theory: ["mlops/deployment", "mlops/monitoring"]
+docs: ["guides/deployments/rollouts", "guides/deployments/deploy-and-test"]
+checkpoint: "You should see a rollout card with the current step and share of traffic, the errors and latency of the new model, and a history of steps."
+---
+
+In this step you will replace a live model without a big switch. It matters because the moment a new model meets real traffic is when its surprises show.
+
+## The idea
+
+Three ways to try a new model, in increasing risk. **Shadow**: callers always get the current model, and the new one scores a copy of each request whose answers are only recorded, so you can compare with no risk. **Canary**: the new model answers a growing share (for example 10, 25, 50 percent, then all), which limits how many people a bad model can reach. **Blue/green**: all traffic switches at once while the old model stays loaded and ready, for a fast and instant way back. A **guard** (maximum error rate, maximum p95 latency, minimum requests) is checked every 30 seconds, and a breach sends traffic back automatically. If the new model fails a request, the current model answers it, so callers never see an error caused by the rollout.
+
+## Step by step
+
+<Steps>
+
+1. Open the endpoint and its **Challengers** tab. Add the new model, in **Shadow** mode first.
+2. After enough traffic, read how often the two models agree.
+3. Open the **Serving** tab, under **Rollout**, select **Start rollout**, pick the challenger and a strategy. For **Canary** set the steps (for example 10, 25, 50) and how long each lasts; for **Blue/green** set the watch time.
+4. Set the **Max error rate**, **Max p95 latency (ms)** and **Min requests** of the guard, or leave them empty to use the endpoint's SLO targets.
+5. Follow the card. Use **Pause**, **Resume**, **Next step** or **Roll back** as needed. At the end the old model stays as the former champion.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Skipping shadow and going straight to canary on a model nobody compared.
+- A minimum of requests too low: one slow request triggers a rollback.
+- Leaving the former champion forever. Archive it when the rollout is done and calm.
+
+## As a data scientist
+
+A rollout turns "we think it is better" into evidence under real traffic. Only admins start rollouts, and with approvals on, the model must be approved first. The evaluation account limits a challenger to half of the traffic until the final promotion.

@@ -1,0 +1,102 @@
+{
+  "forecastLab": {
+    "title": "Prueba histórica",
+    "body": "Una prueba sobre el pasado. El modelo se reentrena como si estuviéramos en una fecha anterior, pronostica lo que venía y se compara con lo que pasó de verdad. Repetirla en varias fechas muestra qué tan estable es."
+  },
+  "forecastLabWindows": {
+    "title": "Ventanas pasadas",
+    "body": "En cuántos momentos anteriores se prueba el modelo. Cada ventana es un pronóstico del mismo largo que tu horizonte. Más ventanas dan un veredicto más estable, pero tardan más y piden más historia."
+  },
+  "forecastLabLevel": {
+    "title": "Nivel de la banda",
+    "body": "Qué tan segura debe ser la banda sombreada. Con 90 %, unos 9 de cada 10 valores reales deberían caer dentro. Un nivel más alto da una banda más ancha: más segura para planear inventario, menos precisa."
+  },
+  "forecastLabCoverage": {
+    "title": "Banda acertó",
+    "body": "La parte de los valores reales que cayó dentro de la banda durante la prueba. Cerca del nivel elegido es lo bueno. Mucho menos indica una banda demasiado optimista; mucho más, una banda más ancha de lo necesario."
+  },
+  "forecastLabMape": {
+    "title": "Error %",
+    "body": "El error típico como parte del valor real. Se omiten los periodos en que el valor real fue cero, porque un porcentaje de cero no significa nada."
+  },
+  "forecastLabBias": {
+    "title": "Sesgo",
+    "body": "Si el modelo tiende a pronosticar de más o de menos. Positivo significa que suele pronosticar por encima de lo que ocurre; negativo, por debajo. Cerca de cero, los errores se compensan."
+  },
+  "forecastLabBottomUp": {
+    "title": "Total de abajo hacia arriba",
+    "body": "Un total que se arma sumando los pronósticos de cada producto o tienda. Es simple y mantiene las partes coherentes, pero los errores pequeños de cada parte pueden sumarse o compensarse en el total."
+  },
+  "mode": {
+    "title": "Modo de búsqueda",
+    "body": "Cuántos algoritmos se prueban. Rápido prueba unos pocos veloces. Piloto automático criba muchos con parte de los datos y reentrena los mejores con todos. Exhaustivo lo prueba todo y ajusta los mejores. Manual entrena solo lo que elijas."
+  },
+  "budgetModels": {
+    "title": "Máximo de modelos",
+    "body": "Los algoritmos que como máximo entrenará una ejecución. Si la lista es más larga, se conservan primero los más fiables. Tu cuenta puede fijar un tope menor; la ejecución usa el tope y lo indica."
+  },
+  "budgetMinutes": {
+    "title": "Máximo de minutos",
+    "body": "Un presupuesto de tiempo contado desde el inicio de la ejecución. Los modelos que no hayan empezado cuando se agote se omiten; los que ya entrenan terminan. Tu cuenta puede fijar un tope menor."
+  },
+  "earlyStop": {
+    "title": "Parada anticipada",
+    "body": "Deja de empezar modelos nuevos cuando varios seguidos no superaron la mejor puntuación hasta el momento. Ahorra tiempo cuando la clasificación ya no mejora. Los modelos que ya entrenan terminan."
+  },
+  "imbalance": {
+    "title": "Clase poco frecuente",
+    "body": "Cuando un resultado es mucho más raro (fraude, bajas), los modelos pueden ignorarlo. El peso hace que fallar en él cueste más. Duplicar y SMOTE añaden ejemplos suyos y reducir quita comunes, solo al entrenar."
+  },
+  "recommend": {
+    "title": "Qué modelo usar",
+    "body": "Tres sugerencias a partir de los números: el más preciso, el más rápido que casi iguala su precisión y el más estable para desplegar: entrenado con todas las filas, sin aviso de sobreajuste y cerca de la mejor puntuación."
+  },
+  "cvHoldout": {
+    "title": "Validación cruzada y reserva",
+    "body": "La validación cruzada es la puntuación media en varias particiones de los datos de entrenamiento. La reserva es la puntuación en filas apartadas. Si la reserva es mucho peor, el modelo pudo memorizar el entrenamiento."
+  },
+  "latency": {
+    "title": "Tiempo de predicción",
+    "body": "Lo que tarda el modelo en puntuar 1000 filas, medido una vez tras entrenar con una muestra de filas reservadas. Depende de este servidor: sirve para comparar modelos, no es una promesa."
+  },
+  "frontier": {
+    "title": "Precisión frente a velocidad",
+    "body": "Cada punto es un modelo. La línea de puntos une los que ningún otro supera a la vez en puntuación y velocidad. Elige de esa línea cuando las respuestas deban ser rápidas."
+  },
+  "searchLog": {
+    "title": "Registro de la búsqueda",
+    "body": "El historial de lo que probó la búsqueda: puntuación y tiempo de cada modelo, cuáles pasaron a la segunda etapa y cuáles se omitieron por el presupuesto de tiempo, el límite de modelos o la parada anticipada."
+  },
+  "blueprint": {
+    "title": "Plano del modelo",
+    "body": "Los pasos que el modelo guardado aplica a una fila, en orden: rellenar huecos, convertir texto en números, crear variables y el propio algoritmo. Lee el modelo tal como se entrenó, así que es exacto."
+  },
+  "compare": {
+    "title": "Comparar modelos",
+    "body": "Muestra de dos a seis modelos lado a lado. Los números verdes y rojos son la diferencia con el primer modelo; verde significa mejor para esa métrica. También se ven tiempo, velocidad de predicción y tamaño."
+  },
+  "challenger": {
+    "title": "Retador",
+    "body": "Un segundo modelo que se ejecuta junto al de producción. Una copia silenciosa puntúa cada petición sin responder. Una parte de las peticiones le deja responder de verdad. Compáralos antes de sustituir al actual."
+  },
+  "autodoc": {
+    "title": "Documentación del modelo",
+    "body": "Un documento de un modelo entrenado escrito con datos guardados, con frases fijas y sin texto de IA: resumen, datos, variables, plano, validación y límites. Descárgalo como página web, PDF o archivo Word."
+  },
+  "autodocTemplate": {
+    "title": "Plantilla de documentación",
+    "body": "Elige qué secciones incluyen los documentos del modelo y en qué orden, añade título, texto de cabecera y de pie, y un logotipo PNG. Vale para todos los documentos de este espacio de trabajo. Solo los administradores pueden cambiarla."
+  },
+  "adHeader": {
+    "title": "Encabezado del informe",
+    "body": "Texto en la parte superior de cada página del documento generado, como el nombre de tu empresa."
+  },
+  "adFooter": {
+    "title": "Pie del informe",
+    "body": "Texto al pie de cada página, como una nota de confidencialidad."
+  },
+  "adLogo": {
+    "title": "Logo",
+    "body": "Una imagen en la portada del documento. Usa un PNG o JPG pequeño."
+  }
+}

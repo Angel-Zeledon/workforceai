@@ -220,10 +220,8 @@ function StartPicker({ meta, value, onChange }: { meta: WhatIfMeta; value: strin
   ];
   return (
     <div>
-      <label htmlFor={id} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
-        {t('whatif.startFrom')}
-        <HelpTip id="runs.whatIfTypical" />
-      </label>
+      <span className="inline-flex items-center gap-1"><label htmlFor={id} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+        {t('whatif.startFrom')}</label><HelpTip id="runs.whatIfTypical" /></span>
       <Select id={id} options={options} value={value} onChange={onChange} />
     </div>
   );
@@ -341,16 +339,22 @@ function SensitivityCard({ target, meta, row, predicted }: { target: WhatIfTarge
     >
       <div className="mb-2 flex flex-wrap items-end gap-3">
         <div className="min-w-[10rem] flex-1">
-          <label htmlFor={id} className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor={id} className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
             {t('whatif.vary')}
           </label>
+            <HelpTip id="data.wiVary" />
+          </div>
           <Select id={id} value={feature} options={usable.map((f) => ({ value: f.name, label: f.name }))} onChange={setFeature} />
         </div>
         {meta.task === 'classification' && meta.classes && (
           <div className="min-w-[8rem]">
-            <label htmlFor={`${id}-c`} className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${id}-c`} className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
               {t('whatif.showClass')}
             </label>
+              <HelpTip id="data.wiClass" />
+            </div>
             <Select id={`${id}-c`} value={wanted} options={meta.classes.map((c) => ({ value: c, label: c }))} onChange={setCls} />
           </div>
         )}
@@ -443,9 +447,12 @@ function ChangesCard({ target, meta, row, predicted }: { target: WhatIfTarget; m
         <div className="space-y-3">
           {isClass ? (
             <div>
-              <label htmlFor={`${id}-goal`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${id}-goal`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
                 {t('whatif.changes.wantedClass')}
               </label>
+                <HelpTip id="data.wiWantedClass" />
+              </div>
               <Select
                 id={`${id}-goal`}
                 value={wanted}
@@ -459,9 +466,12 @@ function ChangesCard({ target, meta, row, predicted }: { target: WhatIfTarget; m
           ) : (
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <label htmlFor={`${id}-op`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+                <div className="flex items-center gap-1">
+                  <label htmlFor={`${id}-op`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
                   {t('whatif.changes.wantedValue')}
                 </label>
+                  <HelpTip id="data.wiWantedValue" />
+                </div>
                 <Select
                   id={`${id}-op`}
                   value={op}
@@ -563,9 +573,12 @@ function ExplainCard({ target, meta, row, predicted }: { target: WhatIfTarget; m
       <div className="flex flex-wrap items-end gap-3">
         {isClass && meta.classes && (
           <div className="min-w-[8rem]">
-            <label htmlFor="whatif-explain-class" className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
+            <div className="flex items-center gap-1">
+              <label htmlFor="whatif-explain-class" className="mb-1 block text-[12px] text-ink-600 dark:text-ink-300">
               {t('whatifExplain.forClass')}
             </label>
+              <HelpTip id="data.wiClass" />
+            </div>
             <Select id="whatif-explain-class" value={wanted} options={meta.classes.map((c) => ({ value: c, label: c }))} onChange={setCls} />
           </div>
         )}
