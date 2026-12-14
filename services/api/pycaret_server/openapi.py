@@ -33,13 +33,13 @@ REDOC_URL = "/api/redoc"
 API_TITLE = "mymlflow API"
 
 API_DESCRIPTION = f"""
-REST API of [mymlflow](https://app.mymlflow.com): upload data, train and compare
+REST API of [mymlflow](https://labs.mymlflow.com): upload data, train and compare
 models, deploy them and get predictions, from any language.
 
 ## Base URL and versioning
 
 Every endpoint lives under **`/api/v1`** (for the hosted service:
-`https://app.mymlflow.com/api/v1`). Within `v1`, changes are additive only: new
+`https://labs.mymlflow.com/api/v1`). Within `v1`, changes are additive only: new
 endpoints, new optional request fields and new response fields may appear, so
 clients must ignore unknown fields. Removing or renaming a field or endpoint,
 or changing its meaning, ships as `/api/v2`, with `v1` kept running alongside

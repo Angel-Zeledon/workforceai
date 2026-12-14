@@ -4,7 +4,7 @@
 #   docker build -f infra/docker/Dockerfile.learn \
 #     --build-arg NEXT_PUBLIC_LEARN_URL=https://learning.mymlflow.com \
 #     --build-arg NEXT_PUBLIC_SITE_URL=https://mymlflow.com \
-#     --build-arg NEXT_PUBLIC_APP_URL=https://app.mymlflow.com \
+#     --build-arg NEXT_PUBLIC_APP_URL=https://labs.mymlflow.com \
 #     -t pycaret-learn .
 # Run:
 #   docker run --rm -p 8080:8080 pycaret-learn
@@ -17,7 +17,7 @@ WORKDIR /repo/apps/learn
 
 ARG NEXT_PUBLIC_LEARN_URL=https://learning.mymlflow.com
 ARG NEXT_PUBLIC_SITE_URL=https://mymlflow.com
-ARG NEXT_PUBLIC_APP_URL=https://app.mymlflow.com
+ARG NEXT_PUBLIC_APP_URL=https://labs.mymlflow.com
 ENV NEXT_PUBLIC_LEARN_URL=$NEXT_PUBLIC_LEARN_URL \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \

@@ -88,7 +88,7 @@ function makeRig(lang = 'en-US'): Rig {
   return rig;
 }
 
-const KEY = 'mlflow.apiKey@https://app.mymlflow.com'; // keys are saved per server
+const KEY = 'mlflow.apiKey@https://labs.mymlflow.com'; // keys are saved per server
 const HEAD = ['age', 'plan'];
 const rangeOf = (n: number): Sheet => [HEAD, ...Array.from({ length: n }, (_, i) => [i + 1, 'basic'])];
 
@@ -122,7 +122,7 @@ describe('PREDECIR', () => {
     expect(out).toEqual([['prediccion'], [2], [4], [6]]);
     expect(rig.calls).toHaveLength(1);
     const c = rig.calls[0]!;
-    expect(c.url).toBe('https://app.mymlflow.com/api/v1/deployments/my-model/predict');
+    expect(c.url).toBe('https://labs.mymlflow.com/api/v1/deployments/my-model/predict');
     expect(c.body.columns).toEqual(HEAD);
     expect(c.init.headers['X-API-Key']).toBe('pck_secret');
     expect(c.init.credentials).toBe('omit'); // no cookies cross to the server
@@ -136,7 +136,7 @@ describe('PREDECIR', () => {
     rig.storage.set('mlflow.baseUrl', 'https://self.hosted/');
     await rig.call('PREDECIR', 'slug-b', rangeOf(1));
     expect(rig.calls[0]!.url).toBe('https://self.hosted/api/v1/deployments/slug-b/predict');
-    expect(rig.calls[0]!.init.headers['X-API-Key']).toBeUndefined(); // the app.mymlflow.com key stays home
+    expect(rig.calls[0]!.init.headers['X-API-Key']).toBeUndefined(); // the labs.mymlflow.com key stays home
     rig.storage.set('mlflow.apiKey@https://self.hosted', 'pck_self');
     await rig.call('PREDECIR', 'slug-b', [HEAD, [9, 'z']]);
     expect(rig.calls[1]!.init.headers['X-API-Key']).toBe('pck_self');
@@ -146,15 +146,15 @@ describe('PREDECIR', () => {
     for (const evil of [
       'https://evil.example/api/v1/deployments/zz/predict',
       'https://evil.example/predict',
-      'https://app.mymlflow.com.evil.example/api/v1/deployments/zz/predict',
-      'https://app.mymlflow.com@evil.example/api/v1/deployments/zz/predict',
-      'https://evil.example/?x=https://app.mymlflow.com/api/v1/deployments/zz/predict',
-      'http://app.mymlflow.com/api/v1/deployments/zz/predict',
+      'https://labs.mymlflow.com.evil.example/api/v1/deployments/zz/predict',
+      'https://labs.mymlflow.com@evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/?x=https://labs.mymlflow.com/api/v1/deployments/zz/predict',
+      'http://labs.mymlflow.com/api/v1/deployments/zz/predict',
     ]) {
       expect((await rig.call('PREDECIR', evil, rangeOf(1)))[0]![0]).toMatch(/^ERROR: .*model slug/);
     }
     expect(rig.calls).toHaveLength(0);
-    await rig.call('PREDECIR', 'https://app.mymlflow.com/api/v1/deployments/zz/predict', rangeOf(1));
+    await rig.call('PREDECIR', 'https://labs.mymlflow.com/api/v1/deployments/zz/predict', rangeOf(1));
     expect(rig.calls[0]!.init.headers['X-API-Key']).toBe('pck_secret');
   });
 

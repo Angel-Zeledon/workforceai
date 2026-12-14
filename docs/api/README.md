@@ -3,9 +3,9 @@
 Everything the app does is available over HTTPS, so you can train and serve
 models from your own code, CI or another service without opening the app.
 
-- **Base URL:** `https://app.mymlflow.com/api/v1` (self-hosted: `https://<your-host>/api/v1`)
-- **Interactive reference:** `https://app.mymlflow.com/api/docs` (ReDoc: `/api/redoc`)
-- **OpenAPI 3.1 schema:** `https://app.mymlflow.com/api/v1/openapi.json` (generate clients from it)
+- **Base URL:** `https://labs.mymlflow.com/api/v1` (self-hosted: `https://<your-host>/api/v1`)
+- **Interactive reference:** `https://labs.mymlflow.com/api/docs` (ReDoc: `/api/redoc`)
+- **OpenAPI 3.1 schema:** `https://labs.mymlflow.com/api/v1/openapi.json` (generate clients from it)
 
 ## Versioning and stability
 
@@ -25,7 +25,7 @@ keeps running for at least 6 months after the announcement. Endpoints marked
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-export BASE=https://app.mymlflow.com/api/v1
+export BASE=https://labs.mymlflow.com/api/v1
 curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 

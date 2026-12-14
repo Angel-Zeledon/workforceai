@@ -9,7 +9,7 @@ compose project (through `/opt/mlflow-es/dc.sh`); other tenants are never touche
 - all mlflow-es containers running and healthy (cleanly exited one-shots like migrate are ignored)
 - disk usage of `/` and the docker data dir (warn 80%, crit 90%)
 - newest `backups/db-*.dump` younger than 26h and non-empty
-- TLS cert expiry > 14 days for `app.mymlflow.com` and `mymlflow.com`
+- TLS cert expiry > 14 days for `labs.mymlflow.com`, `app.mymlflow.com` (portal) and `mymlflow.com`
 - postgres `pg_isready`, redis `PING`, worker container healthy
 
 ## Alerting

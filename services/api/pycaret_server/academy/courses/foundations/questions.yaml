@@ -11,15 +11,15 @@
     en: "You want to try mymlflow for the first time without setting anything up. Which address starts the free demo?"
     es: "Quieres probar mymlflow por primera vez sin configurar nada. ¿Qué dirección inicia la demo gratuita?"
   options:
-    - en: "https://app.mymlflow.com/login, then Create your first workspace"
-      es: "https://app.mymlflow.com/login y luego Crear tu primer espacio de trabajo"
-    - en: "https://app.mymlflow.com/api/v1/deployments, using an API key"
-      es: "https://app.mymlflow.com/api/v1/deployments, con una clave de API"
+    - en: "https://labs.mymlflow.com/login, then Create your first workspace"
+      es: "https://labs.mymlflow.com/login y luego Crear tu primer espacio de trabajo"
+    - en: "https://labs.mymlflow.com/api/v1/deployments, using an API key"
+      es: "https://labs.mymlflow.com/api/v1/deployments, con una clave de API"
     - correct: true
-      en: "https://app.mymlflow.com/login?demo=1"
-      es: "https://app.mymlflow.com/login?demo=1"
-    - en: "https://app.mymlflow.com/setup, after installing your own server"
-      es: "https://app.mymlflow.com/setup, tras instalar tu propio servidor"
+      en: "https://labs.mymlflow.com/login?demo=1"
+      es: "https://labs.mymlflow.com/login?demo=1"
+    - en: "https://labs.mymlflow.com/setup, after installing your own server"
+      es: "https://labs.mymlflow.com/setup, tras instalar tu propio servidor"
   review:
     steps: ["navigation/open-the-demo"]
 

@@ -8,7 +8,7 @@
 
 /* global CustomFunctions, OfficeRuntime */
 
-var MLFLOW_DEFAULTS = {"baseUrl": "https://app.mymlflow.com", "endpoint": "", "columns": []};
+var MLFLOW_DEFAULTS = {"baseUrl": "https://labs.mymlflow.com", "endpoint": "", "columns": []};
 
 var MLFLOW_LIMITS = {
   CHUNK_ROWS: 500,
@@ -256,7 +256,7 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
 var MLFLOW_DECISION_MAX_AGE_MS = 600000;
 
 async function mlflowPredictRows(endpoint, table, signal, maxAgeMs) {
-  var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://app.mymlflow.com';
+  var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://labs.mymlflow.com';
   var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY + base);
   var url = mlflowEndpointUrl(endpoint, base);
   var fp = await mlflowFingerprint(apiKey);

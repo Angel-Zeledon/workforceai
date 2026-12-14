@@ -96,7 +96,7 @@ function makeRig(locale = 'en_US'): Rig {
   return rig;
 }
 
-const KEY = 'MLFLOW_API_KEY@https://app.mymlflow.com'; // keys are saved per server
+const KEY = 'MLFLOW_API_KEY@https://labs.mymlflow.com'; // keys are saved per server
 const HEAD = ['age', 'plan'];
 const rangeOf = (n: number): Sheet => [HEAD, ...Array.from({ length: n }, (_, i) => [i + 1, 'basic'])];
 
@@ -112,7 +112,7 @@ describe('PREDECIR', () => {
     expect(out).toEqual([['prediccion'], [2], [4], [6]]);
     expect(rig.calls).toHaveLength(1);
     const c = rig.calls[0]!;
-    expect(c.url).toBe('https://app.mymlflow.com/api/v1/deployments/my-model/predict');
+    expect(c.url).toBe('https://labs.mymlflow.com/api/v1/deployments/my-model/predict');
     expect(c.body.columns).toEqual(HEAD);
     expect(c.body.values).toEqual([[1, 'basic'], [2, 'basic'], [3, 'basic']]);
     expect(c.opts.headers['X-API-Key']).toBe('pck_secret');
@@ -124,8 +124,8 @@ describe('PREDECIR', () => {
   });
 
   it('accepts an address on the configured server', () => {
-    rig.run('PREDECIR', 'https://app.mymlflow.com/api/v1/deployments/zz/predict', rangeOf(1));
-    expect(rig.calls[0]!.url).toBe('https://app.mymlflow.com/api/v1/deployments/zz/predict');
+    rig.run('PREDECIR', 'https://labs.mymlflow.com/api/v1/deployments/zz/predict', rangeOf(1));
+    expect(rig.calls[0]!.url).toBe('https://labs.mymlflow.com/api/v1/deployments/zz/predict');
     expect(rig.calls[0]!.opts.headers['X-API-Key']).toBe('pck_secret');
   });
 
@@ -133,10 +133,10 @@ describe('PREDECIR', () => {
     for (const evil of [
       'https://evil.example/api/v1/deployments/zz/predict',
       'https://evil.example/predict',
-      'https://app.mymlflow.com.evil.example/api/v1/deployments/zz/predict',
-      'https://app.mymlflow.com@evil.example/api/v1/deployments/zz/predict',
-      'https://evil.example/?x=https://app.mymlflow.com/api/v1/deployments/zz/predict',
-      'http://app.mymlflow.com/api/v1/deployments/zz/predict',
+      'https://labs.mymlflow.com.evil.example/api/v1/deployments/zz/predict',
+      'https://labs.mymlflow.com@evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/?x=https://labs.mymlflow.com/api/v1/deployments/zz/predict',
+      'http://labs.mymlflow.com/api/v1/deployments/zz/predict',
     ]) {
       expect(rig.run('PREDECIR', evil, rangeOf(1))[0]![0]).toMatch(/^ERROR: .*model slug/);
     }
@@ -147,7 +147,7 @@ describe('PREDECIR', () => {
     rig.user.MLFLOW_BASE_URL = 'https://self.hosted';
     rig.run('PREDECIR', 'slug-b', rangeOf(1));
     expect(rig.calls[0]!.url).toBe('https://self.hosted/api/v1/deployments/slug-b/predict');
-    // the app.mymlflow.com key is not sent to the other server
+    // the labs.mymlflow.com key is not sent to the other server
     expect(rig.calls[0]!.opts.headers).toEqual({});
     rig.user['MLFLOW_API_KEY@https://self.hosted'] = 'pck_self';
     rig.run('PREDECIR', 'slug-b', [HEAD, [9, 'z']]);
@@ -338,10 +338,10 @@ describe('PREDECIR_DECISION', () => {
 describe('sidebar and key storage', () => {
   it('saves the key in user properties and never hands it back', () => {
     delete rig.user[KEY];
-    const st = rig.ctx.mlflowSaveSettings('  pck_abc ', 'https://app.mymlflow.com/');
+    const st = rig.ctx.mlflowSaveSettings('  pck_abc ', 'https://labs.mymlflow.com/');
     expect(rig.user[KEY]).toBe('pck_abc');
-    expect(rig.user.MLFLOW_BASE_URL).toBe('https://app.mymlflow.com');
-    expect(st).toEqual({ hasKey: true, base: 'https://app.mymlflow.com', host: 'app.mymlflow.com', isDefault: true, endpoint: '' });
+    expect(rig.user.MLFLOW_BASE_URL).toBe('https://labs.mymlflow.com');
+    expect(st).toEqual({ hasKey: true, base: 'https://labs.mymlflow.com', host: 'labs.mymlflow.com', isDefault: true, endpoint: '' });
     expect(JSON.stringify(st)).not.toContain('pck_abc');
     expect(JSON.stringify(rig.ctx.mlflowSettingsStatus())).not.toContain('pck_abc');
   });
@@ -361,7 +361,7 @@ describe('sidebar and key storage', () => {
   });
   it('ignores keys placed in the script properties (visible to every editor)', () => {
     delete rig.user[KEY];
-    rig.script['MLFLOW_API_KEY@https://app.mymlflow.com'] = 'pck_team';
+    rig.script['MLFLOW_API_KEY@https://labs.mymlflow.com'] = 'pck_team';
     rig.script.MLFLOW_API_KEY = 'pck_team';
     rig.run('PREDECIR', 'm', rangeOf(1));
     expect(rig.calls[0]!.opts.headers).toEqual({});

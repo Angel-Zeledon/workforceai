@@ -45,7 +45,7 @@ from mlflow_es._wsclient import WebSocketError
 from mlflow_es.errors import MlflowEsError
 from mlflow_es.project import ProjectError
 
-DEFAULT_URL = "https://app.mymlflow.com"
+DEFAULT_URL = "https://labs.mymlflow.com"
 API = "/api/v1"
 
 
@@ -339,7 +339,7 @@ def _add_devx_parsers(sub: Any) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mymlflow", description=__doc__.split("\n\n")[0])
-    p.add_argument("--url", help="server address (default: $MLFLOW_ES_URL, the saved one, or app.mymlflow.com)")
+    p.add_argument("--url", help="server address (default: $MLFLOW_ES_URL, the saved one, or labs.mymlflow.com)")
     p.add_argument("--workspace", help="workspace id (default: $MLFLOW_ES_WORKSPACE_ID or the saved one)")
     sub = p.add_subparsers(dest="cmd", required=True)
     lg = sub.add_parser("login", help="sign in through the browser")

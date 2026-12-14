@@ -4,7 +4,8 @@
 # mlflow.es domain still appears) to keep old links working.
 #
 #   mymlflow.com, www.mymlflow.com -> site     (apex = marketing site)
-#   app.mymlflow.com               -> web      (the app)
+#   labs.mymlflow.com              -> web      (mymlflow Labs, the ML app)
+#   app.mymlflow.com               -> portal   (transition portal; other paths 308 to labs)
 #   learning.mymlflow.com          -> learn
 #   notebooks.mymlflow.com         -> notebooks (own origin on purpose)
 {
@@ -30,7 +31,22 @@ notebooks.mymlflow.com {
 	reverse_proxy notebooks:8080
 }
 
+# Old address of the ML app: serves the portal at its own pages and redirects (308,
+# keeps method and body, so API clients survive) everything else to labs.mymlflow.com.
 app.mymlflow.com {
+	encode zstd gzip
+	@portal {
+		path / /es /es/ /_next/* /brand/* /es/opengraph-image* /opengraph-image* /favicon.ico /favicon.svg /site.webmanifest /robots.txt /sitemap.xml /healthz /__next* /index.txt /404.html /es/__next* /es/index.txt
+	}
+	handle @portal {
+		reverse_proxy portal:8080
+	}
+	handle {
+		redir https://labs.mymlflow.com{uri} 308
+	}
+}
+
+labs.mymlflow.com {
 	encode zstd gzip
 	reverse_proxy web:8080 {
 		flush_interval -1
@@ -70,7 +86,7 @@ www.mlflow.es {
 }
 
 app.mlflow.es {
-	redir https://app.mymlflow.com{uri} permanent
+	redir https://labs.mymlflow.com{uri} permanent
 }
 
 learning.mlflow.es {
