@@ -45,7 +45,7 @@ _PLACEHOLDER = re.compile(r"(?<![:\w]):([A-Za-z_][A-Za-z0-9_]*)")
 _MAX_INT = 2**53
 
 
-def _param_bad(name: str, ptype: str) -> ApiError:
+def _param_invalid(name: str, ptype: str) -> ApiError:
     return ApiError(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "query_param_invalid",
@@ -61,67 +61,67 @@ def _param_bad(name: str, ptype: str) -> ApiError:
 def _scalar(name: str, ptype: str, value: Any) -> Any:
     if ptype == "text":
         if not isinstance(value, str) or len(value) > MAX_TEXT:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         # Control characters, NUL and backslashes never belong in a parameter value
         # (backslash escapes differ per engine; the SQL guard refuses them anyway).
         if any(ord(c) < 32 or ord(c) == 127 for c in value) or "\\" in value:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         return value
     if ptype == "integer":
         if isinstance(value, bool):
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         if isinstance(value, int):
             n = value
         elif isinstance(value, str) and _INT.fullmatch(value.strip()):
             n = int(value.strip())
         else:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         if abs(n) > _MAX_INT:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         return n
     if ptype == "number":
         if isinstance(value, bool):
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         if isinstance(value, (int, float)):
             x = float(value) if isinstance(value, float) else value
         elif isinstance(value, str) and _NUM.fullmatch(value.strip()):
             x = float(value.strip())
         else:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         if isinstance(x, float) and not math.isfinite(x):
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         if isinstance(x, int) and abs(x) > _MAX_INT:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         return x
     if ptype == "boolean":
         if isinstance(value, bool):
             return value
         if isinstance(value, str) and value.strip().lower() in ("true", "false"):
             return value.strip().lower() == "true"
-        raise _param_bad(name, ptype)
+        raise _param_invalid(name, ptype)
     if ptype == "date":
         if not isinstance(value, str) or not _DATE.fullmatch(value.strip()):
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         try:
             return date.fromisoformat(value.strip()).isoformat()
         except ValueError as exc:
-            raise _param_bad(name, ptype) from exc
+            raise _param_invalid(name, ptype) from exc
     if ptype == "datetime":
         if not isinstance(value, str) or not _DATETIME.fullmatch(value.strip()):
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         try:
             datetime.fromisoformat(value.strip())
         except ValueError as exc:
-            raise _param_bad(name, ptype) from exc
+            raise _param_invalid(name, ptype) from exc
         return value.strip().replace("T", " ")
-    raise _param_bad(name, ptype)
+    raise _param_invalid(name, ptype)
 
 
 def coerce(name: str, ptype: str, value: Any) -> Any:
     """``value`` as the declared type (a list for ``list_*``), or a coded 422."""
     if ptype.startswith("list_"):
         if not isinstance(value, list) or not 1 <= len(value) <= MAX_LIST:
-            raise _param_bad(name, ptype)
+            raise _param_invalid(name, ptype)
         return [_scalar(name, ptype[5:], v) for v in value]
     return _scalar(name, ptype, value)
 
@@ -151,7 +151,7 @@ def normalise_definitions(defs: Any) -> list[dict[str, Any]]:
         seen.add(name)
         ptype = d.get("type", "text")
         if ptype not in PARAM_TYPES:
-            raise _param_bad(name, str(ptype)[:20])
+            raise _param_invalid(name, str(ptype)[:20])
         default = d.get("default")
         if default is not None:
             default = coerce(name, ptype, default)
@@ -293,6 +293,7 @@ def single_select(sql: str) -> str:
 # -------------------------------------------------------- literals and binds
 
 _NO_BOOL_LITERAL = frozenset({"sqlserver", "oracle"})
+_NO_DOUBLED_QUOTES = frozenset({"bigquery", "spark"})
 
 
 def _literal(value: Any, dialect: str) -> str:
@@ -305,7 +306,14 @@ def _literal(value: Any, dialect: str) -> str:
     if isinstance(value, float):
         r = repr(value)
         return f"({r})" if value < 0 else r
-    return "'" + str(value).replace("'", "''") + "'"
+    text = str(value)
+    if dialect in _NO_DOUBLED_QUOTES and "'" in text:
+        # These engines read a doubled quote as two literals, so the guard refuses it:
+        # quote the value with the other character, or refuse a value holding both.
+        if '"' in text:
+            raise _param_invalid("value", "text")
+        return '"' + text + '"'
+    return "'" + text.replace("'", "''") + "'"
 
 
 def render_literals(sql: str, values: dict[str, Any], dialect: str) -> str:

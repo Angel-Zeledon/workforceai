@@ -176,8 +176,14 @@ def test_rendered_text_values_stay_inside_their_quotes(dialect, payload):
         value = qp.coerce("p", "text", payload)
     except ApiError:
         return  # refused outright (e.g. control characters): also neutralised
-    rendered = qp.render_literals("SELECT a FROM t WHERE b = :p", {"p": value}, dialect)
-    assert rendered == "SELECT a FROM t WHERE b = '" + payload.replace("'", "''") + "'"
+    try:
+        rendered = qp.render_literals("SELECT a FROM t WHERE b = :p", {"p": value}, dialect)
+    except ApiError:
+        return  # a value holding both quote kinds cannot be quoted on bigquery / spark: refused
+    if dialect in ("bigquery", "spark") and "'" in payload:
+        assert rendered == 'SELECT a FROM t WHERE b = "' + payload + '"'
+    else:
+        assert rendered == "SELECT a FROM t WHERE b = '" + payload.replace("'", "''") + "'"
     validate_readonly_query(rendered, dialect=dialect)
     # the lexer sees exactly one statement and no comment outside the literal
     outside = "".join(seg for quoted, seg in qp._segments(rendered) if not quoted)  # noqa: SLF001

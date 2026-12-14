@@ -52,7 +52,12 @@ def _authorizer(action: int, arg1: Any, arg2: Any, db: Any, trigger: Any) -> int
     if action == _SQLITE_SELECT or action == _SQLITE_RECURSIVE:
         return _OK
     if action == _SQLITE_READ:
-        return _OK if arg1 == TABLE else _DENY
+        # The uploaded table, or a name the query itself defines (a recursive CTE reads
+        # itself). The database holds nothing else; its catalog and pragmas stay closed.
+        name = str(arg1).lower()
+        if arg1 == TABLE:
+            return _OK
+        return _DENY if name.startswith(("sqlite_", "pragma_")) else _OK
     if action == _SQLITE_FUNCTION:
         return _OK if str(arg2).lower() in ALLOWED_FUNCTIONS else _DENY
     return _DENY
@@ -126,7 +131,7 @@ def run(
         text = str(exc)
         if "interrupted" in text:
             raise UploadQueryError("time", text) from exc
-        if "not authorized" in text or "authoriz" in text:
+        if "not authorized" in text or "authoriz" in text or "prohibited" in text:
             raise UploadQueryError("denied", text) from exc
         raise UploadQueryError("sql", text[:300]) from exc
     finally:
