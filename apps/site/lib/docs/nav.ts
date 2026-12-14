@@ -42,6 +42,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     title: { en: 'Guides', es: 'Guías' },
     items: [
       'guides/data/add-data',
+      'guides/data/lineage-and-search',
       'guides/data/connections',
       'guides/data/cloud-integrations',
       'guides/data/connect-buckets',

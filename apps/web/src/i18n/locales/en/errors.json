@@ -2315,7 +2315,13 @@
     "registry_event_unknown": "{{event}} is not a registry event.",
     "ci_link_provider_unsupported": "Commit statuses are only sent to GitHub repositories (this one is {{provider}}).",
     "ci_link_not_found": "That commit-status link no longer exists.",
-    "alias_version_required": "Say which version the alias should point at."
+    "alias_version_required": "Say which version the alias should point at.",
+    "entity_kind_unknown": "Unknown kind of item: {{kind}}.",
+    "entity_not_found": "That item was not found in this workspace, or you cannot see it.",
+    "entity_link_invalid": "This link is not valid ({{reason}}). Choose two different items of this workspace and a short lowercase relation such as reads or feeds.",
+    "entity_link_limit": "This workspace already has {{used}} of the {{cap}} links added by hand that the evaluation allows. Remove one to add another.",
+    "entity_link_not_found": "That link was not found.",
+    "entity_link_not_manual": "Only links added by hand can be removed here. Links recorded by the platform follow the history of the item."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -1,0 +1,62 @@
+{
+  "lineage": {
+    "title": "Linaje",
+    "body": "La cadena de cosas de las que viene un elemento y las que dependen de él: datos, ejecuciones, modelos, despliegues, paneles, agentes. Muestra qué revisar antes de cambiar algo."
+  },
+  "upstream": {
+    "title": "Viene de",
+    "body": "Todo con lo que se construyó este elemento, del más cercano al más lejano. Síguelo hacia atrás para encontrar los datos de los que depende un resultado."
+  },
+  "downstream": {
+    "title": "Lo usan",
+    "body": "Todo lo construido sobre este elemento, del más cercano al más lejano. Si lo cambias o lo borras, esto es lo que puede romperse."
+  },
+  "impact": {
+    "title": "Si esto cambia",
+    "body": "Cuenta lo que depende del elemento, directa o indirectamente. Úsalo para valorar el riesgo de un cambio antes de hacerlo."
+  },
+  "manualLink": {
+    "title": "Vincular a mano",
+    "body": "Algunas conexiones no se ven solas, por ejemplo un cuaderno que lee una tabla. Añádelas aquí para que el grafo y el recuento de impacto las incluyan."
+  },
+  "direction": {
+    "title": "Dirección",
+    "body": "Los datos fluyen de la fuente a lo que alimenta. Elige si el otro elemento es de donde viene este, o lo que este alimenta."
+  },
+  "relation": {
+    "title": "Relación",
+    "body": "Una palabra corta en minúsculas que dice cómo se conectan, como feeds o reads. Se escribe sobre la flecha del grafo."
+  },
+  "note": {
+    "title": "Nota",
+    "body": "Contexto opcional para la siguiente persona, por ejemplo a dónde se exporta el archivo. Hasta 500 caracteres."
+  },
+  "graphDirection": {
+    "title": "Dirección mostrada",
+    "body": "En ambos sentidos muestra de dónde viene el elemento y qué depende de él. De dónde viene muestra solo sus fuentes; Quién lo usa, solo lo que alimenta."
+  },
+  "depth": {
+    "title": "Pasos",
+    "body": "A cuántas conexiones del elemento se dibuja. Un paso muestra solo los vecinos directos; más pasos siguen la cadena más lejos."
+  },
+  "groups": {
+    "title": "Grupos",
+    "body": "Los elementos se colorean por grupo: datos, modelos y entrenamiento, servicio, flujos de trabajo, IA generativa, análisis y agentes. Desmarca un grupo para ocultarlo."
+  },
+  "search": {
+    "title": "Búsqueda",
+    "body": "Encuentra datos, modelos, ejecuciones, despliegues, cuadernos, flujos, prompts, paneles y agentes por nombre, o ejecuciones por el inicio de su id. Solo ves lo que tu rol permite."
+  },
+  "stale": {
+    "title": "Elemento eliminado",
+    "body": "La conexión quedó registrada, pero el elemento ya no existe o está en otro espacio de trabajo."
+  },
+  "restricted": {
+    "title": "Elemento oculto",
+    "body": "Este elemento pertenece a un proyecto al que no tienes acceso, así que solo se muestran su tipo y un id corto."
+  },
+  "quotaManualLinks": {
+    "title": "Vínculos manuales",
+    "body": "Cuántos vínculos añadieron las personas a mano entre elementos; la evaluación permite un número limitado. Los vínculos que registra la plataforma por su cuenta no cuentan."
+  }
+}

@@ -448,6 +448,8 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "huggingface": "connection.manage",
         "lineage-governance": "model.register",
         "lineage-graph": "data.write",
+        # entity-graph: reads need workspace.read; adding or removing a link needs analysis.write
+        "entity-graph": "analysis.write",
         "managed-compute": "compute.manage",
         "metrics": "analysis.write",
         "model-monitoring": "monitoring.manage",

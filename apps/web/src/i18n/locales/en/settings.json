@@ -382,7 +382,8 @@
       "poolNodes": "Pool nodes running",
       "featureStreams": "Feature streams",
       "featureTransforms": "Transform sets",
-      "quarantinedRows": "Quarantined rows"
+      "quarantinedRows": "Quarantined rows",
+      "manualLinks": "Links added by hand"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

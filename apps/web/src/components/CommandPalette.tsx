@@ -23,7 +23,9 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { currentLanguage, setLanguage } from '@/i18n';
 import { signOut } from '@/state/session';
 import { useUIPrefs } from '@/state/uiPrefs';
-import { buildActionCommands, buildCommands, type Command, type PaletteContext } from '@/components/CommandPalette.helpers';
+import { buildActionCommands, buildCommands, entityCommands, type Command, type PaletteContext } from '@/components/CommandPalette.helpers';
+import { loadRecents, pushRecent } from '@/components/lineage/entityRecents';
+import { useEntitySearch } from '@/hooks/useEntitySearch';
 
 function fuzzyMatch(query: string, target: string): number {
   // Simple subsequence-match score: lower = better; -1 = no match.
@@ -113,18 +115,46 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
     [level, wsId, projectId, workspaceName, projectName, isSuperuser, isWorkspaceAdmin, projects.data, tn, canWrite, theme, setTheme, language],
   );
 
+  // Entities of the workspace (data, models, runs, notebooks, dashboards, agents...): searched on the
+  // server as you type, and the ones opened last while the box is empty.
+  const { t: te } = useTranslation('entities');
+  const entitySearch = useEntitySearch(wsId, query, { enabled: open, limit: 24, perKind: 4 });
+  const [recentsTick, setRecentsTick] = useState(0);
+  const entities = useMemo<Command[]>(() => {
+    const label = {
+      kind: (k: string) => te(`kinds.${k}`, { defaultValue: k }),
+      group: (g: string) => te(`groups.${g}`, { defaultValue: g }),
+    };
+    if (query.trim()) return entityCommands(entitySearch.hits, label);
+    if (!wsId || !open) return [];
+    void recentsTick;
+    return loadRecents(wsId)
+      .filter((r) => !!r.url)
+      .map((r) => ({
+        id: `recent:${r.kind}:${r.id}`,
+        label: r.label,
+        hint: label.kind(r.kind),
+        to: r.url!,
+        section: te('palette.recent'),
+        entity: r,
+      }));
+  }, [query, entitySearch.hits, wsId, open, te, recentsTick]);
+
   const filtered = useMemo(() => {
-    if (!query) return commands;
-    return commands
-      .map((c) => {
-        const text = [c.label, c.hint, c.keywords].filter(Boolean).join(' ');
-        const score = fuzzyMatch(query, text);
-        return { c, score };
-      })
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => a.score - b.score)
-      .map((x) => x.c);
-  }, [commands, query]);
+    const pages = !query
+      ? commands
+      : commands
+          .map((c) => {
+            const text = [c.label, c.hint, c.keywords].filter(Boolean).join(' ');
+            const score = fuzzyMatch(query, text);
+            return { c, score };
+          })
+          .filter((x) => x.score >= 0)
+          .sort((a, b) => a.score - b.score)
+          .map((x) => x.c);
+    // Recents lead the empty palette; entity hits follow the pages that match what was typed.
+    return query ? [...pages, ...entities] : [...entities, ...pages];
+  }, [commands, entities, query]);
 
   useEffect(() => {
     setCursor((c) => Math.min(c, Math.max(0, filtered.length - 1)));
@@ -134,6 +164,10 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
 
   const invoke = (c: Command) => {
     setOpen(false);
+    if (c.entity && wsId) {
+      pushRecent(wsId, c.entity);
+      setRecentsTick((n) => n + 1);
+    }
     if (c.to) navigate(c.to);
     if (c.action) c.action();
   };
@@ -203,8 +237,16 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
             </div>
           ) : (
             filtered.map((c, i) => (
+              <div key={c.id} role="presentation">
+                {c.section && c.section !== filtered[i - 1]?.section && (
+                  <div
+                    aria-hidden
+                    className="px-5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400"
+                  >
+                    {c.section}
+                  </div>
+                )}
               <div
-                key={c.id}
                 id={optionId(i)}
                 role="option"
                 aria-selected={i === cursor}
@@ -221,9 +263,16 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
                   <span className="truncate text-xs text-ink-500 dark:text-ink-400">{c.hint}</span>
                 )}
               </div>
+              </div>
             ))
           )}
         </div>
+        {entitySearch.loading && (
+          <div className="px-5 pb-2 text-xs text-ink-500 dark:text-ink-400">{te('palette.searching')}</div>
+        )}
+        {entitySearch.truncated && (
+          <div className="px-5 pb-2 text-xs text-ink-500 dark:text-ink-400">{te('palette.truncated')}</div>
+        )}
         <div role="status" className="sr-only">
           {t('commandPalette.resultCount', { count: filtered.length })}
         </div>

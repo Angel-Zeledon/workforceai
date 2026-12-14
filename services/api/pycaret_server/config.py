@@ -244,6 +244,8 @@ class PlanLimits(BaseModel):
     max_compute_pools: int | None = Field(default=None, ge=0)
     max_pool_nodes: int | None = Field(default=None, ge=0)
     max_pool_gpus: int | None = Field(default=None, ge=0)
+    # entity-graph: links a person added by hand between entities (lineage), per workspace.
+    max_manual_links: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -346,6 +348,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_compute_pools": 2,
         "max_pool_nodes": 2,
         "max_pool_gpus": 1,
+        "max_manual_links": 500,
     },
     "free": {
         "max_dataset_bytes": 25 * _MB,
@@ -586,6 +589,9 @@ class Settings(BaseSettings):
     autofe_max_columns: int = Field(200, ge=2)
     rate_limit_autofe: int = Field(10, ge=0)
     rate_limit_autofe_window_seconds: int = Field(600, ge=1)
+    # entity-graph: global search, requests per user per window.
+    rate_limit_search: int = Field(120, ge=0)
+    rate_limit_search_window_seconds: int = Field(60, ge=1)
 
     # Product recommender: sizes, training wall clock, per-user rate limits.
     recsys_max_interactions: int = Field(300_000, ge=100)

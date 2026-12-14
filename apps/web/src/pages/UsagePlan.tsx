@@ -17,6 +17,7 @@ import {
   Activity,
   Building2,
   Cpu,
+  Network,
   Database,
   FileUp,
   FolderKanban,
@@ -87,6 +88,7 @@ const USAGE_LABEL_KEYS = {
   integration_connections: 'usagePlan.usageLabels.integrationConnections',
   compute_pools: 'usagePlan.usageLabels.computePools',
   pool_nodes: 'usagePlan.usageLabels.poolNodes',
+  manual_links: 'usagePlan.usageLabels.manualLinks',
 } as const satisfies Record<UsageItem['key'], string>;
 
 const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }>> = {
@@ -121,6 +123,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   integration_connections: KeyRound,
   compute_pools: Server,
   pool_nodes: Cpu,
+  manual_links: Network,
 };
 
 const QUOTA_HELP = {
@@ -155,6 +158,7 @@ const QUOTA_HELP = {
   integration_connections: 'workspace.quotaIntegrations',
   compute_pools: 'workspace.quotaComputePools',
   pool_nodes: 'workspace.quotaPoolNodes',
+  manual_links: 'entities.quotaManualLinks',
 } as const satisfies Record<UsageItem['key'], HelpId>;
 
 function meterTone(ratio: number): string {

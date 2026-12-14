@@ -2315,7 +2315,13 @@
     "registry_event_unknown": "{{event}} no es un evento del registro.",
     "ci_link_provider_unsupported": "Los estados de commit solo se envian a repositorios de GitHub (este es {{provider}}).",
     "ci_link_not_found": "Ese enlace de estado de commit ya no existe.",
-    "alias_version_required": "Indica a qué versión debe apuntar el alias."
+    "alias_version_required": "Indica a qué versión debe apuntar el alias.",
+    "entity_kind_unknown": "Tipo de elemento desconocido: {{kind}}.",
+    "entity_not_found": "No se encontró ese elemento en este espacio de trabajo, o no tienes acceso a él.",
+    "entity_link_invalid": "Este vínculo no es válido ({{reason}}). Elige dos elementos distintos de este espacio de trabajo y una relación corta en minúsculas, como reads o feeds.",
+    "entity_link_limit": "Este espacio de trabajo ya tiene {{used}} de los {{cap}} vínculos manuales que permite la evaluación. Quita uno para añadir otro.",
+    "entity_link_not_found": "No se encontró ese vínculo.",
+    "entity_link_not_manual": "Aquí solo se pueden quitar los vínculos añadidos a mano. Los vínculos que registra la plataforma siguen el historial del elemento."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

@@ -1,0 +1,44 @@
+---
+title: "Lineage and search"
+description: "See what every item came from and what depends on it, search every kind of item at once from the command palette, and link items by hand."
+status: complete
+updated: "2026-12-13"
+lessons:
+  - "mlops/deployment"
+---
+
+Everything you build in a workspace is an item: data sources, data versions, feature views, runs, models, deployments, notebooks, workflows, prompts, RAG indexes, dashboards, queries, reports and agents. mymlflow connects them in one lineage graph and finds them with one search.
+
+## Search everything
+
+Press `Ctrl+K` (`Cmd+K` on a Mac) and type at least two letters. Besides pages and actions, the palette lists items of the workspace grouped by kind. Runs are found by the start of their id. With an empty box the palette shows the items you opened last.
+
+You only see what your role allows: items of projects you cannot read never appear. The same search is available to scripts at `GET /api/v1/workspaces/{id}/search?q=...`.
+
+## Read the lineage of an item
+
+Open **Models, Lineage** to see the graph of the whole workspace, or search for an item to focus on it. The graph reads left to right: sources on the left, what depends on them on the right. Colours show the group of the item. Select an item for its details, open its page, or focus the graph on it.
+
+Detail pages that show a **Lineage** button open a side panel with:
+
+- **Came from**: everything the item was built from, nearest first.
+- **Used by**: everything built on it.
+- **If this changes**: how many runs, models, deployments, dashboards, reports and agents depend on it.
+
+## Link items by hand
+
+Some connections cannot be seen automatically, for example a notebook that reads a table. In the side panel, under **Link it to something**, choose the direction, the other item and a relation such as `feeds` or `reads`, and add a note if it helps. The link appears in the graph and in the impact counts. Only links added by hand can be removed.
+
+The evaluation allows a limited number of links added by hand per workspace; the usage page shows how many you have.
+
+## For developers
+
+Code that creates or runs something records its edges with one call, and the graph, impact analysis and search pick them up:
+
+```python
+from pycaret_server.entities import link
+
+link(db, ("notebook", notebook.id), ("data_source", source.id), "reads")
+```
+
+`link` is idempotent and leaves the commit to the caller. Kinds are declared once in the entity registry (`pycaret_server/entities/registry.py`): name column, workspace and project scope, page URL and the permission needed to see it.

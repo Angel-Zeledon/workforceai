@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LineageToggle } from '@/components/lineage/LineageToggle';
 import { PushToHubDialog } from '@/components/integrations/PushToHubDialog';
 import { pushBlockedByLicense } from '@/components/integrations/integrations.helpers';
 import { Dialog } from '@/components/Dialog';
@@ -486,6 +487,7 @@ export function RegisteredModelDetail() {
           onConfirm={() => deleteModel.mutate()}
         />
       )}
+      <LineageToggle wsId={wsId} kind="registered_model" id={modelId} />
     </div>
   );
 }
