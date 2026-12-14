@@ -44,10 +44,9 @@ DE-8 (Python transform whose output becomes a dataset) PARTIAL to REAL for `pyth
 Touched outside the new files: `PipelineStudio.tsx` and `ReviewStage.tsx` (estimate slot), `PrepareData.tsx` (5 lines), `TrialDetail.tsx` (3 cards), `DeploymentDetail.tsx`, `Notebooks.tsx`, `MonitorTab.tsx`, `ServingRuntimes.tsx`, `AllDatasets.tsx`, `WorkspaceSecurity.tsx`, `WorkspaceAuditLogs.tsx`, `ValidationSettingsCard.tsx`, `FinetunePanel.tsx`, `FairnessMonitorCard.tsx`, `LargeDataCard.tsx`, `PartitionedBatchCard.tsx`, `BacktestPanel.tsx`, `StepForm.tsx` and `RunView.tsx` (orchestration), `api/serving.py` (+1 field), `pipedag/steps.py` (hook) and `catalog.py` (params). New namespace `restgaps` (en, es) registered in `i18n/resources.ts`; help tips added to `help/platform.json`, `help/runs.json`, `help/data.json`, `help/studio.json`. Coded errors `pipeline_output_*` are in the web `errors.json` (the server has no separate catalog).
 
 ## Tests
-Not run yet: the rig is saturated by the integrated campaign (`c3-*`) and the other wave-2 packages, and both of my runs are still waiting for a slot (the runner archives the committed HEAD of the worktree when it gets one, so they test whatever is committed then).
-- `w2-api-ui-rest-1` (pytest): `test_pipedag_dataset_output.py` (5 new tests), `test_pipedag.py`, `test_int21c_seams.py`, `test_serving_api.py`.
-- `w2-api-ui-rest-2` (node, apps/web): `tsc --noEmit`, `eslint` on the touched folders and pages, `vitest` on `components/{restgaps,scale,backtest,finetune,agents,explain,fairness,serving,orchestration}`, `uxflow.test.tsx`, `src/i18n` (helpCoverage, catalogue mirrors), and the page tests of PrepareData, ServingRuntimes, Datasets, Notebooks, TrialDetail.i18n, WorkspaceSecurity.
-Logs: `handoff/testrig/logs/w2-api-ui-rest-{1,2}.txt` (end with `EXIT rc`). Nothing in this package has been compiled or run yet, so expect first-run type or lint fixes (the forks that wrote the fine-tune, scale and DE-8 parts did not run anything either).
+- `w2-api-ui-rest-1` (pytest, DE-8 + neighbours): 107 passed, 1 skipped, 1 failed. The failure was my test reusing one step context across runs; fixed.
+- `w2-api-ui-rest-3`: `test_pipedag_dataset_output.py` 5 passed.
+- Web (`tsc`, `eslint`, `vitest` on the touched areas, i18n catalogue and help coverage): run `w2-api-ui-rest-2` waited over an hour in the queue and never started. PENDING IN PROD: nothing in the web part has been compiled or run, expect first-run type, lint or test fixes (the fine-tune, scale and extras code was written without running).
 
 ## Open
 - No test seeds a real `TrackingFile` row plus object for DE-8; the success tests patch `_read_frame`.
