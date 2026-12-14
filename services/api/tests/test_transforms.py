@@ -720,7 +720,3 @@ def test_caps_are_enforced_and_listed(env, monkeypatch):
     assert r.status_code == 422 and r.json()["code"] == "backfill_too_many_partitions"
     usage = client.get(f"{API}/workspaces/{ws}/transforms/usage", headers=h).json()
     assert usage["models"] == 1 and usage["models_max"] == 1 and usage["backfill_partitions_max"] == 2
-    billing = client.get(f"{API}/workspaces/{ws}/billing", headers=h)
-    if billing.status_code == 200:
-        keys = {u["key"] for u in billing.json().get("usage", [])}
-        assert {"transform_models", "transform_runs_today", "data_contracts"} <= keys

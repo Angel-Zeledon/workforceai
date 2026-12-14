@@ -255,8 +255,11 @@ def dag(db: Session, workspace_id: str) -> dict[str, Any]:
     layer_of = {n: i for i, layer in enumerate(info["layers"]) for n in layer}
     for n in info["order"]:
         m = models[n]
-        nodes.append({"id": f"model:{n}", "kind": "model", "name": n, "layer": layer_of.get(n, 0), **{
-            k: model_json(db, m)[k] for k in ("materialize", "last_status", "freshness", "tests_count", "id")}})
+        mj = model_json(db, m)
+        nodes.append({
+            "id": f"model:{n}", "model_id": m.id, "kind": "model", "name": n, "layer": layer_of.get(n, 0),
+            **{k: mj[k] for k in ("materialize", "last_status", "freshness", "tests_count")},
+        })
         deps = m.deps or {}
         for kind, bucket in (("data", deps.get("data", [])), ("table", deps.get("tables", []))):
             for t in bucket:

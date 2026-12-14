@@ -308,3 +308,15 @@ Seams:
 - ADDED: evaluation caps `max_audit_sinks` 2, `max_catalog_connections` 2, `max_model_transfers_per_day` 10.
 - DOCS: four guides en+es under guides/models (aliases-and-transfers, registry-events-and-ci, lineage-and-catalogs, audit-streams) and the MCP tool table.
 - INTERNAL: migration `e7a1c3b5d9f4` (down `n1b3d5f7a9c2`).
+
+## w1 de-transforms (2026-12-13)
+
+- ADDED: SQL models: SELECT statements that read each other (`[[model:]]`, `[[data:]]`, `[[table:]]`, `[[var:]]`), DAG with cycle check, view / table / incremental results kept as dataset versions, versions of the SQL, tests that gate the output, generated docs, run history, preview. Local DuckDB (SQLite fallback) or pushed down to one SQL connection.
+- ADDED: incremental sync of database sources (cursor column, merge on key, per-source mode, `refresh?full=true`).
+- ADDED: backfill by hour/day/week/month partitions with concurrency cap and retries, for model selections and DAG pipelines.
+- ADDED: stored data contracts per dataset with row bounds, volume change and freshness SLA; checked after refresh and model runs, on a schedule and on demand; one alert per breach and one on recovery (webhooks `data_contract.breached|recovered`, email, activity seam); freshness badge on datasets.
+- ADDED: pipeline steps `sql_model`, `sync_source`, `export`, `wait_for`, `for_each` (module `pipedag/steps_data.py`); webhook `transform.run_failed`.
+- ADDED: web page SQL models (editor, DAG, runs, contracts, docs), contract and sync cards on the dataset page, backfill dialog on pipelines.
+- ADDED: evaluation caps `max_transform_models` 10, `max_transform_runs_per_day` 50, `max_backfill_partitions` 31, `max_data_contracts` 10 (Usage rows added).
+- DOCS: api/sql-models, api/data-contracts, api/incremental-sync en+es.
+- INTERNAL: migration `9407b9c5d9e8` (down `b3d5f7a9c1e2`); settings `PYCARET_TRANSFORMS_ENABLED`, `PYCARET_TRANSFORM_*`.
