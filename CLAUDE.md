@@ -1,5 +1,14 @@
 # AI Workforce OS — guía para Claude
 
+## Modelo de negocio (decisión del dueño, 2026-12-13)
+
+**Se vende on-premise**: el corporativo instala la app en su propia infraestructura (centro de datos, nube privada, incluso
+sin internet) y la compra con licencia, no con suscripción. No competimos con Claude, ChatGPT o Microsoft Copilot en
+suscripciones: competimos en ser **la plataforma on-premise más completa**. El modelo de IA lo elige cada empresa: un
+proveedor externo con sus propias claves (OpenAI, Anthropic, Azure OpenAI, etc.) o un modelo local (vLLM, Ollama…).
+Nada del producto puede depender de nuestros servidores para funcionar (ni licencias que «llamen a casa», ni telemetría
+obligatoria, ni recursos externos); la versión alojada en nuestro VPS queda como demo y prueba.
+
 ## Para quién es el producto (decisión del dueño, 2026-12-06)
 
 **Meta (decisión del dueño, 2026-12-07): ser el mayor proveedor de agentes para corporativos grandes.** El cliente
