@@ -11,6 +11,7 @@ const SCOPE_LABEL: Record<string, string> = {
   "requests:read": "api.scope.requestsRead", "requests:write": "api.scope.requestsWrite", "chat:write": "api.scope.chatWrite",
   "deliverables:read": "api.scope.deliverablesRead", "files:read": "api.scope.filesRead", "files:write": "api.scope.filesWrite",
   "approvals:decide": "api.scope.approvalsDecide", "traces:read": "api.scope.tracesRead", "agents:read": "api.scope.agentsRead", "usage:read": "api.scope.usageRead",
+  "mcp:read": "api.scope.mcpRead", "mcp:draft": "api.scope.mcpDraft", "mcp:write": "api.scope.mcpWrite",
 };
 
 /**

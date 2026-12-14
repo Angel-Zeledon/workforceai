@@ -115,7 +115,16 @@ func (s *server) authenticate(next http.Handler) http.Handler {
 	if !s.AuthEnabled {
 		return next
 	}
-	return s.Auth.Authenticator()(next)
+	inner := s.Auth.Authenticator()(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A call that this process itself built to run an MCP tool as a person (mcp_wire.go): the principal was
+		// verified when the MCP credential was, and it carries the role the person holds now. No client can set it.
+		if p, ok := mcpTrusted(r.Context()); ok && p.UserID != "" && p.OrgID != "" {
+			next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), p)))
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
 }
 
 // tenant binds the request context to its organization (and actor). With auth

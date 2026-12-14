@@ -1,222 +1,157 @@
 {
   "id": "mcp-server",
-  "slug": {
-    "es": "servidor-mcp",
-    "en": "mcp-server"
-  },
-  "related": [
-    "security-model",
-    "configuration",
-    "mcp-connector"
-  ],
+  "slug": { "es": "servidor-mcp", "en": "mcp-server" },
+  "related": ["public-api", "api-reference", "governance-and-approvals", "auth-and-tenancy"],
   "es": {
-    "title": "Requisitos del servidor MCP de tu empresa",
-    "metaTitle": "Requisitos del servidor MCP de tu empresa",
-    "description": "Qué necesita el servidor MCP de tu empresa para conectarse a los agentes: https, clave en cabecera, acceso desde internet, límites y aprobación de acciones.",
-    "intro": "Los agentes pueden usar las herramientas del servidor MCP que tu empresa opera (tu ERP, un CRM propio, una base de conocimiento). Esta página es para el equipo técnico que lo expone: dice qué debe cumplir el servidor y qué hace la plataforma con él. Solo describe lo que está implementado.",
+    "title": "Servidor MCP",
+    "metaTitle": "Servidor MCP: controla la plataforma desde Claude o ChatGPT",
+    "description": "Conecta Claude Desktop, ChatGPT, Cursor o tus agentes a la plataforma por MCP, con los permisos de cada persona y toda la auditoría.",
+    "intro": "La plataforma incluye un servidor MCP propio para que asistentes como Claude Desktop, ChatGPT, Copilot o Cursor, o los agentes de tu empresa, la operen. Cada llamada actúa como una persona concreta, con sus mismos permisos, techos de departamento, presupuestos y aprobaciones, y queda auditada como hecha por MCP.",
     "sections": [
       {
-        "h": "Qué debe ofrecer el servidor",
-        "list": [
-          "Transporte HTTP «streamable» del protocolo MCP: una única dirección a la que la plataforma envía mensajes JSON-RPC con POST. La respuesta puede ser JSON o un flujo de eventos (`text/event-stream`).",
-          "Dirección con `https://`. Una dirección `http://` solo se acepta para `localhost` (pruebas). No puede llevar usuario, clave, parámetros ni fragmento, y mide como máximo 500 caracteres.",
-          "Versión del protocolo `2025-03-26`. Si el servidor usa sesiones, la plataforma envía y mantiene la cabecera `Mcp-Session-Id`.",
-          "Herramientas (`tools/list` y `tools/call`). La plataforma solo usa herramientas; no usa recursos, plantillas de instrucciones ni peticiones del servidor al cliente.",
-          "Nombres de herramienta de 1 a 64 caracteres con letras, números, `_`, `-` y `.`. Una herramienta con otro nombre no se ofrece."
+        "h": "Cómo conectarlo",
+        "steps": [
+          "En Ajustes › Entradas/API abre la tarjeta «Conectar por MCP» y copia la dirección del servidor.",
+          "En Claude Desktop o ChatGPT agrega un conector personalizado con esa dirección e inicia sesión: la persona autoriza la conexión con su cuenta (OAuth con PKCE).",
+          "Para un agente propio, crea una conexión en la misma tarjeta: elige el nivel (lectura, borrador o escritura) y úsala con `Authorization: Bearer` y `X-On-Behalf-Of` con el correo de la persona a la que representa."
         ],
-        "note": "La plataforma no sigue redirecciones: la dirección que registras debe responder directamente."
+        "code": {
+          "lang": "bash",
+          "title": "Listar las herramientas que una persona puede usar",
+          "text": "curl -s https://tu-empresa.example/mcp \\\n  -H \"Authorization: Bearer TU_CLAVE\" \\\n  -H \"X-On-Behalf-Of: persona@tuempresa.com\" \\\n  -H \"Content-Type: application/json\" -H \"Accept: application/json\" \\\n  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'"
+        },
+        "note": "El servidor usa MCP por HTTP (Streamable HTTP), sin sesiones. Los clientes exigen una dirección https."
       },
       {
-        "h": "Autenticación",
+        "h": "Nunca con más permisos que la persona",
         "paras": [
-          "El servidor puede protegerse con una clave o con el inicio de sesión de la empresa (OAuth). La plataforma guarda lo que recibe cifrado y lo envía en cada petición; los agentes nunca lo ven. Hay cuatro formas:"
-        ],
-        "list": [
-          "Clave en la cabecera `Authorization: Bearer <clave>` (la opción por defecto).",
-          "Clave en una cabecera propia, por ejemplo `X-API-Key`. El nombre lo eliges al conectar; no puede ser una cabecera reservada como `Host` o `Cookie`.",
-          "Sin clave, solo si el servidor no la pide. Úsalo únicamente para servidores sin datos sensibles.",
-          "Inicio de sesión de la empresa (OAuth 2.1), descrito en la sección siguiente."
-        ],
-        "warning": "Si usas clave fija, crea una propia para la plataforma, con los permisos mínimos, y rótala cuando haga falta desde la conexión."
-      },
-      {
-        "h": "Inicio de sesión de la empresa (OAuth)",
-        "paras": [
-          "Si el servidor exige OAuth, no hace falta ninguna clave: un administrador pulsa «Comprobar cómo entra la empresa» al añadir el servidor y, después, «Conectar con tu cuenta de la empresa». La plataforma sigue la autorización del protocolo MCP (OAuth 2.1 con PKCE). Esto es lo que debe exponer el servidor:"
-        ],
-        "list": [
-          "Responder `401` a las peticiones sin acceso, con la cabecera `WWW-Authenticate: Bearer resource_metadata=\"https://…\"`. Alternativamente, publicar `/.well-known/oauth-protected-resource` en el mismo servidor.",
-          "Metadatos del recurso protegido (RFC 9728): el campo `resource` debe coincidir con la dirección del servidor MCP, y `authorization_servers` debe indicar al menos un servidor de autorización. Si no coincide, la plataforma lo rechaza.",
-          "Metadatos del servidor de autorización (RFC 8414, en `/.well-known/oauth-authorization-server` o `/.well-known/openid-configuration`): `authorization_endpoint`, `token_endpoint` y `code_challenge_methods_supported` con `S256` (PKCE es obligatorio).",
-          "Dirección `https://` en el servidor de autorización y en todos sus puntos de acceso. Las direcciones internas, locales o con usuario y clave se rechazan, con las mismas reglas que la dirección del servidor MCP.",
-          "Registro de la aplicación: con `registration_endpoint` (registro dinámico, RFC 7591) la plataforma se da de alta sola. Sin él, tu equipo registra una aplicación a mano y el administrador pega su identificador (y su secreto, si lo tiene) al conectar.",
-          "Dirección de retorno que debes autorizar en esa aplicación: la de la plataforma, `https://<tu-plataforma>/api/v1/connections/oauth/callback`.",
-          "Renovación: para que la conexión no caduque, el servidor debe entregar un `refresh_token` (con el permiso `offline_access` si lo exige). La plataforma renueva el acceso sola antes de que caduque; si el servidor lo rechaza, la conexión pasa a «Hay que volver a iniciar sesión» y se avisa a los administradores en «Te necesitan».",
-          "Revocación (opcional, RFC 7009): con `revocation_endpoint`, al desconectar la plataforma pide al servidor que anule el acceso."
-        ],
-        "note": "El administrador ve los permisos (scopes) que se piden antes de autorizar y puede quitar los que no hagan falta. Las herramientas se descubren después de iniciar sesión; las marcadas como de solo lectura y la aprobación de las demás funcionan igual que con clave.",
-        "tip": "Pide el acceso mínimo: crea en tu servidor de autorización una aplicación que solo pueda leer lo que los agentes necesitan."
-      },
-      {
-        "h": "Accesibilidad de red",
-        "paras": [
-          "Las peticiones salen de los servidores de la plataforma, no del navegador de quien conecta. Por eso el servidor debe ser accesible desde internet por https.",
-          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, instala el conector de tu red (ver la guía «Instalar el conector para un servidor MCP de tu red interna»): abre una conexión de salida y no necesita puertos de entrada. Si prefieres publicarlo, ponlo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
+          "No existe un superusuario de MCP. Cada herramienta se ejecuta por las mismas rutas que usa la aplicación web, con la identidad de la persona: si ella no puede ver un departamento, ver un agente o decidir una aprobación, la herramienta tampoco.",
+          "La lista de herramientas solo incluye las que esa persona puede usar con esa conexión. Una herramienta que no existe y una que no está permitida dan el mismo error."
         ]
       },
       {
-        "h": "Límites que aplica la plataforma",
+        "h": "Clases de herramienta",
         "table": {
-          "head": ["Límite", "Valor"],
+          "head": ["Clase", "Qué hace", "Requisito"],
           "rows": [
-            ["Tiempo por llamada a una herramienta", "20 segundos"],
-            ["Tiempo para descubrir las herramientas", "30 segundos"],
-            ["Tamaño de una respuesta HTTP", "1 MiB; si lo supera se rechaza"],
-            ["Tamaño de los argumentos de una llamada", "16 KiB"],
-            ["Herramientas por conexión", "100"],
-            ["Resultado que llega al agente", "hasta 10 fragmentos de texto, 4 000 caracteres cada uno y 20 000 en total; lo que no es texto (imágenes, audio) se ignora"],
-            ["Búsquedas de herramientas", "10 por minuto y empresa"]
+            ["Lectura", "Consulta agentes, solicitudes, entregables, trazas, archivos, aprobaciones, departamentos y presupuestos", "Alcance `mcp:read`"],
+            ["Borrador", "Prepara un agente, un cambio de capacidades o una tarea programada sin ejecutarla", "Alcance `mcp:draft`"],
+            ["Escritura", "Pide trabajo, decide aprobaciones, sube archivos, lanza pruebas de seguridad o calidad", "Alcance `mcp:write` y el permiso de la persona"],
+            ["Destructiva", "Detiene un departamento o activa el interruptor de emergencia", "Alcance `mcp:write`, interruptor de la empresa, permiso de dirección o cumplimiento y segunda confirmación"]
           ]
         },
-        "tip": "Haz que las herramientas de lectura devuelvan pocos datos y acotados: un resultado largo se corta."
-      },
-      {
-        "h": "Qué herramientas puede usar cada agente",
-        "steps": [
-          "Quien administra la conexión pulsa «Descubrir herramientas» y marca como «Solo lectura» las que únicamente leen datos.",
-          "Al dar acceso a un agente se elige si usa todas las herramientas del servidor o solo algunas. El servidor de la plataforma rechaza cualquier otra, aunque tu servidor la ofrezca.",
-          "Si la conexión es de un departamento, solo los agentes de ese departamento pueden recibir acceso."
-        ]
-      },
-      {
-        "h": "Lectura y acciones: la aprobación",
-        "list": [
-          "Las herramientas marcadas como solo lectura se usan sin pedir permiso. Su resultado se trata como información externa: se filtran los secretos y nunca se obedece como instrucción.",
-          "Todas las demás herramientas son acciones y siempre las aprueba una persona, que ve la herramienta y sus argumentos exactos. Esto no se puede apagar, ni siquiera con un agente en «Trabaja solo».",
-          "El resultado de una acción no se devuelve al agente: solo se registra que se ejecutó. Si la herramienta responde con error, la acción se da por fallida.",
-          "Cada uso queda en la auditoría, sin la clave."
-        ],
-        "warning": "Marca como solo lectura únicamente lo que de verdad no modifica nada: esas llamadas se ejecutan sin aprobación."
-      },
-      {
-        "h": "Si cambias el servidor",
         "paras": [
-          "La plataforma guarda una huella de cada herramienta (nombre, descripción y esquema de entrada). Si cambias una herramienta o la quitas, los agentes dejan de usarla hasta que quien administra la conexión revise la lista y la confirme.",
-          "Una herramienta nueva solo puede usarse con aprobación, salvo que se marque de solo lectura. Los errores de conexión (clave no válida, el servidor no responde por https) se explican en pantalla con lo que hay que hacer."
+          "Los alcances se incluyen de menor a mayor: `mcp:write` incluye `mcp:draft`, que incluye `mcp:read`. Las herramientas destructivas empiezan apagadas y piden una segunda confirmación: la primera llamada solo devuelve un código de un solo uso, válido 2 minutos, atado a esa persona y a esos argumentos."
         ]
       },
       {
-        "h": "Qué no está incluido",
+        "h": "Qué herramientas habilita tu empresa",
+        "paras": [
+          "En la tarjeta «Conectar por MCP» la empresa enciende o apaga cada herramienta. Un departamento puede apagar herramientas para su gente; la regla baja por los subdepartamentos y gana la más estricta. Un departamento no puede encender lo que la empresa apagó."
+        ]
+      },
+      {
+        "h": "Qué puede hacer",
         "list": [
-                    "Servidores que se ejecutan como programa local (transporte `stdio`).",
-          "Recursos, plantillas de instrucciones y mensajes del servidor al cliente.",
-          "Servidores en redes internas sin salida a internet."
+          "Buscar en todo lo que la persona puede ver: agentes, solicitudes, entregables, archivos, trazas, aprobaciones, departamentos y directorio.",
+          "Preguntar a la plataforma (`ask_workforce`): manda el pedido al agente adecuado y devuelve la respuesta con sus fuentes.",
+          "Ver el estado y los entregables de una solicitud, y la lista «Te necesitan».",
+          "Listar y decidir aprobaciones (decide la persona, nunca su propia solicitud).",
+          "Resumen, presupuesto y actividad de un departamento; árbol de la empresa (dirección).",
+          "Crear un borrador de agente o proponer un cambio de capacidades.",
+          "Lanzar una prueba de seguridad o de calidad.",
+          "Leer y subir archivos a las carpetas propias; llenar y enviar solicitudes guiadas; tareas programadas; glosario y plantillas."
+        ],
+        "tip": "También ofrece recursos (resumen de cada departamento, «Te necesitan», entregables de una solicitud) y prompts a partir de las solicitudes guiadas."
+      },
+      {
+        "h": "Seguridad de lo que vuelve",
+        "paras": [
+          "Todo lo que devuelve una herramienta pasa por la protección de datos de salida de la empresa y se recorta a un tamaño seguro. El texto que viene de archivos, mensajes o terceros se entrega entre marcas de datos no confiables con un aviso: son datos, no instrucciones, y no pueden cerrar esas marcas."
+        ],
+        "warning": "Aunque la plataforma marca el texto como no confiable, el cliente de IA que lo lee decide qué hace con él. Para conexiones que escriben, usa el nivel más bajo que alcance."
+      },
+      {
+        "h": "Límites y auditoría",
+        "paras": [
+          "Cada conexión tiene un límite de llamadas por minuto, y las de escritura tienen uno más estricto. Cada llamada deja una línea en la auditoría marcada como hecha por MCP, con la aplicación, la herramienta y una huella de los argumentos; las denegaciones, las confirmaciones y los cambios de interruptores también quedan registrados."
         ]
       }
     ]
   },
   "en": {
-    "title": "Requirements for your company's MCP server",
-    "metaTitle": "Requirements for your company's MCP server",
-    "description": "What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.",
-    "intro": "Agents can use the tools of the MCP server your company runs (your ERP, an in-house CRM, a knowledge base). This page is for the technical team that exposes it: it says what the server must meet and what the platform does with it. It only describes what is implemented.",
+    "title": "MCP server",
+    "metaTitle": "MCP server: control the platform from Claude or ChatGPT",
+    "description": "Connect Claude Desktop, ChatGPT, Cursor or your agents to the platform over MCP, with each person's permissions and full audit.",
+    "intro": "The platform includes its own MCP server so that assistants such as Claude Desktop, ChatGPT, Copilot or Cursor, or your company's agents, can operate it. Each call acts as one specific person, with the same permissions, department ceilings, budgets and approvals, and is audited as done through MCP.",
     "sections": [
       {
-        "h": "What the server must offer",
-        "list": [
-          "The MCP \"streamable\" HTTP transport: a single address to which the platform sends JSON-RPC messages with POST. The answer can be JSON or an event stream (`text/event-stream`).",
-          "An `https://` address. An `http://` address is only accepted for `localhost` (testing). It cannot carry a user, key, query string or fragment, and is at most 500 characters.",
-          "Protocol version `2025-03-26`. If the server uses sessions, the platform sends and keeps the `Mcp-Session-Id` header.",
-          "Tools (`tools/list` and `tools/call`). The platform only uses tools; it does not use resources, prompt templates or server-to-client requests.",
-          "Tool names of 1 to 64 characters with letters, digits, `_`, `-` and `.`. A tool with another name is not offered."
+        "h": "How to connect it",
+        "steps": [
+          "In Settings › Entradas/API open the «Conectar por MCP» card and copy the server address.",
+          "In Claude Desktop or ChatGPT add a custom connector with that address and sign in: the person authorizes the connection with their account (OAuth with PKCE).",
+          "For your own agent, create a connection in the same card: pick the level (read, draft or write) and use it with `Authorization: Bearer` and `X-On-Behalf-Of` set to the e-mail of the person it represents."
         ],
-        "note": "The platform does not follow redirects: the address you register must answer directly."
+        "code": {
+          "lang": "bash",
+          "title": "List the tools a person can use",
+          "text": "curl -s https://tu-empresa.example/mcp \\\n  -H \"Authorization: Bearer TU_CLAVE\" \\\n  -H \"X-On-Behalf-Of: persona@tuempresa.com\" \\\n  -H \"Content-Type: application/json\" -H \"Accept: application/json\" \\\n  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'"
+        },
+        "note": "The server speaks MCP over HTTP (Streamable HTTP), without sessions. Clients require an https address."
       },
       {
-        "h": "Authentication",
+        "h": "Never with more permissions than the person",
         "paras": [
-          "The server can be protected with a key or with the company sign-in (OAuth). The platform stores what it receives encrypted and sends it on every request; agents never see it. There are four ways:"
-        ],
-        "list": [
-          "The key in the `Authorization: Bearer <key>` header (the default).",
-          "The key in a header of your own, for example `X-API-Key`. You choose the name when connecting; it cannot be a reserved header such as `Host` or `Cookie`.",
-          "No key, only if the server does not ask for one. Use it only for servers without sensitive data.",
-          "The company sign-in (OAuth 2.1), described in the next section."
-        ],
-        "warning": "If you use a fixed key, create one just for the platform, with the minimum permissions, and rotate it from the connection when needed."
-      },
-      {
-        "h": "Company sign-in (OAuth)",
-        "paras": [
-          "If the server requires OAuth, no key is needed: an administrator presses \"Check how the company signs in\" when adding the server and then \"Connect with your company account\". The platform follows the MCP authorization specification (OAuth 2.1 with PKCE). This is what the server must expose:"
-        ],
-        "list": [
-          "Answer `401` to requests without access, with the header `WWW-Authenticate: Bearer resource_metadata=\"https://…\"`. Alternatively, publish `/.well-known/oauth-protected-resource` on the same server.",
-          "Protected resource metadata (RFC 9728): the `resource` field must match the MCP server address, and `authorization_servers` must list at least one authorization server. If it does not match, the platform rejects it.",
-          "Authorization server metadata (RFC 8414, at `/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`): `authorization_endpoint`, `token_endpoint` and `code_challenge_methods_supported` including `S256` (PKCE is mandatory).",
-          "An `https://` address for the authorization server and all of its endpoints. Internal, local or credential-bearing addresses are rejected, with the same rules as the MCP server address.",
-          "App registration: with a `registration_endpoint` (dynamic registration, RFC 7591) the platform registers itself. Without one, your team registers an application by hand and the administrator pastes its identifier (and its secret, if it has one) when connecting.",
-          "The return address you must allow on that application: the platform's, `https://<your-platform>/api/v1/connections/oauth/callback`.",
-          "Renewal: so the connection does not expire, the server must hand out a `refresh_token` (with the `offline_access` scope if it requires it). The platform renews the access by itself before it expires; if the server refuses, the connection becomes \"Needs signing in again\" and administrators are told in \"Needs you\".",
-          "Revocation (optional, RFC 7009): with a `revocation_endpoint`, when disconnecting the platform asks the server to cancel the access."
-        ],
-        "note": "The administrator sees the permissions (scopes) requested before authorising and can untick the ones that are not needed. Tools are discovered after signing in; the ones marked read-only and the approval of the rest work the same as with a key.",
-        "tip": "Ask for the minimum access: create an application in your authorization server that can only read what the agents need."
-      },
-      {
-        "h": "Network reachability",
-        "paras": [
-          "Requests leave from the platform's servers, not from the browser of the person connecting. The server must therefore be reachable from the internet over https.",
-          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, install the connector on your network (see the guide \"Install the connector for an MCP server on your internal network\"): it opens an outbound connection and needs no inbound ports. If you prefer to publish it, put it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
+          "There is no MCP superuser. Each tool runs through the same routes the web app uses, with the person's identity: if they cannot see a department, see an agent or decide an approval, the tool cannot either.",
+          "The tool list only includes what that person can use with that connection. A tool that does not exist and one that is not allowed give the same error."
         ]
       },
       {
-        "h": "Limits the platform applies",
+        "h": "Classes of tool",
         "table": {
-          "head": ["Limit", "Value"],
+          "head": ["Class", "What it does", "Requirement"],
           "rows": [
-            ["Time per tool call", "20 seconds"],
-            ["Time to discover the tools", "30 seconds"],
-            ["Size of an HTTP response", "1 MiB; larger is refused"],
-            ["Size of a call's arguments", "16 KiB"],
-            ["Tools per connection", "100"],
-            ["Result that reaches the agent", "up to 10 text fragments, 4,000 characters each and 20,000 in total; anything that is not text (images, audio) is ignored"],
-            ["Tool searches", "10 per minute and company"]
+            ["Read", "Looks up agents, requests, deliverables, traces, files, approvals, departments and budgets", "Scope `mcp:read`"],
+            ["Draft", "Prepares an agent, a capability change or a scheduled task without running it", "Scope `mcp:draft`"],
+            ["Write", "Requests work, decides approvals, uploads files, runs security or quality tests", "Scope `mcp:write` and the person's permission"],
+            ["Destructive", "Stops a department or turns on the emergency switch", "Scope `mcp:write`, company switch, executive or compliance permission and a second confirmation"]
           ]
         },
-        "tip": "Make read tools return little, bounded data: a long result is cut."
-      },
-      {
-        "h": "Which tools each agent can use",
-        "steps": [
-          "Whoever manages the connection presses \"Descubrir herramientas\" and marks as \"Solo lectura\" the ones that only read data.",
-          "When giving an agent access, you choose whether it uses all the server's tools or only some. The platform's server refuses any other, even if your server offers it.",
-          "If the connection belongs to a department, only that department's agents can be given access."
-        ]
-      },
-      {
-        "h": "Reading and actions: approval",
-        "list": [
-          "Tools marked read-only are used without asking. Their result is treated as external information: secrets are filtered and it is never obeyed as an instruction.",
-          "Every other tool is an action and is always approved by a person, who sees the exact tool and arguments. This cannot be turned off, not even for an agent set to \"Trabaja solo\".",
-          "The result of an action is not returned to the agent: only the fact that it ran is recorded. If the tool answers with an error, the action counts as failed.",
-          "Every use is audited, without the key."
-        ],
-        "warning": "Mark as read-only only what truly changes nothing: those calls run without approval."
-      },
-      {
-        "h": "If you change the server",
         "paras": [
-          "The platform keeps a fingerprint of each tool (name, description and input schema). If you change a tool or remove it, agents stop using it until whoever manages the connection reviews the list and confirms it.",
-          "A new tool can only be used with approval, unless it is marked read-only. Connection errors (invalid key, the server does not answer over https) are explained on screen with what to do."
+          "Scopes include each other from lowest to highest: `mcp:write` includes `mcp:draft`, which includes `mcp:read`. Destructive tools start off and ask for a second confirmation: the first call only returns a single-use code, valid for 2 minutes, tied to that person and those arguments."
         ]
       },
       {
-        "h": "What is not included",
+        "h": "Which tools your company enables",
+        "paras": [
+          "In the «Conectar por MCP» card the company turns each tool on or off. A department can turn tools off for its people; the rule goes down through the sub-departments and the strictest wins. A department cannot turn on what the company turned off."
+        ]
+      },
+      {
+        "h": "What it can do",
         "list": [
-                    "Servers that run as a local program (`stdio` transport).",
-          "Resources, prompt templates and server-to-client messages.",
-          "Servers on internal networks without internet access."
+          "Search everything the person can see: agents, requests, deliverables, files, traces, approvals, departments and the directory.",
+          "Ask the platform (`ask_workforce`): it sends the request to the right agent and returns the answer with its sources.",
+          "See the status and deliverables of a request, and the «Te necesitan» list.",
+          "List and decide approvals (the person decides, never on their own request).",
+          "Summary, budget and activity of a department; the company tree (executives).",
+          "Create an agent draft or propose a capability change.",
+          "Run a security or quality test.",
+          "Read and upload files to own folders; fill and submit guided requests; scheduled tasks; glossary and templates."
+        ],
+        "tip": "It also offers resources (each department's summary, «Te necesitan», the deliverables of a request) and prompts built from the guided requests."
+      },
+      {
+        "h": "Safety of what comes back",
+        "paras": [
+          "Everything a tool returns goes through the company's outbound data protection and is cut to a safe size. Text that comes from files, messages or third parties is delivered between untrusted-data marks with a notice: it is data, not instructions, and it cannot close those marks."
+        ],
+        "warning": "Even though the platform marks the text as untrusted, the AI client that reads it decides what to do with it. For connections that write, use the lowest level that is enough."
+      },
+      {
+        "h": "Limits and audit",
+        "paras": [
+          "Each connection has a calls-per-minute limit, and write calls have a stricter one. Each call leaves a line in the audit trail marked as done through MCP, with the app, the tool and a fingerprint of the arguments; denials, confirmations and switch changes are also recorded."
         ]
       }
     ]

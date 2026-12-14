@@ -21,8 +21,8 @@ export const COLLECTIONS = {
   docs: {
     src: "docs-src",
     root: { es: "/docs/", en: "/en/docs/" },
-    order: ["architecture", "agent-runtime", "governance-and-approvals", "red-team", "traceability-and-audit", "data-controls", "models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
-    groups: { concepts: ["architecture", "agent-runtime"], govern: ["governance-and-approvals", "red-team", "traceability-and-audit", "data-controls"], integrate: ["models-and-providers", "capability-rules", "api-reference", "public-api", "integrations", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
+    order: ["architecture", "agent-runtime", "governance-and-approvals", "red-team", "traceability-and-audit", "data-controls", "models-and-providers", "capability-rules", "api-reference", "public-api", "mcp-server", "integrations", "auth-and-tenancy", "skills-format", "deployment", "configuration", "security-model"],
+    groups: { concepts: ["architecture", "agent-runtime"], govern: ["governance-and-approvals", "red-team", "traceability-and-audit", "data-controls"], integrate: ["models-and-providers", "capability-rules", "api-reference", "public-api", "mcp-server", "integrations", "auth-and-tenancy", "skills-format"], operate: ["deployment", "configuration", "security-model"] },
   },
   trust: {
     src: "trust-src",

@@ -39,11 +39,15 @@ const (
 	ScopeTracesRead      = "traces:read"
 	ScopeAgentsRead      = "agents:read"
 	ScopeUsageRead       = "usage:read"
+	// The MCP server (internal/mcpserver): read < draft < write. They only narrow what the person can do.
+	ScopeMCPRead  = "mcp:read"
+	ScopeMCPDraft = "mcp:draft"
+	ScopeMCPWrite = "mcp:write"
 )
 
 // AllScopes lists the valid scopes of an app.
 var AllScopes = []string{ScopeRequestsRead, ScopeRequestsWrite, ScopeChatWrite, ScopeDeliverablesRd, ScopeFilesRead, ScopeFilesWrite,
-	ScopeApprovalsDecide, ScopeTracesRead, ScopeAgentsRead, ScopeUsageRead}
+	ScopeApprovalsDecide, ScopeTracesRead, ScopeAgentsRead, ScopeUsageRead, ScopeMCPRead, ScopeMCPDraft, ScopeMCPWrite}
 
 // Kinds of app.
 const (

@@ -16,7 +16,7 @@ https://{$DOMAIN} {
 		-Server
 	}
 
-	@backend path /api/* /ws
+	@backend path /api/* /ws /mcp /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
 	handle @backend {
 		reverse_proxy backend:8080 {
 			flush_interval -1

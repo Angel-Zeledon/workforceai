@@ -1335,7 +1335,10 @@
        "approvals:decide": "Decide approvals",
        "traces:read": "Read traces",
        "agents:read": "List agents",
-       "usage:read": "Read usage"
+       "usage:read": "Read usage",
+       "mcp:read": "MCP server: read tools",
+       "mcp:draft": "MCP server: read and draft tools",
+       "mcp:write": "MCP server: read, draft and write tools"
       }
      }
     },

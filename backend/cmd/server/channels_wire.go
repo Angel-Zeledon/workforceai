@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/gmailaddon"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/mcpserver"
 	"aiworkforce/backend/internal/publicapi"
 )
 
@@ -78,6 +79,14 @@ func wirePublicApps(pg *postgres.Store, authStore auth.Store) (*publicapi.Servic
 		dir = publicDirectory{d: slackDirectory{st: authStore}}
 	}
 	return &publicapi.Service{Store: st}, dir
+}
+
+// wireMCPRules keeps the switches of the MCP tools in Postgres (migration 1630), or in memory without a database.
+func wireMCPRules(pg *postgres.Store) mcpserver.RuleStore {
+	if pg != nil {
+		return &mcpserver.PG{DB: pgDB{pg}}
+	}
+	return mcpserver.NewMemRules()
 }
 
 type publicDirectory struct{ d slackDirectory }
