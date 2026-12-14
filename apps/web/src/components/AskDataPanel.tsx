@@ -9,7 +9,7 @@
 import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ChevronRight, Send, Sparkles, Trash2, TriangleAlert, Wrench } from 'lucide-react';
 import { askDataApi } from '@/api/endpoints';
@@ -149,6 +149,19 @@ export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
         }
       >
         <p className="hint mb-3">{t('ask.hint', { rows: formatInteger(s.rows) })}</p>
+        {wsId && (s.semantic_models?.length ?? 0) > 0 ? (
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="ask-through-model">
+            <span className="inline-flex items-center gap-1 font-medium">
+              {t('ask.throughModel')}
+              <HelpTip id="bisem.askThroughModel" />
+            </span>
+            {s.semantic_models!.map((m) => (
+              <Link key={m.id} className="text-accent-700 hover:underline dark:text-accent-300" to={`/workspaces/${wsId}/semantic-models?model=${encodeURIComponent(m.id)}`}>
+                {m.name}
+              </Link>
+            ))}
+          </p>
+        ) : null}
         {s.truncated && (
           <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">
             {t('ask.truncated', { rows: formatInteger(s.limits.max_rows_read) })}

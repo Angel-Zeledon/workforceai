@@ -5,6 +5,7 @@ import type helpAnalysis from '@/i18n/locales/en/help/analysis.json';
 import type helpPlatform from '@/i18n/locales/en/help/platform.json';
 import type helpAutoml from '@/i18n/locales/en/help/automl.json';
 import type helpBidash from '@/i18n/locales/en/help/bidash.json';
+import type helpBisem from '@/i18n/locales/en/help/bisem.json';
 import type helpData from '@/i18n/locales/en/help/data.json';
 import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpEntities from '@/i18n/locales/en/help/entities.json';
@@ -22,6 +23,7 @@ import { InfoTooltip } from './InfoTooltip';
 /** `<area>.<key>` of an entry in `i18n/locales/<lang>/help/<area>.json`. */
 export type HelpId =
   | `terms.${Extract<keyof typeof helpTerms, string>}`
+  | `bisem.${Extract<keyof typeof helpBisem, string>}`
   | `data.${Extract<keyof typeof helpData, string>}`
   | `studio.${Extract<keyof typeof helpStudio, string>}`
   | `ragops.${Extract<keyof typeof helpRagops, string>}`

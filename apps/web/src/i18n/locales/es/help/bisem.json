@@ -1,0 +1,70 @@
+{
+  "exploreOwner": {
+    "title": "Propietario y última actualización",
+    "body": "Cada exploración guardada recuerda quién la creó y cuándo cambió por última vez. Solo su propietario o un administrador del espacio puede renombrarla, actualizarla o borrarla."
+  },
+  "exploreUpdate": {
+    "title": "Actualizar la guardada",
+    "body": "Reemplaza la exploración guardada por los campos que ves ahora. Conserva su nombre. Úsalo si mejoraste la exploración; usa Guardar como copia para conservar ambas."
+  },
+  "exploreCopy": {
+    "title": "Guardar como copia",
+    "body": "Guarda lo que ves en pantalla como una exploración nueva con el nombre que escribas y deja la abierta tal como estaba."
+  },
+  "exploreView": {
+    "title": "Tabla o gráfico",
+    "body": "El mismo resultado como cuadrícula o como gráfico. Cambiar de vista no vuelve a ejecutar nada. Las exploraciones guardadas recuerdan el tipo de gráfico elegido."
+  },
+  "exploreChartType": {
+    "title": "Tipo de gráfico",
+    "body": "Las barras comparan categorías, las líneas siguen una tendencia, las barras apiladas muestran cómo suman las partes y el área rellena bajo una línea. La elección se guarda con la exploración."
+  },
+  "askThroughModel": {
+    "title": "Modelo semántico",
+    "body": "Un modelo semántico une tablas y define las medidas una sola vez, así una pregunta usa los mismos números en todas partes. Ábrelo para preguntar con palabras o construir la consulta."
+  },
+  "previewChart": {
+    "title": "Gráfico de la vista previa",
+    "body": "Se dibuja a partir del resultado: una fecha para agrupar da una línea y una categoría da barras. Sin agrupación o con varias, solo se muestra la tabla."
+  },
+  "askWords": {
+    "title": "Pregunta con palabras",
+    "body": "Escribe una pregunta; un modelo de IA propone una consulta sobre las medidas y columnas de este modelo y nuestro servidor la ejecuta. Nunca ve tus filas y no se guarda nada."
+  },
+  "askRequest": {
+    "title": "Consulta propuesta",
+    "body": "Las medidas, agrupación, filtros y orden que eligió el modelo de IA, en palabras y como JSON. Es una propuesta: revísala antes de fiarte de los números."
+  },
+  "askOpenBuilder": {
+    "title": "Abrir en el constructor",
+    "body": "Copia la consulta propuesta en el constructor de la vista previa para que la cambies y la ejecutes tú. No se guarda ni se ejecuta nada por ti."
+  },
+  "colRole": {
+    "title": "Rol de la columna",
+    "body": "Dimensión: algo por lo que agrupar. Medida: un número que se suma. Fecha: una fecha para agrupar por periodo. Clave: un id que enlaza tablas. Una medida debe ser numérica y una fecha, una columna de fecha."
+  },
+  "colLabel": {
+    "title": "Etiqueta de la columna",
+    "body": "El nombre amigable que se muestra en los resultados en lugar del nombre de la columna. Déjala vacía para conservar el nombre."
+  },
+  "colHidden": {
+    "title": "Columna oculta",
+    "body": "Una columna oculta sigue en el modelo, así que las medidas pueden usarla, pero no se ofrece a quien construye o hace preguntas."
+  },
+  "measureCurrency": {
+    "title": "Moneda",
+    "body": "Código de tres letras como EUR o USD, que se muestra tras los valores de dinero. Solo para medidas cuya unidad es dinero."
+  },
+  "measureDecimals": {
+    "title": "Decimales",
+    "body": "Cuántos decimales muestran los resultados de esta medida, de 0 a 6. Vacío deja que la app elija: ninguno en enteros, dos en el resto."
+  },
+  "measureDescription": {
+    "title": "Descripción de la medida",
+    "body": "Una frase corta sobre lo que cuenta la medida. Las preguntas con palabras la leen, así que menciona periodos como acumulado del año o crecimiento."
+  },
+  "measureFilters": {
+    "title": "Filtros de la medida",
+    "body": "Las filas que no cumplen se dejan fuera solo de esta medida, por ejemplo solo pedidos pagados. Mismos filtros que Explorar: columna, comparación y valor."
+  }
+}

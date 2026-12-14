@@ -1694,7 +1694,70 @@
     "run": "Ejecutar",
     "rowCount": "Filas: {{count}}",
     "truncated": "se muestran las primeras filas",
-    "usedMetrics": "Métricas gobernadas usadas: {{list}}"
+    "usedMetrics": "Métricas gobernadas usadas: {{list}}",
+    "chart": "Gráfico",
+    "noChart": "Este resultado no tiene gráfico: un gráfico necesita una fecha o una categoría para agrupar. La tabla muestra todo.",
+    "currency": "Moneda",
+    "decimals": "Decimales",
+    "measureFilters": "Contar solo las filas donde",
+    "keptFilters": "Se conservan tal cual {{count}} filtro(s) sobre partes de fecha.",
+    "filtersNeedSource": "Elige una tabla con un origen de datos para añadir filtros.",
+    "columns": {
+      "title": "Columnas de {{entity}}",
+      "count": "Columnas: {{count}}",
+      "auto": "todas las columnas, roles por defecto",
+      "pickSource": "Elige primero un origen de datos para ver sus columnas.",
+      "autoHint": "Sin lista se usan todas las columnas con un rol por defecto: los números son medidas, las fechas son fechas y el resto son dimensiones.",
+      "customize": "Definir roles de columnas",
+      "misfit": "Estas columnas ya no encajan con su rol: {{list}}. Una medida debe ser numérica y una fecha debe ser una columna de fecha.",
+      "role": "Rol",
+      "hidden": "Oculta",
+      "roleOf": "Rol de {{name}}",
+      "labelOf": "Etiqueta de {{name}}",
+      "hiddenOf": "Ocultar {{name}}",
+      "removeOf": "Quitar {{name}}",
+      "add": "Añadir una columna",
+      "roles": {
+        "dimension": "Dimensión",
+        "measure": "Medida",
+        "date": "Fecha",
+        "key": "Clave"
+      },
+      "kinds": {
+        "numeric": "número",
+        "categorical": "texto",
+        "boolean": "sí/no",
+        "datetime": "fecha"
+      }
+    },
+    "ask": {
+      "title": "Pregunta con palabras",
+      "unavailable": "Este espacio no tiene un modelo de IA configurado, así que las preguntas con palabras están desactivadas. Usa la vista previa de abajo: elige medidas y una agrupación y ejecútala.",
+      "hint": "Escribe una pregunta sobre las medidas y columnas de este modelo. El modelo de IA solo propone una consulta; la ves antes de usarla y no se guarda nada.",
+      "question": "Tu pregunta",
+      "placeholder": "Por ejemplo: ingresos por mes de este año",
+      "asking": "Preguntando...",
+      "send": "Preguntar",
+      "vocabulary": "¿Sobre qué puedo preguntar?",
+      "vocabMeasures": "Medidas: {{list}}",
+      "vocabColumns": "Columnas: {{list}}",
+      "unanswerable": "Este modelo no puede responder a esa pregunta.",
+      "request": "La consulta propuesta",
+      "openBuilder": "Abrir en el constructor",
+      "advisory": "Es una propuesta. Abrirla en el constructor solo rellena la vista previa; tú decides si la ejecutas.",
+      "loaded": "El constructor se rellenó desde una pregunta. Revísalo y ejecútalo.",
+      "extras": "También de la pregunta: {{dims}} agrupación(es) más, {{filters}} filtro(s), {{order}} orden(es).",
+      "clearExtras": "Quitar estos",
+      "words": {
+        "measures": "Medidas",
+        "groupBy": "Agrupado por",
+        "filters": "Filtros",
+        "order": "Ordenado por",
+        "limit": "Hasta filas",
+        "asc": "ascendente",
+        "desc": "descendente"
+      }
+    }
   },
   "scheduledReports": {
     "title": "Informes programados y alertas",

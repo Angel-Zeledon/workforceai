@@ -37,6 +37,7 @@ import enTransforms from '@/i18n/locales/en/transforms.json';
 import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
 import enHelpBidash from '@/i18n/locales/en/help/bidash.json';
+import enHelpBisem from '@/i18n/locales/en/help/bisem.json';
 import enHelpData from '@/i18n/locales/en/help/data.json';
 import enHelpInbox from '@/i18n/locales/en/help/inbox.json';
 import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
@@ -95,6 +96,7 @@ import esTransforms from '@/i18n/locales/es/transforms.json';
 import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
 import esHelpBidash from '@/i18n/locales/es/help/bidash.json';
+import esHelpBisem from '@/i18n/locales/es/help/bisem.json';
 import esHelpData from '@/i18n/locales/es/help/data.json';
 import esHelpInbox from '@/i18n/locales/es/help/inbox.json';
 import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
@@ -176,6 +178,7 @@ export const en = {
     platform: enHelpPlatform,
     automl: enHelpAutoml,
     bidash: enHelpBidash,
+    bisem: enHelpBisem,
     data: enHelpData,
     inbox: enHelpInbox,
     deploy: enHelpDeploy,
@@ -241,6 +244,7 @@ export const es: Record<Namespace, ResourceKey> = {
     platform: esHelpPlatform,
     automl: esHelpAutoml,
     bidash: esHelpBidash,
+    bisem: esHelpBisem,
     data: esHelpData,
     inbox: esHelpInbox,
     deploy: esHelpDeploy,

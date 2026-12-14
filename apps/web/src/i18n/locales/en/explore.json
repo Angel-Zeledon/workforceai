@@ -156,11 +156,22 @@
   },
   "save": {
     "name": "Name to save",
-    "action": "Save"
+    "action": "Save",
+    "update": "Update saved",
+    "copy": "Save as copy",
+    "updatedNote": "\"{{name}}\" was updated with the current fields."
   },
   "saved": {
     "title": "Saved explorations",
-    "delete": "Delete {{name}}"
+    "delete": "Delete {{name}}",
+    "rename": "Rename {{name}}",
+    "renameField": "New name for {{name}}",
+    "renameSave": "Rename",
+    "renameCancel": "Cancel",
+    "owner": "Owner: {{name}}",
+    "noOwner": "No owner",
+    "updated": "updated {{date}}",
+    "ownerNote": "Only the owner of an exploration or a workspace admin can rename or update it."
   },
   "grid": {
     "label": "Result table",
@@ -170,5 +181,28 @@
     "empty": "(empty)",
     "noRows": "No rows match.",
     "help": "Reading the result"
+  },
+  "chart": {
+    "empty": "There is nothing to draw for this result.",
+    "legend": "Series",
+    "typeLabel": "Chart type",
+    "types": {
+      "bar": "Bars",
+      "line": "Lines",
+      "stacked_bar": "Stacked bars",
+      "area": "Area",
+      "funnel": "Funnel"
+    },
+    "summary": "{{title}}: {{type}} chart, {{points}} points, series {{series}}, values from {{min}} to {{max}}.",
+    "funnelSummary": "{{title}}: funnel with the steps {{steps}}.",
+    "truncatedSeries": "Only the first series are drawn.",
+    "clippedPoints": "Showing the first {{shown}} points; {{count}} more are in the table.",
+    "ofFirst": "{{pct}} of the first step",
+    "ofPrev": "{{pct}} of the previous step"
+  },
+  "view": {
+    "label": "Show the result as",
+    "table": "Table",
+    "chart": "Chart"
   }
 }

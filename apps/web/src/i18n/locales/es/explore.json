@@ -156,11 +156,22 @@
   },
   "save": {
     "name": "Nombre para guardar",
-    "action": "Guardar"
+    "action": "Guardar",
+    "update": "Actualizar la guardada",
+    "copy": "Guardar como copia",
+    "updatedNote": "\"{{name}}\" se actualizó con los campos actuales."
   },
   "saved": {
     "title": "Exploraciones guardadas",
-    "delete": "Eliminar {{name}}"
+    "delete": "Eliminar {{name}}",
+    "rename": "Renombrar {{name}}",
+    "renameField": "Nuevo nombre para {{name}}",
+    "renameSave": "Renombrar",
+    "renameCancel": "Cancelar",
+    "owner": "Propietario: {{name}}",
+    "noOwner": "Sin propietario",
+    "updated": "actualizada el {{date}}",
+    "ownerNote": "Solo el propietario de una exploración o un administrador del espacio puede renombrarla o actualizarla."
   },
   "grid": {
     "label": "Tabla de resultados",
@@ -170,5 +181,28 @@
     "empty": "(vacío)",
     "noRows": "Ninguna fila coincide.",
     "help": "Cómo leer el resultado"
+  },
+  "chart": {
+    "empty": "No hay nada que dibujar para este resultado.",
+    "legend": "Series",
+    "typeLabel": "Tipo de gráfico",
+    "types": {
+      "bar": "Barras",
+      "line": "Líneas",
+      "stacked_bar": "Barras apiladas",
+      "area": "Área",
+      "funnel": "Embudo"
+    },
+    "summary": "{{title}}: gráfico de {{type}}, {{points}} puntos, series {{series}}, valores de {{min}} a {{max}}.",
+    "funnelSummary": "{{title}}: embudo con los pasos {{steps}}.",
+    "truncatedSeries": "Solo se dibujan las primeras series.",
+    "clippedPoints": "Se muestran los primeros {{shown}} puntos; {{count}} más están en la tabla.",
+    "ofFirst": "{{pct}} del primer paso",
+    "ofPrev": "{{pct}} del paso anterior"
+  },
+  "view": {
+    "label": "Mostrar el resultado como",
+    "table": "Tabla",
+    "chart": "Gráfico"
   }
 }
