@@ -94,7 +94,7 @@ def _wait(fn, what: str, seconds: float = 60.0):
 
 def test_agent_trains_from_code_registers_and_serves(world: World, live: str) -> None:
     pytest.importorskip("sklearn")
-    assert (SDK / "mlflow_es" / "tracking.py").is_file()
+    assert (SDK / "mlflow_es" / "tracking" / "_job.py").is_file()
     from pycaret_server.agents.client import run_agent
 
     w = world

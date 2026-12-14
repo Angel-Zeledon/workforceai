@@ -96,7 +96,7 @@ class AutoMLSettings:
         }
 
 
-def _bad(field: str, message: str) -> ApiError:
+def _invalid(field: str, message: str) -> ApiError:
     return ApiError(422, "automl_setting_invalid", message, field=field)
 
 
@@ -104,7 +104,7 @@ def _int_in(raw: Any, field: str, lo: int, hi: int) -> int | None:
     if raw is None:
         return None
     if isinstance(raw, bool) or not isinstance(raw, int) or not lo <= raw <= hi:
-        raise _bad(field, f"automl.{field} must be a whole number from {lo} to {hi}")
+        raise _invalid(field, f"automl.{field} must be a whole number from {lo} to {hi}")
     return raw
 
 
@@ -113,10 +113,10 @@ def parse(raw: Any) -> AutoMLSettings | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
-        raise _bad("automl", "automl must be an object")
+        raise _invalid("automl", "automl must be an object")
     unknown = set(raw) - {"mode", "max_minutes", "max_models", "early_stopping"}
     if unknown:
-        raise _bad(sorted(unknown)[0], f"automl has no setting {sorted(unknown)[0]!r}")
+        raise _invalid(sorted(unknown)[0], f"automl has no setting {sorted(unknown)[0]!r}")
     mode = raw.get("mode", "manual")
     if mode not in MODES:
         raise ApiError(
@@ -132,11 +132,11 @@ def parse(raw: Any) -> AutoMLSettings | None:
     stop = raw.get("early_stopping")
     if stop is not None:
         if not isinstance(stop, dict):
-            raise _bad("early_stopping", "automl.early_stopping must be an object")
+            raise _invalid("early_stopping", "automl.early_stopping must be an object")
         patience = _int_in(stop.get("patience", 3), "patience", MIN_PATIENCE, MAX_PATIENCE)
         delta = stop.get("min_delta", 0.0)
         if isinstance(delta, bool) or not isinstance(delta, (int, float)) or not 0 <= delta <= 1:
-            raise _bad("min_delta", "automl.early_stopping.min_delta must be from 0 to 1")
+            raise _invalid("min_delta", "automl.early_stopping.min_delta must be from 0 to 1")
         min_delta = float(delta)
     return AutoMLSettings(mode, max_minutes, max_models, patience, min_delta)
 

@@ -89,7 +89,8 @@ const DATE = /[A-Z][a-z]{2} \d{1,2}, \d{4}/;
 /** Byte sizes from `formatBytes`: number + universal unit symbol. */
 const BYTES = /(\/ )?[\d.,]+ (B|KB|MB|GB|TB)/;
 /** Product names shown as connector kinds. */
-const PRODUCTS = ['PostgreSQL', 'MySQL', 'SQL Server', 'Oracle', 'Amazon Redshift', 'Snowflake', 'BigQuery', 'Shopify', 'WooCommerce', 'HubSpot', 'Klaviyo', 'Holded'];
+const PRODUCTS = ['PostgreSQL', 'MySQL', 'SQL Server', 'Oracle', 'Amazon Redshift', 'Snowflake', 'BigQuery', 'Shopify', 'WooCommerce', 'HubSpot', 'Klaviyo', 'Holded',
+  'Spark / Databricks', 'Databricks SQL', 'Google Cloud Storage', 'Azure Blob / ADLS Gen2', 'Hugging Face', 'Weights & Biases', 'Comet'];
 /** Technical example values in the connection-form placeholders. */
 const EXAMPLE_VALUES = ['localhost', 'pycaret', 'public', 'org-account', 'PUBLIC'];
 

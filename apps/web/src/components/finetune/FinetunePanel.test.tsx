@@ -102,7 +102,7 @@ describe('FinetunePanel', () => {
     expect(screen.getByText('Prompt column')).toBeInTheDocument();
     expect(screen.queryByText('Text column')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/Method/), 'hosted');
-    expect(screen.getByText(/^Provider/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Provider/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/Method/), 'classification');
     expect(screen.getByText(/GPU agent/)).toBeInTheDocument();
   });

@@ -196,11 +196,12 @@ def test_register_data_source_accepts_every_driver_kind_and_rejects_the_rest(
     headers = _auth(_bootstrap(client))
     ws = _workspace_id(client, headers)
     url = f"/api/v1/workspaces/{ws}/data-sources"
-    for kind in ("postgres", "mysql", "http", "snowflake"):
+    # Every kind with a registered driver is registrable (s3 has the object-storage driver).
+    for kind in ("postgres", "mysql", "http", "snowflake", "s3"):
         r = client.post(url, headers=headers, json={"name": f"ds-{kind}", "kind": kind})
         assert r.status_code == 201, (kind, r.text)
-    # No s3 driver exists, so s3 must not be registrable; uploads have their own routes.
-    for kind in ("s3", "csv_upload", "nonsense"):
+    # Uploads have their own routes; unknown kinds have no driver.
+    for kind in ("csv_upload", "nonsense"):
         r = client.post(url, headers=headers, json={"name": f"bad-{kind}", "kind": kind})
         assert r.status_code == 400, kind
 
@@ -477,6 +478,7 @@ def test_connection_test_success_and_invalid_name(client: TestClient, monkeypatc
         "ok": True,
         "error": None,
         "error_code": None,
+        "warnings": [],
     }
 
     class _BadPort(_FakeDriver):

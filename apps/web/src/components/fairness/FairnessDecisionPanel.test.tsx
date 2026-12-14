@@ -221,13 +221,13 @@ describe('<CustomGroupsEditor> inside the panel', () => {
     await userEvent.click(await screen.findByRole('button', { name: /define your own groups/i }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name of this grouping' }), 'young north');
     await userEvent.type(screen.getByRole('textbox', { name: 'Group name' }), 'young north');
-    const cols = screen.getAllByRole('textbox', { name: 'Column' });
+    const cols = screen.getAllByRole('combobox', { name: 'Column' });
     const vals = screen.getAllByRole('textbox', { name: 'Value' });
     await userEvent.type(cols[0], 'age');
     await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'Operator' })[0], 'lt');
     await userEvent.type(vals[0], '26');
     await userEvent.click(screen.getByRole('button', { name: 'Add a rule' }));
-    await userEvent.type(screen.getAllByRole('textbox', { name: 'Column' })[1], 'region');
+    await userEvent.type(screen.getAllByRole('combobox', { name: 'Column' })[1], 'region');
     await userEvent.type(screen.getAllByRole('textbox', { name: 'Value' })[1], 'North');
   }
 
@@ -266,7 +266,7 @@ describe('<CustomGroupsEditor> inside the panel', () => {
     await userEvent.click(await screen.findByRole('button', { name: /define your own groups/i }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name of this grouping' }), 'g');
     await userEvent.type(screen.getByRole('textbox', { name: 'Group name' }), 'core');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Column' }), 'region');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Column' }), 'region');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Operator' }), 'in');
     expect(screen.getByRole('button', { name: 'Preview group sizes' })).toBeDisabled();
     await userEvent.type(screen.getByRole('textbox', { name: 'Value' }), 'N, S');

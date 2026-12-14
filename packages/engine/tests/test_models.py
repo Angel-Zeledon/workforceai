@@ -66,7 +66,13 @@ def _unwrap_pipeline(obj):
         return inner
 
     if isinstance(obj, SkPipeline):
-        return obj.steps[-1][1]
+        obj = obj.steps[-1][1]
+    # Clusterers/detectors without a native ``predict`` are wrapped so they can label
+    # or score new rows (core/inductive.py); the registry predicates match the bare model.
+    from pycaret.core.inductive import NearestTrainingRowClusterer, TabularDetector
+
+    if isinstance(obj, (NearestTrainingRowClusterer, TabularDetector)):
+        return obj.estimator
     return obj
 
 

@@ -743,7 +743,7 @@ def test_nginx_routes_tracking_and_the_protocol_prefix_to_the_api() -> None:
     assert "proxy_pass http://pycaret_api;" in blocks["/api/"]
     assert "/api/2.0/".startswith("/api/")
     # File uploads may exceed the 8 MB default body size.
-    files = blocks["~ ^/api/v1/tracking/runs/[^/]+/files/"]
+    files = blocks[r"~ ^/api/(v1/tracking/runs/[^/]+/files/|2\.0/mlflow-artifacts/artifacts/)"]
     assert "client_max_body_size 55m;" in files and "proxy_pass http://pycaret_api;" in files
     assert "client_body_timeout 30s;" in files and "limit_conn tracking_uploads" in files
     assert "limit_conn_zone $binary_remote_addr zone=tracking_uploads" in conf

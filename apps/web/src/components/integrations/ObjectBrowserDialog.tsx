@@ -77,7 +77,10 @@ export function ObjectBrowserDialog({
     queryFn: () => dataSourcesApi.list(workspaceId),
     enabled: open,
   });
-  const suggested = picked ? picked.path.replace(/\/$/, '').split(/[/.]/).filter(Boolean).slice(-1)[0] ?? '' : '';
+  // Last path segment without its extension: reports/top.csv -> top, sales/ -> sales.
+  const suggested = picked
+    ? (picked.path.replace(/\/$/, '').split('/').filter(Boolean).pop() ?? '').replace(/\.[A-Za-z0-9]{1,8}$/, '')
+    : '';
   const finalName = name.trim() || suggested;
   const problem = picked ? nameProblemFor(finalName, existing.data, t) : null;
 

@@ -29,6 +29,8 @@ def _plain_job_rows(monkeypatch):
 
     monkeypatch.setattr(submit, "_submitter", submit.DbJobSubmitter())
     monkeypatch.setattr(submit, "_explicit", True)
+    # test_job_validation posts 11 jobs (rejected ones count); the default cap is 10 an hour.
+    monkeypatch.setenv("PYCARET_FINETUNE_CREATE_PER_HOUR", "100")
 API = "/api/v1"
 
 

@@ -107,7 +107,10 @@ describe('HuggingFaceImportDialog', () => {
     m.preview.mockResolvedValue(card({ gated: 'manual', configs: ['en', 'es'] }));
     const user = userEvent.setup();
     renderDialog();
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Access token' }), 'hf1');
+    const token = await screen.findByRole('combobox', { name: 'Access token' });
+    // The connections load after the box renders.
+    await waitFor(() => expect(token.querySelector('option[value="hf1"]')).not.toBeNull());
+    await user.selectOptions(token, 'hf1');
     await user.type(screen.getByLabelText('Repository'), 'org/data');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     expect(await screen.findByText(/Gated/)).toBeInTheDocument();

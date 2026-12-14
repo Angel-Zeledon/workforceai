@@ -111,6 +111,17 @@ def drivers_columns(df: pd.DataFrame, m: Resolved, kinds: dict[str, str]) -> dic
         if s["aggregation"] == "sum":
             v = expr.evaluate(expr.parse(s["expression"]), df)
             return v.where(mask, 0.0).fillna(0.0), True
+        if s["aggregation"] == "count_distinct":
+            # Adds up across segments only when every value of the column appears once (an
+            # order id in a table with one row per order); otherwise a segment split would
+            # count the same value twice.
+            col = s.get("column")
+            if not col or col not in df.columns:
+                return None
+            vals = df[col]
+            if vals.notna().sum() != vals.nunique(dropna=True):
+                return None
+            return (mask & vals.notna()).astype(float), True
         if s["aggregation"] == "avg":
             v = expr.evaluate(expr.parse(s["expression"]), df)
             return v.where(mask & v.notna(), 0.0), False
@@ -139,5 +150,7 @@ def drivers_compatible(m: Resolved) -> bool:
     if m.spec["aggregation"] in ok:
         return True
     if m.spec["aggregation"] == "ratio":
-        return all(c.spec["aggregation"] in {"sum", "count"} for c in m.components.values())
+        return all(
+            c.spec["aggregation"] in {"sum", "count", "count_distinct"} for c in m.components.values()
+        )
     return False

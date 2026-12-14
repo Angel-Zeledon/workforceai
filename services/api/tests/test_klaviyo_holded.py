@@ -295,7 +295,11 @@ def test_governed_push_to_klaviyo_opt_out_unsubscribed_control_and_clearing(worl
     }
     preview = _push(w, dep, body).json()
     assert preview["counts"]["opted_out"] == 1 and preview["counts"]["to_write"] == N - 1
-    assert preview["fields"] == {"score": "mymlflow_score", "decision": "mymlflow_decision"}
+    assert preview["fields"] == {
+        "score": "mymlflow_score",
+        "decision": "mymlflow_decision",
+        "reasons": None,
+    }
     run = _real(w, dep, body)
     c = run["counts"]
     assert run["status"] == "succeeded", run

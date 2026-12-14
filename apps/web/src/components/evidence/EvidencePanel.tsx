@@ -99,7 +99,7 @@ function PackRow({ pack }: { pack: EvidencePack }) {
 export function EvidencePanel({ deploymentId }: { deploymentId: string }) {
   const { t, i18n } = useTranslation('deploy');
   const qc = useQueryClient();
-  const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
+  const lang: 'en' | 'es' = i18n.language?.startsWith('es') ? 'es' : 'en';
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>('90');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');

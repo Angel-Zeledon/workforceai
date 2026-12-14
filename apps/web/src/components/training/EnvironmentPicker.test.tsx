@@ -48,7 +48,8 @@ describe('<EnvironmentPicker>', () => {
 
   it('explains an archived choice', async () => {
     render(<Harness initial="e0" />);
-    expect(await screen.findByRole('status')).toHaveTextContent('torch-gpu v1');
+    // The harness's <output> is also a status: look at the note under the box.
+    expect(await screen.findByText(/torch-gpu v1/, { selector: 'p[role="status"]' })).toBeInTheDocument();
   });
 
   it('asks for a name and a spec before saving', async () => {

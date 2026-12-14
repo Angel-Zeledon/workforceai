@@ -29,6 +29,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 /** Translator for keys built at run time (the catalogue test checks them). */
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -205,17 +206,14 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="field inline-flex items-center gap-1">
-              {t('metrics.synonymsEn')} <HelpTip id="data.metricSynonyms" />
-            </span>
+          <HelpLabel help="data.metricSynonyms" label={<span className="field inline-flex items-center gap-1">{t('metrics.synonymsEn')}</span>} className="block space-y-1">
             <input
               value={f.synonymsEn}
               onChange={(e) => set({ synonymsEn: e.target.value })}
               placeholder={t('metrics.synonymsPlaceholderEn')}
               className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] dark:border-ink-600 dark:bg-ink-900"
             />
-          </label>
+          </HelpLabel>
           <label className="block space-y-1">
             <span className="field">{t('metrics.synonymsEs')}</span>
             <input
@@ -239,10 +237,7 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
             />
           </div>
           {needsFormula && (
-            <label className="block space-y-1">
-              <span className="field inline-flex items-center gap-1">
-                {t('metrics.formula')} <HelpTip id="data.metricFormula" />
-              </span>
+            <HelpLabel help="data.metricFormula" label={<span className="field inline-flex items-center gap-1">{t('metrics.formula')}</span>} className="block space-y-1">
               <input
                 value={f.expression}
                 onChange={(e) => set({ expression: e.target.value })}
@@ -251,7 +246,7 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
                 maxLength={300}
                 className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 font-mono text-[13px] dark:border-ink-600 dark:bg-ink-900"
               />
-            </label>
+            </HelpLabel>
           )}
           {f.aggregation === 'count_distinct' && (
             <div className="space-y-1">

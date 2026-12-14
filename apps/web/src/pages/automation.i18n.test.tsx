@@ -89,7 +89,7 @@ describe('automation pages render no raw literals', () => {
       ],
     });
     renderAt(<Schedules />, 'schedules');
-    await screen.findByText(pseudo('Every hour'));
+    await screen.findAllByText(pseudo('Every hour')); // two schedules run hourly
     expect(screen.getAllByText(pseudo('Pipeline run (schedule trigger)')).length).toBeGreaterThan(0);
     expect(screen.queryByText(pseudo('Other task'))).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(pseudo('Kind')), 'batch_predict');
@@ -119,7 +119,7 @@ describe('automation pages render no raw literals', () => {
   it('webhooks, empty and loaded', async () => {
     const { unmount } = renderAt(<Webhooks />, 'webhooks');
     await screen.findByText(pseudo('No webhooks yet — subscribe to platform events to integrate Slack, PagerDuty, or your own service.'));
-    expectNoRawLiterals(document.body, { allow: [/[a-z]+\.[a-z_]+/] });
+    expectNoRawLiterals(document.body, { allow: [/[a-z_]+\.[a-z_]+/] });
     unmount();
     m.webhooks.mockResolvedValue({
       items: [
@@ -130,7 +130,7 @@ describe('automation pages render no raw literals', () => {
     renderAt(<Webhooks />, 'webhooks');
     await screen.findByText('https://hooks.example.com/a');
     expectNoRawLiterals(document.body, {
-      allow: [/[a-z]+\.[a-z_]+/, /https:\/\/hooks\.example\.com\/[ab]/, DATE],
+      allow: [/[a-z_]+\.[a-z_]+/, /https:\/\/hooks\.example\.com\/[ab]/, DATE],
     });
   });
 
