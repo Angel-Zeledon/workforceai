@@ -195,7 +195,7 @@ describe('DeployTargets', () => {
     await user.type(within(dialog).getByLabelText(/Region/), 'eu-west-1');
     await user.type(within(dialog).getByLabelText(/Execution role ARN/), 'arn:aws:iam::123456789012:role/sm');
     expect(within(dialog).getByRole('button', { name: 'Connect' })).toBeDisabled();
-    await user.click(within(dialog).getByLabelText('Use the server\'s own credentials'));
+    await user.click(within(dialog).getByLabelText(/Use the server's own credentials/));
     expect(within(dialog).queryByLabelText(/Secret access key/)).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Connect' })).toBeEnabled();
   });
@@ -206,7 +206,7 @@ describe('DeployTargets', () => {
     mount();
     await user.click(await screen.findByRole('button', { name: 'Connect target' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByLabelText('Use the server\'s own credentials')).toBeNull();
+    expect(within(dialog).queryByLabelText(/Use the server's own credentials/)).toBeNull();
   });
 
   it('deploys a model with only the autoscale metrics of the target and shows the monitor key once', async () => {

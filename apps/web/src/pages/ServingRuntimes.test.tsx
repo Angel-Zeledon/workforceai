@@ -191,7 +191,7 @@ describe('ServingRuntimes', () => {
     await user.type(within(dialog).getByLabelText('Model (name or path)'), 'meta/llama');
     await user.type(within(dialog).getByLabelText('Max context length'), '4096');
     await user.selectOptions(within(dialog).getByLabelText('Quantization'), 'awq');
-    await user.selectOptions(within(dialog).getByLabelText(/GPU pool/), 'gp-1');
+    await user.selectOptions(within(dialog).getByLabelText('GPU pool'), 'gp-1');
     await user.click(save);
     await waitFor(() => expect(createMock).toHaveBeenCalled());
     expect(createMock.mock.calls[0]![1]).toMatchObject({
