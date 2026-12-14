@@ -53,7 +53,7 @@ function row(over: Partial<FleetRow> & { slug: string }): FleetRow {
     slo: { state: 'ok', p95_target_ms: 200, error_target: 0.01, breached_at: null },
     budget: { window_days: 30, target_error_rate: 0.01, requests: 1000, errors: 2, allowed_errors: 10, remaining_pct: 80, burn_1h: 0.2, burn_6h: 0.1, state: 'ok' },
     latency: { p50_ms: 20, p95_ms: 90 },
-    traffic: { requests_30d: 1000, errors_30d: 2, error_rate_30d: 0.002, requests_24h: 40, last_inference_at: '2026-12-14T08:00:00Z', total_requests: 1000, total_errors: 2 },
+    traffic: { requests_30d: 1000, errors_30d: 2, error_rate_30d: 0.002, last_inference_at: '2026-12-14T08:00:00Z', total_requests: 1000, total_errors: 2 },
     drift: { state: 'stable', metric: 'feature_psi_max', value: 0.05, window_start: null },
     alerts: { open: 0, latest: null },
     cost: { last_30_days: 12.5, this_month: 5, currency: 'USD', priced: true },

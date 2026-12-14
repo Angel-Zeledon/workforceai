@@ -157,7 +157,7 @@ def health_of(
     bud: dict[str, Any],
     alerts: int,
     runtime_state: str | None,
-    requests_24h: int,
+    idle: bool,
 ) -> str:
     """``critical`` | ``degraded`` | ``healthy`` | ``idle`` | ``paused``."""
     if d.status != "active":
@@ -166,7 +166,7 @@ def health_of(
         return "critical"
     if alerts or bud["state"] == "warning" or runtime_state in ("unreachable", "stopped", "exited"):
         return "degraded"
-    if requests_24h == 0 and not d.last_inference_at:
+    if idle:
         return "idle"
     return "healthy"
 
@@ -253,11 +253,8 @@ def rows(db: Session, workspace_id: str) -> list[dict[str, Any]]:
         p = pol.get(rt.id) if rt is not None else None
         c = counts.get(d.id, (0, 0, 0, 0, 0, 0))
         bud = B.compute(cfg.slo_error_rate if cfg is not None else None, *c)
-        n24 = (
-            int(d.inference_count or 0)
-            if (d.last_inference_at and _aware(d.last_inference_at) >= now - timedelta(hours=24))
-            else 0
-        )
+        last = _aware(d.last_inference_at)
+        idle = c[0] == 0 and (last is None or last < now - timedelta(days=7))
         rt_state = rt.status if rt is not None else None
         if rt is not None and p is not None and p.enabled and p.current_replicas == 0:
             rt_state = "scaled_to_zero"
@@ -297,7 +294,6 @@ def rows(db: Session, workspace_id: str) -> list[dict[str, Any]]:
                     "requests_30d": c[0],
                     "errors_30d": c[1],
                     "error_rate_30d": error_rate,
-                    "requests_24h": n24,
                     "last_inference_at": _iso(d.last_inference_at),
                     "total_requests": int(d.inference_count or 0),
                     "total_errors": int(d.error_count or 0),
@@ -319,7 +315,7 @@ def rows(db: Session, workspace_id: str) -> list[dict[str, Any]]:
                 "rollout_active": d.id in rolling,
                 "runbooks": int(rb_n.get(d.id, 0)),
                 "workflows": int(wf_n.get(d.id, 0)) + int(wf_n.get(None, 0)),
-                "health": health_of(d, slo_state, bud, len(al), rt_state, n24),
+                "health": health_of(d, slo_state, bud, len(al), rt_state, idle),
             }
         )
     return out

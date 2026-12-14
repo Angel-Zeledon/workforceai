@@ -485,3 +485,27 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - CHANGED: RBAC: tags `requests` (analysis.write) and `materialize` (data.write); overrides: triage routes `experiment.write`, comments `comment.write`, brief draft `llm.use`, materialisation schedule `schedule.manage`. Demo accounts cannot materialise.
 - DOCS: guide "Requests to data science" (en+es).
 - INTERNAL: migration `e56a92c1cb12` merges the four heads present after the analyst-sql, analyst-pivot and bi-rls merges (`b3d5f7a9c1e2`, `c4e6a8b0d2f5`, `c4e8a2d6f0b7`, `e7b3d9f1a5c8`) and creates `data_requests`, `data_request_events`, `materializations`. Tables live in `pycaret_server/requests/models.py`.
+
+## ops-fleet (wave 2, branch feat/w2-ops-fleet)
+
+Migration `033c7586aaf7` (down `e56a92c1cb12`): `fleet_actions`, `fleet_runbooks`, `fleet_runtime_autoscale`.
+
+### ADDED
+- **Fleet tab** on Deployments (`GET /workspaces/{ws}/fleet`): every endpoint with health, p95 and SLO target, 30-day error budget with 1 h / 6 h burn rate (one grouped SQL query for the whole fleet), drift, open alerts, cost, owner, runtime and replicas. Sort, filter, page; summary tiles.
+- **Batch actions with approval** (`POST /workspaces/{ws}/fleet/actions`): roll back, scale, pause, resume over many deployments / runtimes; `dry_run` plan; rollback, pause and any batch over one target wait for another approver (shown in the approvals inbox as `fleet_action`); each target runs alone; audit rows. Rollback calls the deployment rollback function (validation gate included).
+- **Platform autoscaler** (`ops_fleet/autoscale.py`, serving tick step): scale to zero after idle, wake on request, request-rate and latency targets for runtimes on a compute pool. Operator opt-in `PYCARET_FLEET_AUTOSCALER_ENABLED`, per-runtime switch; a controlled runtime is deployed without HPA / KEDA objects. CPU targets stay with the cluster HPA.
+- **K8s pod logs REST** (`GET /workspaces/{ws}/fleet/pods`, `.../pods/{pod}/logs`) for runtimes, pool nodes and notebook servers on a pool, admin only, restricted to pods carrying the workspace label, secrets masked; UI under Settings, Serving runtimes, "Scaling and logs".
+- **On-call runbooks** (`/workspaces/{ws}/runbooks`): match `slo_breach`, `monitor:<metric>`, `monitor:*`, `*`; they ride in the `deployment.slo_breached` and `monitor.alert` webhook payloads (`runbooks`) and show in the fleet row.
+- **"On breach run workflow X"**: pipedag trigger kinds `monitor_alert` (optionally one rule) and `slo_breach`, fired through the existing `fire()` (debounce, daily run quota); per-endpoint card in the fleet row; the pipelines Triggers panel offers the new kinds.
+- **Text and embedding drift view** (`GET /deployments/{id}/embedding-drift`): series from the monitor windows, watch / alarm guides; shown in the fleet row and on the Health tab.
+- Cost per endpoint (30 days) comes from the existing `cost_usage` rows.
+- **Evaluation caps**: `max_fleet_actions_per_day` 20, `max_fleet_action_targets` 10, `max_runbooks` 25, `max_breach_workflows` 5, `max_autoscale_policies` 3 (PlanLimits, PlanLimitsRead, four Usage rows).
+- DOCS: guides/deployments/fleet-operations en+es. Help tips (21) and `errors.json` codes en+es.
+
+### CHANGED
+- `serving_ops/manifests.kubernetes(..., controller=)` and `compute/manifests.serving_runtime(..., controller=)`; serving pods now carry the workspace / pool labels; `KubeClient.pod_log` takes `container` and `previous`; `MemoryKube.logs` for tests.
+- `serving_runtime` payload carries `compute_pool_id`; the gateway tells the autoscaler when a request finds no pod.
+- Pipedag trigger kinds `monitor_alert`, `slo_breach` (column stays 16 chars).
+
+### TESTS
+- `services/api/tests/test_ops_fleet.py`, `apps/web/src/components/fleet/fleet.test.tsx`, `TriggersPanel.test.tsx` (new kinds).

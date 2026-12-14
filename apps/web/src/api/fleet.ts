@@ -54,7 +54,6 @@ export interface FleetRow {
     requests_30d: number;
     errors_30d: number;
     error_rate_30d: number | null;
-    requests_24h: number;
     last_inference_at: string | null;
     total_requests: number;
     total_errors: number;
