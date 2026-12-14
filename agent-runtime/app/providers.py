@@ -24,15 +24,20 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-KNOWN_PROVIDERS: tuple[str, ...] = ("deepseek", "anthropic", "openai", "kimi", "gemini", "custom")
+# Self-hosted model servers speaking the OpenAI protocol (the customer runs them: vLLM, Ollama, LM Studio, Hugging Face TGI)
+# and Azure OpenAI (a cloud endpoint, private when the customer reaches it over Private Link). They are first-class providers
+# next to the cloud ones; what they can promise about retention and residency is decided in is_local_endpoint() below.
+SELF_HOSTED: tuple[str, ...] = ("vllm", "ollama", "lmstudio", "tgi")
+OPENAI_COMPAT_EXTRA: tuple[str, ...] = SELF_HOSTED + ("azure_openai",)
+KNOWN_PROVIDERS: tuple[str, ...] = ("deepseek", "anthropic", "openai", "kimi", "gemini", "custom") + OPENAI_COMPAT_EXTRA
 # Gemini first: it is the platform model when GEMINI_API_KEY is set. Only configured providers take part, so an
 # install without that key keeps the previous order (deepseek, anthropic, openai, kimi, custom).
-DEFAULT_ORDER: tuple[str, ...] = ("gemini", "deepseek", "anthropic", "openai", "kimi", "custom")
+DEFAULT_ORDER: tuple[str, ...] = ("gemini", "deepseek", "anthropic", "openai", "kimi", "custom") + OPENAI_COMPAT_EXTRA
 
 KIMI_BASE_URL = "https://api.moonshot.ai/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # Providers reached through an OpenAI-compatible endpoint (litellm prefix openai/ + base_url).
-_OPENAI_COMPATIBLE = ("kimi", "gemini", "custom")
+_OPENAI_COMPATIBLE = ("kimi", "gemini", "custom") + OPENAI_COMPAT_EXTRA
 DEFAULT_MODELS = {
     "anthropic": "anthropic/claude-sonnet-5-5",
     "deepseek": "deepseek/deepseek-chat",
@@ -40,12 +45,14 @@ DEFAULT_MODELS = {
     "kimi": "openai/kimi-k2-0905-preview",  # Moonshot speaks the OpenAI protocol: litellm prefix is openai/
     "gemini": "openai/gemini-3.6-flash",  # Google's OpenAI-compatible endpoint (gemini-3.5-flash routes here)
     "custom": "openai/custom-model",  # overridden by CUSTOM_LLM_MODEL
+    **{p: "openai/local-model" for p in OPENAI_COMPAT_EXTRA},  # overridden by <PROVIDER>_MODEL
 }
 _KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY",
-            "kimi": "KIMI_API_KEY", "gemini": "GEMINI_API_KEY", "custom": "CUSTOM_LLM_API_KEY"}
+            "kimi": "KIMI_API_KEY", "gemini": "GEMINI_API_KEY", "custom": "CUSTOM_LLM_API_KEY",
+            **{p: f"{p.upper()}_API_KEY" for p in OPENAI_COMPAT_EXTRA}}
 # litellm prefix per provider. Kimi and custom are OpenAI-compatible endpoints reached through base_url.
 _LITELLM_PREFIX = {"deepseek": "deepseek", "anthropic": "anthropic", "openai": "openai", "kimi": "openai",
-                   "gemini": "openai", "custom": "openai"}
+                   "gemini": "openai", "custom": "openai", **{p: "openai" for p in OPENAI_COMPAT_EXTRA}}
 
 
 def litellm_model(provider: str, name: str) -> str:
@@ -256,6 +263,11 @@ def _role_env(role: str) -> str:
 
 def _model_for(provider: str, first_in_order: bool) -> str:
     legacy = (os.getenv("MODEL") or "").strip()
+    if provider in OPENAI_COMPAT_EXTRA:
+        name = (os.getenv(f"{provider.upper()}_MODEL") or "").strip()
+        if not name:
+            return DEFAULT_MODELS[provider]
+        return name if name.startswith("openai/") else f"openai/{name}"
     if provider == "custom":
         name = (os.getenv("CUSTOM_LLM_MODEL") or "").strip()
         if not name:
@@ -287,11 +299,13 @@ def config_from_credential(cred: object) -> ProviderConfig | None:
         base = base or KIMI_BASE_URL
     if pid == "gemini":
         base = base or GEMINI_BASE_URL
-    if pid == "custom" and not base:
+    if (pid == "custom" or pid in OPENAI_COMPAT_EXTRA) and not base:
+        return None
+    if pid == "azure_openai" and not key:
         return None
     if pid == "deepseek" or pid == "anthropic":
         base = base if base else None  # a proxy/gateway is allowed but never required
-    if not key and pid != "custom":
+    if not key and pid != "custom" and pid not in SELF_HOSTED:
         return None
     return ProviderConfig(id=pid, model=litellm_model(pid, str(getattr(cred, "model", "") or "")),
                           api_key=key or "not-needed", base_url=base,
@@ -340,7 +354,10 @@ def classify_error(exc: BaseException) -> str:
 def global_order() -> tuple[str, ...]:
     order = list(_env_list("MODEL_PROVIDER_ORDER") or ())
     order = [p for p in order if p in KNOWN_PROVIDERS]
-    return tuple(order + [p for p in DEFAULT_ORDER if p not in order])
+    full = tuple(order + [p for p in DEFAULT_ORDER if p not in order])
+    if _truthy_env("PREFER_LOCAL_MODELS"):  # on-premise installs: the customer's own models answer first
+        return tuple(p for p in full if p in SELF_HOSTED) + tuple(p for p in full if p not in SELF_HOSTED)
+    return full
 
 
 def configured_providers() -> list[ProviderConfig]:
@@ -353,6 +370,11 @@ def configured_providers() -> list[ProviderConfig]:
         if p == "custom":
             base = (os.getenv("CUSTOM_LLM_BASE_URL") or "").strip() or None
             if not base:
+                continue
+            key = key or "not-needed"  # local servers often need no key
+        elif p in OPENAI_COMPAT_EXTRA:
+            base = (os.getenv(f"{p.upper()}_BASE_URL") or "").strip() or None
+            if not base or (p == "azure_openai" and not key):
                 continue
             key = key or "not-needed"  # local servers often need no key
         elif p == "kimi":
@@ -384,6 +406,8 @@ def default_provider(configs: list[ProviderConfig] | None = None) -> str:
 def effective_allowed(policy: ProviderPolicy) -> tuple[str, ...] | None:
     """Operator ceiling (ALLOWED_PROVIDERS) intersected with the request list. None = unrestricted."""
     env = _env_list("ALLOWED_PROVIDERS")
+    if offline_mode():  # air-gapped: nothing outside the customer's perimeter may answer, whatever the policy says
+        env = tuple(p for p in (env if env is not None else KNOWN_PROVIDERS) if p in OPENAI_COMPAT_EXTRA + ("custom",))
     req = policy.allowed
     if env is None:
         return req
@@ -444,6 +468,58 @@ def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[Pr
     return [by_id[p] for p in order]
 
 
+# ---- Local endpoints (on-premise) -----------------------------------------------------------------------------
+def _truthy_env(name: str) -> bool | None:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return None
+    return raw in {"1", "true", "yes", "on", "si"}
+
+
+def offline_mode() -> bool:
+    """OFFLINE_MODE=true: air-gapped install. Only endpoints inside the customer's perimeter may receive anything."""
+    return bool(_truthy_env("OFFLINE_MODE"))
+
+
+_PRIVATE_SUFFIXES = (".local", ".internal", ".lan", ".svc", ".cluster.local", ".intranet", ".home.arpa")
+
+
+def host_of(base_url: str | None) -> str:
+    return re.sub(r"^[a-z]+://", "", (base_url or "").strip().lower()).split("/", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0].strip("[]")
+
+
+def is_private_host(host: str) -> bool:
+    """Loopback, RFC1918/link-local/ULA address, localhost, a single-label name (a compose/Kubernetes service), a
+    private-DNS suffix or a name the operator listed in LOCAL_ENDPOINT_HOSTS / LOCAL_ENDPOINT_DOMAINS. No DNS lookup."""
+    import ipaddress
+
+    host = (host or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        pass
+    if host == "localhost" or "." not in host or host.endswith(_PRIVATE_SUFFIXES):
+        return True
+    if host in (_env_list("LOCAL_ENDPOINT_HOSTS") or ()):
+        return True
+    return any(host == d.lstrip(".") or host.endswith("." + d.lstrip(".")) for d in (_env_list("LOCAL_ENDPOINT_DOMAINS") or ()))
+
+
+def is_local_endpoint(cfg: ProviderConfig) -> bool:
+    """True when this provider is one of the self-hosted/Azure ids AND its endpoint is inside the customer's perimeter.
+    A self-hosted provider pointed at a public address is NOT local (it is just somebody's server: contract only, region
+    unknown). Azure OpenAI counts only over a private address or when the operator declares Private Link
+    (AZURE_OPENAI_PRIVATE=true), because its hostname looks public whatever the DNS behind it does."""
+    if cfg.id not in OPENAI_COMPAT_EXTRA:
+        return False
+    if cfg.id == "azure_openai" and _truthy_env("AZURE_OPENAI_PRIVATE") and is_azure_endpoint(cfg.base_url):
+        return True
+    return is_private_host(host_of(cfg.base_url))
+
+
 # ---- Zero retention per provider -------------------------------------------------------------------------------
 ZDR_REQUEST = "request"  # the request itself carries the provider's no-store control
 ZDR_CONTRACT = "contract"  # no per-request control: only a contract (attested by the organization) can promise it
@@ -468,7 +544,10 @@ def sends_store_false(cfg: ProviderConfig) -> bool:
         return False
     if cfg.id == "openai" and not cfg.base_url:
         return True
-    return is_azure_endpoint(cfg.base_url) and cfg.id in ("custom", "openai")
+    return is_azure_endpoint(cfg.base_url) and cfg.id in ("custom", "openai", "azure_openai")
+
+
+ZDR_LOCAL = "local"  # the model runs inside the customer's perimeter: nobody else ever receives the data
 
 
 def zdr_mode(cfg: ProviderConfig) -> str:
@@ -476,13 +555,15 @@ def zdr_mode(cfg: ProviderConfig) -> str:
     (`store: false`). Azure OpenAI gets the same field, but its 30-day abuse log is switched off per ACCOUNT (modified
     abuse monitoring), so it still needs the attestation. Anthropic, DeepSeek, Gemini, Kimi and custom endpoints have no
     per-request control at all: contract only (Anthropic ZDR addendum, an enterprise agreement, a self-hosted endpoint)."""
+    if is_local_endpoint(cfg):
+        return ZDR_LOCAL
     if cfg.id == "openai" and not cfg.base_url and sends_store_false(cfg):
         return ZDR_REQUEST
     return ZDR_CONTRACT
 
 
 def zdr_ok(cfg: ProviderConfig, policy: ProviderPolicy) -> bool:
-    return zdr_mode(cfg) == ZDR_REQUEST or cfg.id in policy.zdr_attested
+    return zdr_mode(cfg) in (ZDR_REQUEST, ZDR_LOCAL) or cfg.id in policy.zdr_attested
 
 
 # ---- Residency -------------------------------------------------------------------------------------------------
@@ -492,7 +573,14 @@ def provider_region(cfg: ProviderConfig, policy: ProviderPolicy) -> str:
     declared = dict(policy.provider_regions).get(cfg.id, "")
     if declared:
         return declared
-    return (os.getenv(f"PROVIDER_REGION_{cfg.id.upper()}") or "").strip().lower()
+    op = (os.getenv(f"PROVIDER_REGION_{cfg.id.upper()}") or "").strip().lower()
+    if op:
+        return op
+    # A model that really runs inside the customer's perimeter is where the customer says it is (ON_PREM_REGION, e.g. "mx"),
+    # or just "onprem". Never inherited by an endpoint that is not local: that one stays unknown (fail closed).
+    if is_local_endpoint(cfg):
+        return (os.getenv("ON_PREM_REGION") or "onprem").strip().lower()
+    return ""
 
 
 def region_ok(cfg: ProviderConfig, policy: ProviderPolicy) -> bool:
@@ -694,18 +782,11 @@ def temperature_for(provider: str, creativity: str = "") -> float:
 ERR_NO_VISION_PROVIDER = "no_vision_provider"  # stable: no allowed provider can see images (the call goes on as text)
 
 _VISION_DEFAULT = {"anthropic": True, "openai": True, "gemini": True, "deepseek": False, "kimi": False, "custom": False}
-_VISION_ENV = {"kimi": "KIMI_VISION", "custom": "CUSTOM_LLM_VISION", "deepseek": "DEEPSEEK_VISION",
+_VISION_ENV = {**{p: f"{p.upper()}_VISION" for p in OPENAI_COMPAT_EXTRA}, "kimi": "KIMI_VISION", "custom": "CUSTOM_LLM_VISION", "deepseek": "DEEPSEEK_VISION",
                "gemini": "GEMINI_VISION"}
 # OpenAI models without image input (the gpt-4o / gpt-4.1 / gpt-5 / o-series families see images).
 _OPENAI_TEXT_ONLY = re.compile(r"^(gpt-3\.5|gpt-4-0613|gpt-4-32k|o1-mini|o3-mini|text-|davinci|babbage)", re.I)
 _ANTHROPIC_TEXT_ONLY = re.compile(r"^claude-(instant|2)", re.I)
-
-
-def _truthy_env(name: str) -> bool | None:
-    raw = (os.getenv(name) or "").strip().lower()
-    if not raw:
-        return None
-    return raw in {"1", "true", "yes", "on", "si"}
 
 
 def vision_capable(cfg: ProviderConfig) -> bool:
