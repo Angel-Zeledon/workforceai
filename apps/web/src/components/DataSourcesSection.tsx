@@ -22,6 +22,8 @@ import { AddDataDialog } from './AddDataDialog';
 import type { AddDataTab } from './AddDataDialog';
 import { SourceOriginBadge } from './AddDataImport';
 import { useKindLabel } from './connectionForm.helpers';
+import { catalogApi } from '@/api/catalog';
+import { CertBadge } from '@/components/catalog/common';
 import { contractsApi } from '@/api/transforms';
 import { FreshnessPill } from '@/components/transforms/FreshnessPill';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
@@ -79,6 +81,13 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     retry: false,
   });
   const freshById = new Map((freshness.data ?? []).map((f) => [f.data_source_id, f]));
+  // Certified / deprecated badge per dataset (trusted-data catalog).
+  const certs = useQuery({
+    queryKey: ['catalog', workspaceId, 'badges'],
+    queryFn: () => catalogApi.list(workspaceId, { limit: 200 }),
+    retry: false,
+  });
+  const certById = new Map((certs.data?.items ?? []).map((i) => [i.id, i.certification]));
   const usage = useQuery({
     queryKey: ['data-sources', workspaceId, deleting?.id, 'usage'],
     queryFn: () => dataSourcesApi.usage((deleting as { id: string }).id),
@@ -246,6 +255,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                   {freshById.has(d.id) && freshById.get(d.id)?.status !== 'unknown' ? <FreshnessPill value={freshById.get(d.id)} /> : null}
+                  {certById.get(d.id) && certById.get(d.id) !== 'none' ? <CertBadge value={certById.get(d.id)!} /> : null}
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}/profile${projectQuery}`}
                     className={ROW_ACTION}

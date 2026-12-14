@@ -409,6 +409,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "compute-agents": "compute.manage",
         "customers": "analysis.write",
         "data-catalog": "connection.manage",
+        "catalog": "data.write",  # w2-catalog: notes, tags, certification, glossary (reads need workspace.read)
         "data-doctor": "data.write",
         "data-import": "data.write",
         "data-prep": "data.write",

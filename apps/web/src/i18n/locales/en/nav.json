@@ -97,7 +97,8 @@
     "costs": "Costs",
     "workflows": "Workflows",
     "schedules": "Schedules",
-    "settings": "Settings"
+    "settings": "Settings",
+    "catalog": "Data catalog"
   },
   "crumbs": {
     "workspaces": "Workspaces",
@@ -200,7 +201,8 @@
     "modelExtensions": "Custom metrics & estimators",
     "runCharts": "Run charts",
     "runChart": "Run chart",
-    "agent": "Agent"
+    "agent": "Agent",
+    "catalog": "Data catalog"
   },
   "serviceStatus": "Service status",
   "subItems": {

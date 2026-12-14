@@ -1,0 +1,119 @@
+{
+  "search": {
+    "title": "Búsqueda del catálogo",
+    "body": "Escribe palabras y el catálogo busca en nombres y descripciones de datasets, nombres y notas de columnas, etiquetas y términos del glosario, para hallar qué tabla tiene el correo de un cliente.",
+    "example": "correo del cliente"
+  },
+  "certification": {
+    "title": "Certificación",
+    "body": "Certificado significa que el responsable o un administrador respalda que los datos están descritos, tienen responsable y son fiables. Obsoleto significa que dejes de usarlo; puede indicar un reemplazo."
+  },
+  "sensitivity": {
+    "title": "Clase de sensibilidad",
+    "body": "Qué tanto cuidado pedir con una columna: datos personales, de salud, financieros, credenciales o confidenciales. Un dataset muestra la clase más protegida entre sus columnas."
+  },
+  "freshness": {
+    "title": "Frescura",
+    "body": "Hace cuánto se actualizaron los datos, frente al límite fijado en su contrato de datos. Desactualizado es más viejo que el límite; sin límite significa que el contrato no fija uno."
+  },
+  "tags": {
+    "title": "Etiquetas",
+    "body": "Rótulos cortos para agrupar datasets, como finanzas o diario. Son palabras en minúsculas; un dataset admite hasta 20."
+  },
+  "owner": {
+    "title": "Responsable",
+    "body": "La persona que responde por estos datos: contesta dudas y decide quién puede usarlos. Debe ser miembro del espacio de trabajo."
+  },
+  "steward": {
+    "title": "Custodio",
+    "body": "La persona que mantiene al día las descripciones, etiquetas y calidad de este dataset. Suele ser distinta del responsable."
+  },
+  "sort": {
+    "title": "Orden",
+    "body": "Ordena los resultados. Mejor coincidencia está disponible mientras buscas; el puntaje de confianza pone primero los datos más fiables."
+  },
+  "certNote": {
+    "title": "Nota de certificación",
+    "body": "Por qué respaldas estos datos o por qué se retiran. Se muestra junto a la insignia a todo el mundo."
+  },
+  "replacement": {
+    "title": "Reemplazo",
+    "body": "El dataset que la gente debe usar en su lugar. Quien abra el dataset obsoleto verá un enlace a él."
+  },
+  "about": {
+    "title": "Sobre un dataset",
+    "body": "Datos en lenguaje llano que ninguna herramienta puede deducir: qué son los datos, quién responde por ellos y cómo encontrarlos. Alimentan la búsqueda y el puntaje de confianza."
+  },
+  "description": {
+    "title": "Descripción del dataset",
+    "body": "Qué significa una fila y de dónde vienen los datos, en pocas líneas. Un dataset certificado necesita una."
+  },
+  "trustScore": {
+    "title": "Puntaje de confianza",
+    "body": "De 0 a 100 y totalmente explicado: frescura, contrato de datos, columnas descritas, responsable y custodio, y suites de validación. Las partes que no aplican no cuentan en el total."
+  },
+  "columns": {
+    "title": "Columnas",
+    "body": "Todas las columnas de la versión más reciente de los datos. Describe qué significan, clasifica su sensibilidad y vincula términos del glosario. Las columnas eliminadas conservan sus notas."
+  },
+  "columnDescription": {
+    "title": "Significado de la columna",
+    "body": "Qué contiene la columna, su unidad y cualquier trampa, por ejemplo importe en euros, antes de impuestos. La búsqueda lo lee."
+  },
+  "sensitivityClass": {
+    "title": "Sensibilidad de la columna",
+    "body": "Elige la clase que encaje con los valores. Usa las sugerencias de abajo para hallar rápido columnas probablemente personales o financieras."
+  },
+  "columnTerms": {
+    "title": "Términos del glosario de la columna",
+    "body": "Las palabras de negocio que definen esta columna. El mismo vínculo aparece en el glosario y en el linaje."
+  },
+  "suggestions": {
+    "title": "Sugerencias de sensibilidad",
+    "body": "Solo propuestas. Las reglas detectan nombres y valores de muestra comunes; el LLM, si lo pides, ve nombres y tipos de columnas pero nunca un valor."
+  },
+  "llmAdvice": {
+    "title": "Consejo del LLM",
+    "body": "Opcional. El LLM del espacio de trabajo recibe solo nombres de columnas y tipos de datos y propone clases. Tú apruebas cada una; nada cambia solo."
+  },
+  "glossary": {
+    "title": "Glosario",
+    "body": "Un significado acordado por palabra de negocio, como cliente activo. Vincula un término a las columnas, datasets y métricas que lo contienen para que todos los equipos lo lean igual."
+  },
+  "termName": {
+    "title": "Nombre del término",
+    "body": "La palabra como la dice la gente. Los nombres son únicos en un espacio de trabajo, sin importar mayúsculas."
+  },
+  "termDefinition": {
+    "title": "Definición del término",
+    "body": "El único significado acordado, incluida la forma de contarlo, para que dos paneles no discrepen."
+  },
+  "termSynonyms": {
+    "title": "Sinónimos",
+    "body": "Otras palabras para lo mismo, separadas por comas. La búsqueda encuentra el término por ellas."
+  },
+  "termStatus": {
+    "title": "Estado del término",
+    "body": "Borrador mientras se discute; aprobado cuando hay acuerdo."
+  },
+  "termTargets": {
+    "title": "Qué define un término",
+    "body": "Columnas, datasets y métricas que siguen este significado. Quitar un vínculo nunca elimina la columna."
+  },
+  "usage": {
+    "title": "Uso",
+    "body": "Vistas del dataset en los últimos 30 días y qué lo lee aguas abajo: experimentos, pipelines, paneles, consultas, modelos."
+  },
+  "lineage": {
+    "title": "Linaje y vínculos",
+    "body": "De dónde vino el dataset y qué depende de él. Añade un vínculo a mano cuando un notebook o herramienta lo lee sin dejar rastro."
+  },
+  "quotaTerms": {
+    "title": "Términos del glosario",
+    "body": "Cuántos términos de glosario tiene este espacio de trabajo, frente a lo que permite la evaluación."
+  },
+  "quotaLlm": {
+    "title": "Sugerencias de catálogo hoy",
+    "body": "Cuántas sugerencias de sensibilidad con LLM se pidieron hoy, frente a la cuota diaria de la evaluación."
+  }
+}

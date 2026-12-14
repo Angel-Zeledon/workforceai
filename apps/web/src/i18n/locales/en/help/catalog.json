@@ -1,0 +1,119 @@
+{
+  "search": {
+    "title": "Catalog search",
+    "body": "Type words and the catalog looks in dataset names and descriptions, column names and notes, tags and glossary terms, so you can find which table holds a customer email.",
+    "example": "customer email"
+  },
+  "certification": {
+    "title": "Certification",
+    "body": "Certified means the owner or an admin vouches that the data is described, owned and fit to rely on. Deprecated means stop using it; a replacement may be named."
+  },
+  "sensitivity": {
+    "title": "Sensitivity class",
+    "body": "How careful to be with a column: personal data, health, financial, credential or confidential. A dataset shows the most protected class among its columns."
+  },
+  "freshness": {
+    "title": "Freshness",
+    "body": "How long ago the data was updated, against the limit set in its data contract. Stale means older than the limit; no limit means the contract sets none."
+  },
+  "tags": {
+    "title": "Tags",
+    "body": "Short labels to group datasets, such as finance or daily. Tags are lowercase words; a dataset takes up to 20."
+  },
+  "owner": {
+    "title": "Owner",
+    "body": "The person accountable for this data: answers questions about it and decides who may use it. Must be a member of the workspace."
+  },
+  "steward": {
+    "title": "Steward",
+    "body": "The person who keeps the descriptions, tags and quality of this dataset up to date day to day. Often different from the owner."
+  },
+  "sort": {
+    "title": "Sort",
+    "body": "Order the results. Best match is available while you search; trust score ranks the most reliable data first."
+  },
+  "certNote": {
+    "title": "Certification note",
+    "body": "Why you vouch for this data, or why it is retired. It is shown next to the badge to everyone."
+  },
+  "replacement": {
+    "title": "Replacement",
+    "body": "The dataset people should use instead. Anyone opening the deprecated dataset sees a link to it."
+  },
+  "about": {
+    "title": "About a dataset",
+    "body": "Plain-language facts that no tool can infer: what the data is, who owns it and how to find it. They feed search and the trust score."
+  },
+  "description": {
+    "title": "Dataset description",
+    "body": "What one row means and where the data comes from, in a few lines. A certified dataset needs one."
+  },
+  "trustScore": {
+    "title": "Trust score",
+    "body": "0 to 100 and fully explained: freshness, data contract, described columns, owner and steward, and validation suites. Parts that do not apply are left out of the total."
+  },
+  "columns": {
+    "title": "Columns",
+    "body": "Every column of the newest version of the data. Describe what it means, classify its sensitivity and link glossary terms. Removed columns keep their notes."
+  },
+  "columnDescription": {
+    "title": "Column meaning",
+    "body": "What the column holds, its unit and any trap, for example amount in euros, before tax. Search reads it."
+  },
+  "sensitivityClass": {
+    "title": "Column sensitivity",
+    "body": "Pick the class that fits the values. Use the suggestions below to find likely personal or financial columns quickly."
+  },
+  "columnTerms": {
+    "title": "Column glossary terms",
+    "body": "The business words that define this column. The same link shows in the glossary and in lineage."
+  },
+  "suggestions": {
+    "title": "Sensitivity suggestions",
+    "body": "Proposals only. Rules match common names and sample values; the LLM, if you ask, sees column names and types but never a value."
+  },
+  "llmAdvice": {
+    "title": "LLM advice",
+    "body": "Optional. The workspace LLM gets only column names and data types and proposes classes. You approve each one; nothing changes by itself."
+  },
+  "glossary": {
+    "title": "Glossary",
+    "body": "One agreed meaning per business word, such as active customer. Link a term to the columns, datasets and metrics that hold it so every team reads it the same way."
+  },
+  "termName": {
+    "title": "Term name",
+    "body": "The word as people say it. Names are unique in a workspace, whatever the letter case."
+  },
+  "termDefinition": {
+    "title": "Term definition",
+    "body": "The one agreed meaning, including how it is counted, so two dashboards cannot disagree."
+  },
+  "termSynonyms": {
+    "title": "Synonyms",
+    "body": "Other words for the same thing, separated by commas. Search finds the term by them."
+  },
+  "termStatus": {
+    "title": "Term status",
+    "body": "Draft while people still discuss it; approved once agreed."
+  },
+  "termTargets": {
+    "title": "What a term defines",
+    "body": "Columns, datasets and metrics that follow this meaning. Removing a link never deletes the column."
+  },
+  "usage": {
+    "title": "Usage",
+    "body": "Views of the dataset in the last 30 days and what reads it downstream: experiments, pipelines, dashboards, queries, models."
+  },
+  "lineage": {
+    "title": "Lineage and links",
+    "body": "What the dataset came from and what depends on it. Add a link by hand when a notebook or tool reads it without leaving a trace."
+  },
+  "quotaTerms": {
+    "title": "Glossary terms",
+    "body": "How many glossary terms this workspace has, against what the evaluation allows."
+  },
+  "quotaLlm": {
+    "title": "Catalog suggestions today",
+    "body": "How many LLM sensitivity suggestions were asked today, against the daily allowance of the evaluation."
+  }
+}

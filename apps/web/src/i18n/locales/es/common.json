@@ -338,7 +338,8 @@
       "costs": "Costes",
       "projects": "Proyectos",
       "agent": "Agente de IA",
-      "agentChat": "Chat"
+      "agentChat": "Chat",
+      "catalog": "Catálogo de datos"
     }
   },
   "access": {

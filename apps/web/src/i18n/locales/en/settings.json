@@ -402,7 +402,9 @@
       "agentPublications": "Published AI agents",
       "agentMemoryItems": "AI agent memory items",
       "openRequests": "Open data-science requests",
-      "materializations": "Materialised datasets"
+      "materializations": "Materialised datasets",
+      "glossaryTerms": "Glossary terms",
+      "catalogLlmToday": "Catalog suggestions today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

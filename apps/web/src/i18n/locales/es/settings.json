@@ -402,7 +402,9 @@
       "agentPublications": "Agentes de IA publicados",
       "agentMemoryItems": "Elementos de memoria de agentes",
       "openRequests": "Solicitudes abiertas a ciencia de datos",
-      "materializations": "Conjuntos de datos materializados"
+      "materializations": "Conjuntos de datos materializados",
+      "glossaryTerms": "Términos del glosario",
+      "catalogLlmToday": "Sugerencias de catálogo hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

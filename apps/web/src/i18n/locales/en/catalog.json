@@ -1,0 +1,246 @@
+{
+  "page": {
+    "title": "Data catalog",
+    "subtitle": "Find data you can trust: who owns it, what each column means, how sensitive it is, how fresh it is and who uses it.",
+    "pick": "Pick a dataset to see its owner, columns, trust score and lineage."
+  },
+  "tab": {
+    "label": "Catalog sections",
+    "datasets": "Datasets",
+    "glossary": "Glossary"
+  },
+  "list": {
+    "searchLabel": "Search the catalog",
+    "searchPlaceholder": "A dataset, a column such as customer email, a tag or a glossary term",
+    "sort": "Sort by",
+    "total": "{{count}} datasets",
+    "loading": "Loading the catalog…",
+    "emptyTitle": "No datasets yet",
+    "empty": "Add data and it appears here with its columns, ready to describe, certify and search.",
+    "noMatchTitle": "Nothing matches",
+    "noMatch": "Try other words or clear the filters. Search reads dataset names, descriptions, column names and notes, tags and glossary terms.",
+    "owner": "Owner: {{name}}",
+    "noOwner": "No owner",
+    "columns": "{{documented}} of {{total}} columns described",
+    "views": "{{count}} views in 30 days",
+    "termsFound": "Glossary terms:",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}"
+  },
+  "sortOptions": {
+    "relevance": "Best match",
+    "name": "Name",
+    "quality": "Trust score",
+    "views": "Most viewed",
+    "updated": "Recently updated"
+  },
+  "filters": {
+    "certification": "Certification",
+    "sensitivity": "Sensitivity",
+    "freshness": "Freshness",
+    "tag": "Tag",
+    "owner": "Owner",
+    "any": "Any",
+    "clear": "Clear filters"
+  },
+  "cert": {
+    "none": "Not certified",
+    "certified": "Certified",
+    "deprecated": "Deprecated",
+    "by": "Certified by {{name}} on {{when}}",
+    "useInstead": "Use instead:",
+    "note": "Note",
+    "replacement": "Replaced by",
+    "noReplacement": "No replacement",
+    "onlyOwner": "Only a workspace admin, the owner or the steward can certify or deprecate this dataset.",
+    "confirmCertify": "Certify dataset",
+    "confirmDeprecate": "Deprecate dataset",
+    "actions": {
+      "certify": "Certify",
+      "deprecate": "Deprecate",
+      "clear": "Remove status"
+    }
+  },
+  "sens": {
+    "none": "Not classified",
+    "public": "Public",
+    "internal": "Internal",
+    "confidential": "Confidential",
+    "pii": "Personal data",
+    "phi": "Health data",
+    "financial": "Financial",
+    "credential": "Credential"
+  },
+  "fresh": {
+    "fresh": "Fresh",
+    "stale": "Stale",
+    "no_sla": "No limit set",
+    "unknown": "Unknown",
+    "age": "{{hours}} h since the data was updated"
+  },
+  "matched": {
+    "dataset": "Dataset",
+    "column": "Column",
+    "tag": "Tag",
+    "term": "Term",
+    "metric": "Metric",
+    "feature_view": "Feature view"
+  },
+  "asset": {
+    "loading": "Loading…",
+    "openDataset": "Open the dataset",
+    "summary": "{{kind}} · {{columns}} columns · {{documented}}% described"
+  },
+  "about": {
+    "title": "About this dataset",
+    "description": "Description",
+    "owner": "Owner",
+    "steward": "Steward",
+    "tags": "Tags",
+    "tagsHint": "Short words separated by commas, for example finance, daily.",
+    "nobody": "Nobody",
+    "save": "Save"
+  },
+  "trust": {
+    "title": "Trust",
+    "score": "Trust {{score}}",
+    "scoreHint": "0 to 100, from freshness, the data contract, descriptions, ownership and validation suites.",
+    "asOf": "Data updated {{when}}",
+    "sla": "limit {{hours}} h",
+    "part": {
+      "freshness": "Freshness",
+      "contract": "Data contract",
+      "documentation": "Documentation",
+      "ownership": "Ownership",
+      "validation": "Validation suites"
+    },
+    "contract": {
+      "ok": "Contract kept",
+      "breached": "Contract broken",
+      "error": "Contract unreadable",
+      "none": "No contract"
+    },
+    "hint": {
+      "fresh": "Updated within its limit.",
+      "no_sla": "No freshness limit set in the data contract.",
+      "stale": "Older than its freshness limit.",
+      "unknown": "Nobody knows when this data was updated.",
+      "no_contract": "Add a data contract to earn these points.",
+      "ok": "The last check passed.",
+      "breached": "The last check found problems.",
+      "error": "The last check could not read the data.",
+      "unchecked": "A contract exists but was never checked.",
+      "columns_documented": "Share of columns with a description, plus the dataset description.",
+      "owner_steward": "An owner and a steward.",
+      "pass": "The last run of every suite passed.",
+      "warn": "A suite warned.",
+      "fail": "A suite failed.",
+      "never": "Suites exist but never ran."
+    }
+  },
+  "columns": {
+    "title": "Columns",
+    "name": "Column",
+    "description": "Meaning",
+    "sensitivity": "Sensitivity",
+    "terms": "Glossary",
+    "empty": "This dataset has no columns yet.",
+    "descriptionOf": "Description of {{name}}",
+    "descriptionPlaceholder": "What this column holds",
+    "sensitivityOf": "Sensitivity of {{name}}",
+    "removed": "no longer in the data",
+    "from": {
+      "rule": "from a rule",
+      "llm": "from an LLM suggestion"
+    },
+    "addTerm": "Add term…",
+    "addTermTo": "Add a glossary term to {{name}}",
+    "unlinkTerm": "Remove {{term}} from {{name}}"
+  },
+  "suggest": {
+    "title": "Sensitivity suggestions",
+    "intro": "Rules read column names (English and Spanish) and the sample rows kept at upload. You decide what to keep; nothing is applied on its own.",
+    "byRules": "Suggest by rules",
+    "withLlm": "Also ask the LLM",
+    "none": "No suggestions: every sensitive-looking column already has a class.",
+    "byLlm": "Suggested by the LLM",
+    "accept": "Accept the suggestion for {{name}}",
+    "apply": "Apply {{count}} selected",
+    "fallback": {
+      "no_llm": "No LLM is configured for this workspace, so only the rules answered.",
+      "llm_failed": "The LLM did not answer, so only the rules answered."
+    },
+    "rule": {
+      "password": "Looks like a secret by its name",
+      "card": "Looks like a card or bank number",
+      "money": "Looks like money or an account",
+      "health": "Looks like health data by its name",
+      "email": "Looks like an email address",
+      "phone": "Looks like a phone number",
+      "national_id": "Looks like a national or tax id",
+      "person_name": "Looks like a person's name",
+      "birth": "Looks like a birth date",
+      "address": "Looks like an address",
+      "location": "Looks like a location",
+      "gender": "Looks like a personal attribute",
+      "iban": "Values look like bank account numbers"
+    }
+  },
+  "glossary": {
+    "title": "Glossary terms",
+    "defines": "Defines",
+    "none": "No term defines this dataset yet.",
+    "addTerm": "Add term…",
+    "addToDataset": "Link a glossary term to this dataset",
+    "unlink": "Unlink {{term}}",
+    "search": "Search terms",
+    "new": "New term",
+    "quota": "{{used}} of {{max}} terms",
+    "emptyTitle": "No glossary terms",
+    "empty": "Write down what a word such as active customer means, once, and link it to the columns that hold it.",
+    "pick": "Pick a term to edit it or see what it defines.",
+    "name": "Term",
+    "definition": "Definition",
+    "synonyms": "Synonyms",
+    "synonymsHint": "Other words people use, separated by commas.",
+    "status": "Status",
+    "draft": "Draft",
+    "approved": "Approved",
+    "create": "Create term",
+    "save": "Save term",
+    "delete": "Delete term",
+    "noTargets": "Nothing is linked yet.",
+    "kind": {
+      "column": "Column",
+      "dataset": "Dataset",
+      "metric": "Metric"
+    },
+    "linkDataset": "Link a dataset…",
+    "unlinkTarget": "Unlink {{name}}",
+    "columnsHint": "Link a term to a column from the columns table of its dataset."
+  },
+  "usage": {
+    "title": "Usage",
+    "views": "{{views}} views by {{viewers}} people in the last 30 days",
+    "last": "last seen {{day}}",
+    "noLineage": "Lineage could not be read.",
+    "noConsumers": "Nothing downstream uses this dataset yet.",
+    "consumers": "{{count}} things use it downstream",
+    "kind": "{{kind}}",
+    "openLineage": "Open the full lineage graph"
+  },
+  "lineage": {
+    "title": "Lineage and links"
+  },
+  "card": {
+    "title": "Trusted data",
+    "open": "Open in the catalog",
+    "deprecated": "This dataset is deprecated.",
+    "documented": "Columns described",
+    "documentedValue": "{{documented}} of {{total}} ({{percent}}%)",
+    "noDescription": "a description",
+    "noOwner": "an owner",
+    "missing": "Still missing: {{what}}."
+  }
+}

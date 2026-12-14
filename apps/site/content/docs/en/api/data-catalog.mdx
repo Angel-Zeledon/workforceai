@@ -1,0 +1,77 @@
+---
+title: "Data catalog and glossary"
+description: "Find data you can trust: owners and stewards, tags, certification and deprecation, column descriptions and sensitivity classes, glossary terms, search by column, a trust score, freshness and usage for every dataset."
+status: complete
+updated: "2026-12-14"
+lessons: []
+---
+
+The catalog answers "which table has this, who owns it and can I rely on it?". It adds no copy of your data. It reads the datasets, versions and columns the platform already holds, the stored data contract (freshness) and validation suites (quality), and the entity graph (lineage, search), and keeps only what people say about them.
+
+## A dataset's catalog entry
+
+```
+GET /api/v1/data-sources/{id}/catalog?lineage=true&track=false
+PUT /api/v1/data-sources/{id}/catalog
+{"description": "One row per order.", "owner_id": "<user id>", "steward_id": "<user id>", "tags": ["finance", "daily"]}
+```
+
+The owner and steward must be members of the workspace. Tags are short lowercase words, up to 20. The entry also returns the columns with their notes, the trust score with its parts, freshness, the contract status, usage and consumers (the entity graph's downstream). `track=true` counts the request as a view; each person counts once per day.
+
+## Columns and sensitivity
+
+```
+PUT  /api/v1/data-sources/{id}/catalog/columns/{column}   {"description": "...", "sensitivity": "pii", "tags": []}
+POST /api/v1/data-sources/{id}/catalog/columns/bulk       {"columns": [{"column": "email", "sensitivity": "pii", "sensitivity_source": "rule"}]}
+```
+
+Every column of the newest active version has an entry, created when a version is stored. A column that leaves the data stays with `present: false`, so its notes are not lost. Sensitivity classes, from the least to the most protected: `public`, `internal`, `confidential`, `pii`, `phi`, `financial`, `credential`. A dataset shows the highest class among its columns.
+
+### Suggestions
+
+```
+POST /api/v1/data-sources/{id}/catalog/sensitivity/suggestions   {"use_llm": false}
+```
+
+Rules read column names (English and Spanish: `email`, `correo`, `telefono`, `diagnóstico`, `password`, `iban`...) and the few sample rows stored with the version (emails, phone numbers, card numbers that pass the Luhn check, IBANs). With `use_llm` the workspace's LLM also answers; it sees column names and types, never a value. Nothing is applied: the response lists proposals and you accept the ones you agree with through the bulk route. Without a configured LLM the rules answer and `llm_fallback` is `no_llm`. The evaluation limits LLM suggestions per day.
+
+## Certification
+
+```
+POST /api/v1/data-sources/{id}/catalog/certify     {"note": "Reviewed with finance"}
+POST /api/v1/data-sources/{id}/catalog/deprecate   {"note": "Moved", "replaced_by_id": "<dataset id>"}
+POST /api/v1/data-sources/{id}/catalog/uncertify
+```
+
+A dataset can be certified only with a description and an owner or steward (`catalog_certify_requirements` lists what is missing). Only a workspace admin, the owner or the steward may certify, deprecate or clear the status (`catalog_certify_forbidden`). Each change is audited and sent to the activity feed.
+
+## Trust score
+
+The score is 0 to 100 and every point is explained in `quality.parts`: freshness against the contract's limit (25), the contract's last check (25), described columns and a description (20), owner and steward (10) and the last run of the dataset's validation suites (20). A part that does not apply (no suites) is left out and the rest is scaled.
+
+## Glossary
+
+```
+POST   /api/v1/workspaces/{id}/glossary          {"name": "Active customer", "definition": "...", "synonyms": ["live customer"], "status": "approved"}
+POST   /api/v1/glossary/{term}/links             {"kind": "column" | "dataset" | "metric", "id": "<id>"}
+DELETE /api/v1/glossary/{term}/links/{kind}/{id}
+```
+
+A link is an ordinary entity-graph edge `glossary_term --defines--> catalog_column | data_source | metric`, so it also shows in lineage and in the side panel of every page. Names are unique in a workspace whatever the letter case.
+
+## Search
+
+```
+GET /api/v1/workspaces/{id}/catalog/search?q=customer+email&certification=certified&sensitivity=pii&tag=crm
+GET /api/v1/workspaces/{id}/catalog?owner=<user>&freshness=stale&sort=quality
+```
+
+The words go to the entity graph's search over datasets, columns (name and description), glossary terms, metrics and feature views, and the hits are regrouped by dataset with what matched. Tags are matched too. Facets: `certification`, `sensitivity`, `freshness` (`fresh`, `stale`, `no_sla`, `unknown`), `tag`, `owner`, `steward`, `term`. The response includes facet counts. The command palette and `GET /workspaces/{id}/search?kinds=catalog_column,glossary_term` find columns and terms too.
+
+## Purview
+
+When a Microsoft Purview connection syncs, every dataset with catalog notes is published as an Atlas `DataSet`: its description, a one-line summary of owner, steward, certification, sensitivity and trust score, and `labels` with the tags, `certified` or `deprecated`, and `sensitivity:<class>`. Unity Catalog receives registered models only, so it carries no dataset tags.
+
+## Errors and limits
+
+Codes: `catalog_tags_invalid`, `catalog_person_invalid`, `catalog_text_too_long`, `catalog_sensitivity_invalid`, `catalog_column_not_found`, `catalog_certify_forbidden`, `catalog_certify_requirements`, `catalog_replacement_invalid`, `catalog_term_*`, `catalog_llm_per_day_reached`. Evaluation caps: `max_glossary_terms`, `max_catalog_llm_per_day`; both have a usage meter.

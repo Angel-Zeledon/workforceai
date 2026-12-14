@@ -234,6 +234,12 @@ def purview_entities(db: Session, ws: Workspace) -> list[dict[str, Any]]:
                     "columnMapping": json.dumps(mapping),
                 },
             }
+    try:
+        from pycaret_server.catalog.push import enrich_purview
+
+        enrich_purview(db, ws, entities)
+    except Exception:  # noqa: BLE001 - the catalog notes are an extra; the lineage still goes out
+        _log.warning("catalog notes were not added to the Purview entities", exc_info=True)
     return list(entities.values())
 
 

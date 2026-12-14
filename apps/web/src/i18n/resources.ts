@@ -32,6 +32,8 @@ import enTraining from '@/i18n/locales/en/training.json';
 import enHelpAccount from '@/i18n/locales/en/help/account.json';
 import enHelpAnalysis from '@/i18n/locales/en/help/analysis.json';
 import enHelpPlatform from '@/i18n/locales/en/help/platform.json';
+import enCatalog from '@/i18n/locales/en/catalog.json';
+import enHelpCatalog from '@/i18n/locales/en/help/catalog.json';
 import enTransforms from '@/i18n/locales/en/transforms.json';
 import enHelpTransforms from '@/i18n/locales/en/help/transforms.json';
 import enHelpAutoml from '@/i18n/locales/en/help/automl.json';
@@ -87,6 +89,8 @@ import esTraining from '@/i18n/locales/es/training.json';
 import esHelpAccount from '@/i18n/locales/es/help/account.json';
 import esHelpAnalysis from '@/i18n/locales/es/help/analysis.json';
 import esHelpPlatform from '@/i18n/locales/es/help/platform.json';
+import esCatalog from '@/i18n/locales/es/catalog.json';
+import esHelpCatalog from '@/i18n/locales/es/help/catalog.json';
 import esTransforms from '@/i18n/locales/es/transforms.json';
 import esHelpTransforms from '@/i18n/locales/es/help/transforms.json';
 import esHelpAutoml from '@/i18n/locales/es/help/automl.json';
@@ -162,6 +166,7 @@ export const en = {
   valreport: enValreport,
   training: enTraining,
   transforms: enTransforms,
+  catalog: enCatalog,
   help: {
     account: enHelpAccount,
     analysis: enHelpAnalysis,
@@ -178,6 +183,7 @@ export const en = {
     valreport: enHelpValreport,
     training: enHelpTraining,
     transforms: enHelpTransforms,
+    catalog: enHelpCatalog,
     workspace: enHelpWorkspace,
   },
 } as const;
@@ -224,6 +230,7 @@ export const es: Record<Namespace, ResourceKey> = {
   valreport: esValreport,
   training: esTraining,
   transforms: esTransforms,
+  catalog: esCatalog,
   help: {
     account: esHelpAccount,
     analysis: esHelpAnalysis,
@@ -240,6 +247,7 @@ export const es: Record<Namespace, ResourceKey> = {
     valreport: esHelpValreport,
     training: esHelpTraining,
     transforms: esHelpTransforms,
+    catalog: esHelpCatalog,
     workspace: esHelpWorkspace,
   },
 };

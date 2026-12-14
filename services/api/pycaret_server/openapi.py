@@ -301,6 +301,11 @@ TAGS: list[dict[str, str]] = [
         "allowed values, minimum rows, freshness) and get violations with stable codes.",
     },
     {
+        "name": "catalog",
+        "description": "Trusted-data catalog: owners and stewards, tags, certification and deprecation, column notes and "
+        "sensitivity classes, glossary terms, search by column, trust score, freshness and usage of each dataset.",
+    },
+    {
         "name": "contracts",
         "description": "Stored data contracts: schema, volume bounds and a freshness limit per dataset, checked after "
         "every refresh and on a schedule; a breach becomes a webhook, an email and an activity event.",

@@ -79,6 +79,7 @@ const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then(
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const StartFlow = lazy(() => import('@/pages/StartFlow').then((m) => ({ default: m.StartFlow })));
+const Catalog = lazy(() => import('@/pages/Catalog').then((m) => ({ default: m.Catalog })));
 const Transforms = lazy(() => import('@/pages/Transforms').then((m) => ({ default: m.Transforms })));
 const RagOps = lazy(() => import('@/pages/RagOps').then((m) => ({ default: m.RagOps })));
 const Agents = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.Agents })));
@@ -358,6 +359,7 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/feature-store" element={<FeatureStore />} />
         <Route path="/workspaces/:wsId/inbox" element={<Inbox />} />
         <Route path="/workspaces/:wsId/rag" element={<RagOps />} />
+        <Route path="/workspaces/:wsId/catalog" element={<Catalog />} />
         <Route path="/workspaces/:wsId/transforms" element={<Transforms />} />
         <Route path="/workspaces/:wsId/queries" element={<Queries />} />
         <Route

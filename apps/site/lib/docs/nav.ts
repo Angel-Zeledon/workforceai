@@ -206,6 +206,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/rag-pipelines',
       'api/sql-models',
       'api/data-contracts',
+      'api/data-catalog',
       'api/incremental-sync',
       'api/guardrails',
       'api/agent-evaluation',

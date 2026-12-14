@@ -2638,7 +2638,22 @@
     "materialize_owner_not_allowed": "La persona propietaria de esta receta ya no puede escribir conjuntos de datos en este espacio. Asúmela tú o pásala a otro miembro.",
     "materialize_owner_missing": "La persona propietaria de esta receta ya no existe. Asúmela para ejecutarla como tú.",
     "materialize_rls_column_missing": "El origen está protegido por filas con '{{column}}' y el resultado no tiene esa columna. Añádela a la consulta o a la tabla dinámica.",
-    "materialize_failed": "No se pudieron conservar los datos como conjunto de datos. La causa está en el registro del servidor."
+    "materialize_failed": "No se pudieron conservar los datos como conjunto de datos. La causa está en el registro del servidor.",
+    "catalog_tags_invalid": "Una etiqueta es una palabra corta de hasta 40 caracteres; un dataset admite como máximo 20 etiquetas.",
+    "catalog_person_invalid": "Esa persona no es miembro de este espacio de trabajo. Elige a alguien de la lista de miembros.",
+    "catalog_text_too_long": "Este texto es demasiado largo: {{limit}} caracteres como máximo.",
+    "catalog_sensitivity_invalid": "Elige una de las clases de sensibilidad: pública, interna, confidencial, datos personales, salud, financiera o credencial.",
+    "catalog_column_not_found": "Esa columna no existe en este dataset.",
+    "catalog_certify_forbidden": "Solo un administrador del espacio, el responsable o el custodio de un dataset puede certificarlo.",
+    "catalog_certify_requirements": "Antes de certificar, añade al dataset una descripción y un responsable o custodio.",
+    "catalog_replacement_invalid": "El reemplazo debe ser otro dataset de este espacio de trabajo.",
+    "catalog_term_limit_reached": "Este espacio de trabajo ya tiene {{used}} de los {{limit}} términos de glosario que permite la evaluación.",
+    "catalog_llm_per_day_reached": "Este espacio de trabajo pidió {{used}} de las {{limit}} sugerencias de catálogo que permite la evaluación por día. Inténtalo mañana o revisa las sugerencias por reglas.",
+    "catalog_term_invalid": "Un término de glosario necesita un nombre de hasta 128 caracteres y un estado borrador o aprobado.",
+    "catalog_term_exists": "Ya existe un término de glosario con este nombre.",
+    "catalog_term_not_found": "Ese término de glosario ya no existe.",
+    "catalog_term_link_invalid": "Un término puede definir una columna, un dataset o una métrica.",
+    "catalog_term_link_limit": "Un término puede definir como máximo {{limit}} elementos."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

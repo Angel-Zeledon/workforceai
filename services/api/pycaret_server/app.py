@@ -958,6 +958,11 @@ def create_app() -> FastAPI:
     app.include_router(transforms_api.router, prefix="/api/v1")
     app.include_router(data_contracts_api.stored_router, prefix="/api/v1")
 
+    # w2-catalog: owners, tags, certification, column notes, glossary, catalog search.
+    from pycaret_server.api import catalog as catalog_api
+
+    app.include_router(catalog_api.router, prefix="/api/v1")
+
     # Registry governance: aliases, transfers between workspaces / installations, CI status,
     # column-level lineage, OpenLineage export, catalog sync, audit streams.
     from pycaret_server.api import audit_streams as audit_streams_api

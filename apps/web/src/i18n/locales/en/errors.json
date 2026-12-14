@@ -2638,7 +2638,22 @@
     "materialize_owner_not_allowed": "The owner of this recipe can no longer write datasets in this workspace. Take it over or hand it to another member.",
     "materialize_owner_missing": "The owner of this recipe no longer exists. Take it over to run it as yourself.",
     "materialize_rls_column_missing": "The source is row-protected by '{{column}}' and the result has no such column. Add it to the query or pivot.",
-    "materialize_failed": "The data could not be kept as a dataset. The cause is in the server log."
+    "materialize_failed": "The data could not be kept as a dataset. The cause is in the server log.",
+    "catalog_tags_invalid": "A tag is a short word of up to 40 characters; a dataset takes at most 20 tags.",
+    "catalog_person_invalid": "That person is not a member of this workspace. Pick someone from the member list.",
+    "catalog_text_too_long": "This text is too long: {{limit}} characters at most.",
+    "catalog_sensitivity_invalid": "Choose one of the sensitivity classes: public, internal, confidential, personal data, health, financial or credential.",
+    "catalog_column_not_found": "That column does not exist in this dataset.",
+    "catalog_certify_forbidden": "Only a workspace admin, the owner or the steward of a dataset can certify it.",
+    "catalog_certify_requirements": "Before certifying, add a description and an owner or steward to the dataset.",
+    "catalog_replacement_invalid": "The replacement must be another dataset of this workspace.",
+    "catalog_term_limit_reached": "This workspace already has {{used}} of the {{limit}} glossary terms the evaluation allows.",
+    "catalog_llm_per_day_reached": "This workspace asked for {{used}} of the {{limit}} catalog suggestions the evaluation allows per day. Try again tomorrow or review the rule suggestions.",
+    "catalog_term_invalid": "A glossary term needs a name of up to 128 characters and a status of draft or approved.",
+    "catalog_term_exists": "A glossary term with this name already exists.",
+    "catalog_term_not_found": "That glossary term no longer exists.",
+    "catalog_term_link_invalid": "A term can define a column, a dataset or a metric.",
+    "catalog_term_link_limit": "A term can define at most {{limit}} items."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
