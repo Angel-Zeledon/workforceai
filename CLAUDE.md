@@ -1,5 +1,7 @@
 # AI Workforce OS — guía para Claude
 
+> Al empezar una sesión: lee `docs/plans/2026-12-14-contexto-siguiente-sesion.md` (estado y pendientes).
+
 ## Marca y dominios (decisión del dueño, 2026-12-14)
 
 Una sola marca, **mymlflow**, con dos productos **independientes** (cuentas e instalaciones separadas, cada uno con su
