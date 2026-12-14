@@ -57,7 +57,10 @@ def decide(
             state=ap.state,
         )
     if not can_decide(db, user, run):
-        if run.initiated_by == user.id:
+        from pycaret_server.model_approvals import approver_ids
+
+        is_approver = user.is_superuser or user.id in approver_ids(db, run.workspace_id)
+        if is_approver and run.initiated_by == user.id:
             raise ApiError(
                 status.HTTP_403_FORBIDDEN,
                 "agent_self_approval",
