@@ -429,3 +429,11 @@ def test_the_openapi_tag_is_registered_with_a_description(client):
         pytest.skip("openapi is served elsewhere in this build")
     tags = {t["name"]: t.get("description") for t in spec.get("tags", [])}
     assert tags.get("pivot")
+
+
+def test_demo_accounts_run_but_cannot_save():
+    from pycaret_server.demo import RESTRICTED_ROUTES, route_restriction
+
+    assert ("POST", "/workspaces/{workspace_id}/pivots") in RESTRICTED_ROUTES
+    assert route_restriction("POST", "/api/v1/workspaces/{workspace_id}/pivots")
+    assert route_restriction("POST", "/api/v1/workspaces/{workspace_id}/datasets/{data_source_id}/pivot") is None
