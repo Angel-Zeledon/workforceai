@@ -340,6 +340,10 @@ TAGS: list[dict[str, str]] = [
         "name": "metrics",
         "description": "Governed metric definitions (net sales, orders, average order value): one agreed formula that Ask your data and the key drivers use. Drafts are approved by a workspace owner or admin; editing an approved metric makes a new version.",
     },
+    {
+        "name": "dashboards",
+        "description": "Dashboards: versioned documents of panels (KPI, table, bar, line, pie, text) over governed metrics or saved Ask-your-data queries, with global date and category filters computed on the server, and read-only share links that freeze a snapshot.",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
