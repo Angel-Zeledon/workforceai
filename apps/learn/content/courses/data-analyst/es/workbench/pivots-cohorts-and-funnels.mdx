@@ -1,0 +1,50 @@
+---
+sourceHash: "2abda4fe9db3"
+title: "Crea tablas dinámicas, cohortes y embudos sin SQL"
+description: "Divide un conjunto de datos por filas, columnas y medidas, compara dos segmentos, sigue cohortes y cuenta los pasos de un embudo, eligiendo campos de listas."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/pivot-tables"]
+checkpoint: "Deberías ver una cuadrícula de tabla dinámica con campos de fila y de columna y totales, una comparación de dos segmentos o una tabla de cohortes, y una exploración guardada que se vuelve a ejecutar al abrirla."
+---
+
+En este paso leerás un conjunto de datos como una tabla: ventas por región y mes, la proporción de cada producto, cuántos clientes vuelven, dónde un embudo pierde personas. Importa porque casi cualquier pregunta de negocio tiene forma de tabla, y puedes responderla sin escribir código.
+
+## La idea
+
+**Explorar** trabaja sobre un conjunto de datos y nunca escribe en él. Eliges campos de listas. Una **tabla dinámica** pone campos en filas y columnas y calcula medidas en las celdas. Una **comparación de segmentos** fija dos filtros y compara una medida entre ellos. Una **cohorte** agrupa a las personas por el periodo de su primer evento y cuenta cuántas siguen activas después. Un **embudo** cuenta cuántas entidades llegan a cada paso. Los totales se calculan a partir de las filas, así que los promedios, las medianas y los recuentos de valores distintos son correctos.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, pulsa **Explorar** en un conjunto de datos y elige **Tabla dinámica**.
+2. Elige campos de fila y de columna. Para una fecha, elige una agrupación: día, semana (empieza en lunes), mes, trimestre o año. Para un número, divídelo en rangos. Para quedarte solo con los N principales, elige **Top N**; el resto se agrupa como **Otros**.
+3. Añade una o más medidas: recuento, suma, promedio, mediana, mínimo, máximo o recuento de valores distintos. Muestra una celda como porcentaje de su fila, de su columna o del total.
+4. Cambia a **Comparar segmentos** para definir dos filtros, por ejemplo región es norte y región es sur. Verás los dos valores, la diferencia y el cambio porcentual.
+5. Cambia a **Cohortes** para elegir qué cuentas (por ejemplo, un cliente), la fecha del evento y el periodo. Lee cada fila como un grupo y cada columna como los periodos posteriores al primer evento.
+6. Cambia a **Embudo** para añadir pasos con condiciones. Cada paso muestra su proporción respecto al primero y respecto al anterior.
+7. Pulsa **Guardar** para conservar las opciones. Al abrir la exploración más tarde, se vuelve a ejecutar con los datos actuales.
+
+</Steps>
+
+## Errores comunes
+
+- Contar valores distintos de un campo con miles de valores. Usa un Top N, un agrupamiento de fecha o rangos; el error indica el campo.
+- Esperar que una exploración guardada almacene números. Guarda solo las opciones.
+- Leer una tabla de cohortes por fila cuando necesitas la columna. Las filas son grupos; las columnas son periodos posteriores.
+
+## Límites
+
+Las cuentas de evaluación tienen todas las funciones con límites de volumen que aparecen en la página: 200.000 filas leídas de un conjunto de datos (el resultado indica cuando solo se usaron las primeras), 20.000 celdas en un resultado y 50 exploraciones guardadas por espacio de trabajo.
+
+## Si vienes de…
+
+- **Excel.** Una tabla dinámica hace los mismos agrupamientos y totales. Aquí los recuentos distintos y las medianas se calculan desde las filas, no sumando celdas.
+- **Power BI.** Los objetos de matriz y su agrupación son la misma idea. Un embudo y una tabla de cohortes se construyen como exploraciones, no como objetos de una página de informe.
+- **Tableau.** Las dimensiones y las medidas se corresponden con los campos de fila y columna y con las medidas. Aquí las cohortes y los embudos se eligen de forma explícita.
+- **Metabase.** Resumir y los subtotales funcionan igual. Las cohortes y los embudos son modos separados, no fórmulas personalizadas.

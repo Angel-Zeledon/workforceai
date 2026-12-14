@@ -1,0 +1,49 @@
+---
+title: "Build a dashboard of approved metrics and share a snapshot"
+description: "Add number, table and chart panels over approved metrics, set filters for the whole page, keep saved versions and share a frozen snapshot link."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["modeling/dashboards"]
+checkpoint: "You should see a dashboard with at least two panels bound to approved metrics or saved questions, a date filter that changes them together, a Versions list and an active snapshot link with its expiry."
+---
+
+In this step you will put the numbers your team agreed on into one page and share a copy of it. It matters because a dashboard is only trusted when every panel uses the same definition, and a snapshot lets a reader see the page without an account.
+
+## The idea
+
+A **dashboard** is a document of panels, opened from **Reports**, then **Dashboards**. A panel shows one number, a table, a bar, line or pie chart, or a block of text. A data panel is bound to an **approved metric** (optionally grouped by a column or a date part), to a **saved question** from Ask your data, or to a saved SQL query. Everything is computed on the server with the same read-only engine as the rest of the platform. The page can declare one date range and up to five category filters, which apply to every panel that has the column. Each save creates a version. **Share** creates a frozen, read-only snapshot with the filters you set.
+
+## Step by step
+
+<Steps>
+
+1. Open **Reports**, then **Dashboards**, and create a dashboard with a name.
+2. Add panels. For a **Number** panel, choose an approved metric. For a **Bar** or **Line** panel, choose the metric and the column or date part that groups it. For a **Table**, choose a saved question.
+3. Add a date range and up to five category filters. Viewers set them at the top of the page.
+4. Save. Open **Versions** to see the history; restoring an older version adds a new one with its content.
+5. Select **Share**, choose the lifetime (7, 30 or 90 days, or never) and create the link. Copy it at once: it is shown once.
+6. Turn the link off when the audience has changed. The snapshot never updates.
+
+</Steps>
+
+## Common mistakes
+
+- Expecting a filter to reach every panel. A panel without that column shows **Filter not applied here**.
+- Expecting a saved SQL query to follow the page filters. It keeps its own parameters, and the panel says so.
+- Sharing a page with a column of private names. The snapshot holds only titles, text and computed values, but the numbers can still be sensitive.
+- Missing a save conflict. If a colleague saved first, reload and merge your changes instead of overwriting theirs.
+
+## Limits
+
+Evaluation accounts can keep up to 10 dashboards per workspace, with up to 24 panels and 6 filters on each.
+
+## If you come from…
+
+- **Power BI.** Panels and filters play the roles of visuals and slicers. A public snapshot is closer to a static page than to publishing a live report.
+- **Tableau.** A dashboard is a set of sheets on one page. Filters apply to every sheet that has the field, as they do here.
+- **Metabase.** Saved questions and dashboards with filters are the nearest match. Here every panel must point at an approved metric or a saved question.
+- **Excel.** A dashboard replaces a sheet of linked pivot tables. The numbers come from the server, so they stay the same for everyone who opens the page.

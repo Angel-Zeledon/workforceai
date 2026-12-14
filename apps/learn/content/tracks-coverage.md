@@ -56,6 +56,12 @@ the `app` block, and moving it into the module where it belongs.
 | Batch predictions | | | `predictions-tables/batch-predictions-as-tables` |
 | Scheduled predictions, private link, webhook | | | `predictions-tables/scheduled-lists-and-exports` |
 | Impact, action rule, control group, real results | | | `impact/measure-business-impact` |
+| SQL editor, parameters, saved queries and their versions | | | `workbench/sql-editor-and-saved-queries` |
+| Pivots, segment comparison, cohorts and funnels | | | `workbench/pivots-cohorts-and-funnels` |
+| Dashboards, filters, versions and snapshot links | | | `workbench/dashboards-and-snapshots` |
+| Semantic model (tables, relationships, measures) | | | `governed-metrics/semantic-models` |
+| Row security and View as | | | `share/row-security` |
+| Scheduled reports and alerts (email, webhook) | | | `predictions-tables/scheduled-reports-and-alerts` |
 
 ## Coming soon (placeholders, fill when each feature lands)
 
@@ -64,8 +70,6 @@ the `app` block, and moving it into the module where it belongs.
 | SQL transforms (models, refs, materialisation, backfill) | `data-engineer`: `coming-soon/sql-transforms` | `data-engineer` module `freshness` or a new module after `quality`; also mention in `handoff/hand-data-to-ds-and-da` |
 | Connector gallery and incremental sync, entity-graph lineage, global search, inbox, persona homes | `data-engineer`: `coming-soon/connectors-graph-and-inbox` | `sources/connect-a-source` (gallery), `governance/lineage-and-contracts` (graph), plus a short lesson for inbox and search; add the same links to the DS and DA tracks |
 | Model upload (joblib, pickle, boosters, ONNX), run diff, cost and time estimate, agents runtime and model-as-tool, persona home | `data-scientist`: `coming-soon/upload-run-diff-and-agents` | `handoff` (upload), `tracking/compare-and-report` (run diff), `reproducibility/reproduce-and-cost` (estimate) |
-| SQL editor, visual query builder, saved queries, dashboards, pivots, cohorts and funnels | `data-analyst`: `coming-soon/dashboards-sql-and-pivots` | new module between `know-your-data` and `governed-metrics`; update `share/charts-and-shared-results` |
-| Semantic model, row-level security, scheduled reports and alerts, predictions as a data source | `data-analyst`: `coming-soon/semantic-model-security-and-reports` | `governed-metrics` (semantic model), `share` (row security), `predictions-tables` (reports and data source) |
 
 When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
 tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.

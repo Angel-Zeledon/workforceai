@@ -1,0 +1,46 @@
+---
+title: "Send scheduled reports and alerts"
+description: "Mail a governed metric or a saved question on a timetable, or send a message only when a number crosses a line, with a CSV attached or a signed webhook."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["monitoring/scheduled-reports"]
+checkpoint: "You should see a scheduled report with a preview, a Run history entry after Send now, and an alert with a condition and a quiet period that is paused or active."
+---
+
+In this step you will send the same number to the same people on time, without anyone opening a dashboard. It matters because most recurring questions are answered by a message nobody remembers to send.
+
+## The idea
+
+A **report** is always sent at every run of its timetable. An **alert** is the same thing, but it speaks only when its condition holds. You find both under **Settings**, then **Automation**, then **Scheduled reports and alerts**. The main menu's **Reports** item is a different feature. A report can show only two things: a **governed metric**, approved in **Metric definitions**, so the number matches everyone else's; or a **saved question** from Ask your data, stored as a plan and rerun at every send. Both read the data again at each run.
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Automation**, then **Scheduled reports and alerts**, and create a new item.
+2. Choose the source: a governed metric (optionally grouped by one column) or a saved question.
+3. Choose **Report** to always send, or **Alert** to send only when the number is greater than, at least, less than, at most, or rises or falls by more than a percentage against the previous run. An alert needs a source that gives one number.
+4. Set the **quiet period** in minutes. After an alert fires, it waits for this time before it can speak again, even if the condition returns.
+5. Choose the frequency (daily, weekly, monthly or every N minutes) and the time zone. Pick the language of the email, English or Spanish.
+6. Choose the recipients: workspace members with a verified email, and a webhook if you want an event for your systems.
+7. Select **Preview**. It calculates the message without sending it and tells you whether an alert would fire now. Then use **Send now** to test, and check **Run history**.
+
+</Steps>
+
+## Common mistakes
+
+- An alert on a saved question that returns many rows. Alerts need one value.
+- A recipient who has not verified an email. The message is not delivered to them.
+- Expecting an alert to fire again while the condition stays true. It fires once per breach.
+- Forgetting that a report keeps running after its creator leaves the workspace. If the data source is deleted or the creator loses access, the item is paused.
+
+## If you come from…
+
+- **Excel.** A scheduled email with an attached sheet is the same idea, but the numbers are recalculated from the source on every run.
+- **Power BI.** Subscriptions and data alerts there are the closest match. Here an alert is defined by its condition and quiet period, not by a threshold on a tile.
+- **Tableau.** Subscriptions and alerts on a view play this role. Here the source must be an approved metric or a saved question.
+- **Metabase.** Scheduled questions and alerts are the nearest match, and the quiet period is the part to copy: it stops the same breach from sending every run.

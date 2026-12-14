@@ -1,0 +1,47 @@
+---
+sourceHash: "ba21981debb9"
+title: "Envía informes programados y alertas"
+description: "Envía por correo una métrica gobernada o una pregunta guardada según un calendario, o un mensaje solo cuando un número cruza un límite, con un CSV adjunto o un webhook firmado."
+kind: app
+minutes: 9
+app:
+  section: settings
+  demo: false
+theory: []
+docs: ["monitoring/scheduled-reports"]
+checkpoint: "Deberías ver un informe programado con una vista previa, una entrada en Historial de ejecuciones tras Enviar ahora, y una alerta con una condición y un periodo de silencio, pausada o activa."
+---
+
+En este paso enviarás el mismo número a las mismas personas a tiempo, sin que nadie tenga que abrir un panel. Importa porque la mayoría de las preguntas que se repiten se responden con un mensaje que nadie se acuerda de enviar.
+
+## La idea
+
+Un **informe** se envía siempre, en cada ejecución de su calendario. Una **alerta** es lo mismo, pero solo avisa cuando se cumple su condición. Ambos están en **Ajustes**, luego **Automatización** y después **Informes programados y alertas**. El elemento **Informes** del menú principal es otra función. Un informe solo puede mostrar dos cosas: una **métrica gobernada**, aprobada en **Definiciones de métricas**, para que el número coincida con el del resto del equipo; o una **pregunta guardada** de Pregunta a tus datos, guardada como plan y ejecutada de nuevo en cada envío. Ambos vuelven a leer los datos en cada ejecución.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Ajustes**, luego **Automatización**, luego **Informes programados y alertas**, y crea un elemento nuevo.
+2. Elige el origen: una métrica gobernada (opcionalmente agrupada por una columna) o una pregunta guardada.
+3. Elige **Informe** para enviar siempre, o **Alerta** para enviar solo cuando el número sea mayor que, al menos, menor que, como máximo, o suba o baje más de un porcentaje respecto a la ejecución anterior. Una alerta necesita un origen que dé un solo número.
+4. Fija el **periodo de silencio** en minutos. Después de que una alerta se dispare, espera este tiempo antes de volver a avisar, aunque la condición vuelva a cumplirse.
+5. Elige la frecuencia (diaria, semanal, mensual o cada N minutos) y la zona horaria. Elige el idioma del correo, inglés o español.
+6. Elige los destinatarios: miembros del espacio de trabajo con correo verificado, y un webhook si quieres un evento para tus sistemas.
+7. Pulsa **Vista previa**. Calcula el mensaje sin enviarlo y te indica si una alerta se dispararía ahora. Después usa **Enviar ahora** para probar y revisa el **Historial de ejecuciones**.
+
+</Steps>
+
+## Errores comunes
+
+- Una alerta sobre una pregunta guardada que devuelve muchas filas. Las alertas necesitan un solo valor.
+- Un destinatario que no ha verificado su correo. No recibe el mensaje.
+- Esperar que una alerta se dispare otra vez mientras la condición siga cumpliéndose. Se dispara una vez por incumplimiento.
+- Olvidar que un informe sigue en marcha cuando su creador sale del espacio de trabajo. Si se elimina el origen de datos o el creador pierde el acceso, el elemento se pausa.
+
+## Si vienes de…
+
+- **Excel.** Un correo programado con una hoja adjunta es la misma idea, pero los números se recalculan desde el origen en cada ejecución.
+- **Power BI.** Las suscripciones y las alertas de datos son lo más parecido. Aquí una alerta se define por su condición y su periodo de silencio, no por un umbral en un mosaico.
+- **Tableau.** Las suscripciones y las alertas sobre una vista cumplen este papel. Aquí el origen debe ser una métrica aprobada o una pregunta guardada.
+- **Metabase.** Las preguntas programadas y las alertas son lo más cercano, y el periodo de silencio es lo que conviene copiar: evita que el mismo incumplimiento se envíe en cada ejecución.
