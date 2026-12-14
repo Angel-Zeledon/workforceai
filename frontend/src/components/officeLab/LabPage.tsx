@@ -60,8 +60,6 @@ export function LabPage() {
   const shown = solo === undefined ? [] : solo ? PANELS.filter((p) => solo.includes(p.id)) : PANELS;
   return (
     <main className="min-h-screen bg-white text-[#1B2B44]" style={{ fontFamily: "'IBM Plex Sans', var(--font-sans), system-ui, sans-serif" }}>
-      {/* eslint-disable-next-line @next/next/no-page-custom-font -- spike: la tipografía solo en esta página */}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" precedence="default" />
       <div className={`mx-auto max-w-[1480px] px-4 sm:px-6 ${compact ? "py-2" : "py-6"}`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
