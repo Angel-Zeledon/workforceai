@@ -1,0 +1,66 @@
+---
+title: "Choose the model your agents run on"
+description: "Connect your company's own provider keys or a local model, read the model policy and decide what happens when a department reaches its budget."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "You should be able to say which model answers your agents, whether it runs on your own keys or inside your network, and what happens when a department reaches its budget cap."
+---
+
+In this step you will see how your company decides which AI model sits behind every agent. It matters because the model decides what data leaves the building, what each answer costs and whether the platform keeps working with no internet at all.
+
+## The idea
+
+The platform is installed on your company's own infrastructure, so it does not come with a model that you must use. Your company picks one of two paths, and can mix them:
+
+- **An outside provider with your own keys.** OpenAI, Anthropic (Claude), Gemini, DeepSeek, Kimi or Azure OpenAI. The key belongs to the company, it is stored encrypted and is never shown again, and the provider bills the company directly.
+- **A model on your own servers.** vLLM, Ollama, LM Studio or Hugging Face TGI, or any service that speaks the OpenAI format. It needs only its address and the model name, and no key unless your server asks for one. Together with the offline installation, nothing needs to leave the network.
+
+Around that choice there are three controls that the company sets once and every agent follows:
+
+- **Order and alternatives.** The administrators list providers in order of preference. If the first one fails or is unavailable, the next one answers, and a local model can be asked first. A list of allowed providers acts as a ceiling: nothing outside it is ever used.
+- **Routing by complexity and cost.** Not every call needs the biggest model. Routing, classification, summaries and splitting a request can use a small model; planning and hard reasoning can use a large one; everything else uses the provider's normal model. The tier only changes which model of an already allowed provider answers, never which provider.
+- **Budgets by department.** Each department has a monthly (or fiscal-year) budget, and each cap chooses what happens when it is reached: warn and keep going, ask for approval of the excess (the default) or stop. A local model counts as zero in the AI budget, because its cost is your own hardware.
+
+<Note>
+The tiers, the provider order and the allowed list are decided by your administrators when the platform is installed or configured. In these screens you see their effect; you do not set them as a regular user.
+</Note>
+
+## Step by step
+
+<Steps>
+
+1. Open **Settings**, then **Your company**, and find the section **AI model**. Each provider has its own card: Gemini (Google), OpenAI, Claude (Anthropic), Kimi (Moonshot), DeepSeek, Azure OpenAI, **OpenAI-compatible**, and the local ones (vLLM, Ollama, LM Studio, Hugging Face TGI) marked as local. Only owners and administrators see this section.
+2. To use an outside provider, select **Set up** on its card (or **Use my own key**), paste the **API key**, pick the **Model** or type another name, and open **Advanced options** if your provider needs a **Base URL (optional)**. Select **Test connection**: the answer says whether it works, whether the key was rejected, whether the account has no balance or whether the model does not exist.
+3. To use a local model, set up the card of your server. Type its address as the base URL and the model name; the **API key (optional)** can stay empty. Select **Test connection**, then **Save**.
+4. Select **Use this model** on the card you want to be active. The card then shows **In use**. To take a key away, use **Remove key**.
+5. Open the **Administration console**, then **Policies**, and read **Model policy**. It lists what applies to your company today: which providers are allowed and in which order. If it shows **Not configured (defaults apply)**, nothing was restricted.
+6. Open **Spend and limits**. In the table of departments, read **Budget for the period (USD)** and the column **At the cap**. Pick for each department **Warn and keep going**, **Ask for approval of the excess** or **Stop (for tests and experiments)**. The note under the table says that the leaders and the direction are warned at 80 percent.
+7. When a cap is reached with approval selected, a request appears in **Needs you** as **Budget extra**. The person who approves types **Extra for this period (USD)** and selects **Approve the extra** or **Not now**. The extra raises the cap for that period only; the next period goes back to the usual budget, and work already running is never cut.
+
+</Steps>
+
+<Note>
+Follow along with a test company, not the production one. A wrong key or model name only shows a clear message in the test, and nothing is sent to your users.
+</Note>
+
+## For your role
+
+- **Data engineers.** You are the one who will usually connect the model: a local server inside the network, or a provider key kept in your secrets process. Check the model policy after any change, and confirm in the license screen's **Offline mode** check that no destination outside your network is configured if you run without internet.
+- **Data scientists.** The model is part of every result, so note which one answered when you compare outputs or run an evaluation; a different model or tier is a different experiment. A local model is also the natural way to try a fine-tuned or smaller model on company data without sending it out.
+- **Data analysts.** You do not choose the model, but you feel the budget. If your department reaches its cap and the policy is to ask for approval, your requests are not lost: they wait for the extra to be approved. If it says stop, ask your leader.
+
+## Common mistakes
+
+- Assuming a local model is free of setup. It needs a server that your agents can reach, enough hardware and an honest test: the **Test connection** result is the first proof, not the last.
+- Allowing only one provider and forgetting a fallback. If it is down or its key runs out of balance, the agents have nobody to ask.
+- Setting a stop at the cap on a production department. Stop is meant for tests and experiments; the normal choice is to ask for approval of the excess.
+- Reading the budget as the provider's invoice. The platform's budget counts agent spend; the provider's own bill is a separate document, and a local model counts as zero.
+
+## If you come from…
+
+- **Azure OpenAI.** There you deploy a model in your own Azure resource and call it with its key and endpoint. The same resource can be one card here, ideally on a private endpoint, next to other providers and with the same budgets and audit.
+- **AWS Bedrock.** Bedrock gives you a catalogue of models behind one cloud account. Here the company chooses the provider, and can place a model of its own servers in the same list, so one policy covers both.
+- **ChatGPT Enterprise or Claude for Work.** Those are seats on the vendor's subscription and its model. Here the company holds the keys or the model, so changing the model for every agent is a setting, not a new contract.
+- **Self-hosted vLLM or Ollama.** You already run the server; this step is only the card that points the agents at it, with a connection test and the same approval and audit rules as any other model.

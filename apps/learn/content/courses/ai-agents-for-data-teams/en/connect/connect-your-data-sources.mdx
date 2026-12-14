@@ -1,0 +1,75 @@
+---
+title: "Connect your data sources and know what each tool can do"
+description: "Read the connection catalog, add a read-only database, use documents with your own permissions and understand the risk class of every tool."
+kind: concept
+minutes: 10
+theory: []
+docs: []
+checkpoint: "You should see a connection in Connections marked read-only, know which agents may use it, and be able to say for any catalog tool whether it only reads, prepares drafts, writes with approval or deletes with approval."
+---
+
+In this step you will connect the places where your data lives so that agents can use them, without giving anyone more access than they already have. It matters because an agent with a broad service account is a data leak waiting to happen, and an agent that can only do what you can do is something an auditor can accept.
+
+## The idea
+
+There are two screens, with two jobs.
+
+- The **Catalog** (`/catalogo`, titled **Catalog of skills and connections**) lists profiles of well-known systems: ERP, CRM, HR, service desk, document stores, the company's own database and the company's own MCP server. A profile says what it does, which data it touches and, for each tool, a **risk class**. Adding one only registers your company's own endpoint; it is a suggestion until a person connects it.
+- **Connections** (in the main menu) is where an account or key is stored, tested and given to agents. Its subtitle says it well: connecting is not granting, every permission is assigned separately.
+
+The risk class is the heart of it:
+
+| Class | In the catalog it reads | What it means |
+|---|---|---|
+| Read | **Read only** | Looks things up; changes nothing. |
+| Draft | **Prepares drafts** | Prepares something a person can review. |
+| Write | **Writes with approval** | Changes something, only after a person approves. |
+| Destructive | **Deletes or moves money with approval** | The most sensitive actions, always approved. |
+
+Two rules keep this safe. A skill (a written set of instructions for an agent) is never a power: text that tells an agent to skip an approval is refused. And a department can turn off or forbid a tool, skill or connection for itself and everything below it; what is forbidden cannot be turned back on lower in the tree, and the strictest rule wins.
+
+For documents, the profiles for SharePoint / OneDrive and Google Drive read **with each person's permissions**: the agent only sees what that person can see. For your own database, the connection is read only and the platform enforces it, not the database user: one `SELECT` query at a time, inside a read-only transaction that is always rolled back, capped at 15 seconds and 500 rows. An `INSERT`, `UPDATE`, `DELETE` or schema change is refused.
+
+<Note>
+The database connection today speaks PostgreSQL (Supabase, Neon, RDS or your own server); MySQL is shown as coming soon. There is no ready-made profile for cloud warehouses such as Snowflake, BigQuery or Databricks yet, so do not plan around one. The company's own MCP server and the generic **Other platform (API)** profile cover systems that expose an interface. The catalog profiles are configuration: connecting a real vendor system is done with your own endpoint and credentials, and the screens offer sample data to try first.
+</Note>
+
+## Step by step
+
+<Steps>
+
+1. Open **Catalog** in the sidebar. Use **Search a system or vendor**, **Filter by department** and **Filter by type** to find a profile. Open one and read its line **Data it touches** and the tools grouped as **Read only**, **Prepares drafts**, **Writes with approval** and **Deletes or moves money with approval**.
+2. Select **Add to my company** on a profile that fits. Enter the **Connection name**, **Your server address** (https) and, if the system needs one, the **Access key (optional)**. The key is stored encrypted and never shown. When you finish the screen says the connection is waiting for an administrator to approve it.
+3. Open **Connections** and select **Connect**. Choose **Database (read only)** to add a database. Pick **With fields** (host, port, database, user, and the password apart) or **Connection string**. Leave **Encryption (SSL)** on **Required (recommended)** unless you are inside your own network.
+4. Fill **What is in this database?** with one sentence: agents read it to know when to query. In **Schemas they may see (optional)** list the schemas you allow, for example `analytics`. For a strict limit, use a database user with privileges only on those tables.
+5. Select **Save and test connection**. While you are learning, you can use **Try with sample data (no password)** instead. After saving, select **View tables** to see the tables and columns the user may read: that is exactly what agents see.
+6. For documents, connect SharePoint / OneDrive or Google Drive the same way, with your own account. Check that the connection is read only (**Read-only** badge) and that agents see only the folders you chose.
+7. Open the **Who can use what** tab, view **Permissions per agent**, and give the connection to the agents that need it, and no others. A new connection starts read-only and assigned to nobody (**This connection isn't assigned to any agent yet**).
+8. As a department lead, open your department's office page, the **Agents** tab, and under **Agent capabilities** use **Forbid** or **Off by default** for anything your department should never use. It applies to your subdepartments too.
+9. Ask an agent a question that needs the data and read the trace: it should show the connection used and, for a database, a read-only query. If a write would be needed, it must ask a person to approve.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. Some actions of the temporary demo account are blocked, and approving a connection needs an administrator.
+</Note>
+
+## For your role
+
+- **Data engineers.** You decide the shape of access: a read replica, an allowed schema list and a dedicated database user. The platform adds the guard rails (one read query, rolled back, row and time caps), but the user's own privileges are still your first control. A write to a table goes through approval, not through the read connection.
+- **Data scientists.** Agents can read training or reference data using the access of the person who asked, so a notebook-free question like "how many accounts changed segment last quarter" runs on data you are already allowed to read. Check the visible tables before you rely on a column.
+- **Data analysts.** You can ask for numbers without requesting new database access: the agent reads what you can read and shows the source. If it cannot see a table, that is the permission model working; ask the owner instead of looking for another route.
+
+## Common mistakes
+
+- Connecting with a powerful database user and trusting the read-only guard alone. Give the connection a user that can only read the schemas you intend.
+- Assuming "connected" means "available to everyone". Assignment to agents is a separate step.
+- Marking a tool as read-only on a company MCP server when it can change data. Mark only tools that only read; everything else must be approved by a person each time.
+- Pasting the connection string into the description field. It contains the password; use the field for it, which stores it encrypted.
+- Expecting a big result set. The query cap is 500 rows; aggregate in the query.
+
+## If you come from…
+
+- **Fivetran or Airbyte.** Those tools copy data from sources into a warehouse on a schedule. This screen does not move data; it lets agents query a source in place, read only, and decides who may use that access.
+- **dbt.** A source in dbt declares a table and its freshness for your models. A connection here declares which tables an agent may read and with what risk, and it does not build models or run transformations.
+- **Microsoft Copilot.** The assistant there reaches documents through the signed-in user's Microsoft 365 permissions. The same principle applies here to SharePoint, OneDrive and Drive, with the addition of a per-tool risk class and approvals for anything that writes.
