@@ -503,6 +503,9 @@ func (s *Service) agentState(ctx context.Context, org, office, agentID string) s
 
 func (s *Service) activeState(ctx context.Context, org, office string, a Activation, c Context, today time.Time) *ActiveTask {
 	at := &ActiveTask{TriggerID: a.TriggerID, OffsetBDays: a.Rule.OffsetBDays, Hour: 9}
+	if e, ok := EventFor(a.Profession, a.EventID); ok {
+		at.OffsetBDays = a.Rule.OffsetBDays - e.Rule.OffsetBDays // the task's own offset from its date, as the editor shows it
+	}
 	tv, err := s.cfg.Triggers.Get(ctx, org, a.TriggerID)
 	if err != nil {
 		at.Broken, at.AgentState = true, "assistant"
