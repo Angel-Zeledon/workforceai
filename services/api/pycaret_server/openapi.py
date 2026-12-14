@@ -248,6 +248,11 @@ TAGS: list[dict[str, str]] = [
         "imbalance, duplicates and type problems, each with plain-language fixes.",
     },
     {
+        "name": "data-contracts",
+        "description": "Check a dataset against a data contract (columns, types, empty cells, ranges, "
+        "allowed values, minimum rows, freshness) and get violations with stable codes.",
+    },
+    {
         "name": "text",
         "description": "Text classification on CPU: what the server can do with text columns, "
         "prepare a text column into numbers a model can learn from, and its progress.",
