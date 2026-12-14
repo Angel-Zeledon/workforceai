@@ -175,6 +175,11 @@ class PredictResponse(BaseModel):
         description="Only for a `columns` + `values` request: each header that was matched "
         "to a model column (`{header: model column}`).",
     )
+    dry_run: bool | None = Field(
+        default=None,
+        description="`true` only on a dry run (`?dry_run=true` or `\"dry_run\": true`): the input "
+        "was validated and scored, but nothing was recorded.",
+    )
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
@@ -205,6 +210,14 @@ _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
                             "description": "With `columns`: one array of cell values per row "
                             "(blank cell = missing value), at most 5000 rows.",
                             "items": {"type": "array", "items": {}},
+                        },
+                        "dry_run": {
+                            "type": "boolean",
+                            "description": "Validate and score without side effects: no "
+                            "prediction log, counters, metrics, challenger or shadow copy, "
+                            "explanation sampling or prediction-id registration. The response "
+                            "has `dry_run: true`. Also accepted as the query parameter "
+                            "`?dry_run=true`.",
                         },
                         "rows": {
                             "type": "array",
@@ -1458,6 +1471,15 @@ def _prediction_ids(payload: dict, n: int) -> list[str | None] | None:
     return out
 
 
+def _dry_run_flag(payload: dict, request: Request) -> bool:
+    v = payload.get("dry_run")
+    if v is None:
+        v = request.query_params.get("dry_run")
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes")
+    return v is True
+
+
 def _explain_flag(payload: dict, request: Request) -> bool:
     v = payload.get("explain")
     if v is None:
@@ -1565,6 +1587,7 @@ def _execute_prediction(
     # ``authorised`` is the answer of a caller (the image routes) that already
     # ran the check, so a public route's rate limit is not charged twice.
     log_call = _authorise_prediction(request, db, user, d) if authorised is None else authorised
+    dry_run = _dry_run_flag(payload, request)
     if d.status != "active":
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -1626,6 +1649,7 @@ def _execute_prediction(
                     "request_id": str(uuid.uuid4()),
                     "ignored_columns": list(dropped),
                     "column_mapping": column_mapping,
+                    **({"dry_run": True} if dry_run else {}),
                 }
 
     # Feature store: the deployment's declared features are read from the online
@@ -1669,17 +1693,28 @@ def _execute_prediction(
     request_id = str(uuid.uuid4())
     # In-process (default) or the deployment's dedicated serving runtime.
     target = serving_gateway.resolve(db, d)
-    served = _try_challenger(db, d, rows, payload, request, request_id, log_call, target)
+    # A dry run always answers from the champion: no challenger routing or bookkeeping.
+    served = (
+        None
+        if dry_run
+        else _try_challenger(db, d, rows, payload, request, request_id, log_call, target)
+    )
+    registry = get_registry()
+    latency_before = registry.latency_window(d.endpoint_slug) if dry_run else None
     try:
         if served is not None:
             _c, preds, latency, ignored = served
         else:
             preds, latency, ignored = target.predict(d.endpoint_slug, pipe_row.stored_path, rows)
         ignored = [*ignored, *(c for c in dropped if c not in ignored)]
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
     except HTTPException as exc:
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
         # A deliberate, coded refusal from the serving layer (for example
         # ``tracking_onnx_disabled``) keeps its own status and code.
-        if log_call and getattr(exc, "code", None) in (
+        if log_call and not dry_run and getattr(exc, "code", None) in (
             "serving_runtime_unavailable",
             "serving_runtime_timeout",
         ):
@@ -1701,6 +1736,8 @@ def _execute_prediction(
             db.commit()
         raise
     except Exception as exc:  # noqa: BLE001
+        if latency_before is not None:
+            registry.restore_latency_window(d.endpoint_slug, latency_before)
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
         schema_error = (
@@ -1708,8 +1745,8 @@ def _execute_prediction(
             if isinstance(exc, PredictSchemaError)
             else None
         )
-        if not log_call:
-            # Outsiders on a public deployment leave no trace in the owner's
+        if not log_call or dry_run:
+            # Outsiders on a public deployment (and dry runs) leave no trace in the owner's
             # monitoring (no log, counters or metrics) and see no internals.
             if schema_error is not None:
                 raise schema_error from exc
@@ -1764,6 +1801,7 @@ def _execute_prediction(
             "column_mapping": column_mapping,
             # Strangers on a public route learn what answered, not internal ids.
             "model": _without_internal_ids(_answering_model(db, d, served)),
+            **({"dry_run": True} if dry_run else {}),
             **({"text_truncated": text_truncated} if text_truncated is not None else {}),
             # Explanations would make a public endpoint an oracle for copying the model.
             **(
@@ -1786,6 +1824,30 @@ def _execute_prediction(
         reason_info = reason_service.annotate_online(
             db, d, rows, preds, challenger_served=served is not None
         )
+    if dry_run:
+        # Validated and scored, nothing recorded: no log, counters, metrics, shadow copy,
+        # explanation sampling or prediction-id registration.
+        explained_dry: dict[str, Any] = {}
+        if want_explain:
+            explained_dry = _explain_predictions(
+                db, d, rows, preds, None, skipped, text_truncated, payload
+            )
+        return {
+            "deployment_id": d.id,
+            "endpoint_slug": d.endpoint_slug,
+            "predictions": explained_dry.pop("predictions", _with_suppressed(preds, skipped, n_requested)),
+            "latency_ms": latency,
+            "request_id": request_id,
+            "ignored_columns": ignored,
+            "column_mapping": column_mapping,
+            "model": _answering_model(db, d, None),
+            "dry_run": True,
+            **({"decision_rule": rule_used} if rule_used else {}),
+            **({"reason_codes": reason_info} if reason_info else {}),
+            **({"text_truncated": text_truncated} if text_truncated is not None else {}),
+            **({"feature_lookup": feature_lookup} if feature_lookup else {}),
+            **explained_dry,
+        }
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)

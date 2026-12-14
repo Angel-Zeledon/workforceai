@@ -117,6 +117,18 @@ class DeploymentRegistry:
                 self._latencies[slug] = self._latencies[slug][-100:]
         return preds, latency
 
+    def latency_window(self, slug: str) -> list[float]:
+        """A copy of the rolling latency samples of ``slug`` (to restore after a dry run)."""
+        with self._lock:
+            return list(self._latencies.get(slug, []))
+
+    def restore_latency_window(self, slug: str, window: list[float]) -> None:
+        with self._lock:
+            if window:
+                self._latencies[slug] = list(window)
+            else:
+                self._latencies.pop(slug, None)
+
     def note_latency(self, slug: str, latency_ms: float) -> None:
         """Record a latency measured elsewhere (a dedicated serving runtime's answer)."""
         with self._lock:
