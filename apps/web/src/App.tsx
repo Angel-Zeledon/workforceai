@@ -51,9 +51,9 @@ const NewExperiment = lazy(() => import('@/pages/NewExperiment').then((m) => ({ 
 const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) => ({ default: m.ExperimentDetail })));
 const TrackingRuns = lazy(() => import('@/pages/TrackingRuns').then((m) => ({ default: m.TrackingRuns })));
 const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) => ({ default: m.TrackingCompare })));
-// Run charts: the trackcompat run-metric boards (BI dashboards own /dashboards; INT22b renames the file RunBoards.tsx).
-const RunCharts = lazy(() => import('@/pages/Dashboards').then((m) => ({ default: m.Dashboards })));
-const RunChartView = lazy(() => import('@/pages/DashboardView').then((m) => ({ default: m.DashboardView })));
+// Run charts: the trackcompat run-metric boards (BI dashboards own /dashboards).
+const RunCharts = lazy(() => import('@/pages/RunBoards').then((m) => ({ default: m.RunBoards })));
+const RunChartView = lazy(() => import('@/pages/RunBoardView').then((m) => ({ default: m.RunBoardView })));
 const Reports = lazy(() => import('@/pages/Reports').then((m) => ({ default: m.Reports })));
 const ReportEditor = lazy(() => import('@/pages/ReportEditor').then((m) => ({ default: m.ReportEditor })));
 const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Dashboards } from './Dashboards';
+import { RunBoards } from './RunBoards';
 
 const listDashboards = vi.fn();
 const createDashboard = vi.fn();
@@ -29,7 +29,7 @@ function renderPage(url = '/workspaces/w1/runs/charts') {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/workspaces/:wsId/runs/charts" element={<Dashboards />} />
+          <Route path="/workspaces/:wsId/runs/charts" element={<RunBoards />} />
           <Route path="/workspaces/:wsId/runs/charts/:dashId" element={<p>board page</p>} />
         </Routes>
       </MemoryRouter>
@@ -37,7 +37,7 @@ function renderPage(url = '/workspaces/w1/runs/charts') {
   );
 }
 
-describe('Dashboards', () => {
+describe('RunBoards', () => {
   beforeEach(() => {
     canWrite.mockReset().mockReturnValue(true);
     listDashboards.mockReset().mockResolvedValue([row]);

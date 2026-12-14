@@ -17,7 +17,7 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 
 const SPAN = { 1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3' } as const;
 
-export function DashboardView() {
+export function RunBoardView() {
   const { t } = useTranslation('boards');
   const { wsId = '', dashId = '' } = useParams<{ wsId: string; dashId: string }>();
   const qc = useQueryClient();

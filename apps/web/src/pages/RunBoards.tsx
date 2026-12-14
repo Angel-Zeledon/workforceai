@@ -25,7 +25,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 
 type TabId = 'dashboards' | 'alerts';
 
-export function Dashboards() {
+export function RunBoards() {
   const { t } = useTranslation('boards');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { canWrite } = useWorkspaceAccess(wsId);
