@@ -685,7 +685,7 @@
   },
   "agentShipName": {
     "title": "Nombre del agente",
-    "body": "Un nombre único en el espacio de trabajo. Otros agentes llaman a este como la herramienta agent:<nombre>, así que elige algo corto y estable."
+    "body": "Un nombre único en el espacio de trabajo. Otros agentes llaman a este como la herramienta agent:<name> (con su nombre), así que elige algo corto y estable."
   },
   "agentShipDescription": {
     "title": "Descripción",
