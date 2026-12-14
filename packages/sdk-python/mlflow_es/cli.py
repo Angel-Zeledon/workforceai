@@ -6,6 +6,15 @@
     mymlflow runs submit NOTEBOOK_ID -p alpha=0.1 --wait
     mymlflow ide devcontainer | vscode
 
+Code-first workflow (a ``mymlflow.yaml`` or ``MLproject`` file in the folder)::
+
+    mymlflow init                                      write a starter mymlflow.yaml
+    mymlflow run [-P lr=0.1] [--git-ref main]          package the folder or a git ref, submit, stream logs
+    mymlflow submit                                    the same, return at once (--wait to block)
+    mymlflow logs JOB_ID [-f]  |  jobs list|get|cancel|retry
+    mymlflow runs list|get  |  artifacts list|get RUN_ID  |  models list|versions|packages  |  envs
+    mymlflow servers start --flavor code-server --ssh  then  mymlflow code|ssh|ssh-config SERVER_ID
+
 Credentials live in ``~/.config/mymlflow/credentials.json`` (owner-only); the SDK reads the same file, so
 ``Client()`` works in any script afterwards. Standard library + httpx only.
 """
@@ -31,7 +40,10 @@ from mlflow_es.credentials import (
     read_credentials,
     write_credentials,
 )
+from mlflow_es._pack import PackError
+from mlflow_es._wsclient import WebSocketError
 from mlflow_es.errors import MlflowEsError
+from mlflow_es.project import ProjectError
 
 DEFAULT_URL = "https://app.mymlflow.com"
 API = "/api/v1"
@@ -164,8 +176,12 @@ def cmd_servers(args: argparse.Namespace, out: TextIO, http: httpx.Client | None
             for s in nb.list_servers(_workspace(args)):
                 print(f"{s.id}  {s.status:<9} {s.size:<9} {s.flavor}  idle-stop in {s.idle_stop_in_seconds}s", file=out)
         elif args.action == "start":
+            from mlflow_es import cli_devx
+
+            keys = cli_devx.start_with_ssh(args)
+            extra = {"ssh_public_keys": keys} if keys else {}
             s = nb.start_server(
-                _workspace(args), size=args.size, flavor=args.flavor, access=args.access, wait=args.wait
+                _workspace(args), size=args.size, flavor=args.flavor, access=args.access, wait=args.wait, **extra
             )
             print(f"{s.id}  {s.status}", file=out)
         elif args.action == "stop":
@@ -178,6 +194,10 @@ def cmd_servers(args: argparse.Namespace, out: TextIO, http: httpx.Client | None
 
 
 def cmd_runs(args: argparse.Namespace, out: TextIO, http: httpx.Client | None) -> int:
+    if args.action in ("list", "get"):
+        from mlflow_es import cli_devx
+
+        return cli_devx.cmd_runs_list(args, out, http) if args.action == "list" else cli_devx.cmd_runs_get(args, out, http)
     with _client(args, http) as c:
         run = c.notebooks.submit_run(
             args.notebook_id, parameters=_kv(args.param or []), version=args.version, wait=args.wait,
@@ -233,6 +253,90 @@ def cmd_ide(args: argparse.Namespace, out: TextIO) -> int:
 # ------------------------------------------------------------------ parser
 
 
+def _add_devx_parsers(sub: Any) -> None:
+    def job_flags(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("path", nargs="?", default=".", help="project folder (default: the current one)")
+        sp.add_argument("-f", "--file", help="project file (default: mymlflow.yaml or MLproject)")
+        sp.add_argument("-e", "--entry-point", help="entry point to run (default: main)")
+        sp.add_argument("-P", "--param", action="append", metavar="NAME=VALUE", help="override a declared parameter")
+        sp.add_argument("-E", "--env-var", action="append", metavar="NAME=VALUE", help="extra environment variable")
+        sp.add_argument("--project", help="platform project (id or name)")
+        sp.add_argument("--env", metavar="NAME[:VERSION]", help="use an existing environment")
+        sp.add_argument("--git-ref", help="package this git ref of the local repository (not your uncommitted changes)")
+        sp.add_argument("--repository", help="run a linked git repository (id); needs --ref")
+        sp.add_argument("--ref", help="branch, tag or commit for --repository")
+        sp.add_argument("--subdir", help="folder of the code to run from")
+        sp.add_argument("--gpus", type=int)
+        sp.add_argument("--cpus", type=int)
+        sp.add_argument("--memory", type=float, metavar="GB")
+        sp.add_argument("--nodes", type=int, help="machines (torchrun)")
+        sp.add_argument("--agent", action="append", metavar="AGENT_ID", help="pin a compute agent (one per node)")
+        sp.add_argument("--name")
+        sp.add_argument("--timeout", type=int, metavar="MINUTES")
+        sp.add_argument("--retries", type=int)
+        sp.add_argument("--register", metavar="MODEL", help="register the output package under this model name")
+        sp.add_argument("--exclude", action="append", metavar="PATTERN", help="more files to leave out of the upload")
+        sp.add_argument("--include-secrets-files", action="store_true",
+                        help="also upload .env files and private keys (warns; they are left out by default)")
+        sp.add_argument("--dry-run", action="store_true", help="show what would run; upload nothing")
+        sp.add_argument("--cancel-on-interrupt", action="store_true", help="Ctrl-C cancels the job (default: detach)")
+        sp.add_argument("--wait-timeout", type=float, default=24 * 3600.0)
+
+    r = sub.add_parser("run", help="package this folder, run it on a compute agent and stream the logs")
+    job_flags(r)
+    r.add_argument("--detach", action="store_true", help="submit and return at once")
+    r.add_argument("--wait", action="store_true", help=argparse.SUPPRESS)
+    s = sub.add_parser("submit", help="like run, but return at once (--wait to block without logs)")
+    job_flags(s)
+    s.add_argument("--wait", action="store_true")
+    s.set_defaults(detach=True)
+    lg = sub.add_parser("logs", help="logs of a training job")
+    lg.add_argument("job_id")
+    lg.add_argument("-f", "--follow", action="store_true")
+    lg.add_argument("--tail", type=int, default=0, metavar="N")
+    lg.add_argument("--node", type=int)
+    lg.add_argument("--poll", type=float, default=2.0)
+    jb = sub.add_parser("jobs", help="training jobs")
+    jsub = jb.add_subparsers(dest="action", required=True)
+    jl = jsub.add_parser("list")
+    jl.add_argument("--project")
+    jl.add_argument("--status")
+    jl.add_argument("--limit", type=int, default=20)
+    for name in ("get", "cancel", "retry"):
+        jsub.add_parser(name).add_argument("job_id")
+    ar = sub.add_parser("artifacts", help="files of a tracking run")
+    asub = ar.add_subparsers(dest="action", required=True)
+    al = asub.add_parser("list")
+    al.add_argument("run_id")
+    al.add_argument("path", nargs="?")
+    ag = asub.add_parser("get", help="download a file or folder")
+    ag.add_argument("run_id")
+    ag.add_argument("path", nargs="?", default="")
+    ag.add_argument("-o", "--output", help="folder to save into (default: here)")
+    md = sub.add_parser("models", help="registry")
+    msub = md.add_subparsers(dest="action", required=True)
+    msub.add_parser("list")
+    mv = msub.add_parser("versions")
+    mv.add_argument("model", help="model name or id")
+    msub.add_parser("packages", help="model packages (trained by jobs or imported)")
+    sub.add_parser("envs", help="training environments of the workspace")
+    ini = sub.add_parser("init", help="write a starter mymlflow.yaml")
+    ini.add_argument("path", nargs="?", default=".")
+    ini.add_argument("--force", action="store_true")
+    ssh = sub.add_parser("ssh", help="log in to a notebook server over SSH")
+    ssh.add_argument("server_id")
+    ssh.add_argument("-i", "--identity", help="private key file")
+    ssh.add_argument("ssh_args", nargs=argparse.REMAINDER, help="command to run, after --")
+    sc = sub.add_parser("ssh-config", help="print an ~/.ssh/config block for VS Code Remote-SSH")
+    sc.add_argument("server_id")
+    sc.add_argument("-i", "--identity")
+    sp_ = sub.add_parser("ssh-proxy", help="ProxyCommand used by ssh (do not run by hand)")
+    sp_.add_argument("server_id")
+    co = sub.add_parser("code", help="open a code-server notebook server (VS Code in the browser)")
+    co.add_argument("server_id")
+    co.add_argument("--no-browser", action="store_true")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mymlflow", description=__doc__.split("\n\n")[0])
     p.add_argument("--url", help="server address (default: $MLFLOW_ES_URL, the saved one, or app.mymlflow.com)")
@@ -250,6 +354,8 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--flavor", default="jupyterlab", choices=["jupyterlab", "code-server"])
     st.add_argument("--access", default="full", choices=["full", "read_only"])
     st.add_argument("--wait", action="store_true")
+    st.add_argument("--ssh", action="store_true", help="turn on SSH (uses ~/.ssh/id_*.pub)")
+    st.add_argument("--ssh-key", action="append", metavar="PATH.pub", help="public key to authorize (repeatable)")
     for name in ("stop", "open"):
         sp = ssub.add_parser(name)
         sp.add_argument("server_id")
@@ -262,6 +368,15 @@ def build_parser() -> argparse.ArgumentParser:
     sb.add_argument("--wait", action="store_true")
     sb.add_argument("--timeout", type=float, default=3600.0)
     sb.add_argument("-o", "--output", help="save the executed notebook here (with --wait)")
+    lr = rsub.add_parser("list", help="tracking runs of a project or experiment")
+    lr.add_argument("--project")
+    lr.add_argument("--experiment")
+    lr.add_argument("--filter", help="e.g. \"metrics.acc > 0.9 AND params.model = 'rf'\"")
+    lr.add_argument("--order-by", action="append", metavar="FIELD [ASC|DESC]")
+    lr.add_argument("--limit", type=int, default=20)
+    gr = rsub.add_parser("get", help="one tracking run: params and final metrics")
+    gr.add_argument("run_id")
+    _add_devx_parsers(sub)
     ide = sub.add_parser("ide", help="local IDE setup")
     ide.add_argument("target", choices=["devcontainer", "vscode"])
     ide.add_argument("--dir", default=".")
@@ -276,8 +391,10 @@ def main(
     http: httpx.Client | None = None,
     sleep: Callable[[float], None] = time.sleep,
     opener: Callable[[str], Any] = webbrowser.open,
+    err: TextIO | None = None,
 ) -> int:
     out = out or sys.stdout
+    err = err or sys.stderr
     args = build_parser().parse_args(argv)
     try:
         if args.cmd == "login":
@@ -290,10 +407,47 @@ def main(
             return cmd_servers(args, out, http)
         if args.cmd == "runs":
             return cmd_runs(args, out, http)
+        if args.cmd in _DEVX:
+            return _devx_main(args, out, err, http, opener)
         return cmd_ide(args, out)
-    except (CliError, MlflowEsError) as exc:
+    except (CliError, MlflowEsError, ProjectError, PackError, WebSocketError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+_DEVX = {"run", "submit", "logs", "jobs", "artifacts", "models", "envs", "init", "ssh", "ssh-config", "ssh-proxy", "code"}
+
+
+def _devx_main(
+    args: argparse.Namespace, out: TextIO, err: TextIO, http: httpx.Client | None, opener: Callable[[str], Any]
+) -> int:
+    from mlflow_es import cli_devx as d
+
+    c = args.cmd
+    if c == "run":
+        return d.cmd_run(args, out, err, http, follow=True)
+    if c == "submit":
+        return d.cmd_run(args, out, err, http, follow=False)
+    if c == "logs":
+        return d.cmd_logs(args, out, err, http)
+    if c == "jobs":
+        return d.cmd_jobs(args, out, http)
+    if c == "artifacts":
+        return d.cmd_artifacts(args, out, http)
+    if c == "models":
+        return d.cmd_models(args, out, http)
+    if c == "envs":
+        return d.cmd_envs(args, out, http)
+    if c == "init":
+        return d.cmd_init(args, out)
+    if c == "ssh":
+        args.ssh_args = [a for a in (args.ssh_args or []) if a != "--"]
+        return d.cmd_ssh(args, out, http)
+    if c == "ssh-config":
+        return d.cmd_ssh_config(args, out, http)
+    if c == "ssh-proxy":
+        return d.cmd_ssh_proxy(args, http)
+    return d.cmd_code(args, out, http, opener)
 
 
 def entry() -> None:  # pragma: no cover - console script

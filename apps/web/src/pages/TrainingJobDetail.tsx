@@ -15,6 +15,7 @@ import { FINISHED_STATUSES, trainingJobsApi, type TrainingJob } from '@/api/trai
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { CodeBox } from '@/components/ui/CodeBox';
+import { CopyField } from '@/components/deploy/CopyField';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -67,6 +68,22 @@ function Setup({ job }: { job: TrainingJob }) {
                 kind: t(`env.kinds.${job.environment.kind}`),
               })
             : t('detail.noEnvironment')}
+        </Row>
+        <Row label={<WithHelp id="training.imageDigest">{t('detail.image')}</WithHelp>}>
+          {job.image ? (
+            <div className="space-y-1" data-testid="job-image">
+              <span className="font-mono text-xs" data-i18n-ignore title={job.image.digest}>
+                {job.image.ref ? `${job.image.ref} · ` : ''}
+                {job.image.digest.slice(0, 19)}
+              </span>
+              {job.image.source ? (
+                <span className="ml-2 text-xs text-ink-500">{t(`env.builds.sources.${job.image.source}`)}</span>
+              ) : null}
+              <CopyField label={t('env.builds.digest')} value={job.image.digest} />
+            </div>
+          ) : (
+            t('detail.imageNone')
+          )}
         </Row>
         <Row label={t('detail.inputs')}>
           {job.inputs.length ? (

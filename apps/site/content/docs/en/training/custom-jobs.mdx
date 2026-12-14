@@ -203,6 +203,10 @@ When your command exits with code 0, the agent checks `MLFLOW_OUTPUT_DIR`. If it
 
 A job that succeeds without a package simply has no model: its metrics and files stay in the tracking run.
 
+## The image a job ran in
+
+When the job ran in a container image (an `image` environment, or a `pip` / `conda` one on an agent started with `MLFLOW_AGENT_BUILD_IMAGES=1`), its detail page shows the image reference and its **digest**, with a copy button, and the SDK returns it as `job.image` (`digest`, `ref`, `source`). The same digest is written as the tag `mymlflow.image_digest` on the tracking run. Jobs that ran in the machine's own Python have no image. See [Images and digests](/docs/training/environments/#images-and-digests).
+
 ## Retries, cancel and failures
 
 - A failed attempt (exit code other than 0, or an agent that stops answering) starts again while the attempt number is within `max_retries`. The job's `attempt` field tells you which one is running.

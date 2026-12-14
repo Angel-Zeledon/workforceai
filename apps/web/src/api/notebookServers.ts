@@ -13,6 +13,7 @@ import type {
   NotebookPipelineStep,
   NotebookRun,
   NotebookServer,
+  NotebookServerConnect,
   NotebookServerOpen,
   NotebookServerSizes,
   NotebookServerStart,
@@ -49,6 +50,10 @@ export const notebookServersApi = {
     api.delete<NotebookServer>(`/notebook-servers/${server_id}`).then((r) => r.data),
   open: (server_id: string) =>
     api.post<NotebookServerOpen>(`/notebook-servers/${server_id}/open`).then((r) => r.data),
+  connect: (server_id: string) =>
+    api
+      .get<NotebookServerConnect>(`/notebook-servers/${server_id}/connect`)
+      .then((r) => r.data),
   liteKey: (workspace_id: string) =>
     api
       .post<NotebookLiteKey>(`/workspaces/${workspace_id}/notebook-lite-key`)

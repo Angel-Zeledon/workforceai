@@ -167,18 +167,37 @@ def _venv_python(prefix: Path) -> Path:
     return prefix / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def prepare_environment(env: dict[str, Any] | None, log: Any) -> dict[str, Any]:
-    """``{"python": path | None, "image": ref | None, "path_prefix": dir | None}``; cached by spec hash."""
+def prepare_environment(env: dict[str, Any] | None, log: Any, runner: Any = None) -> dict[str, Any]:
+    """``{"python", "image", "path_prefix", "image_info"}``; cached by spec hash.
+
+    ``image_info`` (ref, digest, source, ...) is set whenever the job runs in a container image:
+    an ``image`` environment, or a pip / conda one with ``MLFLOW_AGENT_BUILD_IMAGES=1``.
+    """
+    from pycaret_server.agents import env_image
+
     if not env:
-        return {"python": sys.executable, "image": None, "path_prefix": None}
+        return {"python": sys.executable, "image": None, "path_prefix": None, "image_info": None}
     kind = env.get("kind")
+    run = runner or env_image.run_docker
     if kind == "image":
         if os.environ.get("MLFLOW_AGENT_DOCKER", "").strip() != "1":
             raise RuntimeError(
                 "this job runs in a container image; start the agent with MLFLOW_AGENT_DOCKER=1 "
                 "and access to a Docker daemon"
             )
-        return {"python": None, "image": str(env.get("spec") or "").strip(), "path_prefix": None}
+        ref = str(env.get("spec") or "").strip()
+        if not env_image.IMAGE_RE.fullmatch(ref) or ref.startswith("-"):
+            raise RuntimeError("the environment's image name is not valid")
+        info = env_image.resolve_image(ref, log, run)
+        return {"python": None, "image": ref, "path_prefix": None, "image_info": info}
+    if kind in ("pip", "conda") and env_image.enabled():
+        registry = env.get("registry") if isinstance(env.get("registry"), dict) else None
+        if registry:
+            log = env_image.scrubbing(log, [str(registry.get("password") or "")])
+        info = env_image.build_environment_image(env, log, run, registry=registry)
+        report = env_image.apply_retention(registry, log) if registry else {}
+        return {"python": None, "image": info["ref"], "path_prefix": None, "image_info": info,
+                "registry_report": report}
     prefix = env_cache_dir() / f"{kind}-{env.get('spec_hash') or 'x'}"
     ready = prefix / ".mymlflow-ready"
     if ready.exists():
@@ -204,7 +223,7 @@ def prepare_environment(env: dict[str, Any] | None, log: Any) -> dict[str, Any]:
             raise RuntimeError(f"unknown environment kind {kind!r}")
         ready.write_text(json.dumps({"spec_hash": env.get("spec_hash"), "at": time.time()}), encoding="utf-8")
     py = _venv_python(prefix)
-    return {"python": str(py), "image": None, "path_prefix": str(py.parent)}
+    return {"python": str(py), "image": None, "path_prefix": str(py.parent), "image_info": None}
 
 
 def _run_logged(cmd: list[str], log: Any) -> None:
@@ -349,13 +368,21 @@ class WorkBeat(threading.Thread):
         self.cancelled = threading.Event()
         self.token_rejected = False
         self.ready = False
+        #: Image the job runs in; sent with every heartbeat (the server ignores repeats).
+        self.image: dict[str, Any] | None = None
+        #: ``registry_deleted`` / ``registry_delete_failed`` of the retention pass, sent until the job ends.
+        self.registry_report: dict[str, Any] = {}
         self._halt = threading.Event()
 
     def beat(self) -> None:
         from pycaret_server.agents.client import TokenRejected
 
         try:
-            r = self.client.call("POST", f"{WORK}/{self.job_id}/heartbeat", json={"ready": self.ready or None})
+            body: dict[str, Any] = {"ready": self.ready or None}
+            if self.image:
+                body["image"] = self.image
+            body.update(self.registry_report)
+            r = self.client.call("POST", f"{WORK}/{self.job_id}/heartbeat", json=body)
             if r.status_code == 200 and r.json().get("cancel"):
                 self.cancelled.set()
             elif r.status_code in (404, 409):
@@ -543,6 +570,13 @@ def run_training(client: Any, job: dict[str, Any], base_url: str, *, stop: threa
                 shipper.put(f"[agent] input {name}")
                 download(client, item["url"], dirs["inputs"] / f"{name}.{item.get('format') or 'csv'}")
             prepared = prepare_environment(job.get("environment"), shipper.put)
+            beat.registry_report = {k: v for k, v in (prepared.get("registry_report") or {}).items() if v}
+            image_info = prepared.get("image_info")
+            if image_info:
+                beat.image = image_info
+                shipper.put(
+                    f"[agent] image {image_info.get('ref')} {image_info.get('digest')} ({image_info.get('source')})"
+                )
             env = job_environment(job, base_url, dirs)
             if prepared.get("path_prefix"):
                 env["PATH"] = prepared["path_prefix"] + os.pathsep + env.get("PATH", "")
@@ -640,6 +674,10 @@ def _stopped(beat: WorkBeat) -> str:
 
 
 def _finish(client: Any, job_id: str, body: dict[str, Any], beat: WorkBeat, shipper: LogShipper) -> str:
+    if beat.image and "image" not in body:
+        body = {**body, "image": beat.image}
+    if beat.registry_report:
+        body = {**beat.registry_report, **body}
     shipper.flush()
     beat.beat()
     if beat.cancelled.is_set():

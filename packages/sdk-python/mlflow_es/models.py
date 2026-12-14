@@ -298,6 +298,7 @@ class NotebookServer(_Model):
     memory_mb: int = 0
     gpu: int = 0
     access: str = "full"
+    ssh_enabled: bool = False
     agent_id: str | None = None
     idle_timeout_seconds: int = 0
     idle_stop_in_seconds: int | None = None
@@ -413,6 +414,8 @@ class TrainingEnvironment(_Model):
     spec_hash: str = ""
     archived_at: str | None = None
     jobs_using: int = 0
+    #: The newest container image an agent built or pulled for this version (``None`` until one did).
+    latest_build: dict[str, Any] | None = None
     created_at: str | None = None
     created_by: str | None = None
 
@@ -438,6 +441,8 @@ class TrainingJob(_Model):
     attempt: int = 0
     timeout_seconds: int = 0
     tracking_run_id: str | None = None
+    #: Container image the job ran in: ``{digest, ref, source}``; ``None`` when it ran in a virtualenv.
+    image: dict[str, Any] | None = None
     register: dict[str, Any] | None = None
     package_id: str | None = None
     registered_model_id: str | None = None

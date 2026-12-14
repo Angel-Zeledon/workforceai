@@ -1,6 +1,7 @@
 """Signed, short-lived tickets for the notebook proxy (HMAC-SHA256 over the JWT secret).
 
 - ``enter`` (60 s): in the URL the app opens on the notebook origin; the ``enter`` route trades it for
+- ``ssh`` (60 s): minted by an authenticated call, presented once on the SSH WebSocket (no cookie there).
 - ``proxy`` (cookie, ``notebook_proxy_ticket_ttl_seconds``): HttpOnly cookie scoped to one server's proxy path.
 
 A ticket names ONE server and ONE user and a purpose, so a cookie for server A opens nothing else and
@@ -19,7 +20,9 @@ from pycaret_server.config import get_settings
 
 ENTER = "enter"
 PROXY = "proxy"
+SSH = "ssh"
 ENTER_TTL = 60
+SSH_TTL = 60
 
 
 def _key() -> bytes:

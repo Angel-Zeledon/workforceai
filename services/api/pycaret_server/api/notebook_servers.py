@@ -6,6 +6,9 @@
   POST   /workspaces/{ws}/notebook-servers           start (runs on a compute agent, never on the API host)
   GET    /notebook-servers/{id}                      state
   DELETE /notebook-servers/{id}                      stop
+  GET    /notebook-servers/{id}/connect              VS Code (browser) and SSH details for an IDE
+  POST   /notebook-servers/{id}/ssh-ticket           one-minute ticket for the SSH relay
+  WS     /notebook-servers/{id}/ssh                  raw SSH bytes through the agent tunnel (ticket in the query)
   POST   /notebook-servers/{id}/open                 a one-minute ticket URL for the notebook origin
   GET    /notebook-servers/{id}/enter                trade the ticket for the proxy cookie, go to the lab
   *      /notebook-servers/{id}/proxy/{path}         the proxied server (HTTP and WebSocket)
@@ -56,6 +59,10 @@ class ServerStart(BaseModel):
     access: str = Field(default="full", max_length=12, description="full | read_only (the kernel's API key)")
     name: str | None = Field(default=None, max_length=128)
     env: dict[str, str] | None = Field(default=None, description="Extra USER_* environment variables")
+    ssh_public_keys: list[str] | None = Field(
+        default=None, max_length=5,
+        description="OpenSSH public keys allowed to log in (turns SSH on; VS Code Remote-SSH, `mymlflow ssh`)",
+    )
 
 
 def _member(user: Any, db: Session, workspace_id: str):  # noqa: ANN202
@@ -176,6 +183,7 @@ def start(workspace_id: str, payload: ServerStart, request: Request, user: Curre
         name=payload.name,
         env=payload.env,
         request=request,
+        ssh_public_keys=payload.ssh_public_keys,
     )
     return servers.server_view(db, srv)
 
@@ -194,6 +202,42 @@ def stop(server_id: str, request: Request, user: CurrentUser, db: DbDep) -> dict
     servers.stop_server(db, srv, reason="user" if srv.user_id == user.id else "admin", request=request)
     db.refresh(srv)
     return servers.server_view(db, srv)
+
+
+# ------------------------------------------------------------------ connect (VS Code / SSH)
+
+
+@router.get("/notebook-servers/{server_id}/connect", summary="How to connect an IDE to a notebook server")
+def connect(server_id: str, request: Request, user: CurrentUser, db: DbDep) -> dict:
+    """VS Code in the browser (code-server) and SSH details (ready-to-paste config for VS Code Remote-SSH)."""
+    servers.require_enabled()
+    _refuse_kernel_key(request, db)
+    return servers.connect_info(_owned(db, user, server_id))
+
+
+@router.post("/notebook-servers/{server_id}/ssh-ticket", summary="Get a one-minute ticket for the SSH relay")
+def ssh_ticket(server_id: str, request: Request, user: CurrentUser, db: DbDep) -> dict:
+    """Used by ``mymlflow ssh-proxy``: the ticket opens the SSH WebSocket once, within a minute."""
+    servers.require_enabled()
+    _refuse_kernel_key(request, db)
+    srv = _owned(db, user, server_id)
+    if not srv.ssh_enabled:
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "notebook_ssh_not_enabled",
+            "this notebook server was started without SSH keys; start it again with an SSH key",
+        )
+    if srv.runtime != "agent":
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "notebook_ssh_unavailable",
+            "SSH is only available on servers that run on a compute agent",
+        )
+    if srv.status != "running":
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "notebook_server_not_running", "the notebook server is not running yet",
+            status=srv.status,
+        )
+    ticket = tickets.make_ticket(srv.id, user.id, tickets.SSH, tickets.SSH_TTL)
+    return {"ticket": ticket, "expires_in": tickets.SSH_TTL, "path": f"/api/v1/notebook-servers/{srv.id}/ssh"}
 
 
 # ------------------------------------------------------------------ open / proxy
@@ -388,6 +432,95 @@ async def proxy_ws(websocket: WebSocket, server_id: str, path: str) -> None:
     finally:
         for t in tasks:
             t.cancel()
+        await up.close()
+        try:
+            await websocket.close()
+        except RuntimeError:
+            pass
+
+
+#: One SSH relay frame (bytes of the SSH stream) and the open relays per server.
+SSH_MAX_FRAME_BYTES = 64 * 1024
+SSH_MAX_STREAMS = 4
+_ssh_open: dict[str, int] = {}
+
+
+@router.websocket("/notebook-servers/{server_id}/ssh")
+async def ssh_relay(websocket: WebSocket, server_id: str, ticket: str = "") -> None:
+    """Raw SSH bytes (binary frames) between the client and the server's sshd, through the agent tunnel."""
+    import base64
+
+    factory = _session_mod.session_factory
+    try:
+        with factory() as db:
+            servers.require_enabled()
+            uid = tickets.verify_ticket(ticket, server_id, tickets.SSH)
+            srv = db.get(NotebookServer, server_id)
+            if (
+                uid is None or srv is None or srv.user_id != uid or srv.status != "running"
+                or not srv.ssh_enabled or srv.runtime != "agent"
+            ):
+                raise ApiError(status.HTTP_403_FORBIDDEN, "notebook_proxy_forbidden", "this ticket is not valid")
+            servers.touch_ssh(db, srv)
+            audit.record_event(
+                db, "notebook.server.ssh", user_id=uid, workspace_id=srv.workspace_id,
+                target_type="notebook_server", target_id=srv.id,
+            )
+            db.commit()
+            db.expunge(srv)
+    except ApiError:
+        await websocket.close(code=4403)
+        return
+    if _ssh_open.get(server_id, 0) >= SSH_MAX_STREAMS:
+        await websocket.close(code=1013)
+        return
+    try:
+        up = await proxy.open_ws(srv, "/", "", [], [], target="ssh")
+    except (TunnelError, proxy.NotConnected):
+        await websocket.close(code=1013)
+        return
+    _ssh_open[server_id] = _ssh_open.get(server_id, 0) + 1
+    servers.ssh_opened(server_id)
+    await websocket.accept()
+    last_touch = [0.0]
+
+    async def client_to_sshd() -> None:
+        try:
+            while True:
+                msg = await websocket.receive()
+                if msg["type"] == "websocket.disconnect":
+                    return
+                data = msg.get("bytes")
+                if data is None or len(data) > SSH_MAX_FRAME_BYTES:
+                    return
+                await up.send_bytes(data)
+        except (WebSocketDisconnect, TunnelError):
+            return
+
+    async def sshd_to_client() -> None:
+        while True:
+            frame = await up.recv()
+            kind = frame.get("t")
+            if kind in ("ws_close", "err"):
+                return
+            if kind == "ws_msg" and frame.get("data") is not None:
+                await websocket.send_bytes(base64.b64decode(frame["data"]))
+                now = asyncio.get_running_loop().time()
+                if now - last_touch[0] > 60:  # an open SSH session counts as activity, up to the cap
+                    last_touch[0] = now
+                    with factory() as db2:
+                        s2 = db2.get(NotebookServer, server_id)
+                        if s2 is not None:
+                            await asyncio.to_thread(servers.touch_ssh, db2, s2)
+
+    tasks = [asyncio.create_task(client_to_sshd()), asyncio.create_task(sshd_to_client())]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tasks:
+            t.cancel()
+        _ssh_open[server_id] = max(0, _ssh_open.get(server_id, 1) - 1)
+        servers.ssh_closed(server_id, _ssh_open[server_id])
         await up.close()
         try:
             await websocket.close()

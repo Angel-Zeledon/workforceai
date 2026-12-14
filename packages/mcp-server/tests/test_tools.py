@@ -77,6 +77,8 @@ READ_ONLY = {
     "get_compute_usage",
     "list_model_packages",
     "list_training_environments",
+    "list_environment_builds",
+    "get_training_registry",
     "tracking_search_runs",
     "tracking_get_run",
     "tracking_metric_history",
@@ -99,6 +101,7 @@ READ_ONLY = {
     "list_dag_pipeline_runs",
     "get_dag_pipeline_run",
     "list_notebook_servers",
+    "get_notebook_server_connect",
     "list_notebook_runs",
     "get_notebook_run",
     "get_online_evaluation",
@@ -1723,6 +1726,40 @@ def test_model_package_and_environment_listings():
 
 
 @respx.mock
+def test_list_environment_builds_is_a_read_only_get():
+    route = respx.get(f"{API}/training-environments/e1/builds").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "b1", "image_digest": "sha256:" + "ab" * 32, "image_ref": "mymlflow-env:0123", "source": "built",
+                 "base_image": "python:3.12-slim", "build_seconds": 12.5, "size_bytes": 99, "use_count": 3,
+                 "agent_id": "a1", "last_used_at": "2026-12-09T10:00:00+00:00"}
+            ],
+        )
+    )
+    out = payload(call(build_server(CFG), "list_environment_builds", {"environment_id": "e1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    (b,) = out["builds"]
+    assert b["digest"].startswith("sha256:") and b["jobs_used"] == 3 and b["source"] == "built"
+    assert out["truncated"] is False
+
+
+@respx.mock
+def test_get_training_registry_never_returns_a_password():
+    route = respx.get(f"{API}/workspaces/w1/training-registry").mock(
+        return_value=httpx.Response(
+            200,
+            json={"configured": True, "url": "registry.example.com/team", "username": "bot", "has_password": True,
+                  "password_hint": "wxyz", "password": "must-not-pass", "updated_at": "2026-12-09T10:00:00+00:00"},
+        )
+    )
+    out = payload(call(build_server(CFG), "get_training_registry", {"workspace_id": "w1"}))
+    assert route.called and route.calls.last.request.method == "GET"
+    assert out["configured"] is True and out["url"] == "registry.example.com/team" and out["has_password"] is True
+    assert "password" not in out and "must-not-pass" not in str(out)
+
+
+@respx.mock
 def test_prompt_and_trace_tools_are_read_only_gets():
     respx.get(f"{API}/workspaces/w1/genai/prompts").mock(
         return_value=httpx.Response(
@@ -2173,3 +2210,27 @@ def test_my_permissions_tool():
     )
     out = payload(call(build_server(CFG), "my_permissions", {"workspace_id": "w1"}))
     assert out["role"] == "analyst" and "analysis.write" in out["permissions"]
+
+
+@respx.mock
+def test_notebook_server_connect_tool_returns_no_ticket():
+    respx.get(f"{API}/notebook-servers/s1/connect").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "server_id": "s1",
+                "status": "running",
+                "flavor": "code-server",
+                "vscode": {"available": True, "reason_code": None},
+                "ssh": {
+                    "enabled": True, "available": True, "reason_code": None,
+                    "host_alias": "mymlflow-s1", "ssh_config": "Host mymlflow-s1",
+                    "vscode_remote_uri": "vscode://vscode-remote/ssh-remote+mymlflow-s1/home/jovyan/work",
+                    "proxy_command": "mymlflow ssh-proxy s1",
+                },
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "get_notebook_server_connect", {"server_id": "s1"}))
+    assert out["ssh"]["host_alias"] == "mymlflow-s1" and out["vscode_in_browser"]["available"] is True
+    assert "ticket" not in json.dumps(out)

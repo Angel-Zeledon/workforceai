@@ -24,6 +24,8 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDate } from '@/i18n/format';
 import { groupEnvironments } from '@/components/training/training.helpers';
+import { EnvironmentBuilds } from '@/components/training/EnvironmentBuilds';
+import { RegistryPanel } from '@/components/training/RegistryPanel';
 
 interface Draft {
   name: string;
@@ -243,9 +245,12 @@ function VersionRow({
       </div>
       {env.description ? <p className="hint mt-1 pl-5">{env.description}</p> : null}
       {open && (
-        <CodeBox raw className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">
-          {env.spec}
-        </CodeBox>
+        <>
+          <CodeBox raw className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">
+            {env.spec}
+          </CodeBox>
+          <EnvironmentBuilds environmentId={env.id} />
+        </>
       )}
     </li>
   );
@@ -255,7 +260,7 @@ export function TrainingEnvironments() {
   const { t } = useTranslation('training');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
-  const { canWrite } = useWorkspaceAccess(wsId);
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
   const [showArchived, setShowArchived] = useState(false);
   const [formFor, setFormFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -369,6 +374,8 @@ export function TrainingEnvironments() {
           </article>
         ))}
       </section>
+
+      <RegistryPanel wsId={wsId} canAdmin={isAdmin} />
 
       <ConfirmDialog
         open={!!archiveTarget}

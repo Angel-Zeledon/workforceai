@@ -2140,6 +2140,14 @@ class TrainingEnvironments(_Resource):
         path = f"/training-environments/{environment_id}"
         return TrainingEnvironment.from_dict(self._http.json("GET", path))
 
+    def builds(self, environment_id: str) -> list[dict[str, Any]]:
+        """Container images agents built or pulled for this version, newest first (at most 50).
+
+        Each item has ``image_digest``, ``image_ref``, ``source`` (``built`` | ``pulled`` | ``local``),
+        ``base_image``, ``build_seconds``, ``size_bytes`` and ``use_count``.
+        """
+        return _items(self._http.json("GET", f"/training-environments/{environment_id}/builds"))
+
     def archive(self, environment_id: str) -> None:
         """Hide a version from new jobs (409 while an active job still uses it)."""
         self._http.json("DELETE", f"/training-environments/{environment_id}")
@@ -2236,6 +2244,32 @@ class Compute(_Resource):
 
     def reset_quota(self, project_id: str) -> None:
         self._http.json("DELETE", f"/projects/{project_id}/compute-quota")
+
+
+class TrainingRegistry(_Resource):
+    """The optional container registry of a workspace, where agents push the environment images they build.
+
+    Agents that build images (``MLFLOW_AGENT_BUILD_IMAGES=1``) then push each new image and other
+    agents pull it by digest instead of building it again. Only workspace admins can change it;
+    the password is never returned.
+    """
+
+    def get(self, workspace_id: str) -> dict[str, Any]:
+        """``{configured, url, username, has_password, password_hint, updated_at}`` (``configured`` False when none)."""
+        return dict(self._http.json("GET", f"/workspaces/{workspace_id}/training-registry") or {})
+
+    def set(
+        self, workspace_id: str, *, url: str, username: str, password: str | None = None
+    ) -> dict[str, Any]:
+        """Set the registry (``host[:port][/path]``, no scheme). Omit ``password`` to keep the stored one."""
+        body: dict[str, Any] = {"url": url, "username": username}
+        if password is not None:
+            body["password"] = password
+        return dict(self._http.json("PUT", f"/workspaces/{workspace_id}/training-registry", json=body) or {})
+
+    def delete(self, workspace_id: str) -> None:
+        """Stop pushing images (what was pushed stays in the registry)."""
+        self._http.json("DELETE", f"/workspaces/{workspace_id}/training-registry")
 
 
 class TrainingJobs(_Resource):
@@ -3125,16 +3159,22 @@ class Notebooks(_Resource):
         access: str = "full",
         name: str | None = None,
         env: Mapping[str, str] | None = None,
+        ssh_public_keys: Sequence[str] | None = None,
         wait: bool = False,
         timeout: float = 600.0,
     ) -> NotebookServer:
-        """Start your server. ``access="read_only"`` gives the kernel a read-only API key."""
+        """Start your server. ``access="read_only"`` gives the kernel a read-only API key.
+
+        ``ssh_public_keys`` (up to 5 OpenSSH public key lines) turns SSH on: VS Code
+        Remote-SSH and ``mymlflow ssh`` can then log in with the matching private key.
+        """
         body: dict[str, Any] = {"size": size, "flavor": flavor, "access": access}
         for k, v in (
             ("agent_id", agent_id),
             ("idle_timeout_seconds", idle_timeout_seconds),
             ("name", name),
             ("env", dict(env) if env else None),
+            ("ssh_public_keys", list(ssh_public_keys) if ssh_public_keys else None),
         ):
             if v is not None:
                 body[k] = v
@@ -3153,6 +3193,14 @@ class Notebooks(_Resource):
     def open_server(self, server_id: str) -> dict[str, Any]:
         """``{"url", "expires_in"}``: load the URL in a browser within a minute."""
         return self._http.json("POST", f"/notebook-servers/{server_id}/open")
+
+    def connect(self, server_id: str) -> dict[str, Any]:
+        """How an IDE reaches the server: ``vscode`` (browser), ``ssh`` (alias, ssh_config, proxy command)."""
+        return dict(self._http.json("GET", f"/notebook-servers/{server_id}/connect") or {})
+
+    def ssh_ticket(self, server_id: str) -> dict[str, Any]:
+        """``{"ticket", "expires_in", "path"}``: opens the SSH WebSocket once, within a minute."""
+        return dict(self._http.json("POST", f"/notebook-servers/{server_id}/ssh-ticket") or {})
 
     def wait_running(
         self,

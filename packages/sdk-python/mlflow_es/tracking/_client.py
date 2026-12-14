@@ -18,6 +18,12 @@ from mlflow_es._http import HTTPTransport
 from mlflow_es.errors import BadRequestError, ConfigurationError, MlflowEsError, NotFoundError
 from mlflow_es.tracking import _models
 
+#: Logged-model flavor -> model package flavor (``mlflow_es.packages``).
+_PACKAGE_FLAVORS = {
+    "sklearn": "sklearn", "xgboost": "xgboost", "lightgbm": "lightgbm", "catboost": "catboost",
+    "torch": "pytorch", "keras": "tensorflow", "transformers": "transformers", "onnx": "onnx",
+}
+
 #: Per-request caps the server enforces on one ``log-batch``.
 MAX_BATCH_METRICS = 1000
 MAX_BATCH_PARAMS = 100
@@ -541,6 +547,7 @@ class TrackingClient:
         sample_output: Any = None,
         params: Mapping[str, Any] | None = None,
         tags: Mapping[str, Any] | None = None,
+        package: bool | Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Serialise ``model`` with its library's own format and store it as a logged model.
 
@@ -549,6 +556,13 @@ class TrackingClient:
         ``sample_input`` / ``input_example`` (pandas DataFrame or numpy array) when not given.
         Models without a native format are saved with joblib or pickle: the server stores
         those files but never loads them.
+
+        ``package`` additionally writes the model in the ``mymlflow-package/1`` format under
+        ``package/`` so it can be imported, served on an agent and registered. ``True`` uses
+        the defaults; a mapping passes the flavor options of :func:`mlflow_es.packages.save_package`.
+        A plain PyTorch ``nn.Module`` (for example after a raw training loop) needs
+        ``{"module": "pkg.mod:Class", "init_kwargs": {...}}`` to be rebuilt from its
+        ``state_dict``, or ``{"torchscript": True}``.
         """
         flavor = flavor or _models.detect_flavor(model)
         example_source = input_example if input_example is not None else sample_input
@@ -557,6 +571,8 @@ class TrackingClient:
         example = _models.make_input_example(input_example) if input_example is not None else None
         with tempfile.TemporaryDirectory(prefix="mlflow-es-model-") as tmp:
             files = _models.serialize(model, flavor, Path(tmp))
+            if package:
+                files += self._package_files(model, flavor, Path(tmp), package, input_example)
             body: dict[str, Any] = {
                 "name": name,
                 "flavor": flavor,
@@ -593,6 +609,24 @@ class TrackingClient:
                 "POST", f"/tracking/models/{model_id}/finalize", json={"status": "ready"}
             )
         return done or created
+
+    @staticmethod
+    def _package_files(
+        model: Any, flavor: str, workdir: Path, package: bool | Mapping[str, Any], input_example: Any
+    ) -> list[tuple[str, Path]]:
+        from mlflow_es import packages
+
+        target = _PACKAGE_FLAVORS.get(flavor)
+        if target is None:
+            raise ConfigurationError(f"package=... is not available for the {flavor!r} flavor")
+        opts = {} if package is True else dict(package)
+        opts.setdefault("input_example", input_example)
+        dest = workdir / "package"
+        try:
+            packages.save_package(dest, flavor=target, model=model, **opts)
+        except packages.PackageError as exc:
+            raise ConfigurationError(f"cannot write the model package: {exc}") from exc
+        return _models._walk(dest, "package")  # noqa: SLF001
 
     def get_model(self, model_id: str) -> dict[str, Any]:
         return self._http.json("GET", f"/tracking/models/{model_id}")

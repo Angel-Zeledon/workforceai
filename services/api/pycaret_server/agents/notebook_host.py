@@ -108,10 +108,11 @@ class NotebookHost:
         spec = rt.ServerSpec(
             server_id=p["server_id"], image=p["image"], flavor=p.get("flavor", "jupyterlab"), cpu=float(p["cpu"]),
             memory_mb=int(p["memory_mb"]), gpu=int(p.get("gpu", 0)), home_volume=p["home_volume"], env=env,
-            network=self.network,
+            network=self.network, ssh=bool(p.get("ssh")),
         )
         info = self.launcher.start(spec)
         upstream = info["upstream"]
+        ssh_upstream = info.get("ssh_upstream")
         try:
             token = env.get("JUPYTER_TOKEN", "")
             deadline = time.monotonic() + 300
@@ -128,7 +129,7 @@ class NotebookHost:
             self.tokens[spec.server_id] = token
             tunnel = self.tunnel_factory(
                 url=self.api_url, path=cmd.get("tunnel_path") or f"{API}/servers/{spec.server_id}/tunnel",
-                client=self.client, upstream=upstream, server_id=spec.server_id,
+                client=self.client, upstream=upstream, server_id=spec.server_id, ssh_upstream=ssh_upstream,
             )
             self.tunnels[spec.server_id] = tunnel
             tunnel.start()
@@ -257,13 +258,34 @@ def _jupyter_status(upstream: str, token: str) -> dict[str, Any] | None:
         return None
 
 
+#: Simultaneous SSH sessions one server accepts through the tunnel.
+MAX_SSH_STREAMS = 4
+
+
+def _close_socket(sock: Any) -> None:
+    try:
+        sock.shutdown(2)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        sock.close()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class TunnelClient(threading.Thread):
     """One outbound WebSocket to the API; relays frames to the container on ``upstream``."""
 
-    def __init__(self, *, url: str, path: str, client: Any, upstream: str, server_id: str, connect: Any = None) -> None:
+    def __init__(
+        self, *, url: str, path: str, client: Any, upstream: str, server_id: str, connect: Any = None,
+        ssh_upstream: str | None = None,
+    ) -> None:
         super().__init__(name=f"nb-tunnel-{server_id[:8]}", daemon=True)
         self.url, self.path, self.client = url, path, client
         self.upstream, self.server_id = upstream, server_id
+        #: ``host:port`` of the container's published sshd (only when SSH was asked for).
+        self.ssh_upstream = ssh_upstream
+        self._upstream_tcp: dict[str, Any] = {}
         self._connect = connect
         self._stop = threading.Event()
         self._send_lock = threading.Lock()
@@ -272,6 +294,8 @@ class TunnelClient(threading.Thread):
 
     def stop(self) -> None:
         self._stop.set()
+        for sock in list(self._upstream_tcp.values()):
+            _close_socket(sock)
         if self._ws is not None:
             try:
                 self._ws.close()
@@ -322,10 +346,18 @@ class TunnelClient(threading.Thread):
             elif kind == "ws_open":
                 self._ws_open(f)
             elif kind == "ws_msg":
+                tcp = self._upstream_tcp.get(sid)
+                if tcp is not None:
+                    if f.get("data"):
+                        tcp.sendall(base64.b64decode(f["data"]))
+                    return
                 up = self._upstream_ws.get(sid)
                 if up is not None:
                     up.send(f["text"] if f.get("text") is not None else base64.b64decode(f.get("data") or ""))
             elif kind == "ws_close":
+                tcp = self._upstream_tcp.pop(sid, None)
+                if tcp is not None:
+                    _close_socket(tcp)
                 up = self._upstream_ws.pop(sid, None)
                 if up is not None:
                     up.close()
@@ -347,10 +379,50 @@ class TunnelClient(threading.Thread):
                 self.send({"t": "chunk", "id": sid, "data": base64.b64encode(chunk).decode("ascii")})
         self.send({"t": "end", "id": sid})
 
+    def _ssh_open(self, f: dict[str, Any]) -> None:
+        """Bridge a stream to the container's sshd as raw TCP (the API sends bytes as ``ws_msg`` frames)."""
+        import socket
+
+        sid = f["id"]
+        if not self.ssh_upstream:
+            raise RuntimeError("ssh is not enabled on this server")
+        if len(self._upstream_tcp) >= MAX_SSH_STREAMS:
+            raise RuntimeError("too many ssh sessions")
+        host, _, port = self.ssh_upstream.rpartition(":")
+        sock = socket.create_connection((host, int(port)), timeout=5.0)
+        sock.settimeout(None)
+        self._upstream_tcp[sid] = sock
+        self.send({"t": "ws_ok", "id": sid, "subprotocol": None})
+
+        def pump() -> None:
+            try:
+                while True:
+                    data = sock.recv(32 * 1024)
+                    if not data:
+                        break
+                    self.send({"t": "ws_msg", "id": sid, "data": base64.b64encode(data).decode("ascii")})
+            except Exception:  # noqa: BLE001
+                pass
+            finally:
+                self._upstream_tcp.pop(sid, None)
+                _close_socket(sock)
+                try:
+                    self.send({"t": "ws_close", "id": sid, "code": 1000})
+                except Exception:  # noqa: BLE001
+                    pass
+
+        threading.Thread(target=pump, daemon=True).start()
+
     def _ws_open(self, f: dict[str, Any]) -> None:
         from websockets.sync.client import connect
 
         sid = f["id"]
+        target = f.get("target")
+        if target is not None:
+            if target != "ssh":  # only the ssh bridge exists; anything else is refused
+                raise RuntimeError("unknown target")
+            self._ssh_open(f)
+            return
         url = f"ws://{self.upstream}{f['path']}" + (f"?{f['query']}" if f.get("query") else "")
         up = connect(
             url, additional_headers=[(k, v) for k, v in f.get("headers", [])

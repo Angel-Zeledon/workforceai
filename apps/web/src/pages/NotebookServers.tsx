@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ExternalLink, Play, Square } from 'lucide-react';
+import { Code2, ExternalLink, Play, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
@@ -23,9 +23,19 @@ import type {
   NotebookServerUsage,
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { CopyField } from '@/components/deploy/CopyField';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
+
+/** One OpenSSH public key per line; blank lines are ignored (none = SSH stays off). */
+export function splitKeys(text: string): string[] | undefined {
+  const keys = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return keys.length ? keys : undefined;
+}
 
 /** How often a server that is changing state is read again. */
 export const POLL_MS = 3000;
@@ -67,6 +77,7 @@ export function NotebookServers() {
   const [access, setAccess] = useState<NotebookServerAccess>('full');
   const [agentId, setAgentId] = useState('');
   const [idleMinutes, setIdleMinutes] = useState('60');
+  const [sshKeys, setSshKeys] = useState('');
 
   const agents = useQuery({
     queryKey: ['compute-agents', wsId],
@@ -104,6 +115,7 @@ export function NotebookServers() {
         access,
         agent_id: agentId || null,
         idle_timeout_seconds: Math.max(1, Number(idleMinutes) || 60) * 60,
+        ssh_public_keys: splitKeys(sshKeys),
       }),
     onSuccess: refresh,
   });
@@ -192,6 +204,7 @@ export function NotebookServers() {
                     </option>
                   ))}
                 </select>
+                <span className="text-xs text-ink-500 dark:text-ink-400">{t(`flavorHelp.${flavor}`)}</span>
               </label>
               <label className="field">
                 <span className="muted small">{t('start.agent')}</span>
@@ -238,6 +251,18 @@ export function NotebookServers() {
                     max: Math.round(sizes.data.idle.max / 60),
                   })}
                 </span>
+              </label>
+              <label className="field sm:col-span-2">
+                <span className="muted small">{t('start.sshKeys')}</span>
+                <textarea
+                  className="input w-full font-mono text-xs"
+                  rows={2}
+                  spellCheck={false}
+                  placeholder={t('start.sshKeysPlaceholder')}
+                  value={sshKeys}
+                  onChange={(e) => setSshKeys(e.target.value)}
+                />
+                <span className="text-xs text-ink-500 dark:text-ink-400">{t('start.sshKeysHelp')}</span>
               </label>
             </div>
 
@@ -361,14 +386,15 @@ function ServerCard({
           {server.error}
         </p>
       )}
+      {server.status === 'running' && <ConnectPanel server={server} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="primary"
-          icon={ExternalLink}
+          icon={server.flavor === 'code-server' ? Code2 : ExternalLink}
           disabled={server.status !== 'running' || opening}
           onClick={onOpen}
         >
-          {t('current.open')}
+          {server.flavor === 'code-server' ? t('current.openVscode') : t('current.open')}
         </Button>
         <Button
           icon={Square}
@@ -378,6 +404,50 @@ function ServerCard({
           {t('current.stop')}
         </Button>
       </div>
+    </section>
+  );
+}
+
+const CONNECT_REASONS = [
+  'notebook_flavor_not_code_server',
+  'notebook_server_not_running',
+  'notebook_ssh_not_enabled',
+  'notebook_ssh_unavailable',
+] as const;
+
+/** VS Code in the browser and over SSH: what to copy, or why it is not available on this server. */
+function ConnectPanel({ server }: { server: NotebookServer }) {
+  const { t } = useTranslation('nbservers');
+  const info = useQuery({
+    queryKey: ['notebook-servers', 'connect', server.id],
+    queryFn: () => notebookServersApi.connect(server.id),
+    retry: false,
+  });
+  if (!info.data) return null;
+  const { ssh, vscode } = info.data;
+  const why = (code: string | null) =>
+    code && (CONNECT_REASONS as readonly string[]).includes(code)
+      ? t(`connect.reason.${code as (typeof CONNECT_REASONS)[number]}`)
+      : code;
+  return (
+    <section className="space-y-3 rounded-lg border border-ink-200 p-3 text-sm dark:border-ink-700" aria-label={t('connect.title')}>
+      <h3 className="font-semibold">{t('connect.title')}</h3>
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        {vscode.available ? t('connect.vscodeBrowser') : (why(vscode.reason_code) ?? '')}
+      </p>
+      {ssh.available ? (
+        <div className="space-y-2">
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('connect.sshIntro')}</p>
+          <CopyField label={t('connect.sshCommand')} value={`mymlflow ssh ${server.id}`} />
+          <CopyField label={t('connect.sshConfig')} value={ssh.ssh_config} multiline />
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('connect.vscodeDesktop', { alias: ssh.host_alias })}</p>
+          <a className="text-xs underline" href={ssh.vscode_remote_uri}>
+            {t('connect.openDesktop')}
+          </a>
+        </div>
+      ) : (
+        <p className="text-xs text-ink-500 dark:text-ink-400">{why(ssh.reason_code) ?? ''}</p>
+      )}
     </section>
   );
 }

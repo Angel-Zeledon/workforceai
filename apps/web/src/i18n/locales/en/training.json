@@ -168,7 +168,9 @@
     "distributionValue": "{{nodes}} machines × {{processes}} processes",
     "timeout": "Time limit",
     "timeoutValue": "{{minutes}} min",
-    "none": "None"
+    "none": "None",
+    "image": "Image",
+    "imageNone": "No container image (ran in the machine's own Python)"
   },
   "env": {
     "title": "Environments",
@@ -229,6 +231,45 @@
       "failed": "The environment could not be saved. Check the spec and try again.",
       "servePick": "Environment",
       "serveNone": "The package's own or the agent's"
+    },
+    "builds": {
+      "title": "Images",
+      "empty": "No image has been built or pulled for this version yet. Agents started with MLFLOW_AGENT_BUILD_IMAGES=1 build one on first use.",
+      "digest": "Digest",
+      "ref": "Image",
+      "source": "Source",
+      "sources": {
+        "built": "Built",
+        "pulled": "Pulled",
+        "local": "Already on the machine"
+      },
+      "base": "Base image",
+      "size": "Size",
+      "uses": "Jobs: {{count}}",
+      "seconds": "{{count}} s to build",
+      "copy": "Copy digest",
+      "loading": "Loading images...",
+      "latest": "Latest image",
+      "registry": "Registry"
+    },
+    "registry": {
+      "title": "Image registry",
+      "subtitle": "Optional. Agents that build environment images push them here, and other agents pull them by digest instead of building them again.",
+      "url": "Registry address",
+      "urlHint": "Without https://, for example registry.example.com/team",
+      "username": "User name",
+      "password": "Password or token",
+      "passwordKeep": "Leave empty to keep the saved one (ends in {{hint}})",
+      "save": "Save registry",
+      "saving": "Saving...",
+      "saved": "Registry saved.",
+      "remove": "Stop using the registry",
+      "removeTitle": "Stop using this registry?",
+      "removeBody": "Agents will keep their images on their own machines. Images already pushed stay in the registry.",
+      "removed": "Registry removed.",
+      "none": "No registry is set: images stay on the machine that built them.",
+      "active": "Agents push new images to {{url}}.",
+      "required": "Address, user name and password are needed the first time."
     }
   },
   "pkg": {

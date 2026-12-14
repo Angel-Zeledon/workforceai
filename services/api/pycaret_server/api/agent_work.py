@@ -52,6 +52,8 @@ class WorkHeartbeat(BaseModel):
     progress: str | None = Field(default=None, max_length=300)
     #: Serving: the model is loaded and answers requests.
     ready: bool | None = None
+    #: Training: the container image the job runs in (ref, digest, source, ...); checked by dltrain.builds.
+    image: dict[str, Any] | None = None
 
 
 class LogLine(BaseModel):
@@ -71,6 +73,7 @@ class WorkFinish(BaseModel):
     rows: int | None = Field(default=None, ge=0)
     #: ``preempted``: a pool node's pod is being taken away (SIGTERM before a spot reclaim).
     reason: Literal["preempted"] | None = None
+    image: dict[str, Any] | None = None
 
 
 class Answer(BaseModel):

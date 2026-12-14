@@ -1316,6 +1316,13 @@ class Settings(BaseSettings):
     notebook_server_idle_min_seconds: int = Field(300, ge=60)
     notebook_server_idle_max_seconds: int = Field(86_400, ge=300)
     notebook_server_max_hours: int = Field(12, ge=1, le=168)
+    # An open SSH session counts as activity for at most this long past the idle timeout
+    # (PYCARET_NOTEBOOK_SSH_KEEPALIVE_MAX_HOURS); 0 = SSH never keeps a server alive.
+    notebook_ssh_keepalive_max_hours: int = Field(12, ge=0, le=168)
+    # Registry retention: pushed digests kept per environment (PYCARET_TRAINING_REGISTRY_KEEP_DIGESTS) and
+    # how long a digest used by a job (or its tracking run) is protected from deletion.
+    training_registry_keep_digests: int = Field(10, ge=1, le=1000)
+    training_registry_protect_days: int = Field(30, ge=1, le=3650)
     notebook_server_key_ttl_seconds: int = Field(8 * 3600, ge=300, le=7 * 86_400)
     notebook_server_start_timeout_seconds: int = Field(600, ge=30)
     notebook_server_max_per_workspace: int = Field(25, ge=1)

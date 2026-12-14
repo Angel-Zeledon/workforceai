@@ -168,7 +168,9 @@
     "distributionValue": "{{nodes}} máquinas × {{processes}} procesos",
     "timeout": "Límite de tiempo",
     "timeoutValue": "{{minutes}} min",
-    "none": "Ninguno"
+    "none": "Ninguno",
+    "image": "Imagen",
+    "imageNone": "Sin imagen de contenedor (corrió con el Python de la máquina)"
   },
   "env": {
     "title": "Entornos",
@@ -229,6 +231,45 @@
       "failed": "No se pudo guardar el entorno. Revisa la especificación e inténtalo de nuevo.",
       "servePick": "Entorno",
       "serveNone": "El propio del paquete o el del agente"
+    },
+    "builds": {
+      "title": "Imágenes",
+      "empty": "Todavía no se ha construido ni descargado ninguna imagen para esta versión. Los agentes iniciados con MLFLOW_AGENT_BUILD_IMAGES=1 construyen una la primera vez que se usa.",
+      "digest": "Huella",
+      "ref": "Imagen",
+      "source": "Origen",
+      "sources": {
+        "built": "Construida",
+        "pulled": "Descargada",
+        "local": "Ya estaba en la máquina"
+      },
+      "base": "Imagen base",
+      "size": "Tamaño",
+      "uses": "Trabajos: {{count}}",
+      "seconds": "{{count}} s de construcción",
+      "copy": "Copiar huella",
+      "loading": "Cargando imágenes...",
+      "latest": "Última imagen",
+      "registry": "Registro"
+    },
+    "registry": {
+      "title": "Registro de imágenes",
+      "subtitle": "Opcional. Los agentes que construyen imágenes de entorno las suben aquí, y los demás agentes las descargan por huella en lugar de construirlas otra vez.",
+      "url": "Dirección del registro",
+      "urlHint": "Sin https://, por ejemplo registry.example.com/equipo",
+      "username": "Usuario",
+      "password": "Contraseña o token",
+      "passwordKeep": "Déjalo vacío para conservar la guardada (termina en {{hint}})",
+      "save": "Guardar registro",
+      "saving": "Guardando...",
+      "saved": "Registro guardado.",
+      "remove": "Dejar de usar el registro",
+      "removeTitle": "¿Dejar de usar este registro?",
+      "removeBody": "Los agentes conservarán sus imágenes en sus propias máquinas. Las imágenes ya subidas siguen en el registro.",
+      "removed": "Registro eliminado.",
+      "none": "No hay registro: las imágenes se quedan en la máquina que las construyó.",
+      "active": "Los agentes suben las imágenes nuevas a {{url}}.",
+      "required": "La primera vez hacen falta dirección, usuario y contraseña."
     }
   },
   "pkg": {

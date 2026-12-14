@@ -37,6 +37,7 @@ from mlflow_es.resources import (
     Projects,
     Runs,
     TrainingEnvironments,
+    TrainingRegistry,
     TrainingJobs,
     Serving,
     Scale,
@@ -179,6 +180,7 @@ class Client:
         self.prompts = Prompts(self._http)
         self.traces = Traces(self._http)
         self.training_environments = TrainingEnvironments(self._http)
+        self.training_registry = TrainingRegistry(self._http)
         self.training_jobs = TrainingJobs(self._http)
         #: Managed compute: Kubernetes clusters, pools, project quotas.
         self.compute = Compute(self._http)

@@ -216,7 +216,8 @@ unless it is installed, and a logging failure never interrupts training:
 
 ```python
 tracking.autolog()                      # scikit-learn, xgboost, lightgbm, catboost,
-                                        # lightning, keras, transformers
+                                        # lightning, keras, transformers, statsmodels,
+                                        # raw PyTorch loops, Spark ML
 tracking.autolog(["sklearn"], log_models=False, log_input_examples=True)
 tracking.autolog(disable=True)          # restore every original function
 ```
@@ -224,6 +225,17 @@ tracking.autolog(disable=True)          # restore every original function
 With no active run, autologging starts one for each `fit` and ends it after.
 Pipelines and searches create one run; `GridSearchCV` also logs up to 50
 candidate child runs.
+
+| Library | What is logged |
+|---|---|
+| statsmodels | fit options, `aic`/`bic`/`llf`/`rsquared`/`nobs`..., `coefficients.json` (params, bse, tvalues, pvalues), the results object |
+| raw PyTorch (`"torch"`) | optimizer class and hyperparameters, parameter count, `train_loss`, `lr` and `grad_norm` every N optimizer steps (`log_every_n_steps`, default 50) |
+| Spark ML (`"pyspark"`) | estimator params, stage names, the fitted model (`spark-model/`), `eval_<metric>` from an `Evaluator` inside a run |
+| xgboost, lightgbm, catboost | also `feature_importance.json` |
+
+A plain PyTorch loop has no `fit`, so autologging hooks torch's own optimizer-step
+hook and `autograd.backward`; it opens a run named `torch-training` when none is
+active. Inside Lightning, Keras or Transformers fits it stays quiet.
 
 Everything is also on `client.tracking` with explicit ids:
 

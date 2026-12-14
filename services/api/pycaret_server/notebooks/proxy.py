@@ -115,12 +115,23 @@ class _DirectWs:
 
 
 async def open_ws(
-    srv: NotebookServer, path: str, query: str, headers: list[tuple[str, str]], subprotocols: list[str]
+    srv: NotebookServer,
+    path: str,
+    query: str,
+    headers: list[tuple[str, str]],
+    subprotocols: list[str],
+    *,
+    target: str | None = None,
 ) -> Any:
+    if target is not None and srv.runtime != "agent":
+        raise NotConnected("this relay is only available through a compute agent")
     if srv.runtime == "agent":
         conn = await broker.resolve(srv.id)
         if conn is None:
             raise NotConnected("the notebook server is not connected yet")
+        if target is not None:
+            # No Jupyter token: the bridge is raw TCP to sshd, which has its own key check.
+            return await conn.open_ws(path, query, [], [], target=target)
         return await conn.open_ws(path, query, headers, subprotocols, extra_headers=_token_header(srv))
     if not srv.upstream:
         raise NotConnected("the notebook server has no address")

@@ -136,5 +136,13 @@
   "advertiseAddr": {
     "title": "Dirección para otras máquinas",
     "body": "La dirección que usan las demás máquinas para llegar a esta en un trabajo de entrenamiento distribuido. Se define con MLFLOW_AGENT_ADVERTISE_ADDR en la máquina."
+  },
+  "imageDigest": {
+    "title": "Huella de la imagen",
+    "body": "La huella (sha256) de la imagen en la que corrió el código. Dos ejecuciones con la misma huella usaron el mismo software, así que puedes iniciar esa imagen para reproducir un resultado. Las imágenes se quedan en la máquina que las construyó, salvo que haya un registro de imágenes."
+  },
+  "imageRegistry": {
+    "title": "Registro de imágenes",
+    "body": "Un registro de contenedores de tu equipo. Los agentes suben cada imagen de entorno que construyen y los demás la descargan por huella, así un entorno se construye una sola vez. La contraseña se guarda cifrada y solo llega a los agentes que ejecutan tus trabajos."
   }
 }

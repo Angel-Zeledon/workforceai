@@ -4345,6 +4345,8 @@ export interface NotebookServer {
   memory_mb: number;
   gpu: number;
   access: NotebookServerAccess;
+  /** SSH was asked for at start (VS Code Remote-SSH, `mymlflow ssh`). */
+  ssh_enabled?: boolean;
   agent_id: string | null;
   agent_name: string | null;
   home_volume: string;
@@ -4392,6 +4394,27 @@ export interface NotebookServerStart {
   idle_timeout_seconds?: number | null;
   access?: NotebookServerAccess;
   name?: string | null;
+  /** OpenSSH public keys allowed to log in; non-empty turns SSH on. */
+  ssh_public_keys?: string[] | null;
+}
+
+/** GET /notebook-servers/{id}/connect: how an IDE reaches the server. */
+export interface NotebookServerConnect {
+  server_id: string;
+  status: NotebookServerStatus;
+  flavor: NotebookServerFlavor;
+  vscode: { available: boolean; reason_code: string | null };
+  ssh: {
+    enabled: boolean;
+    available: boolean;
+    reason_code: string | null;
+    user: string;
+    host_alias: string;
+    proxy_command: string;
+    ssh_config: string;
+    vscode_remote_uri: string;
+  };
+  open_endpoint: string;
 }
 
 export interface NotebookServerOpen {

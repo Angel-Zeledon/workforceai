@@ -155,6 +155,8 @@ TOOL_SCOPES = {
     "get_compute_usage": "read",
     "list_model_packages": "read",
     "list_training_environments": "read",
+    "list_environment_builds": "read",
+    "get_training_registry": "read",
     "list_optimization_studies": "read",
     "get_optimization_study": "read",
     "get_serving_status": "read",
@@ -214,6 +216,9 @@ DagRunId = Annotated[
     Field(description="DAG pipeline run id, from list_dag_pipeline_runs or run_dag_pipeline.", pattern=_ID),
 ]
 NotebookId = Annotated[str, Field(description="Notebook id (from the Notebooks page).", pattern=_ID)]
+NotebookServerId = Annotated[
+    str, Field(description="Notebook server id, from list_notebook_servers.", pattern=_ID)
+]
 NotebookRunId = Annotated[
     str, Field(description="Notebook run id, from list_notebook_runs.", pattern=_ID)
 ]
@@ -248,7 +253,8 @@ progress, best settings, importance of each setting.
 
 Training from code (jobs your own code runs on the workspace's compute agents):
 list_training_jobs -> get_training_job (status, nodes, error, last log lines,
-package); list_model_packages and list_training_environments show what exists.
+package, image digest); list_model_packages and list_training_environments show what
+exists; list_environment_builds shows the images built for an environment version and get_training_registry the registry they are pushed to.
 list_compute_pools shows the managed compute pools (Kubernetes nodes that scale to
 zero, spot, GPUs) with their nodes and queue; get_compute_usage shows each project's
 quota, priority and what it uses now.
@@ -1025,6 +1031,30 @@ def build_server(
                     for s in servers
                 ],
                 "total": len(servers),
+            }
+
+    @tool(title="Get how to connect an editor to a notebook server", annotations=read_only)
+    def get_notebook_server_connect(ctx: Context, server_id: NotebookServerId) -> dict[str, Any]:
+        """VS Code in the browser and SSH details of your notebook server (alias, ssh config, why not available).
+
+        Read only: it never opens a connection and returns no keys or tickets.
+        """
+        with sdk(ctx) as c:
+            info = c.notebooks.connect(server_id)
+            ssh = info.get("ssh") or {}
+            return {
+                "server_id": info.get("server_id", server_id),
+                "status": info.get("status"),
+                "flavor": info.get("flavor"),
+                "vscode_in_browser": info.get("vscode"),
+                "ssh": {
+                    "enabled": ssh.get("enabled"),
+                    "available": ssh.get("available"),
+                    "reason_code": ssh.get("reason_code"),
+                    "host_alias": ssh.get("host_alias"),
+                    "ssh_config": ssh.get("ssh_config"),
+                    "vscode_remote_uri": ssh.get("vscode_remote_uri"),
+                },
             }
 
     @tool(title="List notebook runs", annotations=read_only)
@@ -3621,6 +3651,53 @@ def build_server(
                     for p in pkgs[:limit]
                 ],
                 **page(pkgs, limit),
+            }
+
+    @tool(title="List environment builds", annotations=read_only)
+    def list_environment_builds(
+        ctx: Context,
+        environment_id: Annotated[
+            str, Field(description="Environment version id, from list_training_environments.", pattern=_ID)
+        ],
+    ) -> dict[str, Any]:
+        """List the container images compute agents built or pulled for one environment
+        version, newest first: image digest (sha256), reference, source (built, pulled,
+        local), base image, build seconds, size and how many jobs used it. A job's
+        digest says exactly which image its code ran in."""
+        with sdk(ctx) as c:
+            rows = c.training_environments.builds(environment_id)
+            return {
+                "builds": [
+                    {
+                        "digest": b.get("image_digest"),
+                        "image": b.get("image_ref"),
+                        "source": b.get("source"),
+                        "base_image": b.get("base_image"),
+                        "build_seconds": b.get("build_seconds"),
+                        "size_bytes": b.get("size_bytes"),
+                        "jobs_used": b.get("use_count"),
+                        "registry_image": b.get("registry_ref"),
+                        "registry_digest": b.get("registry_digest"),
+                        "agent_id": b.get("agent_id"),
+                        "last_used_at": b.get("last_used_at"),
+                    }
+                    for b in rows[:MAX_ENVIRONMENTS]
+                ],
+                **page(rows, MAX_ENVIRONMENTS),
+            }
+
+    @tool(title="Get the workspace image registry", annotations=read_only)
+    def get_training_registry(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
+        """Show the container registry agents push built environment images to (address and user
+        name only; the password is never returned). `configured` is false when there is none."""
+        with sdk(ctx) as c:
+            r = c.training_registry.get(workspace_id)
+            return {
+                "configured": bool(r.get("configured")),
+                "url": r.get("url"),
+                "username": r.get("username"),
+                "has_password": bool(r.get("has_password")),
+                "updated_at": r.get("updated_at"),
             }
 
     @tool(title="List training environments", annotations=read_only)
