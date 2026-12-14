@@ -79,6 +79,7 @@ from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 from pycaret_server.runs.ranking import run_ranked_by
+from pycaret_server.runs.run_diff import diff_runs
 from pycaret_server.tuning_limits import (
     MAX_TUNING_FOLDS,
     MAX_TUNING_ITER,
@@ -515,6 +516,33 @@ def get_run(
     db: Annotated[Session, Depends(get_db)],
 ) -> RunResponse:
     return _serialise_run(_run_access(run_id, user, db, "viewer"), db)
+
+
+def _run_view(run: Run, db: Session) -> dict[str, Any]:
+    """Snapshot plus the best trial's metrics (run summary when none)."""
+    trials = db.scalars(select(Trial).where(Trial.run_id == run.id)).all()
+    ok = [t for t in trials if t.metrics]
+    best = next((t for t in ok if t.is_best), None) or min(
+        ok, key=lambda t: t.rank if t.rank is not None else 10**9, default=None
+    )
+    return {
+        "snapshot": run.snapshot or {},
+        "metrics": (best.metrics if best else None) or run.metrics_summary or {},
+    }
+
+
+@router.get("/runs/{run_id}/diff/{other_run_id}")
+def diff_runs_endpoint(
+    run_id: str,
+    other_run_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Read-only smart diff: what changed from ``run_id`` (base) to ``other_run_id``."""
+    base = _run_access(run_id, user, db, "viewer")
+    other = _run_access(other_run_id, user, db, "viewer")
+    result = diff_runs(_run_view(base, db), _run_view(other, db))
+    return {"run_id": base.id, "other_run_id": other.id, **result}
 
 
 def _run_failure_fields(run: Run, db: Session | None) -> dict[str, Any]:
