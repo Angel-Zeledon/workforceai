@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatNumber } from '@/i18n/format';
@@ -54,7 +55,10 @@ function Preview({ data }: { data: ReportPreview }) {
     <div className="space-y-1 rounded-md border border-ink-200 p-3 text-[12.5px] dark:border-ink-700" role="status">
       <p className="font-medium text-ink-800 dark:text-ink-100">
         {data.value !== null
-          ? t('scheduledReports.previewValue', { label: data.value_label ?? '', value: formatNumber(data.value) })
+          ? t('scheduledReports.previewValue', {
+              label: data.value_label ?? '',
+              value: formatNumber(data.value),
+            })
           : t('scheduledReports.previewRows', { count: data.row_count })}
       </p>
       {data.alert_breached_now !== null ? (
@@ -62,7 +66,9 @@ function Preview({ data }: { data: ReportPreview }) {
           {data.alert_breached_now ? t('scheduledReports.breachedNow') : t('scheduledReports.notBreachedNow')}
         </p>
       ) : null}
-      {data.definition ? <p className="text-ink-500">{t('scheduledReports.definition', { name: data.definition })}</p> : null}
+      {data.definition ? (
+        <p className="text-ink-500">{t('scheduledReports.definition', { name: data.definition })}</p>
+      ) : null}
       <table className="w-full text-left">
         <thead>
           <tr>
@@ -114,8 +120,16 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
     setF((s) => ({ ...s, ...patch }));
   };
 
-  const sources = useQuery({ queryKey: ['data-sources', wsId], queryFn: () => dataSourcesApi.list(wsId), enabled: open });
-  const recipients = useQuery({ queryKey: ['report-recipients', wsId], queryFn: () => reportsApi.recipients(wsId), enabled: open });
+  const sources = useQuery({
+    queryKey: ['data-sources', wsId],
+    queryFn: () => dataSourcesApi.list(wsId),
+    enabled: open,
+  });
+  const recipients = useQuery({
+    queryKey: ['report-recipients', wsId],
+    queryFn: () => reportsApi.recipients(wsId),
+    enabled: open,
+  });
   const metrics = useQuery({
     queryKey: ['metrics-approved', wsId, f.dataSourceId],
     queryFn: () => metricsApi.list(wsId, f.dataSourceId),
@@ -140,7 +154,9 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
   const problem = formProblem(f);
   const maxRecipients = recipients.data?.max ?? 10;
   const toggleUser = (id: string) =>
-    set({ userIds: f.userIds.includes(id) ? f.userIds.filter((x) => x !== id) : [...f.userIds, id] });
+    set({
+      userIds: f.userIds.includes(id) ? f.userIds.filter((x) => x !== id) : [...f.userIds, id],
+    });
   const canPreview = !!f.dataSourceId && (f.kind === 'metric' ? !!f.metric : !!f.turnId || !!f.plan);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -155,31 +171,49 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
       title={editing ? t('scheduledReports.editTitle', { name: editing.name }) : t('scheduledReports.newTitle')}
     >
       <form onSubmit={submit} className="space-y-4" aria-label={t('scheduledReports.formAria')}>
-        <label className="block space-y-1">
-          <span className="field">{t('scheduledReports.name')}</span>
-          <input value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} className={INPUT} />
-        </label>
+        <div>
+          <HelpLabel htmlFor="rep-name" help="data.reportName">
+            {t('scheduledReports.name')}
+          </HelpLabel>
+          <input
+            id="rep-name"
+            value={f.name}
+            onChange={(e) => set({ name: e.target.value })}
+            maxLength={120}
+            className={INPUT}
+          />
+        </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="rep-kind" className="field">
+            <HelpLabel htmlFor="rep-kind" help="data.reportKind">
               {t('scheduledReports.what')}
-            </label>
+            </HelpLabel>
             <Select
               id="rep-kind"
               value={f.kind}
               disabled={!!editing}
-              onChange={(v) => set({ kind: v as ReportForm['kind'], metric: '', turnId: '', plan: null })}
+              onChange={(v) =>
+                set({
+                  kind: v as ReportForm['kind'],
+                  metric: '',
+                  turnId: '',
+                  plan: null,
+                })
+              }
               options={[
                 { value: 'metric', label: t('scheduledReports.kindMetric') },
-                { value: 'query_plan', label: t('scheduledReports.kindQuestion') },
+                {
+                  value: 'query_plan',
+                  label: t('scheduledReports.kindQuestion'),
+                },
               ]}
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="rep-ds" className="field">
+            <HelpLabel htmlFor="rep-ds" help="data.reportDataSource">
               {t('scheduledReports.dataSource')}
-            </label>
+            </HelpLabel>
             <Select
               id="rep-ds"
               value={f.dataSourceId}
@@ -187,7 +221,10 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
               onChange={(v) => set({ dataSourceId: v, metric: '', turnId: '', plan: null })}
               options={[
                 { value: '', label: t('scheduledReports.choose') },
-                ...(sources.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+                ...(sources.data ?? []).map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                })),
               ]}
             />
           </div>
@@ -196,9 +233,9 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
         {f.kind === 'metric' ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label htmlFor="rep-metric" className="field inline-flex items-center gap-1">
-                {t('scheduledReports.metric')} <HelpTip id="data.reportSource" />
-              </label>
+              <HelpLabel htmlFor="rep-metric" help="data.reportMetric">
+                {t('scheduledReports.metric')}
+              </HelpLabel>
               <Select
                 id="rep-metric"
                 value={f.metric}
@@ -213,24 +250,27 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
                 <p className="text-[12px] text-ink-500">{t('scheduledReports.noApproved')}</p>
               ) : null}
             </div>
-            <label className="block space-y-1">
-              <span className="field">{t('scheduledReports.groupBy')}</span>
+            <div className="">
+              <HelpLabel htmlFor="rep-group" help="data.reportGroupBy">
+                {t('scheduledReports.groupBy')}
+              </HelpLabel>
               <input
+                id="rep-group"
                 value={f.groupBy}
                 onChange={(e) => set({ groupBy: e.target.value })}
                 placeholder={t('scheduledReports.groupByPlaceholder')}
                 disabled={!!editing}
                 className={INPUT}
               />
-            </label>
+            </div>
           </div>
         ) : editing ? (
           <p className="text-[12.5px] text-ink-600 dark:text-ink-300">{t('scheduledReports.questionKept')}</p>
         ) : (
           <div className="space-y-1">
-            <label htmlFor="rep-question" className="field inline-flex items-center gap-1">
-              {t('scheduledReports.question')} <HelpTip id="data.reportSource" />
-            </label>
+            <HelpLabel htmlFor="rep-question" help="data.reportQuestion">
+              {t('scheduledReports.question')}
+            </HelpLabel>
             <Select
               id="rep-question"
               value={f.turnId}
@@ -239,7 +279,11 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
                 { value: '', label: t('scheduledReports.choose') },
                 ...questions.map((q) => ({
                   value: q.id,
-                  label: q.question ?? t('scheduledReports.builderQuestion', { date: formatDateTime(q.created_at) }),
+                  label:
+                    q.question ??
+                    t('scheduledReports.builderQuestion', {
+                      date: formatDateTime(q.created_at),
+                    }),
                 })),
               ]}
             />
@@ -251,9 +295,9 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="rep-mode" className="field inline-flex items-center gap-1">
-              {t('scheduledReports.mode')} <HelpTip id="data.reportAlert" />
-            </label>
+            <HelpLabel htmlFor="rep-mode" help="data.reportMode">
+              {t('scheduledReports.mode')}
+            </HelpLabel>
             <Select
               id="rep-mode"
               value={f.mode}
@@ -265,9 +309,9 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="rep-lang" className="field">
+            <HelpLabel htmlFor="rep-lang" help="data.reportLanguage">
               {t('scheduledReports.language')}
-            </label>
+            </HelpLabel>
             <Select
               id="rep-lang"
               value={f.language}
@@ -284,114 +328,153 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
           <fieldset className="grid gap-3 rounded-md border border-ink-200 p-3 sm:grid-cols-3 dark:border-ink-700">
             <legend className="px-1 text-[12px] text-ink-500">{t('scheduledReports.alertLegend')}</legend>
             <div className="space-y-1">
-              <label htmlFor="rep-op" className="field">
+              <HelpLabel htmlFor="rep-op" help="data.reportCondition">
                 {t('scheduledReports.condition')}
-              </label>
+              </HelpLabel>
               <Select
                 id="rep-op"
                 value={f.alertOp}
                 onChange={(v) => set({ alertOp: v as ReportForm['alertOp'] })}
-                options={ALERT_OPS.map((op) => ({ value: op, label: tx(`scheduledReports.ops.${op}`) }))}
+                options={ALERT_OPS.map((op) => ({
+                  value: op,
+                  label: tx(`scheduledReports.ops.${op}`),
+                }))}
               />
             </div>
-            <label className="block space-y-1">
-              <span className="field">{t('scheduledReports.threshold')}</span>
+            <div className="">
+              <HelpLabel htmlFor="rep-threshold" help="data.reportThreshold">
+                {t('scheduledReports.threshold')}
+              </HelpLabel>
               <input
+                id="rep-threshold"
                 inputMode="decimal"
                 value={f.alertValue}
                 onChange={(e) => set({ alertValue: e.target.value })}
                 className={INPUT}
               />
-            </label>
-            <label className="block space-y-1">
-              <span className="field inline-flex items-center gap-1">
-                {t('scheduledReports.cooldown')} <HelpTip id="data.reportCooldown" />
-              </span>
+            </div>
+            <div className="">
+              <HelpLabel htmlFor="rep-cooldown" help="data.reportCooldown">
+                {t('scheduledReports.cooldown')}
+              </HelpLabel>
               <input
+                id="rep-cooldown"
                 inputMode="numeric"
                 value={f.cooldown}
                 onChange={(e) => set({ cooldown: e.target.value })}
                 className={INPUT}
               />
-            </label>
+            </div>
           </fieldset>
         ) : null}
 
         <fieldset className="grid gap-3 rounded-md border border-ink-200 p-3 sm:grid-cols-3 dark:border-ink-700">
           <legend className="px-1 text-[12px] text-ink-500">{t('scheduledReports.scheduleLegend')}</legend>
           <div className="space-y-1">
-            <label htmlFor="rep-freq" className="field">
+            <HelpLabel htmlFor="rep-freq" help="data.reportFrequency">
               {t('scheduledReports.frequency')}
-            </label>
+            </HelpLabel>
             <Select
               id="rep-freq"
               value={f.frequency}
               onChange={(v) => set({ frequency: v as ReportForm['frequency'] })}
-              options={FREQUENCIES.map((x) => ({ value: x, label: tx(`scheduledReports.freq.${x}`) }))}
+              options={FREQUENCIES.map((x) => ({
+                value: x,
+                label: tx(`scheduledReports.freq.${x}`),
+              }))}
             />
           </div>
           {f.frequency === 'interval' ? (
-            <label className="block space-y-1">
-              <span className="field">{t('scheduledReports.everyMinutes')}</span>
+            <div className="">
+              <HelpLabel htmlFor="rep-every" help="data.reportInterval">
+                {t('scheduledReports.everyMinutes')}
+              </HelpLabel>
               <input
+                id="rep-every"
                 inputMode="numeric"
                 value={f.everyMinutes}
                 onChange={(e) => set({ everyMinutes: e.target.value })}
                 className={INPUT}
               />
-            </label>
+            </div>
           ) : (
             <>
               {f.frequency === 'weekly' ? (
                 <div className="space-y-1">
-                  <label htmlFor="rep-weekday" className="field">
+                  <HelpLabel htmlFor="rep-weekday" help="data.reportWeekday">
                     {t('scheduledReports.weekday')}
-                  </label>
+                  </HelpLabel>
                   <Select
                     id="rep-weekday"
                     value={f.weekday}
                     onChange={(v) => set({ weekday: v })}
-                    options={[0, 1, 2, 3, 4, 5, 6].map((d) => ({ value: String(d), label: weekdayName(d, lang) }))}
+                    options={[0, 1, 2, 3, 4, 5, 6].map((d) => ({
+                      value: String(d),
+                      label: weekdayName(d, lang),
+                    }))}
                   />
                 </div>
               ) : null}
               {f.frequency === 'monthly' ? (
-                <label className="block space-y-1">
-                  <span className="field">{t('scheduledReports.dayOfMonth')}</span>
+                <div className="">
+                  <HelpLabel htmlFor="rep-day" help="data.reportDayOfMonth">
+                    {t('scheduledReports.dayOfMonth')}
+                  </HelpLabel>
                   <input
+                    id="rep-day"
                     inputMode="numeric"
                     value={f.day}
                     onChange={(e) => set({ day: e.target.value })}
                     className={INPUT}
                   />
-                </label>
+                </div>
               ) : null}
-              <label className="block space-y-1">
-                <span className="field">{t('scheduledReports.hour')}</span>
-                <input inputMode="numeric" value={f.hour} onChange={(e) => set({ hour: e.target.value })} className={INPUT} />
-              </label>
-              <label className="block space-y-1">
-                <span className="field">{t('scheduledReports.minute')}</span>
+              <div className="">
+                <HelpLabel htmlFor="rep-hour" help="data.reportHour">
+                  {t('scheduledReports.hour')}
+                </HelpLabel>
                 <input
+                  id="rep-hour"
+                  inputMode="numeric"
+                  value={f.hour}
+                  onChange={(e) => set({ hour: e.target.value })}
+                  className={INPUT}
+                />
+              </div>
+              <div className="">
+                <HelpLabel htmlFor="rep-minute" help="data.reportMinute">
+                  {t('scheduledReports.minute')}
+                </HelpLabel>
+                <input
+                  id="rep-minute"
                   inputMode="numeric"
                   value={f.minute}
                   onChange={(e) => set({ minute: e.target.value })}
                   className={INPUT}
                 />
-              </label>
+              </div>
             </>
           )}
-          <label className="block space-y-1 sm:col-span-3">
-            <span className="field">{t('scheduledReports.timezone')}</span>
-            <input value={f.timezone} onChange={(e) => set({ timezone: e.target.value })} className={INPUT} />
-          </label>
+          <div className="sm:col-span-3">
+            <HelpLabel htmlFor="rep-tz" help="data.reportTimezone">
+              {t('scheduledReports.timezone')}
+            </HelpLabel>
+            <input
+              id="rep-tz"
+              value={f.timezone}
+              onChange={(e) => set({ timezone: e.target.value })}
+              className={INPUT}
+            />
+          </div>
         </fieldset>
 
         <fieldset className="space-y-2 rounded-md border border-ink-200 p-3 dark:border-ink-700">
           <legend className="inline-flex items-center gap-1 px-1 text-[12px] text-ink-500">
             {t('scheduledReports.deliveryLegend')} <HelpTip id="data.reportDelivery" />
           </legend>
-          <p className="text-[12px] text-ink-500">{t('scheduledReports.recipientsHint', { max: maxRecipients })}</p>
+          <p className="inline-flex items-center gap-1 text-[12px] text-ink-500">
+            {t('scheduledReports.recipientsHint', { max: maxRecipients })} <HelpTip id="data.reportRecipients" />
+          </p>
           <ul className="grid gap-1 sm:grid-cols-2" aria-label={t('scheduledReports.recipientsAria')}>
             {(recipients.data?.items ?? []).map((u) => (
               <li key={u.id}>
@@ -409,10 +492,13 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
               </li>
             ))}
           </ul>
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={f.webhook} onChange={(e) => set({ webhook: e.target.checked })} />
-            {t('scheduledReports.webhook')}
-          </label>
+          <div className="flex items-center gap-1">
+            <label className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={f.webhook} onChange={(e) => set({ webhook: e.target.checked })} />
+              {t('scheduledReports.webhook')}
+            </label>
+            <HelpTip id="data.reportWebhook" />
+          </div>
         </fieldset>
 
         {preview ? <Preview data={preview} /> : null}
@@ -443,19 +529,46 @@ export function ScheduledReportEditor({ open, wsId, editing, onClose, onSaved }:
 
 function Runs({ id }: { id: string }) {
   const { t } = useTranslation('settings');
-  const q = useQuery({ queryKey: ['report-runs', id], queryFn: () => reportsApi.runs(id) });
+  const q = useQuery({
+    queryKey: ['report-runs', id],
+    queryFn: () => reportsApi.runs(id),
+  });
   if (!q.data) return <p className="text-[12px] text-ink-500">{t('scheduledReports.loading')}</p>;
   if (q.data.length === 0) return <p className="text-[12px] text-ink-500">{t('scheduledReports.noRuns')}</p>;
   return (
     <table className="w-full text-left text-[12.5px]" aria-label={t('scheduledReports.historyAria')}>
       <thead className="text-ink-500">
         <tr>
-          <th className="pr-3 font-medium">{t('scheduledReports.col.when')}</th>
-          <th className="pr-3 font-medium">{t('scheduledReports.col.status')}</th>
-          <th className="pr-3 font-medium">{t('scheduledReports.col.rows')}</th>
-          <th className="pr-3 font-medium">{t('scheduledReports.col.value')}</th>
-          <th className="pr-3 font-medium">{t('scheduledReports.col.deliveredTo')}</th>
-          <th className="font-medium">{t('scheduledReports.col.error')}</th>
+          <th className="pr-3 font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.when')} <HelpTip id="data.reportColWhen" />
+            </span>
+          </th>
+          <th className="pr-3 font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.status')} <HelpTip id="data.reportColStatus" />
+            </span>
+          </th>
+          <th className="pr-3 font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.rows')} <HelpTip id="data.reportColRows" />
+            </span>
+          </th>
+          <th className="pr-3 font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.value')} <HelpTip id="data.reportColValue" />
+            </span>
+          </th>
+          <th className="pr-3 font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.deliveredTo')} <HelpTip id="data.reportColDelivered" />
+            </span>
+          </th>
+          <th className="font-medium">
+            <span className="inline-flex items-center gap-1">
+              {t('scheduledReports.col.error')} <HelpTip id="data.reportColError" />
+            </span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -466,7 +579,11 @@ function Runs({ id }: { id: string }) {
               <span className="ml-1 text-ink-500">({t(`scheduledReports.trigger.${r.trigger}`)})</span>
             </td>
             <td className="pr-3">
-              <span className={r.status === 'succeeded' ? 'pill-success' : r.status === 'failed' ? 'pill-danger' : 'pill-neutral'}>
+              <span
+                className={
+                  r.status === 'succeeded' ? 'pill-success' : r.status === 'failed' ? 'pill-danger' : 'pill-neutral'
+                }
+              >
                 {t(`scheduledReports.runStatus.${r.status}`)}
               </span>
               {r.alert_fired ? <span className="pill-warn ml-1">{t('scheduledReports.alertFired')}</span> : null}
@@ -474,8 +591,10 @@ function Runs({ id }: { id: string }) {
             <td className="pr-3">{r.rows ?? ''}</td>
             <td className="pr-3">{r.value !== null ? formatNumber(r.value) : ''}</td>
             <td className="pr-3">
-              {[...(r.delivered_to.email ?? []), ...(r.delivered_to.webhook ? [t('scheduledReports.webhookShort')] : [])].join(', ') ||
-                t('scheduledReports.nobody')}
+              {[
+                ...(r.delivered_to.email ?? []),
+                ...(r.delivered_to.webhook ? [t('scheduledReports.webhookShort')] : []),
+              ].join(', ') || t('scheduledReports.nobody')}
             </td>
             <td>{runError(r) ?? ''}</td>
           </tr>
@@ -501,7 +620,10 @@ function ReportCard({
   const { t, i18n } = useTranslation('settings');
   const tx = t as unknown as Translate;
   const [showRuns, setShowRuns] = useState(false);
-  const send = useMutation({ mutationFn: () => reportsApi.sendNow(s.id), onSuccess: onChanged });
+  const send = useMutation({
+    mutationFn: () => reportsApi.sendNow(s.id),
+    onSuccess: onChanged,
+  });
   const toggle = useMutation({
     mutationFn: () => (s.enabled ? reportsApi.pause(s.id) : reportsApi.resume(s.id)),
     onSuccess: onChanged,
@@ -509,13 +631,21 @@ function ReportCard({
   const failing = s.enabled && s.consecutive_failures > 0;
   const subject =
     s.source_info.kind === 'metric'
-      ? t('scheduledReports.subjectMetric', { metric: s.source_info.metric ?? '', source: s.source_info.data_source_name ?? '' })
-      : t('scheduledReports.subjectQuestion', { source: s.source_info.data_source_name ?? '' });
+      ? t('scheduledReports.subjectMetric', {
+          metric: s.source_info.metric ?? '',
+          source: s.source_info.data_source_name ?? '',
+        })
+      : t('scheduledReports.subjectQuestion', {
+          source: s.source_info.data_source_name ?? '',
+        });
   return (
     <Card className="space-y-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[14px] font-semibold text-ink-900 dark:text-ink-50">{s.name}</h3>
-        <span className={s.mode === 'alert' ? 'pill-warn' : 'pill-accent'}>{tx(`scheduledReports.mode_${s.mode}`)}</span>
+        <span className={s.mode === 'alert' ? 'pill-warn' : 'pill-accent'}>
+          {tx(`scheduledReports.mode_${s.mode}`)}
+        </span>
+        <HelpTip id="data.reportAlert" />
         {!s.enabled ? (
           <span className="pill-neutral">{t('scheduledReports.paused')}</span>
         ) : failing ? (
@@ -523,7 +653,13 @@ function ReportCard({
         ) : (
           <span className="pill-success">{t('scheduledReports.active')}</span>
         )}
-        {s.mode === 'alert' && s.alert_state.breached ? <span className="pill-danger">{t('scheduledReports.breached')}</span> : null}
+        <HelpTip id="data.reportStatus" />
+        {s.mode === 'alert' && s.alert_state.breached ? (
+          <>
+            <span className="pill-danger">{t('scheduledReports.breached')}</span>
+            <HelpTip id="data.reportBreached" />
+          </>
+        ) : null}
       </div>
       <p className="text-[13px] text-ink-700 dark:text-ink-200">{subject}</p>
       <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
@@ -531,7 +667,11 @@ function ReportCard({
         {s.alert ? ` — ${describeAlert(s.alert, tx)}` : ''}
       </p>
       <p className="text-[12px] text-ink-500 dark:text-ink-400">
-        {s.next_run_at ? t('scheduledReports.nextRun', { date: formatDateTime(s.next_run_at) }) : ''}
+        {s.next_run_at
+          ? t('scheduledReports.nextRun', {
+              date: formatDateTime(s.next_run_at),
+            })
+          : ''}
         {s.last_run_at
           ? ` · ${t('scheduledReports.lastRun', { date: formatDateTime(s.last_run_at), status: tx(`scheduledReports.runStatus.${s.last_status ?? 'running'}`) })}`
           : ` · ${t('scheduledReports.neverRun')}`}
@@ -587,10 +727,20 @@ export function ScheduledReports() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['reports', wsId], queryFn: () => reportsApi.list(wsId), enabled: !!wsId });
-  const [editor, setEditor] = useState<{ open: boolean; editing: ReportSchedule | null }>({ open: false, editing: null });
+  const list = useQuery({
+    queryKey: ['reports', wsId],
+    queryFn: () => reportsApi.list(wsId),
+    enabled: !!wsId,
+  });
+  const [editor, setEditor] = useState<{
+    open: boolean;
+    editing: ReportSchedule | null;
+  }>({ open: false, editing: null });
   const [toRemove, setToRemove] = useState<ReportSchedule | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ['reports', wsId] }).then(() => qc.invalidateQueries({ queryKey: ['report-runs'] }));
+  const refresh = () =>
+    qc
+      .invalidateQueries({ queryKey: ['reports', wsId] })
+      .then(() => qc.invalidateQueries({ queryKey: ['report-runs'] }));
   const remove = useMutation({
     mutationFn: (id: string) => reportsApi.remove(id),
     onSuccess: () => {
@@ -611,20 +761,26 @@ export function ScheduledReports() {
         help={<HelpTip id="data.scheduledReport" />}
         action={
           canWrite ? (
-            <Button variant="primary" icon={Plus} disabled={full} onClick={() => setEditor({ open: true, editing: null })}>
+            <Button
+              variant="primary"
+              icon={Plus}
+              disabled={full}
+              onClick={() => setEditor({ open: true, editing: null })}
+            >
               {t('scheduledReports.new')}
             </Button>
           ) : undefined
         }
       />
       {limits ? (
-        <p className="text-[12px] text-ink-500 dark:text-ink-400">
+        <p className="inline-flex items-center gap-1 text-[12px] text-ink-500 dark:text-ink-400">
           {t('scheduledReports.limits', {
             schedules: items.length,
             maxSchedules: limits.max_schedules ?? t('scheduledReports.noLimit'),
             runs: limits.runs_today,
             maxRuns: limits.max_runs_per_day ?? t('scheduledReports.noLimit'),
-          })}
+          })}{' '}
+          <HelpTip id="data.reportLimits" />
         </p>
       ) : null}
       {list.isError ? (
@@ -637,7 +793,15 @@ export function ScheduledReports() {
           icon={CalendarClock}
           title={t('scheduledReports.emptyTitle')}
           description={t('scheduledReports.emptyBody')}
-          action={canWrite ? { label: t('scheduledReports.new'), icon: BellRing, onClick: () => setEditor({ open: true, editing: null }) } : undefined}
+          action={
+            canWrite
+              ? {
+                  label: t('scheduledReports.new'),
+                  icon: BellRing,
+                  onClick: () => setEditor({ open: true, editing: null }),
+                }
+              : undefined
+          }
         />
       ) : (
         <ul className="space-y-3" aria-label={t('scheduledReports.listAria')}>

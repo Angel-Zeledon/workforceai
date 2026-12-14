@@ -149,6 +149,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'monitoring/external-models',
       'monitoring/slos-and-load-tests',
       'monitoring/prediction-tracing',
+      'monitoring/scheduled-reports',
     ],
   },
   {
