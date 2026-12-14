@@ -499,3 +499,16 @@ Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged in
 - `CHANGED` Seam fixes after the merges: dashboards and report sources call `ask_data._prepare/_schema` with the bi-rls viewer; report runs apply `secure_frame` as the schedule owner; the SQL editor's upload path applies `secure_frame`.
 - `INTERNAL` Hooks: `batch_predictions._monitor_batch` and `pred_schedules.runner._monitor_run` call `pred_sink.hooks.after_scored` (never fails the run); online rows are pulled (`pred_sink.jobs.run_sync`, every 15 min and on "Sync now") so the serving path is untouched.
 - `DOCS` `predictions-as-data` en+es. `TESTS` `test_write_frame.py`, `test_pred_sink.py`, web vitest (see report).
+
+## onboarding-personas (wave 2, branch feat/w2-onboarding-personas)
+
+Migration `86b86dbb1d6b` (down `18ee2bef8677`): `onboarding_states`.
+
+### ADDED
+- Guided start per persona (DE, DS, DA, MLE, AE): steps tick from COUNT queries on real workspace data; skipped steps, tours seen, card dismissed and the last sample pack are stored per person, workspace and persona. Routes `GET` and `PATCH /workspaces/{ws}/onboarding/{persona}`, `POST .../sample-pack` (tag `onboarding`; reads and own choices open to members, sample pack `data.write`).
+- Idempotent sample packs: DE source plus check suite, DS and MLE sample project with baseline pipeline, DA source plus saved pivot, AE prompt. A refused item is reported as failed and the rest go ahead.
+- Web: guided-start card on every persona home (tips, lesson links into apps/learn, "Not for me", sample pack), page tours on 10 pages, "What to do next" on 9 empty states (`EmptyState.extra`), namespace `onboarding` and `help/onboarding.json` en+es.
+- DOCS: guides/guided-start en+es. Error codes `onboarding_*` en+es.
+
+### TESTS
+- `services/api/tests/test_onboarding_personas.py` (green in Docker, label w2-onb-py-1: 103 passed with error-codes, authz routes, quickstart, migration chain); vitest for card, tours, empty-next, persona config.
