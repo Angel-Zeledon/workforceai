@@ -86,5 +86,17 @@
   "autodocTemplate": {
     "title": "Plantilla de documentación",
     "body": "Elige qué secciones incluyen los documentos del modelo y en qué orden, añade título, texto de cabecera y de pie, y un logotipo PNG. Vale para todos los documentos de este espacio de trabajo. Solo los administradores pueden cambiarla."
+  },
+  "adHeader": {
+    "title": "Encabezado del informe",
+    "body": "Texto en la parte superior de cada página del documento generado, como el nombre de tu empresa."
+  },
+  "adFooter": {
+    "title": "Pie del informe",
+    "body": "Texto al pie de cada página, como una nota de confidencialidad."
+  },
+  "adLogo": {
+    "title": "Logo",
+    "body": "Una imagen en la portada del documento. Usa un PNG o JPG pequeño."
   }
 }

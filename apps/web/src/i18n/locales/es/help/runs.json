@@ -565,5 +565,105 @@
   "visionLicense": {
     "title": "Licencia del modelo",
     "body": "Cada modelo base muestra su licencia, revisada en su ficha. Solo se listan modelos que puedes usar comercialmente. Los de pesos aleatorios parten de cero y necesitan más datos."
+  },
+  "registryModelName": {
+    "title": "Nombre del modelo registrado",
+    "body": "El nombre del modelo en el registro. Registrar de nuevo con el mismo nombre añade una versión nueva en vez de un modelo nuevo."
+  },
+  "registryDescription": {
+    "title": "Descripción del registro",
+    "body": "Para qué sirve el modelo y cómo se construyó. Se muestra a quienes consideren usarlo o promoverlo."
+  },
+  "mcPipelineName": {
+    "title": "Nombre del pipeline",
+    "body": "El nombre con el que se guarda el pipeline de este modelo. Reusar un nombre existente agrega una versión nueva en vez de crear otro pipeline."
+  },
+  "mcDescription": {
+    "title": "Descripción",
+    "body": "Una nota corta sobre este modelo o por qué lo promoviste. Queda con la versión para que otros sepan qué cambió."
+  },
+  "rmName": {
+    "title": "Nombre del modelo registrado",
+    "body": "El nombre del modelo en el registro. Cada versión nueva que registres queda bajo él; elige uno que describa el uso, como \"predictor-de-fuga\"."
+  },
+  "rmDescription": {
+    "title": "Descripción del modelo",
+    "body": "Qué predice el modelo y para qué no debe usarse. La lee quien piense desplegarlo."
+  },
+  "tcPickTrial": {
+    "title": "Prueba a comparar",
+    "body": "La prueba que se muestra en esta columna. Elige dos para ver sus ajustes y puntuaciones lado a lado."
+  },
+  "trkModelName": {
+    "title": "Nombre del modelo",
+    "body": "El nombre que recibe este modelo rastreado en el registro. Registrar con un nombre existente agrega una versión nueva."
+  },
+  "rpSearch": {
+    "title": "Buscar ejecuciones",
+    "body": "Escribe parte del nombre de una ejecución para acotar la lista."
+  },
+  "cmpAxis": {
+    "title": "Eje",
+    "body": "Qué valor registrado se dibuja en este eje del gráfico."
+  },
+  "cmpMatrix": {
+    "title": "Matriz de confusión",
+    "body": "Elige qué matriz registrada mostrar. Las filas son las clases reales y las columnas las predichas, así que la diagonal tiene los aciertos."
+  },
+  "beText": {
+    "title": "Bloque de texto",
+    "body": "Texto libre en Markdown para el informe: hallazgos, contexto o próximos pasos. Úsalo para explicar los gráficos de alrededor."
+  },
+  "ftDataset": {
+    "title": "Dataset de entrenamiento",
+    "body": "Los ejemplos etiquetados de los que aprenderá el modelo. La calidad y el tamaño importan más que los ajustes."
+  },
+  "ftName": {
+    "title": "Nombre del modelo",
+    "body": "El nombre que recibe este modelo afinado cuando termine el entrenamiento."
+  },
+  "shColumnNames": {
+    "title": "Mostrar nombres de columnas",
+    "body": "Los visitantes ven los nombres de tus columnas. Apágalo si los nombres revelan algo privado."
+  },
+  "shClassLabels": {
+    "title": "Mostrar nombres de clases",
+    "body": "Los visitantes ven los nombres de las categorías que predice el modelo."
+  },
+  "shDatasetName": {
+    "title": "Mostrar nombre del dataset",
+    "body": "Los visitantes ven qué dataset se usó. Apagado mantiene la fuente en privado."
+  },
+  "shAllModels": {
+    "title": "Mostrar todos los modelos",
+    "body": "Muestra también todos los modelos probados, no solo el mejor. Da más detalle pero revela más."
+  },
+  "shExpiry": {
+    "title": "Caducidad del enlace",
+    "body": "Cuándo deja de funcionar el enlace público. Un plazo corto reduce el riesgo si el enlace se reenvía."
+  },
+  "taTuneGoal": {
+    "title": "Métrica objetivo",
+    "body": "La puntuación que el ajuste intenta mejorar. Elige la que importe para tu uso."
+  },
+  "taTrials": {
+    "title": "Número de pruebas",
+    "body": "Cuántas combinaciones de ajustes probar. Más pruebas pueden hallar mejores ajustes pero tardan más y gastan más cómputo."
+  },
+  "taIterations": {
+    "title": "Iteraciones",
+    "body": "Cuántas combinaciones prueba la búsqueda. Pocas es rápido; muchas explora más y puede hallar un mejor modelo."
+  },
+  "taOptimize": {
+    "title": "Métrica a optimizar",
+    "body": "La puntuación que la búsqueda intenta maximizar. Deja el valor por defecto salvo que te importe una métrica concreta."
+  },
+  "taEstimators": {
+    "title": "Cantidad de modelos del ensamble",
+    "body": "Cuántas copias del modelo se construyen, cada una con una muestra distinta. Más da resultados más estables pero más lentos."
+  },
+  "ftColumn": {
+    "title": "Asignación de columnas",
+    "body": "Qué columna de tu dataset tiene esta parte de cada ejemplo, como el texto de entrada o la respuesta esperada. Una asignación errónea enseña al modelo algo equivocado."
   }
 }

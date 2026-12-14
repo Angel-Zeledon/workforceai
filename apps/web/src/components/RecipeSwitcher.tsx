@@ -4,6 +4,7 @@
  * can train with instead. The board and the list of steps below show and edit
  * whichever is chosen here.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState, type FormEvent } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -165,8 +166,8 @@ export function RecipeSwitcher({
         size="sm"
       >
         <form onSubmit={submit} className="space-y-3">
-          <label className="block text-[13px] font-medium text-ink-800 dark:text-ink-100">
-            {t('recipes.nameLabel')}
+          <HelpLabel help="studio.rcName" label={t('recipes.nameLabel')} className="block text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            
             <input
               className="input mt-1 w-full"
               value={name}
@@ -175,7 +176,7 @@ export function RecipeSwitcher({
               aria-invalid={clash || undefined}
               aria-describedby={clash ? 'recipe-name-clash' : undefined}
             />
-          </label>
+          </HelpLabel>
           {clash && (
             <p id="recipe-name-clash" role="alert" className="text-[12.5px] text-danger-700 dark:text-danger-400">
               {t('recipes.nameTaken')}

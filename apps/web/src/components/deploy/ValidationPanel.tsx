@@ -22,7 +22,7 @@ import { Dialog } from '@/components/Dialog';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
 
@@ -160,9 +160,12 @@ function FindingDialog({ validationId, onClose }: { validationId: string; onClos
     >
       <div className="space-y-2">
         <div className="space-y-1">
-          <label htmlFor="val-sev" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="val-sev" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('validation.severity')}
           </label>
+            <HelpTip id="deploy.valSeverity" />
+          </div>
           <select
             id="val-sev"
             className={FIELD}
@@ -177,9 +180,12 @@ function FindingDialog({ validationId, onClose }: { validationId: string; onClos
           </select>
         </div>
         <div className="space-y-1">
-          <label htmlFor="val-find" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="val-find" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('validation.findingText')}
           </label>
+            <HelpTip id="deploy.finding" />
+          </div>
           <textarea
             id="val-find"
             rows={3}
@@ -190,9 +196,12 @@ function FindingDialog({ validationId, onClose }: { validationId: string; onClos
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="val-due" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="val-due" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('validation.dueDate')}
           </label>
+            <HelpTip id="deploy.valDue" />
+          </div>
           <input id="val-due" type="date" className={FIELD} value={due} onChange={(e) => setDue(e.target.value)} />
         </div>
         {add.error && (
@@ -234,9 +243,12 @@ function DecideDialog({ validation, onClose }: { validation: ModelValidation; on
     >
       <div className="space-y-2">
         <div className="space-y-1">
-          <label htmlFor="val-dec" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="val-dec" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('validation.decision')}
           </label>
+            <HelpTip id="deploy.valDecision" />
+          </div>
           <select
             id="val-dec"
             className={FIELD}
@@ -251,9 +263,12 @@ function DecideDialog({ validation, onClose }: { validation: ModelValidation; on
           </select>
         </div>
         <div className="space-y-1">
-          <label htmlFor="val-why" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor="val-why" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
             {t('validation.rationale')}
           </label>
+            <HelpTip id="deploy.valRationale" />
+          </div>
           <textarea
             id="val-why"
             rows={4}

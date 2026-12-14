@@ -2,6 +2,7 @@
  * Browse a bucket (S3, GCS, Azure Blob) or a Databricks catalog, pick a file, a partitioned folder or a
  * table, preview its first rows and turn it into a data source. Listings are cursor-paged ("Load more").
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, File as FileIcon, Folder, Table2 } from 'lucide-react';
@@ -255,15 +256,14 @@ export function ObjectBrowserDialog({
               </p>
             )}
             {preview && <BrowserPreview preview={preview} />}
-            <label className="block">
-              <span className="field">{t('addData.dataSourceName')}</span>
+            <HelpLabel help="data.hfName" label=<span className="field">{t('addData.dataSourceName')}</span> className="block">
               <input
                 className="input w-full"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={suggested}
               />
-            </label>
+            </HelpLabel>
             {problem && <p className="error">{problem}</p>}
             {create.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
             {create.error && (

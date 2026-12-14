@@ -1,4 +1,5 @@
 /** Choose runs of a project (search by name) for a report block. */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -82,9 +83,9 @@ export function RunPickerDialog({ open, wsId, selected, defaultProjectId, onClos
       <div className="space-y-3">
         <div className="flex flex-wrap gap-3">
           <div className="min-w-[10rem]">
-            <label htmlFor="rp-project" className="mb-1 block text-xs text-ink-500">
+            <HelpLabel htmlFor="rp-project" help="workspace.project">
               {t('picker.project')}
-            </label>
+            </HelpLabel>
             <Select
               id="rp-project"
               value={pid}
@@ -93,9 +94,9 @@ export function RunPickerDialog({ open, wsId, selected, defaultProjectId, onClos
             />
           </div>
           <div className="min-w-[10rem] flex-1">
-            <label htmlFor="rp-search" className="mb-1 block text-xs text-ink-500">
+            <HelpLabel htmlFor="rp-search" help="runs.rpSearch">
               {t('picker.search')}
-            </label>
+            </HelpLabel>
             <input id="rp-search" className="input w-full" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>

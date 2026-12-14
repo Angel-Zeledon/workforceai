@@ -6,6 +6,7 @@
  * password never lives in the connection config: it is stored as a
  * workspace Secret and the connection links to it by id.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -112,14 +113,7 @@ export function ConnectionFields({
             />
           </div>
         ) : (
-          <label key={f.key} className="block">
-            <span className="field">
-              {f.help ? (
-                <WithHelp id={f.help}>{t(`connectionForm.fields.${f.label}`)}</WithHelp>
-              ) : (
-                t(`connectionForm.fields.${f.label}`)
-              )}
-            </span>
+          <HelpLabel key={f.key} help={f.help ?? 'data.connection'} label={<span className="field">{t(`connectionForm.fields.${f.label}`)}</span>} className="block">
             <input
               className="input w-full"
               type={f.type ?? 'text'}
@@ -127,7 +121,7 @@ export function ConnectionFields({
               value={values[f.key] ?? ''}
               onChange={(e) => onValuesChange({ ...values, [f.key]: e.target.value })}
             />
-          </label>
+          </HelpLabel>
         ),
       )}
       {kind === 'spark' && (
@@ -167,15 +161,15 @@ export function ConnectionFields({
           </AdvancedSection>
           {!secretId && (
             <div>
-              <label className="field" htmlFor="connection-password">
+              <HelpLabel htmlFor="connection-password" help={keyHint ? 'data.storeKey' : 'data.credentials'}>
                 {keyHint ? (
-                  <WithHelp id="data.storeKey">{t(secretLabel(kind))}</WithHelp>
+                  t(secretLabel(kind))
                 ) : secretIsOptional(kind) ? (
                   t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
                 ) : (
                   t(secretLabel(kind))
                 )}
-              </label>
+              </HelpLabel>
               {kind === 'bigquery' ? (
                 <textarea
                   id="connection-password"

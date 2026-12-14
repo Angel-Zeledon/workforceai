@@ -73,7 +73,7 @@ describe('NewExperiment task suggestion', () => {
       items: [{ id: 't1', name: 'Baseline', setup_params: { fold: 3 } }],
     });
     renderPage();
-    await userEvent.selectOptions(await screen.findByLabelText(/Start from template/), 't1');
+    await userEvent.selectOptions(await screen.findByLabelText(/^Start from template/), 't1');
     expect(screen.queryByTestId('options-dropped')).not.toBeInTheDocument();
     await userEvent.click(pill(/Regression/));
     expect(await screen.findByTestId('options-dropped')).toHaveTextContent(/were reset/);
@@ -134,7 +134,7 @@ describe('NewExperiment task suggestion', () => {
       ),
     );
     renderPage();
-    const select = await screen.findByLabelText(/Target column/);
+    const select = await screen.findByLabelText(/^Target column/);
     await waitFor(() => expect(profileMock).toHaveBeenCalledWith('ds-1', 25, undefined));
     await userEvent.selectOptions(select, 'age');
     await waitFor(() => expect(profileMock).toHaveBeenCalledWith('ds-1', 25, 'age'));
@@ -150,14 +150,14 @@ describe('NewExperiment launch', () => {
     profileMock.mockResolvedValue(suggest({ task: null, target: null, reason: 'x' }));
     mocks.setupParams.mockResolvedValue(SCHEMA);
     renderPage();
-    await userEvent.type(await screen.findByLabelText(/Experiment name/), 'Churn');
+    await userEvent.type(await screen.findByLabelText(/^Experiment name/), 'Churn');
     await waitFor(() => expect(launch()).toBeEnabled());
   }
 
   it('lists everything still missing under the button', async () => {
     mocks.setupParams.mockResolvedValue(SCHEMA);
     renderPage();
-    await screen.findByLabelText(/Experiment name/);
+    await screen.findByLabelText(/^Experiment name/);
     expect(await screen.findByText('Missing: a name.')).toBeInTheDocument();
     expect(launch()).toBeDisabled();
   });
@@ -183,7 +183,7 @@ describe('NewExperiment launch', () => {
     mocks.submit.mockResolvedValue({ id: 'run-1' });
     await userEvent.click(launch());
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByLabelText(/Experiment name/), ' v2');
+    await userEvent.type(screen.getByLabelText(/^Experiment name/), ' v2');
     await userEvent.click(launch());
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('p-1', 'exp-1'));
     await waitFor(() => expect(mocks.submit).toHaveBeenLastCalledWith('exp-2', expect.anything()));
@@ -195,7 +195,7 @@ describe('NewExperiment launch', () => {
       profileMock.mockResolvedValue(suggest({ task: null, target: null, reason: 'x' }));
       mocks.setupParams.mockResolvedValue(SCHEMA);
       renderPage();
-      await userEvent.type(await screen.findByLabelText(/Experiment name/), 'Churn');
+      await userEvent.type(await screen.findByLabelText(/^Experiment name/), 'Churn');
     })();
     expect(await screen.findByText(/read-only/)).toBeInTheDocument();
     expect(launch()).toBeDisabled();

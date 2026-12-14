@@ -2,6 +2,7 @@
  * /workspaces/:wsId/customers — "My customers": RFM segments, ABC, cohorts and an
  * overdue list from an orders table, plus one click to build churn / value pipelines.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -172,8 +173,7 @@ export function Customers() {
 
   const err = analyse.error ?? example.error ?? build.error ?? download.error;
   const roleSelect = (role: CustomerRole) => (
-    <label key={role} className="block text-[13px] text-ink-700 dark:text-ink-200">
-      <span className="mb-1 block">{t(`customers.map.${role}`)}</span>
+    <HelpLabel key={role} help="data.cusColumnRole" label={<span className="mb-1 block">{t(`customers.map.${role}`)}</span>} className="block text-[13px] text-ink-700 dark:text-ink-200">
       <Select
         aria-label={t(`customers.map.${role}`)}
         value={mapping[role] ?? ''}
@@ -183,11 +183,11 @@ export function Customers() {
           ...columnOptions,
         ]}
       />
-    </label>
+    </HelpLabel>
   );
   const controlPicker = (kind: ExportKind) => (
-    <label className="flex items-center gap-2 text-[12px] text-ink-600 dark:text-ink-300">
-      <WithHelp id="data.customersControlGroup">{t('customers.control.label')}</WithHelp>
+    <HelpLabel help="data.customersControlGroup" label={t('customers.control.label')} className="flex items-center gap-2 text-[12px] text-ink-600 dark:text-ink-300">
+      
       <Select
         aria-label={t('customers.control.label')}
         value={control[kind]}
@@ -197,7 +197,7 @@ export function Customers() {
           label: v === '0' ? t('customers.control.none') : t('customers.control.share', { pct: v }),
         }))}
       />
-    </label>
+    </HelpLabel>
   );
   const churnWin = result?.churn_window;
 
@@ -211,8 +211,7 @@ export function Customers() {
           <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.pick.none')}</p>
         ) : null}
         <div className="flex flex-wrap items-end gap-3">
-          <label className="block min-w-[220px] flex-1 text-[13px] text-ink-700 dark:text-ink-200">
-            <span className="mb-1 block">{t('customers.pick.label')}</span>
+          <HelpLabel help="data.dataSource" label={<span className="mb-1 block">{t('customers.pick.label')}</span>} className="block min-w-[220px] flex-1 text-[13px] text-ink-700 dark:text-ink-200">
             <Select
               aria-label={t('customers.pick.label')}
               value={sourceId}
@@ -226,7 +225,7 @@ export function Customers() {
                 ...files.map((d) => ({ value: d.id, label: d.name })),
               ]}
             />
-          </label>
+          </HelpLabel>
           <Button
             variant="primary"
             icon={analyse.isPending ? Loader2 : Users}
@@ -269,8 +268,8 @@ export function Customers() {
                     <WithHelp id="data.customersPricesIncludeTax">{t('customers.map.taxIncluded')}</WithHelp>
                   </div>
                   {taxIncluded ? (
-                    <label className="block text-[13px] text-ink-700 dark:text-ink-200">
-                      {t('customers.map.vatRate')}
+                    <HelpLabel help="data.cusVatRate" label={t('customers.map.vatRate')} className="block text-[13px] text-ink-700 dark:text-ink-200">
+                      
                       <input
                         className="input mt-1 w-28"
                         inputMode="decimal"
@@ -278,7 +277,7 @@ export function Customers() {
                         value={vatRate}
                         onChange={(e) => setVatRate(e.target.value)}
                       />
-                    </label>
+                    </HelpLabel>
                   ) : null}
                   {taxIncluded ? (
                     <span className="block w-full text-[12px] text-ink-500 dark:text-ink-400">
@@ -322,8 +321,8 @@ export function Customers() {
             <p className="mb-3 text-[13px] text-ink-600 dark:text-ink-300">{t('customers.build.intro')}</p>
             <AdvancedSection formId="customers-build" title={t('customers.build.advanced')}>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
-                  <WithHelp id="data.customersRhythm">{t('customers.build.churnMode')}</WithHelp>
+                <HelpLabel help="data.customersRhythm" label={t('customers.build.churnMode')} className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  
                   <Select
                     aria-label={t('customers.build.churnMode')}
                     value={churnMode}
@@ -333,9 +332,9 @@ export function Customers() {
                       { value: 'fixed', label: t('customers.build.modeFixed') },
                     ]}
                   />
-                </label>
-                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
-                  <WithHelp id="data.customersChurnWindow">{t('customers.build.churnDays')}</WithHelp>
+                </HelpLabel>
+                <HelpLabel help="data.customersChurnWindow" label={t('customers.build.churnDays')} className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  
                   <input
                     className="input mt-1 w-full"
                     inputMode="numeric"
@@ -350,16 +349,16 @@ export function Customers() {
                         : t('customers.build.windowDefault', { days: 90 })}
                     </span>
                   ) : null}
-                </label>
-                <label className="block text-[13px] text-ink-700 dark:text-ink-200">
-                  <WithHelp id="data.customersValueWindow">{t('customers.build.valueDays')}</WithHelp>
+                </HelpLabel>
+                <HelpLabel help="data.customersValueWindow" label={t('customers.build.valueDays')} className="block text-[13px] text-ink-700 dark:text-ink-200">
+                  
                   <input
                     className="input mt-1 w-full"
                     inputMode="numeric"
                     value={valueDays}
                     onChange={(e) => setValueDays(e.target.value)}
                   />
-                </label>
+                </HelpLabel>
               </div>
             </AdvancedSection>
             <div className="mt-3 flex flex-wrap items-center gap-3">

@@ -4,6 +4,7 @@
  * Nothing is stored or applied: it estimates, shows how well the ranking holds up on
  * unseen rows, and lists the people to act on first.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Download, Megaphone, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -95,20 +96,18 @@ export function UpliftPanel({ runId, preferTreatment }: { runId: string; preferT
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">
-                {t('uplift.treatment')} <HelpTip id="runs.upliftTreatment" />
-              </span>
-              <select className="input mt-1 w-full py-1 text-sm" value={treatment} onChange={(e) => setTreatment(e.target.value)}>
+            <HelpLabel help="runs.upliftTreatment" label={<span className="flex items-center gap-1">
+                {t('uplift.treatment')} 
+              </span>} className="block text-sm">
+<select className="input mt-1 w-full py-1 text-sm" value={treatment} onChange={(e) => setTreatment(e.target.value)}>
                 {data.candidates.map((c) => (
                   <option key={c.column} value={c.column}>
                     {c.column}
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">{t('uplift.treatedValue')}</span>
+</HelpLabel>
+            <HelpLabel help="runs.upliftTreatment" label=<span className="flex items-center gap-1">{t('uplift.treatedValue')}</span> className="block text-sm">
               <select className="input mt-1 w-full py-1 text-sm" value={treated} onChange={(e) => setTreated(e.target.value)}>
                 {cand?.values.map((v) => (
                   <option key={v} value={v}>
@@ -116,12 +115,11 @@ export function UpliftPanel({ runId, preferTreatment }: { runId: string; preferT
                   </option>
                 ))}
               </select>
-            </label>
+            </HelpLabel>
             {data.task === 'classification' && (data.classes?.length ?? 0) > 0 && (
-              <label className="block text-sm">
-                <span className="flex items-center gap-1">
+              <HelpLabel help="data.upOutcome" label=<span className="flex items-center gap-1">
                   {t('uplift.outcome', { target: data.target })}
-                </span>
+                </span> className="block text-sm">
                 <select
                   className="input mt-1 w-full py-1 text-sm"
                   value={positive || data.default_positive_class || ''}
@@ -133,42 +131,36 @@ export function UpliftPanel({ runId, preferTreatment }: { runId: string; preferT
                     </option>
                   ))}
                 </select>
-              </label>
+              </HelpLabel>
             )}
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">
-                {t('uplift.method')} <HelpTip id="runs.upliftMethod" />
-              </span>
-              <select className="input mt-1 w-full py-1 text-sm" value={method} onChange={(e) => setMethod(e.target.value as UpliftMethod)}>
+            <HelpLabel help="runs.upliftMethod" label={<span className="flex items-center gap-1">
+                {t('uplift.method')} 
+              </span>} className="block text-sm">
+<select className="input mt-1 w-full py-1 text-sm" value={method} onChange={(e) => setMethod(e.target.value as UpliftMethod)}>
                 <option value="t_learner">{t('uplift.methods.t_learner')}</option>
                 <option value="s_learner">{t('uplift.methods.s_learner')}</option>
               </select>
-            </label>
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">{t('uplift.model')}</span>
+</HelpLabel>
+            <HelpLabel help="runs.upliftMethod" label=<span className="flex items-center gap-1">{t('uplift.model')}</span> className="block text-sm">
               <select className="input mt-1 w-full py-1 text-sm" value={model} onChange={(e) => setModel(e.target.value as UpliftModel)}>
                 <option value="gradient_boosting">{t('uplift.models.gradient_boosting')}</option>
                 <option value="random_forest">{t('uplift.models.random_forest')}</option>
                 <option value="linear">{t('uplift.models.linear')}</option>
               </select>
-            </label>
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">{t('uplift.top')}</span>
+            </HelpLabel>
+            <HelpLabel help="data.upTop" label=<span className="flex items-center gap-1">{t('uplift.top')}</span> className="block text-sm">
               <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={top} onChange={(e) => setTop(e.target.value)} />
-            </label>
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">{t('uplift.value')}</span>
+            </HelpLabel>
+            <HelpLabel help="data.upValue" label=<span className="flex items-center gap-1">{t('uplift.value')}</span> className="block text-sm">
               <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-            </label>
-            <label className="block text-sm">
-              <span className="flex items-center gap-1">{t('uplift.cost')}</span>
+            </HelpLabel>
+            <HelpLabel help="data.upCost" label=<span className="flex items-center gap-1">{t('uplift.cost')}</span> className="block text-sm">
               <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
-            </label>
+            </HelpLabel>
             {loaded?.task === 'classification' && (
-              <label className="block text-sm">
-                <span className="flex items-center gap-1">{t('uplift.redeem')}</span>
+              <HelpLabel help="data.upRedeem" label=<span className="flex items-center gap-1">{t('uplift.redeem')}</span> className="block text-sm">
                 <input className="input mt-1 w-full py-1 text-sm" inputMode="decimal" value={redeem} onChange={(e) => setRedeem(e.target.value)} />
-              </label>
+              </HelpLabel>
             )}
           </div>
         )}

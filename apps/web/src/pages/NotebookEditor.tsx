@@ -9,6 +9,7 @@
  * "Add data". The iframe only ever receives notebook JSON and CSV bytes.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -629,8 +630,8 @@ function AddDataDialog({
         {sources.data && sources.data.length === 0 && (
           <p className="text-sm">{t('notebooks.lite.noDatasets')}</p>
         )}
-        <label className="field">
-          <span className="muted small">{t('notebooks.lite.dataset')}</span>
+        <HelpLabel help="data.nbDataset" label={<span className="muted small">{t('notebooks.lite.dataset')}</span>} className="field">
+          
           <select
             className="input w-full"
             value={selected}
@@ -647,7 +648,7 @@ function AddDataDialog({
               </option>
             ))}
           </select>
-        </label>
+        </HelpLabel>
         {error && (
           <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
             {error}

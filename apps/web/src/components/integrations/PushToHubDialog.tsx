@@ -3,6 +3,7 @@
  * generated model card). A version imported under a license that does not clearly allow redistribution
  * is never offered for upload: the server refuses it too.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
@@ -15,7 +16,7 @@ import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { looksLikeLicenseId, looksLikeOwnerRepo, pushBlockedByLicense } from './integrations.helpers';
 
 type Format = 'onnx' | 'joblib' | 'bundle';
@@ -97,8 +98,7 @@ export function PushToHubDialog({ workspaceId, version, modelName, open, onClose
             <p className="mt-1 text-xs text-ink-500">{t('hubPush.noConnection')}</p>
           )}
         </div>
-        <label className="block">
-          <span className="field">{t('hubPush.repo')}</span>
+        <HelpLabel help="data.hubRepo" label=<span className="field">{t('hubPush.repo')}</span> className="block">
           <input
             className="input w-full font-mono text-xs"
             value={repo}
@@ -106,10 +106,9 @@ export function PushToHubDialog({ workspaceId, version, modelName, open, onClose
             onChange={(e) => setRepo(e.target.value)}
             placeholder="my-user/churn-model"
           />
-        </label>
+        </HelpLabel>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="field">{t('hubPush.license')}</span>
+          <HelpLabel help="data.hfLicense" label=<span className="field">{t('hubPush.license')}</span> className="block">
             <input
               className="input w-full"
               value={license}
@@ -117,7 +116,7 @@ export function PushToHubDialog({ workspaceId, version, modelName, open, onClose
               onChange={(e) => setLicense(e.target.value)}
               placeholder="apache-2.0"
             />
-          </label>
+          </HelpLabel>
           <div>
             <span className="field">{t('hubPush.format')}</span>
             <Select
@@ -132,7 +131,8 @@ export function PushToHubDialog({ workspaceId, version, modelName, open, onClose
             />
           </div>
         </div>
-        <label className="flex items-start gap-2 text-sm">
+        <div className="flex items-center gap-1">
+          <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             className="mt-1"
@@ -141,6 +141,8 @@ export function PushToHubDialog({ workspaceId, version, modelName, open, onClose
           />
           <span>{t('hubPush.private')}</span>
         </label>
+          <HelpTip id="data.hubPrivate" />
+        </div>
         <p className="text-xs text-ink-500">{t('hubPush.note')}</p>
         {push.error && (
           <p role="alert" className="error">

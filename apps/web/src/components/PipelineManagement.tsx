@@ -4,6 +4,7 @@
  * delete, and create-from-template.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutTemplate, Trash2 } from 'lucide-react';
@@ -183,9 +184,9 @@ export function DuplicateDialog({
     >
       <div className="space-y-4">
         <div>
-          <label className="field" htmlFor="dup-name">
+          <HelpLabel htmlFor="dup-name" help="studio.pmName">
             {t('fields.name', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id="dup-name"
             className="input"
@@ -196,9 +197,9 @@ export function DuplicateDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor="dup-dataset">
+          <HelpLabel htmlFor="dup-dataset" help="studio.pmDataset">
             {t('management.datasetLabel')}
-          </label>
+          </HelpLabel>
           <DataSourceSelect
             id="dup-dataset"
             wsId={wsId}
@@ -215,9 +216,9 @@ export function DuplicateDialog({
           </p>
         )}
         <div>
-          <label className="field" htmlFor="dup-target">
+          <HelpLabel htmlFor="dup-target" help="studio.pmTargetOptional">
             {t('management.targetOptionalLabel')}
-          </label>
+          </HelpLabel>
           <input
             id="dup-target"
             className="input"
@@ -277,9 +278,9 @@ export function SaveTemplateDialog({
     >
       <div className="space-y-4">
         <div>
-          <label className="field" htmlFor="tpl-name">
+          <HelpLabel htmlFor="tpl-name" help="studio.pmTemplateName">
             {t('management.templateNameLabel')}
-          </label>
+          </HelpLabel>
           <input
             id="tpl-name"
             className="input"
@@ -444,9 +445,9 @@ function UseTemplateDialog({
     >
       <div className="space-y-4">
         <div>
-          <label className="field" htmlFor="use-tpl-name">
+          <HelpLabel htmlFor="use-tpl-name" help="studio.pmName">
             {t('fields.name', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id="use-tpl-name"
             className="input"
@@ -456,9 +457,9 @@ function UseTemplateDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor="use-tpl-dataset">
+          <HelpLabel htmlFor="use-tpl-dataset" help="studio.pmDataset">
             {t('management.datasetLabel')}
-          </label>
+          </HelpLabel>
           <DataSourceSelect
             id="use-tpl-dataset"
             wsId={wsId}
@@ -470,9 +471,9 @@ function UseTemplateDialog({
         </div>
         {needsTarget && dataSourceId && (
           <div>
-            <label className="field" htmlFor="use-tpl-target">
+            <HelpLabel htmlFor="use-tpl-target" help="studio.pmTarget">
               {t('management.targetLabel')}
-            </label>
+            </HelpLabel>
             <input
               id="use-tpl-target"
               className="input"

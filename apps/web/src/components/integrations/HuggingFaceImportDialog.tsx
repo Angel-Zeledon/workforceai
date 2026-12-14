@@ -4,6 +4,7 @@
  * Datasets become a data source (row cap, no remote code); models are stored in the registry (safe
  * file types only). Server caps cut or refuse anything over the account's limits.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
@@ -16,7 +17,7 @@ import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatInteger } from '@/i18n/format';
 import { formatBytes, isGated, looksLikeRepoId, needsLicenseConfirmation } from './integrations.helpers';
 
@@ -170,8 +171,7 @@ export function HuggingFaceImportDialog({
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
-          <label className="block min-w-0 flex-1">
-            <span className="field">{t('integrations.hf.repo')}</span>
+          <HelpLabel help="data.hfRepo" label=<span className="field">{t('integrations.hf.repo')}</span> className="block min-w-0 flex-1">
             <input
               className="input w-full font-mono text-xs"
               value={repoId}
@@ -182,7 +182,7 @@ export function HuggingFaceImportDialog({
               }}
               placeholder={kind === 'dataset' ? 'stanfordnlp/imdb' : 'distilbert/distilbert-base-uncased'}
             />
-          </label>
+          </HelpLabel>
           <Button
             onClick={() => previewMut.mutate()}
             disabled={!looksLikeRepoId(repoId) || previewMut.isPending}
@@ -276,21 +276,19 @@ export function HuggingFaceImportDialog({
                     />
                   </div>
                 )}
-                <label className="block">
-                  <span className="field">{t('integrations.hf.split')}</span>
+                <HelpLabel help="data.hfSplit" label=<span className="field">{t('integrations.hf.split')}</span> className="block">
                   <input
                     className="input w-full"
                     value={split}
                     maxLength={64}
                     onChange={(e) => setSplit(e.target.value)}
                   />
-                </label>
+                </HelpLabel>
               </div>
             )}
-            <label className="block">
-              <span className="field">
+            <HelpLabel help="data.hfName" label=<span className="field">
                 {kind === 'dataset' ? t('addData.dataSourceName') : t('integrations.hf.modelName')}
-              </span>
+              </span> className="block">
               <input
                 className="input w-full"
                 value={name}
@@ -298,11 +296,12 @@ export function HuggingFaceImportDialog({
                 onChange={(e) => setName(e.target.value)}
                 placeholder={repoId.trim().replace('/', '-')}
               />
-            </label>
+            </HelpLabel>
             {kind === 'dataset' && <p className="text-xs text-ink-500">{t('integrations.hf.datasetNote')}</p>}
 
             {confirmNeeded && (
-              <label className="flex items-start gap-2 text-sm">
+              <div className="flex items-center gap-1">
+                <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -311,6 +310,8 @@ export function HuggingFaceImportDialog({
                 />
                 <span>{t('integrations.hf.accept')}</span>
               </label>
+                <HelpTip id="data.hfLicense" />
+              </div>
             )}
           </section>
         )}

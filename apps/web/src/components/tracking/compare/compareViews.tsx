@@ -2,6 +2,7 @@
  * Building blocks of the compare page and of report blocks: each takes the
  * compare payload of some runs and draws one view of it.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -220,9 +221,9 @@ export function AxisSelect({
   const id = useId();
   return (
     <div className="min-w-[10rem]">
-      <label htmlFor={id} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+      <HelpLabel htmlFor={id} help="runs.cmpAxis">
         {label}
-      </label>
+      </HelpLabel>
       <Select
         id={id}
         value={value}
@@ -318,9 +319,9 @@ export function ConfusionCompare({ d }: { d: CompareData }) {
   return (
     <div className="space-y-3">
       <div className="max-w-xs">
-        <label htmlFor={nameId} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+        <HelpLabel htmlFor={nameId} help="runs.cmpMatrix">
           {t('confusion.pick')}
-        </label>
+        </HelpLabel>
         <Select id={nameId} value={name} onChange={setPicked} options={names.map((n) => ({ value: n, label: n }))} />
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

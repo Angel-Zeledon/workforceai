@@ -5,6 +5,8 @@
  * (servers, hours, jobs) are shown next to the form.
  */
 
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -175,10 +177,13 @@ export function NotebookServers() {
         sizes.data && (
           <section className="card space-y-4" aria-labelledby="nbs-start">
             <h2 id="nbs-start" className="text-base font-semibold">
-              {t('start.title')}
+              <WithHelp id="platform.nbServer">{t('start.title')}</WithHelp>
             </h2>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">{t('start.size')}</legend>
+              <legend className="inline-flex items-center gap-1 text-sm font-medium">
+                {t('start.size')}
+                <HelpTip id="platform.nbSize" />
+              </legend>
               <div role="radiogroup" aria-label={t('start.size')} className="grid gap-2 sm:grid-cols-2">
                 {sizes.data.sizes.map((s) => (
                   <SizeOption
@@ -192,8 +197,7 @@ export function NotebookServers() {
             </fieldset>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="field">
-                <span className="muted small">{t('start.flavor')}</span>
+              <HelpLabel help="platform.nbEditor" label={<span className="muted small">{t('start.flavor')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={flavor}
@@ -206,9 +210,8 @@ export function NotebookServers() {
                   ))}
                 </select>
                 <span className="text-xs text-ink-500 dark:text-ink-400">{t(`flavorHelp.${flavor}`)}</span>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.agent')}</span>
+              </HelpLabel>
+              <HelpLabel help="workspace.computeAgent" label={<span className="muted small">{t('start.agent')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={agentId}
@@ -223,9 +226,8 @@ export function NotebookServers() {
                       </option>
                     ))}
                 </select>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.access')}</span>
+              </HelpLabel>
+              <HelpLabel help="platform.nbAccess" label={<span className="muted small">{t('start.access')}</span>} className="field">
                 <select
                   className="input w-full"
                   value={access}
@@ -235,9 +237,8 @@ export function NotebookServers() {
                   <option value="read_only">{t('access.read_only')}</option>
                 </select>
                 <span className="text-xs text-ink-500 dark:text-ink-400">{t(`accessHelp.${access}`)}</span>
-              </label>
-              <label className="field">
-                <span className="muted small">{t('start.idle')}</span>
+              </HelpLabel>
+              <HelpLabel help="platform.nbIdle" label={<span className="muted small">{t('start.idle')}</span>} className="field">
                 <input
                   className="input w-full"
                   type="number"
@@ -252,7 +253,7 @@ export function NotebookServers() {
                     max: Math.round(sizes.data.idle.max / 60),
                   })}
                 </span>
-              </label>
+              </HelpLabel>
               <label className="field sm:col-span-2">
                 <span className="muted small">{t('start.sshKeys')}</span>
                 <textarea
@@ -370,13 +371,13 @@ function ServerCard({
         </span>
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <Row k={t('current.size')} v={t('sizeSpec', { cpu: server.cpu, ram: Math.round(server.memory_mb / 1024), gpu: server.gpu })} />
+        <Row help="platform.nbSize" k={t('current.size')} v={t('sizeSpec', { cpu: server.cpu, ram: Math.round(server.memory_mb / 1024), gpu: server.gpu })} />
         <Row k={t('current.flavor')} v={t(`flavors.${server.flavor}`)} />
-        <Row k={t('current.agent')} v={server.agent_name ?? '-'} />
+        <Row help="workspace.computeAgent" k={t('current.agent')} v={server.agent_name ?? '-'} />
         <Row k={t('current.access')} v={t(`access.${server.access}`)} />
         <Row k={t('current.started')} v={server.started_at ? formatDateTime(server.started_at) : '-'} />
         {idleIn != null && (
-          <Row k={t('current.idle')} v={t('current.idleIn', { minutes: Math.max(1, Math.ceil(idleIn / 60)) })} />
+          <Row help="platform.nbIdle" k={t('current.idle')} v={t('current.idleIn', { minutes: Math.max(1, Math.ceil(idleIn / 60)) })} />
         )}
       </dl>
       {server.status === 'running' && !server.connected && (
@@ -453,10 +454,13 @@ function ConnectPanel({ server }: { server: NotebookServer }) {
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+function Row({ k, v, help }: { k: string; v: string; help?: HelpId }) {
   return (
     <div className="flex gap-2">
-      <dt className="text-ink-500 dark:text-ink-400">{k}</dt>
+      <dt className="inline-flex items-center gap-1 text-ink-500 dark:text-ink-400">
+        {k}
+        {help ? <HelpTip id={help} /> : null}
+      </dt>
       <dd className="font-medium">{v}</dd>
     </div>
   );
@@ -466,10 +470,10 @@ function UsageCard({ usage }: { usage: NotebookServerUsage }) {
   const { t } = useTranslation('nbservers');
   return (
     <section className="card space-y-3" aria-label={t('usage.title')}>
-      <h2 className="text-base font-semibold">{t('usage.title')}</h2>
-      <Bar label={t('usage.servers')} used={usage.servers_active} cap={usage.servers_cap} unit="" />
-      <Bar label={t('usage.hours')} used={usage.hours_used} cap={usage.hours_cap} unit="h" />
-      <Bar label={t('usage.runs')} used={usage.runs_used} cap={usage.runs_cap} unit="" />
+      <h2 className="text-base font-semibold"><WithHelp id="workspace.usage">{t('usage.title')}</WithHelp></h2>
+      <Bar help="platform.nbUsageServers" label={t('usage.servers')} used={usage.servers_active} cap={usage.servers_cap} unit="" />
+      <Bar help="platform.nbUsageHours" label={t('usage.hours')} used={usage.hours_used} cap={usage.hours_cap} unit="h" />
+      <Bar help="platform.nbUsageRuns" label={t('usage.runs')} used={usage.runs_used} cap={usage.runs_cap} unit="" />
       {(usage.servers_cap != null || usage.hours_cap != null || usage.runs_cap != null) && (
         <p className="text-xs text-ink-500 dark:text-ink-400">{t('usage.evaluationNote')}</p>
       )}
@@ -477,14 +481,17 @@ function UsageCard({ usage }: { usage: NotebookServerUsage }) {
   );
 }
 
-function Bar({ label, used, cap, unit }: { label: string; used: number; cap: number | null; unit: string }) {
+function Bar({ label, used, cap, unit, help }: { label: string; used: number; cap: number | null; unit: string; help: HelpId }) {
   const { t } = useTranslation('nbservers');
   const pct = cap ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   const full = cap != null && used >= cap;
   return (
     <div className="text-sm">
       <div className="flex justify-between">
-        <span>{label}</span>
+        <span className="inline-flex items-center gap-1">
+          {label}
+          <HelpTip id={help} />
+        </span>
         <span data-testid={`usage-${label}`}>
           {cap == null
             ? t('usage.noLimit', { used: `${used}${unit}` })

@@ -2,6 +2,8 @@
  * /workspaces/:wsId/orchestration/:pipelineId — visual DAG editor, YAML,
  * runs, triggers, versions and export of one pipeline.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -191,7 +193,7 @@ export function OrchestrationDetail() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={current.name}
+        title={<WithHelp id="workspace.pipelineDag">{current.name}</WithHelp>}
         meta={current.description ?? t('pipelines.versionLine', { version: current.current_version })}
         primary={canWrite ? { label: t('pipelines.runNow'), onClick: () => setShowRun((v) => !v), disabled: dirty || !current.enabled, title: dirty ? t('pipelines.saveFirst') : undefined } : undefined}
         secondary={canWrite ? [{ label: t('pipelines.save'), onClick: () => save.mutate(), disabled: !dirty || issues.length > 0 || save.isPending }] : []}
@@ -233,21 +235,21 @@ export function OrchestrationDetail() {
             run.mutate();
           }}
         >
-          <h3 className="m-0 text-base font-semibold">{t('pipelines.runParams')}</h3>
+          <h3 className="m-0 text-base font-semibold"><WithHelp id="platform.orchRunParams">{t('pipelines.runParams')}</WithHelp></h3>
           {Object.keys(spec.params ?? {}).length === 0 && <p className="muted small m-0">{t('pipelines.noParams')}</p>}
           {Object.entries(spec.params ?? {}).map(([k, def]) => (
-            <label key={k} className="field flex flex-col">
+            <HelpLabel key={k} help="platform.orchRunParam" className="field flex flex-col" label={
               <span className="muted small">
                 {k}
                 {def.required ? ' *' : ''}
-              </span>
+              </span>}>
               <input
                 className="input"
                 value={runParams[k] ?? (def.default === undefined ? '' : String(def.default))}
                 onChange={(e) => setRunParams({ ...runParams, [k]: e.target.value })}
               />
               {def.description && <span className="muted small">{def.description}</span>}
-            </label>
+            </HelpLabel>
           ))}
           <button type="submit" className="btn-primary" disabled={run.isPending}>
             {t('pipelines.start')}
@@ -260,8 +262,7 @@ export function OrchestrationDetail() {
           <div className="space-y-3">
             {canWrite && (
               <div className="flex flex-wrap items-end gap-2">
-                <label className="field flex flex-col">
-                  <span className="muted small">{t('pipelines.editor.stepType')}</span>
+                <HelpLabel help="platform.orchStepType" className="field flex flex-col" label={<span className="muted small">{t('pipelines.editor.stepType')}</span>}>
                   <select className="input" value={newType} onChange={(e) => setNewType(e.target.value)}>
                     <option value="">—</option>
                     {stepTypes.map((s) => (
@@ -270,7 +271,7 @@ export function OrchestrationDetail() {
                       </option>
                     ))}
                   </select>
-                </label>
+                </HelpLabel>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -290,6 +291,7 @@ export function OrchestrationDetail() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
+                <HelpTip id="platform.orchSaveNote" />
               </div>
             )}
             <DagCanvas
@@ -337,7 +339,7 @@ export function OrchestrationDetail() {
 
       {tab === 'yaml' && (
         <div className="space-y-3">
-          <p className="muted small m-0">{t('pipelines.yaml.help')}</p>
+          <p className="muted small m-0">{t('pipelines.yaml.help')} <HelpTip id="platform.orchYaml" /></p>
           <textarea
             className="input w-full font-mono"
             rows={22}
@@ -384,7 +386,7 @@ export function OrchestrationDetail() {
           {(versions.data?.items ?? []).map((v) => (
             <li key={v.id} className="card flex flex-wrap items-center gap-3">
               <strong>v{v.version}</strong>
-              <span className="pill">{v.source}</span>
+              <span className="inline-flex items-center gap-1"><span className="pill">{v.source}</span><HelpTip id="platform.orchVersionSource" /></span>
               <span className="muted small">{v.note ?? ''}</span>
               <span className="muted small">{v.created_at ? formatDateTime(v.created_at) : ''}</span>
               <span className="flex-1" />

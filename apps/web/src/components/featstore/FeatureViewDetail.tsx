@@ -302,9 +302,12 @@ function FreshnessPanel({
         </p>
       ) : null}
       <div className="max-w-xs">
-        <label className="field" htmlFor={`fv-sched-${view.id}`}>
+        <div className="flex items-center gap-1">
+          <label className="field" htmlFor={`fv-sched-${view.id}`}>
           {t('featureStore.create.schedule')}
         </label>
+          <HelpTip id="data.autoRefresh" />
+        </div>
         {editable ? (
           <Select
             id={`fv-sched-${view.id}`}

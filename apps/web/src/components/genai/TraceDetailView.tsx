@@ -1,5 +1,6 @@
 /** One trace: its steps as a tree and a timeline, the selected step's data, and feedback. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -429,8 +430,7 @@ function FeedbackSection({
               {t('feedback.down')}
             </button>
           </div>
-          <label className="block text-xs">
-            {t('feedback.label')}
+          <HelpLabel help="deploy.trcFeedback" label={t('feedback.label')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               value={label}
@@ -438,17 +438,15 @@ function FeedbackSection({
               placeholder={t('feedback.labelPlaceholder')}
               onChange={(e) => setLabel(e.target.value)}
             />
-          </label>
-          <label className="block text-xs">
-            {t('feedback.comment')}
+          </HelpLabel>
+          <HelpLabel help="workspace.fbComment" label={t('feedback.comment')} className="block text-xs">
             <textarea className="input mt-1 w-full" rows={2} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </label>
-          <label className="block text-xs">
-            <span className="inline-flex items-center gap-1">
-              {t('feedback.expected')} <HelpTip id="workspace.genaiExpected" />
-            </span>
-            <textarea className="input mt-1 w-full" rows={3} maxLength={20000} value={expected} onChange={(e) => setExpected(e.target.value)} />
-          </label>
+          </HelpLabel>
+          <HelpLabel help="workspace.genaiExpected" label={<span className="inline-flex items-center gap-1">
+              {t('feedback.expected')} 
+            </span>} className="block text-xs">
+<textarea className="input mt-1 w-full" rows={3} maxLength={20000} value={expected} onChange={(e) => setExpected(e.target.value)} />
+</HelpLabel>
           <button type="submit" className="btn-primary" disabled={!something || add.isPending}>
             {t('feedback.save')}
           </button>

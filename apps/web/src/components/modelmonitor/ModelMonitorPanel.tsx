@@ -123,10 +123,13 @@ export function ModelMonitorPanel({ deploymentId, canWrite, canAdmin }: ModelMon
               <HelpTip id="deploy.modelMonitor" />
             </span>
             <span className="ml-auto flex flex-wrap items-center gap-3 font-normal">
-              <label className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-[13px] text-ink-700 dark:text-ink-200">
                 {t('enabled')}
                 <Switch checked={cfg.enabled} disabled={!canEdit} aria-label={t('enabled')} onChange={(v) => update({ enabled: v })} />
               </label>
+                <HelpTip id="deploy.modelMonitor" />
+              </div>
               <Button icon={Play} disabled={!canWrite || !s.configured || run.isPending} onClick={() => run.mutate()}>
                 {run.isPending ? t('running') : t('runNow')}
               </Button>
@@ -380,15 +383,21 @@ function SettingsForm({
         {ref && (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <div>
-              <label htmlFor={`${id}-rs`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${id}-rs`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
                 {t('settings.refStart')}
               </label>
+                <HelpTip id="deploy.monitorBaseline" />
+              </div>
               <input id={`${id}-rs`} className="input w-full" type="datetime-local" disabled={disabled} value={toLocalInput(ref.start)} onChange={(e) => setRef({ start: fromLocalInput(e.target.value) })} />
             </div>
             <div>
-              <label htmlFor={`${id}-re`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`${id}-re`} className="mb-1 block text-[11.5px] text-ink-600 dark:text-ink-300">
                 {t('settings.refEnd')}
               </label>
+                <HelpTip id="deploy.monitorBaseline" />
+              </div>
               <input id={`${id}-re`} className="input w-full" type="datetime-local" disabled={disabled} value={toLocalInput(ref.end)} onChange={(e) => setRef({ end: fromLocalInput(e.target.value) })} />
             </div>
           </div>

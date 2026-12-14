@@ -4,6 +4,7 @@
  * the best run marked, metric curves overlaid, parallel coordinates, a
  * scatter of any two params / metrics, confusion matrices and system metrics.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -164,12 +165,11 @@ function MetricsTab({ d }: { d: CompareData }) {
                 ]}
               />
             </div>
-            <label className="text-xs text-ink-500 dark:text-ink-400">
-              <span className="mb-1 flex items-center gap-1">
+            <HelpLabel help="workspace.trkSmoothing" label={<span className="mb-1 flex items-center gap-1">
                 {t('chart.smoothing')}
-                <HelpTip id="workspace.trkSmoothing" />
-              </span>
-              <input
+                
+              </span>} className="text-xs text-ink-500 dark:text-ink-400">
+<input
                 type="range"
                 min={0}
                 max={0.95}
@@ -178,11 +178,10 @@ function MetricsTab({ d }: { d: CompareData }) {
                 aria-label={t('chart.smoothing')}
                 onChange={(e) => setSmoothing(Number(e.target.value))}
               />
-            </label>
-            <label className="flex items-center gap-2 text-sm">
+</HelpLabel>
+            <span className="inline-flex items-center gap-1"><label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={logY} onChange={(e) => setLogY(e.target.checked)} />
-              <WithHelp id="workspace.trkLogY">{t('chart.logY')}</WithHelp>
-            </label>
+              {t('chart.logY')}</label><HelpTip id="workspace.trkLogY" /></span>
           </div>
           <MetricCharts d={d} keys={keys} x={x} smoothing={smoothing} logY={logY} />
         </section>

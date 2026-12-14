@@ -15,7 +15,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatBytes, formatInteger } from '@/i18n/format';
 
@@ -192,7 +192,7 @@ export function Knowledge() {
 
       <section className="space-y-3" aria-label={t('knowledge.docs')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">{t('knowledge.docs')}</h3>
+          <h3 className="text-[13px] font-semibold text-ink-900 dark:text-ink-50"><WithHelp id="workspace.kbLibrary">{t('knowledge.docs')}</WithHelp></h3>
           {s ? (
             <span className="text-[12px] text-ink-500 dark:text-ink-400">
               {t('knowledge.usage', {
@@ -207,7 +207,7 @@ export function Knowledge() {
 
         {canWrite && s ? (
           <Card className="space-y-2 p-4">
-            <h4 className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">{t('knowledge.uploadTitle')}</h4>
+            <h4 className="text-[13px] font-semibold text-ink-900 dark:text-ink-50"><WithHelp id="workspace.kbUpload">{t('knowledge.uploadTitle')}</WithHelp></h4>
             <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
               {t('knowledge.uploadHint', { mb: s.limits.max_file_mb, pages: s.limits.max_pages })}
             </p>

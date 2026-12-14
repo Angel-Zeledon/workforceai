@@ -6,6 +6,7 @@
  * the resulting commit SHA inline.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -281,7 +282,8 @@ function RepoRow({
             {pushErrorText(t, repo.last_push_error_code, repo.last_push_error)}
           </p>
         )}
-        <label className="mt-2 inline-flex items-center gap-2 text-xs text-ink-600 dark:text-ink-400">
+        <div className="flex items-center gap-1">
+          <label className="mt-2 inline-flex items-center gap-2 text-xs text-ink-600 dark:text-ink-400">
           <input
             type="checkbox"
             aria-label={t('gitRepositories.autoPublishAria', { url: repo.url })}
@@ -294,6 +296,8 @@ function RepoRow({
             <span className="text-ink-500 dark:text-ink-400">{t('gitRepositories.needsProject')}</span>
           )}
         </label>
+          <HelpTip id="workspace.gitAutoPublish" />
+        </div>
       </div>
       {canWrite && (
       <div className="flex flex-col gap-1 shrink-0">
@@ -381,8 +385,7 @@ function NewRepoDialog({
   return (
     <Dialog open={open} onClose={onClose} title={t('gitRepositories.dialogTitle')} size="md">
       <div className="space-y-3">
-        <label className="field">
-          <span className="muted small">{t('gitRepositories.providerLabel')}</span>
+        <HelpLabel help="workspace.gitProvider" label=<span className="muted small">{t('gitRepositories.providerLabel')}</span> className="field">
           <select
             className="input w-full"
             value={provider}
@@ -394,9 +397,8 @@ function NewRepoDialog({
               </option>
             ))}
           </select>
-        </label>
-        <label className="field">
-          <span className="muted small">{t('gitRepositories.urlLabel')}</span>
+        </HelpLabel>
+        <HelpLabel help="workspace.gitUrl" label=<span className="muted small">{t('gitRepositories.urlLabel')}</span> className="field">
           <input
             className="input w-full"
             value={url}
@@ -404,28 +406,25 @@ function NewRepoDialog({
             placeholder={t('gitRepositories.urlPlaceholder')}
             autoFocus
           />
-        </label>
+        </HelpLabel>
         <div className="grid grid-cols-2 gap-2">
-          <label className="field">
-            <span className="muted small">{t('gitRepositories.branchLabel')}</span>
+          <HelpLabel help="workspace.gitBranch" label=<span className="muted small">{t('gitRepositories.branchLabel')}</span> className="field">
             <input
               className="input w-full"
               value={defaultBranch}
               onChange={(e) => setDefaultBranch(e.target.value)}
             />
-          </label>
-          <label className="field">
-            <span className="muted small">{t('gitRepositories.prefixLabel')}</span>
+          </HelpLabel>
+          <HelpLabel help="workspace.gitPrefix" label=<span className="muted small">{t('gitRepositories.prefixLabel')}</span> className="field">
             <input
               className="input w-full"
               value={pathPrefix}
               onChange={(e) => setPathPrefix(e.target.value)}
               placeholder={t('gitRepositories.prefixPlaceholder')}
             />
-          </label>
+          </HelpLabel>
         </div>
-        <label className="field">
-          <span className="muted small">{t('gitRepositories.projectLabel')}</span>
+        <HelpLabel help="workspace.project" label=<span className="muted small">{t('gitRepositories.projectLabel')}</span> className="field">
           <select
             className="input w-full"
             value={projectId}
@@ -438,9 +437,8 @@ function NewRepoDialog({
               </option>
             ))}
           </select>
-        </label>
-        <label className="field">
-          <span className="muted small">{t('gitRepositories.secretLabel')}</span>
+        </HelpLabel>
+        <HelpLabel help="data.credentials" label=<span className="muted small">{t('gitRepositories.secretLabel')}</span> className="field">
           <select
             className="input w-full"
             value={secretId}
@@ -455,7 +453,7 @@ function NewRepoDialog({
                 </option>
               ))}
           </select>
-        </label>
+        </HelpLabel>
         <label className="inline-flex items-center gap-2 text-sm">
           <input
             type="checkbox"

@@ -67,7 +67,7 @@ describe('AlgorithmTuning: smart search (optimization engine)', () => {
     expect(iters).toHaveAttribute('max', '30');
     await user.clear(iters);
     await user.type(iters, '99');
-    await user.tab(); // above the server maximum: clamps on blur
+    await user.click(document.body); // above the server maximum: clamps on blur
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ tuning: { method: 'random', folds: 4, n_iter: 30 } }),
     );

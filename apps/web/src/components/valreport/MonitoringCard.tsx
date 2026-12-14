@@ -1,4 +1,5 @@
 /** Schedule of a deployment's ongoing-monitoring report (monthly / quarterly) and "make one now". */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -112,8 +113,7 @@ export function MonitoringCard({
           />
           {t('monitoring.notify')}
         </label>
-        <label className="block">
-          <span className="mb-1 block font-medium">{t('monitoring.cadence')}</span>
+        <HelpLabel help="deploy.checkFrequency" label=<span className="mb-1 block font-medium">{t('monitoring.cadence')}</span> className="block">
           <select
             className="input w-full"
             disabled={disabled}
@@ -123,9 +123,8 @@ export function MonitoringCard({
             <option value="monthly">{t('monitoring.monthly')}</option>
             <option value="quarterly">{t('monitoring.quarterly')}</option>
           </select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block font-medium">{t('monitoring.source')}</span>
+        </HelpLabel>
+        <HelpLabel help="deploy.vrSource" label=<span className="mb-1 block font-medium">{t('monitoring.source')}</span> className="block">
           <select
             className="input w-full"
             disabled={disabled}
@@ -135,10 +134,9 @@ export function MonitoringCard({
             <option value="outcomes">{t('monitoring.sourceOutcomes')}</option>
             <option value="data_source">{t('monitoring.sourceData')}</option>
           </select>
-        </label>
+        </HelpLabel>
         {form.source === 'outcomes' ? (
-          <label className="block">
-            <span className="mb-1 block font-medium">{t('monitoring.lookback')}</span>
+          <HelpLabel help="deploy.vrLookback" label=<span className="mb-1 block font-medium">{t('monitoring.lookback')}</span> className="block">
             <input
               type="number"
               min={30}
@@ -148,11 +146,10 @@ export function MonitoringCard({
               value={form.lookback_days}
               onChange={(e) => set('lookback_days', Math.min(1095, Math.max(30, Number(e.target.value) || 365)))}
             />
-          </label>
+          </HelpLabel>
         ) : (
           <>
-            <label className="block">
-              <span className="mb-1 block font-medium">{t('monitoring.dataSource')}</span>
+            <HelpLabel help="deploy.vrDataSource" label=<span className="mb-1 block font-medium">{t('monitoring.dataSource')}</span> className="block">
               <select
                 className="input w-full"
                 disabled={disabled}
@@ -166,9 +163,8 @@ export function MonitoringCard({
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-medium">{t('monitoring.target')}</span>
+            </HelpLabel>
+            <HelpLabel help="deploy.vrTarget" label=<span className="mb-1 block font-medium">{t('monitoring.target')}</span> className="block">
               <input
                 className="input w-full"
                 disabled={disabled}
@@ -177,19 +173,18 @@ export function MonitoringCard({
                 value={form.target_column ?? ''}
                 onChange={(e) => set('target_column', e.target.value || null)}
               />
-            </label>
-            <label className="block">
-              <span className="mb-1 flex items-center gap-1 font-medium">
-                {t('monitoring.decision')} <HelpTip id="valreport.override" />
-              </span>
-              <input
+            </HelpLabel>
+            <HelpLabel help="valreport.override" label={<span className="mb-1 flex items-center gap-1 font-medium">
+                {t('monitoring.decision')} 
+              </span>} className="block">
+<input
                 className="input w-full"
                 disabled={disabled}
                 maxLength={200}
                 value={form.decision_column ?? ''}
                 onChange={(e) => set('decision_column', e.target.value || null)}
               />
-            </label>
+</HelpLabel>
           </>
         )}
       </div>

@@ -6,6 +6,7 @@
  * deployments, AI gateway tokens alongside, monthly budgets that alert (and can
  * pause new runs), and a report of idle resources.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -77,8 +78,8 @@ function Summary({ wsId }: { wsId: string }) {
         }
       />
       <div className="flex flex-wrap gap-3">
-        <label className="text-sm">
-          <span className="field">{t('costs.period.label')}</span>
+        <HelpLabel help="workspace.cstPeriod" label={<span className="field">{t('costs.period.label')}</span>} className="text-sm">
+          
           <select className="input" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
             {(['month', 'days30', 'days90'] as const).map((p) => (
               <option key={p} value={p}>
@@ -86,9 +87,9 @@ function Summary({ wsId }: { wsId: string }) {
               </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm">
-          <span className="field">{t('costs.groupBy.label')}</span>
+        </HelpLabel>
+        <HelpLabel help="workspace.cstGroupBy" label={<span className="field">{t('costs.groupBy.label')}</span>} className="text-sm">
+          
           <select className="input" value={group} onChange={(e) => setGroup(e.target.value as Group)}>
             {GROUPS.map((g) => (
               <option key={g} value={g}>
@@ -96,7 +97,7 @@ function Summary({ wsId }: { wsId: string }) {
               </option>
             ))}
           </select>
-        </label>
+        </HelpLabel>
       </div>
       {q.error && <p className="error">{errorMessage(q.error)}</p>}
       {data && (
@@ -153,6 +154,15 @@ function Summary({ wsId }: { wsId: string }) {
   );
 }
 
+const PRICE_HELP = {
+  cpu_hour: 'workspace.cstCpuHour',
+  gpu_hour: 'workspace.cstGpuHour',
+  mem_gb_hour: 'workspace.cstMemHour',
+  default_cpu_cores: 'workspace.cstDefaultCores',
+  default_mem_gb: 'workspace.cstDefaultMem',
+  currency: 'workspace.cstCurrency',
+} as const;
+
 function PriceRow({ wsId, target, price }: { wsId: string; target: string; price?: CostPrice }) {
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
@@ -173,8 +183,7 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
     onSuccess: () => qc.invalidateQueries({ queryKey: ['costs', wsId] }),
   });
   const num = (key: keyof typeof form, label: string) => (
-    <label className="text-xs">
-      <span className="field">{label}</span>
+    <HelpLabel help={PRICE_HELP[key]} label={<span className="field">{label}</span>} className="text-xs">
       <input
         className="input w-24"
         type="number"
@@ -184,7 +193,7 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
         value={form[key] as number}
         onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
       />
-    </label>
+    </HelpLabel>
   );
   return (
     <div className="flex flex-wrap items-end gap-3 border-t border-ink-100 py-3 dark:border-ink-800">
@@ -198,15 +207,15 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
           {num('default_mem_gb', t('costs.prices.memGb'))}
         </>
       )}
-      <label className="text-xs">
-        <span className="field">{t('costs.prices.currency')}</span>
+      <HelpLabel help="workspace.cstCurrency" label={<span className="field">{t('costs.prices.currency')}</span>} className="text-xs">
+        
         <input
           className="input w-16 uppercase"
           maxLength={3}
           value={form.currency}
           onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
         />
-      </label>
+      </HelpLabel>
       <Button variant="primary" onClick={() => save.mutate()} disabled={save.isPending}>
         {t('costs.prices.save')}
       </Button>
@@ -332,12 +341,12 @@ function Budgets({ wsId }: { wsId: string }) {
             if (form.name.trim()) create.mutate();
           }}
         >
-          <label className="text-xs">
-            <span className="field">{t('costs.budgets.name')}</span>
+          <HelpLabel help="workspace.cstBudgetName" label={<span className="field">{t('costs.budgets.name')}</span>} className="text-xs">
+            
             <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </label>
-          <label className="text-xs">
-            <span className="field">{t('costs.budgets.scope')}</span>
+          </HelpLabel>
+          <HelpLabel help="workspace.cstBudgetScope" label={<span className="field">{t('costs.budgets.scope')}</span>} className="text-xs">
+            
             <select
               className="input"
               value={form.scope_kind}
@@ -349,15 +358,15 @@ function Budgets({ wsId }: { wsId: string }) {
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
           {form.scope_kind !== 'workspace' && (
-            <label className="text-xs">
-              <span className="field">{t('costs.budgets.scopeId')}</span>
+            <HelpLabel help="workspace.cstBudgetScopeId" label={<span className="field">{t('costs.budgets.scopeId')}</span>} className="text-xs">
+              
               <input className="input w-72" value={form.scope_id ?? ''} onChange={(e) => setForm({ ...form, scope_id: e.target.value })} />
-            </label>
+            </HelpLabel>
           )}
-          <label className="text-xs">
-            <span className="field">{t('costs.budgets.amount')}</span>
+          <HelpLabel help="workspace.cstBudgetAmount" label={<span className="field">{t('costs.budgets.amount')}</span>} className="text-xs">
+            
             <input
               className="input w-28"
               type="number"
@@ -366,9 +375,9 @@ function Budgets({ wsId }: { wsId: string }) {
               value={form.amount}
               onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
             />
-          </label>
-          <label className="text-xs">
-            <span className="field">{t('costs.budgets.warnPct')}</span>
+          </HelpLabel>
+          <HelpLabel help="workspace.cstWarnPct" label={<span className="field">{t('costs.budgets.warnPct')}</span>} className="text-xs">
+            
             <input
               className="input w-20"
               type="number"
@@ -377,24 +386,23 @@ function Budgets({ wsId }: { wsId: string }) {
               value={form.warn_pct}
               onChange={(e) => setForm({ ...form, warn_pct: Number(e.target.value) })}
             />
-          </label>
-          <label className="flex items-center gap-1.5 text-xs">
+          </HelpLabel>
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-1.5 text-xs">
             <input
               type="checkbox"
               checked={!!form.block_new_jobs}
               onChange={(e) => setForm({ ...form, block_new_jobs: e.target.checked })}
             />
             {t('costs.budgets.block')}
-            <HelpTip id="workspace.costBlock" />
-          </label>
-          <label className="flex items-center gap-1.5 text-xs">
+          </label><HelpTip id="workspace.costBlock" /></span>
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-1.5 text-xs">
             <input
               type="checkbox"
               checked={!!form.include_llm}
               onChange={(e) => setForm({ ...form, include_llm: e.target.checked })}
             />
             {t('costs.budgets.includeLlm')}
-          </label>
+          </label><HelpTip id="workspace.cstIncludeLlm" /></span>
           <Button type="submit" variant="primary" disabled={create.isPending || !form.name.trim()}>
             {t('costs.budgets.create')}
           </Button>

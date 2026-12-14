@@ -4,6 +4,7 @@
  * delete rules (the API enforces it). Verdicts are advice stored as feedback on the traces.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -116,10 +117,9 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
       }
     >
       <div className="space-y-3">
-        <label className="block text-xs">
-          {t('online.name')}
+        <HelpLabel help="deploy.genaiOnlineName" label={t('online.name')} className="block text-xs">
           <input className="input mt-1 w-full" value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
-        </label>
+        </HelpLabel>
         <fieldset className="space-y-1" disabled={!!rule}>
           <legend className="text-xs font-medium">{t('online.kind')}</legend>
           <div className="flex flex-wrap gap-3 text-sm">
@@ -127,10 +127,9 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
               <input type="radio" name="online-kind" checked={form.kind === 'llm'} onChange={() => set({ kind: 'llm' })} />
               {t('online.kindLlm')}
             </label>
-            <label className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1"><label className="inline-flex items-center gap-1.5">
               <input type="radio" name="online-kind" checked={form.kind === 'heuristic'} onChange={() => set({ kind: 'heuristic' })} />
-              {t('online.kindHeuristic')} <HelpTip id="workspace.genaiHeuristic" />
-            </label>
+              {t('online.kindHeuristic')}</label><HelpTip id="workspace.genaiHeuristic" /></span>
           </div>
           {rule && <p className="hint">{t('online.kindFixed')}</p>}
         </fieldset>
@@ -139,8 +138,7 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
           <>
             {!llmOn && <p className="hint">{t('online.unavailable')}</p>}
             {llmOn && endpoints.data && eps.length === 0 && <p className="hint">{t('online.noEndpoints')}</p>}
-            <label className="block text-xs">
-              {t('online.endpoint')}
+            <HelpLabel help="workspace.llmEndpoint" label={t('online.endpoint')} className="block text-xs">
               <select
                 className="input mt-1 w-full"
                 value={form.endpoint || eps[0]?.name || ''}
@@ -152,28 +150,25 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="block text-xs">
-              {t('online.rubric')} <HelpTip id="workspace.genaiJudge" />
-              <textarea
+            </HelpLabel>
+            <HelpLabel help="workspace.genaiJudge" label={<>{t('online.rubric')}</>} className="block text-xs">
+<textarea
                 className="input mt-1 min-h-[5rem] w-full"
                 value={form.rubric}
                 maxLength={2000}
                 placeholder={t('online.rubricPlaceholder')}
                 onChange={(e) => set({ rubric: e.target.value })}
               />
-            </label>
-            <label className="block text-xs">
-              <span className="inline-flex items-center gap-1">
-                {t('online.budget')} <HelpTip id="workspace.genaiOnlineBudget" />
-              </span>
-              <input className="input mt-1 w-full" inputMode="decimal" value={form.budget} onChange={(e) => set({ budget: e.target.value })} />
-            </label>
+</HelpLabel>
+            <HelpLabel help="workspace.genaiOnlineBudget" label={<span className="inline-flex items-center gap-1">
+                {t('online.budget')} 
+              </span>} className="block text-xs">
+<input className="input mt-1 w-full" inputMode="decimal" value={form.budget} onChange={(e) => set({ budget: e.target.value })} />
+</HelpLabel>
           </>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs">
-              {t('online.heuristic')}
+            <HelpLabel help="workspace.genaiHeuristic" label={t('online.heuristic')} className="block text-xs">
               <select
                 className="input mt-1 w-full"
                 value={form.heuristic}
@@ -185,10 +180,9 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
                   </option>
                 ))}
               </select>
-            </label>
+            </HelpLabel>
             {need !== 'none' && (
-              <label className="block text-xs">
-                {t('online.param')}
+              <HelpLabel help="deploy.genaiHeuristicParam" label={t('online.param')} className="block text-xs">
                 <input
                   className="input mt-1 w-full"
                   value={form.param}
@@ -196,26 +190,23 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
                   placeholder={need === 'number' ? t('online.paramNumber') : need === 'pattern' ? t('online.paramPattern') : t('online.paramText')}
                   onChange={(e) => set({ param: e.target.value })}
                 />
-              </label>
+              </HelpLabel>
             )}
           </div>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs">
-            <span className="inline-flex items-center gap-1">
-              {t('online.sample')} <HelpTip id="workspace.genaiSampleRate" />
-            </span>
-            <input className="input mt-1 w-full" inputMode="decimal" value={form.samplePct} onChange={(e) => set({ samplePct: e.target.value })} />
-          </label>
-          <label className="block text-xs">
-            <span className="inline-flex items-center gap-1">
-              {t('online.passScore')} <HelpTip id="workspace.genaiPassScore" />
-            </span>
-            <input className="input mt-1 w-full" inputMode="decimal" value={form.passScore} onChange={(e) => set({ passScore: e.target.value })} />
-          </label>
-          <label className="block text-xs">
-            {t('online.service')}
+          <HelpLabel help="workspace.genaiSampleRate" label={<span className="inline-flex items-center gap-1">
+              {t('online.sample')} 
+            </span>} className="block text-xs">
+<input className="input mt-1 w-full" inputMode="decimal" value={form.samplePct} onChange={(e) => set({ samplePct: e.target.value })} />
+</HelpLabel>
+          <HelpLabel help="workspace.genaiPassScore" label={<span className="inline-flex items-center gap-1">
+              {t('online.passScore')} 
+            </span>} className="block text-xs">
+<input className="input mt-1 w-full" inputMode="decimal" value={form.passScore} onChange={(e) => set({ passScore: e.target.value })} />
+</HelpLabel>
+          <HelpLabel help="deploy.genaiService" label={t('online.service')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               list="genai-online-services"
@@ -229,9 +220,8 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
                 <option key={s} value={s} />
               ))}
             </datalist>
-          </label>
-          <label className="block text-xs">
-            {t('online.source')}
+          </HelpLabel>
+          <HelpLabel help="deploy.genaiSource" label={t('online.source')} className="block text-xs">
             <select className="input mt-1 w-full" value={form.source} onChange={(e) => set({ source: e.target.value as '' | TraceSource })}>
               <option value="">{t('online.anySource')}</option>
               {SOURCES.map((s) => (
@@ -240,23 +230,24 @@ function RuleDialog({ wsId, rule, onClose }: { wsId: string; rule: OnlineRule | 
                 </option>
               ))}
             </select>
-          </label>
-          <label className="block text-xs">
-            <span className="inline-flex items-center gap-1">
-              {t('online.alertBelow')} <HelpTip id="workspace.genaiOnlineAlert" />
-            </span>
-            <input className="input mt-1 w-full" inputMode="decimal" value={form.alertBelow} onChange={(e) => set({ alertBelow: e.target.value })} />
+          </HelpLabel>
+          <HelpLabel help="workspace.genaiOnlineAlert" label={<span className="inline-flex items-center gap-1">
+              {t('online.alertBelow')} 
+            </span>} className="block text-xs">
+<input className="input mt-1 w-full" inputMode="decimal" value={form.alertBelow} onChange={(e) => set({ alertBelow: e.target.value })} />
             <span className="hint mt-1 block">{t('online.alertBelowHint')}</span>
-          </label>
-          <label className="block text-xs">
-            {t('online.minSamples')}
+</HelpLabel>
+          <HelpLabel help="deploy.genaiMinSamples" label={t('online.minSamples')} className="block text-xs">
             <input className="input mt-1 w-full" inputMode="numeric" value={form.minSamples} onChange={(e) => set({ minSamples: e.target.value })} />
-          </label>
+          </HelpLabel>
         </div>
-        <label className="inline-flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1">
+          <label className="inline-flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
           {t('online.enabled')}
         </label>
+          <HelpTip id="deploy.genaiOnlineEnabled" />
+        </div>
         {error && <p className="hint">{tt(`online.errors.${error === 'minSamples' ? 'minSamples' : error}`, { max: maxBudget })}</p>}
         {save.isError && (
           <p role="alert" className="error">

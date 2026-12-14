@@ -10,7 +10,7 @@ import { dataSourcesApi, featureStoreApi } from '@/api/endpoints';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import type { FeatureViewCreated } from './featstoreTypes';
@@ -147,9 +147,12 @@ export function CreateFeatureViewDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor="fv-description">
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="fv-description">
             {t('featureStore.create.description')}
           </label>
+            <HelpTip id="data.fsDescription" />
+          </div>
           <textarea
             id="fv-description"
             className="input min-h-[60px]"
@@ -159,9 +162,12 @@ export function CreateFeatureViewDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor="fv-dataset">
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="fv-dataset">
             {t('featureStore.create.dataset')}
           </label>
+            <HelpTip id="data.fsSource" />
+          </div>
           <Select
             id="fv-dataset"
             value={sourceId}
@@ -240,9 +246,12 @@ export function CreateFeatureViewDialog({
             />
           </div>
           <div>
-            <label className="field" htmlFor="fv-tags">
+            <div className="flex items-center gap-1">
+              <label className="field" htmlFor="fv-tags">
               {t('featureStore.create.tags')}
             </label>
+              <HelpTip id="workspace.projectTags" />
+            </div>
             <input
               id="fv-tags"
               className="input"
@@ -262,9 +271,12 @@ export function CreateFeatureViewDialog({
             <p className="text-xs text-ink-500">{t('featureStore.create.onlineHint')}</p>
             {online ? (
               <div>
-                <label className="field" htmlFor="fv-schedule">
+                <div className="flex items-center gap-1">
+                  <label className="field" htmlFor="fv-schedule">
                   {t('featureStore.create.schedule')}
                 </label>
+                  <HelpTip id="data.autoRefresh" />
+                </div>
                 <Select
                   id="fv-schedule"
                   value={schedule}

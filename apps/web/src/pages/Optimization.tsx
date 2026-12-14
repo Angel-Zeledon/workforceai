@@ -14,7 +14,7 @@ import type { HpoConstraint, HpoDefaults, HpoOptions, HpoParam, HpoSpec, HpoStud
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { HpoRunOptions } from '@/components/HpoRunOptions';
 import { HpoSpaceEditor } from '@/components/HpoSpaceEditor';
 import { cleanSpace, validateSpace } from '@/components/hpoSpace';
@@ -165,13 +165,11 @@ function StudyForm({
       }}
     >
       {!defaults ? <p className="text-sm text-ink-600 dark:text-ink-300">{t('dialog.external')}</p> : null}
-      <label className="block text-sm">
-        {t('dialog.name')}
+<HelpLabel help="analysis.optName" label={t('dialog.name')} className="block text-sm">
         <input className={FIELD} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
+      </HelpLabel>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <label>
-          {t('dialog.metric')}
+<HelpLabel help="analysis.optMetric" label={t('dialog.metric')} className="">
           {defaults ? (
             <select
               className={FIELD}
@@ -191,9 +189,8 @@ function StudyForm({
           ) : (
             <input className={FIELD} value={metric} onChange={(e) => setMetric(e.target.value)} />
           )}
-        </label>
-        <label>
-          {t('dialog.direction')}
+        </HelpLabel>
+<HelpLabel help="analysis.optDirection" label={t('dialog.direction')} className="">
           <select
             className={FIELD}
             value={direction}
@@ -202,11 +199,8 @@ function StudyForm({
             <option value="maximize">{t('dialog.maximize')}</option>
             <option value="minimize">{t('dialog.minimize')}</option>
           </select>
-        </label>
-        <label>
-          <span className="inline-flex items-center gap-1">
-            {t('dialog.sampler')} <HelpTip id="runs.hpoSampler" />
-          </span>
+        </HelpLabel>
+<HelpLabel help="runs.hpoSampler" label={t('dialog.sampler')} className="">
           <select className={FIELD} value={sampler} onChange={(e) => setSampler(e.target.value)}>
             {options.samplers.map((s) => (
               <option key={s.name} value={s.name} disabled={!s.available}>
@@ -215,11 +209,8 @@ function StudyForm({
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          <span className="inline-flex items-center gap-1">
-            {t('dialog.pruner')} <HelpTip id="runs.hpoPruner" />
-          </span>
+        </HelpLabel>
+<HelpLabel help="runs.hpoPruner" label={t('dialog.pruner')} className="">
           <select className={FIELD} value={pruner} onChange={(e) => setPruner(e.target.value)}>
             <option value="none">{t('dialog.pruner_none')}</option>
             {options.pruners.map((p) => (
@@ -228,9 +219,8 @@ function StudyForm({
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          {t('dialog.maxTrials')}
+        </HelpLabel>
+<HelpLabel help="analysis.optMaxTrials" label={t('dialog.maxTrials')} className="">
           <input
             type="number"
             min={1}
@@ -239,9 +229,8 @@ function StudyForm({
             value={maxTrials}
             onChange={(e) => setMaxTrials(Number(e.target.value))}
           />
-        </label>
-        <label>
-          {t('dialog.parallelism')}
+        </HelpLabel>
+<HelpLabel help="analysis.optParallelism" label={t('dialog.parallelism')} className="">
           <input
             type="number"
             min={1}
@@ -250,9 +239,8 @@ function StudyForm({
             value={parallelism}
             onChange={(e) => setParallelism(Number(e.target.value))}
           />
-        </label>
-        <label>
-          {t('dialog.timeout')}
+        </HelpLabel>
+<HelpLabel help="analysis.optTimeout" label={t('dialog.timeout')} className="">
           <input
             type="number"
             min={1}
@@ -260,10 +248,9 @@ function StudyForm({
             value={timeoutMin}
             onChange={(e) => setTimeoutMin(e.target.value ? Number(e.target.value) : '')}
           />
-        </label>
+        </HelpLabel>
         {defaults ? (
-          <label>
-            {t('dialog.folds')}
+<HelpLabel help="terms.cross_validation" label={t('dialog.folds')} className="">
             <input
               type="number"
               min={options.limits.folds.min}
@@ -272,12 +259,9 @@ function StudyForm({
               value={folds}
               onChange={(e) => setFolds(Number(e.target.value))}
             />
-          </label>
+          </HelpLabel>
         ) : null}
-        <label>
-          <span className="inline-flex items-center gap-1">
-            {t('dialog.constraint')} <HelpTip id="runs.hpoConstraint" />
-          </span>
+<HelpLabel help="runs.hpoConstraint" label={t('dialog.constraint')} className="">
           <select className={FIELD} value={limitMetric} onChange={(e) => setLimitMetric(e.target.value)}>
             <option value="">{t('dialog.constraintNone')}</option>
             {options.measured_metrics.map((m) => (
@@ -286,17 +270,16 @@ function StudyForm({
               </option>
             ))}
           </select>
-        </label>
+        </HelpLabel>
         {limitMetric ? (
-          <label>
-            {t('dialog.constraintValue')}
+<HelpLabel help="analysis.optConstraintValue" label={t('dialog.constraintValue')} className="">
             <input
               type="number"
               className={FIELD}
               value={limitValue}
               onChange={(e) => setLimitValue(Number(e.target.value))}
             />
-          </label>
+          </HelpLabel>
         ) : null}
       </div>
       <HpoSpaceEditor space={space} onChange={setSpace} />

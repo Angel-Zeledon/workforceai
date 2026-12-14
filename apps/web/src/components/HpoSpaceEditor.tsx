@@ -8,7 +8,8 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
 import type { HpoParam } from '@/api/types';
-import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { parseBound, parseChoices, validateSpace, type SpaceErrorCode } from './hpoSpace';
 
 const FIELD =
@@ -25,12 +26,14 @@ export interface HpoSpaceEditorProps {
 
 function BoundBox({
   label,
+  help,
   value,
   onChange,
   invalid,
   describedBy,
 }: {
   label: string;
+  help: HelpId;
   value: number | undefined;
   onChange: (n: number | undefined) => void;
   invalid: boolean;
@@ -40,8 +43,7 @@ function BoundBox({
   // until the box loses focus.
   const [text, setText] = useState<string | null>(null);
   return (
-    <label className="text-xs">
-      {label}
+    <HelpLabel help={help} label={label} className="text-xs">
       <input
         type="number"
         step="any"
@@ -55,7 +57,7 @@ function BoundBox({
         }}
         onBlur={() => setText(null)}
       />
-    </label>
+    </HelpLabel>
   );
 }
 
@@ -74,8 +76,7 @@ function ChoicesBox({
 }) {
   const [text, setText] = useState(value.join(', '));
   return (
-    <label className="text-xs">
-      {label}
+    <HelpLabel help="analysis.hpoChoices" label={label} className="text-xs">
       <input
         className={FIELD}
         value={text}
@@ -86,7 +87,7 @@ function ChoicesBox({
           onChange(parseChoices(e.target.value));
         }}
       />
-    </label>
+    </HelpLabel>
   );
 }
 
@@ -118,8 +119,7 @@ function ParamRow({
         </div>
       ) : (
         <>
-          <label className="col-span-12 text-xs sm:col-span-3">
-            {t('dialog.paramName')}
+<HelpLabel help="analysis.hpoParamName" label={t('dialog.paramName')} className="col-span-12 text-xs sm:col-span-3">
             <input
               className={FIELD}
               value={param.name}
@@ -127,9 +127,8 @@ function ParamRow({
               aria-describedby={errId}
               onChange={(e) => onChange({ ...param, name: e.target.value })}
             />
-          </label>
-          <label className="col-span-12 text-xs sm:col-span-2">
-            {t('dialog.paramType')}
+          </HelpLabel>
+<HelpLabel help="analysis.hpoParamType" label={t('dialog.paramType')} className="col-span-12 text-xs sm:col-span-2">
             <select
               className={FIELD}
               value={param.type}
@@ -141,7 +140,7 @@ function ParamRow({
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
         </>
       )}
       {numeric ? (
@@ -149,6 +148,7 @@ function ParamRow({
           <div className="col-span-6 sm:col-span-2">
             <BoundBox
               label={t('dialog.low')}
+              help="analysis.hpoRangeBound"
               value={param.low}
               invalid={boundsBad}
               describedBy={errId}
@@ -158,21 +158,24 @@ function ParamRow({
           <div className="col-span-6 sm:col-span-2">
             <BoundBox
               label={t('dialog.high')}
+              help="analysis.hpoRangeBound"
               value={param.high}
               invalid={boundsBad}
               describedBy={errId}
               onChange={(n) => onChange({ ...param, high: n })}
             />
           </div>
-          <label className="col-span-10 flex items-center gap-1.5 pb-1.5 text-xs sm:col-span-2">
-            <input
-              type="checkbox"
-              checked={!!param.log}
-              onChange={(e) => onChange({ ...param, log: e.target.checked })}
-            />
-            {t('dialog.log')}
+          <div className="col-span-10 flex items-center gap-1.5 pb-1.5 text-xs sm:col-span-2">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={!!param.log}
+                onChange={(e) => onChange({ ...param, log: e.target.checked })}
+              />
+              {t('dialog.log')}
+            </label>
             <HelpTip id="runs.hpoLogScale" />
-          </label>
+          </div>
         </>
       ) : param.type === 'categorical' ? (
         <div className="col-span-12 sm:col-span-6">
@@ -201,6 +204,7 @@ function ParamRow({
       {!rangesOnly && others.length > 0 ? (
         <div className="col-span-12 flex flex-wrap items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
           <span>{t('dialog.when')}</span>
+          <HelpTip id="analysis.hpoWhen" />
           <select
             className="rounded-md border border-ink-200 bg-white px-1.5 py-1 dark:border-ink-700 dark:bg-ink-900"
             value={param.when?.param ?? ''}
@@ -254,7 +258,9 @@ export function HpoSpaceEditor({ space, onChange, rangesOnly = false, legend }: 
   const errors = validateSpace(space);
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-sm font-medium">{legend ?? t('dialog.space')}</legend>
+      <legend className="mb-1 text-sm font-medium">
+        <WithHelp id="analysis.hpoSpace">{legend ?? t('dialog.space')}</WithHelp>
+      </legend>
       <ul className="space-y-2">
         {space.map((p, i) => (
           <ParamRow

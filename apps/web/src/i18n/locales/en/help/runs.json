@@ -565,5 +565,105 @@
   "visionLicense": {
     "title": "Model licence",
     "body": "Each base model shows its licence, checked from its model card. Only models you may use commercially are listed. Models marked random weights start from nothing and need more data."
+  },
+  "registryModelName": {
+    "title": "Registered model name",
+    "body": "The name this model has in the registry. Registering again under the same name adds a new version instead of a new model."
+  },
+  "registryDescription": {
+    "title": "Registry description",
+    "body": "What this model is for and how it was built. Shown to teammates who consider using or promoting it."
+  },
+  "mcPipelineName": {
+    "title": "Pipeline name",
+    "body": "The name under which this model's pipeline is saved. Reusing an existing name adds a new version to it instead of creating a second pipeline."
+  },
+  "mcDescription": {
+    "title": "Description",
+    "body": "A short note about this model or why you promoted it. It stays with the version so others know what changed."
+  },
+  "rmName": {
+    "title": "Registered model name",
+    "body": "The name of the model in the registry. Every new version you register goes under it, so choose one that describes the use, such as \"churn-predictor\"."
+  },
+  "rmDescription": {
+    "title": "Model description",
+    "body": "What the model predicts and what it should not be used for. Read by anyone considering deploying it."
+  },
+  "tcPickTrial": {
+    "title": "Trial to compare",
+    "body": "The trial shown in this column. Pick two to see their settings and scores side by side."
+  },
+  "trkModelName": {
+    "title": "Model name",
+    "body": "The name this tracked model gets in the registry. Registering under an existing name adds a new version."
+  },
+  "rpSearch": {
+    "title": "Search runs",
+    "body": "Type part of a run name to narrow the list."
+  },
+  "cmpAxis": {
+    "title": "Axis",
+    "body": "Which logged value to draw on this axis of the chart."
+  },
+  "cmpMatrix": {
+    "title": "Confusion matrix",
+    "body": "Pick which logged matrix to show. Rows are the real classes and columns the predicted ones, so the diagonal holds the correct answers."
+  },
+  "beText": {
+    "title": "Text block",
+    "body": "Free text in Markdown for the report: findings, context or next steps. Use it to explain the charts around it."
+  },
+  "ftDataset": {
+    "title": "Training dataset",
+    "body": "The labeled examples the model will learn from. Quality and size matter more than the choice of settings."
+  },
+  "ftName": {
+    "title": "Model name",
+    "body": "The name this fine-tuned model gets once training finishes."
+  },
+  "shColumnNames": {
+    "title": "Show column names",
+    "body": "Visitors can see the names of your data columns. Turn it off if the names reveal something private."
+  },
+  "shClassLabels": {
+    "title": "Show class labels",
+    "body": "Visitors can see the names of the categories the model predicts."
+  },
+  "shDatasetName": {
+    "title": "Show dataset name",
+    "body": "Visitors can see which dataset was used. Off keeps the source private."
+  },
+  "shAllModels": {
+    "title": "Show all models",
+    "body": "Also show every model tried, not only the best. Shows more detail but reveals more."
+  },
+  "shExpiry": {
+    "title": "Link expiry",
+    "body": "When the public link stops working. A shorter time lowers the risk if the link is passed on."
+  },
+  "taTuneGoal": {
+    "title": "Goal metric",
+    "body": "The score tuning tries to improve. Pick the one that matches what matters for your use."
+  },
+  "taTrials": {
+    "title": "Number of trials",
+    "body": "How many setting combinations to try. More trials can find better settings but take longer and cost more compute."
+  },
+  "taIterations": {
+    "title": "Iterations",
+    "body": "How many combinations the search tries. Few is fast; many explores more and may find a better model."
+  },
+  "taOptimize": {
+    "title": "Metric to optimize",
+    "body": "The score the search tries to maximize. Leave on the engine default unless you care about a specific metric."
+  },
+  "taEstimators": {
+    "title": "Number of models in the ensemble",
+    "body": "How many copies of the model are built, each on a different sample. More is steadier but slower."
+  },
+  "ftColumn": {
+    "title": "Column mapping",
+    "body": "Which column of your dataset holds this part of each example, such as the input text or the expected answer. Wrong mapping teaches the model the wrong thing."
   }
 }

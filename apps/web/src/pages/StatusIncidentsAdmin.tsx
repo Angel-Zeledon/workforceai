@@ -1,4 +1,6 @@
 /** Platform admin > Status page tab: post, update and resolve public incidents (en + es). */
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -34,8 +36,7 @@ function UpdateForm({ inc }: { inc: StatusIncident }) {
         m.mutate();
       }}
     >
-      <label className="block text-xs text-ink-500">
-        {t('statusAdmin.newStatus')}
+      <HelpLabel help="platform.incidentStatus" label={t('statusAdmin.newStatus')} className="block text-xs text-ink-500">
         <select
           className="input mt-1 w-full"
           value={status}
@@ -47,7 +48,7 @@ function UpdateForm({ inc }: { inc: StatusIncident }) {
             </option>
           ))}
         </select>
-      </label>
+      </HelpLabel>
       <textarea
         className="input w-full"
         rows={2}
@@ -118,7 +119,7 @@ export function StatusIncidentsPanel() {
           create.mutate();
         }}
       >
-        <h2 className="h-section">{t('statusAdmin.new')}</h2>
+        <h2 className="h-section"><WithHelp id="platform.statusPage">{t('statusAdmin.new')}</WithHelp></h2>
         <div className="grid gap-3 md:grid-cols-2">
           <input
             className="input"
@@ -155,8 +156,7 @@ export function StatusIncidentsPanel() {
             onChange={(e) => setMsgEs(e.target.value)}
           />
         </div>
-        <label className="block text-xs text-ink-500">
-          {t('statusAdmin.impact')}
+        <HelpLabel help="platform.incidentImpact" label={t('statusAdmin.impact')} className="block text-xs text-ink-500">
           <select
             className="input mt-1 w-full md:w-48"
             value={impact}
@@ -165,9 +165,12 @@ export function StatusIncidentsPanel() {
             <option value="minor">{t('statusAdmin.impactMinor')}</option>
             <option value="major">{t('statusAdmin.impactMajor')}</option>
           </select>
-        </label>
+        </HelpLabel>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <legend className="text-xs text-ink-500">{t('statusAdmin.components')}</legend>
+          <legend className="inline-flex items-center gap-1 text-xs text-ink-500">
+            {t('statusAdmin.components')}
+            <HelpTip id="platform.incidentParts" />
+          </legend>
           {COMPONENTS.map((c) => (
             <label key={c} className="inline-flex items-center gap-1.5">
               <input

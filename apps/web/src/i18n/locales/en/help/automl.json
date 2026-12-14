@@ -86,5 +86,17 @@
   "autodocTemplate": {
     "title": "Documentation template",
     "body": "Choose which sections the model documents include and in what order, add a title, header and footer text, and a PNG logo. It applies to every document made in this workspace. Only workspace admins can change it."
+  },
+  "adHeader": {
+    "title": "Report header",
+    "body": "Text at the top of every page of the generated document, such as your company name."
+  },
+  "adFooter": {
+    "title": "Report footer",
+    "body": "Text at the bottom of every page, such as a confidentiality note."
+  },
+  "adLogo": {
+    "title": "Logo",
+    "body": "An image placed on the cover of the document. Use a small PNG or JPG."
   }
 }

@@ -1,0 +1,130 @@
+{
+  "secret": {
+    "title": "Secret",
+    "body": "A password, token or key saved encrypted. Connections and Git repositories refer to it by name, so the value is never written in plain text elsewhere and is not shown again."
+  },
+  "secretKind": {
+    "title": "Secret kind",
+    "body": "What the value is used for: a database password, an API key, a Git token or an S3 secret. It helps you find the right one later; it does not change how it is stored."
+  },
+  "secretValue": {
+    "title": "Secret value",
+    "body": "The actual password or key. It is encrypted when saved and cannot be read back, only replaced. To change it, delete the secret and create it again."
+  },
+  "incidentStatus": {
+    "title": "Incident status",
+    "body": "Where the problem stands: investigating, identified, monitoring or resolved. Each update moves it forward and is shown on the public status page."
+  },
+  "incidentImpact": {
+    "title": "Impact",
+    "body": "How serious it is for users. Minor means degraded or partial; major means something important does not work. It sets the colour on the status page."
+  },
+  "incidentParts": {
+    "title": "Affected parts",
+    "body": "The areas of the service that are impacted, such as the app, training or predictions. Visitors use them to see whether the problem concerns them."
+  },
+  "statusPage": {
+    "title": "Public status page",
+    "body": "A page anyone can open to see whether the service works. Messages posted here are public, so keep them short and free of customer names or personal data."
+  },
+  "systemCapabilities": {
+    "title": "System capabilities",
+    "body": "What this server can do right now: where runs are queued, whether Redis is healthy and whether a GPU is present. Check it when jobs stay queued."
+  },
+  "runsBackend": {
+    "title": "Runs backend",
+    "body": "How training jobs are queued and executed: in this process or through Redis with separate workers. Redis lets several workers share the load and survives restarts."
+  },
+  "redis": {
+    "title": "Redis",
+    "body": "The fast store that holds the job queues. If it is unreachable, new jobs cannot be queued and workers cannot pick up work."
+  },
+  "gpu": {
+    "title": "GPU",
+    "body": "A graphics card that speeds up deep learning and large models. Jobs that need one wait or are released if none is detected on this server."
+  },
+  "workerQueues": {
+    "title": "Worker queues",
+    "body": "The queues this server listens to, such as default or gpu. A job only runs on a worker that serves its queue."
+  },
+  "queue": {
+    "title": "Queue",
+    "body": "A waiting line of jobs of one class. Jobs start when a worker is free. A growing queue with nothing running points to missing or stuck workers."
+  },
+  "queued": {
+    "title": "Queued",
+    "body": "Jobs waiting for a free worker. A number that keeps growing means work arrives faster than it is processed."
+  },
+  "failedJobs": {
+    "title": "Failed jobs",
+    "body": "Jobs that ended with an error. Open the run to read why; repeated failures in one queue usually mean a broken environment or missing resource."
+  },
+  "throughput": {
+    "title": "Throughput per hour",
+    "body": "How many jobs finished in the last hour. Use it to judge whether you need more workers."
+  },
+  "workerLock": {
+    "title": "Active workers",
+    "body": "Workers that currently hold a lock on a job, so no other worker takes it. A lock that is never released can mean a crashed worker."
+  },
+  "inFlight": {
+    "title": "In flight",
+    "body": "Jobs a worker has started and not yet finished."
+  },
+  "nbServer": {
+    "title": "Notebook server",
+    "body": "Your own Jupyter environment running on a compute agent. Your files persist between sessions and each user gets a separate server."
+  },
+  "nbSize": {
+    "title": "Server size",
+    "body": "How much CPU, memory and GPU the server gets. Pick the smallest that fits your work; bigger sizes finish heavy jobs sooner but use more of your hours."
+  },
+  "nbEditor": {
+    "title": "Editor",
+    "body": "Which interface opens: classic notebooks or the newer lab view. Both run the same Python kernel; choose what you are used to."
+  },
+  "nbAccess": {
+    "title": "Access level",
+    "body": "Full lets the notebook create and change things in the workspace. Read-only can only read, which is safer for exploring data or running code you did not write."
+  },
+  "nbIdle": {
+    "title": "Stop when idle",
+    "body": "The server stops by itself after this many minutes without use, which frees the machine and saves your hours. Files are kept."
+  },
+  "nbUsageServers": {
+    "title": "Running servers",
+    "body": "How many notebook servers are running now against the limit. Stop one you no longer use to start another."
+  },
+  "nbUsageHours": {
+    "title": "Server hours",
+    "body": "Time your servers were running this month. It counts while a server is up, even if you are not typing."
+  },
+  "nbUsageRuns": {
+    "title": "Notebook runs",
+    "body": "Notebooks executed as jobs this month, such as scheduled or one-off runs outside the interactive editor."
+  },
+  "orchRunParams": {
+    "title": "Run parameters",
+    "body": "Values this pipeline needs for this run, like a date or a threshold. They are fixed when the run starts and recorded with it."
+  },
+  "orchRunParam": {
+    "title": "Parameter value",
+    "body": "The value used for this run. An asterisk means it is required; leaving it empty uses the default if there is one."
+  },
+  "orchStepType": {
+    "title": "Step type",
+    "body": "What the step does, such as running a notebook, a query or a training. The type decides which settings the step has."
+  },
+  "orchSaveNote": {
+    "title": "Version note",
+    "body": "A short message saved with this version, like a commit message. It helps you find the right version later."
+  },
+  "orchYaml": {
+    "title": "Pipeline as YAML",
+    "body": "The same pipeline written as text. Editing here is faster for big changes or copy and paste; invalid text is flagged before you can save."
+  },
+  "orchVersionSource": {
+    "title": "Version source",
+    "body": "Where this version came from, for example saved in the editor or imported. Loading an old version puts it back in the editor without deleting newer ones."
+  }
+}

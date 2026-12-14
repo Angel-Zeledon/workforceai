@@ -1,3 +1,5 @@
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { usePt } from './usePt';
 import { localizeCode } from '@/api/errors';
@@ -46,21 +48,18 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
           ))}
         </ul>
       )}
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.id')}</span>
+<HelpLabel help="studio.orchStepId" label={<span className="muted small">{t('pipelines.editor.fields.id')}</span>} className="field flex flex-col">
         <input
           className="input"
           value={step.id}
           disabled={readOnly}
           onChange={(e) => onChange({ id: e.target.value })}
         />
-      </label>
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.name')}</span>
+      </HelpLabel>
+<HelpLabel help="studio.orchStepName" label={<span className="muted small">{t('pipelines.editor.fields.name')}</span>} className="field flex flex-col">
         <input className="input" value={step.name ?? ''} disabled={readOnly} onChange={(e) => onChange({ name: e.target.value || undefined })} />
-      </label>
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.type')}</span>
+      </HelpLabel>
+<HelpLabel help="studio.orchStepType" label={<span className="muted small">{t('pipelines.editor.fields.type')}</span>} className="field flex flex-col">
         <select className="input" value={step.type} disabled={readOnly} onChange={(e) => onChange({ type: e.target.value })}>
           {!stepTypes.some((s) => s.type === step.type) && <option value={step.type}>{step.type}</option>}
           {stepTypes.map((s) => (
@@ -70,10 +69,12 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
           ))}
         </select>
         {info?.description && <span className="muted small mt-1">{info.description}</span>}
-      </label>
+      </HelpLabel>
 
       <fieldset className="space-y-1">
-        <legend className="muted small">{t('pipelines.editor.fields.needs')}</legend>
+        <legend className="muted small">
+          <WithHelp id="studio.orchNeeds">{t('pipelines.editor.fields.needs')}</WithHelp>
+        </legend>
         {allSteps.filter((s) => s.id !== step.id).length === 0 && (
           <p className="muted small m-0">{t('pipelines.editor.noOtherSteps')}</p>
         )}
@@ -99,14 +100,12 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="muted small">{t('pipelines.editor.fields.params')}</legend>
+        <legend className="muted small">
+          <WithHelp id="studio.orchParams">{t('pipelines.editor.fields.params')}</WithHelp>
+        </legend>
         {schema.length > 0 ? (
           schema.map((p) => (
-            <label key={p.name} className="field flex flex-col">
-              <span className="muted small">
-                {p.name}
-                {p.required ? ' *' : ''}
-              </span>
+<HelpLabel key={p.name} help="studio.orchStepParam" label={<span className="muted small">{p.name}{p.required ? ' *' : ''}</span>} className="field flex flex-col">
               {p.enum?.length ? (
                 <select
                   className="input"
@@ -130,11 +129,10 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
                 />
               )}
               {p.description && <span className="muted small mt-0.5">{p.description}</span>}
-            </label>
+            </HelpLabel>
           ))
         ) : (
-          <label className="field flex flex-col">
-            <span className="muted small">{t('pipelines.editor.fields.paramsJson')}</span>
+<HelpLabel help="studio.orchParamsJson" label={<span className="muted small">{t('pipelines.editor.fields.paramsJson')}</span>} className="field flex flex-col">
             <textarea
               className="input font-mono"
               rows={5}
@@ -155,28 +153,24 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
               }}
             />
             {jsonError && <span className="small text-danger-600">{t('pipelines.editor.badJson')}</span>}
-          </label>
+          </HelpLabel>
         )}
       </fieldset>
 
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.when')}</span>
+<HelpLabel help="studio.orchWhen" label={<span className="muted small">{t('pipelines.editor.fields.when')}</span>} className="field flex flex-col">
         <input className="input font-mono" placeholder="{{ steps.gate.output.passed }}" disabled={readOnly} value={step.when ?? ''} onChange={(e) => onChange({ when: e.target.value || undefined })} />
-      </label>
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.foreach')}</span>
+      </HelpLabel>
+<HelpLabel help="studio.orchForeach" label={<span className="muted small">{t('pipelines.editor.fields.foreach')}</span>} className="field flex flex-col">
         <input className="input font-mono" placeholder="{{ params.models }}" disabled={readOnly} value={step.foreach ?? ''} onChange={(e) => onChange({ foreach: e.target.value || undefined })} />
-      </label>
+      </HelpLabel>
       {step.foreach && (
-        <label className="field flex flex-col">
-          <span className="muted small">{t('pipelines.editor.fields.maxParallel')}</span>
+<HelpLabel help="studio.orchMaxParallel" label={<span className="muted small">{t('pipelines.editor.fields.maxParallel')}</span>} className="field flex flex-col">
           <input className="input" type="number" min={1} max={16} disabled={readOnly} value={step.max_parallel ?? ''} onChange={(e) => onChange({ max_parallel: numberOrUndefined(e.target.value) })} />
-        </label>
+        </HelpLabel>
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="field flex flex-col">
-          <span className="muted small">{t('pipelines.editor.fields.retries')}</span>
+<HelpLabel help="studio.orchRetries" label={<span className="muted small">{t('pipelines.editor.fields.retries')}</span>} className="field flex flex-col">
           <input
             className="input"
             type="number"
@@ -189,9 +183,8 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
               onChange({ retry: n === undefined ? undefined : { ...step.retry, max_attempts: n } });
             }}
           />
-        </label>
-        <label className="field flex flex-col">
-          <span className="muted small">{t('pipelines.editor.fields.backoff')}</span>
+        </HelpLabel>
+<HelpLabel help="studio.orchBackoff" label={<span className="muted small">{t('pipelines.editor.fields.backoff')}</span>} className="field flex flex-col">
           <input
             className="input"
             type="number"
@@ -200,12 +193,12 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
             value={step.retry?.backoff_seconds ?? ''}
             onChange={(e) => onChange({ retry: { ...step.retry, backoff_seconds: numberOrUndefined(e.target.value) } })}
           />
-        </label>
+        </HelpLabel>
       </div>
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.timeout')}</span>
+<HelpLabel help="studio.orchTimeout" label={<span className="muted small">{t('pipelines.editor.fields.timeout')}</span>} className="field flex flex-col">
         <input className="input" type="number" min={1} disabled={readOnly} value={step.timeout_seconds ?? ''} onChange={(e) => onChange({ timeout_seconds: numberOrUndefined(e.target.value) })} />
-      </label>
+      </HelpLabel>
+      <div className="flex items-center gap-1">
       <label className="flex items-center gap-2">
         <input
           type="checkbox"
@@ -215,14 +208,15 @@ export function StepForm({ step, allSteps, stepTypes, issues = [], readOnly, onC
         />
         <span>{t('pipelines.editor.fields.cache')}</span>
       </label>
+      <HelpTip id="studio.orchCache" />
+      </div>
       {!cacheAllowed && <p className="muted small m-0">{t('pipelines.editor.cacheNotAllowed')}</p>}
-      <label className="field flex flex-col">
-        <span className="muted small">{t('pipelines.editor.fields.onFailure')}</span>
+<HelpLabel help="studio.orchOnFailure" label={<span className="muted small">{t('pipelines.editor.fields.onFailure')}</span>} className="field flex flex-col">
         <select className="input" disabled={readOnly} value={step.on_failure ?? 'fail'} onChange={(e) => onChange({ on_failure: e.target.value === 'continue' ? 'continue' : undefined })}>
           <option value="fail">{t('pipelines.editor.onFailure.fail')}</option>
           <option value="continue">{t('pipelines.editor.onFailure.continue')}</option>
         </select>
-      </label>
+      </HelpLabel>
       {!readOnly && (
         <button type="button" className="btn-secondary text-danger-600" onClick={onRemove}>
           {t('pipelines.editor.removeStep')}

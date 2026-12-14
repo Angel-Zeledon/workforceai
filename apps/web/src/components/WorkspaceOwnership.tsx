@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -172,9 +173,9 @@ function TransferDialog({
         }}
       >
         <div>
-          <label className="field" htmlFor={memberId}>
+          <HelpLabel htmlFor={memberId} help="workspace.woNewOwner">
             {t('ownership.memberLabel')}
-          </label>
+          </HelpLabel>
           <Select
             id={memberId}
             value={member}
@@ -189,9 +190,9 @@ function TransferDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor={emailId}>
+          <HelpLabel htmlFor={emailId} help="workspace.woInviteEmail">
             {t('ownership.emailLabel')}
-          </label>
+          </HelpLabel>
           <input
             id={emailId}
             type="email"
@@ -205,10 +206,10 @@ function TransferDialog({
           />
           <p className="hint">{t('ownership.emailHint')}</p>
         </div>
-        <label className="flex items-start gap-2 text-sm text-ink-800 dark:text-ink-100">
+        <span className="inline-flex items-center gap-1.5"><label className="flex items-start gap-2 text-sm text-ink-800 dark:text-ink-100">
           <Checkbox checked={leave} onChange={setLeave} aria-label={t('ownership.leaveLabel')} />
           <span>{t('ownership.leaveLabel')}</span>
-        </label>
+        </label><HelpTip id="workspace.woLeave" /></span>
 
         <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-700" aria-live="polite">
           <h3 className="flex items-center gap-1.5 text-sm font-medium text-ink-900 dark:text-ink-50">
@@ -232,10 +233,10 @@ function TransferDialog({
             ) : null}
           </ul>
         </div>
-        <label className="flex items-start gap-2 text-sm text-ink-800 dark:text-ink-100">
+        <span className="inline-flex items-center gap-1.5"><label className="flex items-start gap-2 text-sm text-ink-800 dark:text-ink-100">
           <Checkbox checked={confirmed} onChange={setConfirmed} aria-label={t('ownership.impactConfirm')} />
           <span>{t('ownership.impactConfirm')}</span>
-        </label>
+        </label><HelpTip id="workspace.woConfirm" /></span>
         {send.error ? (
           <p role="alert" className="error">
             {errorMessage(send.error)}
@@ -280,9 +281,9 @@ function RecoverForm({ wsId, candidates }: { wsId: string; candidates: Candidate
     >
       <h3 className="text-sm font-medium text-ink-900 dark:text-ink-50">{t('ownership.recoverTitle')}</h3>
       <div>
-        <label className="field" htmlFor={memberId}>
+        <HelpLabel htmlFor={memberId} help="workspace.woNewOwner">
           {t('ownership.recoverMember')}
-        </label>
+        </HelpLabel>
         <Select
           id={memberId}
           value={member}
@@ -294,9 +295,9 @@ function RecoverForm({ wsId, candidates }: { wsId: string; candidates: Candidate
         />
       </div>
       <div>
-        <label className="field" htmlFor={reasonId}>
+        <HelpLabel htmlFor={reasonId} help="workspace.woRecoverReason">
           {t('ownership.recoverReason')}
-        </label>
+        </HelpLabel>
         <input
           id={reasonId}
           className="input"

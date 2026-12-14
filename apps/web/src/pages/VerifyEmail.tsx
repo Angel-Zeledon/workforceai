@@ -1,3 +1,4 @@
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -84,7 +85,7 @@ export function VerifyEmailPending({ email }: { email: string }) {
       body={
         <>
           <span className="block">{t('verify.checkBody', { email })}</span>
-          <span className="mt-2 block text-xs">{t('verify.checkHint')}</span>
+          <span className="mt-2 block text-xs">{t('verify.checkHint')} <HelpTip id="account.verifyLink" /></span>
         </>
       }
     >
@@ -115,7 +116,7 @@ export function CheckInbox() {
       body={
         <>
           <span className="block">{t('verify.checkBodyAnon')}</span>
-          <span className="mt-2 block text-xs">{t('verify.checkHint')}</span>
+          <span className="mt-2 block text-xs">{t('verify.checkHint')} <HelpTip id="account.verifyLink" /></span>
         </>
       }
     >

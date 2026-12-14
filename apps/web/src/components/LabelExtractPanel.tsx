@@ -6,6 +6,7 @@
  * row. The run happens on the server; the result is a new version of the data with added
  * columns. Rows are sent to the workspace's AI provider, which the panel says plainly.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -179,9 +180,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="lx-column" className="label">
+            <HelpLabel htmlFor="lx-column" help="data.lxColumn">
               {t('extract.column')}
-            </label>
+            </HelpLabel>
             <Select
               id="lx-column"
               value={column}
@@ -211,10 +212,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
         {mode === 'classify' ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="lx-labels" className="label inline-flex items-center gap-1">
-                {t('extract.labels')}
-                <HelpTip id="data.extractLabels" />
-              </label>
+              <HelpLabel htmlFor="lx-labels" help="data.extractLabels">
+{t('extract.labels')}
+</HelpLabel>
               <textarea
                 id="lx-labels"
                 className="input min-h-[6rem]"
@@ -226,9 +226,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
               </p>
             </div>
             <div>
-              <label htmlFor="lx-examples" className="label">
+              <HelpLabel htmlFor="lx-examples" help="data.lxExamples">
                 {t('extract.examples')}
-              </label>
+              </HelpLabel>
               <textarea
                 id="lx-examples"
                 className="input min-h-[6rem]"
@@ -310,9 +310,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="lx-instruction" className="label">
+            <HelpLabel htmlFor="lx-instruction" help="data.lxInstruction">
               {t('extract.instruction')}
-            </label>
+            </HelpLabel>
             <input
               id="lx-instruction"
               className="input"
@@ -324,9 +324,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
           </div>
           {mode === 'classify' && (
             <div>
-              <label htmlFor="lx-truth" className="label">
+              <HelpLabel htmlFor="lx-truth" help="data.lxTruth">
                 {t('extract.truth')}
-              </label>
+              </HelpLabel>
               <Select
                 id="lx-truth"
                 value={truth}
@@ -339,10 +339,10 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
             </div>
           )}
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5"><label className="mt-3 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={maskPii} onChange={(e) => setMaskPii(e.target.checked)} />
           {t('extract.maskPii')}
-        </label>
+        </label><HelpTip id="data.lxMaskPii" /></span>
 
         <div className="mt-3 flex items-center gap-2">
           <button
@@ -436,10 +436,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
           {job.status === 'previewed' && (
             <div className="mt-4 space-y-2 border-t border-ink-100 pt-3 dark:border-ink-800">
               <div>
-                <label htmlFor="lx-agreement" className="label inline-flex items-center gap-1">
-                  {t('extract.agreementLabel')}
-                  <HelpTip id="data.extractAgreement" />
-                </label>
+                <HelpLabel htmlFor="lx-agreement" help="data.extractAgreement">
+{t('extract.agreementLabel')}
+</HelpLabel>
                 <Select
                   id="lx-agreement"
                   className="w-64"
@@ -474,10 +473,9 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <div>
-                  <label htmlFor="lx-budget" className="label inline-flex items-center gap-1">
-                    {t('extract.budget')}
-                    <HelpTip id="data.extractBudget" />
-                  </label>
+                  <HelpLabel htmlFor="lx-budget" help="data.extractBudget">
+{t('extract.budget')}
+</HelpLabel>
                   <input
                     id="lx-budget"
                     className="input w-40"
@@ -488,10 +486,10 @@ export function LabelExtractPanel({ dataSourceId }: LabelExtractPanelProps) {
                 </div>
                 <p className="text-xs text-ink-500">{t('extract.budgetHint')}</p>
               </div>
-              <label className="flex items-center gap-2 text-sm">
+              <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                 {t('extract.confirm')}
-              </label>
+              </label><HelpTip id="data.lxConfirm" /></span>
               <button
                 type="button"
                 className="btn-primary"

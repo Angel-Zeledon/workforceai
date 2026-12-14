@@ -679,5 +679,217 @@
   "runCharts": {
     "title": "Gráficas de ejecuciones",
     "body": "Gráficas de métricas registradas por ejecuciones desde tu código, guardadas como tableros con alertas por umbral. Los paneles de negocio sobre tus datos están en Analizar > Paneles."
+  },
+  "gitProvider": {
+    "title": "Proveedor de Git",
+    "body": "Dónde está el repositorio, como GitHub o GitLab. Define cómo se comprueba el acceso."
+  },
+  "gitUrl": {
+    "title": "Dirección del repositorio",
+    "body": "La dirección de clonado del repositorio, por ejemplo https://github.com/equipo/repo. Usa https salvo que necesites SSH."
+  },
+  "gitBranch": {
+    "title": "Rama",
+    "body": "La rama de la que leer y en la que publicar. Usa una rama propia si no quieres tocar main."
+  },
+  "gitPrefix": {
+    "title": "Prefijo de carpeta",
+    "body": "Una carpeta dentro del repositorio donde se colocan los archivos, para no mezclar el proyecto con otro contenido."
+  },
+  "gitAutoPublish": {
+    "title": "Publicar automáticamente",
+    "body": "Si está activo, los cambios se suben al repositorio solos tras cada guardado. Apagado, publicas a mano."
+  },
+  "srvRuntimeName": {
+    "title": "Nombre del runtime",
+    "body": "Un nombre para reconocer este runtime al elegir cómo se sirve un modelo."
+  },
+  "fbComment": {
+    "title": "Comentario",
+    "body": "Una nota opcional sobre por qué diste esta valoración. Ayuda a quien revise la traza después."
+  },
+  "eqMinCalls": {
+    "title": "Mínimo de llamadas",
+    "body": "Cuántas llamadas hacen falta antes de mostrar números de calidad, para que unas pocas solicitudes no parezcan una tendencia."
+  },
+  "cliName": {
+    "title": "Nombre del cliente",
+    "body": "El nombre del cliente para quien trabajas. Aparece en sus informes y enlaces compartidos."
+  },
+  "cliContact": {
+    "title": "Nombre de contacto",
+    "body": "La persona del cliente con quien tratas. Es solo para tu referencia; no se muestra a nadie más."
+  },
+  "cliEmail": {
+    "title": "Correo de contacto",
+    "body": "Dónde localizar a esa persona. Se guarda como referencia; no se envía nada automáticamente."
+  },
+  "cliColor": {
+    "title": "Color del cliente",
+    "body": "Un color en formato hex, como #2563eb, para dar identidad a los informes de este cliente. Elige uno que se lea bien sobre blanco."
+  },
+  "cliLinkLabel": {
+    "title": "Etiqueta del enlace",
+    "body": "Una nota para distinguir este enlace de otros, como \"Revisión T3\". Solo tú la ves."
+  },
+  "cliLinkDays": {
+    "title": "Vigencia del enlace",
+    "body": "Cuánto tiempo funciona el enlace antes de caducar. Más corto es más seguro; siempre puedes crear otro."
+  },
+  "cliAgencyName": {
+    "title": "Nombre de la agencia",
+    "body": "Tu nombre o empresa, tal como sale en la línea \"preparado por\" de los informes del cliente."
+  },
+  "cstCpuHour": {
+    "title": "Precio de CPU por hora",
+    "body": "Lo que cuesta un núcleo de CPU durante una hora. Sirve para convertir tiempo de cómputo en dinero en los informes de costo; no cobra a nadie."
+  },
+  "cstGpuHour": {
+    "title": "Precio de GPU por hora",
+    "body": "Lo que cuesta una GPU durante una hora. El tiempo de GPU suele ser la mayor parte del costo de entrenar."
+  },
+  "cstMemHour": {
+    "title": "Precio de memoria por GB-hora",
+    "body": "Lo que cuesta un gigabyte de memoria durante una hora."
+  },
+  "cstDefaultCores": {
+    "title": "Núcleos de CPU supuestos",
+    "body": "Núcleos que se asumen cuando un notebook o despliegue no informa su tamaño, para poder estimar su costo."
+  },
+  "cstDefaultMem": {
+    "title": "Memoria supuesta (GB)",
+    "body": "Memoria que se asume cuando no se informa el tamaño, solo para estimar costos."
+  },
+  "cstCurrency": {
+    "title": "Moneda",
+    "body": "Código de tres letras para mostrar costos, como USD o EUR. Los precios no se convierten entre monedas."
+  },
+  "cstPeriod": {
+    "title": "Periodo",
+    "body": "La ventana de tiempo del informe: el mes actual o los últimos 30 o 90 días."
+  },
+  "cstGroupBy": {
+    "title": "Agrupar por",
+    "body": "Cómo se reparten los costos: por proyecto, usuario, tipo de trabajo, etc. Elige lo que responda quién o qué está gastando."
+  },
+  "cstBudgetName": {
+    "title": "Nombre del presupuesto",
+    "body": "Una etiqueta para este presupuesto, como \"ML del equipo mensual\"."
+  },
+  "cstBudgetScope": {
+    "title": "Alcance del presupuesto",
+    "body": "Qué vigila el presupuesto: todo el espacio o un proyecto, experimento o usuario. Un alcance más estrecho detecta antes el sobregasto."
+  },
+  "cstBudgetScopeId": {
+    "title": "Identificador del alcance",
+    "body": "El id del proyecto, experimento o usuario al que aplica el presupuesto. Cópialo de la página de ese elemento."
+  },
+  "cstBudgetAmount": {
+    "title": "Monto del presupuesto",
+    "body": "El límite de gasto del mes, en la moneda de tus precios."
+  },
+  "cstWarnPct": {
+    "title": "Aviso al (%)",
+    "body": "Cuando el gasto llega a este porcentaje del presupuesto se genera una alerta antes de alcanzar el límite."
+  },
+  "cstIncludeLlm": {
+    "title": "Incluir gasto en modelos de lenguaje",
+    "body": "Cuenta también el costo de las llamadas a modelos de lenguaje en este presupuesto, no solo el tiempo de cómputo."
+  },
+  "kbUpload": {
+    "title": "Subir documentos",
+    "body": "Archivos con los que el asistente puede responder: PDF, Word, texto o Markdown. Se dividen en pasajes y se indexan. Sube solo lo que todos aquí pueden leer."
+  },
+  "kbLibrary": {
+    "title": "Biblioteca de documentos",
+    "body": "Los documentos indexados para las preguntas. Más documentos dan respuestas más amplias; quita los obsoletos para que no citen datos viejos."
+  },
+  "auditExportFormat": {
+    "title": "Formato de exportación",
+    "body": "CSV se abre en una hoja de cálculo; JSON conserva todos los campos y sirve para otras herramientas. Ambos traen los mismos eventos."
+  },
+  "auditExportFrom": {
+    "title": "Desde la fecha",
+    "body": "El primer día a incluir. Vacío empieza desde el evento más antiguo conservado."
+  },
+  "auditExportTo": {
+    "title": "Hasta la fecha",
+    "body": "El último día a incluir. Vacío llega hasta ahora."
+  },
+  "auditExportAction": {
+    "title": "Filtro de acción",
+    "body": "Exporta solo los eventos cuya acción coincide con este texto, como \"login\" o \"delete\". Vacío exporta todo en las fechas."
+  },
+  "auditAction": {
+    "title": "Filtro de acción",
+    "body": "Muestra solo los eventos cuya acción contiene este texto, como \"create\" o \"delete\". Acótalo para hallar un cambio rápido."
+  },
+  "apiKeyWorkspace": {
+    "title": "Espacio de la clave",
+    "body": "Limita la clave a un espacio de trabajo, para que una fuga no afecte a los demás. Déjala en todos solo si de verdad necesita ese alcance."
+  },
+  "woNewOwner": {
+    "title": "Nuevo propietario",
+    "body": "El miembro que quedará a cargo del espacio. Sus límites se cuentan sobre esa persona y solo ella podrá traspasarlo de nuevo."
+  },
+  "woInviteEmail": {
+    "title": "Invitar por correo",
+    "body": "Úsalo cuando la nueva persona aún no es miembro. Recibe una oferta por correo y debe aceptarla; hasta entonces sigues siendo propietario."
+  },
+  "woRecoverReason": {
+    "title": "Motivo",
+    "body": "Por qué se cambia la propiedad. Queda en el registro de auditoría para poder explicar el cambio después."
+  },
+  "woLeave": {
+    "title": "Salir tras el traspaso",
+    "body": "Además te quita del espacio cuando la nueva persona acepte. Si te quedas, conservas tu rol de miembro."
+  },
+  "woConfirm": {
+    "title": "Confirmar el impacto",
+    "body": "Márcalo para confirmar que leíste lo que cambia: los límites pasan al nuevo propietario y quizá haya que volver a poner secretos o conexiones."
+  },
+  "trkImportUrl": {
+    "title": "Dirección del servidor",
+    "body": "La dirección web del otro servidor de seguimiento desde donde copiar ejecuciones, con https://."
+  },
+  "trkImportExperiments": {
+    "title": "Experimentos a importar",
+    "body": "Nombres o ids de experimentos separados por comas. Vacío importa de todos los que puedas leer."
+  },
+  "trkImportMaxRuns": {
+    "title": "Máximo de ejecuciones",
+    "body": "Lo máximo de ejecuciones a copiar en esta importación. Un número menor es más rápido y te mantiene dentro de tus límites."
+  },
+  "trkImportCsv": {
+    "title": "CSV de ejecuciones",
+    "body": "El CSV exportado de tus ejecuciones desde la otra herramienta. Cada fila se vuelve una ejecución con sus ajustes y métricas finales."
+  },
+  "trkImportHistory": {
+    "title": "Archivos de historial",
+    "body": "Archivos opcionales con los valores de métrica en el tiempo de cada ejecución, en JSON o JSON Lines. Sin ellos solo se obtienen los valores finales."
+  },
+  "trkImportFiles": {
+    "title": "Incluir archivos",
+    "body": "Copia también los archivos que guardó cada ejecución, como gráficos o datos. Puede ser grande y cuenta en tu almacenamiento."
+  },
+  "trkImportModels": {
+    "title": "Incluir modelos",
+    "body": "Copia también los modelos registrados por las ejecuciones para poder registrarlos aquí."
+  },
+  "rnName": {
+    "title": "Nombre",
+    "body": "El nombre nuevo que se muestra en listas y selectores."
+  },
+  "rnDescription": {
+    "title": "Descripción",
+    "body": "Una nota corta sobre para qué sirve. Opcional."
+  },
+  "bkRestoreWord": {
+    "title": "Palabra de confirmación",
+    "body": "Escribir la palabra confirma que entiendes que restaurar reemplaza los datos actuales. Evita restauraciones accidentales."
+  },
+  "rmConfirmName": {
+    "title": "Escribe el nombre para confirmar",
+    "body": "Borrar un modelo elimina todas sus versiones y no se puede deshacer. Escribir su nombre asegura que elegiste el correcto."
   }
 }

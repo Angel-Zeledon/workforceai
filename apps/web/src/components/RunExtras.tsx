@@ -1,4 +1,5 @@
 /** Dialogs and sections of a run that both the run page and the pipeline's Results step use. */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -60,9 +61,9 @@ export function RegisterBestDialog({
         }}
       >
         <div>
-          <label htmlFor={`${id}-name`} className="field">
+          <HelpLabel htmlFor={`${id}-name`} help="runs.registryModelName">
             {t('fields.name', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id={`${id}-name`}
             className="input"
@@ -73,9 +74,9 @@ export function RegisterBestDialog({
           />
         </div>
         <div>
-          <label htmlFor={`${id}-desc`} className="field">
+          <HelpLabel htmlFor={`${id}-desc`} help="runs.registryDescription">
             {t('trialDetail.descriptionOptional')}
-          </label>
+          </HelpLabel>
           <textarea
             id={`${id}-desc`}
             className="input"

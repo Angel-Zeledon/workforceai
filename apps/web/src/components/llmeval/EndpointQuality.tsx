@@ -1,5 +1,6 @@
 /** "Quality" section of an endpoint: live traffic charts, alerts, settings and samples. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -75,32 +76,40 @@ function SettingsForm({ endpointId, s, isAdmin }: { endpointId: string; s: Monit
               <input className="input mt-1" inputMode="decimal" value={th[k] ?? ''} onChange={(e) => setTh({ ...th, [k]: e.target.value })} />
             </label>
           ))}
-          <label className="text-xs">
+          <div className="flex items-center gap-1">
+            <label className="text-xs">
             {t('quality.settings.minCalls')}
             <input className="input mt-1" inputMode="numeric" value={minCalls} onChange={(e) => setMinCalls(e.target.value)} />
           </label>
+            <HelpTip id="workspace.eqMinCalls" />
+          </div>
         </div>
         <p className="hint">{t('quality.settings.alertsHint')}</p>
-        <label className="block text-xs">
-          {t('quality.settings.schema')} <HelpTip id="workspace.llmSchemaFail" />
-          <textarea className="input mt-1 font-mono" rows={3} value={schema} onChange={(e) => setSchema(e.target.value)} />
-        </label>
+        <HelpLabel help="workspace.llmSchemaFail" label={<>{t('quality.settings.schema')}</>} className="block text-xs">
+<textarea className="input mt-1 font-mono" rows={3} value={schema} onChange={(e) => setSchema(e.target.value)} />
+</HelpLabel>
       </fieldset>
       <fieldset className="space-y-2" disabled={ro}>
         <legend className="text-xs font-semibold">{t('quality.settings.sampling')} <HelpTip id="workspace.llmSampling" /></legend>
-        <label className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={sampling} onChange={(e) => setSampling(e.target.checked)} />
           {t('quality.settings.samplingOn')}
         </label>
+          <HelpTip id="workspace.llmSampling" />
+        </div>
         <p className="hint">{t('quality.settings.samplingHint', { max: s.max_sample_rate, samples: s.max_samples })}</p>
         {sampling && (
           <div className="grid max-w-md grid-cols-2 gap-2">
-            <label className="text-xs">{t('quality.settings.rate')}
+            <div className="flex items-center gap-1">
+              <label className="text-xs">{t('quality.settings.rate')}
               <input className="input mt-1" inputMode="decimal" value={rateStr} onChange={(e) => setRateStr(e.target.value)} />
             </label>
-            <label className="text-xs">{t('quality.settings.retention')} <HelpTip id="workspace.llmRetention" />
-              <input className="input mt-1" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
-            </label>
+              <HelpTip id="workspace.llmSampling" />
+            </div>
+            <HelpLabel help="workspace.llmRetention" label={<>{t('quality.settings.retention')}</>} className="text-xs">
+<input className="input mt-1" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+</HelpLabel>
           </div>
         )}
       </fieldset>

@@ -18,6 +18,7 @@
  * retries only the run instead of creating a second experiment.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -356,9 +357,9 @@ export function NewExperiment() {
       >
         <div className="space-y-5">
           <div>
-            <label className="field" htmlFor="name">
+            <HelpLabel htmlFor="name" help="analysis.newExpName">
               {t('newExperiment.identity.nameLabel')} <span className="text-danger-500">*</span>
-            </label>
+            </HelpLabel>
             <input
               id="name"
               className="input max-w-md"

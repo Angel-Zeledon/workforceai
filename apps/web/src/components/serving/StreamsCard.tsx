@@ -16,7 +16,7 @@ import { Dialog } from '@/components/Dialog';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatInteger } from '@/i18n/format';
@@ -308,15 +308,17 @@ function AddConsumerDialog({
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="sc-group" className={LABEL}>
-              <WithHelp id="deploy.consumerGroup">{t('serving.streams.group')}</WithHelp>
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="sc-group" className={LABEL}>
+              {t('serving.streams.group')}</label><HelpTip id="deploy.consumerGroup" /></span>
             <input id="sc-group" className={INPUT} value={group} onChange={(e) => setGroup(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <label htmlFor="sc-start" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="sc-start" className={LABEL}>
               {t('serving.streams.startFrom')}
             </label>
+              <HelpTip id="deploy.srvStartFrom" />
+            </div>
             <Select
               id="sc-start"
               value={start}
@@ -330,9 +332,12 @@ function AddConsumerDialog({
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="sc-batch" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="sc-batch" className={LABEL}>
               {t('serving.streams.maxBatch')}
             </label>
+              <HelpTip id="deploy.srvMaxBatch" />
+            </div>
             <input
               id="sc-batch"
               type="number"
@@ -343,9 +348,12 @@ function AddConsumerDialog({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="sc-rate" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="sc-rate" className={LABEL}>
               {t('serving.streams.maxPerSecond')}
             </label>
+              <HelpTip id="deploy.srvMaxRate" />
+            </div>
             <input
               id="sc-rate"
               type="number"

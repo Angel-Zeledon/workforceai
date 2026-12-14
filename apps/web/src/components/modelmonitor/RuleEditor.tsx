@@ -161,21 +161,30 @@ function RuleForm({
     <div className="space-y-3 rounded-lg border border-accent-200 bg-accent-50/30 p-3 dark:border-accent-500/30 dark:bg-ink-950/40" data-testid="rule-form">
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <label htmlFor={`${id}-name`} className={label}>
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${id}-name`} className={label}>
             {t('rules.name')}
           </label>
+            <HelpTip id="deploy.monRuleName" />
+          </div>
           <input id={`${id}-name`} className="input w-full" maxLength={128} value={rule.name} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div>
-          <label htmlFor={`${id}-metric`} className={label}>
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${id}-metric`} className={label}>
             {t('rules.metric')}
           </label>
+            <HelpTip id="deploy.monMetric" />
+          </div>
           <Select id={`${id}-metric`} value={rule.metric} options={options} onChange={(v) => set({ metric: v })} />
         </div>
         <div>
-          <label htmlFor={`${id}-cmp`} className={label}>
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${id}-cmp`} className={label}>
             {t('rules.comparison')}
           </label>
+            <HelpTip id="deploy.monComparator" />
+          </div>
           <Select
             id={`${id}-cmp`}
             value={rule.comparator}
@@ -184,29 +193,36 @@ function RuleForm({
           />
         </div>
         <div>
-          <label htmlFor={`${id}-thr`} className={label}>
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${id}-thr`} className={label}>
             {t('rules.threshold')}
           </label>
+            <HelpTip id="deploy.monThreshold" />
+          </div>
           <input id={`${id}-thr`} className="input w-full" type="number" step="any" inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
         </div>
         <div>
-          <label htmlFor={`${id}-rec`} className={`${label} flex items-center gap-1`}>
-            {t('rules.recovery')}
-            <HelpTip id="deploy.monitorRecovery" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor={`${id}-rec`} className={`${label} flex items-center gap-1`}>
+            {t('rules.recovery')}</label><HelpTip id="deploy.monitorRecovery" /></span>
           <input id={`${id}-rec`} className="input w-full" type="number" step="any" inputMode="decimal" placeholder={t('rules.recoveryPlaceholder')} value={recovery} onChange={(e) => setRecovery(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor={`${id}-open`} className={label}>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${id}-open`} className={label}>
               {t('rules.openAfter')}
             </label>
+              <HelpTip id="deploy.monOpenAfter" />
+            </div>
             <Select id={`${id}-open`} value={String(rule.breach_windows)} options={windowOptions} onChange={(v) => set({ breach_windows: Number(v) })} />
           </div>
           <div>
-            <label htmlFor={`${id}-close`} className={label}>
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${id}-close`} className={label}>
               {t('rules.closeAfter')}
             </label>
+              <HelpTip id="deploy.monCloseAfter" />
+            </div>
             <Select id={`${id}-close`} value={String(rule.clear_windows)} options={windowOptions} onChange={(v) => set({ clear_windows: Number(v) })} />
           </div>
         </div>
@@ -241,14 +257,20 @@ function RuleForm({
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <label className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
           <Checkbox checked={rule.retrain} onChange={(v) => set({ retrain: v })} aria-label={t('rules.retrain')} />
           {t('rules.retrain')}
         </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
+          <HelpTip id="deploy.monRetrain" />
+        </div>
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-[13px] text-ink-800 dark:text-ink-100">
           <Switch checked={rule.enabled} onChange={(v) => set({ enabled: v })} aria-label={t('rules.enabled')} />
           {t('rules.enabled')}
         </label>
+          <HelpTip id="deploy.monEnabled" />
+        </div>
       </div>
 
       {error && (

@@ -281,15 +281,24 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
           }}
         >
           <div>
-            <label htmlFor="llm-pr-model" className="label">{t('prices.model')}</label>
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-pr-model" className="label">{t('prices.model')}</label>
+              <HelpTip id="workspace.llmModel" />
+            </div>
             <input id="llm-pr-model" className="input font-mono" value={model} onChange={(e) => setModel(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="llm-pr-in" className="label">{t('prices.input')}</label>
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-pr-in" className="label">{t('prices.input')}</label>
+              <HelpTip id="workspace.llmPrice" />
+            </div>
             <input id="llm-pr-in" className="input w-28" inputMode="decimal" value={input} onChange={(e) => setInput(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="llm-pr-out" className="label">{t('prices.output')}</label>
+            <div className="flex items-center gap-1">
+              <label htmlFor="llm-pr-out" className="label">{t('prices.output')}</label>
+              <HelpTip id="workspace.llmPrice" />
+            </div>
             <input id="llm-pr-out" className="input w-28" inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value)} />
           </div>
           <button type="submit" className="btn-secondary" disabled={!valid || put.isPending}>

@@ -8,7 +8,7 @@ import { errorMessage } from '@/api/client';
 import { batchDefinitionsApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime } from '@/i18n/format';
 
 const INPUT =
@@ -128,9 +128,12 @@ export function SavedBatchCard({
         {canWrite && (
           <div className="flex max-w-xl flex-wrap items-end gap-2">
             <div className="min-w-[12rem] flex-1 space-y-1">
-              <label htmlFor="sb-name" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor="sb-name" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
                 {t('savedBatch.name')}
               </label>
+                <HelpTip id="deploy.savedBatch" />
+              </div>
               <input
                 id="sb-name"
                 className={INPUT}

@@ -3,6 +3,7 @@
  * "average order value". Writers draft and edit; only workspace owners and admins
  * approve. Ask your data and Why it changed read the approved version only.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,7 +30,6 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
-import { HelpLabel } from '@/components/deploy/HelpLabel';
 
 /** Translator for keys built at run time (the catalogue test checks them). */
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -200,15 +200,15 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
       description={approvedEdit ? t('metrics.newVersionNote') : undefined}
     >
       <form onSubmit={submit} className="space-y-4" aria-label={t('metrics.formAria')}>
-        <label className="block space-y-1">
-          <span className="field">{t('metrics.name')}</span>
+        <HelpLabel help="data.mdName" label={<span className="field">{t('metrics.name')}</span>} className="block space-y-1">
+          
           <input
             value={f.name}
             onChange={(e) => set({ name: e.target.value })}
             maxLength={80}
             className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] dark:border-ink-600 dark:bg-ink-900"
           />
-        </label>
+        </HelpLabel>
         <div className="grid gap-3 sm:grid-cols-2">
           <HelpLabel help="data.metricSynonyms" label={<span className="field inline-flex items-center gap-1">{t('metrics.synonymsEn')}</span>} className="block space-y-1">
             <input
@@ -218,21 +218,21 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
               className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] dark:border-ink-600 dark:bg-ink-900"
             />
           </HelpLabel>
-          <label className="block space-y-1">
-            <span className="field">{t('metrics.synonymsEs')}</span>
+          <HelpLabel help="data.metricSynonyms" label={<span className="field">{t('metrics.synonymsEs')}</span>} className="block space-y-1">
+            
             <input
               value={f.synonymsEs}
               onChange={(e) => set({ synonymsEs: e.target.value })}
               placeholder={t('metrics.synonymsPlaceholderEs')}
               className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] dark:border-ink-600 dark:bg-ink-900"
             />
-          </label>
+          </HelpLabel>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="metric-agg" className="field">
+            <HelpLabel htmlFor="metric-agg" help="data.mdAggregation">
               {t('metrics.aggregation')}
-            </label>
+            </HelpLabel>
             <Select
               id="metric-agg"
               value={f.aggregation}
@@ -254,9 +254,9 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
           )}
           {f.aggregation === 'count_distinct' && (
             <div className="space-y-1">
-              <label htmlFor="metric-col" className="field">
+              <HelpLabel htmlFor="metric-col" help="data.mdCountColumn">
                 {t('metrics.countColumn')}
-              </label>
+              </HelpLabel>
               <Select id="metric-col" value={f.column} onChange={(v) => set({ column: v })} options={colOptions} />
             </div>
           )}
@@ -264,15 +264,15 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
         {f.aggregation === 'ratio' && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label htmlFor="metric-num" className="field">
+              <HelpLabel htmlFor="metric-num" help="data.mdNumerator">
                 {t('metrics.numerator')}
-              </label>
+              </HelpLabel>
               <Select id="metric-num" value={f.numerator} onChange={(v) => set({ numerator: v })} options={metricOptions} />
             </div>
             <div className="space-y-1">
-              <label htmlFor="metric-den" className="field">
+              <HelpLabel htmlFor="metric-den" help="data.mdDenominator">
                 {t('metrics.denominator')}
-              </label>
+              </HelpLabel>
               <Select id="metric-den" value={f.denominator} onChange={(v) => set({ denominator: v })} options={metricOptions} />
             </div>
           </div>
@@ -326,15 +326,15 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
         )}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1">
-            <label htmlFor="metric-time" className="field">
+            <HelpLabel htmlFor="metric-time" help="data.mdTimeColumn">
               {t('metrics.timeColumn')}
-            </label>
+            </HelpLabel>
             <Select id="metric-time" value={f.timeColumn} onChange={(v) => set({ timeColumn: v })} options={dateOptions} />
           </div>
           <div className="space-y-1">
-            <label htmlFor="metric-unit" className="field">
+            <HelpLabel htmlFor="metric-unit" help="data.mdUnit">
               {t('metrics.unit')}
-            </label>
+            </HelpLabel>
             <Select
               id="metric-unit"
               value={f.unit}
@@ -343,8 +343,8 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
             />
           </div>
           {f.unit === 'money' && (
-            <label className="block space-y-1">
-              <span className="field">{t('metrics.currency')}</span>
+            <HelpLabel help="data.mdCurrency" label={<span className="field">{t('metrics.currency')}</span>} className="block space-y-1">
+              
               <input
                 value={f.currency}
                 onChange={(e) => set({ currency: e.target.value })}
@@ -352,11 +352,11 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
                 placeholder="EUR"
                 className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] uppercase dark:border-ink-600 dark:bg-ink-900"
               />
-            </label>
+            </HelpLabel>
           )}
         </div>
-        <label className="block space-y-1">
-          <span className="field">{t('metrics.description')}</span>
+        <HelpLabel help="data.mdDescription" label={<span className="field">{t('metrics.description')}</span>} className="block space-y-1">
+          
           <textarea
             value={f.description}
             onChange={(e) => set({ description: e.target.value })}
@@ -364,7 +364,7 @@ export function MetricEditor({ open, onClose, initial, editing, columns, sibling
             maxLength={400}
             className="w-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-[13.5px] dark:border-ink-600 dark:bg-ink-900"
           />
-        </label>
+        </HelpLabel>
         {error ? (
           <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">
             {error}
@@ -491,9 +491,9 @@ export function MetricDefinitions() {
       />
       <Card className="flex flex-wrap items-end gap-3 p-4">
         <div className="min-w-[14rem] flex-1 space-y-1">
-          <label htmlFor="metric-source" className="field">
+          <HelpLabel htmlFor="metric-source" help="data.dataSource">
             {t('metrics.dataSource')}
-          </label>
+          </HelpLabel>
           <Select
             id="metric-source"
             value={sourceId}

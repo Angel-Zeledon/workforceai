@@ -3,6 +3,7 @@
  * new one without leaving the form. Active versions can be picked; archived
  * ones are listed read-only so an existing choice stays readable.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -105,9 +106,9 @@ export function EnvironmentPicker({ wsId, id, value, onChange, emptyLabel, disab
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="field" htmlFor={`${id}-new-name`}>
+              <HelpLabel htmlFor={`${id}-new-name`} help="training.trnEnvName">
                 {t('env.name')}
-              </label>
+              </HelpLabel>
               <input
                 id={`${id}-new-name`}
                 className="input"
@@ -120,9 +121,9 @@ export function EnvironmentPicker({ wsId, id, value, onChange, emptyLabel, disab
               {nameError ? <p className="error">{nameError}</p> : null}
             </div>
             <div>
-              <label className="field" htmlFor={`${id}-new-kind`}>
+              <HelpLabel htmlFor={`${id}-new-kind`} help="training.environmentKind">
                 {t('env.kind')}
-              </label>
+              </HelpLabel>
               <select
                 id={`${id}-new-kind`}
                 className="input"
@@ -138,9 +139,9 @@ export function EnvironmentPicker({ wsId, id, value, onChange, emptyLabel, disab
             </div>
           </div>
           <div>
-            <label className="field" htmlFor={`${id}-new-spec`}>
+            <HelpLabel htmlFor={`${id}-new-spec`} help="training.trnEnvSpec">
               {t(`env.spec.${kind}`)}
-            </label>
+            </HelpLabel>
             <textarea
               id={`${id}-new-spec`}
               className="input min-h-[6rem] font-mono"
@@ -152,10 +153,10 @@ export function EnvironmentPicker({ wsId, id, value, onChange, emptyLabel, disab
             />
             {specError ? <p className="error">{specError}</p> : null}
           </div>
-          <label className="flex items-center gap-2 text-sm text-ink-800 dark:text-ink-100">
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 text-sm text-ink-800 dark:text-ink-100">
             <input type="checkbox" checked={gpu} onChange={(e) => setGpu(e.target.checked)} />
             {t('env.gpu')}
-          </label>
+          </label><HelpTip id="training.trnEnvGpu" /></span>
           {create.error ? <p className="error">{t('env.picker.failed')}</p> : null}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>

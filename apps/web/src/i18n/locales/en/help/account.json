@@ -1,0 +1,94 @@
+{
+  "deviceCode": {
+    "title": "Device code",
+    "body": "The short code that the command line shows after you run the login command. Typing it here links that terminal to your account."
+  },
+  "adminAccount": {
+    "title": "Administrator account",
+    "body": "The first account of this installation. It can manage workspaces, members and settings. Use a real email you can read, because password resets and notices go there."
+  },
+  "passwordRules": {
+    "title": "Password rules",
+    "body": "A minimum length keeps it hard to guess, and a maximum size in bytes keeps it storable. Accented and non-Latin characters take more than one byte. A long phrase works well."
+  },
+  "sso": {
+    "title": "Single sign-on (SSO)",
+    "body": "Signing in with your organization account instead of a password here. Your company identity provider confirms who you are, so access can be managed in one place."
+  },
+  "settingsHub": {
+    "title": "Workspace settings",
+    "body": "Everything that applies to the whole workspace: members, usage limits, connections, integrations, automation and security. Changes here affect every project in it."
+  },
+  "acctEmail": {
+    "title": "Account email",
+    "body": "The address you sign in with and where password resets and notices are sent. It is shown here for reference and cannot be edited on this page."
+  },
+  "acctDisplayName": {
+    "title": "Display name",
+    "body": "The name other people see next to your comments, runs and changes. It is not used to sign in, so you can change it any time."
+  },
+  "acctCurrentPassword": {
+    "title": "Current password",
+    "body": "Asked again so that someone using your open session cannot change your password without knowing it."
+  },
+  "acctConfirmPassword": {
+    "title": "Confirm password",
+    "body": "Type the same password again to catch typos before it is saved. If the two do not match, nothing is changed."
+  },
+  "acctDeleteConfirm": {
+    "title": "Type your email to confirm",
+    "body": "Deleting an account cannot be undone. Typing your own email makes sure it is not done by accident."
+  },
+  "acctSessions": {
+    "title": "Password and sessions",
+    "body": "Changing your password signs you out of your other devices. API keys keep working, so rotate them separately if you think they leaked."
+  },
+  "acctTheme": {
+    "title": "Theme",
+    "body": "Light, dark or follow your system. It only changes how the app looks in this browser."
+  },
+  "acctLanguage": {
+    "title": "Language",
+    "body": "The language of menus and messages in this browser. Legal documents stay in English."
+  },
+  "acctNotifRunFailed": {
+    "title": "Run failed email",
+    "body": "An email when a training run of yours ends with an error, so you can fix it without watching the screen."
+  },
+  "acctNotifRunFinished": {
+    "title": "Run finished email",
+    "body": "An email when a run of yours completes. Handy for long trainings you start and leave."
+  },
+  "acctYourData": {
+    "title": "Your data",
+    "body": "You can download a copy of what the app holds about you, or delete the account. Workspaces where you are the only member are deleted with it."
+  },
+  "acctExport": {
+    "title": "Data export",
+    "body": "A JSON file with your profile, memberships and metadata. It does not include the contents of your datasets."
+  },
+  "signupName": {
+    "title": "Name",
+    "body": "How you appear to teammates in comments and activity. A real name makes shared work easier to follow."
+  },
+  "signupEmail": {
+    "title": "Email",
+    "body": "Used to sign in and to send the verification link, password resets and notices. Use one you can read."
+  },
+  "signupAgree": {
+    "title": "Terms and privacy",
+    "body": "The rules for using the service and how your data is handled. Read them before creating the account; you must accept to continue."
+  },
+  "loginEmail": {
+    "title": "Sign-in email",
+    "body": "The email of your account. If your organization uses single sign-on, typing it here switches to that login."
+  },
+  "resetLink": {
+    "title": "Reset link",
+    "body": "We send a one-time link to this email so you can choose a new password. It expires, and only the latest link works."
+  },
+  "verifyLink": {
+    "title": "Verification link",
+    "body": "Opening the link proves the address is yours. It works once and expires after a day; request a new one if it fails."
+  }
+}

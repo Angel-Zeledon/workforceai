@@ -10,6 +10,7 @@
  * pages of the AI group now (nav-personas); their old `?tab=` URLs redirect.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -256,8 +257,8 @@ function ModelRegistry() {
         size="sm"
       >
         <div className="space-y-3">
-          <label className="field">
-            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
+          <HelpLabel help="runs.rmName" label={<span className="muted small">{t('fields.name', { ns: 'common' })}</span>} className="field">
+            
             <input
               className="input w-full"
               value={name}
@@ -265,16 +266,16 @@ function ModelRegistry() {
               placeholder={t('registeredModels.namePlaceholder')}
               autoFocus
             />
-          </label>
-          <label className="field">
-            <span className="muted small">{t('registeredModels.descriptionLabel')}</span>
+          </HelpLabel>
+          <HelpLabel help="runs.rmDescription" label={<span className="muted small">{t('registeredModels.descriptionLabel')}</span>} className="field">
+            
             <textarea
               className="input w-full"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </label>
+          </HelpLabel>
           {create.error ? (
             <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
               {errorMessage(create.error)}

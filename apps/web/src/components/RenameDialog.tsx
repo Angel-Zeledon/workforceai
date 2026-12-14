@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/Dialog';
@@ -46,9 +47,9 @@ export function RenameDialog({
         }}
       >
         <div>
-          <label className="field" htmlFor={nameId}>
+          <HelpLabel htmlFor={nameId} help="workspace.rnName">
             {t('fields.name')}
-          </label>
+          </HelpLabel>
           <input
             id={nameId}
             className="input"
@@ -60,9 +61,9 @@ export function RenameDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor={descId}>
+          <HelpLabel htmlFor={descId} help="workspace.rnDescription">
             {t('fields.description')}
-          </label>
+          </HelpLabel>
           <textarea
             id={descId}
             className="input resize-none"

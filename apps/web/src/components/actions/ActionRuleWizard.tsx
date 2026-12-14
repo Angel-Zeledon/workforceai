@@ -206,10 +206,8 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
           {step === 'destination' && (
             <div className="space-y-3">
               <div>
-                <label htmlFor="rule-dest" className={`${LABEL} inline-flex items-center gap-1`}>
-                  {t('actions.wizard.destination')}
-                  <HelpTip id="deploy.actionDestination" />
-                </label>
+                <span className="inline-flex items-center gap-1"><label htmlFor="rule-dest" className={`${LABEL} inline-flex items-center gap-1`}>
+                  {t('actions.wizard.destination')}</label><HelpTip id="deploy.actionDestination" /></span>
                 {(dests.data ?? []).length > 0 ? (
                   <Select
                     id="rule-dest"
@@ -258,9 +256,12 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
           {step === 'message' && (
             <div className="space-y-3">
               <div>
-                <label htmlFor="rule-name" className={LABEL}>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="rule-name" className={LABEL}>
                   {t('actions.wizard.name')}
                 </label>
+                  <HelpTip id="data.actRuleName" />
+                </div>
                 <input
                   id="rule-name"
                   className={FIELD}
@@ -271,10 +272,8 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
                 />
               </div>
               <div>
-                <label htmlFor="rule-template" className={`${LABEL} inline-flex items-center gap-1`}>
-                  {t('actions.wizard.template')}
-                  <HelpTip id="deploy.actionTemplate" />
-                </label>
+                <span className="inline-flex items-center gap-1"><label htmlFor="rule-template" className={`${LABEL} inline-flex items-center gap-1`}>
+                  {t('actions.wizard.template')}</label><HelpTip id="deploy.actionTemplate" /></span>
                 <textarea
                   id="rule-template"
                   className={FIELD}
@@ -291,9 +290,12 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
               <div className="grid gap-3 sm:grid-cols-2">
                 {dest && JSON_KINDS.includes(dest.kind) && (
                   <div>
-                    <label htmlFor="rule-sample" className={LABEL}>
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="rule-sample" className={LABEL}>
                       {t('actions.wizard.sampleRows')}
                     </label>
+                      <HelpTip id="data.actSample" />
+                    </div>
                     <input
                       id="rule-sample"
                       className={FIELD}
@@ -305,10 +307,8 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
                   </div>
                 )}
                 <div>
-                  <label htmlFor="rule-cooldown" className={`${LABEL} inline-flex items-center gap-1`}>
-                    {t('actions.wizard.cooldown')}
-                    <HelpTip id="deploy.actionCooldown" />
-                  </label>
+                  <span className="inline-flex items-center gap-1"><label htmlFor="rule-cooldown" className={`${LABEL} inline-flex items-center gap-1`}>
+                    {t('actions.wizard.cooldown')}</label><HelpTip id="deploy.actionCooldown" /></span>
                   <input
                     id="rule-cooldown"
                     className={FIELD}
@@ -350,9 +350,12 @@ function ConditionStep({
         </p>
         {schedules.length > 0 && (
           <div>
-            <label htmlFor="cond-schedule" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="cond-schedule" className={LABEL}>
               {t('actions.condition.schedule')}
             </label>
+              <HelpTip id="deploy.schedule" />
+            </div>
             <Select
               id="cond-schedule"
               value={draft.scheduleId}
@@ -366,9 +369,12 @@ function ConditionStep({
         )}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-1">
-            <label htmlFor="cond-column" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="cond-column" className={LABEL}>
               {t('actions.condition.column')}
             </label>
+              <HelpTip id="deploy.actionCondition" />
+            </div>
             <input
               id="cond-column"
               className={FIELD}
@@ -378,24 +384,33 @@ function ConditionStep({
             />
           </div>
           <div>
-            <label htmlFor="cond-op" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="cond-op" className={LABEL}>
               {t('actions.condition.op')}
             </label>
+              <HelpTip id="deploy.actionCondition" />
+            </div>
             <Select id="cond-op" value={draft.op} onChange={(v) => set('op', v)} options={OPS.map((o) => ({ value: o, label: dyn(t, `actions.op.${o}`) }))} />
           </div>
           {!OPS_NO_VALUE.includes(draft.op) && (
             <div>
-              <label htmlFor="cond-value" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="cond-value" className={LABEL}>
                 {t('actions.condition.value')}
               </label>
+                <HelpTip id="deploy.actionCondition" />
+              </div>
               <input id="cond-value" className={FIELD} value={draft.value} placeholder="0.7" onChange={(e) => set('value', e.target.value)} />
             </div>
           )}
         </div>
         <div className="max-w-[10rem]">
-          <label htmlFor="cond-rows" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="cond-rows" className={LABEL}>
             {t('actions.condition.minRows')}
           </label>
+            <HelpTip id="data.actMinRows" />
+          </div>
           <input id="cond-rows" className={FIELD} inputMode="numeric" value={draft.minRows} onChange={(e) => set('minRows', e.target.value)} />
         </div>
         <p className="text-[12px] text-ink-500">{t('actions.condition.deliveredOnly')}</p>
@@ -405,10 +420,8 @@ function ConditionStep({
   if (draft.trigger === 'drift.alert') {
     return (
       <div className="max-w-xs space-y-2">
-        <label htmlFor="cond-psi" className={`${LABEL} inline-flex items-center gap-1`}>
-          {t('actions.condition.minPsi')}
-          <HelpTip id="deploy.actionPsi" />
-        </label>
+        <span className="inline-flex items-center gap-1"><label htmlFor="cond-psi" className={`${LABEL} inline-flex items-center gap-1`}>
+          {t('actions.condition.minPsi')}</label><HelpTip id="deploy.actionPsi" /></span>
         <input id="cond-psi" className={FIELD} inputMode="decimal" value={draft.minPsi} placeholder="0.25" onChange={(e) => set('minPsi', e.target.value)} />
         <p className="text-[12px] text-ink-500">{t('actions.condition.minPsiHint')}</p>
       </div>

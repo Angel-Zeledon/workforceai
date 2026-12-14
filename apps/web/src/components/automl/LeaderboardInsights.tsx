@@ -79,7 +79,10 @@ export function LeaderboardInsights({ runId, enabled = true }: LeaderboardInsigh
             </span>
             {data.metrics.length > 1 && (
               <span className="ml-auto flex items-center gap-2 text-[12.5px] font-normal">
-                <label htmlFor="automl-metric">{t('insights.metric')}</label>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="automl-metric">{t('insights.metric')}</label>
+                  <HelpTip id="analysis.runMetric" />
+                </div>
                 <Select
                   id="automl-metric"
                   className="w-40"

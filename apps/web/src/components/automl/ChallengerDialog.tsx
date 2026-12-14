@@ -90,9 +90,12 @@ export function ChallengerDialog({ runId, trialId, workspaceId, onClose }: Chall
       ) : (
         <div className="space-y-3 text-[13px]">
           <div className="flex flex-col gap-1">
-            <label htmlFor={depId} className="font-medium">
+            <div className="flex items-center gap-1">
+              <label htmlFor={depId} className="font-medium">
               {t('challenger.deployment')}
             </label>
+              <HelpTip id="deploy.deployment" />
+            </div>
             <Select
               id={depId}
               value={deployment}
@@ -107,9 +110,12 @@ export function ChallengerDialog({ runId, trialId, workspaceId, onClose }: Chall
             )}
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor={modeId} className="font-medium">
+            <div className="flex items-center gap-1">
+              <label htmlFor={modeId} className="font-medium">
               {t('challenger.mode')}
             </label>
+              <HelpTip id="deploy.splitMode" />
+            </div>
             <Select
               id={modeId}
               value={mode}
@@ -122,9 +128,12 @@ export function ChallengerDialog({ runId, trialId, workspaceId, onClose }: Chall
           </div>
           {mode === 'split' && (
             <div className="flex flex-col gap-1">
-              <label htmlFor={pctId} className="font-medium">
+              <div className="flex items-center gap-1">
+                <label htmlFor={pctId} className="font-medium">
                 {t('challenger.percent')}
               </label>
+                <HelpTip id="deploy.chPercent" />
+              </div>
               <input
                 id={pctId}
                 inputMode="numeric"

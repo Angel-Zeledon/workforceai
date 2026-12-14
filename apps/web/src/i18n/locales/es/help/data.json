@@ -624,5 +624,425 @@
   "validationImport": {
     "title": "Importar una suite",
     "body": "Convierte una suite de Great Expectations o un esquema de pandera en reglas con un analizador propio. Las comprobaciones sin equivalente se indican como omitidas; el código personalizado del archivo nunca se ejecuta."
+  },
+  "askCalculate": {
+    "title": "Calcular",
+    "body": "Qué calcular: un conteo, una suma, un promedio, un mínimo o un máximo. Contar no necesita columna."
+  },
+  "askChart": {
+    "title": "Gráfico",
+    "body": "Cómo se dibuja el resultado. Elige automático si dudas; las barras sirven para categorías y las líneas para tiempo."
+  },
+  "askFilters": {
+    "title": "Filtros",
+    "body": "Condiciones que dejan solo algunas filas antes de calcular, como país es España. Deben cumplirse todos los filtros."
+  },
+  "askGroupHow": {
+    "title": "Cómo agrupar",
+    "body": "Cómo agrupar la columna elegida: usar los valores tal cual, tomar una parte de la fecha (mes, año) o un rango numérico."
+  },
+  "askLimit": {
+    "title": "Límite de filas",
+    "body": "El máximo de filas de resultado que se muestran. Usa un número pequeño para ver solo las primeras."
+  },
+  "askMeasure": {
+    "title": "Columna a calcular",
+    "body": "La columna numérica que lee el cálculo, como importe o cantidad."
+  },
+  "askOrder": {
+    "title": "Orden",
+    "body": "Ordena el resultado de mayor a menor o de menor a mayor según el valor calculado."
+  },
+  "drvBaselineValue": {
+    "title": "Valor base",
+    "body": "El grupo contra el que comparas, como el segmento habitual. Las diferencias se miden desde él."
+  },
+  "drvCompare": {
+    "title": "Qué comparar",
+    "body": "Dos periodos de tiempo, o dos segmentos como dos regiones. El análisis explica por qué se movió la métrica entre ellos."
+  },
+  "drvCompareValue": {
+    "title": "Valor a comparar",
+    "body": "El grupo cuyo resultado quieres explicar, medido contra el grupo base."
+  },
+  "drvDateColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna que ubica cada fila en un periodo. Las filas fuera de ambos periodos se ignoran."
+  },
+  "drvDays": {
+    "title": "Días a incluir",
+    "body": "Cuántos días recientes de datos comparar. Una ventana más larga es más estable pero reacciona más lento."
+  },
+  "drvDenominator": {
+    "title": "Denominador",
+    "body": "La columna por la que se divide la tasa, como las visitas en una tasa de conversión. Convierte la métrica en una razón y no en un total."
+  },
+  "drvDigestDay": {
+    "title": "Día del mes",
+    "body": "El día del mes en que se envía el resumen. Usa un día hasta el 28 para que exista en todos los meses."
+  },
+  "drvDigestEmail": {
+    "title": "Enviar el resumen por correo",
+    "body": "Envía cada resumen por correo a las personas elegidas. Desactívalo para dejar los resúmenes solo en la app."
+  },
+  "drvDigestFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se produce el resumen: a diario, cada semana o cada mes."
+  },
+  "drvDigestHour": {
+    "title": "Hora",
+    "body": "La hora del día en que se produce el resumen, en la zona horaria elegida."
+  },
+  "drvDigestLanguage": {
+    "title": "Idioma",
+    "body": "El idioma del texto del resumen y del correo."
+  },
+  "drvDigestName": {
+    "title": "Nombre del resumen",
+    "body": "Un nombre corto para reconocer este resumen programado en la lista y en el asunto del correo."
+  },
+  "drvDigestWeekday": {
+    "title": "Día de la semana",
+    "body": "El día de la semana en que se produce el resumen."
+  },
+  "drvDigestZone": {
+    "title": "Zona horaria",
+    "body": "La zona horaria a la que se refiere la hora, para que el resumen llegue cuando lo esperas."
+  },
+  "drvPeriod": {
+    "title": "Periodo",
+    "body": "Las fechas de inicio y fin del rango. La métrica se suma o promedia en esas fechas."
+  },
+  "drvPvmProduct": {
+    "title": "Columna de producto",
+    "body": "La columna que identifica cada producto. Permite separar el efecto del precio, del volumen y de la mezcla de productos."
+  },
+  "drvSegmentColumn": {
+    "title": "Columna de segmento",
+    "body": "La columna cuyos valores definen los segmentos a comparar, como región o canal."
+  },
+  "drvUnit": {
+    "title": "Unidad de tiempo",
+    "body": "El tamaño de cada periodo en la comparación: día, semana o mes. Elige el que coincida con cómo se reportan tus datos."
+  },
+  "fsName": {
+    "title": "Nombre de la vista de features",
+    "body": "El nombre con que training sets y código se refieren a esta vista de features. Que sea corto y estable."
+  },
+  "fsDescription": {
+    "title": "Descripción de la vista",
+    "body": "Qué describen estas features y de dónde vienen, para que tus compañeros sepan cuándo reutilizarlas."
+  },
+  "fsSource": {
+    "title": "Dataset de origen",
+    "body": "La tabla de la que se calculan las features. Al reconstruir la vista se vuelve a leer."
+  },
+  "fsSetName": {
+    "title": "Nombre del training set",
+    "body": "Un nombre para la tabla construida con las features elegidas, para encontrarla y reutilizarla al entrenar."
+  },
+  "fsLabels": {
+    "title": "Tabla de etiquetas",
+    "body": "La tabla con el resultado que quieres predecir y el momento en que se conoció. Las features se buscan tal como estaban en ese momento."
+  },
+  "hfRepo": {
+    "title": "Repositorio",
+    "body": "El nombre del dataset en Hugging Face, escrito como propietario/nombre. Revisa su licencia antes de usar los datos."
+  },
+  "hfSplit": {
+    "title": "Partición",
+    "body": "Qué parte del dataset descargar, normalmente train, validation o test. Elige train salvo que necesites otra."
+  },
+  "hfName": {
+    "title": "Nombre de la fuente",
+    "body": "Cómo se llamará la tabla importada en tu espacio de trabajo."
+  },
+  "hubRepo": {
+    "title": "Repositorio de destino",
+    "body": "Dónde se sube el modelo en Hugging Face, escrito como propietario/nombre. Se crea si no existe."
+  },
+  "hubPrivate": {
+    "title": "Repositorio privado",
+    "body": "Si está activo, solo tú y quienes inviten pueden ver el modelo subido. Los públicos los puede descargar cualquiera."
+  },
+  "wandbEntity": {
+    "title": "Entidad",
+    "body": "El nombre del equipo o usuario dueño de los proyectos en Weights & Biases, tal como aparece en su dirección web."
+  },
+  "rfKeep": {
+    "title": "Versiones a conservar",
+    "body": "Cuántas versiones antiguas de los datos actualizados se guardan. Las más viejas se borran, así que deja las suficientes para volver atrás."
+  },
+  "rfRetrain": {
+    "title": "Reentrenar despliegues",
+    "body": "Tras actualizar, reentrena los modelos de los despliegues vinculados con los datos nuevos. Se compara el resultado antes de reemplazar nada."
+  },
+  "rfRerun": {
+    "title": "Repetir pipelines",
+    "body": "Tras actualizar, vuelve a ejecutar los pipelines vinculados para que sus resultados usen los datos nuevos."
+  },
+  "rfDrift": {
+    "title": "Revisar deriva tras actualizar",
+    "body": "Compara los datos nuevos con la versión anterior y señala cambios grandes en las columnas."
+  },
+  "rfNotify": {
+    "title": "Avisar al actualizar",
+    "body": "Envía un aviso cuando una actualización termina o falla, para no tener que mirar."
+  },
+  "btDataset": {
+    "title": "Datos recientes",
+    "body": "La tabla con filas más nuevas y sus resultados reales. Se puntúa el modelo con ella para ver si sigue tan bien como al entrenarlo."
+  },
+  "btTarget": {
+    "title": "Columna de resultado",
+    "body": "La columna con lo que realmente pasó, contra la que se comparan las predicciones."
+  },
+  "btPositive": {
+    "title": "Valor positivo",
+    "body": "El resultado que cuenta como acierto, como \"sí\" o 1. Métricas como la exhaustividad se miden para él."
+  },
+  "wiVary": {
+    "title": "Feature a variar",
+    "body": "La columna que cambias paso a paso para ver cómo responde la predicción, manteniendo las demás fijas."
+  },
+  "wiClass": {
+    "title": "Clase",
+    "body": "De qué resultado muestra la gráfica la probabilidad. Elige el que te interesa."
+  },
+  "wiWantedClass": {
+    "title": "Resultado deseado",
+    "body": "El resultado que quieres lograr. La búsqueda encuentra los cambios más pequeños que lo consiguen."
+  },
+  "wiWantedValue": {
+    "title": "Valor deseado",
+    "body": "El número objetivo de una predicción numérica. La búsqueda encuentra cambios que acerquen la predicción a él."
+  },
+  "upOutcome": {
+    "title": "Columna de resultado",
+    "body": "El resultado que quieres mejorar, como compró o se quedó. El efecto del tratamiento se mide sobre él."
+  },
+  "upTop": {
+    "title": "Porcentaje a contactar",
+    "body": "La fracción superior de clientes, ordenados por beneficio esperado, a los que piensas actuar. Define cuántos se cuentan."
+  },
+  "upValue": {
+    "title": "Valor por éxito",
+    "body": "Cuánto vale para ti un éxito adicional. Convierte el efecto en dinero."
+  },
+  "upCost": {
+    "title": "Costo por contacto",
+    "body": "Lo que cuesta actuar sobre un cliente, como un descuento o una llamada. Contactar solo compensa si la ganancia es mayor."
+  },
+  "upRedeem": {
+    "title": "Tasa de canje",
+    "body": "La proporción de contactados que realmente usa la oferta. Escala la ganancia esperada."
+  },
+  "actRuleName": {
+    "title": "Nombre de la regla",
+    "body": "Un nombre para reconocer esta regla de acción en la lista, como \"Avisar a ventas si hay riesgo de baja\"."
+  },
+  "actSample": {
+    "title": "Filas de muestra",
+    "body": "Cuántas filas se revisan para previsualizar lo que haría la regla. La vista previa no envía nada."
+  },
+  "actMinRows": {
+    "title": "Mínimo de filas",
+    "body": "La regla solo salta cuando coinciden al menos tantas filas. Evita mensajes por una sola fila rara."
+  },
+  "srvStepMinutes": {
+    "title": "Minutos por paso",
+    "body": "Cuánto se mantiene cada porcentaje de tráfico antes de pasar al siguiente. Pasos más largos dan más evidencia antes de enviar más tráfico."
+  },
+  "srvMinRequests": {
+    "title": "Mínimo de solicitudes",
+    "body": "Cuántas solicitudes debe atender la versión nueva en un paso antes de juzgar sus números. Muy pocas hacen poco fiable la comprobación."
+  },
+  "conTable": {
+    "title": "Tabla",
+    "body": "La tabla o vista a leer desde esta conexión. Elige la que tenga las filas que quieres; puedes usar una consulta SQL para algo más específico."
+  },
+  "conDescription": {
+    "title": "Descripción",
+    "body": "Una nota sobre qué contiene estos datos y de dónde vienen, para que otros sepan cuándo usarlos."
+  },
+  "conName": {
+    "title": "Nombre de la conexión",
+    "body": "Cómo aparece esta conexión al añadir datos. Usa algo que distinga sistemas, como \"Almacén de ventas\"."
+  },
+  "fsShowArchived": {
+    "title": "Mostrar archivadas",
+    "body": "Incluye las vistas de features retiradas. Conservan su historial pero ya no se actualizan."
+  },
+  "lblProjectName": {
+    "title": "Nombre del proyecto",
+    "body": "Un nombre para encontrar este proyecto de etiquetado después. Es solo una etiqueta; no afecta los datos."
+  },
+  "lblModality": {
+    "title": "Tipo de dato",
+    "body": "Qué se etiqueta: texto, una fila de tabla o una imagen. Define qué tareas hay y cómo se muestra cada ítem a quien etiqueta."
+  },
+  "lblTask": {
+    "title": "Tarea de etiquetado",
+    "body": "Qué hace la persona con cada ítem: elegir una categoría, varias u otro tipo de respuesta. Elige la que coincida con la pregunta que debe responder tu modelo."
+  },
+  "lblTextColumn": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto que ve quien etiqueta. Las demás columnas se conservan pero no se muestran."
+  },
+  "lblLabels": {
+    "title": "Etiquetas",
+    "body": "Las respuestas permitidas, una por línea. Pocas, distintas y bien nombradas: las etiquetas confusas hacen que las personas no coincidan."
+  },
+  "lblInstructions": {
+    "title": "Instrucciones",
+    "body": "Guía que ven quienes etiquetan: qué significa cada etiqueta y cómo tratar casos límite. Buenas instrucciones suben el acuerdo entre personas."
+  },
+  "lblPerson": {
+    "title": "Persona",
+    "body": "El miembro del espacio de trabajo que se añade a este proyecto de etiquetado."
+  },
+  "lblRole": {
+    "title": "Rol de etiquetado",
+    "body": "Quien anota da respuestas. Quien revisa comprueba y resuelve desacuerdos, y su decisión es la final."
+  },
+  "lblExport": {
+    "title": "Exportar etiquetas",
+    "body": "Guarda las etiquetas terminadas como una versión nueva del dataset para entrenar con ellas. Solo se incluyen los ítems etiquetados."
+  },
+  "lblExportColumn": {
+    "title": "Nombre de la columna de etiquetas",
+    "body": "El nombre de la columna nueva con las etiquetas en el dataset exportado. Usa el nombre que tu modelo tratará como objetivo."
+  },
+  "mdName": {
+    "title": "Nombre de la métrica",
+    "body": "El nombre de negocio que la gente reconoce, como \"Ingresos mensuales\". Un nombre por idea, para que todos los informes signifiquen lo mismo."
+  },
+  "mdAggregation": {
+    "title": "Agregación",
+    "body": "Cómo se combinan las filas en un número: suma, promedio, conteo, conteo de valores distintos o razón entre dos métricas. Es el núcleo de la definición."
+  },
+  "mdCountColumn": {
+    "title": "Columna a contar",
+    "body": "La columna cuyos valores distintos se cuentan, como el id de cliente. Los valores repetidos cuentan una vez."
+  },
+  "mdNumerator": {
+    "title": "Numerador",
+    "body": "La métrica de arriba en la razón. En una tasa de conversión, es el número de pedidos."
+  },
+  "mdDenominator": {
+    "title": "Denominador",
+    "body": "La métrica por la que se divide. En una tasa de conversión, son las visitas. Si es cero el resultado queda vacío, no da error."
+  },
+  "mdTimeColumn": {
+    "title": "Columna de fecha",
+    "body": "La columna que ubica cada fila en el tiempo. Permite ver la métrica por día, semana o mes y comparar periodos."
+  },
+  "mdUnit": {
+    "title": "Unidad",
+    "body": "Cómo se muestra el número: simple, porcentaje o dinero. Solo cambia la presentación, no el cálculo."
+  },
+  "mdCurrency": {
+    "title": "Moneda",
+    "body": "El código de tres letras de la moneda, como EUR o USD, cuando la métrica es dinero."
+  },
+  "mdDescription": {
+    "title": "Descripción",
+    "body": "Una frase corta sobre qué significa la métrica y qué deja fuera. Se muestra junto al número para que nadie tenga que adivinar."
+  },
+  "cusColumnRole": {
+    "title": "Significado de la columna",
+    "body": "Indica qué columna tiene cada dato, como id de cliente, fecha del pedido o importe. Una elección errónea da totales erróneos; revisa cada una con tu archivo."
+  },
+  "cusVatRate": {
+    "title": "Tasa de IVA (%)",
+    "body": "El porcentaje de impuesto incluido en tus precios, por ejemplo 21. Se descuenta para contar los ingresos sin impuesto."
+  },
+  "prepSaveName": {
+    "title": "Nombre del dataset nuevo",
+    "body": "El nombre del dataset creado con esta receta. Elige uno que diga a los demás cómo se preparó."
+  },
+  "prepAddInput": {
+    "title": "Entrada adicional",
+    "body": "Añade otro dataset a la receta para que pasos como los cruces puedan usarlo. Solo se listan los datasets aún no usados."
+  },
+  "nbName": {
+    "title": "Nombre del notebook",
+    "body": "Un nombre para encontrar el notebook en la lista. Puedes cambiarlo después."
+  },
+  "nbTemplate": {
+    "title": "Plantilla inicial",
+    "body": "Un primer notebook ya hecho con código de ejemplo. Elige el más cercano a tu tarea, o uno en blanco."
+  },
+  "nbKernel": {
+    "title": "Kernel",
+    "body": "El motor de lenguaje que ejecuta las celdas: Python, R o Julia. No se mezclan en un notebook, así que elige según las librerías que necesites."
+  },
+  "nbDataset": {
+    "title": "Dataset a insertar",
+    "body": "El dataset cuyo código de carga se añade al notebook. Elige la tabla con la que quieres trabajar."
+  },
+  "repTitle": {
+    "title": "Título del informe",
+    "body": "El título que aparece arriba del informe y en la lista. Di qué pregunta responde."
+  },
+  "repNote": {
+    "title": "Nota",
+    "body": "Un comentario guardado con esta versión del informe que explica qué cambió. Ayuda al revisar el historial."
+  },
+  "adName": {
+    "title": "Nombre del dataset",
+    "body": "El nombre que verás en listas y selectores. No tiene que coincidir con el nombre del archivo."
+  },
+  "adConnectionName": {
+    "title": "Nombre de la conexión",
+    "body": "Una etiqueta para esta conexión guardada, para reusarla con otras tablas sin volver a escribir las credenciales."
+  },
+  "adDataSourceName": {
+    "title": "Nombre de la fuente de datos",
+    "body": "El nombre que recibe esta tabla o consulta en tu espacio. Ponle uno por lo que contiene, no por cómo se leyó."
+  },
+  "adTable": {
+    "title": "Tabla",
+    "body": "La tabla a leer desde la conexión. Usa una consulta si necesitas filtrar o unir antes."
+  },
+  "adSynthRows": {
+    "title": "Filas a generar",
+    "body": "Cuántas filas artificiales crear. Más filas dan una copia más completa pero tardan más. La copia conserva la forma de los datos, no registros reales."
+  },
+  "adAlsoPipeline": {
+    "title": "Crear también un pipeline",
+    "body": "Además de agregar los datos de ejemplo, arma un pipeline listo para correr sobre ellos y poder entrenar de inmediato."
+  },
+  "nbJobParam": {
+    "title": "Parámetro del trabajo",
+    "body": "Un valor que se pasa al notebook cuando corre como trabajo. Reemplaza el valor por defecto del notebook solo en esta ejecución."
+  },
+  "mlTask": {
+    "title": "Tarea del modelo",
+    "body": "Filtra la biblioteca de modelos por tipo de problema, como clasificación o regresión, para activar solo los que encajan."
+  },
+  "lxColumn": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto a leer. Cada fila se analiza por separado."
+  },
+  "lxExamples": {
+    "title": "Ejemplos",
+    "body": "Unas pocas respuestas de muestra que muestran la salida esperada. Buenos ejemplos mejoran la precisión más que instrucciones largas."
+  },
+  "lxInstruction": {
+    "title": "Instrucción",
+    "body": "Qué extraer o decidir en cada fila, en palabras simples. Sé específico con los casos límite."
+  },
+  "lxTruth": {
+    "title": "Columna de respuestas conocidas",
+    "body": "Una columna con las respuestas correctas de algunas filas. Sirve para medir cuánto coincide la extracción con ellas."
+  },
+  "lxMaskPii": {
+    "title": "Ocultar datos personales",
+    "body": "Oculta nombres, correos y datos parecidos antes de enviar el texto al modelo de lenguaje. Es más seguro, aunque puede quitar pistas."
+  },
+  "lxConfirm": {
+    "title": "Confirmar la ejecución",
+    "body": "Márcalo para confirmar que aceptas el costo estimado y que se procesa todo el dataset."
   }
 }

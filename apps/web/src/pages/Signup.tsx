@@ -1,3 +1,5 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -129,9 +131,9 @@ export function Signup() {
         className="card space-y-5"
       >
         <div>
-          <label className="field" htmlFor="name">
+          <HelpLabel htmlFor="name" help="account.signupName">
             {t('signup.name')}
-          </label>
+          </HelpLabel>
           <input
             id="name"
             className="input"
@@ -141,9 +143,9 @@ export function Signup() {
           />
         </div>
         <div>
-          <label className="field" htmlFor="email">
+          <HelpLabel htmlFor="email" help="account.signupEmail">
             {t('fields.email', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id="email"
             type="email"
@@ -185,13 +187,14 @@ export function Signup() {
           >
             {tooLong
               ? t('signup.passwordTooLong', { max: MAX_PASSWORD_BYTES })
-              : t('signup.passwordRule', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}
+              : t('signup.passwordRule', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}{' '}
+            <HelpTip id="account.passwordRules" className="align-middle" />
           </p>
         </div>
         <div>
-          <label className="field" htmlFor="confirm">
+          <HelpLabel htmlFor="confirm" help="account.acctConfirmPassword">
             {t('signup.confirmPassword')}
-          </label>
+          </HelpLabel>
           <input
             id="confirm"
             type={show ? 'text' : 'password'}
@@ -207,6 +210,7 @@ export function Signup() {
             <p id="confirm-error" role="alert" className="mt-1 text-xs text-danger-700 dark:text-danger-400">{t('passwordMismatch')}</p>
           )}
         </div>
+        <div className="flex items-start gap-1">
         <label className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
           <Checkbox checked={agree} onChange={setAgree} className="mt-0.5" />
           <span>
@@ -220,6 +224,8 @@ export function Signup() {
             />
           </span>
         </label>
+        <HelpTip id="account.signupAgree" className="mt-0.5" />
+        </div>
         {signup.error && <p role="alert" className="error">{errorMessage(signup.error)}</p>}
         <button
           type="submit"

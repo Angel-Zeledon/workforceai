@@ -3,6 +3,7 @@
  * any workspace: the user only needs to be signed in.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -38,8 +39,7 @@ export function DeviceApprove() {
     <div className="mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-lg font-semibold">{t('device.title')}</h1>
       <p className="text-sm text-ink-600 dark:text-ink-300">{t('device.intro')}</p>
-      <label className="field">
-        <span className="muted small">{t('device.code')}</span>
+      <HelpLabel help="account.deviceCode" label={<span className="muted small">{t('device.code')}</span>} className="field">
         <input
           className="input w-full font-mono tracking-widest"
           value={code}
@@ -48,7 +48,7 @@ export function DeviceApprove() {
           spellCheck={false}
           placeholder="ABCD-EFGH"
         />
-      </label>
+      </HelpLabel>
       <p className="text-xs text-ink-500 dark:text-ink-400">{t('device.warning')}</p>
       {decide.isError && (
         <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">

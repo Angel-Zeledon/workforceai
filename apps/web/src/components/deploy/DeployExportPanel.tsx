@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { Rocket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -57,8 +58,7 @@ export function DeployExportPanel({
       ) : (
         <div className="space-y-3">
           {candidates.length > 1 && (
-            <label className="block max-w-sm text-[12px] font-medium text-ink-600 dark:text-ink-300">
-              {t('exportPanel.modelLabel')}
+            <HelpLabel help="deploy.exportModel" label={t('exportPanel.modelLabel')} className="block max-w-sm text-[12px] font-medium text-ink-600 dark:text-ink-300">
               <Select
                 className="mt-1"
                 aria-label={t('exportPanel.modelAria')}
@@ -66,7 +66,7 @@ export function DeployExportPanel({
                 value={trial.id}
                 onChange={setChosen}
               />
-            </label>
+            </HelpLabel>
           )}
           <Tabs<TabId>
             aria-label={t('exportPanel.tabsAria')}

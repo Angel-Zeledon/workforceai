@@ -1,5 +1,6 @@
 /** Bulk actions on selected traces: score with an LLM judge, add to an LLM test set; judge run progress. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -116,8 +117,7 @@ export function JudgeDialog({ open, onClose, wsId, traceIds, config, onStarted }
         ) : endpoints.data && eps.length === 0 ? (
           <p className="error">{t('judge.noEndpoints')}</p>
         ) : (
-          <label className="block text-xs">
-            {t('judge.endpoint')}
+          <HelpLabel help="workspace.llmEndpoint" label={t('judge.endpoint')} className="block text-xs">
             <select className="input mt-1 w-full" value={chosen} onChange={(e) => setEndpoint(e.target.value)}>
               {eps.map((e) => (
                 <option key={e.id} value={e.name} data-i18n-ignore>
@@ -125,10 +125,9 @@ export function JudgeDialog({ open, onClose, wsId, traceIds, config, onStarted }
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
         )}
-        <label className="block text-xs">
-          {t('judge.rubric')}
+        <HelpLabel help="workspace.llmRubric" label={t('judge.rubric')} className="block text-xs">
           <textarea
             className="input mt-1 w-full"
             rows={4}
@@ -137,10 +136,9 @@ export function JudgeDialog({ open, onClose, wsId, traceIds, config, onStarted }
             placeholder={t('judge.rubricPlaceholder')}
             onChange={(e) => setRubric(e.target.value)}
           />
-        </label>
+        </HelpLabel>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs">
-            {t('judge.name')}
+          <HelpLabel help="deploy.genaiJudgeName" label={t('judge.name')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               value={name}
@@ -148,9 +146,8 @@ export function JudgeDialog({ open, onClose, wsId, traceIds, config, onStarted }
               placeholder={t('judge.namePlaceholder')}
               onChange={(e) => setName(e.target.value)}
             />
-          </label>
-          <label className="block text-xs">
-            {t('judge.budget')}
+          </HelpLabel>
+          <HelpLabel help="workspace.llmRunBudget" label={t('judge.budget')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               type="number"
@@ -162,7 +159,7 @@ export function JudgeDialog({ open, onClose, wsId, traceIds, config, onStarted }
               onChange={(e) => setBudget(e.target.value)}
             />
             <span className="hint mt-1 block">{t('judge.budgetHint', { max: config.judge_max_budget_usd })}</span>
-          </label>
+          </HelpLabel>
         </div>
         {!budgetOk && <p className="error">{t('judge.badBudget', { max: config.judge_max_budget_usd })}</p>}
         {start.isError && (
@@ -244,7 +241,8 @@ export function EvalSetDialog({ open, onClose, wsId, traceIds }: EvalSetDialogPr
           <>
             <fieldset className="space-y-2">
               <legend className="text-xs font-medium">{t('toSet.target')}</legend>
-              <label className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
                   name="genai-set-mode"
@@ -254,6 +252,8 @@ export function EvalSetDialog({ open, onClose, wsId, traceIds }: EvalSetDialogPr
                 />
                 {t('toSet.existing')}
               </label>
+                <HelpTip id="workspace.llmTestSet" />
+              </div>
               {effective === 'existing' && list.length > 0 && (
                 <select
                   className="input w-full"
@@ -269,10 +269,13 @@ export function EvalSetDialog({ open, onClose, wsId, traceIds }: EvalSetDialogPr
                 </select>
               )}
               {sets.data && list.length === 0 && <p className="hint">{t('toSet.noSets')}</p>}
-              <label className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-sm">
                 <input type="radio" name="genai-set-mode" checked={effective === 'new'} onChange={() => setMode('new')} />
                 {t('toSet.new')}
               </label>
+                <HelpTip id="workspace.llmTestSet" />
+              </div>
               {effective === 'new' && (
                 <input
                   className="input w-full"
@@ -291,10 +294,13 @@ export function EvalSetDialog({ open, onClose, wsId, traceIds }: EvalSetDialogPr
                 </span>
               </legend>
               {opts.map((o) => (
-                <label key={o} className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-1">
+                  <label key={o} className="flex items-center gap-2 text-sm">
                   <input type="radio" name="genai-set-expected" checked={expected === o} onChange={() => setExpected(o)} />
                   {t(`toSet.expectedOpt.${o}`)}
                 </label>
+                  <HelpTip id="workspace.genaiExpected" />
+                </div>
               ))}
             </fieldset>
           </>
