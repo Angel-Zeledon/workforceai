@@ -15,6 +15,8 @@ import { LeadInvite } from "../offices/LeadInvite";
 import { OfficesPanel } from "../org/OfficesPanel";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { DeptTemplates } from "../dept/DeptTemplates";
+import { FinanceDesk } from "../finance/FinanceDesk";
+import { isFinanceDepartment } from "@/lib/finReportLogic";
 import { DeptRules } from "../dept/DeptRules";
 import { DepartmentDrive } from "../dept/DepartmentDrive";
 import { btnGhost, btnPrimary } from "../org/shared";
@@ -168,6 +170,8 @@ function Home({ id }: { id?: string }) {
             </div>
             <div className="relative h-[70vh] min-h-[460px] overflow-hidden rounded-xl border border-line bg-panel"><div className="absolute inset-0 overflow-y-auto"><DepartmentDrive officeId={o.id} /></div></div>
             <DeptTemplates officeId={o.id} general={o.general} />
+            {isFinanceDepartment(chain.map((c) => c.name))
+              && <FinanceDesk officeId={o.id} officeFolder={(o as { folder_path?: string }).folder_path ?? ""} />}
           </div>
         )}
         {tab === "rules" && (
