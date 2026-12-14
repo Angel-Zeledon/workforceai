@@ -56,6 +56,7 @@ import type {
 } from '@/api/types';
 import { AcrossColumns } from '@/components/AcrossColumns';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { RunEstimateCard } from '@/components/estimate/RunEstimateCard';
 import { entriesFromSelection, parseTrainError, trainBlocker } from '@/components/AlgorithmsStep.helpers';
 import { ColumnBoard } from '@/components/ColumnBoard';
 import { RecipeSwitcher } from '@/components/RecipeSwitcher';
@@ -1735,6 +1736,18 @@ export function PipelineStudio() {
                     onChange={setComputeAgentId}
                     disabled={readOnly || trainAction.isPending}
                   />
+                }
+                estimate={
+                  task && wsId ? (
+                    <RunEstimateCard
+                      className="mt-4"
+                      workspaceId={wsId}
+                      task={task}
+                      rows={profile.data?.shape.rows}
+                      cols={profile.data?.shape.cols}
+                      nModels={modelNames.length || undefined}
+                    />
+                  ) : null
                 }
                 onResults={shownRunId ? () => go('results') : null}
               >
