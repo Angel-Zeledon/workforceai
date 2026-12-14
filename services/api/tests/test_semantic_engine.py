@@ -249,7 +249,7 @@ def test_formula_grammar_is_safe():
     assert formula.refs_of(formula.parse("a / (b + [c]) - abs(d)")) == ["a", "b", "c", "d"]
     assert formula.uses_time(formula.parse("1 + yoy(x)")) and not formula.uses_time(formula.parse("1 + x"))
     for bad in ["", "a +", "a b", "foo(1)", "rolling(x)", "rolling(x, 1)", "rolling(x, y)", "x.y", "a;b", "x" * 500, "((((((((((((x))))))))))))", "round(x, 9)"]:
-        with pytest.raises(formula.FormulaError):
+        with pytest.raises(formula.MeasureFormulaError):
             formula.parse(bad)
 
 

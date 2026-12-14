@@ -306,7 +306,7 @@ def _measure(
         text = m.get("formula")
         try:
             formula.parse(text)  # type: ignore[arg-type]
-        except formula.FormulaError as exc:
+        except formula.MeasureFormulaError as exc:
             raise SemanticError("formula_invalid", str(exc), measure=key, reason=exc.kind) from exc
         out["formula"] = text.strip()  # type: ignore[union-attr]
         return out

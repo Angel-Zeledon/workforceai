@@ -44,7 +44,7 @@ FUNCS = {**PLAIN_FUNCS, **TIME_FUNCS}
 _TOKEN = re.compile(r"\s*(?:(?P<num>\d+(?:\.\d+)?)|(?P<name>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>[-+*/(),\[\]]))")
 
 
-class FormulaError(ValueError):
+class MeasureFormulaError(ValueError):
     """``kind``: syntax | unknown_function | arguments | too_complex | window."""
 
     def __init__(self, kind: str, message: str, **params: Any) -> None:
@@ -55,16 +55,16 @@ class FormulaError(ValueError):
 
 def _tokens(text: str) -> list[tuple[str, str]]:
     if not isinstance(text, str) or not text.strip():
-        raise FormulaError("syntax", "the formula is empty")
+        raise MeasureFormulaError("syntax", "the formula is empty")
     if len(text) > MAX_CHARS:
-        raise FormulaError("too_complex", "the formula is too long", max=MAX_CHARS)
+        raise MeasureFormulaError("too_complex", "the formula is too long", max=MAX_CHARS)
     out: list[tuple[str, str]] = []
     pos = 0
     text = text.rstrip()
     while pos < len(text):
         m = _TOKEN.match(text, pos)
         if not m or m.end() == pos:
-            raise FormulaError("syntax", "unexpected character", position=pos)
+            raise MeasureFormulaError("syntax", "unexpected character", position=pos)
         kind = m.lastgroup or ""
         out.append((kind, m.group(kind)))
         pos = m.end()
@@ -83,23 +83,23 @@ class _Parser:
     def take(self) -> tuple[str, str]:
         tok = self.peek()
         if tok is None:
-            raise FormulaError("syntax", "the formula ends too early")
+            raise MeasureFormulaError("syntax", "the formula ends too early")
         self.i += 1
         return tok
 
     def eat(self, op: str) -> None:
         tok = self.take()
         if tok != ("op", op):
-            raise FormulaError("syntax", f"expected {op!r}")
+            raise MeasureFormulaError("syntax", f"expected {op!r}")
 
     def node(self) -> None:
         self.nodes += 1
         if self.nodes > MAX_NODES:
-            raise FormulaError("too_complex", "the formula is too complex", max=MAX_NODES)
+            raise MeasureFormulaError("too_complex", "the formula is too complex", max=MAX_NODES)
 
     def expr(self, depth: int) -> tuple:
         if depth > MAX_DEPTH:
-            raise FormulaError("too_complex", "the formula is nested too deeply", max=MAX_DEPTH)
+            raise MeasureFormulaError("too_complex", "the formula is nested too deeply", max=MAX_DEPTH)
         left = self.term(depth)
         while self.peek() in (("op", "+"), ("op", "-")):
             op = self.take()[1]
@@ -129,18 +129,18 @@ class _Parser:
         if kind == "op" and val == "[":
             tok = self.take()
             if tok[0] != "name":
-                raise FormulaError("syntax", "a measure key goes between [ and ]")
+                raise MeasureFormulaError("syntax", "a measure key goes between [ and ]")
             self.eat("]")
             return ("ref", tok[1])
         if kind == "name":
             if self.peek() == ("op", "("):
                 return self.call(val, depth)
             return ("ref", val)
-        raise FormulaError("syntax", "unexpected symbol")
+        raise MeasureFormulaError("syntax", "unexpected symbol")
 
     def call(self, name: str, depth: int) -> tuple:
         if name not in FUNCS:
-            raise FormulaError("unknown_function", "unknown function", name=name[:30])
+            raise MeasureFormulaError("unknown_function", "unknown function", name=name[:30])
         self.eat("(")
         args: list[tuple] = []
         if self.peek() != ("op", ")"):
@@ -151,16 +151,16 @@ class _Parser:
         self.eat(")")
         lo, hi = FUNCS[name]
         if not lo <= len(args) <= hi:
-            raise FormulaError("arguments", "wrong number of arguments", name=name)
+            raise MeasureFormulaError("arguments", "wrong number of arguments", name=name)
         if name in ("rolling", "rolling_avg"):
             n = args[1]
             if n[0] != "num" or n[1] != int(n[1]) or not MIN_WINDOW <= n[1] <= MAX_WINDOW:
-                raise FormulaError("window", "the window is a whole number of periods", name=name, min=MIN_WINDOW, max=MAX_WINDOW)
+                raise MeasureFormulaError("window", "the window is a whole number of periods", name=name, min=MIN_WINDOW, max=MAX_WINDOW)
             args[1] = ("num", float(int(n[1])))
         if name == "round" and len(args) == 2:
             n = args[1]
             if n[0] != "num" or n[1] != int(n[1]) or not 0 <= n[1] <= 6:
-                raise FormulaError("arguments", "round takes 0 to 6 decimals", name=name)
+                raise MeasureFormulaError("arguments", "round takes 0 to 6 decimals", name=name)
         return ("fn", name, args)
 
 
@@ -168,7 +168,7 @@ def parse(text: str) -> tuple:
     p = _Parser(_tokens(text))
     tree = p.expr(0)
     if p.peek() is not None:
-        raise FormulaError("syntax", "unexpected text after the formula")
+        raise MeasureFormulaError("syntax", "unexpected text after the formula")
     return tree
 
 
