@@ -14,5 +14,229 @@
   "hpoTrial": {
     "title": "Trial",
     "body": "One attempt with one combination of settings. The table lists each trial, its settings and its result, so you can see what worked."
+  },
+  "expPlan": {
+    "title": "Run plan",
+    "body": "What the run does: compare many models, train one, search preprocessing together with models, or only prepare the data. Compare is the usual start."
+  },
+  "expModel": {
+    "title": "Model",
+    "body": "The algorithm to train when you pick a single model. Models marked unavailable need a package that is not installed on this server."
+  },
+  "expDeleteConfirm": {
+    "title": "Type the name to confirm",
+    "body": "Deleting removes the experiment with all its runs, trials and comments, and cannot be undone. Typing its name prevents accidents."
+  },
+  "fcHoldout": {
+    "title": "Forecast vs. actual",
+    "body": "The model predicts a stretch of time it did not see in training, and the line is compared with what really happened. A close match means it forecasts well."
+  },
+  "fcDecomposition": {
+    "title": "Decomposition",
+    "body": "Splits the series into trend (long-run direction), seasonality (repeating pattern) and what is left. It shows what drives the numbers and whether seasons are real."
+  },
+  "fcResiduals": {
+    "title": "Residuals",
+    "body": "The gaps between predictions and reality. They should look like random noise around zero; patterns mean the model is missing something."
+  },
+  "fcAcf": {
+    "title": "Autocorrelation (ACF)",
+    "body": "How much a value resembles values from earlier steps, per lag. Bars outside the band show a real link, such as a weekly rhythm."
+  },
+  "fcPacf": {
+    "title": "Partial autocorrelation (PACF)",
+    "body": "Like ACF but removes the effect of the steps in between, so it shows the direct link to each earlier step. Useful to choose how many past values to use."
+  },
+  "startQuestion": {
+    "title": "Start with a question",
+    "body": "Pick the business question you want answered. The app tells you what data it needs, trains models for you and explains the answer in plain words."
+  },
+  "startUseCase": {
+    "title": "Use cases",
+    "body": "Ready-made setups for specific problems with preset options. Use them when you already know the model type you want to train."
+  },
+  "startColumnRole": {
+    "title": "Column role",
+    "body": "Tell the app which column of your file plays this part, such as customer id, date or amount. A wrong match gives wrong results, so check names and examples."
+  },
+  "anColumnPair": {
+    "title": "Column to compare",
+    "body": "One of the columns the test uses. Pick the column that holds the values you want to compare; the test reads them row by row."
+  },
+  "anCovariates": {
+    "title": "Covariates",
+    "body": "Extra columns that also affect the result, such as age or season. Including them removes their effect so the main comparison is fairer. Separate names with commas."
+  },
+  "anDateColumn": {
+    "title": "Date column",
+    "body": "The column with the date or time of each row. The analysis orders the rows by it to follow the series over time."
+  },
+  "anEventColumn": {
+    "title": "Event column",
+    "body": "A column with 1 when the event happened (for example the customer left) and 0 when it has not happened yet. It tells the analysis which rows ended in the event."
+  },
+  "anGroupColumn": {
+    "title": "Group column",
+    "body": "The column that splits rows into groups to compare, such as plan type or region. Leave it empty when the analysis applies to all rows together."
+  },
+  "anGroupingColumn": {
+    "title": "Grouping column",
+    "body": "The category column that defines the groups to compare. Each distinct value becomes one group."
+  },
+  "anHorizon": {
+    "title": "Horizon",
+    "body": "How far ahead to forecast, counted in periods of your data (days, weeks, months). A longer horizon is less certain."
+  },
+  "anMeasureColumn": {
+    "title": "Measure column",
+    "body": "The numeric column you want to compare between groups, such as order value or time to deliver."
+  },
+  "anName": {
+    "title": "Analysis name",
+    "body": "A short name to find this analysis later in the list. It does not change the result."
+  },
+  "anOrder": {
+    "title": "Order (p,d,q)",
+    "body": "Three whole numbers that shape an ARIMA forecast: how many past values it uses, how many times it differences the series to remove trend, and how many past errors it uses. If unsure, try 1,1,1."
+  },
+  "anParameters": {
+    "title": "Parameters",
+    "body": "The columns and options this type of analysis needs. Required ones must be filled before you can preview or save."
+  },
+  "anPredictors": {
+    "title": "Predictors",
+    "body": "The columns used to explain the response column. Separate names with commas. Use columns you would know before the outcome happens."
+  },
+  "anResponse": {
+    "title": "Response column",
+    "body": "The column you want to explain or predict. The other columns are compared against it."
+  },
+  "anSeriesColumn": {
+    "title": "Series column",
+    "body": "A column that identifies separate series, such as one per product or store. Each value is forecast on its own."
+  },
+  "anTimeColumn": {
+    "title": "Time column",
+    "body": "How long each row was observed, until the event or until observation stopped. Use the same unit for every row, for example days."
+  },
+  "anValueColumn": {
+    "title": "Value column",
+    "body": "The numeric column to forecast, such as daily sales."
+  },
+  "cfFixed": {
+    "title": "Keep fixed",
+    "body": "Features the search must not change. Locked ones cannot be changed in real life or are protected. Fixing more features gives advice that is easier to act on."
+  },
+  "cfMaxChanges": {
+    "title": "Maximum changes",
+    "body": "The most features the search may change at once. Fewer changes are simpler to act on but may not reach the goal."
+  },
+  "cfWanted": {
+    "title": "Wanted outcome",
+    "body": "The result you would like the model to give for this row. The search looks for the smallest changes that get there."
+  },
+  "designerAction": {
+    "title": "Suggested action",
+    "body": "The next step the assistant recommends. It is advice only: nothing runs until you approve it."
+  },
+  "designerConfig": {
+    "title": "Suggested configuration",
+    "body": "The settings the assistant proposes, as JSON. Review them; you choose whether to use them to create the experiment."
+  },
+  "designerDataset": {
+    "title": "Dataset",
+    "body": "The table the assistant looks at to design the experiment. It reads column names and types to suggest settings."
+  },
+  "designerGoal": {
+    "title": "Goal",
+    "body": "Describe in plain words what you want to know or predict. The clearer the goal, the better the suggested settings."
+  },
+  "designerReasoning": {
+    "title": "Reasoning",
+    "body": "Why the assistant suggests this. Use it to check that it understood your goal and your data."
+  },
+  "designerRisk": {
+    "title": "Risk flags",
+    "body": "Things that could make the result misleading, such as too few rows or a column that leaks the answer. Look at them before you train."
+  },
+  "fairAttributeName": {
+    "title": "Set name",
+    "body": "A name for the sensitive attribute you define, such as Age band. It labels the group comparison in the report."
+  },
+  "fairCustomGroups": {
+    "title": "Custom groups",
+    "body": "Define your own groups by rules on columns, for example age 65 or more. The report then compares outcomes between them."
+  },
+  "fairGroupLabel": {
+    "title": "Group name",
+    "body": "The name shown for this group in the results, such as Over 65."
+  },
+  "fairRule": {
+    "title": "Group rule",
+    "body": "A condition on a column. A row belongs to the group when all its rules are true. Use \"in\" with a comma-separated list for several values."
+  },
+  "forecastRetailEvents": {
+    "title": "Retail events",
+    "body": "Adds known shopping peaks such as Black Friday or Christmas to the forecast, so those spikes are not mistaken for noise."
+  },
+  "hpoChoices": {
+    "title": "Choices",
+    "body": "The values the search may pick from, separated by commas. Only these are tried."
+  },
+  "hpoParamName": {
+    "title": "Setting name",
+    "body": "The exact name of the model setting to search, such as learning_rate. A wrong name makes the trial fail."
+  },
+  "hpoParamType": {
+    "title": "Setting type",
+    "body": "Decimal number, whole number, a list of choices or true/false. It decides how values are drawn."
+  },
+  "hpoRangeBound": {
+    "title": "Range limit",
+    "body": "The lowest and highest value the search may try. A wide range explores more; a narrow one is faster to settle."
+  },
+  "hpoSpace": {
+    "title": "Search space",
+    "body": "The settings the search may change and the allowed values for each. It only tries combinations inside this space."
+  },
+  "hpoWhen": {
+    "title": "Only when",
+    "body": "Makes this setting count only if another setting has certain values, for example a kernel option only for one algorithm. It avoids useless combinations."
+  },
+  "newExpName": {
+    "title": "Experiment name",
+    "body": "A short name to find this experiment later. It does not affect the training."
+  },
+  "optConstraintValue": {
+    "title": "Limit value",
+    "body": "The largest value the constrained metric may have. Trials above it are marked as breaking a limit and are not chosen as best."
+  },
+  "optDirection": {
+    "title": "Direction",
+    "body": "Maximize when a higher score is better, such as accuracy. Minimize when lower is better, such as error."
+  },
+  "optMaxTrials": {
+    "title": "Maximum trials",
+    "body": "The most attempts the search will make. More trials can find better settings but cost more time."
+  },
+  "optMetric": {
+    "title": "Metric",
+    "body": "The score the search tries to improve. Pick the one that matches what matters for your use."
+  },
+  "optName": {
+    "title": "Study name",
+    "body": "A short name to find this search later in the list."
+  },
+  "optParallelism": {
+    "title": "Parallel trials",
+    "body": "How many trials run at the same time. More is faster but uses more compute, and later trials learn less from earlier ones."
+  },
+  "optTimeout": {
+    "title": "Time limit",
+    "body": "The most minutes the search may run. It stops when this or the trial limit is reached, whichever comes first. Empty means no time limit."
+  },
+  "tuneIterations": {
+    "title": "Iterations",
+    "body": "How many random combinations of settings are tried. More iterations cover more options but take longer."
   }
 }

@@ -160,9 +160,12 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
         {canWrite && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="sm:col-span-3">
-              <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-source">
+              <div className="flex items-center gap-1">
+                <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-source">
                 {t('backtest.dataset')}
               </label>
+                <HelpTip id="data.btDataset" />
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   id="bt-source"
@@ -193,9 +196,12 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-target">
+              <div className="flex items-center gap-1">
+                <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-target">
                 {t('backtest.target')}
               </label>
+                <HelpTip id="data.btTarget" />
+              </div>
               <input
                 id="bt-target"
                 className={INPUT}
@@ -205,9 +211,12 @@ export function BacktestPanel({ target, workspaceId, canWrite, disabled }: Backt
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-positive">
+              <div className="flex items-center gap-1">
+                <label className="mb-1 block text-[12px] text-ink-500" htmlFor="bt-positive">
                 {t('backtest.positive')}
               </label>
+                <HelpTip id="data.btPositive" />
+              </div>
               <input
                 id="bt-positive"
                 className={INPUT}

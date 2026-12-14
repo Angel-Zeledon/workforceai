@@ -11,6 +11,7 @@
  * Nothing here is a new engine: every call goes to a route the expert pages
  * already use. Progress (ids only) is remembered per user and workspace.
  */
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -220,11 +221,11 @@ export function StartFlow() {
       {!question ? (
         <section aria-labelledby="start-pick" className="space-y-3">
           <h2 id="start-pick" className="text-base font-semibold text-ink-900 dark:text-ink-50">
-            {t('start.pickTitle')}
+            <WithHelp id="analysis.startQuestion">{t('start.pickTitle')}</WithHelp>
           </h2>
           <QuestionCards wsId={wsId} onPick={pick} />
           <p className="text-[13px] text-ink-500 dark:text-ink-400">
-            {t('start.expertHint')}{' '}
+            {t('start.expertHint')} <HelpTip id="analysis.startUseCase" />{' '}
             <Link className="text-accent-700 hover:underline dark:text-accent-400" to={`/workspaces/${wsId}/use-cases`}>
               {t('start.expertCases')}
             </Link>

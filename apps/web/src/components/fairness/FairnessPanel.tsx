@@ -3,6 +3,7 @@
  * The person picks protected attributes; the server returns per-group numbers,
  * gap measures with ok / review / risk verdicts, and honest hints. Nothing is applied.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Scale, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -132,9 +133,8 @@ export function FairnessPanel({ runId, trialId }: { runId: string; trialId: stri
           ))}
         </div>
         {data.task === 'classification' && (data.classes?.length ?? 0) > 0 && (
-          <label className="mt-3 flex items-center gap-2 text-sm">
-            {t('fairness.positive')} <HelpTip id="runs.fairnessSelection" />
-            <select
+          <HelpLabel help="runs.fairnessSelection" label={<>{t('fairness.positive')}</>} className="mt-3 flex items-center gap-2 text-sm">
+<select
               className="input w-auto min-w-[8rem] py-1 text-sm"
               value={positive || data.default_positive_class || ''}
               onChange={(e) => setPositive(e.target.value)}
@@ -145,7 +145,7 @@ export function FairnessPanel({ runId, trialId }: { runId: string; trialId: stri
                 </option>
               ))}
             </select>
-          </label>
+</HelpLabel>
         )}
         <div className="mt-3 flex items-center gap-3">
           <Button

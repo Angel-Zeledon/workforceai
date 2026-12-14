@@ -8,6 +8,7 @@
  * pipeline" button does the validated create.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, Sparkles, X } from 'lucide-react';
@@ -199,9 +200,9 @@ export function CopilotBox({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="field" htmlFor="copilot-task">
+              <HelpLabel htmlFor="copilot-task" help="studio.cpTask">
                 {t('list.taskLabel')}
-              </label>
+              </HelpLabel>
               <Select
                 id="copilot-task"
                 value={task}
@@ -217,9 +218,9 @@ export function CopilotBox({
             </div>
             {needsTarget && (
               <div>
-                <label className="field" htmlFor="copilot-target">
+                <HelpLabel htmlFor="copilot-target" help="studio.cpTarget">
                   {t('management.targetLabel')}
-                </label>
+                </HelpLabel>
                 <Select
                   id="copilot-target"
                   value={target}

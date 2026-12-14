@@ -3,6 +3,7 @@
  * raw request body, with name, framework, optional signature JSON, GPU flag
  * and whether to add it to the registry in the query (API contract).
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -103,9 +104,9 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="field" htmlFor="pkg-name">
+            <HelpLabel htmlFor="pkg-name" help="training.trnPkgName">
               {t('pkg.importDialog.name')}
-            </label>
+            </HelpLabel>
             <input
               id="pkg-name"
               className="input"
@@ -157,9 +158,9 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
         </div>
         <div className="flex flex-col gap-2 text-sm text-ink-800 dark:text-ink-100">
           <div>
-            <label className="field" htmlFor="pkg-env">
+            <HelpLabel htmlFor="pkg-env" help="training.environment">
               {t('env.picker.servePick')}
-            </label>
+            </HelpLabel>
             <EnvironmentPicker
               wsId={wsId}
               id="pkg-env"
@@ -168,14 +169,14 @@ export function ImportPackageDialog({ open, wsId, onClose, onImported }: ImportP
               emptyLabel={t('env.picker.serveNone')}
             />
           </div>
-          <label className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2">
             <input type="checkbox" checked={gpu} onChange={(e) => setGpu(e.target.checked)} />
             {t('pkg.importDialog.gpu')}
-          </label>
-          <label className="flex items-center gap-2">
+          </label><HelpTip id="training.trnPkgGpu" /></span>
+          <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2">
             <input type="checkbox" checked={register} onChange={(e) => setRegister(e.target.checked)} />
             {t('pkg.importDialog.register')}
-          </label>
+          </label><HelpTip id="training.trnPkgRegister" /></span>
         </div>
         <p className="flex items-start gap-2 text-xs text-ink-500 dark:text-ink-400">
           <ShieldCheck size={14} className="mt-0.5 shrink-0" aria-hidden />

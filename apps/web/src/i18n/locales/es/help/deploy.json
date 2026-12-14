@@ -552,5 +552,361 @@
   "crmReasons": {
     "title": "Motivos en el CRM",
     "body": "Cuando el despliegue tiene los códigos de motivo activados, cada 'no' recibe también sus motivos principales (código: texto) en este campo. Al resto se le vacía, así ningún motivo antiguo se queda en una persona."
+  },
+  "pubFormTitle": {
+    "title": "Título del formulario",
+    "body": "El encabezado que ve la gente arriba del formulario público. Di para qué sirve, por ejemplo \"Consulta tu oferta\", así los visitantes saben que es la página correcta."
+  },
+  "pubFormDescription": {
+    "title": "Descripción del formulario",
+    "body": "Un texto corto bajo el título con qué completar y qué significa la respuesta. Que sea claro y sin prometer más de lo que el modelo puede dar."
+  },
+  "pubDecisionLimit": {
+    "title": "Umbral de decisión",
+    "body": "La puntuación a la que la respuesta cambia de un resultado al otro. Súbelo para decir sí menos veces y con más seguridad; bájalo para decir sí más veces."
+  },
+  "pubDecisionText": {
+    "title": "Texto de la respuesta",
+    "body": "La frase que ve el visitante para este resultado. Escribe qué pasa después, con palabras que entienda un cliente, no la puntuación del modelo."
+  },
+  "rcInputs": {
+    "title": "Columnas de entrada",
+    "body": "Las columnas de datos a las que apunta esta razón. Cuando una de ellas impulsa una decisión, se muestra el texto de esa razón."
+  },
+  "rcText": {
+    "title": "Texto de la razón",
+    "body": "La frase que ve la persona en este idioma cuando aplica la razón. Escríbela en palabras simples y sin nombres internos de columnas."
+  },
+  "valSeverity": {
+    "title": "Gravedad",
+    "body": "Qué tan serio es el hallazgo. Alta significa corregir antes de confiar en el modelo; baja es una nota. Define con qué urgencia hay que actuar."
+  },
+  "valDue": {
+    "title": "Fecha límite",
+    "body": "El día en que debe atenderse el hallazgo. Los hallazgos abiertos que la pasan destacan para que no se olviden."
+  },
+  "valDecision": {
+    "title": "Decisión de validación",
+    "body": "El veredicto del validador sobre el modelo: aprobar, aprobar con condiciones o rechazar. Se registra con tu nombre y no se edita después."
+  },
+  "valRationale": {
+    "title": "Justificación",
+    "body": "Por qué decidiste así, con tus palabras. Los revisores y auditores futuros la leen para entender la decisión."
+  },
+  "monRuleName": {
+    "title": "Nombre de la regla",
+    "body": "Una etiqueta que reconozcas en la lista de alertas, como \"Deriva del modelo de bajas\". También aparece en el mensaje que se envía."
+  },
+  "monDeployment": {
+    "title": "Despliegue",
+    "body": "El despliegue que vigila esta regla. Déjalo vacío para aplicar la regla a todos los despliegues del espacio."
+  },
+  "monMetric": {
+    "title": "Métrica",
+    "body": "El número que vigila la regla, como tasa de error, latencia o deriva. Elige el que te avise de que el modelo empieza a fallar."
+  },
+  "monComparator": {
+    "title": "Comparación",
+    "body": "Si la alerta salta cuando la métrica sube o baja del umbral. Usa \"mayor\" para errores y \"menor\" para puntuaciones de calidad."
+  },
+  "monThreshold": {
+    "title": "Umbral",
+    "body": "El valor que dispara la alerta. Empieza cerca de lo que consideras un problema: muy ajustado avisa por ruido, muy holgado avisa tarde."
+  },
+  "monOpenAfter": {
+    "title": "Abrir tras",
+    "body": "Cuántas comprobaciones seguidas deben pasar el umbral antes de abrir la alerta. Un número mayor evita falsas alarmas por una lectura rara."
+  },
+  "monCloseAfter": {
+    "title": "Cerrar tras",
+    "body": "Cuántas comprobaciones seguidas deben volver a lo normal antes de cerrar la alerta. Evita que la alerta se abra y cierre sin parar."
+  },
+  "monRetrain": {
+    "title": "Reentrenar con la alerta",
+    "body": "Si está activo, una alerta abierta también inicia una propuesta de reentrenamiento. El modelo nuevo se compara antes de reemplazar nada."
+  },
+  "monEnabled": {
+    "title": "Regla activa",
+    "body": "Desactívala para pausar la regla sin borrarla. No se generan alertas mientras esté apagada."
+  },
+  "srvStartFrom": {
+    "title": "Empezar desde",
+    "body": "Dónde empieza a leer un consumidor nuevo: desde el mensaje más antiguo o solo los nuevos. Elige el más antiguo para procesar el historial, el nuevo para ignorarlo."
+  },
+  "srvMaxBatch": {
+    "title": "Tamaño máximo de lote",
+    "body": "Cuántos mensajes se puntúan juntos en una llamada. Lotes mayores son más rápidos por mensaje pero usan más memoria y retrasan el primer resultado."
+  },
+  "srvMaxRate": {
+    "title": "Máximo de mensajes por segundo",
+    "body": "Un tope a la velocidad de lectura de mensajes. Protege al modelo y a los sistemas siguientes de una avalancha repentina. Vacío es sin tope."
+  },
+  "actDestKind": {
+    "title": "Tipo de destino",
+    "body": "A dónde van los mensajes: una dirección web (webhook), Slack, correo o Telegram. El tipo define qué datos debes completar abajo."
+  },
+  "actDestName": {
+    "title": "Nombre del destino",
+    "body": "Un nombre para reconocer este destino cuando lo elijas en una regla de acción, como \"Slack de ventas\"."
+  },
+  "actDestUrl": {
+    "title": "Dirección",
+    "body": "La dirección web que recibe el mensaje. Debe ser accesible desde este servidor y conviene que use https."
+  },
+  "actBotToken": {
+    "title": "Token del bot",
+    "body": "La clave que permite a mymlflow enviar como tu bot de Telegram. Crea el bot con BotFather y pega su token; se guarda cifrado."
+  },
+  "actChatId": {
+    "title": "ID del chat",
+    "body": "El número que identifica el chat o grupo de Telegram al que escribir. El bot ya debe ser miembro."
+  },
+  "recName": {
+    "title": "Nombre del recomendador",
+    "body": "Un nombre para reconocer este recomendador, por ejemplo \"Venta cruzada 2026\". Es solo una etiqueta."
+  },
+  "recSource": {
+    "title": "Datos de compras",
+    "body": "La tabla con una fila por compra o interacción. El recomendador aprende de ella qué clientes compran qué productos."
+  },
+  "recUserCol": {
+    "title": "Columna de cliente",
+    "body": "La columna que identifica quién compró. Las recomendaciones se generan por cada valor de esta columna."
+  },
+  "recItemCol": {
+    "title": "Columna de producto",
+    "body": "La columna que identifica qué se compró. Son los artículos que se pueden recomendar."
+  },
+  "recValueCol": {
+    "title": "Columna de cantidad",
+    "body": "Opcional. Cuánto se compró o qué tan fuerte fue la interacción. Déjala vacía para contar cada fila una vez."
+  },
+  "recTimeCol": {
+    "title": "Columna de fecha",
+    "body": "Opcional. Cuándo ocurrió. Con ella pesan más las compras recientes y se pueden reservar los últimos días para medir la calidad."
+  },
+  "recMethod": {
+    "title": "Método",
+    "body": "Cómo se calculan las recomendaciones: según lo que compraron clientes parecidos, artículos comprados juntos o solo los más vendidos. Empieza con el predeterminado."
+  },
+  "schName": {
+    "title": "Nombre de la programación",
+    "body": "Un nombre para reconocer esta predicción programada en la lista, como \"Puntuación semanal de bajas\"."
+  },
+  "schSource": {
+    "title": "Datos a puntuar",
+    "body": "La fuente de datos cuyas filas se puntúan cada vez. Se vuelve a leer en cada ejecución, así que las filas nuevas se incluyen solas."
+  },
+  "schFrequency": {
+    "title": "Frecuencia",
+    "body": "Cada cuánto se ejecuta: cada hora, a diario, semanal o mensual. Elige el ritmo con el que la respuesta es útil, no el más rápido."
+  },
+  "schWeekday": {
+    "title": "Día de la semana",
+    "body": "En qué día de la semana ocurre la ejecución semanal."
+  },
+  "schDayOfMonth": {
+    "title": "Día del mes",
+    "body": "En qué día del mes ocurre la ejecución. Los días 29 a 31 se omiten en meses más cortos, así que conviene usar del 1 al 28."
+  },
+  "schHour": {
+    "title": "Hora",
+    "body": "La hora del día en que empieza la ejecución, en la zona horaria elegida para la programación."
+  },
+  "vrNotify": {
+    "title": "Avisar si cambia",
+    "body": "Envía un aviso cuando un semáforo empeora, por ejemplo de verde a amarillo, para no tener que abrir el informe."
+  },
+  "vrSource": {
+    "title": "Origen de datos de monitoreo",
+    "body": "De dónde salen los datos nuevos en cada revisión: las predicciones registradas por un despliegue o una fuente de datos que elijas."
+  },
+  "vrLookback": {
+    "title": "Ventana de revisión",
+    "body": "Cuántos días recientes de datos usa cada revisión. Más corta reacciona antes pero es más ruidosa; más larga es más estable pero tarda en notar cambios."
+  },
+  "vrDataSource": {
+    "title": "Fuente de datos",
+    "body": "La tabla con las filas nuevas que se comparan con los datos con que se entrenó el modelo."
+  },
+  "vrTarget": {
+    "title": "Columna del resultado real",
+    "body": "La columna con lo que realmente ocurrió. Con ella se puede revisar la calidad a lo largo del tiempo, no solo la deriva de las entradas."
+  },
+  "llmMaxTokens": {
+    "title": "Máximo de tokens de salida",
+    "body": "La respuesta más larga que el modelo puede escribir. Un tope hace predecibles el costo y la latencia; muy bajo corta las respuestas a medias."
+  },
+  "llmRate": {
+    "title": "Solicitudes por minuto",
+    "body": "Un límite de llamadas por minuto a este endpoint. Protege tu cuota y tu factura con el proveedor de un trabajo descontrolado."
+  },
+  "llmEnabled": {
+    "title": "Endpoint activo",
+    "body": "Desactívalo para dejar de usar este endpoint sin borrarlo. Lo que dependa de él fallará o usará su alternativa."
+  },
+  "llmProviderName": {
+    "title": "Nombre del proveedor",
+    "body": "Una etiqueta para este proveedor en las listas, por ejemplo \"Gateway de la empresa\". No se envía al proveedor."
+  },
+  "genaiPromptName": {
+    "title": "Nombre del prompt",
+    "body": "El nombre con el que otras personas y el código encuentran este prompt. Que sea corto y estable; cambiarlo después rompe referencias."
+  },
+  "genaiPromptDescription": {
+    "title": "Descripción del prompt",
+    "body": "Para qué sirve el prompt y cuándo usarlo. Ayuda a tus compañeros a elegir el correcto."
+  },
+  "genaiTemplate": {
+    "title": "Plantilla",
+    "body": "El texto que se envía al modelo. Pon las variables entre dobles llaves, como {{cliente}}, y se rellenan al llamar."
+  },
+  "genaiRole": {
+    "title": "Rol del mensaje",
+    "body": "Quién habla: system fija reglas y tono, user es la pregunta y assistant es un ejemplo de respuesta."
+  },
+  "genaiCommit": {
+    "title": "Mensaje de la versión",
+    "body": "Una nota corta sobre qué cambió en esta versión. Aparece en el historial para distinguir versiones."
+  },
+  "genaiJudgeName": {
+    "title": "Nombre del juez",
+    "body": "Un nombre para esta evaluación, mostrado junto a sus puntuaciones para poder comparar varios jueces."
+  },
+  "trcSearch": {
+    "title": "Buscar",
+    "body": "Busca el texto en las entradas y salidas de las trazas. Úsalo para encontrar una conversación o un mensaje de error concreto."
+  },
+  "trcStatus": {
+    "title": "Filtro de estado",
+    "body": "Muestra solo las trazas que terminaron bien o con error."
+  },
+  "trcSource": {
+    "title": "Filtro de origen",
+    "body": "Muestra solo las trazas de un lugar, como tu código, un gateway o una importación."
+  },
+  "trcKind": {
+    "title": "Filtro de tipo",
+    "body": "Muestra solo un tipo de paso, como llamadas al modelo o a herramientas."
+  },
+  "trcFeedback": {
+    "title": "Filtro de valoración",
+    "body": "Muestra trazas con pulgar arriba, pulgar abajo o sin valorar, para revisar las que no gustaron."
+  },
+  "trcRange": {
+    "title": "Rango de fechas",
+    "body": "Limita la lista a las trazas iniciadas dentro de estas fechas."
+  },
+  "trcMinMs": {
+    "title": "Duración mínima",
+    "body": "Muestra solo las trazas que tardaron al menos estos milisegundos. Sirve para encontrar las lentas."
+  },
+  "genaiOnlineName": {
+    "title": "Nombre de la evaluación",
+    "body": "Un nombre para esta evaluación en línea, mostrado en su gráfica de puntuación y en las alertas."
+  },
+  "genaiHeuristicParam": {
+    "title": "Valor de la comprobación",
+    "body": "El valor que usa la comprobación por reglas, como el texto a buscar o la longitud máxima."
+  },
+  "genaiService": {
+    "title": "Nombre del servicio",
+    "body": "El nombre con que tu app se identifica al enviar trazas. Solo se incluyen las trazas con este nombre."
+  },
+  "genaiSource": {
+    "title": "Origen de trazas",
+    "body": "Limita a las trazas que llegan de un origen, como tu código o una importación. Déjalo vacío para incluir todas."
+  },
+  "genaiMinSamples": {
+    "title": "Mínimo de muestras",
+    "body": "Cuántas trazas puntuadas hacen falta antes de que la alerta pueda saltar. Evita alarmas por los primeros resultados."
+  },
+  "genaiOnlineEnabled": {
+    "title": "Evaluación activa",
+    "body": "Desactívala para dejar de puntuar trazas nuevas. Las puntuaciones existentes se conservan."
+  },
+  "genaiAllApps": {
+    "title": "Aplicar a todas las apps",
+    "body": "Si está activo, el ajuste cubre todas las apps que envían trazas. Desactívalo para definirlo por servicio."
+  },
+  "genaiMaskName": {
+    "title": "Nombre de la regla",
+    "body": "Una etiqueta para esta regla de enmascarado, para reconocerla en la lista."
+  },
+  "genaiMaskPattern": {
+    "title": "Patrón",
+    "body": "Una expresión regular que coincide con el texto a ocultar, como un correo o un número de tarjeta. Pruébala con una muestra antes de confiar en ella."
+  },
+  "genaiMaskReplacement": {
+    "title": "Reemplazo",
+    "body": "Lo que se guarda en lugar del texto encontrado, como [EMAIL]. El original nunca se conserva."
+  },
+  "genaiMaskEnabled": {
+    "title": "Regla activa",
+    "body": "Desactívala para dejar de aplicar esta regla a trazas nuevas. Las ya guardadas no cambian."
+  },
+  "llmRunLabel": {
+    "title": "Etiqueta de la ejecución",
+    "body": "Un nombre para esta ejecución para encontrarla luego y compararla con otras."
+  },
+  "llmSystemPrompt": {
+    "title": "Prompt de sistema",
+    "body": "Instrucciones fijas que recibe el modelo antes de cada caso, como su rol y tono. Usa el mismo para comparar modelos con justicia."
+  },
+  "llmCheckContains": {
+    "title": "Texto que debe incluir",
+    "body": "La respuesta pasa solo si incluye este texto. Útil para datos que deben aparecer."
+  },
+  "llmCheckPattern": {
+    "title": "Patrón a cumplir",
+    "body": "Una expresión regular que la respuesta debe cumplir, como el formato de una fecha o un id."
+  },
+  "llmCheckSchema": {
+    "title": "Esquema JSON",
+    "body": "Una descripción del JSON que debe tener la respuesta. Falla si no es JSON válido o no encaja."
+  },
+  "llmCheckTol": {
+    "title": "Tolerancia",
+    "body": "Cuánto puede alejarse una respuesta numérica del valor esperado y aun así pasar: la absoluta es una cantidad fija y la relativa un porcentaje."
+  },
+  "llmTextCol": {
+    "title": "Columna de texto",
+    "body": "La columna con el texto que se envía al modelo, una fila por elemento a clasificar o resumir."
+  },
+  "llmRows": {
+    "title": "Filas a probar",
+    "body": "Cuántas filas se envían a cada modelo. Una muestra pequeña es barata y rápida; más filas dan una comparación más estable."
+  },
+  "chPercent": {
+    "title": "Porcentaje de tráfico",
+    "body": "El porcentaje de solicitudes que recibe el challenger. Un porcentaje pequeño limita el riesgo mientras reúnes evidencia."
+  },
+  "chLabel": {
+    "title": "Etiqueta del challenger",
+    "body": "Un nombre corto para este challenger, mostrado en la comparación para distinguir candidatos."
+  },
+  "bpFormats": {
+    "title": "Formatos de salida",
+    "body": "Los tipos de archivo a generar con las filas puntuadas. Elige los que puedan abrir quienes o lo que los reciba."
+  },
+  "exportModel": {
+    "title": "Modelo a exportar",
+    "body": "El modelo cuyos archivos se empaquetan. Exporta el que pienses desplegar."
+  },
+  "schEmail": {
+    "title": "Enviar por correo",
+    "body": "Envía los resultados por correo a las personas que elijas cada vez que corre la programación. Solo aparecen quienes aceptaron recibirlos."
+  },
+  "monAutoRetrain": {
+    "title": "Reentrenamiento automático",
+    "body": "Permite reentrenar el modelo según una programación. Un modelo nuevo solo reemplaza al actual si lo supera por el margen que definas."
+  },
+  "rmDeploySlug": {
+    "title": "Nombre del endpoint",
+    "body": "El nombre corto que forma la dirección de predicción, con minúsculas, números y guiones. Otro despliegue de este espacio no puede reusarlo."
+  },
+  "apprComment": {
+    "title": "Comentario de la decisión",
+    "body": "Una nota que explica tu aprobación o rechazo. Se guarda con la decisión para encontrar el motivo después."
   }
 }

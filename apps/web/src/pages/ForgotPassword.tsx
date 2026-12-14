@@ -1,3 +1,4 @@
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -54,9 +55,9 @@ export function ForgotPassword() {
           className="card space-y-5"
         >
           <div>
-            <label className="field" htmlFor="email">
+            <HelpLabel htmlFor="email" help="account.resetLink">
               {t('fields.email', { ns: 'common' })}
-            </label>
+            </HelpLabel>
             <input
               id="email"
               type="email"

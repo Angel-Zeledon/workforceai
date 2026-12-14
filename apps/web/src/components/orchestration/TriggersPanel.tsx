@@ -1,3 +1,5 @@
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orchestrationApi } from '@/api/endpoints';
@@ -117,10 +119,13 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
             <span className="flex-1" />
             {canWrite && (
               <>
-                <label className="flex items-center gap-1 small">
-                  <input type="checkbox" checked={tr.enabled} onChange={() => toggle.mutate(tr)} />
-                  {t('pipelines.triggers.enabled')}
-                </label>
+                <span className="inline-flex items-center gap-1">
+                  <label className="flex items-center gap-1 small">
+                    <input type="checkbox" checked={tr.enabled} onChange={() => toggle.mutate(tr)} />
+                    {t('pipelines.triggers.enabled')}
+                  </label>
+                  <HelpTip id="studio.orchTriggerEnabled" />
+                </span>
                 {(tr.kind === 'webhook' || tr.kind === 'git_push') && (
                   <button type="button" className="btn-secondary" onClick={() => rotate.mutate(tr.id)}>
                     {t('pipelines.triggers.rotate')}
@@ -143,9 +148,10 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
             if (valid) create.mutate();
           }}
         >
-          <h3 className="m-0 text-base font-semibold">{t('pipelines.triggers.new')}</h3>
-          <label className="field flex flex-col">
-            <span className="muted small">{t('pipelines.triggers.kind')}</span>
+          <h3 className="m-0 text-base font-semibold">
+            <WithHelp id="studio.orchTrigger">{t('pipelines.triggers.new')}</WithHelp>
+          </h3>
+<HelpLabel help="studio.orchTriggerKind" label={<span className="muted small">{t('pipelines.triggers.kind')}</span>} className="field flex flex-col">
             <select className="input" value={kind} onChange={(e) => setKind(e.target.value as TriggerKind)}>
               {TRIGGER_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -153,42 +159,36 @@ export function TriggersPanel({ pipelineId, canWrite }: { pipelineId: string; ca
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
           <p className="muted small m-0">{t(`pipelines.triggerHelp.${kind}`)}</p>
           {kind === 'schedule' && (
             <div className="grid grid-cols-2 gap-2">
-              <label className="field flex flex-col">
-                <span className="muted small">{t('pipelines.triggers.cron')}</span>
+<HelpLabel help="studio.orchCron" label={<span className="muted small">{t('pipelines.triggers.cron')}</span>} className="field flex flex-col">
                 <input className="input font-mono" placeholder="0 6 * * 1" value={form.cron} onChange={set('cron')} />
-              </label>
-              <label className="field flex flex-col">
-                <span className="muted small">{t('pipelines.triggers.everyMinutes')}</span>
+              </HelpLabel>
+<HelpLabel help="studio.orchEveryMinutes" label={<span className="muted small">{t('pipelines.triggers.everyMinutes')}</span>} className="field flex flex-col">
                 <input className="input" type="number" min={1} value={form.intervalMinutes} disabled={!!form.cron.trim()} onChange={set('intervalMinutes')} />
-              </label>
+              </HelpLabel>
             </div>
           )}
           {kind === 'data_arrival' && (
-            <label className="field flex flex-col">
-              <span className="muted small">{t('pipelines.triggers.dataSourceId')}</span>
+<HelpLabel help="studio.orchTriggerSource" label={<span className="muted small">{t('pipelines.triggers.dataSourceId')}</span>} className="field flex flex-col">
               <input className="input" value={form.dataSourceId} onChange={set('dataSourceId')} />
-            </label>
+            </HelpLabel>
           )}
           {kind === 'drift_alert' && (
-            <label className="field flex flex-col">
-              <span className="muted small">{t('pipelines.triggers.deploymentIdOptional')}</span>
+<HelpLabel help="studio.orchTriggerDeployment" label={<span className="muted small">{t('pipelines.triggers.deploymentIdOptional')}</span>} className="field flex flex-col">
               <input className="input" value={form.deploymentId} onChange={set('deploymentId')} />
-            </label>
+            </HelpLabel>
           )}
           {kind === 'git_push' && (
             <div className="grid grid-cols-2 gap-2">
-              <label className="field flex flex-col">
-                <span className="muted small">{t('pipelines.triggers.repoId')}</span>
+<HelpLabel help="studio.orchTriggerRepo" label={<span className="muted small">{t('pipelines.triggers.repoId')}</span>} className="field flex flex-col">
                 <input className="input" value={form.repoId} onChange={set('repoId')} />
-              </label>
-              <label className="field flex flex-col">
-                <span className="muted small">{t('pipelines.triggers.branches')}</span>
+              </HelpLabel>
+<HelpLabel help="studio.orchTriggerBranches" label={<span className="muted small">{t('pipelines.triggers.branches')}</span>} className="field flex flex-col">
                 <input className="input" value={form.branches} onChange={set('branches')} />
-              </label>
+              </HelpLabel>
             </div>
           )}
           {hasSecret && <p className="muted small m-0">{t('pipelines.triggers.secretNote')}</p>}

@@ -532,5 +532,217 @@
   "quotaIntegrations": {
     "title": "Cloud connections",
     "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "gitProvider": {
+    "title": "Git provider",
+    "body": "Where the repository lives, such as GitHub or GitLab. It decides how access is checked."
+  },
+  "gitUrl": {
+    "title": "Repository address",
+    "body": "The clone address of the repository, for example https://github.com/team/repo. Use https unless your setup needs SSH."
+  },
+  "gitBranch": {
+    "title": "Branch",
+    "body": "The branch to read from and publish to. Use a dedicated branch if you do not want to touch main."
+  },
+  "gitPrefix": {
+    "title": "Folder prefix",
+    "body": "A folder inside the repository where files are placed, so the project does not mix with other content."
+  },
+  "gitAutoPublish": {
+    "title": "Publish automatically",
+    "body": "When on, changes are pushed to the repository by themselves after each save. Off means you publish by hand."
+  },
+  "srvRuntimeName": {
+    "title": "Runtime name",
+    "body": "A name to recognise this runtime when choosing how a model is served."
+  },
+  "fbComment": {
+    "title": "Comment",
+    "body": "An optional note about why you gave this feedback. It helps whoever reviews the trace later."
+  },
+  "eqMinCalls": {
+    "title": "Minimum calls",
+    "body": "How many calls are needed before quality numbers are shown, so a handful of requests does not look like a trend."
+  },
+  "cliName": {
+    "title": "Client name",
+    "body": "The name of the customer you work for. It appears on their reports and shared links."
+  },
+  "cliContact": {
+    "title": "Contact name",
+    "body": "The person at the client you deal with. For your own reference; it is not shown to anyone else."
+  },
+  "cliEmail": {
+    "title": "Contact email",
+    "body": "Where to reach that person. Stored for your reference; nothing is sent to it automatically."
+  },
+  "cliColor": {
+    "title": "Client colour",
+    "body": "A colour in hex form, like #2563eb, used to brand this client's reports. Pick one that reads well on white."
+  },
+  "cliLinkLabel": {
+    "title": "Link label",
+    "body": "A note to tell this link apart from others, such as \"Q3 review\". Only you see it."
+  },
+  "cliLinkDays": {
+    "title": "Link validity",
+    "body": "How long the link works before it expires. Shorter is safer; you can always create a new one."
+  },
+  "cliAgencyName": {
+    "title": "Agency name",
+    "body": "Your own name or company as shown in the \"prepared by\" line of client reports."
+  },
+  "cstCpuHour": {
+    "title": "CPU price per hour",
+    "body": "What one CPU core costs for one hour. Used to turn compute time into money in cost reports; it does not bill anyone."
+  },
+  "cstGpuHour": {
+    "title": "GPU price per hour",
+    "body": "What one GPU costs for one hour. GPU time is usually the largest part of training cost."
+  },
+  "cstMemHour": {
+    "title": "Memory price per GB-hour",
+    "body": "What one gigabyte of memory costs for one hour."
+  },
+  "cstDefaultCores": {
+    "title": "Assumed CPU cores",
+    "body": "Cores assumed when a notebook or deployment does not report its size, so its cost can still be estimated."
+  },
+  "cstDefaultMem": {
+    "title": "Assumed memory (GB)",
+    "body": "Memory assumed when the size is not reported, used only for cost estimates."
+  },
+  "cstCurrency": {
+    "title": "Currency",
+    "body": "Three-letter code used to show costs, such as USD or EUR. Prices are not converted between currencies."
+  },
+  "cstPeriod": {
+    "title": "Period",
+    "body": "The time window the report covers: the current month or the last 30 or 90 days."
+  },
+  "cstGroupBy": {
+    "title": "Group by",
+    "body": "How costs are split: by project, user, kind of work and so on. Pick what answers who or what is spending."
+  },
+  "cstBudgetName": {
+    "title": "Budget name",
+    "body": "A label for this budget, such as \"Team ML monthly\"."
+  },
+  "cstBudgetScope": {
+    "title": "Budget scope",
+    "body": "What the budget watches: the whole workspace or one project, experiment or user. A narrower scope catches overspending sooner."
+  },
+  "cstBudgetScopeId": {
+    "title": "Scope identifier",
+    "body": "The id of the project, experiment or user the budget applies to. Copy it from that item's page."
+  },
+  "cstBudgetAmount": {
+    "title": "Budget amount",
+    "body": "The spending limit for the month, in the currency of your prices."
+  },
+  "cstWarnPct": {
+    "title": "Warning at (%)",
+    "body": "When spending reaches this share of the budget, an alert is raised before the limit is hit."
+  },
+  "cstIncludeLlm": {
+    "title": "Include language model spend",
+    "body": "Also count the cost of language model calls against this budget, not only compute time."
+  },
+  "kbUpload": {
+    "title": "Upload documents",
+    "body": "Files the assistant may answer from: PDF, Word, text or Markdown. They are split into passages and indexed. Upload only what everyone here may read."
+  },
+  "kbLibrary": {
+    "title": "Document library",
+    "body": "The documents indexed for questions. More documents give broader answers; remove outdated ones so answers do not cite old facts."
+  },
+  "auditExportFormat": {
+    "title": "Export format",
+    "body": "CSV opens in a spreadsheet; JSON keeps every field and suits other tools. Both contain the same events."
+  },
+  "auditExportFrom": {
+    "title": "From date",
+    "body": "The first day to include. Leave empty to start from the oldest event kept."
+  },
+  "auditExportTo": {
+    "title": "To date",
+    "body": "The last day to include. Leave empty to go up to now."
+  },
+  "auditExportAction": {
+    "title": "Action filter",
+    "body": "Only export events whose action matches this text, such as \"login\" or \"delete\". Empty exports everything in the dates."
+  },
+  "auditAction": {
+    "title": "Action filter",
+    "body": "Show only events whose action contains this text, such as \"create\" or \"delete\". Narrow it to find one change quickly."
+  },
+  "apiKeyWorkspace": {
+    "title": "Key workspace",
+    "body": "Limits the key to one workspace, so a leak cannot touch the others. Leave it on all workspaces only if the key really needs that reach."
+  },
+  "woNewOwner": {
+    "title": "New owner",
+    "body": "The member who will hold the workspace. Its limits are then counted on them, and only they can hand it over again."
+  },
+  "woInviteEmail": {
+    "title": "Invite by email",
+    "body": "Use this when the new owner is not a member yet. They get an offer by email and must accept it; until then you stay the owner."
+  },
+  "woRecoverReason": {
+    "title": "Reason",
+    "body": "Why ownership is being changed. It is written to the audit log so the change can be explained later."
+  },
+  "woLeave": {
+    "title": "Leave after transfer",
+    "body": "Also remove yourself from the workspace once the new owner accepts. If you stay, you keep your member role."
+  },
+  "woConfirm": {
+    "title": "Confirm the impact",
+    "body": "Tick it to confirm you read what changes: limits move to the new owner and secrets or connections may need to be set again."
+  },
+  "trkImportUrl": {
+    "title": "Server address",
+    "body": "The web address of the other tracking server to copy runs from, including https://."
+  },
+  "trkImportExperiments": {
+    "title": "Experiments to import",
+    "body": "Comma-separated experiment names or ids. Leave empty to import from all experiments you can read."
+  },
+  "trkImportMaxRuns": {
+    "title": "Maximum runs",
+    "body": "The most runs to copy in this import. A lower number is faster and keeps you within your limits."
+  },
+  "trkImportCsv": {
+    "title": "Runs CSV",
+    "body": "The CSV export of your runs from the other tool. Each row becomes a run with its settings and final metrics."
+  },
+  "trkImportHistory": {
+    "title": "History files",
+    "body": "Optional files with the metric values over time for each run, in JSON or JSON Lines. Without them you only get the final values."
+  },
+  "trkImportFiles": {
+    "title": "Include files",
+    "body": "Also copy the files each run saved, such as plots or data. This can be large and counts toward your storage."
+  },
+  "trkImportModels": {
+    "title": "Include models",
+    "body": "Also copy models logged by the runs so they can be registered here."
+  },
+  "rnName": {
+    "title": "Name",
+    "body": "The new name shown in lists and pickers."
+  },
+  "rnDescription": {
+    "title": "Description",
+    "body": "A short note on what this is for. Optional."
+  },
+  "bkRestoreWord": {
+    "title": "Confirmation word",
+    "body": "Typing the word confirms that you understand restoring replaces current data. It prevents accidental restores."
+  },
+  "rmConfirmName": {
+    "title": "Type the name to confirm",
+    "body": "Deleting a model removes all its versions and cannot be undone. Typing its name makes sure you picked the right one."
   }
 }

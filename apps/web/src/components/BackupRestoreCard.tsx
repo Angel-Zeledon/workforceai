@@ -8,6 +8,7 @@
  * Lives on AdminUsers since it's already gated on superuser.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -125,9 +126,9 @@ export function BackupRestoreCard() {
           <p className="text-sm text-ink-700 dark:text-ink-300">
             {t('backupRestore.restoreConfirm', { name: pending.name })}
           </p>
-          <label className="field" htmlFor="restore-word">
+          <HelpLabel htmlFor="restore-word" help="workspace.bkRestoreWord">
             {t('backupRestore.restoreTypeToConfirm', { word: t('backupRestore.restoreWord') })}
-          </label>
+          </HelpLabel>
           <input
             id="restore-word"
             className="input"

@@ -3,6 +3,7 @@
  * either by uploading a file (CSV, Excel, Parquet) or by connecting a
  * database and picking a table / SQL query.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
@@ -379,9 +380,9 @@ function UploadPanel({
       )}
 
       <div>
-        <label className="field" htmlFor="add-data-name">
+        <HelpLabel htmlFor="add-data-name" help="data.adName">
           {t('fields.name', { ns: 'common' })}
-        </label>
+        </HelpLabel>
         <input
           id="add-data-name"
           className="input w-full"
@@ -699,8 +700,8 @@ function DatabasePanel({
           </div>
           {creating && (
             <>
-              <label className="block">
-                <span className="field">{t('addData.connectionName')}</span>
+              <HelpLabel help="data.adConnectionName" label={<span className="field">{t('addData.connectionName')}</span>} className="block">
+                
                 <input
                   className="input w-full"
                   value={connName}
@@ -708,7 +709,7 @@ function DatabasePanel({
                   onChange={(e) => setConnName(e.target.value)}
                   placeholder={t('addData.connectionNamePlaceholder')}
                 />
-              </label>
+              </HelpLabel>
               <ConnectionFields
                 wsId={workspaceId}
                 kind={kind}
@@ -776,7 +777,7 @@ function DatabasePanel({
           )}
           {mode === 'table' ? (
             <div>
-              <span className="field">{t('addData.table')}</span>
+              <span className="field"><WithHelp id="data.adTable">{t('addData.table')}</WithHelp></span>
               {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
               {tables.error && <p className="error">{errorMessage(tables.error)}</p>}
               {tables.data && (
@@ -831,8 +832,8 @@ function DatabasePanel({
           {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
           {preview && <PreviewTable preview={preview} />}
 
-          <label className="block">
-            <span className="field">{t('addData.dataSourceName')}</span>
+          <HelpLabel help="data.adDataSourceName" label={<span className="field">{t('addData.dataSourceName')}</span>} className="block">
+            
             <input
               className="input w-full"
               value={dsName}
@@ -843,7 +844,7 @@ function DatabasePanel({
                   : t('addData.queryNamePlaceholder')
               }
             />
-          </label>
+          </HelpLabel>
           {dsNameProblem && <p className="error">{dsNameProblem}</p>}
           {register.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}

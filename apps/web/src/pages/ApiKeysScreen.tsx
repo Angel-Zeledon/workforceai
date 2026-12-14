@@ -176,9 +176,9 @@ export function ApiKeysPanel() {
                 />
               </div>
               <div>
-                <label className="field" htmlFor="key-workspace">
+                <HelpLabel htmlFor="key-workspace" help="workspace.apiKeyWorkspace">
                   {t('apiKeys.workspaceLabel')}
-                </label>
+                </HelpLabel>
                 <select
                   id="key-workspace"
                   className="input"

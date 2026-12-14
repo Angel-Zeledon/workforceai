@@ -10,7 +10,7 @@ import type { HoldoutEvaluation } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 
 const INPUT =
@@ -121,9 +121,12 @@ export function HoldoutPanel({
         ) : canWrite ? (
           <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label htmlFor="ho-file" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor="ho-file" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
                 {t('holdout.file')}
               </label>
+                <HelpTip id="deploy.holdout" />
+              </div>
               <input
                 id="ho-file"
                 ref={fileRef}
@@ -134,9 +137,12 @@ export function HoldoutPanel({
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="ho-target" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor="ho-target" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
                 {t('holdout.target')}
               </label>
+                <HelpTip id="data.btTarget" />
+              </div>
               <input
                 id="ho-target"
                 className={INPUT}

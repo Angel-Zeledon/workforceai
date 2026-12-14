@@ -11,7 +11,7 @@ import { errorMessage } from '@/api/client';
 import { featureStoreApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Select } from '@/components/ui/Select';
 import type { FeatureLookupInput } from './featstoreTypes';
@@ -117,9 +117,12 @@ export function FeatureLookupsCard({
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {keys.map((k) => (
                     <div key={k}>
-                      <label className="field" htmlFor={`lk-${d.feature_view_id}-${k}`}>
+                      <div className="flex items-center gap-1">
+                        <label className="field" htmlFor={`lk-${d.feature_view_id}-${k}`}>
                         {t('featureStore.lookups.field', { key: k })}
                       </label>
+                        <HelpTip id="data.featureLookup" />
+                      </div>
                       <input
                         id={`lk-${d.feature_view_id}-${k}`}
                         className="input"
@@ -141,9 +144,12 @@ export function FeatureLookupsCard({
         {canWrite ? (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[12rem] flex-1">
-              <label className="field" htmlFor={`lk-add-${deploymentId}`}>
+              <div className="flex items-center gap-1">
+                <label className="field" htmlFor={`lk-add-${deploymentId}`}>
                 {t('featureStore.lookups.view')}
               </label>
+                <HelpTip id="data.featureView" />
+              </div>
               <Select
                 id={`lk-add-${deploymentId}`}
                 value={adding}

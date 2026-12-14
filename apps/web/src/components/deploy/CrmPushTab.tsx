@@ -151,9 +151,12 @@ export function CrmPushTab({
           {editable && destinations.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor={ids.conn} className="mb-1 block text-[12px] font-medium">
+                <div className="flex items-center gap-1">
+                  <label htmlFor={ids.conn} className="mb-1 block text-[12px] font-medium">
                   {t('crm.connection')}
                 </label>
+                  <HelpTip id="data.connection" />
+                </div>
                 <Select
                   id={ids.conn}
                   value={connectionId}
@@ -168,9 +171,12 @@ export function CrmPushTab({
                 />
               </div>
               <div>
-                <label htmlFor={ids.src} className="mb-1 block text-[12px] font-medium">
+                <div className="flex items-center gap-1">
+                  <label htmlFor={ids.src} className="mb-1 block text-[12px] font-medium">
                   {t('crm.dataSource')}
                 </label>
+                  <HelpTip id="data.dataSource" />
+                </div>
                 <Select
                   id={ids.src}
                   value={sourceId}
@@ -185,10 +191,8 @@ export function CrmPushTab({
                 />
               </div>
               <div>
-                <label htmlFor={ids.col} className="mb-1 flex items-center gap-1 text-[12px] font-medium">
-                  {t('crm.idColumn')}
-                  <HelpTip id="deploy.crmIdColumn" />
-                </label>
+                <span className="inline-flex items-center gap-1"><label htmlFor={ids.col} className="mb-1 flex items-center gap-1 text-[12px] font-medium">
+                  {t('crm.idColumn')}</label><HelpTip id="deploy.crmIdColumn" /></span>
                 <input
                   id={ids.col}
                   value={idColumn}
@@ -200,7 +204,8 @@ export function CrmPushTab({
                   className="w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] dark:border-ink-700 dark:bg-ink-900"
                 />
                 {hubspot && (
-                  <label className="mt-1.5 flex items-center gap-2 text-[12px]">
+                  <div className="flex items-center gap-1">
+                    <label className="mt-1.5 flex items-center gap-2 text-[12px]">
                     <Checkbox
                       checked={idIsEmail}
                       onChange={(v) => {
@@ -211,8 +216,10 @@ export function CrmPushTab({
                     />
                     {t('crm.idIsEmail')}
                   </label>
+                    <HelpTip id="deploy.crmIdColumn" />
+                  </div>
                 )}
-                <label className="mt-1.5 flex items-center gap-2 text-[12px]">
+                <span className="inline-flex items-center gap-1"><label className="mt-1.5 flex items-center gap-2 text-[12px]">
                   <Checkbox
                     checked={withReasons}
                     onChange={(v) => {
@@ -221,15 +228,11 @@ export function CrmPushTab({
                     }}
                     aria-label={t('crm.withReasons', { field: REASONS_FIELD })}
                   />
-                  {t('crm.withReasons', { field: REASONS_FIELD })}
-                  <HelpTip id="deploy.crmReasons" />
-                </label>
+                  {t('crm.withReasons', { field: REASONS_FIELD })}</label><HelpTip id="deploy.crmReasons" /></span>
               </div>
               <div>
-                <label htmlFor={ids.pct} className="mb-1 flex items-center gap-1 text-[12px] font-medium">
-                  {t('crm.control')}
-                  <HelpTip id="deploy.controlGroup" />
-                </label>
+                <span className="inline-flex items-center gap-1"><label htmlFor={ids.pct} className="mb-1 flex items-center gap-1 text-[12px] font-medium">
+                  {t('crm.control')}</label><HelpTip id="deploy.controlGroup" /></span>
                 <input
                   id={ids.pct}
                   type="number"

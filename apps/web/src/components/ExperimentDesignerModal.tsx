@@ -11,6 +11,8 @@
  * `RunConfig` Pydantic model, MVP-1 exit criterion).
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
@@ -85,9 +87,9 @@ export function ExperimentDesignerModal({
         className="space-y-4"
       >
         <div>
-          <label className="field" htmlFor={dsId}>
+          <HelpLabel htmlFor={dsId} help="analysis.designerDataset">
             {t('designer.datasetLabel')} <span className="text-danger-500" aria-hidden="true">*</span>
-          </label>
+          </HelpLabel>
           <select
             id={dsId}
             className="input"
@@ -113,9 +115,9 @@ export function ExperimentDesignerModal({
         </div>
 
         <div>
-          <label className="field" htmlFor={goalId}>
+          <HelpLabel htmlFor={goalId} help="analysis.designerGoal">
             {t('designer.goalLabel')} <span className="text-danger-500" aria-hidden="true">*</span>
-          </label>
+          </HelpLabel>
           <textarea
             id={goalId}
             rows={3}
@@ -139,7 +141,7 @@ export function ExperimentDesignerModal({
           {advice.suggested_action && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
-                {t('designer.suggestedAction')}
+                <WithHelp id="analysis.designerAction">{t('designer.suggestedAction')}</WithHelp>
               </h3>
               <p className="text-ink-900 dark:text-ink-100">{advice.suggested_action}</p>
             </div>
@@ -148,7 +150,7 @@ export function ExperimentDesignerModal({
           {advice.reasoning_summary && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
-                {t('designer.reasoning')}
+                <WithHelp id="analysis.designerReasoning">{t('designer.reasoning')}</WithHelp>
               </h3>
               <p className="text-sm text-ink-600 dark:text-ink-300 whitespace-pre-wrap">
                 {advice.reasoning_summary}
@@ -159,7 +161,7 @@ export function ExperimentDesignerModal({
           {advice.risk_flags.length > 0 && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
-                {t('designer.riskFlags')}
+                <WithHelp id="analysis.designerRisk">{t('designer.riskFlags')}</WithHelp>
               </h3>
               <RiskFlagPills flags={advice.risk_flags} />
             </div>
@@ -167,7 +169,7 @@ export function ExperimentDesignerModal({
 
           <div>
             <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
-              {t('designer.suggestedConfig')}
+              <WithHelp id="analysis.designerConfig">{t('designer.suggestedConfig')}</WithHelp>
             </h3>
             <CodeBox raw>
               {JSON.stringify(advice.suggested_config_json, null, 2)}

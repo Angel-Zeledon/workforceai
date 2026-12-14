@@ -1,4 +1,5 @@
 /** One block of the report in the editor: header actions, its settings, and the live preview. */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Trash2, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -55,15 +56,15 @@ export function BlockEditor({ block, index, count, wsId, projectId, readOnly, on
       </header>
 
       {!readOnly && block.type === 'markdown' && (
-        <label className="block text-xs text-ink-500">
-          {t('blocks.text')}
+        <HelpLabel help="runs.beText" label={t('blocks.text')} className="block text-xs text-ink-500">
+          
           <textarea
             className="input mt-1 min-h-[7rem] w-full font-mono text-sm"
             value={block.text}
             maxLength={20000}
             onChange={(e) => onChange({ ...block, text: e.target.value })}
           />
-        </label>
+        </HelpLabel>
       )}
 
       {!readOnly && block.type !== 'markdown' && (
@@ -129,9 +130,9 @@ function Settings({ block, d, onChange }: { block: ReportBlock; d: CompareData; 
       return (
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <div className="min-w-[10rem]">
-            <label htmlFor={`m-${block.run_ids.join('')}`} className="mb-1 block text-xs text-ink-500">
+            <HelpLabel htmlFor={`m-${block.run_ids.join('')}`} help="runs.trackingMetric">
               {t('blocks.metric')}
-            </label>
+            </HelpLabel>
             <Select
               id={`m-${block.run_ids.join('')}`}
               value={block.metric}
@@ -140,9 +141,9 @@ function Settings({ block, d, onChange }: { block: ReportBlock; d: CompareData; 
             />
           </div>
           <div className="min-w-[8rem]">
-            <label htmlFor={`x-${block.run_ids.join('')}`} className="mb-1 block text-xs text-ink-500">
+            <HelpLabel htmlFor={`x-${block.run_ids.join('')}`} help="runs.trackingXAxis">
               {t('chart.xAxis')}
-            </label>
+            </HelpLabel>
             <Select
               id={`x-${block.run_ids.join('')}`}
               value={block.x}
@@ -153,11 +154,7 @@ function Settings({ block, d, onChange }: { block: ReportBlock; d: CompareData; 
               ]}
             />
           </div>
-          <label className="text-xs text-ink-500">
-            <span className="mb-1 flex items-center gap-1">
-              {t('chart.smoothing')}
-              <HelpTip id="workspace.trkSmoothing" />
-            </span>
+          <HelpLabel help="workspace.trkSmoothing" label={<span className="mb-1">{t('chart.smoothing')}</span>} className="text-xs text-ink-500">
             <input
               type="range"
               min={0}
@@ -167,11 +164,14 @@ function Settings({ block, d, onChange }: { block: ReportBlock; d: CompareData; 
               aria-label={t('chart.smoothing')}
               onChange={(e) => onChange({ ...block, smoothing: Number(e.target.value) })}
             />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={block.log_y} onChange={(e) => onChange({ ...block, log_y: e.target.checked })} />
-            <WithHelp id="workspace.trkLogY">{t('chart.logY')}</WithHelp>
-          </label>
+          </HelpLabel>
+          <div className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={block.log_y} onChange={(e) => onChange({ ...block, log_y: e.target.checked })} />
+              {t('chart.logY')}
+            </label>
+            <HelpTip id="workspace.trkLogY" />
+          </div>
         </div>
       );
     }

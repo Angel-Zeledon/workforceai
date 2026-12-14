@@ -2,6 +2,7 @@
  * The three ways to get data without a file at hand, as tabs of the "Add data"
  * dialog: a public link, a sample dataset, and a synthetic copy of your own.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConical, Link2, Loader2, ShieldAlert } from 'lucide-react';
@@ -161,9 +162,9 @@ export function UrlPanel({
       </div>
 
       <div>
-        <label className="field" htmlFor="add-data-url-name">
+        <HelpLabel htmlFor="add-data-url-name" help="data.adName">
           {t('addData.url.nameLabel')}
-        </label>
+        </HelpLabel>
         <input
           id="add-data-url-name"
           className="input w-full"
@@ -294,14 +295,14 @@ export function SamplesPanel({
         ]}
       />
       {projectId && (
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700 dark:text-ink-200">
+        <span className="inline-flex items-center gap-1.5"><label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700 dark:text-ink-200">
           <Checkbox
             checked={makePipeline}
             onChange={setMakePipeline}
             aria-label={t('addData.samples.alsoPipeline')}
           />
           <span>{t('addData.samples.alsoPipeline')}</span>
-        </label>
+        </label><HelpTip id="data.adAlsoPipeline" /></span>
       )}
       {gallery.isLoading && <p className="text-sm text-ink-500">{t('addData.samples.loading')}</p>}
       {gallery.error && <p className="error">{errorMessage(gallery.error)}</p>}
@@ -461,9 +462,9 @@ export function SyntheticPanel({
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="field" htmlFor="add-data-synth-rows">
+          <HelpLabel htmlFor="add-data-synth-rows" help="data.adSynthRows">
             {t('addData.synthetic.rowsLabel')}
-          </label>
+          </HelpLabel>
           <input
             id="add-data-synth-rows"
             className="input w-full"
@@ -483,9 +484,9 @@ export function SyntheticPanel({
           </p>
         </div>
         <div>
-          <label className="field" htmlFor="add-data-synth-name">
+          <HelpLabel htmlFor="add-data-synth-name" help="data.adName">
             {t('addData.synthetic.nameLabel')}
-          </label>
+          </HelpLabel>
           <input
             id="add-data-synth-name"
             className="input w-full"

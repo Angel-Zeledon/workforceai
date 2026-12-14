@@ -1,5 +1,7 @@
 /** Workspace "Recommender" tab: the list of recommenders and the form that builds one. */
 
+import { HelpTip } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -142,8 +144,7 @@ export function RecommendersBody({ wsId }: { wsId: string }) {
         }
       >
         <div className="space-y-3">
-          <label className="block space-y-1 text-[12.5px] font-medium">
-            {t('recsys.form.name')}
+          <HelpLabel help="deploy.recName" label={t('recsys.form.name')} className="block space-y-1 text-[12.5px] font-medium">
             <input
               className="input mt-1 w-full"
               value={name}
@@ -151,15 +152,18 @@ export function RecommendersBody({ wsId }: { wsId: string }) {
               placeholder={t('recsys.form.namePlaceholder')}
               onChange={(e) => setName(e.target.value)}
             />
-          </label>
+          </HelpLabel>
           {sources.data && tables.length === 0 ? (
             <p className="text-[13px] text-ink-600 dark:text-ink-300">{t('recsys.noTables')}</p>
           ) : (
             <>
               <div className="space-y-1">
-                <label className="block text-[12.5px] font-medium" htmlFor="rec-source">
+                <div className="flex items-center gap-1">
+                  <label className="block text-[12.5px] font-medium" htmlFor="rec-source">
                   {t('recsys.form.source')}
                 </label>
+                  <HelpTip id="deploy.recSource" />
+                </div>
                 <Select
                   id="rec-source"
                   value={sourceId}
@@ -173,27 +177,39 @@ export function RecommendersBody({ wsId }: { wsId: string }) {
               {source && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="block text-[12.5px] font-medium" htmlFor="rec-user">
+                    <div className="flex items-center gap-1">
+                      <label className="block text-[12.5px] font-medium" htmlFor="rec-user">
                       {t('recsys.form.customer')}
                     </label>
+                      <HelpTip id="deploy.recUserCol" />
+                    </div>
                     <Select id="rec-user" value={user} onChange={setUser} options={colOptions(false)} />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[12.5px] font-medium" htmlFor="rec-item">
+                    <div className="flex items-center gap-1">
+                      <label className="block text-[12.5px] font-medium" htmlFor="rec-item">
                       {t('recsys.form.product')}
                     </label>
+                      <HelpTip id="deploy.recItemCol" />
+                    </div>
                     <Select id="rec-item" value={item} onChange={setItem} options={colOptions(false)} />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[12.5px] font-medium" htmlFor="rec-value">
+                    <div className="flex items-center gap-1">
+                      <label className="block text-[12.5px] font-medium" htmlFor="rec-value">
                       {t('recsys.form.quantity')}
                     </label>
+                      <HelpTip id="deploy.recValueCol" />
+                    </div>
                     <Select id="rec-value" value={value} onChange={setValue} options={colOptions(true)} />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[12.5px] font-medium" htmlFor="rec-time">
+                    <div className="flex items-center gap-1">
+                      <label className="block text-[12.5px] font-medium" htmlFor="rec-time">
                       {t('recsys.form.date')}
                     </label>
+                      <HelpTip id="deploy.recTimeCol" />
+                    </div>
                     <Select id="rec-time" value={time} onChange={setTime} options={colOptions(true)} />
                   </div>
                 </div>
@@ -204,9 +220,12 @@ export function RecommendersBody({ wsId }: { wsId: string }) {
                   {t('recsys.form.more')}
                 </summary>
                 <div className="mt-2 space-y-1">
-                  <label className="block font-medium" htmlFor="rec-method">
+                  <div className="flex items-center gap-1">
+                    <label className="block font-medium" htmlFor="rec-method">
                     {t('recsys.form.method')}
                   </label>
+                    <HelpTip id="deploy.recMethod" />
+                  </div>
                   <Select
                     id="rec-method"
                     value={method}

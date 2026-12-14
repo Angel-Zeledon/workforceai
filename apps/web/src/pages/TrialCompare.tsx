@@ -155,12 +155,16 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
               rank={detail?.rank ?? null}
               isBest={detail?.is_best ?? false}
               picker={
-                <Select
-                  aria-label={t(side === 'a' ? 'runPage.compare.pickA' : 'runPage.compare.pickB')}
-                  options={options}
-                  value={id}
-                  onChange={(v) => pick(side, v)}
-                />
+                <div className="flex items-center gap-1.5">
+                  <Select
+                    aria-label={t(side === 'a' ? 'runPage.compare.pickA' : 'runPage.compare.pickB')}
+                    options={options}
+                    value={id}
+                    onChange={(v) => pick(side, v)}
+                    className="min-w-0 flex-1"
+                  />
+                  <HelpTip id="runs.tcPickTrial" />
+                </div>
               }
             />
           );

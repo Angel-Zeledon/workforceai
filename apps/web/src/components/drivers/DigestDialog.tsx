@@ -97,9 +97,12 @@ export function DigestDialog({
     >
       <div className="space-y-3">
         <div>
+          <div className="flex items-center gap-1">
           <label htmlFor="dg-name" className={LABEL}>
             {td('predSchedule.wizard.name')}
           </label>
+          <HelpTip id="data.drvDigestName" />
+          </div>
           <input
             id="dg-name"
             className={FIELD}
@@ -111,9 +114,12 @@ export function DigestDialog({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
+            <div className="flex items-center gap-1">
             <label htmlFor="dg-freq" className={LABEL}>
               {td('predSchedule.wizard.frequency')}
             </label>
+            <HelpTip id="data.drvDigestFrequency" />
+            </div>
             <Select
               id="dg-freq"
               value={freq}
@@ -123,9 +129,12 @@ export function DigestDialog({
           </div>
           {freq === 'weekly' && (
             <div>
+              <div className="flex items-center gap-1">
               <label htmlFor="dg-weekday" className={LABEL}>
                 {td('predSchedule.wizard.weekday')}
               </label>
+              <HelpTip id="data.drvDigestWeekday" />
+              </div>
               <Select
                 id="dg-weekday"
                 value={String(weekday)}
@@ -136,9 +145,12 @@ export function DigestDialog({
           )}
           {freq === 'monthly' && (
             <div>
+              <div className="flex items-center gap-1">
               <label htmlFor="dg-day" className={LABEL}>
                 {td('predSchedule.wizard.dayOfMonth')}
               </label>
+              <HelpTip id="data.drvDigestDay" />
+              </div>
               <Select
                 id="dg-day"
                 value={String(day)}
@@ -148,9 +160,12 @@ export function DigestDialog({
             </div>
           )}
           <div>
+            <div className="flex items-center gap-1">
             <label htmlFor="dg-hour" className={LABEL}>
               {td('predSchedule.wizard.hour')}
             </label>
+            <HelpTip id="data.drvDigestHour" />
+            </div>
             <Select
               id="dg-hour"
               value={String(hour)}
@@ -159,15 +174,21 @@ export function DigestDialog({
             />
           </div>
           <div>
+            <div className="flex items-center gap-1">
             <label htmlFor="dg-zone" className={LABEL}>
               {td('predSchedule.wizard.zone')}
             </label>
+            <HelpTip id="data.drvDigestZone" />
+            </div>
             <Select id="dg-zone" value={zone} onChange={setZone} options={zoneChoices(zone).map((z) => ({ value: z, label: z }))} />
           </div>
           <div>
+            <div className="flex items-center gap-1">
             <label htmlFor="dg-lang" className={LABEL}>
               {t('drivers.digest.language')}
             </label>
+            <HelpTip id="data.drvDigestLanguage" />
+            </div>
             <Select
               id="dg-lang"
               value={language}
@@ -180,18 +201,23 @@ export function DigestDialog({
           </div>
         </div>
         <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
+          <div className="flex items-center gap-2">
           <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
             <Switch checked={useAi && llmAvailable} onChange={setUseAi} disabled={!llmAvailable} aria-label={t('drivers.digest.useAi')} />
             {t('drivers.digest.useAi')}
-            <HelpTip id="data.driversNarrated" />
           </label>
+          <HelpTip id="data.driversNarrated" />
+          </div>
           <p className="mt-1 text-[12px] text-ink-500">{llmAvailable ? t('drivers.digest.useAiHint') : t('drivers.aiOff')}</p>
         </div>
         <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
+          <div className="flex items-center gap-2">
           <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
             <Switch checked={emailOn} onChange={setEmailOn} aria-label={td('predSchedule.wizard.emailOn')} />
             {td('predSchedule.wizard.emailOn')}
           </label>
+          <HelpTip id="data.drvDigestEmail" />
+          </div>
           <p className="mt-1 text-[12px] text-ink-500">{td('predSchedule.wizard.emailHint')}</p>
           {emailOn &&
             (recipients.data && recipients.data.items.length === 0 ? (

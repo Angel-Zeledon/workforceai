@@ -15,7 +15,8 @@
  *    + table + Plotly figure).
  */
 
-import { useMemo, useState } from 'react';
+import { HelpLabel } from '@/components/ui/HelpLabel';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -249,6 +250,43 @@ function AnalysisList({
 
 // ─────────────────────────────────────────── wizard
 
+const PARAM_HELP: Record<string, HelpId> = {
+  groupingColumn: 'analysis.anGroupingColumn',
+  measureColumn: 'analysis.anMeasureColumn',
+  columnA: 'analysis.anColumnPair',
+  columnB: 'analysis.anColumnPair',
+  responseColumn: 'analysis.anResponse',
+  predictors: 'analysis.anPredictors',
+  timeColumn: 'analysis.anTimeColumn',
+  eventColumn: 'analysis.anEventColumn',
+  groupColumnOptional: 'analysis.anGroupColumn',
+  groupColumn: 'analysis.anGroupColumn',
+  covariates: 'analysis.anCovariates',
+  seriesColumn: 'analysis.anSeriesColumn',
+  order: 'analysis.anOrder',
+  horizon: 'analysis.anHorizon',
+  horizonDays: 'analysis.anHorizon',
+  dateColumn: 'analysis.anDateColumn',
+  valueColumn: 'analysis.anValueColumn',
+};
+
+/** A parameter's label with its "?" when the parameter is known. */
+function ParamLabel({ help, label, children }: { help?: HelpId; label: string; children: ReactNode }) {
+  if (help) {
+    return (
+      <HelpLabel help={help} label={<span className="muted small">{label}</span>} className="field">
+        {children}
+      </HelpLabel>
+    );
+  }
+  return (
+    <label className="field">
+      <span className="muted small">{label}</span>
+      {children}
+    </label>
+  );
+}
+
 function FieldInput({
   field,
   columns,
@@ -263,13 +301,14 @@ function FieldInput({
 }) {
   const { t } = useTranslation('workspaces');
   const label = t(`analyses.params.${field.label}`);
+  const help = PARAM_HELP[field.label];
   const typedList = typeof value === 'string' ? value : ((value as string[] | undefined) ?? []).join(',');
 
   if (field.type === 'columns' && columns) {
     const picked = new Set(Array.isArray(value) ? value : []);
     return (
       <fieldset className="field">
-        <legend className="muted small">{label}</legend>
+        <legend className="muted small">{help ? <WithHelp id={help}>{label}</WithHelp> : label}</legend>
         <div className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-ink-200 p-2 dark:border-ink-800">
           {columns.map((c) => (
             <label key={c} className="flex items-center gap-2 text-sm">
@@ -293,8 +332,7 @@ function FieldInput({
 
   if (field.type === 'column' && columns) {
     return (
-      <label className="field">
-        <span className="muted small">{label}</span>
+      <ParamLabel help={help} label={label}>
         <select
           className="input w-full"
           value={typeof value === 'string' ? value : ''}
@@ -309,15 +347,14 @@ function FieldInput({
             </option>
           ))}
         </select>
-      </label>
+      </ParamLabel>
     );
   }
 
   // Free text: order / integer knobs, or column names when they could not be read.
   const isList = field.type === 'columns';
   return (
-    <label className="field">
-      <span className="muted small">{label}</span>
+    <ParamLabel help={help} label={label}>
       <input
         className="input w-full"
         inputMode={field.type === 'int' ? 'numeric' : undefined}
@@ -334,7 +371,7 @@ function FieldInput({
           )
         }
       />
-    </label>
+    </ParamLabel>
   );
 }
 
@@ -440,10 +477,7 @@ function AnalysisWizard({
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section className="card space-y-4">
-          <label className="field">
-            <span className="muted small">
-              <WithHelp id="data.procedure">{t('analyses.procedure')}</WithHelp>
-            </span>
+<HelpLabel help="data.procedure" label={<span className="muted small">{t('analyses.procedure')}</span>} className="field">
             <select
               className="input w-full"
               value={kind}
@@ -459,20 +493,18 @@ function AnalysisWizard({
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
 
-          <label className="field">
-            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
+<HelpLabel help="analysis.anName" label={<span className="muted small">{t('fields.name', { ns: 'common' })}</span>} className="field">
             <input
               className="input w-full"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('analyses.namePlaceholder')}
             />
-          </label>
+          </HelpLabel>
 
-          <label className="field">
-            <span className="muted small">{t('analyses.dataSource')}</span>
+<HelpLabel help="data.dataSource" label={<span className="muted small">{t('analyses.dataSource')}</span>} className="field">
             <select
               className="input w-full"
               value={dataSourceId}
@@ -489,7 +521,7 @@ function AnalysisWizard({
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
           {dataSources.isError && (
             <RetryErrorCard error={dataSources.error} onRetry={() => void dataSources.refetch()} />
           )}
@@ -498,7 +530,9 @@ function AnalysisWizard({
           )}
 
           <div className="border-t border-ink-200 pt-3 dark:border-ink-800">
-            <p className="muted small mb-2">{t('analyses.parameters')}</p>
+            <p className="muted small mb-2">
+              <WithHelp id="analysis.anParameters">{t('analyses.parameters')}</WithHelp>
+            </p>
             {waitingForColumns && (
               <p className="text-sm text-ink-500" role="status">
                 {t('analyses.columnsLoading')}

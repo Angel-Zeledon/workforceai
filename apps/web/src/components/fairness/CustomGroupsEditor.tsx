@@ -3,6 +3,8 @@
  * and preview how many test rows each one holds before running the check.
  * The first group whose rules all hold wins; everyone else is "(other)".
  */
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useMutation } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -127,7 +129,9 @@ export function CustomGroupsEditor({
 
   return (
     <fieldset className="mt-4 rounded-lg border border-ink-200 p-3 dark:border-ink-700">
-      <legend className="px-1 text-sm font-medium">{t('fairnessDecision.custom.title')}</legend>
+      <legend className="px-1 text-sm font-medium">
+        <WithHelp id="analysis.fairCustomGroups">{t('fairnessDecision.custom.title')}</WithHelp>
+      </legend>
       <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">{t('fairnessDecision.custom.hint')}</p>
       <datalist id={listId}>
         {columns.map((c) => (
@@ -137,15 +141,14 @@ export function CustomGroupsEditor({
       {value.map((a, i) => (
         <div key={i} className="mb-3 rounded-md bg-ink-50 p-3 dark:bg-ink-900">
           <div className="flex items-end gap-2">
-            <label className="flex-1 text-sm">
-              {t('fairnessDecision.custom.name')}
+<HelpLabel help="analysis.fairAttributeName" label={t('fairnessDecision.custom.name')} className="flex-1 text-sm">
               <input
                 className="input mt-1 w-full py-1 text-sm"
                 aria-label={t('fairnessDecision.custom.name')}
                 value={a.name}
                 onChange={(e) => setAttr(i, { name: e.target.value })}
               />
-            </label>
+            </HelpLabel>
             <Button
               aria-label={t('fairnessDecision.custom.removeSet', { n: i + 1 })}
               onClick={() => onChange(value.filter((_, k) => k !== i))}
@@ -156,15 +159,14 @@ export function CustomGroupsEditor({
           {a.groups.map((g, j) => (
             <div key={j} className="mt-3 border-l-2 border-ink-200 pl-3 dark:border-ink-700">
               <div className="flex items-end gap-2">
-                <label className="flex-1 text-sm">
-                  {t('fairnessDecision.custom.groupLabel')}
+<HelpLabel help="analysis.fairGroupLabel" label={t('fairnessDecision.custom.groupLabel')} className="flex-1 text-sm">
                   <input
                     className="input mt-1 w-full py-1 text-sm"
                     aria-label={t('fairnessDecision.custom.groupLabel')}
                     value={g.label}
                     onChange={(e) => setGroup(i, j, { label: e.target.value })}
                   />
-                </label>
+                </HelpLabel>
                 <Button
                   aria-label={t('fairnessDecision.custom.removeGroup', { label: g.label || j + 1 })}
                   disabled={a.groups.length <= 1}
@@ -176,6 +178,7 @@ export function CustomGroupsEditor({
               {g.rules.map((r, k) => (
                 <div key={k} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   <span className="w-12 text-xs text-ink-500">{k === 0 ? t('fairnessDecision.custom.when') : t('fairnessDecision.custom.and')}</span>
+                  {k === 0 ? <HelpTip id="analysis.fairRule" /> : null}
                   <input
                     className="input w-36 py-1 text-sm"
                     list={listId}

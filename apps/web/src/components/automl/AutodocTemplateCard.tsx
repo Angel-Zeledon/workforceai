@@ -91,28 +91,40 @@ export function AutodocTemplateCard({ wsId }: { wsId: string }) {
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor={ids.title} className="field">
+          <div className="flex items-center gap-1">
+            <label htmlFor={ids.title} className="field">
             {t('autodoc.template.docTitle')}
           </label>
+            <HelpTip id="automl.autodocTemplate" />
+          </div>
           <input id={ids.title} className="input w-full" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div>
-          <label htmlFor={ids.header} className="field">
+          <div className="flex items-center gap-1">
+            <label htmlFor={ids.header} className="field">
             {t('autodoc.template.header')}
           </label>
+            <HelpTip id="automl.adHeader" />
+          </div>
           <input id={ids.header} className="input w-full" maxLength={160} value={header} onChange={(e) => setHeader(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor={ids.footer} className="field">
+          <div className="flex items-center gap-1">
+            <label htmlFor={ids.footer} className="field">
             {t('autodoc.template.footer')}
           </label>
+            <HelpTip id="automl.adFooter" />
+          </div>
           <input id={ids.footer} className="input w-full" maxLength={240} value={footer} onChange={(e) => setFooter(e.target.value)} />
         </div>
       </div>
       <div>
-        <label htmlFor={ids.logo} className="field">
+        <div className="flex items-center gap-1">
+          <label htmlFor={ids.logo} className="field">
           {t('autodoc.template.logo')}
         </label>
+          <HelpTip id="automl.adLogo" />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <input id={ids.logo} type="file" accept="image/png" onChange={(e) => void pick(e.target.files?.[0])} />
           {hasLogo && (

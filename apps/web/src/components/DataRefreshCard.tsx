@@ -20,7 +20,7 @@ import { formatDateTime, formatInteger } from '@/i18n/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 
 type Frequency = 'off' | 'hourly' | 'daily' | 'weekly';
@@ -254,9 +254,12 @@ export function DataRefreshCard({
           <fieldset disabled={!edit} className="space-y-4 disabled:opacity-80">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="field" htmlFor="refresh-frequency">
+                <div className="flex items-center gap-1">
+                  <label className="field" htmlFor="refresh-frequency">
                   {t('refresh.frequency')}
                 </label>
+                  <HelpTip id="data.autoRefresh" />
+                </div>
                 <Select
                   id="refresh-frequency"
                   value={frequency}
@@ -269,9 +272,12 @@ export function DataRefreshCard({
               </div>
               {frequency === 'weekly' && (
                 <div>
-                  <label className="field" htmlFor="refresh-weekday">
+                  <div className="flex items-center gap-1">
+                    <label className="field" htmlFor="refresh-weekday">
                     {t('refresh.weekday')}
                   </label>
+                    <HelpTip id="deploy.schWeekday" />
+                  </div>
                   <Select
                     id="refresh-weekday"
                     value={String(weekday)}
@@ -284,9 +290,12 @@ export function DataRefreshCard({
               )}
               {(frequency === 'daily' || frequency === 'weekly') && (
                 <div>
-                  <label className="field" htmlFor="refresh-hour">
+                  <div className="flex items-center gap-1">
+                    <label className="field" htmlFor="refresh-hour">
                     {t('refresh.hour')}
                   </label>
+                    <HelpTip id="deploy.schHour" />
+                  </div>
                   <Select
                     id="refresh-hour"
                     value={String(hour)}
@@ -299,9 +308,12 @@ export function DataRefreshCard({
                 </div>
               )}
               <div>
-                <label className="field" htmlFor="refresh-keep">
+                <div className="flex items-center gap-1">
+                  <label className="field" htmlFor="refresh-keep">
                   {t('refresh.keep')}
                 </label>
+                  <HelpTip id="data.rfKeep" />
+                </div>
                 <Select
                   id="refresh-keep"
                   value={String(keep)}
@@ -318,7 +330,8 @@ export function DataRefreshCard({
               {data.linked.deployments.map((d) => {
                 const hint = `refresh-needs-${d.id}`;
                 return (
-                  <label key={d.id} className="flex items-start gap-2 text-sm">
+                  <div className="flex items-center gap-1">
+                    <label key={d.id} className="flex items-start gap-2 text-sm">
                     <Checkbox
                       checked={retrain.includes(d.id)}
                       disabled={!d.has_retrain_schedule}
@@ -341,10 +354,13 @@ export function DataRefreshCard({
                       )}
                     </span>
                   </label>
+                    <HelpTip id="data.rfRetrain" />
+                  </div>
                 );
               })}
               {data.linked.pipelines.map((p) => (
-                <label key={p.id} className="flex items-start gap-2 text-sm">
+                <div className="flex items-center gap-1">
+                  <label key={p.id} className="flex items-start gap-2 text-sm">
                   <Checkbox
                     checked={rerun.includes(p.id)}
                     aria-label={`${t('refresh.rerunPipelines')} ${p.name}`}
@@ -360,9 +376,12 @@ export function DataRefreshCard({
                     </span>
                   </span>
                 </label>
+                  <HelpTip id="data.rfRerun" />
+                </div>
               ))}
               {data.linked.deployments.length > 0 && (
-                <label className="flex items-start gap-2 text-sm">
+                <div className="flex items-center gap-1">
+                  <label className="flex items-start gap-2 text-sm">
                   <Checkbox
                     checked={drift}
                     aria-label={t('refresh.driftCheck')}
@@ -371,6 +390,8 @@ export function DataRefreshCard({
                   />
                   <span>{t('refresh.driftCheck')}</span>
                 </label>
+                  <HelpTip id="data.rfDrift" />
+                </div>
               )}
             </div>
 
@@ -391,10 +412,13 @@ export function DataRefreshCard({
               ))}
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-1">
+              <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={notify} onChange={setNotify} aria-label={t('refresh.notify')} />
               {t('refresh.notify')}
             </label>
+              <HelpTip id="data.rfNotify" />
+            </div>
 
             {edit && (
               <div className="flex flex-wrap items-center gap-3">

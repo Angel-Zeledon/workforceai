@@ -122,6 +122,7 @@ export function ExperimentConfigForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <PreprocCard
             label={t('configForm.preprocessing.normalize')}
+            help="studio.cfgNormalize"
             description={t('configForm.preprocessing.normalizeBody')}
             checked={valueOr('normalize', false)}
             onToggle={(b) => setOne('normalize', b)}
@@ -130,6 +131,7 @@ export function ExperimentConfigForm({
           />
           <PreprocCard
             label={t('configForm.preprocessing.transformation')}
+            help="studio.cfgTransformation"
             description={t('configForm.preprocessing.transformationBody')}
             checked={valueOr('transformation', false)}
             onToggle={(b) => setOne('transformation', b)}
@@ -138,6 +140,7 @@ export function ExperimentConfigForm({
           />
           <PreprocCard
             label={t('configForm.preprocessing.removeOutliers')}
+            help="studio.cfgRemoveOutliers"
             description={t('configForm.preprocessing.removeOutliersBody')}
             checked={valueOr('remove_outliers', false)}
             onToggle={(b) => setOne('remove_outliers', b)}
@@ -146,6 +149,7 @@ export function ExperimentConfigForm({
           />
           <PreprocCard
             label={t('configForm.preprocessing.featureSelection')}
+            help="studio.cfgFeatureSelection"
             description={t('configForm.preprocessing.featureSelectionBody')}
             checked={valueOr('feature_selection', false)}
             onToggle={(b) => setOne('feature_selection', b)}
@@ -163,7 +167,7 @@ export function ExperimentConfigForm({
           hint={t('configForm.cv.hint')}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label={t('configForm.cv.folds')} hint={byName.get('fold')?.description}>
+            <Field label={t('configForm.cv.folds')} help="terms.cross_validation" hint={byName.get('fold')?.description}>
               {() => (
                 <FoldStepper
                   value={valueOr('fold', 10)}
@@ -428,6 +432,7 @@ function TrainSizeSlider({
 
 function PreprocCard({
   label,
+  help,
   description,
   checked,
   onToggle,
@@ -435,6 +440,7 @@ function PreprocCard({
   visual,
 }: {
   label: string;
+  help: HelpId;
   description: string;
   checked: boolean;
   onToggle: (b: boolean) => void;
@@ -442,6 +448,7 @@ function PreprocCard({
   visual: React.ReactNode;
 }) {
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={() => !disabled && onToggle(!checked)}
@@ -462,8 +469,12 @@ function PreprocCard({
       <div className="h-16 rounded bg-ink-50 dark:bg-ink-950/40 px-2 py-1 flex items-center justify-center">
         {visual}
       </div>
-      <p className="text-[11px] text-ink-500 dark:text-ink-400 mt-2 leading-snug">{description}</p>
+      <p className="text-[11px] text-ink-500 dark:text-ink-400 mt-2 pr-6 leading-snug">{description}</p>
     </button>
+    <span className="absolute bottom-2 right-2">
+      <HelpTip id={help} />
+    </span>
+    </div>
   );
 }
 

@@ -11,6 +11,7 @@
  * its view is first shown.
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -78,6 +79,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
           error={forecast.error ?? undefined}
           onRetry={() => forecast.refetch()}
           title={t('forecastWorkbench.forecastTitle')}
+          titleHelp={<HelpTip id="analysis.fcHoldout" />}
           caption={t('forecastWorkbench.forecastCaption')}
           height={420}
         />
@@ -89,6 +91,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
           error={decomposition.error ?? undefined}
           onRetry={() => decomposition.refetch()}
           title={t('forecastWorkbench.decompositionTitle')}
+          titleHelp={<HelpTip id="analysis.fcDecomposition" />}
           height={620}
         />
       )}
@@ -99,6 +102,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
           error={residuals.error ?? undefined}
           onRetry={() => residuals.refetch()}
           title={t('forecastWorkbench.residualsTitle')}
+          titleHelp={<HelpTip id="analysis.fcResiduals" />}
           height={560}
         />
       )}
@@ -110,6 +114,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
             error={acf.error ?? undefined}
             onRetry={() => acf.refetch()}
             title={t('forecastWorkbench.acfTitle')}
+          titleHelp={<HelpTip id="analysis.fcAcf" />}
           />
           <PlotlyFigure
             figure={pacf.data?.figure}
@@ -117,6 +122,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
             error={pacf.error ?? undefined}
             onRetry={() => pacf.refetch()}
             title={t('forecastWorkbench.pacfTitle')}
+          titleHelp={<HelpTip id="analysis.fcPacf" />}
           />
         </div>
       )}

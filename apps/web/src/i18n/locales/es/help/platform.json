@@ -70,5 +70,61 @@
   "inFlight": {
     "title": "En curso",
     "body": "Trabajos que un worker empezó y aún no termina."
+  },
+  "nbServer": {
+    "title": "Servidor de notebooks",
+    "body": "Tu propio entorno Jupyter ejecutándose en un agente de cómputo. Tus archivos persisten entre sesiones y cada usuario tiene un servidor aparte."
+  },
+  "nbSize": {
+    "title": "Tamaño del servidor",
+    "body": "Cuánta CPU, memoria y GPU recibe el servidor. Elige el más pequeño que alcance; los grandes terminan antes trabajos pesados pero gastan más de tus horas."
+  },
+  "nbEditor": {
+    "title": "Editor",
+    "body": "Qué interfaz se abre: notebooks clásicos o la vista lab. Ambas usan el mismo kernel de Python; elige la que conozcas."
+  },
+  "nbAccess": {
+    "title": "Nivel de acceso",
+    "body": "Completo permite que el notebook cree y cambie cosas en el espacio. Solo lectura únicamente lee, más seguro para explorar datos o ejecutar código ajeno."
+  },
+  "nbIdle": {
+    "title": "Detener por inactividad",
+    "body": "El servidor se detiene solo tras estos minutos sin uso, liberando la máquina y ahorrando tus horas. Los archivos se conservan."
+  },
+  "nbUsageServers": {
+    "title": "Servidores en ejecución",
+    "body": "Cuántos servidores de notebooks corren ahora frente al límite. Detén uno que no uses para iniciar otro."
+  },
+  "nbUsageHours": {
+    "title": "Horas de servidor",
+    "body": "Tiempo que tus servidores estuvieron encendidos este mes. Cuenta mientras está activo, aunque no escribas."
+  },
+  "nbUsageRuns": {
+    "title": "Ejecuciones de notebooks",
+    "body": "Notebooks ejecutados como trabajos este mes, como programados o puntuales fuera del editor interactivo."
+  },
+  "orchRunParams": {
+    "title": "Parámetros de ejecución",
+    "body": "Valores que este pipeline necesita en esta ejecución, como una fecha o un umbral. Se fijan al iniciar y quedan registrados con ella."
+  },
+  "orchRunParam": {
+    "title": "Valor del parámetro",
+    "body": "El valor usado en esta ejecución. Un asterisco indica que es obligatorio; vacío usa el valor por defecto si existe."
+  },
+  "orchStepType": {
+    "title": "Tipo de paso",
+    "body": "Qué hace el paso, como ejecutar un notebook, una consulta o un entrenamiento. El tipo decide qué ajustes tiene."
+  },
+  "orchSaveNote": {
+    "title": "Nota de versión",
+    "body": "Un mensaje corto guardado con esta versión, como un mensaje de commit. Ayuda a encontrar la versión correcta después."
+  },
+  "orchYaml": {
+    "title": "Pipeline en YAML",
+    "body": "El mismo pipeline escrito como texto. Editarlo aquí es más rápido para cambios grandes o copiar y pegar; el texto inválido se marca antes de guardar."
+  },
+  "orchVersionSource": {
+    "title": "Origen de la versión",
+    "body": "De dónde viene esta versión, por ejemplo guardada en el editor o importada. Cargar una antigua la pone en el editor sin borrar las nuevas."
   }
 }

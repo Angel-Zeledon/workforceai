@@ -1,4 +1,4 @@
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -111,7 +111,8 @@ export function MonitorTab({
       </p>
 
       <div className="grid gap-2.5 rounded-xl border border-[#ececef] p-3 dark:border-ink-800 sm:grid-cols-[1fr_200px_auto] sm:items-end">
-        <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+        <div className="flex items-center gap-1">
+          <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
           {t('fields.name', { ns: 'common' })}
           <input
             value={name}
@@ -120,6 +121,8 @@ export function MonitorTab({
             className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
           />
         </label>
+          <HelpTip id="deploy.externalDeployment" />
+        </div>
         <HelpLabel help="deploy.platform" label={t('monitorTab.platform')} className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
           <Select
             className="mt-1"

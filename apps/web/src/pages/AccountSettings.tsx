@@ -3,6 +3,7 @@
  * (export + account deletion).
  */
 
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,12 +30,15 @@ const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
   'dark:border-ink-700 dark:bg-ink-950 dark:text-ink-50 focus:outline-none focus:ring-2 focus:ring-accent-500';
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+function Field({ label, htmlFor, help, children }: { label: string; htmlFor: string; help?: HelpId; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-ink-600 dark:text-ink-300">
-        {label}
-      </label>
+      <div className="mb-1 flex items-center gap-1">
+        <label htmlFor={htmlFor} className="block text-xs font-medium text-ink-600 dark:text-ink-300">
+          {label}
+        </label>
+        {help ? <HelpTip id={help} /> : null}
+      </div>
       {children}
     </div>
   );
@@ -56,10 +60,10 @@ function ProfileCard() {
   return (
     <Card header={t('profile.header')}>
       <form onSubmit={onSubmit} className="max-w-md space-y-3">
-        <Field label={t('fields.email', { ns: 'common' })} htmlFor="acct-email">
+        <Field label={t('fields.email', { ns: 'common' })} htmlFor="acct-email" help="account.acctEmail">
           <input id="acct-email" className={`${inputClass} opacity-70`} value={user?.email ?? ''} readOnly />
         </Field>
-        <Field label={t('profile.displayName')} htmlFor="acct-name">
+        <Field label={t('profile.displayName')} htmlFor="acct-name" help="account.acctDisplayName">
           <input
             id="acct-name"
             className={inputClass}
@@ -106,20 +110,20 @@ function PasswordCard() {
     if (!mismatch && !tooLong) change.mutate();
   };
   return (
-    <Card header={t('password.header')}>
+    <Card header={<WithHelp id="account.acctSessions">{t('password.header')}</WithHelp>}>
       <form onSubmit={onSubmit} className="max-w-md space-y-3">
-        <Field label={t('password.current')} htmlFor="acct-cur">
+        <Field label={t('password.current')} htmlFor="acct-cur" help="account.acctCurrentPassword">
           <PasswordInput id="acct-cur" autoComplete="current-password" required className={inputClass}
             shown={show} onShownChange={setShow} value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
-        <Field label={t('password.new')} htmlFor="acct-new">
+        <Field label={t('password.new')} htmlFor="acct-new" help="account.passwordRules">
           <PasswordInput id="acct-new" autoComplete="new-password" required minLength={MIN_PASSWORD}
             className={inputClass} shown={show} onShownChange={setShow} aria-invalid={tooLong || undefined}
             aria-describedby={tooLong ? 'acct-new-error' : undefined}
             value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
         {tooLong && <p id="acct-new-error" role="alert" className="text-xs text-danger-700 dark:text-danger-400">{t('password.tooLong', { max: MAX_PASSWORD_BYTES })}</p>}
-        <Field label={t('password.confirm')} htmlFor="acct-confirm">
+        <Field label={t('password.confirm')} htmlFor="acct-confirm" help="account.acctConfirmPassword">
           <PasswordInput id="acct-confirm" autoComplete="new-password" required className={inputClass}
             shown={show} onShownChange={setShow} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
@@ -140,7 +144,7 @@ function PasswordCard() {
 function ThemeCard() {
   const { t } = useTranslation();
   return (
-    <Card header={t('theme.label')}>
+    <Card header={<WithHelp id="account.acctTheme">{t('theme.label')}</WithHelp>}>
       <div className="max-w-md">
         <ThemePicker showLabels />
       </div>
@@ -151,7 +155,7 @@ function ThemeCard() {
 function LanguageCard() {
   const { t } = useTranslation('account');
   return (
-    <Card header={t('language.header')}>
+    <Card header={<WithHelp id="account.acctLanguage">{t('language.header')}</WithHelp>}>
       <div className="max-w-xs">
         <LanguagePicker />
       </div>
@@ -161,11 +165,11 @@ function LanguageCard() {
 }
 
 const NOTIFICATION_ROWS = [
-  { key: 'run_failed', label: 'notifications.runFailed', hint: 'notifications.runFailedHint' },
-  { key: 'run_finished', label: 'notifications.runFinished', hint: 'notifications.runFinishedHint' },
-  { key: 'drift_alert', label: 'notifications.driftAlert', hint: 'notifications.driftAlertHint' },
-  { key: 'cost_alert', label: 'notifications.costAlert', hint: 'notifications.costAlertHint' },
-] as const satisfies readonly { key: keyof NotificationPrefs; label: string; hint: string }[];
+  { key: 'run_failed', label: 'notifications.runFailed', hint: 'notifications.runFailedHint', help: 'account.acctNotifRunFailed' },
+  { key: 'run_finished', label: 'notifications.runFinished', hint: 'notifications.runFinishedHint', help: 'account.acctNotifRunFinished' },
+  { key: 'drift_alert', label: 'notifications.driftAlert', hint: 'notifications.driftAlertHint', help: 'deploy.driftScore' },
+  { key: 'cost_alert', label: 'notifications.costAlert', hint: 'notifications.costAlertHint', help: 'workspace.costBudgets' },
+] as const satisfies readonly { key: keyof NotificationPrefs; label: string; hint: string; help: HelpId }[];
 
 function NotificationsCard() {
   const qc = useQueryClient();
@@ -201,7 +205,10 @@ function NotificationsCard() {
             {NOTIFICATION_ROWS.map((row) => (
               <li key={row.key} className="flex items-center justify-between gap-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{t(row.label)}</p>
+                  <p className="inline-flex items-center gap-1 text-sm font-medium text-ink-900 dark:text-ink-50">
+                    {t(row.label)}
+                    <HelpTip id={row.help} />
+                  </p>
                   <p className="text-xs text-ink-500">{t(row.hint)}</p>
                 </div>
                 <Switch
@@ -257,10 +264,10 @@ function DataCard() {
   };
 
   return (
-    <Card header={t('data.header')}>
+    <Card header={<WithHelp id="account.acctYourData">{t('data.header')}</WithHelp>}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.exportBody')}</p>
+          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.exportBody')} <HelpTip id="account.acctExport" /></p>
           <Button icon={Download} onClick={() => download.mutate()} disabled={download.isPending}>
             {t('data.export')}
           </Button>
@@ -290,7 +297,7 @@ function DataCard() {
           </>
         }
       >
-        <Field label={t('data.typeToConfirm', { email: user?.email ?? t('data.yourEmail') })} htmlFor="acct-del-email">
+        <Field label={t('data.typeToConfirm', { email: user?.email ?? t('data.yourEmail') })} htmlFor="acct-del-email" help="account.acctDeleteConfirm">
           <input id="acct-del-email" className={inputClass} value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} />
         </Field>

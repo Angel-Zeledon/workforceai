@@ -4,7 +4,7 @@
  * `DriftAlertList` is also used workspace-wide on the drift dashboard.
  */
 
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -221,7 +221,8 @@ function ThresholdsCard({
     >
       <fieldset disabled={!canAdmin} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
+          <div className="flex items-center gap-1">
+            <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
             <Switch
               checked={enabled}
               onChange={setEnabled}
@@ -229,6 +230,8 @@ function ThresholdsCard({
             />
             {t('alerts.scheduled')}
           </label>
+            <HelpTip id="deploy.scheduledChecks" />
+          </div>
           <span className="text-[12px] text-ink-500">{lastRun}</span>
         </div>
 

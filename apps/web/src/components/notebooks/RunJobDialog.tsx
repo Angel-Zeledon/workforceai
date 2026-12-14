@@ -1,5 +1,6 @@
 /** "Run as job": parameters form from the notebook's `parameters` cell, runs table. */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -129,10 +130,9 @@ export function RunJobDialog({
             }}
           >
             {entries.map(([name, p]) => (
-              <label key={name} className="field">
-                <span className="muted small">
+              <HelpLabel key={name} help="data.nbJobParam" label={<span className="muted small">
                   {name} <span className="text-ink-400">({p.type})</span>
-                </span>
+                </span>} className="field">
                 {p.type === 'boolean' ? (
                   <select
                     className="input w-full"
@@ -149,7 +149,7 @@ export function RunJobDialog({
                     onChange={(e) => setValues({ ...values, [name]: e.target.value })}
                   />
                 )}
-              </label>
+              </HelpLabel>
             ))}
           </form>
         )}

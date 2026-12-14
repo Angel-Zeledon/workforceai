@@ -17,6 +17,7 @@
  *   - We also fire onSubmitted so the parent can open the event drawer.
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -181,9 +182,9 @@ function HpoTuneDialog({
         {options.isPending ? <p className="text-sm text-ink-500">{t('tune.loading')}</p> : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor={`${uid}-metric`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+            <HelpLabel htmlFor={`${uid}-metric`} help="runs.taTuneGoal">
               {t('tune.goal')}
-            </label>
+            </HelpLabel>
             <select id={`${uid}-metric`} className="input" value={metric} onChange={(e) => setMetric(e.target.value)}>
               {(options.data?.metrics ?? defaults.objectives).map((m) => (
                 <option key={m.metric} value={m.metric}>
@@ -193,9 +194,9 @@ function HpoTuneDialog({
             </select>
           </div>
           <div>
-            <label htmlFor={`${uid}-trials`} className="mb-1 block text-xs text-ink-500 dark:text-ink-400">
+            <HelpLabel htmlFor={`${uid}-trials`} help="runs.taTrials">
               {t('tune.trials')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-trials`}
               type="number"
@@ -330,9 +331,9 @@ function LegacyTuneDialog({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor={`${uid}-iter`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-iter`} help="runs.taIterations">
               {t('trialActions.iterations')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-iter`}
               aria-describedby={`${uid}-iter-hint`}
@@ -348,9 +349,9 @@ function LegacyTuneDialog({
             </p>
           </div>
           <div>
-            <label htmlFor={`${uid}-optimize`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-optimize`} help="runs.taOptimize">
               {t('trialActions.optimize')}
-            </label>
+            </HelpLabel>
             <select
               id={`${uid}-optimize`}
               aria-describedby={`${uid}-optimize-hint`}
@@ -460,9 +461,9 @@ export function EnsembleDialog({
             <p id={`${uid}-method-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">{t('trialActions.methodHint')}</p>
           </div>
           <div>
-            <label htmlFor={`${uid}-n`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            <HelpLabel htmlFor={`${uid}-n`} help="runs.taEstimators">
               {t('trialActions.estimators')}
-            </label>
+            </HelpLabel>
             <input
               id={`${uid}-n`}
               aria-describedby={`${uid}-n-hint`}
@@ -915,7 +916,7 @@ export function StackDialog({
           nameOf={nameOf}
         />
         <div>
-          <label htmlFor={`${uid}-meta`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('trialActions.metaLearner')}</label>
+          <HelpLabel htmlFor={`${uid}-meta`} help="runs.metaLearner">{t('trialActions.metaLearner')}</HelpLabel>
           <select
             id={`${uid}-meta`}
             aria-describedby={`${uid}-meta-hint`}

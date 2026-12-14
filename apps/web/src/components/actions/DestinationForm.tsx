@@ -87,9 +87,12 @@ export function DestinationForm({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="dest-kind" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="dest-kind" className={LABEL}>
             {t('actions.destination.kind')}
           </label>
+            <HelpTip id="deploy.actDestKind" />
+          </div>
           <Select
             id="dest-kind"
             value={kind}
@@ -98,17 +101,23 @@ export function DestinationForm({
           />
         </div>
         <div>
-          <label htmlFor="dest-name" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="dest-name" className={LABEL}>
             {t('actions.destination.name')}
           </label>
+            <HelpTip id="deploy.actDestName" />
+          </div>
           <input id="dest-name" className={FIELD} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </div>
       </div>
       {fields.includes('url') && (
         <div>
-          <label htmlFor="dest-url" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="dest-url" className={LABEL}>
             {dyn(t, `actions.destination.url.${kind}`)}
           </label>
+            <HelpTip id="deploy.actDestUrl" />
+          </div>
           <input
             id="dest-url"
             className={FIELD}
@@ -123,10 +132,8 @@ export function DestinationForm({
       )}
       {fields.includes('secret') && (
         <div>
-          <label htmlFor="dest-secret" className={`${LABEL} inline-flex items-center gap-1`}>
-            {t('actions.destination.secret')}
-            <HelpTip id="deploy.actionSignature" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor="dest-secret" className={`${LABEL} inline-flex items-center gap-1`}>
+            {t('actions.destination.secret')}</label><HelpTip id="deploy.actionSignature" /></span>
           <input
             id="dest-secret"
             type="password"
@@ -141,9 +148,12 @@ export function DestinationForm({
       {fields.includes('bot_token') && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="dest-token" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="dest-token" className={LABEL}>
               {t('actions.destination.botToken')}
             </label>
+              <HelpTip id="deploy.actBotToken" />
+            </div>
             <input
               id="dest-token"
               type="password"
@@ -154,9 +164,12 @@ export function DestinationForm({
             />
           </div>
           <div>
-            <label htmlFor="dest-chat" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="dest-chat" className={LABEL}>
               {t('actions.destination.chatId')}
             </label>
+              <HelpTip id="deploy.actChatId" />
+            </div>
             <input id="dest-chat" className={FIELD} value={chatId} onChange={(e) => setChatId(e.target.value)} />
           </div>
         </div>

@@ -14,6 +14,7 @@
  * drops; polling stops once the run is terminal.
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -233,7 +234,7 @@ export function RunPage() {
   const metaParts: ReactNode[] = [
     source,
     task ? t(`taskType.${task}`, { defaultValue: task }) : null,
-    target,
+    target ? <WithHelp id="terms.target">{target}</WithHelp> : null,
     task === 'time_series' ? forecastSummary(snap.setup_params, t) : null,
     items.length > 0 ? t('runPage.models', { count: items.length, n: formatInteger(items.length) }) : null,
     r.duration_ms != null ? (
@@ -356,8 +357,11 @@ export function RunPage() {
       <PageHeader
         title={title}
         status={
-          <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
-            {statusKey ? t(statusKey) : r.status}
+          <span className="inline-flex items-center gap-1">
+            <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
+              {statusKey ? t(statusKey) : r.status}
+            </span>
+            <HelpTip id="runs.trialStatus" />
           </span>
         }
         meta={meta}

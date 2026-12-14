@@ -15,7 +15,7 @@ import { Dialog } from '@/components/Dialog';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { formatDateTime } from '@/i18n/format';
 
@@ -204,9 +204,12 @@ export function ApprovalsPanel({
           </p>
           {canWrite && (
             <div className="max-w-xl space-y-1.5">
-              <label htmlFor="appr-note" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+              <div className="flex items-center gap-1">
+                <label htmlFor="appr-note" className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
                 {t('approvals.resubmitNote')}
               </label>
+                <HelpTip id="deploy.approval" />
+              </div>
               <textarea
                 id="appr-note"
                 rows={2}

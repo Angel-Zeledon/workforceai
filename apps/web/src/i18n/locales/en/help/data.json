@@ -604,5 +604,425 @@
   "featureVersion": {
     "title": "Versions",
     "body": "Changing the dataset, keys, time column or features makes a new version. Older versions stay readable so training sets and models keep pointing at what they used."
+  },
+  "askCalculate": {
+    "title": "Calculate",
+    "body": "What to compute: a count, a sum, an average, a minimum or a maximum. Count needs no column."
+  },
+  "askChart": {
+    "title": "Chart",
+    "body": "How the result is drawn. Pick automatic if unsure; bars suit categories and lines suit time."
+  },
+  "askFilters": {
+    "title": "Filters",
+    "body": "Conditions that keep only some rows before calculating, such as country is Spain. All filters must hold."
+  },
+  "askGroupHow": {
+    "title": "Group by",
+    "body": "How to bucket the grouping column: use values as they are, or take a date part (month, year) or a numeric range."
+  },
+  "askLimit": {
+    "title": "Row limit",
+    "body": "The most result rows to show. Use a small number to see only the top ones."
+  },
+  "askMeasure": {
+    "title": "Column to calculate",
+    "body": "The numeric column the calculation reads, such as amount or quantity."
+  },
+  "askOrder": {
+    "title": "Order",
+    "body": "Sort the result high to low or low to high on the calculated value."
+  },
+  "drvBaselineValue": {
+    "title": "Baseline value",
+    "body": "The group you compare against, such as the usual segment. Differences are measured from it."
+  },
+  "drvCompare": {
+    "title": "What to compare",
+    "body": "Two periods in time, or two segments such as two regions. The analysis then explains why the metric moved between them."
+  },
+  "drvCompareValue": {
+    "title": "Comparison value",
+    "body": "The group whose result you want to explain, measured against the baseline group."
+  },
+  "drvDateColumn": {
+    "title": "Date column",
+    "body": "The column used to place each row in a period. Rows outside both periods are ignored."
+  },
+  "drvDays": {
+    "title": "Days to include",
+    "body": "How many recent days of data to compare. A longer window is steadier but reacts more slowly."
+  },
+  "drvDenominator": {
+    "title": "Denominator",
+    "body": "The column the rate is divided by, such as visits for a conversion rate. It makes the metric a ratio instead of a total."
+  },
+  "drvDigestDay": {
+    "title": "Day of month",
+    "body": "Which day of the month the summary is sent. Use a day up to 28 so it exists in every month."
+  },
+  "drvDigestEmail": {
+    "title": "Email the summary",
+    "body": "Sends each summary to the chosen people by email. Turn it off to keep summaries only in the app."
+  },
+  "drvDigestFrequency": {
+    "title": "Frequency",
+    "body": "How often the summary is produced: daily, weekly or monthly."
+  },
+  "drvDigestHour": {
+    "title": "Hour",
+    "body": "The hour of the day the summary is produced, in the chosen time zone."
+  },
+  "drvDigestLanguage": {
+    "title": "Language",
+    "body": "The language of the summary text and the email."
+  },
+  "drvDigestName": {
+    "title": "Summary name",
+    "body": "A short name to recognise this scheduled summary in the list and in the email subject."
+  },
+  "drvDigestWeekday": {
+    "title": "Weekday",
+    "body": "The day of the week the summary is produced."
+  },
+  "drvDigestZone": {
+    "title": "Time zone",
+    "body": "The time zone that the hour refers to, so the summary arrives when you expect it."
+  },
+  "drvPeriod": {
+    "title": "Period",
+    "body": "The start and end dates of the range. The metric is summed or averaged over these dates."
+  },
+  "drvPvmProduct": {
+    "title": "Product column",
+    "body": "The column that identifies each product. It separates the effect of price, volume and product mix."
+  },
+  "drvSegmentColumn": {
+    "title": "Segment column",
+    "body": "The column whose values define the segments to compare, such as region or channel."
+  },
+  "drvUnit": {
+    "title": "Time unit",
+    "body": "The size of each period for the comparison: day, week or month. Pick the one that matches how your data is reported."
+  },
+  "fsName": {
+    "title": "Feature view name",
+    "body": "The name used to refer to this feature view from training sets and code. Keep it short and stable."
+  },
+  "fsDescription": {
+    "title": "Feature view description",
+    "body": "What these features describe and where they come from, so teammates know when to reuse them."
+  },
+  "fsSource": {
+    "title": "Source dataset",
+    "body": "The table the features are computed from. Rebuilding the view reads it again."
+  },
+  "fsSetName": {
+    "title": "Training set name",
+    "body": "A name for the table built from the selected features, so you can find and reuse it for training."
+  },
+  "fsLabels": {
+    "title": "Labels table",
+    "body": "The table with the outcome you want to predict and the time it was known. Features are looked up as they were at that time."
+  },
+  "hfRepo": {
+    "title": "Repository",
+    "body": "The name of the dataset on Hugging Face, written as owner/name. Check its license before using the data."
+  },
+  "hfSplit": {
+    "title": "Split",
+    "body": "Which part of the dataset to download, usually train, validation or test. Pick train unless you know you need another."
+  },
+  "hfName": {
+    "title": "Data source name",
+    "body": "How the imported table will be called in your workspace."
+  },
+  "hubRepo": {
+    "title": "Destination repository",
+    "body": "Where the model is uploaded on Hugging Face, written as owner/name. It is created if it does not exist."
+  },
+  "hubPrivate": {
+    "title": "Private repository",
+    "body": "When on, only you and people you invite can see the uploaded model. Public ones can be downloaded by anyone."
+  },
+  "wandbEntity": {
+    "title": "Entity",
+    "body": "The team or user name that owns the projects in Weights & Biases, as shown in their web address."
+  },
+  "rfKeep": {
+    "title": "Versions to keep",
+    "body": "How many old versions of the refreshed data are kept. Older ones are deleted, so keep enough to go back."
+  },
+  "rfRetrain": {
+    "title": "Retrain deployments",
+    "body": "After a refresh, retrain the models of linked deployments on the new data. The result is compared before it replaces anything."
+  },
+  "rfRerun": {
+    "title": "Rerun pipelines",
+    "body": "After a refresh, run the linked pipelines again so their results use the new data."
+  },
+  "rfDrift": {
+    "title": "Check drift after refresh",
+    "body": "Compares the new data with the previous version and flags big changes in the columns."
+  },
+  "rfNotify": {
+    "title": "Notify on refresh",
+    "body": "Sends a message when a refresh finishes or fails, so you do not have to look."
+  },
+  "btDataset": {
+    "title": "Fresh data",
+    "body": "The table with newer rows and their real outcomes. The model is scored on it to see if it is still as good as when trained."
+  },
+  "btTarget": {
+    "title": "Outcome column",
+    "body": "The column with what really happened, which predictions are compared against."
+  },
+  "btPositive": {
+    "title": "Positive value",
+    "body": "The outcome that counts as a hit, such as \"yes\" or 1. Metrics like recall are measured for it."
+  },
+  "wiVary": {
+    "title": "Feature to vary",
+    "body": "The column you change step by step to see how the prediction responds, keeping the others fixed."
+  },
+  "wiClass": {
+    "title": "Class",
+    "body": "Which outcome the chart shows the probability of. Pick the one you care about."
+  },
+  "wiWantedClass": {
+    "title": "Wanted outcome",
+    "body": "The result you would like to reach. The search looks for the smallest changes that get there."
+  },
+  "wiWantedValue": {
+    "title": "Wanted value",
+    "body": "The target number for a numeric prediction. The search looks for changes that bring the prediction close to it."
+  },
+  "upOutcome": {
+    "title": "Outcome column",
+    "body": "The result you want to improve, such as bought or stayed. The effect of the treatment is measured on it."
+  },
+  "upTop": {
+    "title": "Share to contact",
+    "body": "The top share of customers, ranked by expected benefit, that you plan to act on. It sets how many are counted."
+  },
+  "upValue": {
+    "title": "Value per success",
+    "body": "What one extra success is worth to you. It turns the effect into money."
+  },
+  "upCost": {
+    "title": "Cost per contact",
+    "body": "What acting on one customer costs, such as a discount or a call. Contacting only pays off when the gain is higher."
+  },
+  "upRedeem": {
+    "title": "Redemption rate",
+    "body": "The share of contacted people who actually use the offer. It scales the expected gain."
+  },
+  "actRuleName": {
+    "title": "Rule name",
+    "body": "A name to recognise this action rule in the list, such as \"Alert sales when churn is high\"."
+  },
+  "actSample": {
+    "title": "Sample rows",
+    "body": "How many rows are checked to preview what the rule would do. The preview does not send anything."
+  },
+  "actMinRows": {
+    "title": "Minimum rows",
+    "body": "The rule only fires when at least this many rows match. It avoids messages for one odd row."
+  },
+  "srvStepMinutes": {
+    "title": "Minutes per step",
+    "body": "How long each traffic share is held before moving to the next. Longer steps give more evidence before sending more traffic."
+  },
+  "srvMinRequests": {
+    "title": "Minimum requests",
+    "body": "How many requests the new version must serve in a step before its numbers are judged. Too few makes the check unreliable."
+  },
+  "conTable": {
+    "title": "Table",
+    "body": "The table or view to read from this connection. Pick the one with the rows you want; you can add a SQL query instead for something more specific."
+  },
+  "conDescription": {
+    "title": "Description",
+    "body": "A note about what this data holds and where it comes from, so others know when to use it."
+  },
+  "conName": {
+    "title": "Connection name",
+    "body": "How this connection is listed when you add data. Use something that tells systems apart, like \"Sales warehouse\"."
+  },
+  "fsShowArchived": {
+    "title": "Show archived",
+    "body": "Includes feature views that were retired. They keep their history but are no longer refreshed."
+  },
+  "lblProjectName": {
+    "title": "Project name",
+    "body": "A name to find this labeling project later. It is only a label; it does not affect the data."
+  },
+  "lblModality": {
+    "title": "Data type",
+    "body": "What is being labeled: text, a table row or an image. It decides which tasks are available and how each item is shown to the person labeling."
+  },
+  "lblTask": {
+    "title": "Labeling task",
+    "body": "What people do with each item: pick one category, several, or another kind of answer. Choose the one that matches the question your model must answer."
+  },
+  "lblTextColumn": {
+    "title": "Text column",
+    "body": "The column that holds the text shown to the labeler. Other columns are kept but not shown."
+  },
+  "lblLabels": {
+    "title": "Labels",
+    "body": "The allowed answers, one per line. Keep them few, distinct and clearly named, because unclear labels make people disagree."
+  },
+  "lblInstructions": {
+    "title": "Instructions",
+    "body": "Guidance shown to labelers: what each label means and how to handle edge cases. Good instructions raise agreement between people."
+  },
+  "lblPerson": {
+    "title": "Person",
+    "body": "The workspace member to add to this labeling project."
+  },
+  "lblRole": {
+    "title": "Labeling role",
+    "body": "An annotator gives answers. A reviewer checks and settles disagreements, and their decision counts as final."
+  },
+  "lblExport": {
+    "title": "Export labels",
+    "body": "Saves the finished labels as a new version of the dataset so you can train on them. Only labeled items are included."
+  },
+  "lblExportColumn": {
+    "title": "Label column name",
+    "body": "The name of the new column that will hold the labels in the exported dataset. Use the name your model will treat as the target."
+  },
+  "mdName": {
+    "title": "Metric name",
+    "body": "The business name people will recognise, such as \"Monthly revenue\". Pick one name per idea so every report means the same thing."
+  },
+  "mdAggregation": {
+    "title": "Aggregation",
+    "body": "How the rows are combined into one number: sum, average, count, count of distinct values or a ratio of two metrics. It is the core of the definition."
+  },
+  "mdCountColumn": {
+    "title": "Column to count",
+    "body": "The column whose different values are counted, such as customer id. Repeated values count once."
+  },
+  "mdNumerator": {
+    "title": "Numerator",
+    "body": "The metric on top of the ratio. For a conversion rate, this is the number of orders."
+  },
+  "mdDenominator": {
+    "title": "Denominator",
+    "body": "The metric you divide by. For a conversion rate, this is the number of visits. If it is zero the result is empty, not an error."
+  },
+  "mdTimeColumn": {
+    "title": "Date column",
+    "body": "The column that places each row in time. It lets the metric be shown by day, week or month and compared across periods."
+  },
+  "mdUnit": {
+    "title": "Unit",
+    "body": "How the number is shown: plain number, percent or money. It changes only the display, not the calculation."
+  },
+  "mdCurrency": {
+    "title": "Currency",
+    "body": "The three-letter currency code, such as EUR or USD, used when the metric is money."
+  },
+  "mdDescription": {
+    "title": "Description",
+    "body": "A short sentence on what the metric means and what it leaves out. It is shown next to the number so nobody has to guess."
+  },
+  "cusColumnRole": {
+    "title": "Column meaning",
+    "body": "Tells the tool which column holds what, such as customer id, order date or amount. A wrong choice gives wrong totals, so check each one against your file."
+  },
+  "cusVatRate": {
+    "title": "VAT rate (%)",
+    "body": "The tax percentage inside your prices, for example 21. It is removed so revenue is counted without tax."
+  },
+  "prepSaveName": {
+    "title": "New dataset name",
+    "body": "The name of the dataset created from this recipe. Pick one that tells others how it was prepared."
+  },
+  "prepAddInput": {
+    "title": "Extra input",
+    "body": "Adds another dataset to the recipe so steps like joins can use it. Only datasets not yet used are listed."
+  },
+  "nbName": {
+    "title": "Notebook name",
+    "body": "A name to find the notebook in the list. You can rename it later."
+  },
+  "nbTemplate": {
+    "title": "Starter template",
+    "body": "A ready-made first notebook with example code. Pick the one closest to your task, or a blank one."
+  },
+  "nbKernel": {
+    "title": "Kernel",
+    "body": "The language engine that runs the cells: Python, R or Julia. It cannot be mixed in one notebook, so choose by the libraries you need."
+  },
+  "nbDataset": {
+    "title": "Dataset to insert",
+    "body": "The dataset whose loading code is added to the notebook. Pick the table you want to work with."
+  },
+  "repTitle": {
+    "title": "Report title",
+    "body": "The title shown at the top of the report and in the list. Say what it answers."
+  },
+  "repNote": {
+    "title": "Note",
+    "body": "A comment saved with this version of the report, explaining what changed. Helps when you look back at the history."
+  },
+  "adName": {
+    "title": "Dataset name",
+    "body": "The name you will see in lists and pickers. It does not need to match the file name."
+  },
+  "adConnectionName": {
+    "title": "Connection name",
+    "body": "A label for this saved connection, so you can reuse it for other tables without typing the credentials again."
+  },
+  "adDataSourceName": {
+    "title": "Data source name",
+    "body": "The name this table or query gets in your workspace. Name it for what it holds, not how it was read."
+  },
+  "adTable": {
+    "title": "Table",
+    "body": "The table to read from the connection. Pick a query instead if you need to filter or join first."
+  },
+  "adSynthRows": {
+    "title": "Rows to generate",
+    "body": "How many artificial rows to create. More rows give a fuller copy but take longer. The copy keeps the shape of the data, not real records."
+  },
+  "adAlsoPipeline": {
+    "title": "Also create a pipeline",
+    "body": "Besides adding the sample data, build a ready-to-run pipeline on it so you can train right away."
+  },
+  "nbJobParam": {
+    "title": "Job parameter",
+    "body": "A value passed to the notebook when it runs as a job. It replaces the default set in the notebook for this run only."
+  },
+  "mlTask": {
+    "title": "Model task",
+    "body": "Filters the model library by the kind of problem, such as classification or regression, so you only enable models that fit."
+  },
+  "lxColumn": {
+    "title": "Text column",
+    "body": "The column with the text to read. Each row is analyzed on its own."
+  },
+  "lxExamples": {
+    "title": "Examples",
+    "body": "A few sample answers showing the expected output. Good examples improve accuracy more than long instructions."
+  },
+  "lxInstruction": {
+    "title": "Instruction",
+    "body": "What to extract or decide for each row, in plain words. Be specific about edge cases."
+  },
+  "lxTruth": {
+    "title": "Known answers column",
+    "body": "A column with the correct answers for some rows. It is used to measure how well the extraction matches them."
+  },
+  "lxMaskPii": {
+    "title": "Mask personal data",
+    "body": "Hide names, emails and similar details before text is sent to the language model. Safer, though it may remove clues."
+  },
+  "lxConfirm": {
+    "title": "Confirm the run",
+    "body": "Tick it to confirm you accept the estimated cost and that the full dataset is processed."
   }
 }

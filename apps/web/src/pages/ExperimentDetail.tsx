@@ -15,6 +15,8 @@
  *      a previous run used one.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -369,9 +371,9 @@ export function ExperimentDetail() {
                   <table className="w-full text-sm">
                     <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900">
                       <tr>
-                        <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                        <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.plan')}</th>
-                        <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.dataset')}</th>
+                        <th className="px-4 py-2 text-left font-medium"><WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp></th>
+                        <th className="px-4 py-2 text-left font-medium"><WithHelp id="analysis.expPlan">{t('experimentDetail.columns.plan')}</WithHelp></th>
+                        <th className="px-4 py-2 text-left font-medium"><WithHelp id="data.dataSource">{t('experimentDetail.columns.dataset')}</WithHelp></th>
                         <th className="px-4 py-2 text-right font-medium">{t('experimentDetail.columns.duration')}</th>
                         <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                       </tr>
@@ -471,9 +473,9 @@ export function ExperimentDetail() {
       >
         <div className="space-y-4">
           <div>
-            <label className="field" htmlFor="plan">
+            <HelpLabel htmlFor="plan" help="analysis.expPlan">
               {t('experimentDetail.newRun.planLabel')}
-            </label>
+            </HelpLabel>
             <select
               id="plan"
               className="input"
@@ -489,9 +491,9 @@ export function ExperimentDetail() {
 
           {plan === 'create' && (
             <div>
-              <label className="field" htmlFor="model">
+              <HelpLabel htmlFor="model" help="analysis.expModel">
                 {t('experimentDetail.newRun.modelLabel')}
-              </label>
+              </HelpLabel>
               <select
                 id="model"
                 className="input"
@@ -523,9 +525,9 @@ export function ExperimentDetail() {
           )}
 
           <div>
-            <label className="field" htmlFor="source">
+            <HelpLabel htmlFor="source" help="data.dataSource">
               {t('experimentDetail.newRun.sourceLabel')}
-            </label>
+            </HelpLabel>
             <select
               id="source"
               className="input"
@@ -629,9 +631,9 @@ export function ExperimentDetail() {
           </>
         }
       >
-        <label className="field" htmlFor="delete-experiment-name">
+        <HelpLabel htmlFor="delete-experiment-name" help="analysis.expDeleteConfirm">
           {t('experimentDetail.delete.typeToConfirm', { name: experimentName })}
-        </label>
+        </HelpLabel>
         <input
           id="delete-experiment-name"
           className="input"

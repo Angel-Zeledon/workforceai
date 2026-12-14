@@ -136,5 +136,89 @@
   "advertiseAddr": {
     "title": "Dirección para otras máquinas",
     "body": "La dirección que usan las demás máquinas para llegar a esta en un trabajo de entrenamiento distribuido. Se define con MLFLOW_AGENT_ADVERTISE_ADDR en la máquina."
+  },
+  "trnJobName": {
+    "title": "Nombre del trabajo",
+    "body": "Una etiqueta para encontrar este trabajo en la lista. No cambia cómo se ejecuta el código."
+  },
+  "trnGitRef": {
+    "title": "Rama, tag o commit",
+    "body": "Qué versión del repositorio se ejecuta. Una rama sigue los commits nuevos; un tag o commit es fijo y hace la ejecución repetible."
+  },
+  "trnCodeArchive": {
+    "title": "Archivo de código",
+    "body": "Un .zip o .tar.gz con tu código. Se guarda con el trabajo, así la ejecución se puede repetir con exactamente los mismos archivos."
+  },
+  "trnSubdir": {
+    "title": "Subdirectorio",
+    "body": "La carpeta dentro del código donde empieza el comando. Déjalo vacío si corre desde la raíz. Útil cuando el repositorio tiene varios proyectos."
+  },
+  "trnCpu": {
+    "title": "Núcleos de CPU",
+    "body": "Cuántos núcleos pide el trabajo. Vacío significa cualquier máquina. Más núcleos aceleran el trabajo en paralelo pero pueden hacerlo esperar una máquina mayor."
+  },
+  "trnMemory": {
+    "title": "Memoria (GB)",
+    "body": "Cuánta RAM necesita el trabajo. Si pide menos de la que usa, puede cortarse por falta de memoria. Vacío significa sin requisito."
+  },
+  "trnGpuCount": {
+    "title": "Cantidad de GPU",
+    "body": "Cuántas tarjetas gráficas necesita el trabajo. Usa 0 si tu código no usa GPU, así no espera una."
+  },
+  "trnGpuType": {
+    "title": "Tipo de GPU",
+    "body": "Modelo de GPU opcional, por ejemplo A100. Solo las máquinas con esa tarjeta toman el trabajo. Vacío acepta cualquier GPU."
+  },
+  "trnNodes": {
+    "title": "Nodos",
+    "body": "Cuántas máquinas comparten el entrenamiento. Cada una corre el mismo script e intercambian resultados. Más de una solo sirve si tu código soporta entrenamiento distribuido."
+  },
+  "trnProcesses": {
+    "title": "Procesos por nodo",
+    "body": "Cuántas copias del script arrancan en cada máquina, normalmente una por GPU. Los workers totales son nodos por procesos."
+  },
+  "trnInputName": {
+    "title": "Nombre de la entrada",
+    "body": "El nombre con el que tu código encuentra este dataset, por ejemplo en una variable de entorno. Elige uno corto y sin espacios."
+  },
+  "trnLimits": {
+    "title": "Límites",
+    "body": "Reglas de seguridad del trabajo: cuántas veces reintentar tras un fallo y cuánto puede correr antes de detenerse."
+  },
+  "trnEnvName": {
+    "title": "Nombre del entorno",
+    "body": "Un nombre para elegir este entorno después en un trabajo. Usa algo que diga lo que contiene, como \"pytorch-2-gpu\"."
+  },
+  "trnEnvSpec": {
+    "title": "Definición del entorno",
+    "body": "Lo que define el entorno: un nombre de imagen, una lista de paquetes o un archivo conda, según el tipo. Fijar versiones hace las ejecuciones repetibles."
+  },
+  "trnEnvPython": {
+    "title": "Versión de Python",
+    "body": "La versión de Python con la que corre el trabajo, como 3.11. Vacío usa la que trae el entorno."
+  },
+  "trnEnvDescription": {
+    "title": "Descripción",
+    "body": "Una nota corta sobre para qué sirve el entorno. Se muestra en la lista para que tus compañeros elijan el correcto."
+  },
+  "trnEnvGpu": {
+    "title": "Necesita GPU",
+    "body": "Márcalo si el entorno trae librerías de GPU. Los trabajos que lo usen solo irán a máquinas con tarjeta gráfica."
+  },
+  "trnShowArchived": {
+    "title": "Mostrar archivados",
+    "body": "Lista también los entornos archivados. No se pueden usar en trabajos nuevos, pero las ejecuciones antiguas los siguen usando."
+  },
+  "trnPkgName": {
+    "title": "Nombre del paquete",
+    "body": "El nombre que recibe este paquete de modelo importado en tu espacio."
+  },
+  "trnPkgGpu": {
+    "title": "Necesita GPU",
+    "body": "Márcalo si el modelo debe correr en GPU. Al servirlo solo se ubica en máquinas que tengan una."
+  },
+  "trnPkgRegister": {
+    "title": "Registrar como modelo",
+    "body": "Agrega también el paquete al registro de modelos como una versión nueva, para poder aprobarlo y desplegarlo como un modelo entrenado."
   }
 }

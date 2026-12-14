@@ -70,5 +70,61 @@
   "inFlight": {
     "title": "In flight",
     "body": "Jobs a worker has started and not yet finished."
+  },
+  "nbServer": {
+    "title": "Notebook server",
+    "body": "Your own Jupyter environment running on a compute agent. Your files persist between sessions and each user gets a separate server."
+  },
+  "nbSize": {
+    "title": "Server size",
+    "body": "How much CPU, memory and GPU the server gets. Pick the smallest that fits your work; bigger sizes finish heavy jobs sooner but use more of your hours."
+  },
+  "nbEditor": {
+    "title": "Editor",
+    "body": "Which interface opens: classic notebooks or the newer lab view. Both run the same Python kernel; choose what you are used to."
+  },
+  "nbAccess": {
+    "title": "Access level",
+    "body": "Full lets the notebook create and change things in the workspace. Read-only can only read, which is safer for exploring data or running code you did not write."
+  },
+  "nbIdle": {
+    "title": "Stop when idle",
+    "body": "The server stops by itself after this many minutes without use, which frees the machine and saves your hours. Files are kept."
+  },
+  "nbUsageServers": {
+    "title": "Running servers",
+    "body": "How many notebook servers are running now against the limit. Stop one you no longer use to start another."
+  },
+  "nbUsageHours": {
+    "title": "Server hours",
+    "body": "Time your servers were running this month. It counts while a server is up, even if you are not typing."
+  },
+  "nbUsageRuns": {
+    "title": "Notebook runs",
+    "body": "Notebooks executed as jobs this month, such as scheduled or one-off runs outside the interactive editor."
+  },
+  "orchRunParams": {
+    "title": "Run parameters",
+    "body": "Values this pipeline needs for this run, like a date or a threshold. They are fixed when the run starts and recorded with it."
+  },
+  "orchRunParam": {
+    "title": "Parameter value",
+    "body": "The value used for this run. An asterisk means it is required; leaving it empty uses the default if there is one."
+  },
+  "orchStepType": {
+    "title": "Step type",
+    "body": "What the step does, such as running a notebook, a query or a training. The type decides which settings the step has."
+  },
+  "orchSaveNote": {
+    "title": "Version note",
+    "body": "A short message saved with this version, like a commit message. It helps you find the right version later."
+  },
+  "orchYaml": {
+    "title": "Pipeline as YAML",
+    "body": "The same pipeline written as text. Editing here is faster for big changes or copy and paste; invalid text is flagged before you can save."
+  },
+  "orchVersionSource": {
+    "title": "Version source",
+    "body": "Where this version came from, for example saved in the editor or imported. Loading an old version puts it back in the editor without deleting newer ones."
   }
 }

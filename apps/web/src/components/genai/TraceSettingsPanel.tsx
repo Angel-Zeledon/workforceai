@@ -5,6 +5,7 @@
  * anything (`can_manage` from the API, which enforces the same).
  */
 
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,7 +42,8 @@ function ServiceInput({
 }) {
   const { t } = useTranslation('genai');
   return (
-    <label className="block text-xs">
+    <div className="flex items-center gap-1">
+      <label className="block text-xs">
       {label}
       <input
         className="input mt-1 w-full"
@@ -58,6 +60,8 @@ function ServiceInput({
         ))}
       </datalist>
     </label>
+      <HelpTip id="deploy.genaiAllApps" />
+    </div>
   );
 }
 
@@ -113,8 +117,7 @@ function RetentionCard({ wsId, settings }: { wsId: string; settings: GenaiSettin
           if (valid) save.mutate();
         }}
       >
-        <label className="block text-xs">
-          {t('settings.retentionDays')}
+        <HelpLabel help="workspace.genaiRetention" label={t('settings.retentionDays')} className="block text-xs">
           <input
             className="input mt-1 w-32"
             type="number"
@@ -126,7 +129,7 @@ function RetentionCard({ wsId, settings }: { wsId: string; settings: GenaiSettin
             placeholder={String(settings.effective_retention_days)}
             onChange={(e) => setValue(e.target.value)}
           />
-        </label>
+        </HelpLabel>
         {settings.can_manage && (
           <button type="submit" className="btn-primary" disabled={!valid || save.isPending}>
             {t('settings.save')}
@@ -214,8 +217,7 @@ function AppProjectsCard({ wsId, settings, services }: { wsId: string; settings:
             if (service.trim() && projectId) put.mutate({ service: service.trim(), project_id: projectId });
           }}
         >
-          <label className="block text-xs">
-            {t('settings.appsService')}
+          <HelpLabel help="deploy.genaiService" label={t('settings.appsService')} className="block text-xs">
             <input
               className="input mt-1 w-full"
               list="genai-appproj-services"
@@ -228,9 +230,8 @@ function AppProjectsCard({ wsId, settings, services }: { wsId: string; settings:
                 <option key={s} value={s} />
               ))}
             </datalist>
-          </label>
-          <label className="block text-xs">
-            {t('settings.appsProject')}
+          </HelpLabel>
+          <HelpLabel help="workspace.genaiAppProject" label={t('settings.appsProject')} className="block text-xs">
             <select className="input mt-1 w-full" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               <option value="">{t('settings.appsPickProject')}</option>
               {list.map((p) => (
@@ -239,7 +240,7 @@ function AppProjectsCard({ wsId, settings, services }: { wsId: string; settings:
                 </option>
               ))}
             </select>
-          </label>
+          </HelpLabel>
           <button type="submit" className="btn-primary" disabled={!service.trim() || !projectId || put.isPending}>
             {t('settings.appsSave')}
           </button>
@@ -307,15 +308,13 @@ function MaskRuleDialog({
       }
     >
       <div className="space-y-3">
-        <label className="block text-xs">
-          {t('masking.name')}
+        <HelpLabel help="deploy.genaiMaskName" label={t('masking.name')} className="block text-xs">
           <input className="input mt-1 w-full" value={form.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
-        </label>
-        <label className="block text-xs">
-          <span className="inline-flex items-center gap-1">
-            {t('masking.detector')} <HelpTip id="workspace.genaiMaskDetector" />
-          </span>
-          <select
+        </HelpLabel>
+        <HelpLabel help="workspace.genaiMaskDetector" label={<span className="inline-flex items-center gap-1">
+            {t('masking.detector')} 
+          </span>} className="block text-xs">
+<select
             className="input mt-1 w-full"
             value={form.detector}
             onChange={(e) => set({ detector: e.target.value as MaskDetector })}
@@ -326,10 +325,9 @@ function MaskRuleDialog({
               </option>
             ))}
           </select>
-        </label>
+</HelpLabel>
         {form.detector === 'regex' && (
-          <label className="block text-xs">
-            {t('masking.pattern')}
+          <HelpLabel help="deploy.genaiMaskPattern" label={t('masking.pattern')} className="block text-xs">
             <input
               className="input mt-1 w-full font-mono"
               value={form.pattern}
@@ -338,11 +336,10 @@ function MaskRuleDialog({
               onChange={(e) => set({ pattern: e.target.value })}
             />
             <span className="hint mt-1 block">{t('masking.patternHint')}</span>
-          </label>
+          </HelpLabel>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs">
-            {t('masking.replacement')}
+          <HelpLabel help="deploy.genaiMaskReplacement" label={t('masking.replacement')} className="block text-xs">
             <input
               className="input mt-1 w-full font-mono"
               value={form.replacement}
@@ -350,7 +347,7 @@ function MaskRuleDialog({
               placeholder={DEFAULT_REPLACEMENT[form.detector]}
               onChange={(e) => set({ replacement: e.target.value })}
             />
-          </label>
+          </HelpLabel>
           <ServiceInput
             id="genai-mask-service"
             label={t('masking.service')}
@@ -359,10 +356,13 @@ function MaskRuleDialog({
             onChange={(v) => set({ service: v })}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
           {t('masking.enabled')}
         </label>
+          <HelpTip id="deploy.genaiMaskEnabled" />
+        </div>
         {save.isError && (
           <p role="alert" className="error">
             {errorMessage(save.error)}

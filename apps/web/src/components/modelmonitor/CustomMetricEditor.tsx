@@ -92,17 +92,18 @@ function MetricRow({
     <li className="space-y-2 rounded-lg border border-[#ececef] p-3 dark:border-ink-800" data-testid="custom-metric-row">
       <div className="grid gap-3 md:grid-cols-[12rem_1fr]">
         <div>
-          <label htmlFor={`${id}-n`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${id}-n`} className="mb-1 block text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
             {t('custom.name')}
           </label>
+            <HelpTip id="deploy.customMetric" />
+          </div>
           <input id={`${id}-n`} className="input w-full font-mono" maxLength={40} disabled={disabled} value={metric.name} onChange={(e) => onChange({ name: e.target.value })} aria-invalid={badName} />
           {badName && <p className="mt-1 text-[11.5px] text-danger-600 dark:text-danger-400">{t(taken ? 'custom.nameTaken' : 'custom.nameRule')}</p>}
         </div>
         <div>
-          <label htmlFor={`${id}-f`} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
-            {t('custom.formula')}
-            <HelpTip id="deploy.customMetric" />
-          </label>
+          <span className="inline-flex items-center gap-1"><label htmlFor={`${id}-f`} className="mb-1 flex items-center gap-1 text-[12.5px] font-medium text-ink-700 dark:text-ink-300">
+            {t('custom.formula')}</label><HelpTip id="deploy.customMetric" /></span>
           <input
             id={`${id}-f`}
             className="input w-full font-mono"

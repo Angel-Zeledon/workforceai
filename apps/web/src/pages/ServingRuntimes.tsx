@@ -349,9 +349,12 @@ function RuntimeDialog({
     >
       <div className="space-y-3">
         <div className="space-y-1">
-          <label htmlFor="rt-name" className={LABEL}>
+          <div className="flex items-center gap-1">
+            <label htmlFor="rt-name" className={LABEL}>
             {t('serving.runtimes.name')}
           </label>
+            <HelpTip id="workspace.srvRuntimeName" />
+          </div>
           <input id="rt-name" className={INPUT} value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
         </div>
         <p className={LABEL}>
@@ -392,9 +395,12 @@ function RuntimeDialog({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="rt-target" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="rt-target" className={LABEL}>
               {t(`serving.runtimes.target.${metric}`)}
             </label>
+              <HelpTip id="deploy.slo" />
+            </div>
             <input
               id="rt-target"
               type="number"

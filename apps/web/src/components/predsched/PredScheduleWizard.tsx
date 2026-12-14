@@ -215,9 +215,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
       {step === 'data' && (
         <div className="space-y-4">
           <div>
-            <label htmlFor="ps-name" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ps-name" className={LABEL}>
               {t('predSchedule.wizard.name')}
             </label>
+              <HelpTip id="deploy.schName" />
+            </div>
             <input
               id="ps-name"
               className={FIELD}
@@ -228,9 +231,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             />
           </div>
           <div>
-            <label htmlFor="ps-source" className={LABEL}>
+            <div className="flex items-center gap-1">
+              <label htmlFor="ps-source" className={LABEL}>
               {t('predSchedule.wizard.source')}
             </label>
+              <HelpTip id="deploy.schSource" />
+            </div>
             {sources.data && sources.data.length === 0 ? (
               <p className="text-[13px] text-ink-500">{t('predSchedule.wizard.noSources')}</p>
             ) : (
@@ -255,9 +261,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="ps-freq" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="ps-freq" className={LABEL}>
                 {t('predSchedule.wizard.frequency')}
               </label>
+                <HelpTip id="deploy.schFrequency" />
+              </div>
               <Select
                 id="ps-freq"
                 value={draft.frequency}
@@ -270,9 +279,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             </div>
             {draft.frequency === 'weekly' && (
               <div>
-                <label htmlFor="ps-weekday" className={LABEL}>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="ps-weekday" className={LABEL}>
                   {t('predSchedule.wizard.weekday')}
                 </label>
+                  <HelpTip id="deploy.schWeekday" />
+                </div>
                 <Select
                   id="ps-weekday"
                   value={String(draft.weekday)}
@@ -286,9 +298,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             )}
             {draft.frequency === 'monthly' && (
               <div>
-                <label htmlFor="ps-day" className={LABEL}>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="ps-day" className={LABEL}>
                   {t('predSchedule.wizard.dayOfMonth')}
                 </label>
+                  <HelpTip id="deploy.schDayOfMonth" />
+                </div>
                 <Select
                   id="ps-day"
                   value={String(draft.day)}
@@ -303,9 +318,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             )}
             {draft.frequency !== 'cron' && (
               <div>
-                <label htmlFor="ps-hour" className={LABEL}>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="ps-hour" className={LABEL}>
                   {t('predSchedule.wizard.hour')}
                 </label>
+                  <HelpTip id="deploy.schHour" />
+                </div>
                 <Select
                   id="ps-hour"
                   value={String(draft.hour)}
@@ -317,9 +335,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
           </div>
           {draft.frequency === 'cron' && (
             <div>
-              <label htmlFor="ps-cron" className={LABEL}>
-                <WithHelp id="deploy.predCron">{t('predSchedule.wizard.cronLabel')}</WithHelp>
-              </label>
+              <span className="inline-flex items-center gap-1"><label htmlFor="ps-cron" className={LABEL}>
+                {t('predSchedule.wizard.cronLabel')}</label><HelpTip id="deploy.predCron" /></span>
               <input
                 id="ps-cron"
                 className={`${FIELD} font-mono`}
@@ -330,9 +347,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             </div>
           )}
           <div>
-            <label htmlFor="ps-zone" className={LABEL}>
-              <WithHelp id="deploy.predTimezone">{t('predSchedule.wizard.zone')}</WithHelp>
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="ps-zone" className={LABEL}>
+              {t('predSchedule.wizard.zone')}</label><HelpTip id="deploy.predTimezone" /></span>
             <Select
               id="ps-zone"
               value={draft.timezone}
@@ -372,14 +388,13 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
           {previewError && <ErrorLine text={previewError} />}
 
           <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
-            <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            <span className="inline-flex items-center gap-1"><label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
               <Switch
                 checked={draft.filterOn}
                 onChange={(v) => set('filterOn', v)}
                 aria-label={t('predSchedule.wizard.filterOn')}
               />
-              <WithHelp id="deploy.predFilter">{t('predSchedule.wizard.filterOn')}</WithHelp>
-            </label>
+              {t('predSchedule.wizard.filterOn')}</label><HelpTip id="deploy.predFilter" /></span>
             <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.filterHelp')}</p>
             {draft.filterOn && (
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -391,9 +406,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
                   onChange={(v) => set('filterColumn', v)}
                 />
                 <div>
-                  <label htmlFor="ps-fop" className={LABEL}>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="ps-fop" className={LABEL}>
                     {t('predSchedule.wizard.operator')}
                   </label>
+                    <HelpTip id="deploy.predFilter" />
+                  </div>
                   <Select
                     id="ps-fop"
                     value={draft.filterOp}
@@ -403,9 +421,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
                 </div>
                 {!VALUELESS_OPS.has(draft.filterOp) && (
                   <div>
-                    <label htmlFor="ps-fval" className={LABEL}>
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="ps-fval" className={LABEL}>
                       {t('predSchedule.wizard.value')}
                     </label>
+                      <HelpTip id="deploy.predFilter" />
+                    </div>
                     <input
                       id="ps-fval"
                       className={FIELD}
@@ -445,9 +466,12 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
               </div>
             )}
             <div>
-              <label htmlFor="ps-top" className={LABEL}>
+              <div className="flex items-center gap-1">
+                <label htmlFor="ps-top" className={LABEL}>
                 {t('predSchedule.wizard.topN')}
               </label>
+                <HelpTip id="deploy.predFilter" />
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   id="ps-top"
@@ -473,10 +497,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
           />
 
           <div>
-            <label htmlFor="ps-control" className={LABEL}>
-              {t('predSchedule.wizard.controlPct')}
-              <HelpTip id="deploy.controlGroup" />
-            </label>
+            <span className="inline-flex items-center gap-1"><label htmlFor="ps-control" className={LABEL}>
+              {t('predSchedule.wizard.controlPct')}</label><HelpTip id="deploy.controlGroup" /></span>
             <div className="flex items-center gap-2">
               <input
                 id="ps-control"
@@ -533,7 +555,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
       {step === 'delivery' && (
         <div className="space-y-4">
           <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
-            <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            <div className="flex items-center gap-1">
+              <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
               <Switch
                 checked={draft.emailOn}
                 onChange={(v) => set('emailOn', v)}
@@ -541,6 +564,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
               />
               {t('predSchedule.wizard.emailOn')}
             </label>
+              <HelpTip id="deploy.schEmail" />
+            </div>
             <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.emailHint')}</p>
             {draft.emailOn &&
               (recipients.data && recipients.data.items.length === 0 ? (
@@ -573,18 +598,18 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
               ))}
           </div>
           <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
-            <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            <span className="inline-flex items-center gap-1"><label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
               <Switch
                 checked={draft.linkOn}
                 onChange={(v) => set('linkOn', v)}
                 aria-label={t('predSchedule.wizard.linkOn')}
               />
-              <WithHelp id="deploy.predLink">{t('predSchedule.wizard.linkOn')}</WithHelp>
-            </label>
+              {t('predSchedule.wizard.linkOn')}</label><HelpTip id="deploy.predLink" /></span>
             <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.linkHint')}</p>
           </div>
           <div className="rounded-lg border border-ink-200 p-3 dark:border-ink-800">
-            <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
+            <div className="flex items-center gap-1">
+              <label className="flex items-center gap-2 text-[13px] font-medium text-ink-800 dark:text-ink-100">
               <Switch
                 checked={draft.webhookOn}
                 onChange={(v) => set('webhookOn', v)}
@@ -592,6 +617,8 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
               />
               {t('predSchedule.wizard.webhookOn')}
             </label>
+              <HelpTip id="deploy.webhook" />
+            </div>
             <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.webhookHint')}</p>
           </div>
         </div>

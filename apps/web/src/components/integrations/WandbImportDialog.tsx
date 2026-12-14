@@ -3,6 +3,7 @@
  * Already imported runs are skipped, so the import can be repeated. Server caps: runs per call and
  * points per run (thinned evenly). Files and artifacts are not downloaded.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
@@ -119,8 +120,7 @@ export function WandbImportDialog({ workspaceId, open, onClose, projectId, onImp
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
-          <label className="block min-w-0 flex-1">
-            <span className="field">{t('integrations.wandb.entity')}</span>
+          <HelpLabel help="data.wandbEntity" label=<span className="field">{t('integrations.wandb.entity')}</span> className="block min-w-0 flex-1">
             <input
               className="input w-full"
               value={entity}
@@ -128,7 +128,7 @@ export function WandbImportDialog({ workspaceId, open, onClose, projectId, onImp
               onChange={(e) => setEntity(e.target.value)}
               placeholder={t('integrations.wandb.entityPlaceholder')}
             />
-          </label>
+          </HelpLabel>
           <Button onClick={() => projects.mutate()} disabled={!connectionId || projects.isPending}>
             {projects.isPending ? t('integrations.wandb.listing') : t('integrations.wandb.list')}
           </Button>
@@ -165,17 +165,16 @@ export function WandbImportDialog({ workspaceId, open, onClose, projectId, onImp
                 ]}
               />
             </div>
-            <label className="block">
-              <span className="field">
-                <WithHelp id="data.wandbCaps">{t('integrations.wandb.limit')}</WithHelp>
-              </span>
-              <input
+            <HelpLabel help="data.wandbCaps" label={<span className="field">
+                {t('integrations.wandb.limit')}
+              </span>} className="block">
+<input
                 className="input w-full"
                 inputMode="numeric"
                 value={limit}
                 onChange={(e) => setLimit(e.target.value.replace(/[^0-9]/g, ''))}
               />
-            </label>
+</HelpLabel>
           </div>
         )}
         <p className="text-xs text-ink-500">{t('integrations.wandb.note')}</p>

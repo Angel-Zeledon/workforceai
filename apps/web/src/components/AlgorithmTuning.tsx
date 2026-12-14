@@ -175,16 +175,19 @@ export function AlgorithmTuning({
         ]}
       />
       {limits && method === 'random' && (
-        <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
-          {t('algorithms.tuning.iterations')}
-          <IntBox
-            id={itersId}
-            value={tuning?.n_iter ?? limits.n_iter.default}
-            low={limits.n_iter.min}
-            high={limits.n_iter.max}
-            onCommit={(n) => update({ ...tuning, method, n_iter: n })}
-          />
-        </label>
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+          <label htmlFor={itersId} className="flex items-center gap-1.5">
+            {t('algorithms.tuning.iterations')}
+            <IntBox
+              id={itersId}
+              value={tuning?.n_iter ?? limits.n_iter.default}
+              low={limits.n_iter.min}
+              high={limits.n_iter.max}
+              onCommit={(n) => update({ ...tuning, method, n_iter: n })}
+            />
+          </label>
+          <HelpTip id="analysis.tuneIterations" />
+        </span>
       )}
       {limits && hpoLike && (
         <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
@@ -262,16 +265,19 @@ export function AlgorithmTuning({
         </>
       )}
       {limits && method !== 'none' && (
-        <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
-          {t('algorithms.tuning.folds')}
-          <IntBox
-            id={foldsId}
-            value={tuning?.folds ?? limits.folds.default}
-            low={limits.folds.min}
-            high={limits.folds.max}
-            onCommit={(n) => update({ ...tuning, method, folds: n })}
-          />
-        </label>
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
+          <label htmlFor={foldsId} className="flex items-center gap-1.5">
+            {t('algorithms.tuning.folds')}
+            <IntBox
+              id={foldsId}
+              value={tuning?.folds ?? limits.folds.default}
+              low={limits.folds.min}
+              high={limits.folds.max}
+              onCommit={(n) => update({ ...tuning, method, folds: n })}
+            />
+          </label>
+          <HelpTip id="terms.cross_validation" />
+        </span>
       )}
       {limits && method === 'hpo' && searchSpace.length > 0 && (
         <details className="basis-full" data-testid="hpo-ranges">

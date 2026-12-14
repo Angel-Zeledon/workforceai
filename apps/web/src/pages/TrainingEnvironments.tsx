@@ -5,6 +5,7 @@
  * returns the existing version. A version can be archived (not deleted), so
  * the jobs that used it keep their record.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -93,9 +94,9 @@ function NewVersionForm({
       </h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="field" htmlFor="env-name">
+          <HelpLabel htmlFor="env-name" help="training.trnEnvName">
             {t('env.name')}
-          </label>
+          </HelpLabel>
           <input
             id="env-name"
             className="input"
@@ -129,9 +130,9 @@ function NewVersionForm({
         </div>
       </div>
       <div>
-        <label className="field" htmlFor="env-spec">
+        <HelpLabel htmlFor="env-spec" help="training.trnEnvSpec">
           {t(`env.spec.${d.kind}`)}
-        </label>
+        </HelpLabel>
         {d.kind === 'image' ? (
           <input
             id="env-spec"
@@ -156,9 +157,9 @@ function NewVersionForm({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="field" htmlFor="env-python">
+          <HelpLabel htmlFor="env-python" help="training.trnEnvPython">
             {t('env.python')}
-          </label>
+          </HelpLabel>
           <input
             id="env-python"
             className="input"
@@ -167,15 +168,15 @@ function NewVersionForm({
             onChange={(e) => set({ python: e.target.value })}
           />
         </div>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-800 dark:text-ink-100">
+        <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-800 dark:text-ink-100">
           <input type="checkbox" checked={d.gpu} onChange={(e) => set({ gpu: e.target.checked })} />
           {t('env.gpu')}
-        </label>
+        </label><HelpTip id="training.trnEnvGpu" /></span>
       </div>
       <div>
-        <label className="field" htmlFor="env-description">
+        <HelpLabel htmlFor="env-description" help="training.trnEnvDescription">
           {t('env.description')}
-        </label>
+        </HelpLabel>
         <input
           id="env-description"
           className="input"
@@ -317,10 +318,10 @@ export function TrainingEnvironments() {
         />
       )}
 
-      <label className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-300">
+      <span className="inline-flex items-center gap-1.5"><label className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-300">
         <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
         {t('env.showArchived')}
-      </label>
+      </label><HelpTip id="training.trnShowArchived" /></span>
 
       <section aria-label={t('env.listLabel')} className="space-y-3">
         {envs.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}

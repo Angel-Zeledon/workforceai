@@ -3,6 +3,7 @@
  * retention, and the API keys limited to this workspace. The API enforces the
  * roles and the plan; refusals come back as coded errors shown inline.
  */
+import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -311,22 +312,22 @@ function AuditCard({ wsId }: { wsId: string }) {
         }}
       >
         <div>
-          <label className="field" htmlFor={`${id}-fmt`}>{t('security.audit.format')}</label>
+          <HelpLabel htmlFor={`${id}-fmt`} help="workspace.auditExportFormat">{t('security.audit.format')}</HelpLabel>
           <select id={`${id}-fmt`} className="input" value={format} onChange={(e) => setFormat(e.target.value as AuditExportFormat)}>
             <option value="csv">{t('security.audit.csv')}</option>
             <option value="jsonl">{t('security.audit.jsonl')}</option>
           </select>
         </div>
         <div>
-          <label className="field" htmlFor={`${id}-from`}>{t('security.audit.from')}</label>
+          <HelpLabel htmlFor={`${id}-from`} help="workspace.auditExportFrom">{t('security.audit.from')}</HelpLabel>
           <input id={`${id}-from`} className="input" type="date" value={since} onChange={(e) => setSince(e.target.value)} />
         </div>
         <div>
-          <label className="field" htmlFor={`${id}-to`}>{t('security.audit.to')}</label>
+          <HelpLabel htmlFor={`${id}-to`} help="workspace.auditExportTo">{t('security.audit.to')}</HelpLabel>
           <input id={`${id}-to`} className="input" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </div>
         <div>
-          <label className="field" htmlFor={`${id}-action`}>{t('security.audit.action')}</label>
+          <HelpLabel htmlFor={`${id}-action`} help="workspace.auditExportAction">{t('security.audit.action')}</HelpLabel>
           <input
             id={`${id}-action`}
             className="input"
