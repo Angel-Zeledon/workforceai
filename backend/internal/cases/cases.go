@@ -607,3 +607,27 @@ func (s *Service) ImportCase(ctx context.Context, org, office, actor string, in 
 	}
 	return c, nil
 }
+
+// SweepAll runs Sweep on every department of the organization that has cases (the scheduled job of the SLA alerts).
+// A department that fails does not stop the others; the first error is returned after all were swept.
+func (s *Service) SweepAll(ctx context.Context, org string) (int, error) {
+	docs, err := s.Store.List(ctx, org, KindCase)
+	if err != nil {
+		return 0, err
+	}
+	seen := map[string]bool{}
+	n := 0
+	var first error
+	for _, d := range docs {
+		if seen[d.OfficeID] {
+			continue
+		}
+		seen[d.OfficeID] = true
+		al, err := s.Sweep(ctx, org, d.OfficeID)
+		n += len(al)
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	return n, first
+}

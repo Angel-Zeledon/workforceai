@@ -3,19 +3,23 @@ package cases
 import (
 	"fmt"
 	"time"
+
+	"aiworkforce/backend/internal/cycles"
 )
 
 // Calendar is when a service team works: opening hours per weekday, in a time zone, minus the holidays. SLA clocks and
 // the legal deadlines of a complaint run on it (a clock that ran on the weekend would breach a case nobody could answer).
 //
-// It is a small local calendar; when the company-wide business-day calendars of the cycles module land, the same
-// shape (hours per weekday + holidays) maps onto them.
+// The public holidays come from the company-wide business-day calendars (internal/cycles: country and region, with the
+// company's own days). Holidays here are only the extra days of this team (a bridge, a company day).
 type Calendar struct {
 	ID       string             `json:"id"`
 	Name     string             `json:"name"`
 	Zone     string             `json:"zone"`  // "America/Mexico_City"
 	Hours    map[int][2]string  `json:"hours"` // weekday (0 = Sunday) -> ["09:00","18:00"]; a missing day is closed
-	Holidays []Holiday          `json:"holidays"`
+	Holidays []Holiday          `json:"holidays"` // the team's own extra days off
+	Country  string             `json:"country"`  // "MX": the public holidays of cycles (default MX)
+	Region   string             `json:"region"`   // state, when the country has regional days
 }
 
 // Holiday is a day the team does not work.
@@ -24,47 +28,14 @@ type Holiday struct {
 	Name string `json:"name"`
 }
 
-// DefaultCalendar is Monday to Friday, 9:00 to 18:00 in Mexico City, with the federal holidays of the given years. Each
-// company adds its state, bridge and company holidays: the list that comes by default is a start, not the law (revisa
-// con RR. HH. y Legal).
-func DefaultCalendar(years ...int) Calendar {
+// DefaultCalendar is Monday to Friday, 9:00 to 18:00 in Mexico City, with the public holidays of Mexico from cycles.
+// Each company adds its bridge and company days (revisa con RR. HH. y Legal). The years argument is kept for callers.
+func DefaultCalendar(_ ...int) Calendar {
 	h := map[int][2]string{}
 	for d := 1; d <= 5; d++ {
 		h[d] = [2]string{"09:00", "18:00"}
 	}
-	c := Calendar{ID: "default", Name: "Lunes a viernes 9:00 a 18:00", Zone: "America/Mexico_City", Hours: h}
-	for _, y := range years {
-		c.Holidays = append(c.Holidays, MXFederalHolidays(y)...)
-	}
-	return c
-}
-
-func nthWeekday(year int, month time.Month, wd time.Weekday, n int) time.Time {
-	t := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-	for t.Weekday() != wd {
-		t = t.AddDate(0, 0, 1)
-	}
-	return t.AddDate(0, 0, 7*(n-1))
-}
-
-// MXFederalHolidays are the mandatory days off of the Federal Labor Law (art. 74) for a year: 1 January, first Monday
-// of February, third Monday of March, 1 May, 16 September, third Monday of November, 1 October every six years after
-// the presidential transmission (2024, 2030...) and 25 December. The company confirms the list with Legal and adds its own.
-func MXFederalHolidays(year int) []Holiday {
-	d := func(t time.Time, n string) Holiday { return Holiday{Date: t.Format("2006-01-02"), Name: n} }
-	hs := []Holiday{
-		d(time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC), "Año Nuevo"),
-		d(nthWeekday(year, time.February, time.Monday, 1), "Día de la Constitución"),
-		d(nthWeekday(year, time.March, time.Monday, 3), "Natalicio de Benito Juárez"),
-		d(time.Date(year, 5, 1, 0, 0, 0, 0, time.UTC), "Día del Trabajo"),
-		d(time.Date(year, 9, 16, 0, 0, 0, 0, time.UTC), "Independencia"),
-		d(nthWeekday(year, time.November, time.Monday, 3), "Revolución Mexicana"),
-		d(time.Date(year, 12, 25, 0, 0, 0, 0, time.UTC), "Navidad"),
-	}
-	if year >= 2024 && (year-2024)%6 == 0 {
-		hs = append(hs, d(time.Date(year, 10, 1, 0, 0, 0, 0, time.UTC), "Transmisión del Poder Ejecutivo"))
-	}
-	return hs
+	return Calendar{ID: "default", Name: "Lunes a viernes 9:00 a 18:00", Zone: "America/Mexico_City", Hours: h, Country: "MX"}
 }
 
 func (c Calendar) loc() *time.Location {
@@ -79,6 +50,14 @@ func (c Calendar) holiday(day string) bool {
 		if h.Date == day {
 			return true
 		}
+	}
+	country := c.Country
+	if country == "" {
+		country = "MX"
+	}
+	if d, err := cycles.ParseDay(day); err == nil {
+		_, hol := cycles.Resolve(country, c.Region).HolidayOn(d)
+		return hol
 	}
 	return false
 }

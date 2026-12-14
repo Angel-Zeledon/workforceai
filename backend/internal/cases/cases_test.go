@@ -24,27 +24,19 @@ func svc(at time.Time) (*Service, *clock, *[]string) {
 
 func at(y int, m time.Month, d, h, mi int) time.Time { return time.Date(y, m, d, h, mi, 0, 0, mx) }
 
-func TestMexicanHolidaysFor2026(t *testing.T) {
-	got := map[string]bool{}
-	for _, h := range MXFederalHolidays(2026) {
-		got[h.Date] = true
-	}
+func TestHolidaysComeFromCycles(t *testing.T) {
+	c := DefaultCalendar()
 	for _, d := range []string{"2026-01-01", "2026-02-02", "2026-03-16", "2026-05-01", "2026-09-16", "2026-11-16", "2026-12-25"} {
-		if !got[d] {
-			t.Errorf("missing %s: %v", d, got)
+		if !c.holiday(d) {
+			t.Errorf("%s must be a holiday", d)
 		}
 	}
-	for _, h := range MXFederalHolidays(2027) {
-		if strings.HasSuffix(h.Date, "-10-01") {
-			t.Error("1 October is a holiday only the year of the presidential change")
-		}
+	if c.holiday("2026-12-24") {
+		t.Error("24 December is a working day")
 	}
-	has := false
-	for _, h := range MXFederalHolidays(2030) {
-		has = has || h.Date == "2030-10-01"
-	}
-	if !has {
-		t.Error("2030-10-01 must be a holiday")
+	c.Holidays = []Holiday{{Date: "2026-12-24", Name: "Puente de la empresa"}}
+	if !c.holiday("2026-12-24") {
+		t.Error("the team's own day must count")
 	}
 }
 

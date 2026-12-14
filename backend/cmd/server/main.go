@@ -477,7 +477,13 @@ func run(log *slog.Logger) error {
 	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
-	wireSales(pg, rec, &deps, policySvc)                                                     // Sales and Customer Service (internal/sdoc, migration 1510)
+	wireSales(ctx, log, pg, rec, &deps, policySvc, officesSvc, pushSvc, func(c context.Context) []string {
+		if pg != nil {
+			ids, _ := pg.ListOrgIDs(c)
+			return append(ids, cfg.App.OrgID)
+		}
+		return []string{cfg.App.OrgID}
+	})                                                     // Sales and Customer Service (internal/sdoc, migration 1510)
 	wireXreq(ctx, log, pg, store, orch, &deps)                                             // requests to another department (internal/xreq, migration 978)
 	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
