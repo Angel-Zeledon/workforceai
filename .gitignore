@@ -32,3 +32,7 @@ agent-runtime/evals/reports/
 # local Go builds
 backend/*.exe
 .superpowers/
+
+# go build output in backend/ (never commit binaries)
+/backend/server
+/backend/cmd/server/server

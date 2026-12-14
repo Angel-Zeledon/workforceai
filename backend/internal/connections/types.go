@@ -339,4 +339,6 @@ type OAuthState struct {
 	RedirectURI  string
 	Capabilities []string
 	ExpiresAt    time.Time
+	// Personal: the login of a person for their own account (personal.go), not the company's.
+	Personal bool
 }

@@ -471,6 +471,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountTriggersPublic(r)  // event triggers: POST /triggers/{id}/events, authenticated by its HMAC signature
 		s.mountChannelsPublic(r)  // entry points: API token, department e-mail webhook, intranet widget (channels.go)
 		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
+		s.mountExtDocsPublic(r)   // Microsoft 365 / Google Drive: where the consent screen returns the person
 		s.mountAcademyPublic(r)   // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.pilotGate, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)

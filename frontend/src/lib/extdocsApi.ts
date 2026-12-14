@@ -1,6 +1,6 @@
 import { MOCK } from "./config";
 import { call } from "./api";
-import type { ExtConfig, ExtDoc, ExtProvider, ExtSource } from "./extdocsLogic";
+import type { ExtConfig, ExtDoc, ExtPerson, ExtProvider, ExtSource } from "./extdocsLogic";
 
 /** Microsoft 365 and Google Drive read where they live. Contract: backend/internal/api/extdocs.go (/api/v1/extdocs).
  *  The secrets are write-only: they go up in a connect call and never come back. */
@@ -47,6 +47,11 @@ export const extdocsApi = {
     if (MOCK) { mockGroups[`${p}/${office}`] = groups; return groups; }
     return (await call<{ groups: string[] }>("PUT", `/extdocs/${p}/offices/${encodeURIComponent(office)}/groups`, { groups })).groups ?? [];
   },
+  /** The sources that offer a personal account, and whether this person connected theirs. */
+  me: async (): Promise<ExtPerson[]> => (MOCK ? [] : (await call<{ sources: ExtPerson[] }>("GET", "/extdocs/me")).sources ?? []),
+  /** The address of the source's consent screen; the browser goes there and comes back to the Archivos screen. */
+  meStart: async (p: ExtProvider): Promise<string> => (MOCK ? "" : (await call<{ url: string }>("POST", `/extdocs/me/${p}/start`)).url),
+  meOff: async (p: ExtProvider): Promise<ExtPerson[]> => (MOCK ? [] : (await call<{ sources: ExtPerson[] }>("DELETE", `/extdocs/me/${p}`)).sources ?? []),
   /** What the person can open in the connected sources: the newest, or what matches the words. */
   documents: async (q = ""): Promise<{ connected: boolean; documents: ExtDoc[] }> => {
     if (MOCK) return { connected: false, documents: [] };
