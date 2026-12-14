@@ -100,7 +100,7 @@ type artifactRule struct {
 	r        *http.Request
 	ws       *workScope
 	tasks    map[string]domain.Task // task id -> task (loaded once): its agent and the office it was asked from
-	projects map[string]bool   // project -> every agent node hidden
+	projects map[string]bool        // project -> every agent node hidden
 	err      error
 }
 

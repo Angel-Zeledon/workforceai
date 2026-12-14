@@ -121,7 +121,7 @@ func (s *server) listThreadMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r = s.work(r).context() // D3
+	r = s.work(r).context()                                                            // D3
 	office, err := s.enterOffice(r, strings.TrimSpace(r.URL.Query().Get("office_id"))) // ?office_id=: that office's thread only
 	if err != nil {
 		s.fail(w, err)

@@ -51,7 +51,9 @@ type hireBody struct {
 }
 
 // temporary says whether the hire asks for an end date.
-func (b hireBody) temporary() bool { return b.TemporaryDays != 0 || strings.TrimSpace(b.TemporaryUntil) != "" }
+func (b hireBody) temporary() bool {
+	return b.TemporaryDays != 0 || strings.TrimSpace(b.TemporaryUntil) != ""
+}
 
 func (b hireBody) plain() bool {
 	return strings.TrimSpace(b.OfficeID) == "" && strings.TrimSpace(b.PositionID) == "" && len(b.Skills) == 0 && b.Visibility == "" && b.Shares == nil

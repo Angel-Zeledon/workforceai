@@ -50,13 +50,14 @@ import (
 	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
+	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
-	"aiworkforce/backend/internal/status"
+	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -65,12 +66,12 @@ import (
 	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/extagents"
 	"aiworkforce/backend/internal/extdocs"
+	"aiworkforce/backend/internal/extractions"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/gateway"
-	"aiworkforce/backend/internal/goals"
-	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/glossary"
+	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
@@ -80,6 +81,7 @@ import (
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/membership"
 	"aiworkforce/backend/internal/memory"
+	"aiworkforce/backend/internal/mytasks"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/officetemplates"
@@ -109,9 +111,9 @@ import (
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/slo"
+	"aiworkforce/backend/internal/status"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
-	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
@@ -305,6 +307,11 @@ type Deps struct {
 	// Cycles serves the calendar of a department (country, business days, its cycle and the one-click recurring tasks) and the
 	// suggestions of the chat that follow the moment of the cycle (cycles.go). Optional.
 	Cycles *cycles.Service
+	// MyTasks serves the scheduled tasks of a person (my_tasks.go), Extractions the extraction of a watched folder to a table
+	// (extractions.go) and Voice the dictation of the composer (voice.go). All optional: nil leaves its routes off.
+	MyTasks     *mytasks.Service
+	Extractions *extractions.Service
+	Voice       *VoiceDeps
 	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
@@ -489,7 +496,7 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
-		s.mountStatusPublic(r) // public status page: health of the components and the published incidents
+		s.mountStatusPublic(r)    // public status page: health of the components and the published incidents
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
@@ -587,12 +594,15 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
-			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountHouseRules(r)   // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountDocTemplates(r) // «Mi plantilla» and the glossary of each department (doc_templates.go)
 			s.mountPIIMode(r)
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
 			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
+			s.mountMyTasks(r)       // scheduled tasks of a person (my_tasks.go)
+			s.mountExtractions(r)   // watched folder -> table (extractions.go)
+			s.mountVoice(r)         // dictation in the composer (voice.go)
 			s.mountTriggers(r)      // event triggers per department, ERP profiles and report (triggers.go)
 			s.mountCycles(r)        // calendar of a department and its recurring tasks; /me/suggestions (cycles.go)
 			s.mountDLP(r)           // data-protection rules per department, connection and agent (dlp.go)

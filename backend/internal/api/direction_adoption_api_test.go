@@ -135,9 +135,9 @@ func TestDirectionAdoption(t *testing.T) {
 		turn("2030-02-19T10:00:00Z", ana, "c1", legalID, "legal"),
 		turn("2030-02-20T10:00:00Z", ana, "c1", legalID, "legal"), // the same conversation
 		turn("2030-02-21T10:00:00Z", ana, "c2", legalID, "legal"),
-		turn("2030-02-24T23:59:59Z", ana, "c7", legalID, "legal"),            // last second of the first week
-		turn("2030-02-25T00:00:00Z", ana, "c3", legalID, "legal"),            // first second of the second
-		turn("2030-02-27T10:00:00Z", owner, "c4", "", "sales"),               // no office recorded: the one of the agent (General)
+		turn("2030-02-24T23:59:59Z", ana, "c7", legalID, "legal"), // last second of the first week
+		turn("2030-02-25T00:00:00Z", ana, "c3", legalID, "legal"), // first second of the second
+		turn("2030-02-27T10:00:00Z", owner, "c4", "", "sales"),    // no office recorded: the one of the agent (General)
 		{TS: at("2030-02-28T08:00:00Z"), Actor: beto, Action: "request.created", Entity: "request", EntityID: "r20", Details: map[string]any{"office": ""}},
 		{TS: at("2030-02-28T12:00:00Z"), Actor: "system", Action: "request.status.done", Entity: "request", EntityID: "r10"},
 		turn("2030-03-01T10:00:00Z", carla, "c5", privID, "hr"),
@@ -177,7 +177,7 @@ func TestDirectionAdoption(t *testing.T) {
 	approval("a4", "legal", "2030-03-06T10:00:00Z", "", domain.ApprovalPending)
 	approval("a5", "hr", "2030-03-12T08:00:00Z", "2030-03-12T09:30:00Z", domain.ApprovalApproved, domain.ApprovalDecision{By: carla})
 	approval("a6", "legal", "2030-01-30T08:00:00Z", "2030-02-01T08:00:00Z", domain.ApprovalApproved, domain.ApprovalDecision{By: ana}) // before the range
-	for i, c := range []struct{ user, cert string }{{ana, "lider"}, {beto, "direccion"}, {ana, "empleado"}} { // the old employee certificate counts for nothing
+	for i, c := range []struct{ user, cert string }{{ana, "lider"}, {beto, "direccion"}, {ana, "empleado"}} {                          // the old employee certificate counts for nothing
 		if err := st.AddCertificate(ctx, p.org, academy.Certificate{Code: "AD" + string(rune('A'+i)), UserID: c.user, Cert: c.cert, IssuedAt: at("2030-03-01T00:00:00Z")}); err != nil {
 			t.Fatal(err)
 		}

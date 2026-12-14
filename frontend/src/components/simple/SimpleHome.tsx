@@ -34,6 +34,9 @@ import { FileViewerPanel } from "../files/FileViewerPanel";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
+import { DictationButton } from "../automation/VoiceDictation";
+import { ScheduleFromText } from "../automation/ScheduleCard";
+import { looksRecurring } from "@/lib/automationLogic";
 import { DeskAsk } from "../desk/DeskAsk";
 import { AgentChangeButton } from "./AgentChange";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
@@ -186,6 +189,7 @@ export function SimpleHome() {
   const [nobody, setNobody] = useState(false); // none of their agents covers it
   const [entryErr, setEntryErr] = useState("");
   const choice = useRef("");
+  const [recurring, setRecurring] = useState<{ text: string; n: number } | null>(null); // a sentence that repeats -> schedule card
   const multi = ids.length > 1;
   const idsKey = ids.join(",");
   useEffect(() => {
@@ -209,6 +213,7 @@ export function SimpleHome() {
   const pinFromMenu = (id: string) => { changePin(id ? togglePin(pinned, id) : ""); if (id) pickAgentRow(id); else { clearEntry(); setPinMenu(false); } };
   /** Which conversation takes the message: the server's answer; null = it asked or nobody fits (the text stays). */
   const resolveConv = useCallback(async (text: string): Promise<string | null> => {
+    if (looksRecurring(text)) setRecurring((r) => ({ text, n: (r?.n ?? 0) + 1 })); else setRecurring(null);
     if (!multi) return convForThread(agentId);
     clearEntry();
     const asked = choice.current;
@@ -347,6 +352,7 @@ export function SimpleHome() {
               <UsageNotice />
               <ChatPrivacyNotice />
               <QuotaLine />
+              {recurring && <ScheduleFromText key={recurring.n} text={recurring.text} onSaved={() => setRecurring(null)} onDismiss={() => setRecurring(null)} />}
               {asking && (
                 <div data-testid="simple-ask" role="group" className="mb-2 rounded-[10px] border border-line bg-panel p-3">
                   <p className="text-[13px] font-medium text-ink">{askText(asking, roster, t)}</p>
@@ -380,9 +386,10 @@ export function SimpleHome() {
                 {pinBar}
                 <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
                 <AgentChangeButton agentId={agentId} agentName={name} />
+                <DictationButton />
                 {moreBar}
               </div>
-              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={multi ? resolveConv : undefined}
+              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={resolveConv}
                 placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
             </div>

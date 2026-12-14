@@ -58,7 +58,9 @@ func (p *officeApprovals) say(token, agent, text string) (answer, question strin
 	return answer, question
 }
 
-func fbPath(conv, msg string) string { return api1 + "/conversations/" + conv + "/messages/" + msg + "/feedback" }
+func fbPath(conv, msg string) string {
+	return api1 + "/conversations/" + conv + "/messages/" + msg + "/feedback"
+}
 
 func TestFeedbackVoteChangeRemoveAndPrivacy(t *testing.T) {
 	p, _, _ := feedbackEnv(t)

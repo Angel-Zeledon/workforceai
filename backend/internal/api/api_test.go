@@ -124,28 +124,28 @@ type opts struct {
 	drive          bool // mount the drive (drive_api_test.go); writeGate applies to it too
 	skills         bool // mount the skill library (skills_api_test.go); implies the drive
 	writeGate      func(ctx context.Context, org string) error
-	rewards        bool                // mount coins and shop (rewards_api_test.go)
-	standing       bool                // mount the standing per-project approvals (standing_api_test.go)
-	initiative     bool                // mount the proactive suggestions (initiative_api_test.go)
-	advocate       *advocateStub       // mount the devil's advocate review with this runtime (devils_advocate_api_test.go)
-	llm            bool                // mount bring-your-own-model credentials (llm_api_test.go)
-	llmNoKEK       bool                // ... with no encryption key configured
-	orgchart       bool                // mount the corporate organization model (orgchart_api_test.go)
-	quality        bool                // mount the quality score and golden cases (quality_api_test.go)
-	trust          bool                // mount the trust ladder (trust_api_test.go)
-	trustBlocked   *string             // controls code the trust ladder sees when raising autonomy ("" = allowed)
-	trustClock     func() time.Time    // the trust ladder's clock (nil = real time)
-	trustStrong    bool                // the agents have the evidence a promotion needs: a passed employee test and an agreeing shadow mode
-	rituals        bool                // mount the stand-up and retro (rituals_api_test.go)
-	away           bool                // mount "while you were away" with a 500 ms visit gap (away_api_test.go)
-	rehearsal      bool                // mount the rehearsal API (rehearsal_api_test.go)
-	runtime        application.Runtime // overrides fakeRuntime{} (nil: the default)
-	customers      bool                // mount the customer district and scope requests (customers_api_test.go)
-	portal         bool                // mount the client portal (portal_api_test.go); implies ws
-	debater        *debaterStub        // mount the team debates with this runtime (debates_api_test.go)
-	inboxes        *inboxOpts          // mount the data inboxes (inboxes_api_test.go); implies the drive
-	deps           func(d *api.Deps)   // last word on the dependencies before the router is built (linkimports_api_test.go)
-	questions      bool                // agents may ask people mid-task (questions_api_test.go)
+	rewards        bool                      // mount coins and shop (rewards_api_test.go)
+	standing       bool                      // mount the standing per-project approvals (standing_api_test.go)
+	initiative     bool                      // mount the proactive suggestions (initiative_api_test.go)
+	advocate       *advocateStub             // mount the devil's advocate review with this runtime (devils_advocate_api_test.go)
+	llm            bool                      // mount bring-your-own-model credentials (llm_api_test.go)
+	llmNoKEK       bool                      // ... with no encryption key configured
+	orgchart       bool                      // mount the corporate organization model (orgchart_api_test.go)
+	quality        bool                      // mount the quality score and golden cases (quality_api_test.go)
+	trust          bool                      // mount the trust ladder (trust_api_test.go)
+	trustBlocked   *string                   // controls code the trust ladder sees when raising autonomy ("" = allowed)
+	trustClock     func() time.Time          // the trust ladder's clock (nil = real time)
+	trustStrong    bool                      // the agents have the evidence a promotion needs: a passed employee test and an agreeing shadow mode
+	rituals        bool                      // mount the stand-up and retro (rituals_api_test.go)
+	away           bool                      // mount "while you were away" with a 500 ms visit gap (away_api_test.go)
+	rehearsal      bool                      // mount the rehearsal API (rehearsal_api_test.go)
+	runtime        application.Runtime       // overrides fakeRuntime{} (nil: the default)
+	customers      bool                      // mount the customer district and scope requests (customers_api_test.go)
+	portal         bool                      // mount the client portal (portal_api_test.go); implies ws
+	debater        *debaterStub              // mount the team debates with this runtime (debates_api_test.go)
+	inboxes        *inboxOpts                // mount the data inboxes (inboxes_api_test.go); implies the drive
+	deps           func(d *api.Deps)         // last word on the dependencies before the router is built (linkimports_api_test.go)
+	questions      bool                      // agents may ask people mid-task (questions_api_test.go)
 	cfg            func(*application.Config) // last word on the orchestrator configuration (helpers_api_test.go)
 }
 

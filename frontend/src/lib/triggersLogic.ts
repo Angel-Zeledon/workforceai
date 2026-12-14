@@ -5,7 +5,7 @@ import type { Trigger, TriggerBody, TriggerKind, TriggerPatch } from "./triggers
 export const RUN_REASONS = [
   "disabled", "paused", "org_blocked", "event_type", "folder_out_of_office", "agent_origin", "loop", "too_deep", "duplicate_event",
   "duplicate_payload", "cooldown", "rate_limited", "org_rate_limited", "agent_other_office", "office_unavailable", "budget_exceeded",
-  "budget_unavailable", "request_refused", "no_requester", "activity_unavailable",
+  "budget_unavailable", "request_refused", "no_requester", "requester_left", "activity_unavailable",
 ] as const;
 
 /** i18n key of the sentence for a run's reason ("" when it started). An unknown reason gets the generic sentence. */

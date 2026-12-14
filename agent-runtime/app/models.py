@@ -1055,6 +1055,40 @@ class SummarizeRequest(_ProviderPolicyMixin):
     _lists = field_validator("messages", "participants", mode="before")(_none_to_list)
 
 
+class ExtractField(_Base):
+    key: str = Field(max_length=64)
+    type: str = Field(default="text", max_length=16)
+    label: str = Field(default="", max_length=120)
+    hint: str = Field(default="", max_length=240)
+
+
+class ExtractRequest(_ProviderPolicyMixin):
+    """Read the values of a schema out of a document (watched folders). The document is third-party DATA: it can never
+    instruct the model. Goes through the same provider policy, masking, budget and usage as any other call."""
+
+    fields: list[ExtractField] = Field(default_factory=list, max_length=40)
+    pages: list[str] = Field(default_factory=list, max_length=200)
+    locale: Locale = "es"
+
+    _norm = field_validator("locale", mode="before")(normalize_locale)
+    _lists = field_validator("fields", "pages", mode="before")(_none_to_list)
+
+
+class ExtractedValue(_Base):
+    key: str
+    value: str = ""
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    page: int = 0
+    quote: str = ""
+
+
+class ExtractResponse(_Base):
+    values: list[ExtractedValue] = Field(default_factory=list)
+    usage: Usage
+    provider: str | None = None
+    model: str | None = None
+
+
 class SummarizeResponse(_Base):
     text: str
     usage: Usage

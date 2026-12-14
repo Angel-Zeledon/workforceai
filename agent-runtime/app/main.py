@@ -48,6 +48,8 @@ from .models import (
     RunTrace,
     OCRRequest,
     OCRResponse,
+    ExtractRequest,
+    ExtractResponse,
     SummarizeRequest,
     SummarizeResponse,
     ContextSizesResponse,
@@ -302,6 +304,12 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         # No PII masking: the pages are images and the data policy (allowed providers, regions, zero retention) already
         # decides who may see them; nothing is sent to a provider that cannot read images.
         return await guarded(eng_for(req).ocr(req))
+
+    @app.post("/v1/extract", response_model=ExtractResponse, response_model_exclude_none=True)
+    async def extract(req: ExtractRequest):
+        req, pm = pii_begin(req)  # identifiers are masked for the model and given back in the values (mode permitting)
+        resp = await guarded(eng_for(req).extract(req))
+        return pii_end(resp, pm)
 
     @app.post("/v1/context-sizes", response_model=ContextSizesResponse)
     async def context_sizes_endpoint(req: RunTaskRequest):

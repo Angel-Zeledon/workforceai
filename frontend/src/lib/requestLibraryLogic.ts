@@ -15,11 +15,16 @@ export interface LibItem {
   fields: string[];
   mine: boolean;
   can_edit: boolean;
+  /** The guided form (typed fields; backend/internal/requestlib/forms.go): one per blank, text when the leader typed none. */
+  form?: unknown[];
+  /** True when at least one blank has a type other than plain text: the library then opens the form instead of the blanks list. */
+  guided?: boolean;
+  version?: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface LibInput { title: string; text: string; agent_id: string; office_id?: string }
+export interface LibInput { title: string; text: string; agent_id: string; office_id?: string; schema?: unknown[] }
 
 export const MAX_TITLE = 120;
 export const MAX_TEXT = 4000;
@@ -117,6 +122,9 @@ export function normalizeItem(raw: unknown): LibItem {
     id: s(r.id), title: s(r.title), text, office_id: s(r.office_id), agent_id: s(r.agent_id), status, author: s(r.author),
     uses: typeof r.uses === "number" ? r.uses : 0,
     fields: Array.isArray(r.fields) ? r.fields.filter((x): x is string => typeof x === "string") : fieldsOf(text),
+    form: Array.isArray(r.form) ? r.form : undefined,
+    guided: Array.isArray(r.form) && r.form.some((f) => (f as { type?: string })?.type && (f as { type?: string }).type !== "text"),
+    version: typeof r.version === "number" ? r.version : undefined,
     mine: r.mine === true, can_edit: r.can_edit === true, created_at: s(r.created_at), updated_at: s(r.updated_at),
   };
 }

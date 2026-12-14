@@ -32,6 +32,7 @@ DEFAULT_MAX_TOKENS: dict[str, int] = {
     "review": 1500,
     "summarize": 2000,
     "ocr": 3500,
+    "extract": 3000,
     "route": 300,
     "chat": 350,
     "replan": 3000,

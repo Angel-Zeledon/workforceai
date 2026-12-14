@@ -38,9 +38,9 @@ func TestCustomerCommandScopesTheRequest(t *testing.T) {
 
 	for _, c := range []struct{ raw, want string }{
 		{"/cliente Ferretería López: concilia los bancos de octubre", lopez},
-		{"/cliente ferreteria lopez concilia los bancos", lopez}, // no colon: the longest name the words start with
-		{"/customer panaderia: reconcile the bank accounts", san},  // a unique prefix
-		{"/client " + san + ": reconcile", san},                     // the id
+		{"/cliente ferreteria lopez concilia los bancos", lopez},  // no colon: the longest name the words start with
+		{"/customer panaderia: reconcile the bank accounts", san}, // a unique prefix
+		{"/client " + san + ": reconcile", san},                   // the id
 	} {
 		out := e.ok(e.member, map[string]any{"raw": c.raw, "context": officeCtx})
 		r := resultOf(out)

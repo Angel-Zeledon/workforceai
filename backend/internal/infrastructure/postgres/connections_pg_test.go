@@ -344,7 +344,7 @@ func TestConnectionsStoreDatabaseConfig(t *testing.T) {
 	}
 }
 
-// Migration 820: a connection may belong to a department (office); '' is General.
+// Migration 820: a connection may belong to a department (office); ” is General.
 func TestConnectionsStoreOffice(t *testing.T) {
 	env := testStore(t)
 	ctx := context.Background()
