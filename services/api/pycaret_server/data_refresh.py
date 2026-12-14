@@ -345,6 +345,7 @@ def _fetch_link(db: Session, ds: DataSource, staging: Path, user_id: str) -> tup
     from pycaret_server.api.data_sources import (
         csv_convert,
         excel_converter,
+        file_converter,
         json_convert,
         parquet_convert,
     )
@@ -369,6 +370,8 @@ def _fetch_link(db: Session, ds: DataSource, staging: Path, user_id: str) -> tup
         "excel": excel_converter((ds.config or {}).get("sheet_name")),
         "parquet": parquet_convert,
         "json": json_convert,
+        "avro": file_converter("avro", None, None),
+        "orc": file_converter("orc", None, None),
     }[fetched.format]
     target = staging / f"{file_id}.csv"
     convert(received, target, s.url_import_max_decompressed_bytes)

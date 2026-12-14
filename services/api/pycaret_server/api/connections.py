@@ -400,6 +400,10 @@ def _target_config(
     return config
 
 
+#: Connectors whose database is a file uploaded to the workspace (see ``api/connectors.py``).
+DB_FILE_KINDS = frozenset({"sqlite", "duckdb"})
+
+
 def import_byte_cap(db: Session, workspace_id: str) -> int | None:
     """The account's cap on bytes one bucket read / hub import may bring in (``None``: none)."""
     from pycaret_server.billing import plans
@@ -416,6 +420,10 @@ def stamp_caps(db: Session, workspace_id: str, kind: str, config: dict[str, Any]
             config["_byte_cap"] = int(cap)
     from pycaret_server.connectors import limits as connector_limits
 
+    if kind in DB_FILE_KINDS:
+        # SQLite / DuckDB read an uploaded file: whose upload may be read is decided by the
+        # server (this workspace), never by a value in a stored config.
+        config[UPLOAD_WORKSPACE_KEY] = workspace_id
     return connector_limits.stamp_row_cap(db, workspace_id, config)
 
 
@@ -642,7 +650,8 @@ def list_connection_tables(
     driver = get_driver(c.kind)
     try:
         tables = driver.list_tables(
-            config=strip_server_only_keys(c.config), secret_value=_resolve_secret(db, c)
+            config=stamp_caps(db, workspace_id, c.kind, strip_server_only_keys(c.config)),
+            secret_value=_resolve_secret(db, c),
         )
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
@@ -1274,8 +1283,14 @@ def delete_connection(
     for ds in db.scalars(select(DataSource).where(DataSource.workspace_id == workspace_id)):
         if (ds.config or {}).get("connection_id") == connection_id:
             invalidate_profile_cache(ds.id)
+    db_file = (c.config or {}).get("database_file") if c.kind in DB_FILE_KINDS else None
     db.delete(c)
     db.commit()
+    if db_file:
+        # The uploaded database file goes with its connection (only the owner workspace's own file).
+        from pycaret_server.datasources.uploads import delete_upload
+
+        delete_upload({"path": db_file}, workspace_id=workspace_id, db=db)
     return None
 
 
@@ -1482,6 +1497,12 @@ _TARGET_KEYS = (
     "sample_size",
     "sheet_name",
     "cell_range",
+    "header_row",
+    "value_render",
+    "row_prefix",
+    "start_key",
+    "end_key",
+    "families",
     "incremental_key",
     "incremental_unique_key",
     "incremental_full",
@@ -1545,6 +1566,8 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
     merged["connection_id"] = c.id
     from pycaret_server.connectors import limits as connector_limits
 
+    if ds.kind in DB_FILE_KINDS:
+        merged[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
     connector_limits.stamp_row_cap(db, ds.workspace_id, merged)
     return merged, _resolve_secret(db, c)
 

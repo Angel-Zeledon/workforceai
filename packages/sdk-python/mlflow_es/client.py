@@ -10,6 +10,7 @@ import httpx
 
 from mlflow_es._http import HTTPTransport
 from mlflow_es._version import __version__
+from mlflow_es.connectors import Connectors
 from mlflow_es.credentials import read_credentials
 from mlflow_es.errors import ConfigurationError
 from mlflow_es.breadth import BiasMitigation, CustomEstimators, ModelMetrics, NeuralNetworks, VisionFinetuning
@@ -207,6 +208,8 @@ class Client:
         self.notebooks = Notebooks(self._http)
         self.scale = Scale(self._http)
         self.integrations = Integrations(self._http)
+        #: Connect to databases, NoSQL stores, cloud services, spreadsheets and APIs.
+        self.connectors = Connectors(self._http)
         self.automl = Automl(self._http)
         self.repro = Repro(self._http)
         self.costs = Costs(self._http)

@@ -31,6 +31,7 @@ from pycaret_server.api.data_sources import (
     _staging_dir,
     csv_convert,
     excel_converter,
+    file_converter,
     json_convert,
     parquet_convert,
     register_received,
@@ -174,6 +175,9 @@ async def import_from_url(
             "excel": excel_converter(payload.sheet_name),
             "parquet": parquet_convert,
             "json": json_convert,
+            # w1-connectors
+            "avro": file_converter("avro", None, None),
+            "orc": file_converter("orc", None, None),
         }[fetched.format]
         return await register_received(
             workspace_id=workspace_id,

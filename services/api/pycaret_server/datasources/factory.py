@@ -111,7 +111,7 @@ _CATEGORIES: dict[str, str] = {
 #: Kinds that hold a token only: they have no table to read.
 NON_TABLE_KINDS = frozenset({"huggingface", "wandb", "comet"})
 #: Kinds that read files from a bucket (path / format config, browse, export).
-OBJECT_KINDS = frozenset({"s3", "gcs", "azure_blob"})
+OBJECT_KINDS = frozenset({"s3", "gcs", "azure_blob", "adls_gen2"})
 
 
 def category(kind: str) -> str:

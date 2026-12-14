@@ -300,6 +300,11 @@ def sniff_format(head: bytes, content_type: str | None = None) -> str:
     ctype = (content_type or "").split(";", 1)[0].strip().lower()
     if head.startswith(b"PAR1"):
         return "parquet"
+    # w1-connectors: Avro and ORC have their own magic numbers.
+    if head.startswith(b"Obj\x01"):
+        return "avro"
+    if head.startswith(b"ORC"):
+        return "orc"
     if head.startswith(_XLS):
         raise UrlImportError("url_unsupported_type",
             "That is an old .xls workbook. Save it as .xlsx or CSV and try again.",
