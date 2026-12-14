@@ -78,6 +78,10 @@ func TestExpiredPriceIsRefusedAndNeverInvented(t *testing.T) {
 	if q[2].Status != NotYet {
 		t.Fatalf("future: %+v", q[2])
 	}
+	// the screens word the sentence from the status and these values
+	if strings.Join(q[0].Args, "|") != "B-200|2026-11-30" || strings.Join(q[1].Args, "|") != "ZZZ" || len(q[2].Args) != 1 {
+		t.Fatalf("args: %v %v %v", q[0].Args, q[1].Args, q[2].Args)
+	}
 	// the last valid day is inclusive; one day later it is gone
 	last, _ := s.Quote(ctx, "o", "ventas", Customer{}, "2026-11-30", []Line{{SKU: "B-200"}})
 	next, _ := s.Quote(ctx, "o", "ventas", Customer{}, "2026-12-01", []Line{{SKU: "B-200"}})

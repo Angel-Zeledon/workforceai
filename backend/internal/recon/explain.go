@@ -152,6 +152,7 @@ func (r *Result) explain(usedA, usedB []bool) {
 		case nearest >= 0:
 			u.Code = "fecha_fuera"
 			u.Reason = fmt.Sprintf("Hay un movimiento de %s con el mismo importe (%s, %s) pero queda fuera de la ventana de %d días.", labelOther, other[nearest].Date, other[nearest].Source, w.SuggestWindowDays)
+			u.Args = []string{labelOther, other[nearest].Date, other[nearest].Source, fmt.Sprint(w.SuggestWindowDays)}
 			if nearestDays <= w.SuggestWindowDays {
 				u.Code = "sin_pareja"
 				u.Reason = "Hay un movimiento con el mismo importe del otro lado que no se pudo emparejar con certeza."
@@ -159,6 +160,7 @@ func (r *Result) explain(usedA, usedB []bool) {
 		case usedHit >= 0:
 			u.Code = "ya_usado"
 			u.Reason = fmt.Sprintf("El movimiento de %s con el mismo importe ya se emparejó con otro (%s).", labelOther, other[usedHit].Source)
+			u.Args = []string{labelOther, other[usedHit].Source}
 		default:
 			// opposite sign, same absolute amount
 			opp := -1
@@ -171,6 +173,7 @@ func (r *Result) explain(usedA, usedB []bool) {
 			if opp >= 0 {
 				u.Code = "signo_invertido"
 				u.Reason = fmt.Sprintf("Hay un movimiento de %s por el mismo importe pero con el signo contrario (%s): revisa si ese lado trae los signos al revés.", labelOther, other[opp].Source)
+				u.Args = []string{labelOther, other[opp].Source}
 				return u
 			}
 			// similar reference, different amount
@@ -178,11 +181,13 @@ func (r *Result) explain(usedA, usedB []bool) {
 				if absInt(x.day-other[j].day) <= w.SuggestWindowDays && refScore(x, other[j]) >= w.FuzzyMin {
 					u.Code = "monto_distinto"
 					u.Reason = fmt.Sprintf("Hay un movimiento de %s con la misma referencia (%s) pero por otro importe (diferencia %s).", labelOther, other[j].Source, fincents.Format(x.Amount-other[j].Amount))
+					u.Args = []string{labelOther, other[j].Source, fincents.Format(x.Amount - other[j].Amount)}
 					return u
 				}
 			}
 			u.Code = "sin_contraparte"
 			u.Reason = "No hay ningún movimiento de " + labelOther + " con ese importe."
+			u.Args = []string{labelOther}
 		}
 		return u
 	}

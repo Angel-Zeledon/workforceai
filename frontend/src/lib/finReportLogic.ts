@@ -131,7 +131,7 @@ export function folderUnder(base: string, name: string): string {
 // ---- the review of a reconciliation ----
 
 export interface ReviewItem { id: string; source: string; date: string; amount: number; ref: string; text: string }
-export interface ReviewPair { id: string; layer: string; a: ReviewItem[]; b: ReviewItem[]; diff: number; days: number; reason: string; confirmed_by?: string }
+export interface ReviewPair { id: string; layer: string; a: ReviewItem[]; b: ReviewItem[]; diff: number; days: number; reason: string; reason_code?: string; reason_args?: string[]; confirmed_by?: string }
 
 /** Which suggestions are ticked and what each tick means; sends only what was decided. */
 export type Choice = "confirm" | "reject" | "";

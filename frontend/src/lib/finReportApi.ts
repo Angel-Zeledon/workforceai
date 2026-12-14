@@ -19,7 +19,7 @@ export async function postFinanceReport(form: FormData): Promise<FinReportAnswer
 }
 
 export interface ReviewSummary { id: string; office_id: string; title: string; created_by: string; created_at: string; pending: number; matched: number; unmatched: number }
-export interface ReviewRest extends ReviewItem { code: string; reason: string }
+export interface ReviewRest extends ReviewItem { code: string; reason: string; args?: string[] }
 export interface ReviewTotals { sum_a: number; sum_b: number; pending_difference: number; parts_add_up: boolean; matched: number; suggested: number; unmatched_a: number; unmatched_b: number }
 export interface ReviewDetail {
   id: string; office_id: string; title: string; created_by: string; created_at: string; label_a: string; label_b: string;

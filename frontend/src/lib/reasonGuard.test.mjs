@@ -27,6 +27,9 @@ const ALLOW = {
   "direction/OfficeStopControl.tsx :: hit.stop.reason": "the reason a person typed when stopping the department, not a failure",
   "direction/RolloutPanel.tsx :: d.reason": "the reason a person typed for a go/no-go decision of a wave, not a failure",
   "security/WriteAllowances.tsx :: a.reason": "the reason compliance typed for a write allowance, not a failure",
+  "department-home/sales/CasesPanel.tsx :: value={f.message}": "the message a person is typing in the form of a case, not a failure",
+  "department-home/sales/KnowledgeMatrixPanels.tsx :: value={r.d.reason}": "the reason a person is typing for a row of the compensation matrix, not a failure",
+  "hrlegal/HrLegalPanel.tsx :: value={f.reason}": "the reason a person is typing for opening a case, not a failure",
 };
 
 const root = path.resolve("src/components");

@@ -57,6 +57,9 @@ func TestClaimsReviewer(t *testing.T) {
 	}
 	by := map[string]Finding{}
 	for _, f := range res.Findings {
+		if f.ReasonCode == "" {
+			t.Errorf("finding without reason code: %+v", f)
+		}
 		by[f.Sentence] = f
 	}
 	if f := by["Ahorra hasta 30 % en tu factura de luz."]; f.Verdict != VerdictSupported || f.Support == nil || f.Support.Ref == "" || f.ClaimID != ok.ID {

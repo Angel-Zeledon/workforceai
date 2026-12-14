@@ -11,8 +11,8 @@ export interface Extracted {
   parties: string[]; start: string; end: string; term_months: number; notice_days: number; auto_renew: boolean; amount: number; currency: string;
   citations: Record<string, string>; missing: string[];
 }
-export interface Finding { code: string; severity: "alert" | "warning" | "info"; employee: string; message: string; needs_other?: boolean; resolved: boolean }
-export interface PayReview { id: string; period: string; employees: number; compared_with: string; findings: Finding[]; notes: string[] }
+export interface Finding { code: string; severity: "alert" | "warning" | "info"; employee: string; message: string; key?: string; args?: string[]; needs_other?: boolean; resolved: boolean }
+export interface PayReview { id: string; period: string; employees: number; compared_with: string; findings: Finding[]; notes: string[]; note_codes?: string[] }
 export interface PackStatus {
   agent_id: string; agent_name: string; affects_employment: boolean; version: number; delivered: boolean; stale: boolean; blocks: boolean;
 }

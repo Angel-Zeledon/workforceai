@@ -91,23 +91,29 @@ const (
 
 // Pair joins one or more items of A with one or more of B.
 type Pair struct {
-	ID        string
-	Layer     string
-	A, B      []string // item IDs
-	SumA      int64
-	SumB      int64
-	Diff      int64 // SumA - SumB
-	DateDiff  int   // days, largest gap inside the pair
-	RefScore  float64
-	Reason    string // why it matched / why it is only a suggestion
-	ConfirmBy string
+	ID       string
+	Layer    string
+	A, B     []string // item IDs
+	SumA     int64
+	SumB     int64
+	Diff     int64 // SumA - SumB
+	DateDiff int   // days, largest gap inside the pair
+	RefScore float64
+	Reason   string // why it matched / why it is only a suggestion (Spanish, for the workbook and the audit)
+	// ReasonCode says why, for the screens: exact, similar_ref, same_amount, similar_ref_far or grouped. ReasonArgs hold its one number
+	// (the reference similarity in %, or how many movements were grouped); the amount gap and the days are Diff and DateDiff.
+	ReasonCode string
+	ReasonArgs []string
+	ConfirmBy  string
 }
 
 // Unmatched is an item with no pair and the reason.
 type Unmatched struct {
 	Item   Item
 	Code   string
-	Reason string
+	Reason string // Spanish, for the workbook and the audit
+	// Args are the values of the sentence of Code (the other side's label, a date, a source, an amount...): the screens word it.
+	Args []string
 }
 
 // Result of a run.
@@ -208,7 +214,7 @@ func Run(a, b []Item, opt Options) (Result, error) {
 				continue
 			}
 			usedA[i], usedB[j] = true, true
-			r.Matched = append(r.Matched, r.pair(newID(), LayerExact, []int{i}, []int{j}, 1, "Mismo importe, misma fecha y misma referencia."))
+			r.Matched = append(r.Matched, r.coded(r.pair(newID(), LayerExact, []int{i}, []int{j}, 1, "Mismo importe, misma fecha y misma referencia."), ReasonExact))
 			break
 		}
 	}
@@ -274,7 +280,7 @@ func Run(a, b []Item, opt Options) (Result, error) {
 		}
 		usedA[c.i], usedB[c.j] = true, true
 		why := fmt.Sprintf("Referencia parecida (%d %%), %s.", int(c.refScore*100+0.5), diffWords(A[c.i].Amount-B[c.j].Amount, c.dd))
-		r.Matched = append(r.Matched, r.pair(newID(), LayerRules, []int{c.i}, []int{c.j}, c.refScore, why))
+		r.Matched = append(r.Matched, r.coded(r.pair(newID(), LayerRules, []int{c.i}, []int{c.j}, c.refScore, why), ReasonSimilarRef, fmt.Sprint(int(c.refScore*100+0.5))))
 	}
 
 	// 3. suggestions: single pairs by amount and wider window (A in order, best free B for each), then groups
@@ -314,11 +320,11 @@ func Run(a, b []Item, opt Options) (Result, error) {
 			continue
 		}
 		usedA[i], usedB[best] = true, true
-		why := fmt.Sprintf("Mismo importe%s pero %s y sin referencia en común: confírmalo tú.", tolWords(A[i].Amount-B[best].Amount), dateWords(bestDD))
+		why, code := fmt.Sprintf("Mismo importe%s pero %s y sin referencia en común: confírmalo tú.", tolWords(A[i].Amount-B[best].Amount), dateWords(bestDD)), ReasonSameAmount
 		if bestRS >= opt.FuzzyMin {
-			why = fmt.Sprintf("Referencia parecida pero %s.", dateWords(bestDD))
+			why, code = fmt.Sprintf("Referencia parecida pero %s.", dateWords(bestDD)), ReasonSimilarRefFar
 		}
-		r.Suggested = append(r.Suggested, r.pair(newID(), LayerSuggested, []int{i}, []int{best}, bestRS, why))
+		r.Suggested = append(r.Suggested, r.coded(r.pair(newID(), LayerSuggested, []int{i}, []int{best}, bestRS, why), code))
 	}
 	r.groupSuggestions(usedA, usedB, newID)
 
@@ -338,6 +344,21 @@ func candLess(rs1 float64, dd1 int, ad1 int64, j1 int, rs2 float64, dd2 int, ad2
 		return dd1 < dd2
 	}
 	return j1 < j2
+}
+
+// Reason codes of a pair (Pair.ReasonCode): the screens have a sentence for each.
+const (
+	ReasonExact         = "exact"
+	ReasonSimilarRef    = "similar_ref"
+	ReasonSameAmount    = "same_amount"
+	ReasonSimilarRefFar = "similar_ref_far"
+	ReasonGrouped       = "grouped"
+)
+
+// coded gives a pair the reason code the screens word (see Pair.ReasonCode).
+func (r *Result) coded(p Pair, code string, args ...string) Pair {
+	p.ReasonCode, p.ReasonArgs = code, args
+	return p
 }
 
 func (r *Result) pair(id, layer string, ai, bj []int, rs float64, reason string) Pair {
@@ -394,7 +415,7 @@ func (r *Result) groupSuggestions(usedA, usedB []bool, newID func() string) {
 				} else {
 					p = r.pair(newID(), LayerSuggested, combo, []int{i}, 0, why)
 				}
-				r.Suggested = append(r.Suggested, p)
+				r.Suggested = append(r.Suggested, r.coded(p, ReasonGrouped, fmt.Sprint(len(combo))))
 			}
 		}
 	}
@@ -465,10 +486,10 @@ func (r *Result) Reject(pairID, by string) error {
 			r.Rejected = append(r.Rejected, p)
 			r.Suggested = append(r.Suggested[:i], r.Suggested[i+1:]...)
 			for _, id := range p.A {
-				r.UnmatchedA = append(r.UnmatchedA, Unmatched{Item: *r.byA[id], Code: "rechazada", Reason: "La sugerencia fue rechazada por " + by + "."})
+				r.UnmatchedA = append(r.UnmatchedA, Unmatched{Item: *r.byA[id], Code: "rechazada", Reason: "La sugerencia fue rechazada por " + by + ".", Args: []string{by}})
 			}
 			for _, id := range p.B {
-				r.UnmatchedB = append(r.UnmatchedB, Unmatched{Item: *r.byB[id], Code: "rechazada", Reason: "La sugerencia fue rechazada por " + by + "."})
+				r.UnmatchedB = append(r.UnmatchedB, Unmatched{Item: *r.byB[id], Code: "rechazada", Reason: "La sugerencia fue rechazada por " + by + ".", Args: []string{by}})
 			}
 			return nil
 		}

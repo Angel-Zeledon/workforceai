@@ -164,10 +164,25 @@ const (
 
 // Item is one line of the validation report.
 type Item struct {
-	Level   string `json:"level"`
-	Code    string `json:"code"`
-	Where   string `json:"where,omitempty"`
-	Message string `json:"message"` // Spanish, readable
+	Level string `json:"level"`
+	Code  string `json:"code"`
+	// Key names the exact message (a code can have several wordings); with Args (the values that go into it, in order) the
+	// screens write the line in the person's language. Message is the Spanish sentence, for agents and the audit.
+	Key     string   `json:"key,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	Where   string   `json:"where,omitempty"`
+	Message string   `json:"message"` // Spanish, readable
+}
+
+func argStrings(a []any) []string {
+	if len(a) == 0 {
+		return nil
+	}
+	out := make([]string, len(a))
+	for i, v := range a {
+		out[i] = fmt.Sprint(v)
+	}
+	return out
 }
 
 // Report is the validation of one fill.
@@ -175,11 +190,11 @@ type Report struct {
 	Items []Item `json:"items"`
 }
 
-func (r *Report) add(level, code, where, format string, a ...any) {
+func (r *Report) add(level, code, key, where, format string, a ...any) {
 	if len(r.Items) >= 200 {
 		return
 	}
-	r.Items = append(r.Items, Item{Level: level, Code: code, Where: where, Message: fmt.Sprintf(format, a...)})
+	r.Items = append(r.Items, Item{Level: level, Code: code, Key: key, Args: argStrings(a), Where: where, Message: fmt.Sprintf(format, a...)})
 }
 
 // Errors counts the errors of the report; a fill with errors is not a deliverable.

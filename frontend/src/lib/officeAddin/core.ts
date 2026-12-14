@@ -64,10 +64,13 @@ export const askBody = (task: TaskDef, instruction: string, content: string): As
 
 export interface Answer {
   status: "answered" | "accepted" | "no_agent" | "refused";
-  turn_id?: string; agent?: string; agent_name?: string; answer?: string; message?: string;
+  turn_id?: string; agent?: string; agent_name?: string; answer?: string; message?: string; code?: string;
   structured?: { title?: string; cells?: unknown[][]; notes?: string; slides?: { title: string; bullets: string[]; notes: string }[] };
   sources: string[]; request_id?: string; trace_url?: string;
 }
+
+/** The pane sentence for why the assistant refused a request (the server sends a code, never its own wording). */
+export const refusedKey = (code?: string): string => (code && ["person_quota_reached", "agent_retired", "agent_not_usable"].includes(code) ? `m365.pane.refused.${code}` : "m365.pane.refused.other");
 
 /** A trace link only ever points at our own app (the server builds it; a pane never follows another address). */
 export function safeTraceUrl(u: string | undefined, appOrigin: string): string | null {

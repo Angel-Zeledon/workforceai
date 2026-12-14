@@ -158,6 +158,17 @@ func TestPayrollPreReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, f := range rev.Findings {
+		if f.Key == "" {
+			t.Errorf("finding %s has no key", f.Code)
+		}
+		if f.Code == "shared_account" && len(f.Args) != 2 {
+			t.Errorf("shared account args %v", f.Args)
+		}
+	}
+	if len(rev.NoteCodes) != len(rev.Notes) {
+		t.Errorf("notes %v codes %v", rev.Notes, rev.NoteCodes)
+	}
 	codes := map[string]bool{}
 	for _, f := range rev.Findings {
 		codes[f.Code] = true

@@ -150,6 +150,15 @@ func TestXLSXFillShrinksAndReportsMissingData(t *testing.T) {
 	if !strings.Contains(rep.Summary(), "Columna «Importe» sin dato en la fila 1") {
 		t.Fatalf("report: %s", rep.Summary())
 	}
+	// every line of the report also travels as a key plus its values, for the screens to word it in the person's language
+	for _, it := range rep.Items {
+		if it.Key == "" {
+			t.Errorf("item %s has no key", it.Code)
+		}
+		if it.Key == "required_missing4" && (len(it.Args) != 3 || it.Args[0] != "Importe") {
+			t.Errorf("args of %s: %v", it.Key, it.Args)
+		}
+	}
 }
 
 func TestXLSXFormulaColumnIsKeptUnlessConfirmed(t *testing.T) {

@@ -38,17 +38,21 @@ var DefaultAllowed = []string{"next_step", "close_date", "stage", "notes"}
 
 // Change is one proposed edit to one CRM record.
 type Change struct {
-	ID         string     `json:"id"`
-	OfficeID   string     `json:"office_id"`
-	Profile    string     `json:"profile"`
-	Object     string     `json:"object"` // opportunity | account | contact
-	RecordID   string     `json:"record_id"`
-	RecordName string     `json:"record_name"`
-	OwnerID    string     `json:"owner_id"` // who answers for the record: the only one who approves it
-	Field      string     `json:"field"`
-	OldValue   string     `json:"old_value"` // the version the proposal was made on, sealed with it
-	NewValue   string     `json:"new_value"`
-	Reason     string     `json:"reason"`
+	ID         string `json:"id"`
+	OfficeID   string `json:"office_id"`
+	Profile    string `json:"profile"`
+	Object     string `json:"object"` // opportunity | account | contact
+	RecordID   string `json:"record_id"`
+	RecordName string `json:"record_name"`
+	OwnerID    string `json:"owner_id"` // who answers for the record: the only one who approves it
+	Field      string `json:"field"`
+	OldValue   string `json:"old_value"` // the version the proposal was made on, sealed with it
+	NewValue   string `json:"new_value"`
+	Reason     string `json:"reason"`
+	// ReasonCode and ReasonArgs: when the system proposed the change ("overdue_push", "stale_cold"), the reason as a code the
+	// screens translate; empty when an agent or a person wrote the Reason.
+	ReasonCode string     `json:"reason_code,omitempty"`
+	ReasonArgs []string   `json:"reason_args,omitempty"`
 	Source     string     `json:"source"` // who proposed: "agent:<id>", "hygiene" or a person
 	BatchID    string     `json:"batch_id,omitempty"`
 	Status     string     `json:"status"`
@@ -125,17 +129,19 @@ func (s *Service) GetSettings(ctx context.Context, org, office string) Settings 
 
 // ProposeInput is what an agent (or a person) proposes.
 type ProposeInput struct {
-	Profile    string `json:"profile"`
-	Object     string `json:"object"`
-	RecordID   string `json:"record_id"`
-	RecordName string `json:"record_name"`
-	OwnerID    string `json:"owner_id"`
-	Field      string `json:"field"`
-	OldValue   string `json:"old_value"`
-	NewValue   string `json:"new_value"`
-	Reason     string `json:"reason"`
-	Source     string `json:"-"` // always the caller: nobody proposes in another's name
-	BatchID    string `json:"-"`
+	Profile    string   `json:"profile"`
+	Object     string   `json:"object"`
+	RecordID   string   `json:"record_id"`
+	RecordName string   `json:"record_name"`
+	OwnerID    string   `json:"owner_id"`
+	Field      string   `json:"field"`
+	OldValue   string   `json:"old_value"`
+	NewValue   string   `json:"new_value"`
+	Reason     string   `json:"reason"`
+	ReasonCode string   `json:"-"` // set by the system only
+	ReasonArgs []string `json:"-"`
+	Source     string   `json:"-"` // always the caller: nobody proposes in another's name
+	BatchID    string   `json:"-"`
 }
 
 // Propose records a proposed change. It never touches the CRM.
@@ -163,7 +169,7 @@ func (s *Service) Propose(ctx context.Context, org, office string, in ProposeInp
 		obj = "opportunity"
 	}
 	c := Change{ID: uuid.NewString(), OfficeID: office, Profile: profile, Object: obj, RecordID: in.RecordID, RecordName: in.RecordName,
-		OwnerID: in.OwnerID, Field: field, OldValue: in.OldValue, NewValue: in.NewValue, Reason: in.Reason, Source: in.Source,
+		OwnerID: in.OwnerID, Field: field, OldValue: in.OldValue, NewValue: in.NewValue, Reason: in.Reason, ReasonCode: in.ReasonCode, ReasonArgs: in.ReasonArgs, Source: in.Source,
 		BatchID: in.BatchID, Status: Proposed, ProposedAt: s.now()}
 	if err := sdoc.PutJSON(ctx, s.Store, org, KindChange, c.ID, office, c, c.ProposedAt); err != nil {
 		return Change{}, err

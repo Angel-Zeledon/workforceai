@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { errorText } from "@/lib/errors";
 import { docTemplatesApi, glossaryApi } from "@/lib/docTemplatesApi";
 import {
@@ -176,7 +177,7 @@ function TemplateDetail({ t0, onChanged, onError }: { t0: DocTemplate; onChanged
       {report && (
         <div className="grid gap-1 rounded-lg border border-line p-2" data-testid="tpl-report">
           <p className="text-[12.5px] font-semibold text-ink">{report.ok ? t("dtp.report.ok") : t("dtp.report.bad", { n: report.errors })}</p>
-          {report.items.map((it, i) => <p key={i} className={`text-[12px] ${it.level === "error" ? "text-red-700" : it.level === "warn" ? "text-amber-800" : "text-mute"}`}>{it.message}</p>)}
+          {report.items.map((it, i) => <p key={i} className={`text-[12px] ${it.level === "error" ? "text-red-700" : it.level === "warn" ? "text-amber-800" : "text-mute"}`}>{trOrKey(codeKey("dtp.item.", it.key || it.code), "dtp.item.unknown", argVars(it.args))}</p>)}
         </div>
       )}
       {versions && versions.length > 0 && (

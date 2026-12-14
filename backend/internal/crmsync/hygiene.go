@@ -60,7 +60,9 @@ type Finding struct {
 	RecordID string `json:"record_id"`
 	Name     string `json:"name"`
 	OwnerID  string `json:"owner_id"`
-	Detail   string `json:"detail"`
+	Detail   string `json:"detail"` // Spanish, for the audit and the spreadsheet
+	// Args are the values of the sentence (Kind says which one): the screens write it in the person's language.
+	Args []string `json:"args,omitempty"`
 }
 
 // Review is the weekly pipeline review.
@@ -177,15 +179,15 @@ func (s *Service) Review(ctx context.Context, org, office, actor string, recs []
 		closed[c] = true
 	}
 	rv := Review{ID: uuid.NewString(), OfficeID: office, At: now, Records: len(recs), Findings: []Finding{}, Changes: []Change{}, ByOwner: map[string]int{}}
-	add := func(r Record, kind, detail string) {
-		rv.Findings = append(rv.Findings, Finding{Kind: kind, RecordID: r.ID, Name: r.Name, OwnerID: r.OwnerID, Detail: detail})
+	add := func(r Record, kind, detail string, args ...string) {
+		rv.Findings = append(rv.Findings, Finding{Kind: kind, RecordID: r.ID, Name: r.Name, OwnerID: r.OwnerID, Detail: detail, Args: args})
 		rv.ByOwner[r.OwnerID]++
 	}
 	seen := map[string]string{}
 	batch := uuid.NewString()
-	propose := func(r Record, field, old, nw, why string) {
+	propose := func(r Record, field, old, nw, why, code string, args ...string) {
 		c, err := s.Propose(ctx, org, office, ProposeInput{Object: "opportunity", RecordID: r.ID, RecordName: r.Name, OwnerID: r.OwnerID,
-			Field: field, OldValue: old, NewValue: nw, Reason: why, Source: "hygiene", BatchID: batch})
+			Field: field, OldValue: old, NewValue: nw, Reason: why, ReasonCode: code, ReasonArgs: args, Source: "hygiene", BatchID: batch})
 		if err == nil {
 			rv.Changes = append(rv.Changes, c)
 		}
@@ -196,33 +198,33 @@ func (s *Service) Review(ctx context.Context, org, office, actor string, recs []
 		}
 		key := fold(r.Account) + "|" + fold(r.Name)
 		if prev, dup := seen[key]; dup && key != "|" {
-			add(r, Duplicate, "Parece repetida con "+prev)
+			add(r, Duplicate, "Parece repetida con "+prev, prev)
 		}
 		seen[key] = r.ID
 		if r.NextStep == "" {
 			add(r, NoNextStep, "No tiene siguiente paso: el dueño debe escribirlo.")
 		}
 		if r.CloseDate != "" && r.CloseDate < today {
-			add(r, OverdueClose, "La fecha de cierre ya pasó ("+r.CloseDate+").")
+			add(r, OverdueClose, "La fecha de cierre ya pasó ("+r.CloseDate+").", r.CloseDate)
 			if nd := now.AddDate(0, 0, rules.PushDays).Format(sdoc.DateLayout); true {
-				propose(r, "close_date", r.CloseDate, nd, "Fecha vencida: se propone moverla "+fmt.Sprint(rules.PushDays)+" días; el dueño confirma o corrige.")
+				propose(r, "close_date", r.CloseDate, nd, "Fecha vencida: se propone moverla "+fmt.Sprint(rules.PushDays)+" días; el dueño confirma o corrige.", "overdue_push", fmt.Sprint(rules.PushDays))
 			}
 		}
 		if r.LastActivity != "" {
 			if t, err := time.Parse(sdoc.DateLayout, r.LastActivity); err == nil && int(now.Sub(t).Hours()/24) > rules.StaleDays {
-				add(r, Stale, fmt.Sprintf("Sin actividad desde hace %d días.", int(now.Sub(t).Hours()/24)))
+				add(r, Stale, fmt.Sprintf("Sin actividad desde hace %d días.", int(now.Sub(t).Hours()/24)), fmt.Sprint(int(now.Sub(t).Hours()/24)))
 				if rules.StaleStage != "" && fold(r.Stage) != fold(rules.StaleStage) {
-					propose(r, "stage", r.Stage, rules.StaleStage, "Sin actividad: pasa a la etapa de oportunidades frías de la empresa.")
+					propose(r, "stage", r.Stage, rules.StaleStage, "Sin actividad: pasa a la etapa de oportunidades frías de la empresa.", "stale_cold")
 				}
 			}
 		}
 		if (rules.MinAmount > 0 && r.Amount < rules.MinAmount) || (rules.MaxAmount > 0 && r.Amount > rules.MaxAmount) {
-			add(r, AmountRange, fmt.Sprintf("El monto %.2f está fuera del rango esperado.", r.Amount))
+			add(r, AmountRange, fmt.Sprintf("El monto %.2f está fuera del rango esperado.", r.Amount), fmt.Sprintf("%.2f", r.Amount))
 		}
 		for _, f := range rules.Required {
 			empty := map[string]bool{"next_step": r.NextStep == "", "close_date": r.CloseDate == "", "amount": r.Amount == 0, "owner": r.OwnerID == ""}[strings.ToLower(f)]
 			if empty && strings.ToLower(f) != "next_step" {
-				add(r, MissingField, "Falta el campo obligatorio «"+f+"».")
+				add(r, MissingField, "Falta el campo obligatorio «"+f+"».", strings.ToLower(f))
 			}
 		}
 	}
