@@ -335,11 +335,11 @@ def test_freshness_and_stale_badge(client):
     d = _create(client, h, ws, spec)
     from sqlalchemy import select
 
-    from pycaret_server.db import DataSource, session_factory
+    from pycaret_server.db import DataSource, get_session
 
     from datetime import UTC, datetime, timedelta
 
-    with session_factory() as db:
+    with get_session() as db:
         row = db.scalar(select(DataSource).where(DataSource.id == ds))
         row.last_refresh_at = datetime.now(UTC) - timedelta(hours=5)
         db.commit()
@@ -347,7 +347,7 @@ def test_freshness_and_stale_badge(client):
     assert _panel(body, "fresh")["freshness"]["stale"] is None  # no limit set anywhere
     old = _panel(body, "old")["freshness"]
     assert old["stale"] is True and old["age_hours"] >= 5 and old["limit_hours"] == 1
-    with session_factory() as db:
+    with get_session() as db:
         row = db.scalar(select(DataSource).where(DataSource.id == ds))
         row.config = {**(row.config or {}), "freshness_sla_hours": 2}
         row.last_refresh_status = "error"

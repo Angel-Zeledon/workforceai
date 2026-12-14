@@ -206,10 +206,10 @@ def test_freshness_alert_once_per_outage_and_in_the_inbox(client):
     from sqlalchemy import select
 
     from pycaret_server import data_refresh
-    from pycaret_server.db import DataSource, session_factory
+    from pycaret_server.db import DataSource, get_session
 
     now = datetime.now(UTC)
-    with session_factory() as db:
+    with get_session() as db:
         row = db.scalar(select(DataSource).where(DataSource.id == ds))
         row.last_refresh_at = now - timedelta(hours=3)
         db.commit()
@@ -235,7 +235,7 @@ def test_freshness_alert_once_per_outage_and_in_the_inbox(client):
         assert "data_source.stale" in verbs
     off = client.put(f"{API}/data-sources/{ds}/auto-refresh", headers=h, json={"frequency": "off", "freshness_sla_hours": None})
     assert off.json()["settings"]["freshness_sla_hours"] is None
-    with session_factory() as db:
+    with get_session() as db:
         assert data_refresh.check_freshness(db, now=now + timedelta(days=30)) == []
     for bad in (0, 9000, "x"):
         assert client.put(f"{API}/data-sources/{ds}/auto-refresh", headers=h, json={"frequency": "off", "freshness_sla_hours": bad}).status_code == 422
@@ -248,13 +248,13 @@ def test_failed_refresh_notifies_the_inbox(client, monkeypatch):
     from sqlalchemy import select
 
     from pycaret_server import data_refresh
-    from pycaret_server.db import DataSource, session_factory
+    from pycaret_server.db import DataSource, get_session
 
     emitted = []
     import pycaret_server.activity as activity
 
     monkeypatch.setattr(activity, "emit", lambda verb, **kw: emitted.append((verb, kw)))
-    with session_factory() as db:
+    with get_session() as db:
         row = db.scalar(select(DataSource).where(DataSource.id == ds))
         data_refresh.notify_event(db, row, "refresh_failed", {"code": "connection_failed"}, row.created_by)
     assert emitted and emitted[0][0] == "data_source.refresh_failed"
