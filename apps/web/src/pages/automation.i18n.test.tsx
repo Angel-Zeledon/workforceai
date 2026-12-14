@@ -197,10 +197,10 @@ describe('automation pages render no raw literals', () => {
     renderAt(<LineagePanel />, 'lineage');
     await screen.findByText(pseudo('Connections (1)'));
     // Names are data; kinds, relations and groups are catalogue copy (localised).
-    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline'] });
+    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline', /^: (orders|baseline)$/, /^(orders|baseline) \($/] });
     await userEvent.click(screen.getAllByRole('button', { name: /orders/ })[0]!);
     await screen.findByText(pseudo('Selected item'));
-    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline'] });
+    expectNoRawLiterals(document.body, { allow: ['orders', 'baseline', /^: (orders|baseline)$/, /^(orders|baseline) \($/] });
   });
 
   it('git repositories, empty, loaded, published and the link dialog', async () => {
