@@ -66,12 +66,11 @@ describe('DryRunPanel', () => {
   });
 
   it('names a failed signature check instead of a generic error', async () => {
-    const err = Object.assign(new Error('409'), {
+    const err = Object.assign(new Error('Request failed with status code 409'), {
+      isAxiosError: true,
       response: { status: 409, data: { code: 'artifact_integrity_failed', detail: 'x', params: {} } },
     });
-    dryRun.mockImplementation(async () => {
-      throw err;
-    });
+    dryRun.mockRejectedValue(err);
     setup();
     await screen.findByRole('textbox', { name: 'Payload' });
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
