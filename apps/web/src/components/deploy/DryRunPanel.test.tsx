@@ -75,7 +75,8 @@ describe('DryRunPanel', () => {
     });
     dryRun.mockRejectedValue(err);
     setup();
-    await screen.findByRole('textbox', { name: 'Payload' });
+    const box = (await screen.findByRole('textbox', { name: 'Payload' })) as HTMLTextAreaElement;
+    await waitFor(() => expect(box.value).toContain('"age"'));
     await userEvent.click(screen.getByRole('button', { name: /run dry run/i }));
     expect(await screen.findByText(/failed its signature check/i)).toBeTruthy();
   });
