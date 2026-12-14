@@ -223,3 +223,16 @@ type DatabaseExplorer interface {
 	Schema(ctx context.Context, h Handle, f SchemaFilter) (DBSchema, error)
 	Query(ctx context.Context, h Handle, sql string) (DBResult, error)
 }
+
+// Cloud data warehouse providers (package warehouse): read-only like the database source, generic (never gated by
+// VENDOR_INTEGRATIONS), and logged in with one secret (a JSON document) lent by the vault for the duration of a call.
+const (
+	SnowflakeProvider  = "snowflake"
+	BigQueryProvider   = "bigquery"
+	DatabricksProvider = "databricks"
+)
+
+// IsWarehouse reports whether a provider is a cloud data warehouse source.
+func IsWarehouse(provider string) bool {
+	return provider == SnowflakeProvider || provider == BigQueryProvider || provider == DatabricksProvider
+}

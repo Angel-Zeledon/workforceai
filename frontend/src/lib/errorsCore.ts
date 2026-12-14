@@ -118,6 +118,7 @@ export const CODE_PHRASE: Record<string, string> = {
   // connections, data, web
   credential_required: "credential_required", connection_unavailable: "connection_unavailable", reauth_required: "reauth", env_binding_missing: "env_binding_missing", scope_not_granted: "scope_not_granted", tool_not_granted: "scope_not_granted", not_granted: "scope_not_granted",
   not_configured: "not_configured", db_not_configured: "not_configured", vendor_integrations_disabled: "integration_off", tool_disabled: "integration_off",
+  wh_not_configured: "not_configured", wh_unreachable: "db_unreachable", wh_query_failed: "sql_invalid",
   db_unreachable: "db_unreachable", db_host_not_found: "db_unreachable", db_tls_failed: "db_unreachable", unreachable: "db_unreachable",
   connector_oauth_unsupported: "connector_oauth_unsupported", connector_offline: "connector_offline", connector_not_allowed: "connector_not_allowed", connector_unreachable: "connector_unreachable", connector_timeout: "connector_timeout", connector_no_answer: "connector_timeout", connector_unknown: "connector_unknown", connector_limit: "connector_limit",
   address_not_allowed: "address_blocked", db_address_not_allowed: "address_blocked", insecure_redirect: "address_blocked",

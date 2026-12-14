@@ -1,0 +1,23 @@
+{
+  "id": "databricks",
+  "version": 1,
+  "label_key": "conn.provider.databricks",
+  "phase": "available",
+  "auth": [{ "method": "api_key", "secret_regex": "^\\s*\\{[\\s\\S]{2,16000}\\}\\s*$" }],
+  "capabilities": {
+    "db.read": {
+      "class": "read",
+      "scopes": [],
+      "tools": ["db.schema", "db.query"],
+      "risk": "low",
+      "side_effects": false,
+      "default": true,
+      "label_key": "conn.cap.db.read",
+      "scope_overreach": "one SELECT/WITH/SHOW/DESCRIBE/EXPLAIN per call through the SQL Statement Execution API, checked by a conservative lexical filter and capped on rows, bytes and time; the hard lock is the privileges of the token: give it a read-only token or the OAuth token of a person who can only read"
+    }
+  },
+  "never_offered": ["db.write"],
+  "resource_filters": [],
+  "default_limits": { "per_minute": 20, "per_hour": 300, "per_day": 1500, "write_per_day": 0, "max_items_per_call": 10, "max_bytes_per_day": 20000000 },
+  "untrusted_sources": ["rows", "comments", "error.message"]
+}

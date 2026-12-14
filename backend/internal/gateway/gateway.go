@@ -296,7 +296,7 @@ func (g *Gateway) resolve(ctx context.Context, c application.GatewayCall, t targ
 	if len(cands) == 0 {
 		return candidate{}, connections.CodeScopeNotGranted
 	}
-	if alias == "" && len(cands) > 1 && (t.provider.ID == connections.SourceProvider || t.provider.ID == connections.DatabaseProvider || t.provider.ID == connections.MCPProvider) {
+	if alias == "" && len(cands) > 1 && (t.provider.ID == connections.SourceProvider || t.provider.ID == connections.DatabaseProvider || connections.IsWarehouse(t.provider.ID) || t.provider.ID == connections.MCPProvider) {
 		// Generic sources are different systems: never answer from an arbitrary one.
 		return candidate{}, CodeSourceAliasRequired
 	}
@@ -900,7 +900,7 @@ func (g *Gateway) fail(ctx context.Context, c application.GatewayCall, t target,
 			g.Conns.MarkMCPToolChanged(ctx, c.Org, cd.conn.ID, strings.TrimSpace(tool)) // stays refused until an admin confirms
 		}
 	default:
-		if t.provider.ID == connections.DatabaseProvider && (strings.HasPrefix(code, "sql_") || strings.HasPrefix(code, "db_")) {
+		if (t.provider.ID == connections.DatabaseProvider || connections.IsWarehouse(t.provider.ID)) && (strings.HasPrefix(code, "sql_") || strings.HasPrefix(code, "db_") || strings.HasPrefix(code, "wh_")) {
 			break // stable read-only database codes (sql_not_read_only, sql_timeout, db_unreachable...): the agent can act on them
 		}
 		code = connections.CodeProviderError

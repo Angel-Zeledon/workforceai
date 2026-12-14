@@ -596,7 +596,7 @@ func (s *Service) view(ctx context.Context, c Connection) Connection {
 		c.ProviderScopes = []string{}
 	}
 	if meta, err := s.Vault.Meta(ctx, c.OrgID, c.ID); err == nil {
-		if meta.Kind == vault.KindOAuthRefresh || c.Provider == DatabaseProvider {
+		if meta.Kind == vault.KindOAuthRefresh || c.Provider == DatabaseProvider || IsWarehouse(c.Provider) {
 			meta.Hint = "" // never reveal even a fragment of an OAuth token or a database password
 		}
 		c.Credential = &meta
@@ -1183,7 +1183,7 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // Handle builds the provider handle of a connection.
 func (s *Service) Handle(c Connection) Handle {
 	h := Handle{Org: c.OrgID, ConnectionID: c.ID, Mode: c.Mode, ResourceScope: c.ResourceScope, Source: c.Source, Database: c.Database}
-	if c.Mode == ModeLive && c.Database != nil {
+	if c.Mode == ModeLive && (c.Database != nil || IsWarehouse(c.Provider)) {
 		// A database source logs in with its password: lent by the vault for the duration of one call, and
 		// registered as a suspect so that no output (error, row, log) can ever carry it.
 		org, id := c.OrgID, c.ID
