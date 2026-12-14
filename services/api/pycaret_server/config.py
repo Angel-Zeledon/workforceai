@@ -213,6 +213,11 @@ class PlanLimits(BaseModel):
     # workspace may keep, and the most bytes one read / import from them may bring in.
     max_integration_connections: int | None = Field(default=None, ge=0)
     max_integration_import_bytes: int | None = Field(default=None, ge=1)
+    # Agent runtime (``agent_runtime``): agents a workspace may keep, agent runs it may start
+    # per UTC day, and the most steps (model decisions) one run may take. ``None`` = unlimited.
+    max_agents: int | None = Field(default=None, ge=0)
+    max_agent_runs_per_day: int | None = Field(default=None, ge=0)
+    max_agent_steps: int | None = Field(default=None, ge=1)
     # AutoML run caps: most algorithms one run may try, and the longest wall-clock
     # budget (minutes) of one run. A run that asks for more (or for no budget)
     # is cut to these and the run says so. ``None`` = no plan cap.
@@ -316,6 +321,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_scale_batch_rows": 1_000_000,
         "max_integration_connections": 10,
         "max_integration_import_bytes": 200 * _MB,
+        "max_agents": 5,
+        "max_agent_runs_per_day": 50,
+        "max_agent_steps": 12,
         "max_reproductions_per_day": 10,
         "max_cost_budgets": 5,
     },
@@ -1578,6 +1586,13 @@ class Settings(BaseSettings):
     genai_online_interval_seconds: int = Field(120, ge=10)
     genai_max_online_rules: int = Field(20, ge=1)
     genai_max_mask_rules: int = Field(50, ge=1)
+    # Agent runtime (``agent_runtime``): worker threads that run agent loops when Redis is
+    # off, characters of one tool result shown to the model, and the hard ceiling on the
+    # steps / seconds any agent spec may ask for.
+    agentrt_workers: int = Field(2, ge=1, le=32)
+    agentrt_tool_output_chars: int = Field(8000, ge=500, le=200_000)
+    agentrt_max_steps: int = Field(50, ge=1, le=500)
+    agentrt_max_timeout_seconds: int = Field(1800, ge=10, le=86_400)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

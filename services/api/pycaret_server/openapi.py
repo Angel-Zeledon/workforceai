@@ -152,7 +152,14 @@ TAGS: list[dict[str, str]] = [
     },
     {
         "name": "agent-tools",
-        "description": "Deployed models an agent may call, with their columns.",
+        "description": "Deployed models an agent may call, with their columns and a "
+        "JSON-schema tool manifest per deployment.",
+    },
+    {
+        "name": "agent-runtime",
+        "description": "AI agents: versioned specs, a tool registry with risk classes, runs with "
+        "step budgets and timeouts, human approval of write and destructive tool calls, and a "
+        "trace per run.",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
     {

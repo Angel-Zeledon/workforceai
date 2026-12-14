@@ -40,6 +40,7 @@ HELPERS = {
     "FormulaError",
     "StepError",
     "InteropError",
+    "AgentError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -75,6 +76,21 @@ EXTRA = {
     "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
     "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
     "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
+    # Stored on an agent run / step (``agent_runtime.executor``), never raised as an ApiError.
+    "agent_cancelled": "The run was cancelled.",
+    "agent_limit_steps": "The run reached its maximum number of steps.",
+    "agent_limit_tool_calls": "The run reached its maximum number of tool calls.",
+    "agent_limit_write_calls": "The run reached its maximum number of actions that change something.",
+    "agent_limit_tokens": "The run used up its token budget.",
+    "agent_limit_timeout": "The run took longer than its time limit.",
+    "agent_tool_outcome_unknown": "The server stopped while an action was running, so its outcome is unknown. Check it before running the agent again.",
+    "agent_initiator_unavailable": "The person who started this run no longer has an active account.",
+    "agent_run_crashed": "The run stopped because of an unexpected error.",
+    "agent_tool_not_allowed": "The agent asked for a tool it was not given.",
+    "agent_tool_denied": "This tool is blocked for this agent.",
+    "agent_tool_args_invalid": "The agent sent arguments that do not match the tool's schema.",
+    "agent_output_invalid": "The final answer did not match the required format.",
+    "agent_tool_rejected": "A person rejected this action.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.,
     "hpo_no_launcher": "This study has no way to start jobs here.",
