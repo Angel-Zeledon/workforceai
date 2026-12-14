@@ -1,0 +1,120 @@
+{
+ "profession": "data_science",
+ "pending": true,
+ "role": "data_scientist",
+ "tools": [
+  "fs",
+  "docs",
+  "spreadsheet",
+  "calculator",
+  "artifacts",
+  "code"
+ ],
+ "workflows": [
+  {
+   "id": "exploration",
+   "skills": [
+    "exploratory-analysis-plan",
+    "data-cleaning-plan"
+   ],
+   "i18n": {
+    "es": "Análisis exploratorio",
+    "en": "Exploratory analysis",
+    "pt": "Análise exploratória"
+   }
+  },
+  {
+   "id": "model_docs",
+   "skills": [
+    "model-card"
+   ],
+   "i18n": {
+    "es": "Ficha de modelo",
+    "en": "Model card",
+    "pt": "Ficha de modelo"
+   }
+  },
+  {
+   "id": "leakage",
+   "skills": [
+    "training-data-leakage-review"
+   ],
+   "i18n": {
+    "es": "Fugas de datos en el entrenamiento",
+    "en": "Training data leakage",
+    "pt": "Vazamento de dados no treinamento"
+   }
+  },
+  {
+   "id": "experiments",
+   "skills": [
+    "experiment-comparison",
+    "ab-test-readout"
+   ],
+   "i18n": {
+    "es": "Comparación de experimentos",
+    "en": "Experiment comparison",
+    "pt": "Comparação de experimentos"
+   }
+  },
+  {
+   "id": "business_explain",
+   "skills": [
+    "results-for-business",
+    "executive-summary"
+   ],
+   "i18n": {
+    "es": "Resultados explicados para negocio",
+    "en": "Results explained for the business",
+    "pt": "Resultados explicados para o negócio"
+   }
+  },
+  {
+   "id": "source_data",
+   "skills": [
+    "data-quality-review",
+    "sql-query-explainer"
+   ],
+   "i18n": {
+    "es": "Datos de partida y consultas",
+    "en": "Starting data and queries",
+    "pt": "Dados de partida e consultas"
+   }
+  }
+ ],
+ "extra_skills": [],
+ "connections": [
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para leer los datos de entrenamiento y evaluación del almacén de la propia empresa, solo lectura.",
+    "en": "To read the training and evaluation data from the company own warehouse, read-only.",
+    "pt": "Para ler os dados de treinamento e avaliação do data warehouse da própria empresa, somente leitura."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para guardar y consultar fichas de modelo y reportes con los permisos de cada persona.",
+    "en": "To keep and read model cards and reports with each person permissions.",
+    "pt": "Para guardar e consultar fichas de modelo e relatórios com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "google_drive",
+   "why": {
+    "es": "Para compartir resultados y presentaciones con los permisos de cada persona.",
+    "en": "To share results and presentations with each person permissions.",
+    "pt": "Para compartilhar resultados e apresentações com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "company_mcp",
+   "why": {
+    "es": "Para el registro de experimentos o de modelos de la propia empresa expuesto por su MCP.",
+    "en": "For the company own experiment or model registry exposed by its MCP.",
+    "pt": "Para o registro de experimentos ou de modelos da própria empresa exposto pelo seu MCP."
+   }
+  }
+ ]
+}

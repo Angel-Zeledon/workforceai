@@ -1,0 +1,122 @@
+{
+ "profession": "data_analysis",
+ "pending": true,
+ "role": "data_analyst",
+ "tools": [
+  "fs",
+  "bi",
+  "spreadsheet",
+  "calculator",
+  "artifacts"
+ ],
+ "workflows": [
+  {
+   "id": "metric_definitions",
+   "skills": [
+    "metric-definition",
+    "kpi-dashboard-brief"
+   ],
+   "i18n": {
+    "es": "Definición de métricas",
+    "en": "Metric definitions",
+    "pt": "Definição de métricas"
+   }
+  },
+  {
+   "id": "number_changes",
+   "skills": [
+    "number-change-explainer",
+    "variance-analysis"
+   ],
+   "i18n": {
+    "es": "Por qué cambió un número",
+    "en": "Why a number changed",
+    "pt": "Por que um número mudou"
+   }
+  },
+  {
+   "id": "recurring_reports",
+   "skills": [
+    "recurring-report-setup"
+   ],
+   "i18n": {
+    "es": "Informes recurrentes",
+    "en": "Recurring reports",
+    "pt": "Relatórios recorrentes"
+   }
+  },
+  {
+   "id": "sql_review",
+   "skills": [
+    "sql-query-review",
+    "sql-query-explainer"
+   ],
+   "i18n": {
+    "es": "Revisión de consultas SQL",
+    "en": "SQL query review",
+    "pt": "Revisão de consultas SQL"
+   }
+  },
+  {
+   "id": "presentations",
+   "skills": [
+    "results-presentation",
+    "executive-summary"
+   ],
+   "i18n": {
+    "es": "Presentación de resultados",
+    "en": "Results presentation",
+    "pt": "Apresentação de resultados"
+   }
+  },
+  {
+   "id": "data_prep",
+   "skills": [
+    "data-quality-review",
+    "data-cleaning-plan"
+   ],
+   "i18n": {
+    "es": "Calidad y limpieza de datos",
+    "en": "Data quality and cleaning",
+    "pt": "Qualidade e limpeza de dados"
+   }
+  }
+ ],
+ "extra_skills": [
+  "nps-feedback-analysis"
+ ],
+ "connections": [
+  {
+   "catalog": "company_database",
+   "why": {
+    "es": "Para consultar el almacén de datos de la propia empresa, solo lectura.",
+    "en": "To query the company own data warehouse, read-only.",
+    "pt": "Para consultar o data warehouse da própria empresa, somente leitura."
+   }
+  },
+  {
+   "catalog": "sharepoint",
+   "why": {
+    "es": "Para los informes y presentaciones con los permisos de cada persona.",
+    "en": "For reports and presentations with each person permissions.",
+    "pt": "Para os relatórios e apresentações com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "google_drive",
+   "why": {
+    "es": "Para las hojas y los informes con los permisos de cada persona.",
+    "en": "For sheets and reports with each person permissions.",
+    "pt": "Para as planilhas e os relatórios com as permissões de cada pessoa."
+   }
+  },
+  {
+   "catalog": "company_mcp",
+   "why": {
+    "es": "Para la capa de métricas o el catálogo de la propia empresa expuesto por su MCP.",
+    "en": "For the company own metrics layer or catalog exposed by its MCP.",
+    "pt": "Para a camada de métricas ou o catálogo da própria empresa exposto pelo seu MCP."
+   }
+  }
+ ]
+}

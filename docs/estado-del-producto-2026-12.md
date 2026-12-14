@@ -90,7 +90,7 @@ Resto de capacidades:
 
 | Módulo | Dónde está | Estado |
 |---|---|---|
-| 13 kits por profesión y 78 habilidades nuevas | `backend/internal/capkits/data/kits`, `backend/internal/skills` | Hecho |
+| 16 kits por profesión y 93 habilidades nuevas | `backend/internal/capkits/data/kits`, `backend/internal/skills` | Hecho. Los kits de ingeniería, ciencia y análisis de datos aún no son un departamento del catálogo (kits «pendientes»). |
 | Catálogo de 32 perfiles de conexión y «Añadir a mi empresa» | `backend/internal/capkits/data/catalog`, `frontend/src/app/(app)/catalogo` | **Solo simulado**: son configuración; ninguno se probó contra el sistema real. |
 | Reglas empresa, departamento y agente (gana la más estricta), guardas, historial | `backend/internal/capkits`, `backend/internal/api/capabilities.go`, `frontend/src/components/capabilities` | Hecho |
 | Catálogo de agentes compartidos entre departamentos | `backend/internal/agentcatalog` | Hecho |

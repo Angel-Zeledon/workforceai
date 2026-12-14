@@ -9,7 +9,8 @@
  "professions": [
   "it_support",
   "support",
-  "compliance_audit"
+  "compliance_audit",
+  "data_engineering"
  ],
  "i18n": {
   "es": {

@@ -8,7 +8,8 @@
  "auth": "bearer",
  "professions": [
   "it_support",
-  "support"
+  "support",
+  "data_engineering"
  ],
  "i18n": {
   "es": {
