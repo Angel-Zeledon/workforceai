@@ -39,6 +39,17 @@ from pycaret_server.db import ScheduledJob, get_session
 
 _log = logging.getLogger(__name__)
 
+class _LeaderGatedScheduler(BackgroundScheduler):
+    """Every job it runs fires only on the replica that holds the scheduler lease."""
+
+    def add_job(self, func, trigger=None, args=None, kwargs=None, id=None, **kw):  # noqa: A002
+        from pycaret_server.scheduler_lock import gate_scheduler_job
+
+        if callable(func):
+            func = gate_scheduler_job(func, id or getattr(func, "__name__", "job"))
+        return super().add_job(func, trigger, args, kwargs, id, **kw)
+
+
 # Single in-process scheduler. Lazily created on first ``get_scheduler()``.
 _scheduler: BackgroundScheduler | None = None
 _lock = threading.Lock()
@@ -49,7 +60,7 @@ def get_scheduler() -> BackgroundScheduler:
     global _scheduler
     with _lock:
         if _scheduler is None:
-            _scheduler = BackgroundScheduler(timezone="UTC")
+            _scheduler = _LeaderGatedScheduler(timezone="UTC")
             _scheduler.start(paused=False)
             _log.info("Scheduler started.")
         return _scheduler

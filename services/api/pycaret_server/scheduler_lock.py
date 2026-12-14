@@ -5,7 +5,7 @@ without a lock a tick fires once per replica. The lock is a *lease*: one row in
 ``scheduler_leases`` that a process owns until ``expires_at``. Taking or renewing it
 is a single compare-and-set (``UPDATE ... WHERE holder = me OR expires_at < now``,
 or an ``INSERT`` when the row does not exist), which behaves the same on SQLite and
-PostgreSQL. Every user-schedule tick goes through :func:`leader_gate`; a replica that
+PostgreSQL; with a Redis URL configured the same lease lives in Redis (see ``leader``). Every user-schedule tick goes through :func:`leader_gate`; a replica that
 does not hold the lease skips the tick. A heartbeat job renews the lease while the
 process lives; a clean shutdown releases it; a crash loses at most the lease time.
 
@@ -21,16 +21,15 @@ from __future__ import annotations
 
 import functools
 import logging
-import os
-import socket
-import uuid
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import case, delete, or_, select, update
-from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
+from sqlalchemy import delete, select
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from pycaret_server import leader
 from pycaret_server.db import get_session
 from pycaret_server.pipedag.models import SchedulerLease, SchedulerTick
 
@@ -39,10 +38,10 @@ _log = logging.getLogger(__name__)
 LEASE_NAME = "scheduler"
 LEASE_HEARTBEAT_JOB_ID = "system:scheduler-lease"
 #: Width (seconds) of the time slot a tick is claimed in.
-TICK_SLOT_SECONDS = 5
+TICK_SLOT_SECONDS = 2
 
 #: Unique per process (and per restart): host, pid and a random suffix.
-PROCESS_ID = f"{socket.gethostname()[:40]}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+PROCESS_ID = leader.PROCESS_ID
 
 
 def _now() -> datetime:
@@ -63,6 +62,30 @@ def lease_seconds() -> int:
     return int(_settings().scheduler_lease_seconds)
 
 
+def renew_interval() -> int:
+    """Seconds between renewals: the setting, else a third of the lease (never above half)."""
+    ttl = lease_seconds()
+    configured = int(getattr(_settings(), "scheduler_lease_renew_seconds", 0) or 0)
+    return max(1, min(configured or ttl // 3, ttl // 2))
+
+
+_state_lock = threading.Lock()
+_leading: dict[str, bool] = {}
+
+
+def _note(name: str, leading: bool) -> None:
+    """Log (once per change) that this process gained or lost the lease ``name``."""
+    with _state_lock:
+        prev = _leading.get(name)
+        _leading[name] = leading
+    if prev is None and not leading:
+        return
+    if leading and not prev:
+        _log.info("scheduler: this process (%s) is now the leader for %r", PROCESS_ID, name)
+    elif prev and not leading:
+        _log.warning("scheduler: this process (%s) lost the leadership of %r", PROCESS_ID, name)
+
+
 def acquire(
     name: str = LEASE_NAME,
     holder: str | None = None,
@@ -73,53 +96,45 @@ def acquire(
     """Take or renew the lease ``name``; ``True`` when ``holder`` holds it afterwards."""
     holder = holder or PROCESS_ID
     ttl = ttl_seconds if ttl_seconds is not None else lease_seconds()
-    now = now or _now()
-    expires = now + timedelta(seconds=ttl)
-    with get_session() as s:
-        res = s.execute(
-            update(SchedulerLease)
-            .where(
-                SchedulerLease.name == name,
-                or_(SchedulerLease.holder == holder, SchedulerLease.expires_at < now),
-            )
-            .values(
-                acquired_at=case((SchedulerLease.holder == holder, SchedulerLease.acquired_at), else_=now),
-                holder=holder,
-                expires_at=expires,
-            )
-        )
-        if res.rowcount:
-            s.commit()
-            return True
-        s.add(SchedulerLease(name=name, holder=holder, acquired_at=now, expires_at=expires))
-        try:
-            s.commit()
-            return True
-        except IntegrityError:
-            s.rollback()
-            return False
+    backend = leader.get_backend()
+    if now is not None and isinstance(backend, leader.DbLeaderBackend):
+        ok = backend.acquire(name, holder, ttl, now=now)
+    else:
+        ok = backend.acquire(name, holder, ttl)
+    if holder == PROCESS_ID:
+        _note(name, ok)
+    return ok
 
 
 def release(name: str = LEASE_NAME, holder: str | None = None) -> bool:
     """Give the lease up (only if ``holder`` owns it); a standby takes over at its next tick."""
     holder = holder or PROCESS_ID
-    with get_session() as s:
-        res = s.execute(
-            update(SchedulerLease)
-            .where(SchedulerLease.name == name, SchedulerLease.holder == holder)
-            .values(expires_at=_now() - timedelta(seconds=1))
-        )
-        s.commit()
-        return bool(res.rowcount)
+    ok = leader.get_backend().release(name, holder)
+    if holder == PROCESS_ID:
+        _note(name, False)
+    return ok
 
 
 def current(name: str = LEASE_NAME, *, now: datetime | None = None) -> dict[str, Any]:
-    """Who holds the lease: ``{holder, is_me, acquired_at, expires_at, active}``."""
+    """Who holds the lease: ``{holder, is_me, acquired_at, expires_at, active, epoch, backend}``."""
     now = now or _now()
+    backend = leader.get_backend()
+    empty = {
+        "holder": None,
+        "is_me": False,
+        "acquired_at": None,
+        "expires_at": None,
+        "active": False,
+        "epoch": None,
+        "backend": backend.kind,
+    }
+    if not isinstance(backend, leader.DbLeaderBackend):
+        h = backend.holder(name)
+        return {**empty, "holder": h, "is_me": h == PROCESS_ID, "active": h is not None}
     with get_session() as s:
         row = s.get(SchedulerLease, name)
         if row is None:
-            return {"holder": None, "is_me": False, "acquired_at": None, "expires_at": None, "active": False}
+            return empty
         exp = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=UTC)
         acq = row.acquired_at if row.acquired_at.tzinfo else row.acquired_at.replace(tzinfo=UTC)
         active = exp > now
@@ -129,6 +144,8 @@ def current(name: str = LEASE_NAME, *, now: datetime | None = None) -> dict[str,
             "acquired_at": acq.isoformat(),
             "expires_at": exp.isoformat(),
             "active": active,
+            "epoch": row.epoch,
+            "backend": backend.kind,
         }
 
 
@@ -139,17 +156,12 @@ def slot_for(now: datetime) -> str:
 
 def claim_tick(job_id: str, slot: str, holder: str | None = None) -> bool:
     """``True`` for the first claim of (job, slot); ``False`` for any later one."""
-    with get_session() as s:
-        s.add(SchedulerTick(job_id=job_id, slot=slot, holder=holder or PROCESS_ID, claimed_at=_now()))
-        try:
-            s.commit()
-            return True
-        except IntegrityError:
-            s.rollback()
-            return False
+    return leader.get_backend().claim(f"{job_id}|{slot}", holder or PROCESS_ID, 3600)
 
 
 def prune_ticks(older_than_hours: int = 24) -> int:
+    if not isinstance(leader.get_backend(), leader.DbLeaderBackend):
+        return 0  # redis claim keys expire on their own
     with get_session() as s:
         res = s.execute(delete(SchedulerTick).where(SchedulerTick.claimed_at < _now() - timedelta(hours=older_than_hours)))
         s.commit()
@@ -169,8 +181,14 @@ def may_run(job_id: str, *, now: datetime | None = None) -> bool:
             _log.info("scheduler: tick of %s already claimed in this slot, skipping", job_id)
             return False
     except (OperationalError, ProgrammingError):
-        _log.warning("scheduler lease tables are missing; running the tick without a lock", exc_info=True)
-        return True
+        if isinstance(leader.get_backend(), leader.DbLeaderBackend):
+            _log.warning("scheduler lease tables are missing; running the tick without a lock", exc_info=True)
+            return True
+        _log.warning("scheduler: leader store unreachable, skipping tick of %s", job_id, exc_info=True)
+        return False
+    except Exception:  # noqa: BLE001 - redis down: at-most-once beats a duplicate
+        _log.warning("scheduler: leader store unreachable, skipping tick of %s", job_id, exc_info=True)
+        return False
     return True
 
 
@@ -182,6 +200,26 @@ def leader_gate(handler: Callable[..., None]) -> Callable[..., None]:
         if may_run(job_id):
             handler(job_id, *args, **kwargs)
 
+    gated._leader_gated = True  # type: ignore[attr-defined]
+    return gated
+
+
+#: Jobs every replica must run for itself (they act on replica-local state).
+REPLICA_LOCAL_JOB_IDS = frozenset({"serving_tick"})
+
+
+def gate_scheduler_job(func: Callable[..., Any], job_id: str) -> Callable[..., Any]:
+    """Gate any APScheduler callable (user or system job) on leadership; idempotent."""
+    if getattr(func, "_leader_gated", False) or job_id in REPLICA_LOCAL_JOB_IDS or job_id == LEASE_HEARTBEAT_JOB_ID:
+        return func
+
+    @functools.wraps(func)
+    def gated(*args: Any, **kwargs: Any) -> Any:
+        if may_run(job_id):
+            return func(*args, **kwargs)
+        return None
+
+    gated._leader_gated = True  # type: ignore[attr-defined]
     return gated
 
 
@@ -206,7 +244,7 @@ def schedule_heartbeat() -> None:
         return
     get_scheduler().add_job(
         heartbeat,
-        IntervalTrigger(seconds=max(2, lease_seconds() // 3)),
+        IntervalTrigger(seconds=renew_interval()),
         id=LEASE_HEARTBEAT_JOB_ID,
         replace_existing=True,
         max_instances=1,
