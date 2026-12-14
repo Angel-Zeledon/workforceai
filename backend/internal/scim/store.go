@@ -61,6 +61,8 @@ type MemStore struct {
 		by   string
 	} // by hash
 	users map[[2]string]User
+
+	groupData *memGroups
 }
 
 // NewMemStore builds an empty MemStore.

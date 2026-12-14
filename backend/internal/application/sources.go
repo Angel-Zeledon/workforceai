@@ -27,6 +27,36 @@ const (
 func (o *Orchestrator) checkEvidence(ctx context.Context, rs *run, t domain.Task, in RunTaskRequest, out *domain.StructuredOutput) {
 	o.checkCitations(ctx, rs, t, in, out)
 	o.recordOutputSources(ctx, rs, t, in, out)
+	o.recordSignals(ctx, t, out)
+}
+
+// recordSignals marks every figure of the deliverable (sourced / calculated / unsupported) from the citations that
+// were just checked, bounds the declared method, and leaves the unsupported figures in the audit trail. Whatever
+// «signals» the runtime sent is discarded.
+func (o *Orchestrator) recordSignals(ctx context.Context, t domain.Task, out *domain.StructuredOutput) {
+	if out == nil {
+		return
+	}
+	out.Signals = nil
+	out.Method = cleanMethod(out.Method)
+	sig := buildSignals(*out)
+	out.Signals = sig
+	if sig == nil || !sig.Banner {
+		return
+	}
+	var un []map[string]string
+	for _, it := range sig.Items {
+		if it.Status != domain.SignalUnsupported || len(un) >= 10 {
+			continue
+		}
+		m := map[string]string{"value": it.Value, "where": it.Where}
+		if it.Reason != "" {
+			m["reason"] = it.Reason
+		}
+		un = append(un, m)
+	}
+	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "evidence.unsupported_figures", Entity: "task", EntityID: t.ID, RequestID: t.RequestID,
+		Details: map[string]any{"agent_id": t.AgentID, "unsupported": sig.Unsupported, "sourced": sig.Sourced, "calculated": sig.Calculated, "figures": un}})
 }
 
 func (o *Orchestrator) recordOutputSources(ctx context.Context, rs *run, t domain.Task, in RunTaskRequest, out *domain.StructuredOutput) {

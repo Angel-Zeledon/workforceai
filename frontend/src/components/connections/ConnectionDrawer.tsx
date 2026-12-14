@@ -15,6 +15,7 @@ import { DlpScopePanel } from "../rules/DlpScopePanel";
 import { connectionOfficeId } from "@/lib/dlpLogic";
 import { MCP } from "@/lib/connections/mcpSource";
 import { isOAuthMcp } from "@/lib/connections/mcpOauth";
+import { CredModeSection } from "./CredModeSection";
 import { DATABASE } from "@/lib/connections/dbSource";
 import { CapChip, ErrorLine, errText, inputCls, Modal, StatusBadge, useViewer } from "./shared";
 import { OfficeField } from "./OfficeField";
@@ -133,6 +134,9 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpoauth.drawer.title")}</h3>
               <McpLoginSection c={c} canEdit={isAdmin && live} />
             </section>
+          )}
+          {c.kind === "oauth2" && (c.provider === MCP || c.provider === CUSTOM_API) && c.source?.auth?.style === "oauth" && (
+            <CredModeSection key={c.id} c={c} canEdit={isAdmin && live} />
           )}
           {c.provider === MCP && (
             <section data-testid="conn-mcp-section">

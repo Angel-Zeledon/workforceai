@@ -8,12 +8,13 @@ export interface DeptOffice {
 }
 export interface DeptViewer { admin: boolean }
 
-export const DEPT_TABS = ["summary", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
+export const DEPT_TABS = ["summary", "calendar", "people", "agents", "folders", "rules", "budget", "subs", "activity", "start"] as const;
 export type DeptTab = (typeof DEPT_TABS)[number];
 
 const ALIAS: Record<string, DeptTab> = {
   resumen: "summary", personas: "people", agentes: "agents", carpetas: "folders", archivos: "folders",
-  reglas: "rules", aprobaciones: "rules", arranque: "start", "primera-semana": "start", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity",
+  reglas: "rules", aprobaciones: "rules", presupuesto: "budget", subdepartamentos: "subs", actividad: "activity", calendario: "calendar", ciclos: "calendar",
+  arranque: "start", "primera-semana": "start",
 };
 
 /** `?tab=` of the address: names in Spanish or English; anything else opens the summary. */
@@ -23,13 +24,15 @@ export function resolveDeptTab(raw: string | null | undefined): DeptTab {
   return ALIAS[k] ?? "summary";
 }
 
-/** The tabs a person sees: a leader of the department sees all eight; somebody who only enters it (not its leader) does not
+/** The tabs a person sees: a leader of the department sees all nine; somebody who only enters it (not its leader) does not
  *  get the ones that change rules, money or the tree. */
-export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: boolean }, v: DeptViewer): DeptTab[] {
+export function visibleTabs(o: Pick<DeptOffice, "can_manage"> & { general?: boolean; champion?: boolean }, v: DeptViewer): DeptTab[] {
   // «Arranque» (first week of the team, practice data, success criteria, champions) belongs to a department, never to General
   const all = o.general ? DEPT_TABS.filter((k) => k !== "start") : [...DEPT_TABS];
   if (o.can_manage || v.admin) return all;
-  return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "start");
+  // a champion who does not manage the department gets their own screen («Arranque»), and nothing that changes rules, money or the tree
+  return all.filter((k) => k !== "rules" && k !== "budget" && k !== "subs" && k !== "calendar" && (k !== "start" || !!o.champion));
+}
 }
 
 /** The tab to draw: the asked one when it is visible, else the summary. */

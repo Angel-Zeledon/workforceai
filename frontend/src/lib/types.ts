@@ -20,6 +20,10 @@ export interface StructuredOutput {
   sources?: import("./sourcesLogic").OutputSource[] | null;
   no_sources?: boolean;
   reviewed_by?: import("./sourcesLogic").OutputReviewer[] | null;
+  /** How each figure stands (sourced / calculated / unsupported), set by the backend after the evidence check */
+  signals?: import("./answerSourcesLogic").ReviewSignals | null;
+  /** The steps of the analysis as the agent declared them (not checked by the platform) */
+  method?: string[];
 }
 export type TaskStatus = "pending" | "running" | "blocked" | "awaiting_approval" | "needs_input" | "done" | "failed";
 export interface Task {

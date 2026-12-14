@@ -1,0 +1,100 @@
+{
+  "id": "first-week",
+  "slug": {
+    "es": "primera-semana",
+    "en": "first-week"
+  },
+  "related": [
+    "your-chat",
+    "my-department",
+    "company-view"
+  ],
+  "es": {
+    "title": "Tu primera semana",
+    "metaTitle": "Tu primera semana con la IA de tu departamento",
+    "description": "Un plan día por día para empleados, líderes y dirección: qué probar, qué revisar y qué configurar para empezar bien.",
+    "intro": "No hay nada que instalar ni que aprender de memoria. Esta guía propone un recorrido corto según tu perfil. Si no sabes cuál es el tuyo: empleado es quien chatea con los agentes, líder responde por un departamento y dirección ve todos.",
+    "sections": [
+      {
+        "h": "Si eres empleado",
+        "list": [
+          "Día 1: abre el asistente y pide algo pequeño y real, como resumir un documento o redactar un borrador. Mira la línea «Respondió…» y las «Fuentes».",
+          "Día 2: abre «Ver traza» en una respuesta para ver qué se hizo. Prueba adjuntar un archivo.",
+          "Día 3: pide algo que implique una acción (por ejemplo preparar un correo). Verás que espera aprobación en «Te necesitan».",
+          "Resto de la semana: retoma conversaciones desde el menú lateral. Si prefieres siempre al mismo agente, fíjalo."
+        ]
+      },
+      {
+        "h": "Si eres líder de departamento",
+        "list": [
+          "Día 1: abre «Mi departamento» y revisa el Resumen y las Personas. Añade a quien falte.",
+          "Día 2: en Agentes confirma quién trabaja en tu departamento; en Carpetas sube los documentos que los agentes necesitan.",
+          "Día 3: revisa «Reglas y aprobaciones»: qué necesita tu aprobación y las reglas de la casa.",
+          "Día 4: mira el Presupuesto y, si tienes subdepartamentos, repártelo.",
+          "Día 5: revisa la Actividad de la semana y abre alguna traza."
+        ]
+      },
+      {
+        "h": "Si eres de la dirección",
+        "list": [
+          "Día 1: abre «Empresa» y comprueba qué pestañas ves según tu función.",
+          "Día 2: en Departamentos recorre el árbol; confirma que cada departamento tiene responsable.",
+          "Día 3: Despliegue y Pilotos: decide a qué departamentos se abre primero.",
+          "Día 4: «Presupuesto e imputación»: fija topes y qué pasa al alcanzarlos (avisar, pedir aprobación o detener).",
+          "Día 5: «Trazabilidad y auditoría»: consulta una conversación y el registro; ahí queda todo lo que se hace."
+        ]
+      },
+      {
+        "h": "Qué esperar",
+        "paras": [
+          "Los agentes preparan y organizan: no dan asesoría legal, fiscal ni médica, y las decisiones siguen siendo de una persona. Lo que cambia algo fuera de la plataforma siempre te lo pregunta."
+        ],
+        "tip": "Si algo no sale como esperabas, abre la traza: casi siempre explica qué pasó."
+      }
+    ]
+  },
+  "en": {
+    "title": "Your first week",
+    "metaTitle": "Your first week with your department's AI",
+    "description": "A day-by-day plan for employees, leaders and management: what to try, what to review and what to set up to start well.",
+    "intro": "There is nothing to install or memorize. This guide suggests a short route by profile. If you are not sure which one is yours: an employee chats with the agents, a leader answers for a department and management sees them all.",
+    "sections": [
+      {
+        "h": "If you are an employee",
+        "list": [
+          "Day 1: open the assistant and ask for something small and real, such as summarizing a document or drafting a text. Look at the \"Answered by...\" line and the \"Sources\".",
+          "Day 2: open \"View trace\" on an answer to see what was done. Try attaching a file.",
+          "Day 3: ask for something that involves an action (for example preparing an e-mail). You will see it wait for approval under \"Needs you\".",
+          "Rest of the week: pick up conversations from the side menu. If you prefer always the same agent, pin it."
+        ]
+      },
+      {
+        "h": "If you lead a department",
+        "list": [
+          "Day 1: open \"My department\" and review the Summary and People. Add whoever is missing.",
+          "Day 2: in Agents confirm who works in your department; in Folders upload the documents the agents need.",
+          "Day 3: review \"Rules and approvals\": what needs your approval and the house rules.",
+          "Day 4: look at the Budget and, if you have subdepartments, split it.",
+          "Day 5: review the week's Activity and open a trace."
+        ]
+      },
+      {
+        "h": "If you are in management",
+        "list": [
+          "Day 1: open \"Company\" and check which tabs you see according to your function.",
+          "Day 2: in Departments walk through the tree; confirm every department has a leader.",
+          "Day 3: Rollout and Pilots: decide which departments open first.",
+          "Day 4: \"Budget and chargeback\": set caps and what happens when they are reached (warn, ask for approval or stop).",
+          "Day 5: \"Traceability and audit\": consult a conversation and the log; everything that is done is recorded there."
+        ]
+      },
+      {
+        "h": "What to expect",
+        "paras": [
+          "Agents prepare and organize: they do not give legal, tax or medical advice, and decisions remain a person's. Anything that changes something outside the platform always asks you first."
+        ],
+        "tip": "If something does not turn out as expected, open the trace: it almost always explains what happened."
+      }
+    ]
+  }
+}

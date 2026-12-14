@@ -1,0 +1,309 @@
+{
+  "schema": "aiw.business_calendar/1",
+  "country": "ES",
+  "name": {
+    "es": "España",
+    "en": "Spain",
+    "pt": "Espanha"
+  },
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "status": "baseline",
+  "timezone": "Europe/Madrid",
+  "weekend": [
+    6,
+    0
+  ],
+  "sources": [
+    {
+      "label": "Estatuto de los Trabajadores, art. 37.2 (RDL 2/2015)",
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430"
+    },
+    {
+      "label": "Resolución anual de la Dirección General de Trabajo con el calendario de fiestas laborales (BOE)",
+      "url": "https://www.boe.es"
+    }
+  ],
+  "confirm": {
+    "es": "Fiestas nacionales por regla. Cada comunidad autónoma elige su propio calendario cada año (Jueves Santo, Lunes de Pascua, fiestas autonómicas) y los ayuntamientos añaden dos fiestas locales: elige tu comunidad y añade las locales de tu centro. Confirma con tu asesor las fechas límite.",
+    "en": "National holidays by rule. Each autonomous community sets its own calendar every year (Maundy Thursday, Easter Monday, regional days) and city councils add two local holidays: pick your community and add your site's local days. Confirm deadlines with your advisor.",
+    "pt": "Feriados nacionais por regra. Cada comunidade autônoma define seu calendário a cada ano (Quinta-feira Santa, Segunda-feira de Páscoa, datas regionais) e as prefeituras acrescentam dois feriados locais: escolha sua comunidade e acrescente os locais da sua unidade. Confirme os prazos com seu assessor."
+  },
+  "holidays": [
+    {
+      "id": "new_year",
+      "name": {
+        "es": "Año Nuevo",
+        "en": "New Year's Day",
+        "pt": "Ano Novo"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "epiphany",
+      "name": {
+        "es": "Epifanía del Señor (Reyes)",
+        "en": "Epiphany",
+        "pt": "Dia de Reis"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 6
+    },
+    {
+      "id": "good_friday",
+      "name": {
+        "es": "Viernes Santo",
+        "en": "Good Friday",
+        "pt": "Sexta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -2
+    },
+    {
+      "id": "labor",
+      "name": {
+        "es": "Día del Trabajo",
+        "en": "Labour Day",
+        "pt": "Dia do Trabalho"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "assumption",
+      "name": {
+        "es": "Asunción de la Virgen",
+        "en": "Assumption of Mary",
+        "pt": "Assunção de Nossa Senhora"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 15
+    },
+    {
+      "id": "hispanic",
+      "name": {
+        "es": "Fiesta Nacional de España",
+        "en": "National Day of Spain",
+        "pt": "Festa Nacional da Espanha"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 12
+    },
+    {
+      "id": "all_saints",
+      "name": {
+        "es": "Todos los Santos",
+        "en": "All Saints' Day",
+        "pt": "Todos os Santos"
+      },
+      "type": "fixed",
+      "month": 11,
+      "day": 1
+    },
+    {
+      "id": "constitution_es",
+      "name": {
+        "es": "Día de la Constitución",
+        "en": "Constitution Day",
+        "pt": "Dia da Constituição"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 6
+    },
+    {
+      "id": "immaculate",
+      "name": {
+        "es": "Inmaculada Concepción",
+        "en": "Immaculate Conception",
+        "pt": "Imaculada Conceição"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 8
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "es": "Navidad",
+        "en": "Christmas Day",
+        "pt": "Natal"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 25
+    }
+  ],
+  "regions": {
+    "ES-MD": {
+      "name": {
+        "es": "Comunidad de Madrid",
+        "en": "Community of Madrid",
+        "pt": "Comunidade de Madri"
+      },
+      "holidays": [
+        {
+          "id": "holy_thursday",
+          "name": {
+            "es": "Jueves Santo",
+            "en": "Maundy Thursday",
+            "pt": "Quinta-feira Santa"
+          },
+          "type": "easter",
+          "offset": -3
+        },
+        {
+          "id": "es_may2",
+          "name": {
+            "es": "Fiesta de la Comunidad de Madrid",
+            "en": "Madrid Community Day",
+            "pt": "Dia da Comunidade de Madrid"
+          },
+          "type": "fixed",
+          "month": 5,
+          "day": 2
+        }
+      ]
+    },
+    "ES-CT": {
+      "name": {
+        "es": "Cataluña",
+        "en": "Catalonia",
+        "pt": "Catalunha"
+      },
+      "holidays": [
+        {
+          "id": "easter_monday",
+          "name": {
+            "es": "Lunes de Pascua",
+            "en": "Easter Monday",
+            "pt": "Segunda-feira de Páscoa"
+          },
+          "type": "easter",
+          "offset": 1
+        },
+        {
+          "id": "es_sanjoan",
+          "name": {
+            "es": "San Juan (Sant Joan)",
+            "en": "Saint John's Eve",
+            "pt": "São João"
+          },
+          "type": "fixed",
+          "month": 6,
+          "day": 24
+        },
+        {
+          "id": "es_diada",
+          "name": {
+            "es": "Diada Nacional de Cataluña",
+            "en": "National Day of Catalonia",
+            "pt": "Dia Nacional da Catalunha"
+          },
+          "type": "fixed",
+          "month": 9,
+          "day": 11
+        },
+        {
+          "id": "es_stephen",
+          "name": {
+            "es": "San Esteban",
+            "en": "Saint Stephen's Day",
+            "pt": "Santo Estêvão"
+          },
+          "type": "fixed",
+          "month": 12,
+          "day": 26
+        }
+      ]
+    },
+    "ES-AN": {
+      "name": {
+        "es": "Andalucía",
+        "en": "Andalusia",
+        "pt": "Andaluzia"
+      },
+      "holidays": [
+        {
+          "id": "holy_thursday",
+          "name": {
+            "es": "Jueves Santo",
+            "en": "Maundy Thursday",
+            "pt": "Quinta-feira Santa"
+          },
+          "type": "easter",
+          "offset": -3
+        },
+        {
+          "id": "es_andalucia",
+          "name": {
+            "es": "Día de Andalucía",
+            "en": "Andalusia Day",
+            "pt": "Dia da Andaluzia"
+          },
+          "type": "fixed",
+          "month": 2,
+          "day": 28
+        }
+      ]
+    },
+    "ES-VC": {
+      "name": {
+        "es": "Comunitat Valenciana",
+        "en": "Valencian Community",
+        "pt": "Comunidade Valenciana"
+      },
+      "holidays": [
+        {
+          "id": "es_joseph",
+          "name": {
+            "es": "San José",
+            "en": "Saint Joseph",
+            "pt": "São José"
+          },
+          "type": "fixed",
+          "month": 3,
+          "day": 19
+        },
+        {
+          "id": "easter_monday",
+          "name": {
+            "es": "Lunes de Pascua",
+            "en": "Easter Monday",
+            "pt": "Segunda-feira de Páscoa"
+          },
+          "type": "easter",
+          "offset": 1
+        },
+        {
+          "id": "es_sanjoan",
+          "name": {
+            "es": "San Juan (Sant Joan)",
+            "en": "Saint John's Eve",
+            "pt": "São João"
+          },
+          "type": "fixed",
+          "month": 6,
+          "day": 24
+        },
+        {
+          "id": "es_comunitat",
+          "name": {
+            "es": "Día de la Comunitat Valenciana",
+            "en": "Valencian Community Day",
+            "pt": "Dia da Comunidade Valenciana"
+          },
+          "type": "fixed",
+          "month": 10,
+          "day": 9
+        }
+      ]
+    }
+  }
+}

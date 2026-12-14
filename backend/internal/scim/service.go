@@ -42,7 +42,11 @@ type Options struct {
 }
 
 // Service holds the provisioning logic.
-type Service struct{ o Options }
+type Service struct {
+	o      Options
+	groups GroupStore // custom groups (nil when the store has none)
+	access Access     // what the groups grant (nil until wired)
+}
 
 // New builds a Service.
 func New(o Options) (*Service, error) {
@@ -58,7 +62,11 @@ func New(o Options) (*Service, error) {
 	if o.Audit == nil {
 		o.Audit = func(context.Context, string, string, string, map[string]any) {}
 	}
-	return &Service{o: o}, nil
+	s := &Service{o: o}
+	if gs, ok := o.Store.(GroupStore); ok {
+		s.groups = gs
+	}
+	return s, nil
 }
 
 // SetDirectory installs the directory (call it before serving): the offices are built after the identity stack.
@@ -259,6 +267,9 @@ func (s *Service) Create(ctx context.Context, orgID, actor string, in UserInput)
 	}
 	s.o.Audit(ctx, orgID, actor, "scim.user_created", map[string]any{"user_id": userID, "role": string(role), "active": active})
 	s.directoryJoin(ctx, orgID, actor, userID, active, in.Department, in.Manager)
+	if active {
+		s.groupsReapply(ctx, orgID, actor, userID)
+	}
 	return s.view(ctx, u), nil
 }
 
@@ -400,6 +411,11 @@ func (s *Service) SetActive(ctx context.Context, orgID, actor, id string, active
 		}
 		s.o.Directory.Refresh(orgID)
 	}
+	if active {
+		s.groupsReapply(ctx, orgID, actor, id)
+	} else {
+		s.groupsOnLeave(ctx, orgID, actor, id)
+	}
 	return s.view(ctx, u), nil
 }
 
@@ -480,6 +496,13 @@ func (s *Service) SetRole(ctx context.Context, orgID, actor, id string, role aut
 		return View{}, err
 	}
 	s.o.Audit(ctx, orgID, actor, "scim.user_role_changed", map[string]any{"user_id": id, "role": string(role)})
+	if u.Active {
+		if role == auth.RoleAdmin {
+			s.groupsReapply(ctx, orgID, actor, id) // a function that was held back until now
+		} else {
+			s.groupsOnDemote(ctx, orgID, actor, id)
+		}
+	}
 	return s.view(ctx, u), nil
 }
 

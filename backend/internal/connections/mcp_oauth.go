@@ -37,7 +37,7 @@ type mcpToken struct {
 
 // IsMCPOAuth reports whether the connection is an MCP server that logs in with OAuth.
 func (c Connection) IsMCPOAuth() bool {
-	return c.Provider == MCPProvider && c.Kind == "oauth2" && c.Mode == ModeLive && c.Source != nil && c.Source.Auth.Style == AuthOAuth && c.Source.OAuth != nil
+	return (c.Provider == MCPProvider || c.Provider == SourceProvider) && c.Kind == "oauth2" && c.Mode == ModeLive && c.Source != nil && c.Source.Auth.Style == AuthOAuth && c.Source.OAuth != nil
 }
 
 // oauthErr turns an error of the OAuth client into a ProviderError with a stable code (the network guard's own
@@ -426,4 +426,39 @@ func (s *Service) mcpOAuthRevoke(ctx context.Context, c Connection) bool {
 func needsReauthCode(err error) bool {
 	var pe *ProviderError
 	return errors.As(err, &pe) && pe.Code == CodeReauthRequired
+}
+
+// apiOAuthSetup runs inside Create for a custom API that logs in with OAuth: the addresses are in source.oauth (given by the
+// admin, https only) and the client is the admin's own app (client id, and a secret when the app is confidential).
+func (s *Service) apiOAuthSetup(ctx context.Context, c *Connection, in CreateInput) error {
+	if s.RedirectURL == "" {
+		return ErrOAuthUnavailable
+	}
+	if !s.Vault.Enabled() {
+		return ErrNoKEK
+	}
+	if in.OAuthClientID == "" || len(in.OAuthClientID) > 300 {
+		return invalid("oauth_client_required: give the client id (and secret) of an app registered for this API")
+	}
+	src := *c.Source
+	o := *src.OAuth
+	o.Registered, o.AuthMethod = "manual", "none"
+	if in.OAuthClientSecret != nil && in.OAuthClientSecret.Len() > 0 {
+		secret := string(in.OAuthClientSecret.Reveal())
+		enc, err := s.Vault.Seal(ctx, c.OrgID, "oauthapp:"+c.ID, []byte(secret))
+		if err != nil {
+			return err
+		}
+		c.OAuthClientSecretEnc = enc
+		s.Suspects.Add(secret)
+		o.AuthMethod = "client_secret_post"
+	}
+	c.OAuthClientID = in.OAuthClientID
+	src.OAuth = &o
+	n, err := src.Normalize()
+	if err != nil {
+		return err
+	}
+	c.Source = &n
+	return nil
 }

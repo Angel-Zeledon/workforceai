@@ -19,11 +19,15 @@ type MemStore struct {
 	docs    map[string]map[string]Document  // org|provider -> id -> doc
 	pass    map[string]map[string][]Passage // org|provider -> doc id -> passages
 	groups  map[string][]string
+
+	ucs    map[string]UserConn   // org|provider|user
+	states map[string]OAuthState // hash
 }
 
 func NewMemStore() *MemStore {
 	return &MemStore{conns: map[string]Connection{}, cursors: map[string]string{}, docs: map[string]map[string]Document{},
-		pass: map[string]map[string][]Passage{}, groups: map[string][]string{}}
+		pass: map[string]map[string][]Passage{}, groups: map[string][]string{},
+		ucs: map[string]UserConn{}, states: map[string]OAuthState{}}
 }
 
 var _ Store = (*MemStore)(nil)
@@ -315,4 +319,91 @@ func (m *MemStore) SetOfficeGroups(_ context.Context, org string, p Provider, of
 	defer m.mu.Unlock()
 	m.groups[ck(org, p)+"|"+office] = slices.Clone(groups)
 	return nil
+}
+
+var _ UserStore = (*MemStore)(nil)
+
+func uk(org string, p Provider, user string) string { return org + "|" + string(p) + "|" + user }
+
+func (m *MemStore) UserConn(_ context.Context, org, user string, p Provider) (UserConn, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.ucs[uk(org, p, user)]
+	if !ok {
+		return UserConn{}, ErrNotFound
+	}
+	return c, nil
+}
+
+func (m *MemStore) PutUserConn(_ context.Context, c UserConn) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ucs[uk(c.Org, c.Provider, c.UserID)] = c
+	return nil
+}
+
+func (m *MemStore) DeleteUserConn(_ context.Context, org, user string, p Provider) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.ucs, uk(org, p, user))
+	return nil
+}
+
+func (m *MemStore) TakeUserConns(_ context.Context, org, user string) ([]UserConn, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []UserConn
+	for k, c := range m.ucs {
+		if c.Org == org && c.UserID == user {
+			out = append(out, c)
+			delete(m.ucs, k)
+		}
+	}
+	return out, nil
+}
+
+func (m *MemStore) TakeProviderUserConns(_ context.Context, org string, p Provider) ([]UserConn, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []UserConn
+	for k, c := range m.ucs {
+		if c.Org == org && c.Provider == p {
+			out = append(out, c)
+			delete(m.ucs, k)
+		}
+	}
+	return out, nil
+}
+
+func (m *MemStore) CountUserConns(_ context.Context, org string, p Provider) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, c := range m.ucs {
+		if c.Org == org && c.Provider == p {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *MemStore) PutOAuthState(_ context.Context, s OAuthState) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.states[s.Hash] = s
+	return nil
+}
+
+func (m *MemStore) TakeOAuthState(_ context.Context, org, hash string, now time.Time) (OAuthState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.states[hash]
+	if !ok || s.Org != org {
+		return OAuthState{}, ErrNotFound
+	}
+	delete(m.states, hash)
+	if !now.Before(s.Expires) {
+		return OAuthState{}, ErrNotFound
+	}
+	return s, nil
 }

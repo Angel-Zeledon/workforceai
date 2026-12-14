@@ -135,12 +135,17 @@ type Config struct {
 	SyncUser string   `json:"sync_user,omitempty"` // the administrator the service account acts as to read shared drives and groups
 	Domain   string   `json:"domain,omitempty"`    // the company's Workspace domain
 	LabelIDs []string `json:"label_ids,omitempty"` // Drive labels that mark a document as sensitive
+	// AuthMode says how people's own permissions are enforced: app_only, prefer (default) or required (see delegated.go).
+	AuthMode string `json:"auth_mode,omitempty"`
+	// OAuthClientID is the OAuth client people consent through (Google Drive; Microsoft uses ClientID).
+	OAuthClientID string `json:"oauth_client_id,omitempty"`
 }
 
 // Secret is what is sealed with the vault.
 type Secret struct {
 	ClientSecret       string `json:"client_secret,omitempty"`        // Microsoft 365
 	ServiceAccountJSON string `json:"service_account_json,omitempty"` // Google Drive
+	OAuthClientSecret  string `json:"oauth_client_secret,omitempty"`  // Google Drive: the secret of the OAuth client people consent through
 }
 
 // Connection is the link of one company with one source.

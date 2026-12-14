@@ -76,12 +76,18 @@ const PAGE_ICON = {
   deployment: "server", configuration: "sliders", "security-model": "shield",
   "getting-started": "play", "the-office": "building", projects: "board", "files-and-chats": "chat", departments: "layers", "approvals-and-security": "shieldCheck",
   skills: "sparkle", "shop-and-coins": "coins", settings: "gear",
+  "first-week": "clock", "your-chat": "chat", "my-department": "building", "company-view": "globe", approvals: "shieldCheck", "agent-traces": "clock",
+  "governance-and-approvals": "shieldCheck", "traceability-and-audit": "clock", "data-controls": "database", integrations: "network",
   "security-overview": "lock", "vulnerability-disclosure": "bug", "data-protection": "database", subprocessors: "network",
 };
 /** Shorter sidebar labels where the H1 is long (falls back to the page title). */
 const NAV_LABEL = {
   architecture: { es: "Arquitectura", en: "Architecture" },
   "auth-and-tenancy": { es: "Autenticación y cuentas", en: "Auth and tenancy" },
+  "governance-and-approvals": { es: "Gobierno y aprobaciones", en: "Governance and approvals" },
+  "traceability-and-audit": { es: "Trazabilidad y auditoría", en: "Traceability and audit" },
+  "data-controls": { es: "Protección de datos", en: "Data protection" },
+  integrations: { es: "Integraciones y canales", en: "Integrations and channels" },
   deployment: { es: "Despliegue", en: "Deployment" },
   configuration: { es: "Configuración", en: "Configuration" },
   "security-overview": { es: "Resumen de seguridad", en: "Security overview" },
@@ -106,7 +112,7 @@ const UI = {
       desc: "Aprende a usar AI Workforce OS paso a paso: pedir trabajo, aprobar, proyectos, habilidades, tienda, archivos y seguridad.",
       intro: "Todo lo que necesitas para sacarle partido a tu oficina de agentes de IA, pantalla por pantalla. Empieza por «Primeros pasos» y sigue el orden, o salta a lo que te interese.",
       blurb: "Cómo usar la app, pantalla por pantalla.",
-      groups: { start: ["Empieza", "Tu primera sesión y cómo se lee la oficina."], work: ["Trabajo diario", "Pedir trabajo, seguirlo y decidir qué se ejecuta."], tune: ["Personaliza", "Habilidades, tienda y ajustes de tu cuenta."] },
+      groups: { start: ["Empieza", "Tu primera sesión, tu primera semana y cómo se lee la oficina."], profiles: ["Tu vista", "Tu chat, tu departamento y la empresa."], work: ["Trabajo diario", "Pedir trabajo, seguirlo y decidir qué se ejecuta."], tune: ["Personaliza", "Habilidades, tienda y ajustes de tu cuenta."] },
       quick: ["getting-started", "the-office", "approvals-and-security"],
     },
     docs: {
@@ -114,7 +120,7 @@ const UI = {
       desc: "Arquitectura, referencia de la API, autenticación y multitenencia, runtime de agentes, habilidades, seguridad, despliegue y configuración.",
       intro: "Para quien quiere entender, desplegar o integrar AI Workforce OS: cómo está construido, qué expone la API, cómo se aíslan las cuentas y qué se puede configurar. Todo describe lo que el código hace hoy.",
       blurb: "Arquitectura, API, despliegue y configuración.",
-      groups: { concepts: ["Conceptos", "Cómo está construido y cómo razonan los agentes."], integrate: ["Integra", "La API, la autenticación y el formato de habilidades."], operate: ["Opera", "Despliegue, configuración y modelo de seguridad."] },
+      groups: { concepts: ["Conceptos", "Cómo está construido y cómo razonan los agentes."], govern: ["Gobierno y datos", "Aprobaciones, trazabilidad, auditoría y protección de datos."], integrate: ["Integra", "La API, la autenticación y el formato de habilidades."], operate: ["Opera", "Despliegue, configuración y modelo de seguridad."] },
       quick: ["architecture", "api-reference", "deployment"],
     },
     trust: {
@@ -141,7 +147,7 @@ const UI = {
       desc: "Learn AI Workforce OS step by step: ask for work, approve, projects, skills, shop, files and security.",
       intro: "Everything you need to get the most out of your office of AI agents, screen by screen. Start with “Getting started” and follow the order, or jump to what interests you.",
       blurb: "How to use the app, screen by screen.",
-      groups: { start: ["Get started", "Your first session and how to read the office."], work: ["Everyday work", "Ask for work, follow it and decide what runs."], tune: ["Customize", "Skills, the shop and your account settings."] },
+      groups: { start: ["Get started", "Your first session, your first week and how to read the office."], profiles: ["Your view", "Your chat, your department and the company."], work: ["Everyday work", "Ask for work, follow it and decide what runs."], tune: ["Customize", "Skills, the shop and your account settings."] },
       quick: ["getting-started", "the-office", "approvals-and-security"],
     },
     docs: {
@@ -149,7 +155,7 @@ const UI = {
       desc: "Architecture, API reference, authentication and multi-tenancy, agent runtime, skills, security, deployment and configuration.",
       intro: "For anyone who wants to understand, deploy or integrate AI Workforce OS: how it is built, what the API exposes, how accounts are isolated and what can be configured. Everything describes what the code does today.",
       blurb: "Architecture, API, deployment and configuration.",
-      groups: { concepts: ["Concepts", "How it is built and how the agents reason."], integrate: ["Integrate", "The API, authentication and the skill format."], operate: ["Operate", "Deployment, configuration and the security model."] },
+      groups: { concepts: ["Concepts", "How it is built and how the agents reason."], govern: ["Governance and data", "Approvals, traceability, audit and data protection."], integrate: ["Integrate", "The API, authentication and the skill format."], operate: ["Operate", "Deployment, configuration and the security model."] },
       quick: ["architecture", "api-reference", "deployment"],
     },
     trust: {
