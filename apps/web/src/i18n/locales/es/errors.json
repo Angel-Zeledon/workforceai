@@ -657,6 +657,7 @@
     "unexpected_server_error": "Algo falló de nuestro lado. Inténtalo de nuevo; si sigue pasando, envíanos esta referencia: {{reference}}.",
     "text_has_a_nul_character": "El texto contiene un carácter invisible que no se puede guardar. Borra el texto, escríbelo de nuevo y vuelve a intentarlo.",
     "analysis_data_is_not_a_readable_csv": "Los datos pegados no se pudieron leer como CSV. Usa una fila de encabezados y valores separados por comas.",
+    "artifact_integrity_failed": "El archivo del modelo guardado no coincide con su firma, así que no se cargó. Puede haberse modificado después de guardarlo.",
     "artifact_not_found": "Artefacto no encontrado.",
     "model_params_rejected": "El modelo «{{model_id}}» no acepta estos ajustes: {{reason}}",
     "data_no_usable_features": "No queda ninguna columna útil para aprender: todas están vacías, son constantes, son texto libre o las quitó un paso.",

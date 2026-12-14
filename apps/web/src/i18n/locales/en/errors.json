@@ -657,6 +657,7 @@
     "unexpected_server_error": "Something went wrong on our side. Try again; if it keeps happening, send us this reference: {{reference}}.",
     "text_has_a_nul_character": "The text contains an invisible character that cannot be stored. Delete the text, type it again and retry.",
     "analysis_data_is_not_a_readable_csv": "The pasted data could not be read as CSV. Use a header row and comma-separated values.",
+    "artifact_integrity_failed": "The stored model file does not match its signature, so it was not loaded. It may have been changed after it was saved.",
     "artifact_not_found": "Artifact not found.",
     "model_params_rejected": "Model '{{model_id}}' does not accept these settings: {{reason}}",
     "data_no_usable_features": "No usable feature column is left to learn from: every column is empty, constant, free text, or removed by a step.",

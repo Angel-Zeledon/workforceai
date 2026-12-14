@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError, IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from pycaret_server.artifact_integrity.integrity import ArtifactIntegrityError
 from pycaret_server.errors import ApiError, api_error_handler
 from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.sharing.redact import redact_path
@@ -174,10 +175,17 @@ async def _on_scale_error(request: Request, exc: Any) -> Any:
     return await api_error_handler(request, to_api_error(exc))
 
 
+async def _on_artifact_integrity(request: Request, exc: Any) -> Any:
+    from pycaret_server.artifact_integrity.integrity import to_api_error as _coded
+
+    return await api_error_handler(request, _coded(exc))
+
+
 def install_error_handlers(app: FastAPI) -> None:
     from pycaret_server.scale.errors import ScaleError
 
     app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(ArtifactIntegrityError, _on_artifact_integrity)  # type: ignore[arg-type]
     app.add_exception_handler(ScaleError, _on_scale_error)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _on_http)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _on_validation)  # type: ignore[arg-type]

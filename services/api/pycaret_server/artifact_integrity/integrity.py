@@ -64,3 +64,16 @@ def verify(blob: bytes, sidecar: bytes | None, *, name: str = "artifact") -> Non
     mac = hmac.new(_key(), digest.encode(), hashlib.sha256).hexdigest()
     if not (hmac.compare_digest(digest, want_digest) and hmac.compare_digest(mac, want_mac)):
         raise ArtifactIntegrityError(f"{name}: checksum or signature mismatch")
+
+
+def to_api_error(exc: BaseException):
+    """A coded 409 for a refused artifact (the stored bytes were changed)."""
+    from fastapi import status
+
+    from pycaret_server.errors import ApiError
+
+    return ApiError(
+        status.HTTP_409_CONFLICT,
+        "artifact_integrity_failed",
+        "The stored model file does not match its signature, so it was not loaded.",
+    )

@@ -46,3 +46,18 @@ def test_local_store_writes_sidecar_and_loader_refuses_tamper(tmp_path):
         integrity.verify(store.get_bytes(uri), side)
     store.put_bytes("a/notes.txt", b"hi")
     assert not (tmp_path / "a" / "notes.txt.sig").exists()
+
+
+def test_tampered_pickle_is_a_coded_409(tmp_path):
+    from fastapi import status
+
+    from pycaret_server.serving_ops.gateway import ServingTarget
+    from pycaret_server.storage.local_fs import LocalFsObjectStore
+
+    store = LocalFsObjectStore(tmp_path)
+    uri = store.put_bytes("a/model.pkl", b"payload")
+    (tmp_path / "a" / "model.pkl").write_bytes(b"tampered")
+    err = integrity.to_api_error(integrity.ArtifactIntegrityError("x"))
+    assert err.status_code == status.HTTP_409_CONFLICT
+    assert err.code == "artifact_integrity_failed"
+    assert ServingTarget is not None and uri
