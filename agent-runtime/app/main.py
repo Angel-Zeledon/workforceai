@@ -16,7 +16,7 @@ from .engine import AgentEngine, _truthy, select_engine
 from .estimate import EstimateRequest, EstimateResponse
 from .models import SplitRequest, SplitResponse
 from .split import finalize_split
-from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, scrub)
+from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, offline_mode, external_endpoints, scrub)
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
 from .debate import DebateRequest, DebateResponse
@@ -212,7 +212,8 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         return HealthResponse(status="degraded" if reason else "ok", mode=eng().mode,  # type: ignore[arg-type]
                               provider=getattr(eng(), "provider", "simulation"), warning=reason,
                               configured_providers=[c.id for c in configured_providers()],
-                              default_provider=default_provider())
+                              default_provider=default_provider(),
+                              offline_mode=offline_mode(), external_endpoints=external_endpoints())
 
     @app.get("/v1/gateway-stats")
     async def gateway_stats():

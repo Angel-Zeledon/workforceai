@@ -520,6 +520,23 @@ def is_local_endpoint(cfg: ProviderConfig) -> bool:
     return is_private_host(host_of(cfg.base_url))
 
 
+def external_endpoints() -> list[dict[str, str]]:
+    """The configured model endpoints that are NOT inside the customer's perimeter (provider id and host, never a key).
+    A cloud provider without a custom base URL is reported with its public host."""
+    public_hosts = {"deepseek": "api.deepseek.com", "anthropic": "api.anthropic.com", "openai": "api.openai.com",
+                    "kimi": "api.moonshot.ai", "gemini": "generativelanguage.googleapis.com"}
+    out: list[dict[str, str]] = []
+    for c in configured_providers():
+        host = host_of(c.base_url) or public_hosts.get(c.id, "")
+        if c.id in OPENAI_COMPAT_EXTRA or c.id == "custom":
+            if is_local_endpoint(c) or (c.id == "custom" and is_private_host(host)):
+                continue
+        elif host and is_private_host(host):
+            continue
+        out.append({"provider": c.id, "host": host or "unknown"})
+    return out
+
+
 # ---- Zero retention per provider -------------------------------------------------------------------------------
 ZDR_REQUEST = "request"  # the request itself carries the provider's no-store control
 ZDR_CONTRACT = "contract"  # no per-request control: only a contract (attested by the organization) can promise it

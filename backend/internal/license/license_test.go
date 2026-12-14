@@ -187,12 +187,12 @@ func TestExpiredIsReadOnlyAndNeverDeletes(t *testing.T) {
 		method, path string
 		ok           bool
 	}{
-		{"GET", "/api/v1/drive/files", true},           // reading and exporting stay open
+		{"GET", "/api/v1/drive/files", true}, // reading and exporting stay open
 		{"GET", "/api/v1/audit/export", true},
-		{"POST", "/api/v1/requests", false},            // nothing new can be written
+		{"POST", "/api/v1/requests", false}, // nothing new can be written
 		{"PUT", "/api/v1/settings/model-policy", false},
-		{"DELETE", "/api/v1/agents/a1", false},         // nor deleted: no data loss path through the API
-		{"POST", "/api/v1/auth/login", true},           // the way out stays open
+		{"DELETE", "/api/v1/agents/a1", false}, // nor deleted: no data loss path through the API
+		{"POST", "/api/v1/auth/login", true},   // the way out stays open
 		{"POST", "/api/v1/license", true},
 	} {
 		if got := m.Allowed(c.method, c.path); got != c.ok {

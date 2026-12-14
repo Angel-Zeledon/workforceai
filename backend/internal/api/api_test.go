@@ -25,6 +25,7 @@ import (
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/infrastructure/memory"
+	"aiworkforce/backend/internal/license"
 	"aiworkforce/backend/internal/objstore"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/quality"
@@ -128,6 +129,7 @@ type opts struct {
 	standing       bool                      // mount the standing per-project approvals (standing_api_test.go)
 	initiative     bool                      // mount the proactive suggestions (initiative_api_test.go)
 	advocate       *advocateStub             // mount the devil's advocate review with this runtime (devils_advocate_api_test.go)
+	license        *license.Manager // the on-premise license gate and screens (license_api_test.go)
 	llm            bool                      // mount bring-your-own-model credentials (llm_api_test.go)
 	llmNoKEK       bool                      // ... with no encryption key configured
 	orgchart       bool                      // mount the corporate organization model (orgchart_api_test.go)
@@ -310,6 +312,7 @@ func newEnv(t *testing.T, o opts) *env {
 	if o.llm {
 		lenv = attachLLM(&d, mem, rec, cfg, o.llmNoKEK)
 	}
+	d.License = o.license
 	var coins *rewards.Service
 	if o.rewards {
 		cat, err := rewards.LoadCatalog()

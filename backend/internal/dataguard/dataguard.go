@@ -33,7 +33,7 @@ import (
 var Regions = []string{"us", "ca", "mx", "br", "latam", "eu", "uk", "ch", "ae", "in", "apac", "jp", "au"}
 
 // Providers are the model providers the runtime knows (application.KnownProviders; copied here to avoid the import).
-var Providers = []string{"deepseek", "anthropic", "openai", "kimi", "gemini", "custom"}
+var Providers = []string{"deepseek", "anthropic", "openai", "kimi", "gemini", "custom", "vllm", "ollama", "lmstudio", "tgi", "azure_openai"}
 
 // OrgSettings are the company-wide choices (one row per company; no row = nothing mandatory, no region rule).
 type OrgSettings struct {
@@ -461,12 +461,17 @@ func (s *Service) Block(ctx context.Context, org, provider string) string {
 	if err != nil {
 		return "region_blocked"
 	}
+	local := localEmbedEndpoint(provider)
 	if regions := o.ProcessingRegions(); len(regions) > 0 {
-		if r := o.ProviderRegions[provider]; r == "" || !slices.Contains(regions, r) {
+		r := o.ProviderRegions[provider]
+		if r == "" && local {
+			r = localRegion(provider) // the customer says where its own data center is (ON_PREM_REGION); never inherited by a public endpoint
+		}
+		if r == "" || !slices.Contains(regions, r) {
 			return "region_blocked"
 		}
 	}
-	if s.AnyRequired(ctx, org) && !slices.Contains(o.ZDRAttested, provider) {
+	if s.AnyRequired(ctx, org) && !local && !slices.Contains(o.ZDRAttested, provider) {
 		return "zero_retention_unavailable"
 	}
 	return ""

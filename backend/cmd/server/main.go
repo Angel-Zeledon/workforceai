@@ -58,6 +58,7 @@ func run(log *slog.Logger) error {
 		return runCtl(log, os.Args[2:])
 	}
 	cfg := config.Load()
+	applyDeploymentMode(log, &cfg)
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
@@ -80,6 +81,7 @@ func run(log *slog.Logger) error {
 		log.Warn("DATABASE_URL not set: using in-memory store (data is not persisted)")
 		store = memory.New()
 	}
+	licenseMgr = initLicense(ctx, log, pg) // on-premise license (hosted: no-op); before the plans are wired
 	if err := store.Seed(ctx, domain.SeedOrg(cfg.App.BudgetUSD), roles.SeedAgents()); err != nil {
 		return err
 	}
@@ -618,6 +620,7 @@ func run(log *slog.Logger) error {
 	deps.History = wireAgentHistory(pg, deps, histObs)                                                                      // F4: configuration history of each agent (agent_history.go)
 	deps.EvalCenter, deps.Promotion = wireALM(ctx, cfg, log, pg, store, rt, orch, rec, queries, rehearsalSvc, orgCfg, deps) // evaluation center, environments and promotion (alm.go)
 	wireObservability(ctx, log, pg, store, rec, officesSvc, extAgentsSvc, cw.ctl, cw.gw, cw.vault, &deps)                   // identity of the agents, session trace, SLOs (migrations 1270, 1271)
+	wireOnPrem(log, &deps, rt, authStore) // license and offline screens (onprem.go)
 	srv := api.NewHTTPServer(":"+cfg.Port, api.NewRouter(deps), api.Timeouts{
 		ReadHeader: cfg.ReadHeaderTimeout, Read: cfg.ReadTimeout, Write: cfg.WriteTimeout, Idle: cfg.IdleTimeout})
 

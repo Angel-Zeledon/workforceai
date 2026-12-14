@@ -82,12 +82,12 @@ type KeySet map[string]ed25519.PublicKey
 
 // Errors callers translate into a sentence for the person (never shown raw).
 var (
-	ErrMalformed   = errors.New("license: not a license file")
-	ErrNoKey       = errors.New("license: signed with a key this product does not know")
-	ErrBadSig      = errors.New("license: signature does not verify")
-	ErrInvalid     = errors.New("license: the content is inconsistent")
+	ErrMalformed    = errors.New("license: not a license file")
+	ErrNoKey        = errors.New("license: signed with a key this product does not know")
+	ErrBadSig       = errors.New("license: signature does not verify")
+	ErrInvalid      = errors.New("license: the content is inconsistent")
 	ErrWrongInstall = errors.New("license: issued for another installation")
-	ErrOlder       = errors.New("license: older than the one installed")
+	ErrOlder        = errors.New("license: older than the one installed")
 )
 
 var enc = base64.RawURLEncoding

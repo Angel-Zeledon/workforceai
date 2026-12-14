@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/onprem"
 )
 
 // Bring-your-own-model (G3): an organization can use its own provider key instead of the platform's
@@ -60,6 +61,10 @@ type LLMProviderInfo struct {
 	RequiresBaseURL bool     `json:"requires_base_url"`
 	SupportsOrgID   bool     `json:"supports_org_id"` // OpenAI organization / project
 	KeyURL          string   `json:"key_url,omitempty"`
+	// Local: a model server the company runs inside its own network (vLLM, Ollama, LM Studio, TGI). KeyOptional: it can be
+	// used without an API key (the address is what matters).
+	Local       bool `json:"local,omitempty"`
+	KeyOptional bool `json:"key_optional,omitempty"`
 }
 
 // LLMCatalog lists the providers, in display order.
@@ -79,6 +84,13 @@ var LLMCatalog = []LLMProviderInfo{
 		DefaultModel: "gemini-3.6-flash", DefaultBaseURL: "https://generativelanguage.googleapis.com/v1beta/openai", SupportsBaseURL: true,
 		KeyURL: "https://aistudio.google.com/app/apikey"},
 	{ID: "custom", Label: "OpenAI-compatible", Models: []string{}, SupportsBaseURL: true, RequiresBaseURL: true},
+	// On-premise: models the company runs itself (the data never leaves its network) and Azure OpenAI over a private endpoint.
+	// No key is needed for a local server; the address is required. See docs/onprem/modelos.md.
+	{ID: "vllm", Label: "vLLM (local)", Models: []string{}, SupportsBaseURL: true, RequiresBaseURL: true, Local: true, KeyOptional: true},
+	{ID: "ollama", Label: "Ollama (local)", Models: []string{}, DefaultBaseURL: "http://localhost:11434/v1", SupportsBaseURL: true, RequiresBaseURL: true, Local: true, KeyOptional: true},
+	{ID: "lmstudio", Label: "LM Studio (local)", Models: []string{}, DefaultBaseURL: "http://localhost:1234/v1", SupportsBaseURL: true, RequiresBaseURL: true, Local: true, KeyOptional: true},
+	{ID: "tgi", Label: "Hugging Face TGI (local)", Models: []string{}, SupportsBaseURL: true, RequiresBaseURL: true, Local: true, KeyOptional: true},
+	{ID: "azure_openai", Label: "Azure OpenAI", Models: []string{}, SupportsBaseURL: true, RequiresBaseURL: true},
 }
 
 func llmInfo(id string) (LLMProviderInfo, bool) {
@@ -296,6 +308,9 @@ func (s *LLMService) Get(ctx context.Context) (LLMView, error) {
 	return v, nil
 }
 
+// NoKeyPlaceholder is what is stored and sent for a model server that needs no key.
+const NoKeyPlaceholder = "not-needed"
+
 func validateBaseURL(info LLMProviderInfo, raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -311,8 +326,9 @@ func validateBaseURL(info LLMProviderInfo, raw string) (string, error) {
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || len(raw) > 300 {
 		return "", fmt.Errorf("%w: base_url must be a plain URL such as https://api.example.com/v1", domain.ErrInvalid)
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && info.ID == "custom") {
-		return "", fmt.Errorf("%w: base_url must use https (http is only accepted for the OpenAI-compatible provider)", domain.ErrInvalid)
+	localHTTP := u.Scheme == "http" && info.Local && onprem.IsPrivateHost(u.Hostname()) // a model server inside the company network, no TLS
+	if u.Scheme != "https" && !(u.Scheme == "http" && info.ID == "custom") && !localHTTP {
+		return "", fmt.Errorf("%w: base_url must use https (http is only accepted for the OpenAI-compatible provider and for local servers on a private address)", domain.ErrInvalid)
 	}
 	host := strings.ToLower(u.Hostname())
 	if host == "metadata.google.internal" || host == "metadata" {
@@ -384,7 +400,7 @@ func last4(key string) string {
 // Set stores (or rotates, or updates) the credential of one provider.
 func (s *LLMService) Set(ctx context.Context, provider string, in LLMInput) (LLMView, error) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
-	_, in, err := s.normalize(provider, in)
+	info, in, err := s.normalize(provider, in)
 	if err != nil {
 		return LLMView{}, err
 	}
@@ -403,6 +419,11 @@ func (s *LLMService) Set(ctx context.Context, provider string, in LLMInput) (LLM
 	rec := LLMCredentialRecord{Provider: provider, Model: in.Model, BaseURL: in.BaseURL, OrgRef: in.OrgID, ProjectRef: in.ProjectID,
 		UpdatedAt: now, UpdatedBy: ActorFrom(ctx, "user"), CreatedAt: now}
 	action := "settings.llm_credential_set"
+	placeholder := false
+	if info.KeyOptional && in.APIKey == "" && prev == nil {
+		// A model server of the company's own network usually takes no key: a placeholder is stored so the credential exists.
+		in.APIKey, placeholder = NoKeyPlaceholder, true
+	}
 	switch {
 	case in.APIKey != "":
 		if err := validateKey(in.APIKey); err != nil {
@@ -416,6 +437,9 @@ func (s *LLMService) Set(ctx context.Context, provider string, in LLMInput) (LLM
 			return LLMView{}, fmt.Errorf("llm: sealing the key: %w", err)
 		}
 		rec.Sealed, rec.Last4 = sealed, last4(in.APIKey)
+		if placeholder || in.APIKey == NoKeyPlaceholder {
+			rec.Last4 = ""
+		}
 		if s.Suspects != nil {
 			s.Suspects.Add(in.APIKey)
 		}
@@ -549,6 +573,9 @@ func (s *LLMService) Test(ctx context.Context, provider string, in LLMInput) (LL
 	}
 	key := in.APIKey
 	stored := false
+	if key == "" && prev == nil && info.KeyOptional {
+		key = NoKeyPlaceholder // a local server needs no key: test the address
+	}
 	if key == "" {
 		if prev == nil {
 			if provider == platformProvider() {

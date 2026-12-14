@@ -15,7 +15,7 @@ import (
 )
 
 // KnownProviders are the model providers the runtime can route to.
-var KnownProviders = []string{"deepseek", "anthropic", "openai", "kimi", "gemini", "custom"}
+var KnownProviders = []string{"deepseek", "anthropic", "openai", "kimi", "gemini", "custom", "vllm", "ollama", "lmstudio", "tgi", "azure_openai"}
 
 // noneProvider is sent as allowed_providers when nothing is allowed: it matches
 // no configured provider, so the runtime refuses the call (no_allowed_provider)
