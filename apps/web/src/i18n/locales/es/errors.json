@@ -2659,7 +2659,22 @@
     "write_keys_required": "Una fusión necesita al menos una columna clave.",
     "write_mode_invalid": "El modo {{mode}} no es válido. Usa append o merge.",
     "write_table_missing": "La tabla de destino {{table}} no existe y la creación está desactivada.",
-    "write_unsupported_kind": "No se puede escribir en una conexión {{kind}}."
+    "write_unsupported_kind": "No se puede escribir en una conexión {{kind}}.",
+    "dashboard_calc_unknown_column": "El cálculo \"{{calc}}\" usa la columna \"{{column}}\", que este panel no tiene. Usa el identificador (minúsculas y guiones bajos) de una columna numérica del panel.",
+    "dashboard_calc_invalid": "Este cálculo no se puede realizar. Revisa la fórmula.",
+    "dashboard_drill_target_invalid": "El panel {{panel}} abre un panel de control que no existe en este espacio de trabajo. Elige otro.",
+    "dashboard_rows_unsupported": "Este panel no tiene filas de origen que mostrar. Solo los paneles sobre un origen de datos (métrica o consulta) pueden abrir sus filas.",
+    "dashboard_panel_not_found": "No hemos encontrado ese panel en el panel de control.",
+    "dashboard_map_not_found": "Ese mapa no está disponible. Elige world o us.",
+    "dashboard_template_limit_reached": "Este espacio de trabajo ya tiene {{used}} de las {{cap}} plantillas de panel que puede guardar. Borra alguna que no uses.",
+    "dashboard_template_name_taken": "Ya existe una plantilla con este nombre. Elige otro.",
+    "dashboard_template_not_found": "No hemos encontrado esa plantilla.",
+    "dashboard_template_mapping_invalid": "Elige una columna de los datos para \"{{slot}}\" (debe existir y ser del tipo adecuado).",
+    "dashboard_template_one_source": "Una plantilla solo se puede crear desde un panel de control que lea un único origen de datos.",
+    "dashboard_export_limit_reached": "Este espacio de trabajo ya exportó {{used}} de los {{cap}} paneles que puede exportar al día. Inténtalo de nuevo mañana.",
+    "dashboard_export_busy": "Hay otras exportaciones en curso. Inténtalo de nuevo en unos segundos.",
+    "dashboard_export_failed": "No se pudo dibujar la exportación. Quita algunos paneles e inténtalo de nuevo.",
+    "comment_anchor_invalid": "Un comentario solo puede apuntar a un panel de un panel de control."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

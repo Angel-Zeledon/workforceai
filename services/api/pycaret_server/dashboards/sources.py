@@ -19,8 +19,12 @@ from pycaret_server.errors import ApiError
 MAX_SEMANTIC_FILTERS = 12
 
 
-def _not_found(code: str, message: str) -> ApiError:
-    return ApiError(status.HTTP_404_NOT_FOUND, code, message)
+def _semantic_missing() -> ApiError:
+    return ApiError(status.HTTP_404_NOT_FOUND, "semantic_not_found", "semantic model not found")
+
+
+def _pivot_missing() -> ApiError:
+    return ApiError(status.HTTP_404_NOT_FOUND, "pivot_not_found", "pivot not found")
 
 
 # ----------------------------------------------------------------- semantic
@@ -127,10 +131,10 @@ def run_semantic(
     src = panel["semantic"]
     m = sem.get_active(db, workspace_id, src["model_id"])
     if m is None:
-        raise _not_found("semantic_not_found", "semantic model not found")
+        raise _semantic_missing()
     version = sem.version(db, m)
     if version is None:
-        raise _not_found("semantic_not_found", "semantic model not found")
+        raise _semantic_missing()
     req, skipped = semantic_request(panel, version.spec, spec, eff, cross, today, date_bounds, max_rows)
     try:
         got = sem.run_query(db, user, m, req, None, hold_slot=False)
@@ -222,7 +226,7 @@ def run_pivot(
     if "pivot_id" in panel:
         saved = db.get(SavedPivot, panel["pivot_id"])
         if saved is None or saved.workspace_id != workspace_id:
-            raise _not_found("pivot_not_found", "pivot not found")
+            raise _pivot_missing()
         dsid, raw = saved.data_source_id, copy.deepcopy(saved.spec)
     else:
         dsid, raw = panel["data_source_id"], copy.deepcopy(panel["pivot_spec"])
