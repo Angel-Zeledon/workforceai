@@ -108,6 +108,7 @@ import (
 	"aiworkforce/backend/internal/slo"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
+	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
@@ -295,6 +296,9 @@ type Deps struct {
 	SLO *slo.Service
 	// Triggers serves the event triggers of a department (triggers.go) and the public POST /triggers/{id}/events. Optional.
 	Triggers *triggers.Service
+	// Cycles serves the calendar of a department (country, business days, its cycle and the one-click recurring tasks) and the
+	// suggestions of the chat that follow the moment of the cycle (cycles.go). Optional.
+	Cycles *cycles.Service
 	// DLP serves the data-protection rules (dlp.go); the gateway reads the same service. Optional.
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
@@ -575,6 +579,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountSessionTrace(r)  // end-to-end trace of one conversation (session_trace.go)
 			s.mountObservability(r) // SLOs, error budget and alerts for IT (observability.go)
 			s.mountTriggers(r)      // event triggers per department, ERP profiles and report (triggers.go)
+			s.mountCycles(r)        // calendar of a department and its recurring tasks; /me/suggestions (cycles.go)
 			s.mountDLP(r)           // data-protection rules per department, connection and agent (dlp.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)

@@ -15,6 +15,7 @@ import {
 import { btnGhost, btnPrimary } from "../org/shared";
 import { ErrorNote } from "../ui/ErrorNote";
 import { DeptScene } from "./DeptScene";
+import { UpcomingCycle } from "./UpcomingCycle";
 
 /** «Resumen»: the department's 3D office in a small card, how many agents and people it has, four figures and what waits
  *  for the leader's approval. Everything comes from the same places as the rest of the app (approvals, traces, budget). */
@@ -89,6 +90,8 @@ export function SummaryTab({ office, branch, onGo }: { office: DeptOffice; branc
         {figure("dept-fig-ontime", t("dh.fig.ontime"), onTime === null ? "…" : `${onTime}%`, t("dh.fig.ontime.hint"))}
         {figure("dept-fig-subs", t("dh.fig.subs"), String(subs), t("dh.fig.subs.hint"), "subs")}
       </ul>
+
+      <UpcomingCycle officeId={office.id} canManage={office.can_manage} onGo={onGo} />
 
       <section aria-label={t("dh.wait.title")} data-testid="dept-awaiting">
         <h2 className="text-[14px] font-semibold text-ink">{t("dh.wait.title")}{waiting.length > 0 && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-semibold text-accent">{waiting.length}</span>}</h2>

@@ -1,0 +1,232 @@
+{
+  "schema": "aiw.business_calendar/1",
+  "country": "CO",
+  "name": {
+    "es": "Colombia",
+    "en": "Colombia",
+    "pt": "Colômbia"
+  },
+  "version": "2026.12.1",
+  "reviewed": "2026-12-13",
+  "status": "preliminary",
+  "timezone": "America/Bogota",
+  "weekend": [
+    6,
+    0
+  ],
+  "sources": [
+    {
+      "label": "Ley 51 de 1983 (Ley Emiliani: festivos trasladados al lunes) y Código Sustantivo del Trabajo, art. 177"
+    }
+  ],
+  "confirm": {
+    "es": "Calendario preliminar por regla (Ley Emiliani); no se ha contrastado con el decreto del año. Confirma con tu asesor laboral y contable.",
+    "en": "Preliminary calendar by rule (Emiliani law); not yet checked against the year's decree. Confirm with your labour and accounting advisor.",
+    "pt": "Calendário preliminar por regra (Lei Emiliani); ainda não conferido com o decreto do ano. Confirme com seu assessor trabalhista e contábil."
+  },
+  "holidays": [
+    {
+      "id": "new_year",
+      "name": {
+        "es": "Año Nuevo",
+        "en": "New Year's Day",
+        "pt": "Ano Novo"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "co_kings",
+      "name": {
+        "es": "Reyes Magos",
+        "en": "Epiphany",
+        "pt": "Dia de Reis"
+      },
+      "type": "fixed",
+      "month": 1,
+      "day": 6,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_joseph",
+      "name": {
+        "es": "San José",
+        "en": "Saint Joseph",
+        "pt": "São José"
+      },
+      "type": "fixed",
+      "month": 3,
+      "day": 19,
+      "shift": "next_monday"
+    },
+    {
+      "id": "holy_thursday",
+      "name": {
+        "es": "Jueves Santo",
+        "en": "Maundy Thursday",
+        "pt": "Quinta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -3
+    },
+    {
+      "id": "good_friday",
+      "name": {
+        "es": "Viernes Santo",
+        "en": "Good Friday",
+        "pt": "Sexta-feira Santa"
+      },
+      "type": "easter",
+      "offset": -2
+    },
+    {
+      "id": "labor",
+      "name": {
+        "es": "Día del Trabajo",
+        "en": "Labour Day",
+        "pt": "Dia do Trabalho"
+      },
+      "type": "fixed",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "co_ascension",
+      "name": {
+        "es": "Ascensión del Señor",
+        "en": "Ascension Day",
+        "pt": "Ascensão do Senhor"
+      },
+      "type": "easter",
+      "offset": 39,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_corpus",
+      "name": {
+        "es": "Corpus Christi",
+        "en": "Corpus Christi",
+        "pt": "Corpus Christi"
+      },
+      "type": "easter",
+      "offset": 60,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_sacred",
+      "name": {
+        "es": "Sagrado Corazón",
+        "en": "Sacred Heart",
+        "pt": "Sagrado Coração"
+      },
+      "type": "easter",
+      "offset": 68,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_peter",
+      "name": {
+        "es": "San Pedro y San Pablo",
+        "en": "Saints Peter and Paul",
+        "pt": "São Pedro e São Paulo"
+      },
+      "type": "fixed",
+      "month": 6,
+      "day": 29,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_independence",
+      "name": {
+        "es": "Día de la Independencia",
+        "en": "Independence Day",
+        "pt": "Dia da Independência"
+      },
+      "type": "fixed",
+      "month": 7,
+      "day": 20
+    },
+    {
+      "id": "co_boyaca",
+      "name": {
+        "es": "Batalla de Boyacá",
+        "en": "Battle of Boyacá",
+        "pt": "Batalha de Boyacá"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 7
+    },
+    {
+      "id": "assumption",
+      "name": {
+        "es": "Asunción de la Virgen",
+        "en": "Assumption of Mary",
+        "pt": "Assunção de Nossa Senhora"
+      },
+      "type": "fixed",
+      "month": 8,
+      "day": 15,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_race",
+      "name": {
+        "es": "Día de la Raza",
+        "en": "Columbus Day",
+        "pt": "Dia da Raça"
+      },
+      "type": "fixed",
+      "month": 10,
+      "day": 12,
+      "shift": "next_monday"
+    },
+    {
+      "id": "all_saints",
+      "name": {
+        "es": "Todos los Santos",
+        "en": "All Saints' Day",
+        "pt": "Todos os Santos"
+      },
+      "type": "fixed",
+      "month": 11,
+      "day": 1,
+      "shift": "next_monday"
+    },
+    {
+      "id": "co_cartagena",
+      "name": {
+        "es": "Independencia de Cartagena",
+        "en": "Independence of Cartagena",
+        "pt": "Independência de Cartagena"
+      },
+      "type": "fixed",
+      "month": 11,
+      "day": 11,
+      "shift": "next_monday"
+    },
+    {
+      "id": "immaculate",
+      "name": {
+        "es": "Inmaculada Concepción",
+        "en": "Immaculate Conception",
+        "pt": "Imaculada Conceição"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 8
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "es": "Navidad",
+        "en": "Christmas Day",
+        "pt": "Natal"
+      },
+      "type": "fixed",
+      "month": 12,
+      "day": 25
+    }
+  ]
+}

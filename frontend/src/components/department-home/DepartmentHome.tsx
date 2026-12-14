@@ -21,6 +21,7 @@ import { PageSkeleton } from "../nav/ui2";
 import { SummaryTab } from "./SummaryTab";
 import { ActivityTab } from "./ActivityTab";
 import { BudgetTab, SubsTab } from "./BranchTabs";
+import { CalendarTab } from "./CalendarTab";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
 
@@ -144,6 +145,7 @@ function Home({ id }: { id?: string }) {
       </div>
       <div role="tabpanel" id={`dept-panel-${tab}`} aria-labelledby={`dept-tab-${tab}`} className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
         {tab === "summary" && <SummaryTab office={o} branch={branch} onGo={(k) => pick(k)} />}
+        {tab === "calendar" && <CalendarTab office={o} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">
             <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>
