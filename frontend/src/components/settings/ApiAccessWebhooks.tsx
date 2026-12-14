@@ -9,7 +9,9 @@ import { reasonText } from "@/lib/errors";
 const EVENT_LABEL: Record<string, string> = {
   "request.done": "adm.wh.event.requestDone",
   "approval.requested": "adm.wh.event.approvalRequested",
+  "approval.decided": "adm.wh.event.approvalDecided",
   "report.created": "adm.wh.event.reportCreated",
+  "deliverable.ready": "adm.wh.event.deliverableReady",
 };
 
 function Deliveries({ id }: { id: string }) {

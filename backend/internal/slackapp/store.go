@@ -25,11 +25,13 @@ type Record struct {
 	TeamID           string // the workspace of the bot token (auth.test); inbound requests of another team are refused
 	TeamName         string
 	BotUserID        string
-	ChannelID        string // where approval requests are posted ("" = none are posted; the slash command still works)
-	MinRisk          string // low | medium | high: lowest risk posted to the channel
-	Locale           string // es | en | pt
-	EmailMatching    bool   // map Slack users to platform users by an e-mail verified on both sides
-	HighRiskInApp    bool   // high-risk approvals (and code execution) are approved only in the app
+	ChannelID        string   // where approval requests are posted ("" = none are posted; the slash command still works)
+	MinRisk          string   // low | medium | high: lowest risk posted to the channel
+	Locale           string   // es | en | pt
+	EmailMatching    bool     // map Slack users to platform users by an e-mail verified on both sides
+	HighRiskInApp    bool     // high-risk approvals (and code execution) are approved only in the app
+	AskEnabled       bool     // people may ask the assistant from Slack (@mention, DM, /workforce)
+	OfficeIDs        []string // the departments whose agents answer in Slack; none listed = nobody is answered (explicit opt-in)
 	VerifiedAt       *time.Time
 	UpdatedBy        string
 	UpdatedAt        time.Time
@@ -37,7 +39,7 @@ type Record struct {
 
 // DefaultRecord is an organization without a Slack app.
 func DefaultRecord(org string) Record {
-	return Record{OrgID: org, MinRisk: "medium", Locale: "es", EmailMatching: true, HighRiskInApp: true}
+	return Record{OrgID: org, MinRisk: "medium", Locale: "es", EmailMatching: true, HighRiskInApp: true, AskEnabled: true}
 }
 
 // Link maps a Slack user of a workspace to a platform user of the organization.

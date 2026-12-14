@@ -123,7 +123,7 @@ func (s *server) addinGo(w http.ResponseWriter, r *http.Request, next http.Handl
 		addinDenied(w, http.StatusForbidden, "m365_other_company", msgAddinOrg)
 		return
 	}
-	req, err := s.personRequest(r.Context(), who.Org, who.Member, "addin")
+	req, err := s.m365PersonRequest(r.Context(), who.Org, who.Member, "addin")
 	if err != nil {
 		addinDenied(w, http.StatusForbidden, "m365_no_account", msgAddinNoUser)
 		return
@@ -160,7 +160,7 @@ type addinMeOut struct {
 
 func (s *server) addinMe(w http.ResponseWriter, r *http.Request) {
 	who := addinOf(r.Context())
-	req, err := s.personRequest(r.Context(), who.Org, who.Member, "addin")
+	req, err := s.m365PersonRequest(r.Context(), who.Org, who.Member, "addin")
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -184,6 +184,7 @@ type addinAskOut struct {
 	AgentName  string         `json:"agent_name,omitempty"`
 	Answer     string         `json:"answer,omitempty"`
 	Message    string         `json:"message,omitempty"`
+	Code       string         `json:"code,omitempty"`       // when refused: why, as a code the pane translates
 	Structured map[string]any `json:"structured,omitempty"` // the sheet or the slides, already cleaned
 	Sources    []string       `json:"sources"`
 	RequestID  string         `json:"request_id,omitempty"`
@@ -191,7 +192,7 @@ type addinAskOut struct {
 }
 
 func (s *server) addinOut(a m365.Answer, format string) addinAskOut {
-	out := addinAskOut{Status: a.Status, TurnID: a.TurnID, Agent: a.Agent, AgentName: a.AgentName, Answer: a.Text, Message: a.Message, Sources: a.Sources, RequestID: a.RequestID}
+	out := addinAskOut{Status: a.Status, TurnID: a.TurnID, Agent: a.Agent, AgentName: a.AgentName, Answer: a.Text, Message: a.Message, Code: a.Code, Sources: a.Sources, RequestID: a.RequestID}
 	if out.Sources == nil {
 		out.Sources = []string{}
 	}

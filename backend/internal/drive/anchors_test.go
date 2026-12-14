@@ -59,13 +59,13 @@ func workbook(t *testing.T) []byte {
 
 func TestAnchorFragments(t *testing.T) {
 	cases := map[string]drive.Anchor{
-		"p=7":                    {Kind: drive.AnchorPage, Page: 7},
-		"page=3":                 {Kind: drive.AnchorPage, Page: 3},
-		"sheet=Ventas!B12":       {Kind: drive.AnchorSheet, Sheet: "Ventas", Range: "B12"},
-		"sheet=Q3 2026!b2:d14":   {Kind: drive.AnchorSheet, Sheet: "Q3 2026", Range: "B2:D14"},
-		"slide=4":                {Kind: drive.AnchorSlide, Slide: 4},
-		"hoja='Mi hoja'!A1:B2":   {Kind: drive.AnchorSheet, Sheet: "Mi hoja", Range: "A1:B2"},
-		"diapositiva=12":         {Kind: drive.AnchorSlide, Slide: 12},
+		"p=7":                  {Kind: drive.AnchorPage, Page: 7},
+		"page=3":               {Kind: drive.AnchorPage, Page: 3},
+		"sheet=Ventas!B12":     {Kind: drive.AnchorSheet, Sheet: "Ventas", Range: "B12"},
+		"sheet=Q3 2026!b2:d14": {Kind: drive.AnchorSheet, Sheet: "Q3 2026", Range: "B2:D14"},
+		"slide=4":              {Kind: drive.AnchorSlide, Slide: 4},
+		"hoja='Mi hoja'!A1:B2": {Kind: drive.AnchorSheet, Sheet: "Mi hoja", Range: "A1:B2"},
+		"diapositiva=12":       {Kind: drive.AnchorSlide, Slide: 12},
 	}
 	for in, want := range cases {
 		got, ok := drive.ParseFragment(in)

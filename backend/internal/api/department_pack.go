@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"aiworkforce/backend/internal/approvalprofiles"
+	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/deptpacks"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
@@ -18,11 +20,18 @@ import (
 // roles and folders). It grants nothing, is best-effort (a failure is only logged) and does it once: a title that the
 // department's library already has is not added again.
 func (s *server) applyDepartmentPack(ctx context.Context, org string, v offices.Viewer, o offices.Office, prof roles.Profession, created []string) {
+	// the department's type decides its first week, its sample files and its success criteria
+	if s.DeptStart != nil {
+		if err := s.DeptStart.SetProfession(ctx, org, o.ID, prof.Key, v.UserID, time.Now().UTC()); err != nil {
+			s.Log.Warn("teams: department type not recorded", "office", o.ID, "err", err)
+		}
+	}
+	loc := s.teamLocale(ctx, org)
+	s.applyApprovalProfile(ctx, org, v, o, prof.Key, loc)
 	pack, ok := deptpacks.For(prof.Key)
 	if !ok {
 		return
 	}
-	loc := s.teamLocale(ctx, org)
 	added := 0
 	if s.RequestLibrary != nil {
 		added = s.publishPackRequests(ctx, org, v, o, pack, loc, created)
@@ -77,7 +86,7 @@ func (s *server) publishPackRequests(ctx context.Context, org string, v offices.
 		if have[r.Title] {
 			continue
 		}
-		in, err := requestlib.Clean(requestlib.Input{Title: r.Title, Text: r.Text, AgentID: agentOf[r.AgentRole]})
+		in, err := requestlib.Clean(requestlib.Input{Title: r.Title, Text: r.Text, AgentID: agentOf[r.AgentRole], Schema: r.Fields})
 		if err != nil {
 			s.Log.Warn("teams: pack request skipped", "profession", pack.Profession, "err", err)
 			continue
@@ -91,4 +100,42 @@ func (s *server) publishPackRequests(ctx context.Context, org string, v offices.
 		added++
 	}
 	return added
+}
+
+// applyApprovalProfile gives a department that was just built the approval chain of its kind (internal/approvalprofiles):
+// its starting rules (the level its agents start with and "nothing leaves without approval", only when the department has
+// none of its own and only when the person who builds it is the direction) and a note with the chain in its folder, which
+// the leader edits. It only asks for more supervision, grants nothing and is best-effort (a failure is only logged).
+func (s *server) applyApprovalProfile(ctx context.Context, org string, v offices.Viewer, o offices.Office, profession, loc string) {
+	prof, ok := approvalprofiles.For(profession)
+	if !ok {
+		return
+	}
+	rules, note := false, false
+	if s.DeptDefaults != nil && v.Admin {
+		a := deptdefaults.Actor{ID: v.UserID, Admin: true}
+		if cur, err := s.DeptDefaults.Get(ctx, a, o.ID); err == nil && cur.Defaults.IsZero() {
+			level, nothing := prof.Defaults.DefaultLevel, prof.Defaults.NothingLeaves
+			if _, _, err := s.DeptDefaults.Put(ctx, a, o.ID, deptdefaults.Input{DefaultLevel: &level, NothingLeaves: &nothing}, false); err != nil {
+				s.Log.Warn("teams: approval profile rules not applied", "office", o.ID, "err", err)
+			} else {
+				rules = true
+			}
+		}
+	}
+	if s.Drive != nil {
+		if f, err := s.Drive.OfficeFolder(ctx, o.ID); err == nil {
+			name, body := prof.Note(loc)
+			if _, err := s.Drive.Write(ctx, drive.System(), drive.WriteInput{Path: f.Path + "/" + name, Data: []byte(body),
+				Message: "approval profile", Source: "department_pack"}); err != nil {
+				s.Log.Warn("teams: approval chain note not written", "office", o.ID, "err", err)
+			} else {
+				note = true
+			}
+		}
+	}
+	if s.Rec != nil {
+		s.Rec.Audit(ctx, domain.AuditLog{Actor: v.UserID, Action: "department.approval_profile_applied", Entity: "office", EntityID: o.ID,
+			Details: map[string]any{"profession": profession, "rules": rules, "note": note, "version": prof.Version}})
+	}
 }

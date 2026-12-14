@@ -77,6 +77,8 @@ type AgentFS struct {
 	Offices AgentOffices
 	// LinkBase (optional) is the app's address (UI_BASE_URL): fs.income_statement links each invoice to its folder.
 	LinkBase string
+	// FinMappings (optional) remembers the column mapping of each bank account (fs.finance_report, finance.go).
+	FinMappings FinMappings
 	// DeckTemplate (optional) returns the PowerPoint master (.potx or .pptx bytes) the agent's department uploaded;
 	// nil means the default master. AgentName (optional) is the name that signs tracked changes and comments.
 	DeckTemplate func(ctx context.Context, org, agentID string) []byte
@@ -85,6 +87,9 @@ type AgentFS struct {
 	Templates TemplateSource
 	// Terms (optional) is the department's glossary: a forbidden word in what the agent writes is flagged in the result.
 	Terms TermChecker
+	// AILabel (optional) returns the legend «generated with AI» the company configured for what its agents produce
+	// (AI Act art. 50); a presentation an agent builds ends with a slide that carries it. Empty or nil: none.
+	AILabel func(ctx context.Context, org string) string
 }
 
 // Plan is the verdict about an agent action BEFORE running it (pure: no writes).
@@ -117,6 +122,8 @@ type Plan struct {
 	// note and noteData describe a computed document (fs.income_statement, pnl.go) for the run summary.
 	note     string
 	noteData map[string]any
+	// fin is the computed fs.finance_report (finance.go): the files to write.
+	fin *finPlan
 	// glossText is the text of a filled template looked at for forbidden words (templates.go).
 	glossText string
 }
@@ -343,7 +350,7 @@ const (
 
 // IsWriteAction reports whether the action changes the drive.
 func IsWriteAction(action string) bool {
-	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActRedline || action == ActFillTemplate
+	return action == ActWrite || action == ActWriteDocument || action == ActEdit || action == ActMove || action == ActDelete || action == ActIncomeStatement || action == ActRedline || action == ActFillTemplate || action == ActFinanceReport
 }
 
 // Plan decides what an action needs. It is pure and is evaluated again at
@@ -421,6 +428,8 @@ func (a *AgentFS) Plan(ctx context.Context, agentID, action string, args map[str
 		return Plan{}
 	case ActIncomeStatement:
 		return a.planIncomeStatement(ctx, org, sc, args)
+	case ActFinanceReport:
+		return a.planFinanceReport(ctx, org, sc, args)
 	case ActTemplates:
 		return Plan{}
 	case ActFillTemplate:
@@ -751,6 +760,8 @@ func (a *AgentFS) Run(ctx context.Context, agentID, action string, args map[stri
 		return a.runRecent(ctx, agentID, args)
 	case ActIncomeStatement:
 		return a.runIncomeStatement(ctx, me, pl, args)
+	case ActFinanceReport:
+		return a.runFinanceReport(ctx, me, pl, args)
 	case ActTemplates:
 		sc, err := a.scopeOf(ctx, agentID)
 		if err != nil {
@@ -1082,6 +1093,16 @@ func (a *AgentFS) buildDeck(ctx context.Context, org string, sc scope, raw any) 
 			return nil, &officedoc.Error{Code: "invalid_args", Msg: fmt.Sprintf("slide %d: the image could not be read", i+1)}
 		}
 		im.Data = b
+	}
+	if a.AILabel != nil {
+		if l := a.AILabel(ctx, org); l != "" {
+			if len(deck.Slides) < officedoc.MaxSlides {
+				deck.Slides = append(deck.Slides, officedoc.Slide{Title: "AI", Text: l})
+			} else {
+				last := &deck.Slides[len(deck.Slides)-1]
+				last.Notes = strings.TrimSpace(last.Notes + "\n" + l)
+			}
+		}
 	}
 	var tpl []byte
 	if a.DeckTemplate != nil {

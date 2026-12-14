@@ -98,7 +98,9 @@ type ShareOffices interface {
 // not available.
 func (s *Service) SetShareOffices(o ShareOffices) { s.cfg.ShareOffices = o }
 
-func (r OfficeRoster) isMember(user string) bool { return user != "" && slices.Contains(r.Members, user) }
+func (r OfficeRoster) isMember(user string) bool {
+	return user != "" && slices.Contains(r.Members, user)
+}
 
 // canDecide: a responsible of the office, or any member when it has none.
 func (r OfficeRoster) canDecide(user string) bool {

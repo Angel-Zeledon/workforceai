@@ -7,6 +7,7 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/offices"
@@ -36,6 +37,14 @@ func wirePilots(ctx context.Context, log *slog.Logger, pg *postgres.Store, store
 		svc.Start(ctx, 0)
 	}
 	deps.Pilots = svc
+	// department start (migration 1460): the first week, practice mode, success criteria and champions. The criteria are measured
+	// with the same adapter as the pilots, which never counts practice work.
+	var ds deptstart.Store = deptstart.NewMemStore()
+	if pg != nil {
+		ds = &deptstart.PgStore{DB: pg}
+	}
+	deps.DeptStart = ds
+	deps.DeptMetrics = svc.Metrics
 }
 
 type pilotPeople struct{ svc *offices.Service }
@@ -110,6 +119,11 @@ func (p pilotMetrics) Tasks(ctx context.Context, org string, scope map[string]bo
 	if err != nil {
 		return outcomes.Measures{}, err
 	}
+	reqs, err := p.store.ListRequests(ctx, org)
+	if err != nil {
+		return outcomes.Measures{}, err // not knowing which work is practice must not turn into a flattering figure
+	}
+	tasks = deptstart.WithoutPractice(tasks, deptstart.PracticeRequests(reqs))
 	aps, err := p.store.ListApprovals(ctx, org, string(domain.ApprovalRejected))
 	if err != nil {
 		return outcomes.Measures{}, err
@@ -138,13 +152,18 @@ func (p pilotMetrics) Usage(ctx context.Context, org string, scope map[string]bo
 	if err != nil {
 		return pilots.Usage{}, err
 	}
+	reqs, err := p.store.ListRequests(ctx, org)
+	if err != nil {
+		return pilots.Usage{}, err
+	}
+	practice := deptstart.PracticeRequests(reqs)
 	want := map[string]bool{}
 	for _, n := range named {
 		want[n] = true
 	}
 	u := pilots.Usage{People: map[string]bool{}}
 	for _, e := range entries {
-		if e.TS.Before(from) || !e.TS.Before(to) || !inScope(scope, e.OfficeID) {
+		if e.TS.Before(from) || !e.TS.Before(to) || !inScope(scope, e.OfficeID) || practice[e.RequestID] {
 			continue
 		}
 		u.SpendUSD += e.CostUSD

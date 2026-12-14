@@ -1,0 +1,493 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "marketing",
+  "requests": [
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        },
+        {
+          "name": "canal",
+          "type": "choice",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Canal",
+              "help": "Dónde se va a publicar la pieza.",
+              "options": [
+                "Redes sociales",
+                "Correo electrónico",
+                "Sitio web",
+                "Prensa o evento",
+                "Publicidad pagada",
+                "Otro"
+              ]
+            },
+            "en": {
+              "label": "Channel",
+              "help": "Where the piece will be published.",
+              "options": [
+                "Social media",
+                "Email",
+                "Website",
+                "Press or event",
+                "Paid advertising",
+                "Other"
+              ]
+            },
+            "pt": {
+              "label": "Canal",
+              "help": "Onde a peça será publicada.",
+              "options": [
+                "Redes sociais",
+                "E-mail",
+                "Site",
+                "Imprensa ou evento",
+                "Publicidade paga",
+                "Outro"
+              ]
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Revisar una pieza contra el manual de marca",
+          "text": "Revisa la pieza {{pieza}} para el canal {{canal}} contra el manual de marca de la carpeta: tono, términos permitidos y prohibidos, logotipo y formato. Lista cada desvío con la línea exacta y la corrección propuesta. No cambies el sentido de lo que dice la pieza."
+        },
+        "en": {
+          "title": "Check a piece against the brand guide",
+          "text": "Check the piece {{pieza}} for the channel {{canal}} against the brand guide in the folder: tone, allowed and forbidden terms, logo and format. List each deviation with the exact line and the proposed fix. Do not change the meaning of what the piece says."
+        },
+        "pt": {
+          "title": "Revisar uma peça contra o manual de marca",
+          "text": "Revise a peça {{pieza}} para o canal {{canal}} contra o manual de marca da pasta: tom, termos permitidos e proibidos, logotipo e formato. Liste cada desvio com a linha exata e a correção proposta. Não mude o sentido do que a peça diz."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Marcar las afirmaciones que necesitan Legal",
+          "text": "Lee la pieza {{pieza}} y marca cada afirmación que necesita sustento o la aprobación de Legal: cifras, comparativas con otras marcas, garantías, ahorros, promesas de resultados y temas de salud o finanzas. Para cada una indica la fuente aprobada que la respalda o di que falta. Deja el resultado como lista para enviar a Legal; nada se da por aprobado."
+        },
+        "en": {
+          "title": "Flag the claims that need Legal",
+          "text": "Read the piece {{pieza}} and flag every claim that needs support or Legal's approval: figures, comparisons with other brands, guarantees, savings, promised results and health or finance topics. For each one give the approved source that backs it or say it is missing. Leave the result as a list to send to Legal; nothing is treated as approved."
+        },
+        "pt": {
+          "title": "Marcar as afirmações que precisam do Jurídico",
+          "text": "Leia a peça {{pieza}} e marque cada afirmação que precisa de comprovação ou da aprovação do Jurídico: números, comparações com outras marcas, garantias, economias, promessas de resultado e temas de saúde ou finanças. Para cada uma, indique a fonte aprovada que a sustenta ou diga que falta. Deixe o resultado como lista para enviar ao Jurídico; nada é dado como aprovado."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "plan_de_campanas",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Plan de campañas",
+              "help": "Elige el archivo con las campañas y sus fechas."
+            },
+            "en": {
+              "label": "Campaign plan",
+              "help": "Pick the file with the campaigns and their dates."
+            },
+            "pt": {
+              "label": "Plano de campanhas",
+              "help": "Escolha o arquivo com as campanhas e suas datas."
+            }
+          }
+        },
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Calendario editorial del mes",
+          "text": "A partir del plan de campañas {{plan_de_campanas}}, arma el calendario editorial de {{mes}} por canal: semana, pieza, objetivo, responsable, si requiere revisión de Legal y si lleva aviso de contenido generado con IA. Deja huecos visibles donde falte una decisión en vez de inventar piezas."
+        },
+        "en": {
+          "title": "Editorial calendar for the month",
+          "text": "From the campaign plan {{plan_de_campanas}}, build the editorial calendar for {{mes}} per channel: week, piece, goal, owner, whether it needs Legal review and whether it carries an AI-generated content notice. Leave visible gaps where a decision is missing instead of inventing pieces."
+        },
+        "pt": {
+          "title": "Calendário editorial do mês",
+          "text": "A partir do plano de campanhas {{plan_de_campanas}}, monte o calendário editorial de {{mes}} por canal: semana, peça, objetivo, responsável, se precisa de revisão do Jurídico e se leva aviso de conteúdo gerado por IA. Deixe lacunas visíveis onde faltar uma decisão em vez de inventar peças."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        },
+        {
+          "name": "pais",
+          "type": "choice",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "País",
+              "help": "País de la audiencia, porque cambia el aviso que exige la ley.",
+              "options": [
+                "México",
+                "España",
+                "Colombia",
+                "Argentina",
+                "Chile",
+                "Perú",
+                "Otro"
+              ]
+            },
+            "en": {
+              "label": "Country",
+              "help": "The audience's country, because the notice the law requires changes.",
+              "options": [
+                "Mexico",
+                "Spain",
+                "Colombia",
+                "Argentina",
+                "Chile",
+                "Peru",
+                "Other"
+              ]
+            },
+            "pt": {
+              "label": "País",
+              "help": "País do público, porque o aviso exigido pela lei muda.",
+              "options": [
+                "México",
+                "Espanha",
+                "Colômbia",
+                "Argentina",
+                "Chile",
+                "Peru",
+                "Outro"
+              ]
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Aviso de contenido generado con IA",
+          "text": "Para la pieza {{pieza}} que se publicará en {{pais}}, indica si se generó o modificó con IA, propón el texto del aviso de contenido generado con IA y dónde colocarlo. Cita el artículo 50 del Reglamento europeo de IA como referencia cuando aplique y deja escrito «confirma con tu asesor» sobre el alcance y las fechas en ese país."
+        },
+        "en": {
+          "title": "AI-generated content notice",
+          "text": "For the piece {{pieza}} to be published in {{pais}}, say whether it was generated or modified with AI, propose the text of the AI-generated content notice and where to place it. Cite article 50 of the EU AI Act as a reference when it applies and write «confirm with your advisor» about the scope and dates in that country."
+        },
+        "pt": {
+          "title": "Aviso de conteúdo gerado por IA",
+          "text": "Para a peça {{pieza}} que será publicada em {{pais}}, indique se foi gerada ou modificada com IA, proponha o texto do aviso de conteúdo gerado por IA e onde colocá-lo. Cite o artigo 50 do Regulamento europeu de IA como referência quando se aplicar e deixe escrito «confirme com seu assessor» sobre o alcance e as datas nesse país."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "brief",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Brief",
+              "help": "Pega el brief de la campaña: objetivo, público, mensaje y fechas."
+            },
+            "en": {
+              "label": "Brief",
+              "help": "Paste the campaign brief: goal, audience, message and dates."
+            },
+            "pt": {
+              "label": "Brief",
+              "help": "Cole o brief da campanha: objetivo, público, mensagem e datas."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Del brief de campaña a las piezas",
+          "text": "Con el brief {{brief}}, propón las piezas de la campaña: para cada canal, el mensaje principal, dos variantes de texto, el pedido de arte para diseño y las afirmaciones que habrá que respaldar. Mantén el tono del manual de marca y no cites cifras que no estén en el brief."
+        },
+        "en": {
+          "title": "From campaign brief to assets",
+          "text": "With the brief {{brief}}, propose the pieces of the campaign: for each channel, the main message, two text variants, the art request for design and the claims that will need support. Keep the tone of the brand guide and do not quote figures that are not in the brief."
+        },
+        "pt": {
+          "title": "Do briefing da campanha às peças",
+          "text": "Com o briefing {{brief}}, proponha as peças da campanha: para cada canal, a mensagem principal, duas variantes de texto, o pedido de arte para o design e as afirmações que precisarão de respaldo. Mantenha o tom do manual de marca e não cite números que não estejam no briefing."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "fields": [
+        {
+          "name": "pieza",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pieza",
+              "help": "Elige el borrador o la pieza final (texto, imagen o presentación)."
+            },
+            "en": {
+              "label": "Piece",
+              "help": "Pick the draft or the final piece (text, image or presentation)."
+            },
+            "pt": {
+              "label": "Peça",
+              "help": "Escolha o rascunho ou a peça final (texto, imagem ou apresentação)."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Registro de aprobaciones de una pieza",
+          "text": "Arma el registro de aprobación de la pieza {{pieza}}: versión revisada, desvíos de marca encontrados, afirmaciones enviadas a Legal, quién aprobó cada paso y cuándo, y si lleva aviso de IA. Si falta alguna aprobación, dilo al principio: la pieza no se publica sin ella."
+        },
+        "en": {
+          "title": "Approval record of a piece",
+          "text": "Build the approval record of the piece {{pieza}}: reviewed version, brand deviations found, claims sent to Legal, who approved each step and when, and whether it carries an AI notice. If an approval is missing, say so first: the piece is not published without it."
+        },
+        "pt": {
+          "title": "Registro de aprovações de uma peça",
+          "text": "Monte o registro de aprovação da peça {{pieza}}: versão revisada, desvios de marca encontrados, afirmações enviadas ao Jurídico, quem aprovou cada etapa e quando, e se leva aviso de IA. Se faltar alguma aprovação, diga primeiro: a peça não é publicada sem ela."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "exportacion_de_metricas",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Exportación de métricas",
+              "help": "Elige el archivo con los números de la campaña."
+            },
+            "en": {
+              "label": "Metrics export",
+              "help": "Pick the file with the campaign numbers."
+            },
+            "pt": {
+              "label": "Exportação de métricas",
+              "help": "Escolha o arquivo com os números da campanha."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Resumen de una página del rendimiento",
+          "text": "Con la exportación de métricas {{exportacion_de_metricas}}, escribe un resumen de una página: qué canales y piezas funcionaron mejor y peor, qué cambió frente al periodo anterior y qué recomiendas probar. Indica de qué columnas sale cada cifra."
+        },
+        "en": {
+          "title": "One-page performance summary",
+          "text": "With the metrics export {{exportacion_de_metricas}}, write a one-page summary: which channels and pieces worked best and worst, what changed against the previous period and what you recommend testing. State which columns each figure comes from."
+        },
+        "pt": {
+          "title": "Resumo de uma página do desempenho",
+          "text": "Com a exportação de métricas {{exportacion_de_metricas}}, escreva um resumo de uma página: quais canais e peças funcionaram melhor e pior, o que mudou em relação ao período anterior e o que você recomenda testar. Indique de quais colunas sai cada número."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "fields": [
+        {
+          "name": "menciones",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Menciones",
+              "help": "Elige el archivo con las menciones de la semana."
+            },
+            "en": {
+              "label": "Mentions",
+              "help": "Pick the file with the week's mentions."
+            },
+            "pt": {
+              "label": "Menções",
+              "help": "Escolha o arquivo com as menções da semana."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Menciones de la semana y tono",
+          "text": "Con las menciones de la semana {{menciones}}, resume de qué se habla, el tono (positivo, neutro o negativo) con ejemplos textuales cortos y lo que requiere respuesta de Comunicación o de Atención al cliente. No propongas responder públicamente sin aprobación."
+        },
+        "en": {
+          "title": "Mentions of the week and tone",
+          "text": "With the week's mentions {{menciones}}, summarize what is being talked about, the tone (positive, neutral or negative) with short verbatim examples and what needs a reply from Communications or Customer support. Do not propose replying publicly without approval."
+        },
+        "pt": {
+          "title": "Menções da semana e tom",
+          "text": "Com as menções da semana {{menciones}}, resuma do que se fala, o tom (positivo, neutro ou negativo) com exemplos textuais curtos e o que exige resposta da Comunicação ou do Atendimento. Não proponha responder publicamente sem aprovação."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "marketing",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Revisar el calendario editorial",
+          "text": "Revisa el calendario editorial de la semana: piezas sin responsable, piezas que necesitan Legal y aún no se enviaron, y piezas que llevan aviso de IA pendiente."
+        },
+        "en": {
+          "title": "Review the editorial calendar",
+          "text": "Review the week's editorial calendar: pieces without an owner, pieces that need Legal and were not sent yet, and pieces with a pending AI notice."
+        },
+        "pt": {
+          "title": "Revisar o calendário editorial",
+          "text": "Revise o calendário editorial da semana: peças sem responsável, peças que precisam do Jurídico e ainda não foram enviadas, e peças com aviso de IA pendente."
+        }
+      }
+    },
+    {
+      "agent_role": "analyst",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Resumen semanal de rendimiento",
+          "text": "Prepara el resumen de una página del rendimiento de las campañas de la semana con la última exportación de métricas."
+        },
+        "en": {
+          "title": "Weekly performance summary",
+          "text": "Prepare the one-page summary of the week's campaign performance with the latest metrics export."
+        },
+        "pt": {
+          "title": "Resumo semanal de desempenho",
+          "text": "Prepare o resumo de uma página do desempenho das campanhas da semana com a última exportação de métricas."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Actualizar las afirmaciones aprobadas",
+          "text": "Revisa la lista de afirmaciones aprobadas: las que ya no tienen fuente vigente o cambiaron de cifra, y propón retirarlas o pedir su revisión a Legal."
+        },
+        "en": {
+          "title": "Update the approved claims",
+          "text": "Review the list of approved claims: those whose source is no longer current or whose figure changed, and propose withdrawing them or asking Legal to review them."
+        },
+        "pt": {
+          "title": "Atualizar as afirmações aprovadas",
+          "text": "Revise a lista de afirmações aprovadas: as que já não têm fonte vigente ou mudaram de número, e proponha retirá-las ou pedir a revisão do Jurídico."
+        }
+      }
+    },
+    {
+      "agent_role": "marketing",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Desvíos de marca del trimestre",
+          "text": "Resume los desvíos de marca más repetidos del trimestre en las piezas revisadas y propón qué aclarar en el manual de marca."
+        },
+        "en": {
+          "title": "Brand deviations of the quarter",
+          "text": "Summarize the most repeated brand deviations of the quarter in the reviewed pieces and propose what to clarify in the brand guide."
+        },
+        "pt": {
+          "title": "Desvios de marca do trimestre",
+          "text": "Resuma os desvios de marca mais repetidos do trimestre nas peças revisadas e proponha o que esclarecer no manual de marca."
+        }
+      }
+    }
+  ]
+}

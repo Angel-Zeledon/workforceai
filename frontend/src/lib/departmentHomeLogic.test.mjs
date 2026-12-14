@@ -9,9 +9,10 @@ import {
 const o = (id, parent, extra = {}) => ({ id, name: id[0].toUpperCase() + id.slice(1), general: id === "general", parent_id: parent, can_manage: true, can_enter: true, member_count: 3, agents: ["a"], ...extra });
 const OFFICES = [o("general", ""), o("comercial", "general"), o("ventas", "comercial"), o("postventa", "ventas"), o("legal", "general")];
 
-test("nine tabs; Spanish names and aliases resolve, unknown opens the summary", () => {
-  assert.equal(DEPT_TABS.length, 9);
+test("ten tabs; Spanish names and aliases resolve, unknown opens the summary", () => {
+  assert.equal(DEPT_TABS.length, 11);
   assert.equal(resolveDeptTab("calendario"), "calendar");
+  assert.equal(resolveDeptTab("trabajo"), "work");
   assert.equal(resolveDeptTab("personas"), "people");
   assert.equal(resolveDeptTab("Reglas"), "rules");
   assert.equal(resolveDeptTab("subdepartamentos"), "subs");
@@ -21,10 +22,15 @@ test("nine tabs; Spanish names and aliases resolve, unknown opens the summary", 
 });
 
 test("a leader sees every tab; somebody who only enters does not get rules, budget or subdepartments", () => {
-  assert.equal(visibleTabs({ can_manage: true }, { admin: false }).length, 9);
-  assert.equal(visibleTabs({ can_manage: false }, { admin: true }).length, 9);
+  assert.equal(visibleTabs({ can_manage: true }, { admin: false }).length, 11);
+  assert.equal(visibleTabs({ can_manage: false }, { admin: true }).length, 11);
   const v = visibleTabs({ can_manage: false }, { admin: false });
-  assert.deepEqual(v, ["summary", "people", "agents", "folders", "activity"]);
+  assert.deepEqual(v, ["summary", "work", "people", "agents", "folders", "activity"]);
+  assert.equal(visibleTabs({ can_manage: true, general: true }, { admin: false }).includes("start"), false); // General has no first week
+  // a champion who does not manage the department: only their own screen; a champion who manages it keeps every tab
+  assert.deepEqual(visibleTabs({ can_manage: false, champion: true }, { admin: false }), ["start"]);
+  assert.equal(visibleTabs({ can_manage: true, champion: true }, { admin: false }).length, 11);
+  assert.deepEqual(visibleTabs({ can_manage: false, champion: true, general: true }, { admin: false }), ["summary", "work", "people", "agents", "folders", "activity"]); // never General
   assert.equal(tabOrSummary("rules", v), "summary");
   assert.equal(tabOrSummary("people", v), "people");
 });

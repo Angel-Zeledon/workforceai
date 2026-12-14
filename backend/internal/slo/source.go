@@ -28,6 +28,17 @@ func (s StoreSource) Samples(ctx context.Context, org string, since time.Time) (
 	if err != nil {
 		return nil, nil, err
 	}
+	practice, err := application.PracticeIDs(ctx, s.Store, org) // practice work never counts toward an objective
+	if err != nil {
+		return nil, nil, err
+	}
+	kept := tasks[:0:0]
+	for _, t := range tasks {
+		if !practice[t.RequestID] {
+			kept = append(kept, t)
+		}
+	}
+	tasks = kept
 	failure := map[string]string{} // task -> the text of its last failed call
 	if s.Traces != nil {
 		trs, err := s.Traces.TracesSince(ctx, org, since, 5000)

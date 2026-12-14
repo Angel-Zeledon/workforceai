@@ -181,6 +181,7 @@ func (p ApprovalPolicy) approvers(ctx context.Context, org string, m *Model, a d
 // minimum role; covered maps each substitute who also decides it (not already one of base) to the absent
 // responsibles they stand in for.
 func (p ApprovalPolicy) resolve(ctx context.Context, org string, m *Model, a domain.Approval) (base []string, covered map[string][]string, err error) {
+	a = a.Current() // an approval with a chain is decided level by level, in order
 	groups, err := p.chain(ctx, org, m, a)
 	if err != nil || len(groups) == 0 {
 		return nil, nil, err

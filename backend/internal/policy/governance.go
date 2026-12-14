@@ -57,6 +57,9 @@ type Governance struct {
 	// AccessRules are RBAC + ABAC rules (access.go): who asks, from which department, about which connector, class
 	// of capability, data label, amount or recipient domain. Deny overrides; they only add control.
 	AccessRules []AccessRule `json:"access_rules,omitempty"`
+	// Authority is the matrix of authority imported from the sheet the company keeps (authority.go): type of
+	// commitment × amount band × department × approver. nil = none; the tiers above keep working.
+	Authority *AuthorityMatrix `json:"authority,omitempty"`
 }
 
 // DefaultDeadlineHours is how long an approver has before the approval goes up one level, in business hours.
@@ -126,7 +129,7 @@ func (g Governance) IsZero() bool {
 	return len(g.DenyActions) == 0 && !g.NewRecipient && len(g.KnownDomains) == 0 && len(g.KnownContacts) == 0 &&
 		len(g.ApprovalCategories) == 0 && len(g.AmountTiers) == 0 && len(g.ActionRoles) == 0 &&
 		g.DualApproval == nil && len(g.Limits) == 0 && !g.ForbidSelfApproval && !g.AllowSelfApproval &&
-		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0 && g.Pricing == nil && g.Segregation == nil && len(g.AccessRules) == 0
+		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0 && g.Pricing == nil && g.Segregation == nil && len(g.AccessRules) == 0 && g.Authority.IsZero()
 }
 
 // Approver roles, lowest to highest. They mirror auth.Role (a test keeps both
@@ -183,6 +186,9 @@ func (g Governance) Validate() error {
 		if err := g.Segregation.validate(); err != nil {
 			return err
 		}
+	}
+	if err := g.Authority.Validate(); err != nil {
+		return err
 	}
 	for _, p := range g.DenyActions {
 		if err := validPattern(p); err != nil {

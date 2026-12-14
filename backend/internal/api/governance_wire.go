@@ -14,6 +14,7 @@ import (
 	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/webhooks"
@@ -53,7 +54,8 @@ func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
 		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, LimitGuard: g.LimitGuard, AfterLimit: g.AfterLimit, PeriodStart: g.PeriodStart, Directory: g.Directory,
-		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals, PublicExtra: s.publicObservability,
+		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates, Approvals: g.ExternalApprovals, PublicExtra: s.publicRoutes,
+		PublicAuthExtra: s.publicAuthExtra, PublicIntercept: s.publicIntercept,
 		Env: governance.Env{
 			Org:    s.org,
 			Actor:  func(r *http.Request) string { return application.ActorFrom(r.Context(), "user") },
@@ -157,6 +159,14 @@ func (s *server) mountPublicAPI(r chi.Router) {
 		return
 	}
 	r.Mount("/api/public/v1", s.governanceHandler().PublicRouter(publicBackend{s}))
+	r.Handle("/api/public/openapi.json", publicapi.SpecHandler()) // the OpenAPI 3.1 description (public: it holds no data)
+	s.mountPublicOAuth(r) // the token endpoint of the OAuth flow of the apps (public)
+}
+
+// publicRoutes adds every extra route of the public API: observability and the routes that run as a person.
+func (s *server) publicRoutes(r chi.Router, need func(scope string) func(http.Handler) http.Handler) {
+	s.publicObservability(r, need)
+	s.publicAsUser(r, need)
 }
 
 // publicBackend serves the public API with the same services as the web app, under the organization bound to

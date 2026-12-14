@@ -14,6 +14,7 @@ import (
 //
 //	POST   /channels/slack/{org}/interactions  public  Slack Interactivity request URL (signed by Slack)
 //	POST   /channels/slack/{org}/commands      public  Slack slash command request URL (signed by Slack)
+//	POST   /channels/slack/{org}/events        public  Slack Event Subscriptions request URL (signed by Slack): @mention and DM
 //	GET    /channels/slack/settings            org:manage      the organization's Slack app (secrets never returned)
 //	PUT    /channels/slack/settings            org:manage      paste credentials / change options (audited)
 //	DELETE /channels/slack/settings            org:manage      disconnect: secrets and links removed (audited)
@@ -32,6 +33,7 @@ func (s *server) mountSlackPublic(r chi.Router) {
 	orgOf := func(r *http.Request) string { return chi.URLParam(r, "org") }
 	r.Handle("/channels/slack/{org}/interactions", s.Slack.InteractionsHandler(orgOf))
 	r.Handle("/channels/slack/{org}/commands", s.Slack.CommandsHandler(orgOf))
+	r.Handle("/channels/slack/{org}/events", s.Slack.EventsHandler(orgOf))
 }
 
 func (s *server) mountSlack(r chi.Router) {
@@ -43,7 +45,7 @@ func (s *server) mountSlack(r chi.Router) {
 		return
 	}
 	a := slackapp.API{Svc: s.Slack, Org: s.org, Actor: s.actor, Fail: s.fail, Write: writeJSON}
-	manage := s.can(auth.PermOrgManage)
+	manage := s.requireFunction(auth.FuncPlatform) // installing the Slack app is a platform function (TI), not an owner-only task
 	r.With(manage).Get("/channels/slack/settings", a.GetSettings)
 	r.With(manage).Put("/channels/slack/settings", a.PutSettings)
 	r.With(manage).Delete("/channels/slack/settings", a.DeleteSettings)

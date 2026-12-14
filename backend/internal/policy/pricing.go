@@ -30,6 +30,11 @@ type PricingRules struct {
 	// MarginApprover decides a margin under the minimum (zero = the budget owner). A negative margin always goes to
 	// the direction.
 	MarginApprover Approver `json:"margin_approver,omitzero"`
+	// Extended is the extended discount matrix: limits by region, product, customer, type of customer and term, with
+	// their own approver, minimum margin and floor price (pricing_ext.go).
+	Extended []DiscountRule `json:"extended,omitempty"`
+	// Compensation is the matrix of what may be promised to a customer by amount, reason and tier (pricing_ext.go).
+	Compensation *CompensationRules `json:"compensation,omitempty"`
 }
 
 // DefaultMinMarginPct is the margin below which an action needs approval when the company set none.
@@ -52,6 +57,8 @@ type PriceCheck struct {
 	Reason        string
 	Approver      Approver
 	DeadlineHours int
+	// Card is the whole request for the approver in one place (list against offer, discount, margin, competitor...).
+	Card string
 }
 
 // Pricing returns the pricing rules in force (the defaults when none are configured).
@@ -132,10 +139,19 @@ func (g *Governance) PriceRequirement(tool, action string, args map[string]any) 
 			consider(PriceCheck{Triggered: true, Rule: fmt.Sprintf("org.min_margin:<%g", min), Reason: why, Approver: a})
 		}
 	}
+	d := readDeal(args)
+	consider(g.extendedPrice(args, f, d))
+	consider(g.compensationRequirement(tool, action, d, f))
+	if best.Triggered {
+		best.Card = DealCard(args)
+	}
 	return best
 }
 
 func (r PricingRules) validate() error {
+	if err := r.validateExt(); err != nil {
+		return err
+	}
 	if len(r.DiscountTiers) > maxGovernanceItems {
 		return fmt.Errorf("governance: too many discount tiers (max %d)", maxGovernanceItems)
 	}

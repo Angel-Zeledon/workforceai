@@ -86,7 +86,7 @@ func (s *Service) GenerateMinutes(ctx context.Context, org, actor, id string, in
 	}
 	lang := NormLang(in.Lang)
 
-	ex := ExtractMinutes(notes)
+	ex := ExtractMinutesAt(notes, m.Start) // C10: «para el viernes» becomes a date, counted from the day of the meeting
 	msgs, transcript := SplitNotes(notes)
 	source := in.Source
 	switch source {
@@ -112,7 +112,7 @@ func (s *Service) GenerateMinutes(ctx context.Context, org, actor, id string, in
 			}
 		case out.Source == "runtime" && strings.TrimSpace(out.Text) != "":
 			summary, summarySource = summaryText(out.Text), "runtime"
-			ex = MergeExtracted(ex, ExtractMinutes(out.Text))
+			ex = MergeExtracted(ex, ExtractMinutesAt(out.Text, m.Start))
 		}
 	}
 	if summary == "" {

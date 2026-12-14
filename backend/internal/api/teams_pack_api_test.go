@@ -7,6 +7,7 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/approvalprofiles"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/deptpacks"
 	"aiworkforce/backend/internal/drive"
@@ -114,6 +115,14 @@ func TestTrialCompanyComesWithTheDepartmentPacks(t *testing.T) {
 		if _, err := e.dr.FileByPath(application.WithOrg(ctx, s.OrgID), path+"/"+noteName); err != nil {
 			t.Fatalf("%s: the suggested tasks are not in the folder: %v", key, err)
 		}
+		// the approval chain of the kind of department is left in its folder, for the leader to edit
+		if ap, ok := approvalprofiles.For(key); !ok {
+			t.Fatalf("%s: no approval profile", key)
+		} else if apName, _ := ap.Note("es"); true {
+			if _, err := e.dr.FileByPath(application.WithOrg(ctx, s.OrgID), path+"/"+apName); err != nil {
+				t.Fatalf("%s: the approval chain is not in the folder: %v", key, err)
+			}
+		}
 		// library: the example requests, published at department level and for the agent that does them
 		got := map[string]requestlib.Item{}
 		for _, it := range items {
@@ -129,6 +138,10 @@ func TestTrialCompanyComesWithTheDepartmentPacks(t *testing.T) {
 			it, ok := got[r.Title]
 			if !ok || it.Status != requestlib.Published || it.Text != r.Text {
 				t.Fatalf("%s: request %q = %+v", key, r.Title, it)
+			}
+			// a guided form: one typed field per blank, with its words
+			if len(it.Schema) != len(r.Fields) || len(it.Schema) == 0 || it.Schema[0].Label == "" || it.Schema[0].Help == "" {
+				t.Fatalf("%s: request %q is not a guided form: %+v", key, r.Title, it.Schema)
 			}
 			ag := ""
 			for _, a := range agents {
@@ -212,7 +225,7 @@ func TestDepartmentLeadSeesItsPackRequests(t *testing.T) {
 }
 
 // A department created by hand through the same door as the sign-up gets its pack too, in the organization's language,
-// and a profession without a pack (marketing) gets none.
+// and a profession without a pack (education) gets none.
 func TestCreatedDepartmentGetsItsPackInTheOrgLanguage(t *testing.T) {
 	e := newPackEnv(t)
 	s := e.signup(auth.RegisterInput{Email: "ceo@empresa.com", Name: "Ceo", OrgName: "Empresa", Audience: auth.AudienceCompany, Locale: "en"})
@@ -249,13 +262,13 @@ func TestCreatedDepartmentGetsItsPackInTheOrgLanguage(t *testing.T) {
 	if _, err := e.dr.FileByPath(application.WithOrg(context.Background(), s.OrgID), "/Offices/Procurement/Suggested tasks.md"); err != nil {
 		t.Fatal(err)
 	}
-	if c := e.call("POST", "/api/v1/teams", s.AccessToken, map[string]any{"profession": "marketing"}, &out); c != 201 {
-		t.Fatalf("create marketing = %d", c)
+	if c := e.call("POST", "/api/v1/teams", s.AccessToken, map[string]any{"profession": "education"}, &out); c != 201 {
+		t.Fatalf("create education = %d", c)
 	}
 	after, _ := e.rl.List(context.Background(), s.OrgID)
 	for _, it := range after {
 		if it.OfficeID == out.Team.ID {
-			t.Fatalf("marketing has no pack: %+v", it)
+			t.Fatalf("education has no pack: %+v", it)
 		}
 	}
 }

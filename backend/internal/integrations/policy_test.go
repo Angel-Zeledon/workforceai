@@ -5,8 +5,15 @@ import (
 	"testing"
 )
 
+func TestParseUnsetMeansSlackAndGmail(t *testing.T) {
+	p, _ := Parse("")
+	if !p.Enabled("slack") || !p.Enabled("google_gmail") || p.Enabled("github") || p.Enabled("linkedin") {
+		t.Fatal("unset must enable only Slack and Gmail")
+	}
+}
+
 func TestParseDefaultsOff(t *testing.T) {
-	for _, raw := range []string{"", "off", "FALSE", " 0 ", "none"} {
+	for _, raw := range []string{"off", "FALSE", " 0 ", "none"} {
 		p, unk := Parse(raw)
 		if p.Any() || p.Enabled("google_gmail") || p.Enabled("slack") || len(unk) != 0 {
 			t.Fatalf("%q: vendor integrations must be off", raw)

@@ -4,7 +4,9 @@
 // Microsoft 365 calendar, Slack) and the two-way Slack channel stay in the code but are switched off unless the
 // operator turns them on with VENDOR_INTEGRATIONS.
 //
-//	VENDOR_INTEGRATIONS=""|off|false|0   default: every vendor integration is off
+//	VENDOR_INTEGRATIONS=""               default (owner decision 2026-12-13): Slack and Gmail are available; nothing is active
+//	                                     until an organization's platform administrator installs and enables it per department
+//	VENDOR_INTEGRATIONS=off|false|0      every vendor integration is off
 //	VENDOR_INTEGRATIONS=on|true|1|all    every vendor integration is on (pre-v1 behavior)
 //	VENDOR_INTEGRATIONS=github,slack     only the listed provider ids are on ("slack" also covers the Slack channel)
 //
@@ -45,6 +47,9 @@ type Policy struct {
 // All turns every vendor integration on (pre-v1 behavior; tests).
 func All() Policy { return Policy{all: true} }
 
+// Default is what an unset VENDOR_INTEGRATIONS means: Slack and Gmail are available, the rest stay off.
+func Default() Policy { return Only(SlackChannel, "google_gmail") }
+
 // Only turns on the listed provider ids.
 func Only(ids ...string) Policy {
 	p := Policy{ids: map[string]bool{}}
@@ -61,7 +66,9 @@ func Only(ids ...string) Policy {
 func Parse(raw string) (p Policy, unknown []string) {
 	v := strings.ToLower(strings.TrimSpace(raw))
 	switch v {
-	case "", "off", "false", "0", "no", "none":
+	case "":
+		return Default(), nil
+	case "off", "false", "0", "no", "none":
 		return Policy{}, nil
 	case "on", "true", "1", "yes", "all":
 		return All(), nil

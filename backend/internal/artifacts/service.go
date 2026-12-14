@@ -38,6 +38,9 @@ type Config struct {
 	// mode (returns ErrReadOnly); nil = always open (tests, no controls).
 	WriteGate func(ctx context.Context, org string) error
 	Core      application.Store // agents of the organization (attachments, deliverables)
+	// AILabel (optional) returns the legend «generated with AI» a Word export carries (AI Act art. 50); agentMade says the
+	// document was written by an agent. Empty: none.
+	AILabel func(ctx context.Context, org, lang string, agentMade bool) string
 	Asker     Asker
 	Projects  ProjectLookup
 	OrgID     string

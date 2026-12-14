@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
 import { orgChartApi } from "@/lib/orgChartApi";
+import { deptStartApi } from "@/lib/deptStartApi";
 import { leadAction, NO_DELEGATION, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
 import {
   branchOf, branchRoots, canSeeDepartmentHome, chainTo, managedOffices, resolveDeptTab, tabOrSummary, visibleTabs, type DeptTab,
@@ -15,14 +16,21 @@ import { LeadInvite } from "../offices/LeadInvite";
 import { OfficesPanel } from "../org/OfficesPanel";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { DeptTemplates } from "../dept/DeptTemplates";
+import { FinanceDesk } from "../finance/FinanceDesk";
+import { isFinanceDepartment } from "@/lib/finReportLogic";
 import { DeptRules } from "../dept/DeptRules";
 import { DepartmentDrive } from "../dept/DepartmentDrive";
 import { btnGhost, btnPrimary } from "../org/shared";
 import { PageSkeleton } from "../nav/ui2";
 import { SummaryTab } from "./SummaryTab";
 import { ActivityTab } from "./ActivityTab";
+import { StartTab } from "./StartTab";
 import { BudgetTab, SubsTab } from "./BranchTabs";
 import { CalendarTab } from "./CalendarTab";
+import { WorkTab } from "../bizwork/WorkTab";
+import { SalesTab } from "./sales/SalesTab";
+import { isSalesDept } from "@/lib/salesLogic";
+import { AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
 
@@ -54,35 +62,47 @@ function Home({ id }: { id?: string }) {
     }).catch(() => setPeople([]));
   }, []);
 
+  // the departments the person is champion of: their own screen of this page, even when they manage nothing
+  const [champ, setChamp] = useState<string[] | null>(null);
+  useEffect(() => { deptStartApi.myChampion().then((r) => setChamp(r.map((x) => x.office_id))).catch(() => setChamp([])); }, []);
+
   const admin = !!data?.me.admin;
   const offices = useMemo(() => data?.offices ?? [], [data]);
   const managed = useMemo(() => managedOffices(offices, { admin }), [offices, admin]);
-  const roots = useMemo(() => branchRoots(managed), [managed]);
-  const o = id ? managed.find((x) => x.id === id) : roots[0];
+  const champOffices = useMemo(() => offices.filter((x) => !x.general && (champ ?? []).includes(x.id) && !managed.some((m) => m.id === x.id)), [offices, champ, managed]);
+  const viewable = useMemo(() => [...managed, ...champOffices], [managed, champOffices]);
+  const roots = useMemo(() => branchRoots(viewable), [viewable]);
+  const o = id ? viewable.find((x) => x.id === id) : roots[0];
   const base = id ? `/departamento/${encodeURIComponent(id)}` : "/departamento";
 
   const asked = resolveDeptTab(search.get("tab"));
-  const visible = useMemo(() => (o ? visibleTabs(o, { admin }) : []), [o, admin]);
-  const tab = tabOrSummary(asked, visible);
-  const pick = (k: DeptTab, focus = false) => {
+  const visible = useMemo(() => (o ? visibleTabs({ ...o, champion: (champ ?? []).includes(o.id) }, { admin }) : []), [o, admin, champ]);
+  const championOnly = visible.length === 1 && visible[0] === "start" && !!o && !o.can_manage && !admin;
+  // «Ventas y servicio»: one more tab, only for sales and customer-service departments (components/department-home/sales)
+  const hasSales = !!o && !championOnly && isSalesDept(o.name);
+  const salesAsked = hasSales && ["sales", "ventas", "servicio"].includes((search.get("tab") ?? "").toLowerCase());
+  const tabs: (DeptTab | "sales")[] = hasSales ? [...visible, "sales"] : visible;
+  const tab: DeptTab | "sales" = salesAsked ? "sales" : tabOrSummary(asked, visible);
+  const pick = (k: DeptTab | "sales", focus = false) => {
     router.replace(`${base}?tab=${k}`, { scroll: false });
     if (focus) requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${k}"]`)?.focus());
   };
   const onKey = (e: KeyboardEvent) => {
-    const n = visible.length, i = visible.indexOf(tab);
+    const n = tabs.length, i = tabs.indexOf(tab);
     const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
-    if (to >= 0) { e.preventDefault(); pick(visible[to], true); }
+    if (to >= 0) { e.preventDefault(); pick(tabs[to], true); }
   };
 
   if (error) return <div className="p-6"><p role="alert" className="text-sm font-semibold text-red-600">{t("offices.error.load")} <button type="button" onClick={load} className="underline">{t("org.retry")}</button></p></div>;
-  if (!data) return <PageSkeleton />;
-  if (!canSeeDepartmentHome(offices, { admin }) || !o) {
+  if (!data || champ === null) return <PageSkeleton />;
+  const canSee = canSeeDepartmentHome(offices, { admin }) || champOffices.length > 0;
+  if (!canSee || !o) {
     // an employee, or a department that is not theirs: a plain message (the server enforces it anyway)
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center" data-testid="dept-home-denied">
         <h1 className="font-display text-[18px] font-semibold text-ink">{t("dh.denied.title")}</h1>
-        <p className="mt-2 text-[13.5px] text-ink2">{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.other" : "dh.denied.body")}</p>
-        <Link href={canSeeDepartmentHome(offices, { admin }) ? "/departamento" : "/asistente"} className={`${btnPrimary} mt-4`}>{t(canSeeDepartmentHome(offices, { admin }) ? "dh.denied.mine" : "dh.denied.chat")}</Link>
+        <p className="mt-2 text-[13.5px] text-ink2">{t(canSee ? "dh.denied.other" : "dh.denied.body")}</p>
+        <Link href={canSee ? "/departamento" : "/asistente"} className={`${btnPrimary} mt-4`}>{t(canSee ? "dh.denied.mine" : "dh.denied.chat")}</Link>
       </div>
     );
   }
@@ -126,7 +146,7 @@ function Home({ id }: { id?: string }) {
                 </select>
               </label>
             )}
-            <div className="relative">
+            {!championOnly && <div className="relative">
               <button type="button" data-testid="dept-add" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className={btnPrimary}>{t("dh.add")}</button>
               {menu && (
                 <div role="menu" data-testid="dept-add-menu" className="absolute right-0 z-20 mt-1 grid min-w-[220px] gap-0.5 rounded-[10px] border border-line bg-panel p-1 shadow-pop">
@@ -134,11 +154,11 @@ function Home({ id }: { id?: string }) {
                   <button type="button" role="menuitem" data-testid="dept-add-agent" className={menuItem} onClick={addAgent}>{t("dh.add.agent")}</button>
                 </div>
               )}
-            </div>
+            </div>}
           </div>
         </div>
         <div ref={list} role="tablist" aria-label={t("dh.tabs")} onKeyDown={onKey} className="wf-hscroll mt-3 flex gap-1 overflow-x-auto">
-          {visible.map((k) => (
+          {tabs.map((k) => (
             <button key={k} type="button" role="tab" id={`dept-tab-${k}`} data-tab={k} data-testid={`dept-tab-${k}`} aria-selected={tab === k} aria-controls={`dept-panel-${k}`} tabIndex={tab === k ? 0 : -1}
               onClick={() => pick(k)} className={`min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === k ? "border-accent text-accent" : "border-transparent text-mute hover:text-ink"}`}>{t(`dh.tab.${k}`)}</button>
           ))}
@@ -147,6 +167,8 @@ function Home({ id }: { id?: string }) {
       <div role="tabpanel" id={`dept-panel-${tab}`} aria-labelledby={`dept-tab-${tab}`} className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
         {tab === "summary" && <SummaryTab office={o} branch={branch} onGo={(k) => pick(k)} />}
         {tab === "calendar" && <CalendarTab office={o} />}
+        {tab === "work" && <WorkTab office={{ id: o.id, name: name, general: o.general }} branch={branch.map((b) => ({ id: b.id, name: b.general ? t("offices.general") : b.name }))} admin={admin} canManage={o.can_manage || admin} />}
+        {tab === "sales" && <SalesTab office={o} base={base} />}
         {tab === "people" && (
           <div className="grid gap-4" data-testid="dept-people">
             <p className="text-[13px] text-mute">{t("dh.people.hint")}</p>
@@ -168,6 +190,8 @@ function Home({ id }: { id?: string }) {
             </div>
             <div className="relative h-[70vh] min-h-[460px] overflow-hidden rounded-xl border border-line bg-panel"><div className="absolute inset-0 overflow-y-auto"><DepartmentDrive officeId={o.id} /></div></div>
             <DeptTemplates officeId={o.id} general={o.general} />
+            {isFinanceDepartment(chain.map((c) => c.name))
+              && <FinanceDesk officeId={o.id} officeFolder={(o as { folder_path?: string }).folder_path ?? ""} />}
           </div>
         )}
         {tab === "rules" && (
@@ -187,6 +211,10 @@ function Home({ id }: { id?: string }) {
         {tab === "budget" && <BudgetTab office={o} branch={branch} onChanged={load} />}
         {tab === "subs" && <SubsTab office={o} branch={branch} onChanged={load} />}
         {tab === "activity" && <ActivityTab office={o} branch={branch} />}
+        {tab === "start" && !o.general && <StartTab officeId={o.id} canManage={o.can_manage || admin} />}
+        {tab === "authority" && <AuthorityPanel department={name} />}
+        {tab === "purchases" && <ThreeWayPanel department={name} />}
+        {tab === "expenses" && <ExpensesPanel />}
       </div>
       {hire && <HireWizard officeId={o.id} onClose={() => { setHire(false); load(); }} />}
     </div>

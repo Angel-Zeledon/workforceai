@@ -10,14 +10,16 @@ export interface SlackSettings {
   team_id?: string; team_name?: string; channel_id: string; min_risk: SlackRisk; locale: SlackLocale;
   email_matching: boolean; high_risk_in_app: boolean; verified_at?: string; updated_by?: string; updated_at?: string;
   /** Where to point the Slack app: Interactivity & Shortcuts, and the slash command. */
-  interactions_url: string; commands_url: string; command: string; scopes: string[];
+  interactions_url: string; commands_url: string; events_url: string; command: string; scopes: string[];
+  /** Ask the assistant from Slack (@mention, DM, slash command) and in which departments. */
+  ask_enabled: boolean; office_ids: string[];
   /** The deployment can seal secrets (vault key) / map Slack users to accounts (auth on). */
   vault_available: boolean; accounts_available: boolean;
 }
 
 export interface SlackInput {
   enabled?: boolean; signing_secret?: string; bot_token?: string; channel_id?: string; min_risk?: SlackRisk; locale?: SlackLocale;
-  email_matching?: boolean; high_risk_in_app?: boolean;
+  email_matching?: boolean; high_risk_in_app?: boolean; ask_enabled?: boolean; office_ids?: string[];
 }
 
 export interface SlackTestResult { ok: boolean; team_id?: string; team_name?: string; posted: boolean; error?: string }

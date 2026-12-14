@@ -16,11 +16,14 @@ import (
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/exceptional"
+	"aiworkforce/backend/internal/finreport"
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/reconreview"
 	"aiworkforce/backend/internal/webhooks"
 )
 
@@ -31,16 +34,23 @@ import (
 func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
 	wirePilots(ctx, log, pg, store, rec, officesSvc, func() application.OrgLister { l, _ := store.(application.OrgLister); return l }(), deps) // bounded pilots (migration 1242)
+	if orch != nil && deps.DeptStart != nil {
+		orch.SetPracticeClassifier(deptstart.Classifier(deps.DeptStart)) // the SERVER marks practice requests (application/practice.go)
+	}
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		wireBudgetCaps(deps, orch, rec, budgetcaps.NewMemStore(), nil, nil)       // demo: modes and extras live in memory
 		wireDesk(deps, orch, rec, desk.NewMemStore())                             // demo: the help desk lives in memory
 		deps.AgentChange = &agentchange.Service{Store: agentchange.NewMemStore()} // demo: requests live in memory
+		deps.FinMappings = &finreport.MemMappings{}                               // demo: column mappings and reconciliations under review live in memory
+		deps.ReconReviews = &reconreview.Service{Store: reconreview.NewMemStore()}
 		return
 	}
-	deps.AgentChange = &agentchange.Service{Store: &agentchange.PgStore{DB: pg}} // change requests for an agent (migration 990)
-	deps.PersonQuota = &personquota.Service{Store: &personquota.PgStore{DB: pg}} // monthly quota per person (migration 930)
-	wireDesk(deps, orch, rec, &desk.PgStore{DB: pg})                             // department help desk (migrations 975, 976)
+	deps.FinMappings = &finreport.PgMappings{DB: pg}                              // column mapping per department and bank account (migration 1470)
+	deps.ReconReviews = &reconreview.Service{Store: &reconreview.PgStore{DB: pg}} // reconciliations kept for a person to review (migration 1470)
+	deps.AgentChange = &agentchange.Service{Store: &agentchange.PgStore{DB: pg}}  // change requests for an agent (migration 990)
+	deps.PersonQuota = &personquota.Service{Store: &personquota.PgStore{DB: pg}}  // monthly quota per person (migration 930)
+	wireDesk(deps, orch, rec, &desk.PgStore{DB: pg})                              // department help desk (migrations 975, 976)
 	lister, _ := store.(application.OrgLister)
 	gs := &governance.PgStore{DB: pg, Pool: pg.Pool()}
 

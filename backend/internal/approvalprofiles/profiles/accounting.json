@@ -1,0 +1,77 @@
+{
+  "schema": "aiw.approval_profile/1",
+  "profession": "accounting",
+  "version": "2026.12.1",
+  "defaults": {
+    "default_level": "approve_each",
+    "nothing_leaves": true
+  },
+  "summary": {
+    "es": "Preparador, revisor y contralor. Nada sale de Finanzas (pagos, declaraciones, correos a terceros) sin una persona que lo apruebe.",
+    "en": "Preparer, reviewer and controller. Nothing leaves Finance (payments, tax returns, emails to third parties) without a person approving it.",
+    "pt": "Preparador, revisor e controller. Nada sai das Finanças (pagamentos, declarações, e-mails a terceiros) sem uma pessoa aprovar."
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "kind": "prepare",
+      "approver": "",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Preparación",
+          "note": "La prepara el contador o el agente: póliza, conciliación o cierre, con su papel de trabajo."
+        },
+        "en": {
+          "label": "Preparation",
+          "note": "Prepared by the accountant or the agent: journal entry, reconciliation or close, with the working paper."
+        },
+        "pt": {
+          "label": "Preparação",
+          "note": "Preparada pelo contador ou pelo agente: lançamento, conciliação ou fechamento, com seu papel de trabalho."
+        }
+      }
+    },
+    {
+      "id": "review",
+      "kind": "review",
+      "approver": "dept_lead",
+      "band": "any",
+      "i18n": {
+        "es": {
+          "label": "Revisión",
+          "note": "Otra persona revisa lo preparado: quien prepara nunca revisa lo suyo."
+        },
+        "en": {
+          "label": "Review",
+          "note": "Another person reviews what was prepared: the preparer never reviews their own work."
+        },
+        "pt": {
+          "label": "Revisão",
+          "note": "Outra pessoa revisa o preparado: quem prepara nunca revisa o próprio trabalho."
+        }
+      }
+    },
+    {
+      "id": "approve",
+      "kind": "approve",
+      "approver": "position",
+      "band": "top",
+      "commitment": "payment",
+      "i18n": {
+        "es": {
+          "label": "Aprobación del contralor",
+          "note": "Cierres, ajustes grandes y pólizas manuales los aprueba el contralor o quien tenga ese poder; es el puesto que se nombra en las reglas de la empresa."
+        },
+        "en": {
+          "label": "Controller approval",
+          "note": "Closes, large adjustments and manual entries are approved by the controller or whoever holds that authority; the position is named in the company rules."
+        },
+        "pt": {
+          "label": "Aprovação do controller",
+          "note": "Fechamentos, ajustes grandes e lançamentos manuais são aprovados pelo controller ou por quem tenha esse poder; o cargo é indicado nas regras da empresa."
+        }
+      }
+    }
+  ]
+}

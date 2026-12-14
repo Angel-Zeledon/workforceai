@@ -77,7 +77,11 @@ func (s *Service) Export(ctx context.Context, actor Actor, id string, version in
 	mime := mimeXlsx
 	switch a.Kind {
 	case KindDoc:
-		data, err = docxOf(a.Title, root, s.now())
+		label := ""
+		if s.cfg.AILabel != nil {
+			label = s.cfg.AILabel(ctx, s.org(ctx), a.Locale, a.CreatedBy.Kind == "agent" || a.LastAuthor.Kind == "agent")
+		}
+		data, err = docxOf(a.Title, root, s.now(), label)
 		mime = mimeDocx
 	case KindSheet:
 		data, err = xlsxOf(sheetsOf(root))
@@ -371,11 +375,16 @@ type docxWriter struct {
 	date string
 }
 
-func docxOf(title string, root map[string]any, now time.Time) ([]byte, error) {
+func docxOf(title string, root map[string]any, now time.Time, label ...string) ([]byte, error) {
 	w := &docxWriter{date: now.UTC().Format(time.RFC3339)}
 	w.b.WriteString(xmlHead + `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`)
 	for _, n := range asList(asMap(root["doc"])["content"]) {
 		w.block(asMap(n), 0)
+	}
+	for _, l := range label {
+		if strings.TrimSpace(l) != "" {
+			w.para("", 0, "", []any{map[string]any{"type": "text", "text": l, "marks": []any{map[string]any{"type": "italic"}}}})
+		}
 	}
 	w.b.WriteString(`<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`)
 	return zipOf([]part{

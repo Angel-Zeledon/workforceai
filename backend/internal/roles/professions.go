@@ -31,13 +31,15 @@ var professions = []Profession{
 	{Key: "legal", Roles: []string{"legal"}, teams: map[string]string{"es": "Legal", "en": "Legal", "pt": "Jurídico"}},
 	{Key: "sales", Roles: []string{"sales", "analyst"}, teams: map[string]string{"es": "Ventas", "en": "Sales", "pt": "Vendas"}},
 	{Key: "accounting", Roles: []string{"accounting", "analyst"}, teams: map[string]string{"es": "Contabilidad", "en": "Accounting", "pt": "Contabilidade"}},
-	// No marketing template yet: the sales role writes the commercial communication, the analyst measures it.
-	{Key: "marketing", Roles: []string{"sales", "analyst"}, teams: map[string]string{"es": "Marketing", "en": "Marketing", "pt": "Marketing"}},
+	// Marketing has its own specialty (brand voice, claims review, editorial calendar); the analyst measures the campaigns.
+	{Key: "marketing", Roles: []string{"marketing", "analyst"}, teams: map[string]string{"es": "Marketing", "en": "Marketing", "pt": "Marketing"}},
 	{Key: "operations", Roles: []string{"operations", "project_manager"}, teams: map[string]string{"es": "Operaciones", "en": "Operations", "pt": "Operações"}},
 	// Procurement and customer support are departments of their own in a company (docs/superpowers/specs/
 	// 2026-12-07-uso-corporativo-de-la-ia.md sec. 5 and 6): each has its own specialty (role template).
 	{Key: "procurement", Roles: []string{"procurement"}, teams: map[string]string{"es": "Compras", "en": "Procurement", "pt": "Compras"}},
 	{Key: "support", Roles: []string{"support"}, teams: map[string]string{"es": "Atención al cliente", "en": "Customer support", "pt": "Atendimento ao cliente"}},
+	// IT and the service desk: tickets, joiner/mover/leaver access, change requests (CAB) and the asset inventory.
+	{Key: "it_support", Roles: []string{"it_support"}, teams: map[string]string{"es": "TI y mesa de ayuda", "en": "IT and service desk", "pt": "TI e service desk"}},
 	{Key: "hr", Roles: []string{"hr"}, teams: map[string]string{"es": "Recursos Humanos", "en": "People", "pt": "Recursos Humanos"}},
 	{Key: "direction", Roles: []string{"analyst", "project_manager"}, teams: map[string]string{"es": "Dirección", "en": "Management", "pt": "Direção"}},
 	{Key: "education", Roles: nil, teams: map[string]string{"es": "Capacitación", "en": "Training", "pt": "Treinamento"}},
@@ -109,6 +111,21 @@ var officeFolders = map[string]map[string][]string{
 		"es": {"Casos", "Base de conocimiento", "Plantillas de respuesta", "Escalamientos", "Políticas"},
 		"en": {"Cases", "Knowledge base", "Reply templates", "Escalations", "Policies"},
 		"pt": {"Casos", "Base de conhecimento", "Modelos de resposta", "Escalonamentos", "Políticas"},
+	},
+	"marketing": {
+		"es": {"Manual de marca", "Calendario editorial", "Campañas", "Piezas para aprobar", "Afirmaciones aprobadas", "Políticas"},
+		"en": {"Brand guide", "Editorial calendar", "Campaigns", "Pieces to approve", "Approved claims", "Policies"},
+		"pt": {"Manual de marca", "Calendário editorial", "Campanhas", "Peças para aprovar", "Afirmações aprovadas", "Políticas"},
+	},
+	"it_support": {
+		"es": {"Tickets", "Altas, cambios y bajas", "Solicitudes de cambio", "Inventario de activos", "Runbooks", "Políticas"},
+		"en": {"Tickets", "Joiners, movers and leavers", "Change requests", "Asset inventory", "Runbooks", "Policies"},
+		"pt": {"Tickets", "Admissões, mudanças e desligamentos", "Solicitações de mudança", "Inventário de ativos", "Runbooks", "Políticas"},
+	},
+	"direction": {
+		"es": {"Paquetes del consejo", "Actas y acuerdos", "OKR", "Resúmenes ejecutivos", "Estatus de proyectos", "Políticas"},
+		"en": {"Board packs", "Minutes and actions", "OKRs", "Executive summaries", "Project status", "Policies"},
+		"pt": {"Pacotes do conselho", "Atas e ações", "OKRs", "Resumos executivos", "Status de projetos", "Políticas"},
 	},
 	"education": {
 		"es": {"Programas de capacitación", "Evaluaciones", "Rúbricas", "Resultados"},

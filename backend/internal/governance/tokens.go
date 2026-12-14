@@ -112,6 +112,10 @@ type APIToken struct {
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+
+	// Filled only for the credentials of an app of the public API (internal/publicapi); never serialized.
+	RPM int `json:"-"` // requests per minute (0 = the default)
+	Ext any `json:"-"` // the principal of the app, opaque here
 }
 
 // Active reports whether the token can authenticate at now.

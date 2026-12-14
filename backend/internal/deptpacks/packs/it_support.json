@@ -1,0 +1,503 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "it_support",
+  "requests": [
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "tickets",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Tickets",
+              "help": "Elige el archivo exportado de la cola de tickets."
+            },
+            "en": {
+              "label": "Tickets",
+              "help": "Pick the file exported from the ticket queue."
+            },
+            "pt": {
+              "label": "Tickets",
+              "help": "Escolha o arquivo exportado da fila de tickets."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Clasificar los tickets de la cola",
+          "text": "Clasifica los tickets del archivo {{tickets}}: categoría, impacto, urgencia, prioridad (impacto por urgencia) y grupo resolutor. Marca los que parecen un incidente de seguridad y los que repiten un problema ya conocido. No cierres ni respondas ninguno: deja una respuesta propuesta."
+        },
+        "en": {
+          "title": "Triage the queue's tickets",
+          "text": "Triage the tickets in the file {{tickets}}: category, impact, urgency, priority (impact by urgency) and resolver group. Flag those that look like a security incident and those that repeat a known problem. Do not close or answer any: leave a proposed reply."
+        },
+        "pt": {
+          "title": "Classificar os tickets da fila",
+          "text": "Classifique os tickets do arquivo {{tickets}}: categoria, impacto, urgência, prioridade (impacto vezes urgência) e grupo resolvedor. Marque os que parecem um incidente de segurança e os que repetem um problema já conhecido. Não feche nem responda nenhum: deixe uma resposta proposta."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Persona que ingresa",
+              "help": "Nombre completo; todavía puede no estar en la lista de la empresa."
+            },
+            "en": {
+              "label": "Person joining",
+              "help": "Full name; they may not be in the company list yet."
+            },
+            "pt": {
+              "label": "Pessoa que ingressa",
+              "help": "Nome completo; ela pode ainda não estar na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "departamento",
+          "type": "department",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Departamento",
+              "help": "Departamento al que ingresa la persona."
+            },
+            "en": {
+              "label": "Department",
+              "help": "Department the person joins."
+            },
+            "pt": {
+              "label": "Departamento",
+              "help": "Departamento em que a pessoa ingressa."
+            }
+          }
+        },
+        {
+          "name": "fecha_de_inicio",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha de inicio",
+              "help": "Primer día de trabajo de la persona."
+            },
+            "en": {
+              "label": "Start date",
+              "help": "The person's first working day."
+            },
+            "pt": {
+              "label": "Data de início",
+              "help": "Primeiro dia de trabalho da pessoa."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Alta de una persona (joiner)",
+          "text": "Prepara la alta de {{persona}} en el puesto {{puesto}} del departamento {{departamento}}, con inicio el {{fecha_de_inicio}}. Con el directorio de la plataforma y las reglas de accesos por puesto, lista los accesos a conceder, quién aprueba cada uno y el equipo que hay que entregar. No concedas nada: es una lista para aprobar."
+        },
+        "en": {
+          "title": "Joiner access",
+          "text": "Prepare the joiner access of {{persona}} in the role {{puesto}} of the department {{departamento}}, starting on {{fecha_de_inicio}}. With the platform's directory and the access rules per role, list the access to grant, who approves each one and the equipment to hand over. Grant nothing: it is a list to approve."
+        },
+        "pt": {
+          "title": "Admissão de uma pessoa (joiner)",
+          "text": "Prepare a admissão de {{persona}} no cargo {{puesto}} do departamento {{departamento}}, com início em {{fecha_de_inicio}}. Com o diretório da plataforma e as regras de acesso por cargo, liste os acessos a conceder, quem aprova cada um e o equipamento a entregar. Não conceda nada: é uma lista para aprovar."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "person",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Persona que cambia",
+              "help": "Elige a la persona de la lista de la empresa."
+            },
+            "en": {
+              "label": "Person moving",
+              "help": "Pick the person from the company list."
+            },
+            "pt": {
+              "label": "Pessoa que muda",
+              "help": "Escolha a pessoa na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "puesto_anterior",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto anterior",
+              "help": "El puesto que tenía la persona."
+            },
+            "en": {
+              "label": "Previous position",
+              "help": "The position the person had."
+            },
+            "pt": {
+              "label": "Cargo anterior",
+              "help": "O cargo que a pessoa tinha."
+            }
+          }
+        },
+        {
+          "name": "puesto_nuevo",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto nuevo",
+              "help": "El puesto al que pasa la persona."
+            },
+            "en": {
+              "label": "New position",
+              "help": "The position the person moves to."
+            },
+            "pt": {
+              "label": "Cargo novo",
+              "help": "O cargo para o qual a pessoa passa."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Cambio de puesto (mover)",
+          "text": "{{persona}} pasa de {{puesto_anterior}} a {{puesto_nuevo}}. Compara los accesos que tiene hoy en el directorio con los que corresponden al puesto nuevo: lista los que hay que retirar, los que hay que conceder y los que necesitan una excepción justificada. Un acceso del puesto anterior que se mantiene se marca como excepción."
+        },
+        "en": {
+          "title": "Role change (mover)",
+          "text": "{{persona}} moves from {{puesto_anterior}} to {{puesto_nuevo}}. Compare the access they have today in the directory with the access that fits the new role: list what to remove, what to grant and what needs a justified exception. Access from the previous role that is kept is flagged as an exception."
+        },
+        "pt": {
+          "title": "Mudança de cargo (mover)",
+          "text": "{{persona}} passa de {{puesto_anterior}} para {{puesto_nuevo}}. Compare os acessos que tem hoje no diretório com os do novo cargo: liste os que devem ser retirados, os que devem ser concedidos e os que precisam de uma exceção justificada. Um acesso do cargo anterior que se mantém é marcado como exceção."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "persona",
+          "type": "person",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Persona que se va",
+              "help": "Elige a la persona de la lista de la empresa."
+            },
+            "en": {
+              "label": "Person leaving",
+              "help": "Pick the person from the company list."
+            },
+            "pt": {
+              "label": "Pessoa que sai",
+              "help": "Escolha a pessoa na lista da empresa."
+            }
+          }
+        },
+        {
+          "name": "fecha_de_baja",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha de baja",
+              "help": "Último día de trabajo de la persona."
+            },
+            "en": {
+              "label": "Leaving date",
+              "help": "The person's last working day."
+            },
+            "pt": {
+              "label": "Data de desligamento",
+              "help": "Último dia de trabalho da pessoa."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Baja de una persona (leaver)",
+          "text": "{{persona}} se va el {{fecha_de_baja}}. Prepara la lista de baja: accesos y cuentas a retirar ese día, equipo a recuperar, archivos y buzones que pasan a su responsable y aprobaciones pendientes a reasignar. Ordena por urgencia: primero lo que da acceso a datos."
+        },
+        "en": {
+          "title": "Leaver offboarding",
+          "text": "{{persona}} leaves on {{fecha_de_baja}}. Prepare the leaver list: access and accounts to remove that day, equipment to recover, files and mailboxes that pass to their manager and pending approvals to reassign. Order by urgency: first what gives access to data."
+        },
+        "pt": {
+          "title": "Desligamento de uma pessoa (leaver)",
+          "text": "{{persona}} sai em {{fecha_de_baja}}. Prepare a lista de desligamento: acessos e contas a retirar nesse dia, equipamento a recuperar, arquivos e caixas que passam ao gestor e aprovações pendentes a reatribuir. Ordene por urgência: primeiro o que dá acesso a dados."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "cambio",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Cambio",
+              "help": "Describe qué quieres cambiar y por qué, con tus palabras."
+            },
+            "en": {
+              "label": "Change",
+              "help": "Describe what you want to change and why, in your own words."
+            },
+            "pt": {
+              "label": "Mudança",
+              "help": "Descreva o que quer mudar e por quê, com suas palavras."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Solicitud de cambio para el comité (CAB)",
+          "text": "Redacta la solicitud de cambio para este cambio: {{cambio}}. Incluye qué cambia y por qué, sistemas y personas afectadas, riesgo y su motivo, plan de pruebas, plan de vuelta atrás, ventana propuesta y quién lo prueba. Si el cambio es estándar y ya aprobado, dilo; si no, queda para el comité de cambios."
+        },
+        "en": {
+          "title": "Change request for the board (CAB)",
+          "text": "Write the change request for this change: {{cambio}}. Include what changes and why, systems and people affected, risk and its reason, test plan, rollback plan, proposed window and who tests it. If the change is a standard, already approved one, say so; otherwise it goes to the change advisory board."
+        },
+        "pt": {
+          "title": "Solicitação de mudança para o comitê (CAB)",
+          "text": "Redija a solicitação de mudança para esta mudança: {{cambio}}. Inclua o que muda e por quê, sistemas e pessoas afetados, risco e seu motivo, plano de testes, plano de retorno, janela proposta e quem testa. Se a mudança for padrão e já aprovada, diga; se não, vai ao comitê de mudanças."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "inventario",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Inventario",
+              "help": "Elige el archivo con el inventario de equipos y licencias."
+            },
+            "en": {
+              "label": "Inventory",
+              "help": "Pick the file with the equipment and license inventory."
+            },
+            "pt": {
+              "label": "Inventário",
+              "help": "Escolha o arquivo com o inventário de equipamentos e licenças."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Revisar el inventario de activos",
+          "text": "Revisa el inventario {{inventario}}: activos sin responsable, duplicados, equipos de personas que ya no están en el directorio, garantías o licencias por vencer en 90 días y campos vacíos. Deja una lista de correcciones, sin modificar el inventario."
+        },
+        "en": {
+          "title": "Review the asset inventory",
+          "text": "Review the inventory {{inventario}}: assets without an owner, duplicates, equipment of people who are no longer in the directory, warranties or licenses expiring within 90 days and empty fields. Leave a list of corrections without changing the inventory."
+        },
+        "pt": {
+          "title": "Revisar o inventário de ativos",
+          "text": "Revise o inventário {{inventario}}: ativos sem responsável, duplicados, equipamentos de pessoas que já não estão no diretório, garantias ou licenças a vencer em 90 dias e campos vazios. Deixe uma lista de correções sem alterar o inventário."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "ticket",
+          "type": "text",
+          "required": true,
+          "max_len": 300,
+          "i18n": {
+            "es": {
+              "label": "Ticket",
+              "help": "Número del ticket o una descripción corta del problema."
+            },
+            "en": {
+              "label": "Ticket",
+              "help": "Ticket number or a short description of the problem."
+            },
+            "pt": {
+              "label": "Ticket",
+              "help": "Número do ticket ou uma descrição curta do problema."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Resumen para escalar un ticket",
+          "text": "Resume el ticket {{ticket}} para escalarlo al grupo resolutor: qué pasó, qué se probó, qué se pide, a cuántas personas afecta y qué datos hacen falta. Máximo una página, sin contraseñas ni datos personales innecesarios."
+        },
+        "en": {
+          "title": "Summary to escalate a ticket",
+          "text": "Summarize the ticket {{ticket}} to escalate it to the resolver group: what happened, what was tried, what is asked, how many people it affects and which details are needed. One page at most, with no passwords or unnecessary personal data."
+        },
+        "pt": {
+          "title": "Resumo para escalar um ticket",
+          "text": "Resuma o ticket {{ticket}} para escalá-lo ao grupo resolvedor: o que aconteceu, o que foi tentado, o que se pede, quantas pessoas afeta e que dados são necessários. No máximo uma página, sem senhas nem dados pessoais desnecessários."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "fields": [
+        {
+          "name": "notas",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Notas",
+              "help": "Pega aquí tus notas tal como las tienes; no hace falta ordenarlas."
+            },
+            "en": {
+              "label": "Notes",
+              "help": "Paste your notes here as they are; no need to tidy them."
+            },
+            "pt": {
+              "label": "Anotações",
+              "help": "Cole aqui suas anotações como estão; não precisa organizá-las."
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "es": {
+          "title": "Runbook a partir de las notas",
+          "text": "Convierte las notas del ingeniero {{notas}} en un runbook: cuándo se usa, requisitos, pasos numerados con el resultado esperado de cada uno, cómo comprobar que funcionó, cómo volver atrás y a quién escalar. Marca los pasos que las notas no aclaran."
+        },
+        "en": {
+          "title": "Runbook from the notes",
+          "text": "Turn the engineer's notes {{notas}} into a runbook: when it is used, requirements, numbered steps with the expected result of each, how to check it worked, how to roll back and whom to escalate to. Mark the steps the notes do not clarify."
+        },
+        "pt": {
+          "title": "Runbook a partir das notas",
+          "text": "Transforme as notas do engenheiro {{notas}} em um runbook: quando é usado, requisitos, passos numerados com o resultado esperado de cada um, como verificar que funcionou, como voltar atrás e a quem escalar. Marque os passos que as notas não esclarecem."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "it_support",
+      "cadence": "daily",
+      "i18n": {
+        "es": {
+          "title": "Tickets cerca de vencer su SLA",
+          "text": "Lista los tickets abiertos que vencen su plazo de respuesta o resolución en las próximas horas, con el grupo responsable."
+        },
+        "en": {
+          "title": "Tickets close to breaching their SLA",
+          "text": "List the open tickets whose response or resolution deadline expires in the next hours, with the responsible group."
+        },
+        "pt": {
+          "title": "Tickets perto de vencer o SLA",
+          "text": "Liste os tickets abertos cujo prazo de resposta ou resolução vence nas próximas horas, com o grupo responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Activos y cuentas sin responsable",
+          "text": "Lista los activos y las cuentas de la semana que no tienen responsable o cuyo responsable ya no está en el directorio."
+        },
+        "en": {
+          "title": "Assets and accounts without an owner",
+          "text": "List the week's assets and accounts that have no owner or whose owner is no longer in the directory."
+        },
+        "pt": {
+          "title": "Ativos e contas sem responsável",
+          "text": "Liste os ativos e as contas da semana que não têm responsável ou cujo responsável já não está no diretório."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Reporte mensual de SLA",
+          "text": "Arma el reporte del mes: tickets por categoría, cumplimiento de SLA por prioridad, tiempo mediano de resolución, tickets reabiertos y los tres problemas que más se repiten."
+        },
+        "en": {
+          "title": "Monthly SLA report",
+          "text": "Build the month's report: tickets per category, SLA compliance per priority, median resolution time, reopened tickets and the three most repeated problems."
+        },
+        "pt": {
+          "title": "Relatório mensal de SLA",
+          "text": "Monte o relatório do mês: tickets por categoria, cumprimento do SLA por prioridade, tempo mediano de resolução, tickets reabertos e os três problemas que mais se repetem."
+        }
+      }
+    },
+    {
+      "agent_role": "it_support",
+      "cadence": "quarterly",
+      "i18n": {
+        "es": {
+          "title": "Revisión trimestral de accesos",
+          "text": "Prepara la revisión de accesos del trimestre: por cada departamento, las personas con accesos privilegiados o de datos sensibles, para que su responsable confirme o retire cada uno."
+        },
+        "en": {
+          "title": "Quarterly access review",
+          "text": "Prepare the quarter's access review: for each department, the people with privileged or sensitive-data access, so their manager confirms or removes each one."
+        },
+        "pt": {
+          "title": "Revisão trimestral de acessos",
+          "text": "Prepare a revisão de acessos do trimestre: para cada departamento, as pessoas com acessos privilegiados ou a dados sensíveis, para que o gestor confirme ou retire cada um."
+        }
+      }
+    }
+  ]
+}

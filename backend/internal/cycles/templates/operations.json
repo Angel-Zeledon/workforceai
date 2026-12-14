@@ -1,215 +1,30 @@
 {
   "schema": "aiw.cycle_template/1",
   "profession": "operations",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "reviewed": "2026-12-13",
   "events": [
     {
-      "id": "sop.demanda",
+      "id": "ops.reunion_manana",
       "countries": [],
       "rule": {
-        "kind": "bday_of_month",
-        "day": 3
+        "kind": "daily"
       },
-      "cadence": "monthly",
+      "cadence": "daily",
       "legal": false,
-      "adjustable": false,
+      "adjustable": true,
       "i18n": {
         "es": {
-          "title": "S&OP, día hábil 3: revisión de demanda",
-          "note": "Consenso de demanda con comercial."
+          "title": "Reunión de la mañana: excepciones del día",
+          "note": "Entregas y pedidos en riesgo, faltantes y paros de ayer."
         },
         "en": {
-          "title": "S&OP, business day 3: demand review",
-          "note": "Demand consensus with sales."
+          "title": "Morning meeting: the day's exceptions",
+          "note": "Deliveries and orders at risk, shortages and yesterday's stoppages."
         },
         "pt": {
-          "title": "S&OP, dia útil 3: revisão de demanda",
-          "note": "Consenso de demanda com vendas."
-        }
-      },
-      "task": {
-        "agent_role": "operations",
-        "offset_bdays": 0,
-        "audience": "leader",
-        "hour": 9,
-        "folder": "S&OP",
-        "i18n": {
-          "es": {
-            "text": "Es la revisión de demanda del S&OP de {{mes}}. Arma el paquete: pronóstico contra real del mes anterior por familia, desviaciones mayores y supuestos que cambiaron. Usa el formulario «S&OP mensual».",
-            "suggestion": "Prepara la revisión de demanda del S&OP"
-          },
-          "en": {
-            "text": "It is the demand review of the {{mes}} S&OP. Build the pack: forecast against actual of last month by family, largest deviations and changed assumptions. Use the «Monthly S&OP» form.",
-            "suggestion": "Prepare the S&OP demand review"
-          },
-          "pt": {
-            "text": "É a revisão de demanda do S&OP de {{mes}}. Monte o pacote: previsão contra real do mês anterior por família, maiores desvios e premissas alteradas. Use o formulário «S&OP mensal».",
-            "suggestion": "Prepare a revisão de demanda do S&OP"
-          }
-        }
-      }
-    },
-    {
-      "id": "sop.suministro",
-      "countries": [],
-      "rule": {
-        "kind": "bday_of_month",
-        "day": 6
-      },
-      "cadence": "monthly",
-      "legal": false,
-      "adjustable": false,
-      "i18n": {
-        "es": {
-          "title": "S&OP, día hábil 6: revisión de suministro",
-          "note": "Capacidad, inventario y compras contra la demanda."
-        },
-        "en": {
-          "title": "S&OP, business day 6: supply review",
-          "note": "Capacity, inventory and purchasing against demand."
-        },
-        "pt": {
-          "title": "S&OP, dia útil 6: revisão de suprimento",
-          "note": "Capacidade, estoque e compras contra a demanda."
-        }
-      },
-      "task": {
-        "agent_role": "operations",
-        "offset_bdays": 0,
-        "audience": "leader",
-        "hour": 9,
-        "folder": "S&OP",
-        "i18n": {
-          "es": {
-            "text": "Revisión de suministro del S&OP de {{mes}}: compara el plan de suministro con la demanda de consenso y marca las familias donde la oferta supera la capacidad o el inventario queda bajo el objetivo.",
-            "suggestion": "Compara suministro y demanda del S&OP"
-          },
-          "en": {
-            "text": "Supply review of the {{mes}} S&OP: compare the supply plan with the consensus demand and flag families where supply exceeds capacity or stock ends below target.",
-            "suggestion": "Compare supply and demand for the S&OP"
-          },
-          "pt": {
-            "text": "Revisão de suprimento do S&OP de {{mes}}: compare o plano de suprimento com a demanda de consenso e marque famílias onde a oferta excede a capacidade ou o estoque fica abaixo do objetivo.",
-            "suggestion": "Compare suprimento e demanda do S&OP"
-          }
-        }
-      }
-    },
-    {
-      "id": "sop.pre",
-      "countries": [],
-      "rule": {
-        "kind": "bday_of_month",
-        "day": 8
-      },
-      "cadence": "monthly",
-      "legal": false,
-      "adjustable": false,
-      "i18n": {
-        "es": {
-          "title": "S&OP, día hábil 8: reunión previa",
-          "note": "Se resuelven brechas antes de la reunión ejecutiva."
-        },
-        "en": {
-          "title": "S&OP, business day 8: pre-meeting",
-          "note": "Gaps are settled before the executive meeting."
-        },
-        "pt": {
-          "title": "S&OP, dia útil 8: pré-reunião",
-          "note": "As lacunas são resolvidas antes da reunião executiva."
-        }
-      },
-      "task": {
-        "agent_role": "operations",
-        "offset_bdays": 0,
-        "audience": "leader",
-        "hour": 9,
-        "folder": "S&OP",
-        "i18n": {
-          "es": {
-            "text": "Prepara la reunión previa del S&OP de {{mes}}: brechas abiertas con responsable y decisiones que se llevarán a la reunión ejecutiva.",
-            "suggestion": "Lista las brechas del S&OP"
-          },
-          "en": {
-            "text": "Prepare the {{mes}} S&OP pre-meeting: open gaps with owner and the decisions to take to the executive meeting.",
-            "suggestion": "List the S&OP gaps"
-          },
-          "pt": {
-            "text": "Prepare a pré-reunião do S&OP de {{mes}}: lacunas abertas com responsável e decisões para a reunião executiva.",
-            "suggestion": "Liste as lacunas do S&OP"
-          }
-        }
-      }
-    },
-    {
-      "id": "sop.ejecutiva",
-      "countries": [],
-      "rule": {
-        "kind": "bday_of_month",
-        "day": 10
-      },
-      "cadence": "monthly",
-      "legal": false,
-      "adjustable": false,
-      "i18n": {
-        "es": {
-          "title": "S&OP, día hábil 10: reunión ejecutiva",
-          "note": "Decisiones y plan acordado del mes."
-        },
-        "en": {
-          "title": "S&OP, business day 10: executive meeting",
-          "note": "Decisions and the agreed plan."
-        },
-        "pt": {
-          "title": "S&OP, dia útil 10: reunião executiva",
-          "note": "Decisões e plano acordado."
-        }
-      },
-      "task": {
-        "agent_role": "operations",
-        "offset_bdays": 0,
-        "audience": "leader",
-        "hour": 9,
-        "folder": "S&OP",
-        "i18n": {
-          "es": {
-            "text": "Reunión ejecutiva del S&OP de {{mes}}: redacta el acta con decisiones, responsables y fechas, y el plan acordado por familia.",
-            "suggestion": "Redacta el acta del S&OP"
-          },
-          "en": {
-            "text": "{{mes}} S&OP executive meeting: write the minutes with decisions, owners and dates, and the agreed plan by family.",
-            "suggestion": "Write the S&OP minutes"
-          },
-          "pt": {
-            "text": "Reunião executiva do S&OP de {{mes}}: redija a ata com decisões, responsáveis e datas, e o plano acordado por família.",
-            "suggestion": "Redija a ata do S&OP"
-          }
-        }
-      }
-    },
-    {
-      "id": "inv.conteo_ciclico",
-      "countries": [],
-      "rule": {
-        "kind": "weekly",
-        "weekday": 1
-      },
-      "cadence": "weekly",
-      "legal": false,
-      "adjustable": false,
-      "i18n": {
-        "es": {
-          "title": "Conteo cíclico de la semana",
-          "note": "Zonas y clases ABC que toca contar."
-        },
-        "en": {
-          "title": "Weekly cycle count",
-          "note": "Zones and ABC classes to count."
-        },
-        "pt": {
-          "title": "Contagem cíclica da semana",
-          "note": "Zonas e classes ABC a contar."
+          "title": "Reunião da manhã: exceções do dia",
+          "note": "Entregas e pedidos em risco, faltas e paradas de ontem."
         }
       },
       "task": {
@@ -217,64 +32,262 @@
         "offset_bdays": 0,
         "audience": "all",
         "hour": 7,
-        "folder": "Inventario",
+        "folder": "Entregas",
         "i18n": {
           "es": {
-            "text": "Es lunes de conteo cíclico. Propón qué zonas y clases ABC contar esta semana según lo que lleva más tiempo sin contarse y las diferencias recientes.",
-            "suggestion": "Propón el conteo cíclico de la semana"
+            "text": "Prepara la lista de excepciones de hoy para la reunión de la mañana con los archivos de la carpeta: pedidos y entregas en riesgo de retraso, faltantes de inventario, incidencias de ayer y qué decisión se necesita de quién. Una página.",
+            "suggestion": "Prepara las excepciones de hoy para la reunión de la mañana"
           },
           "en": {
-            "text": "It is cycle-count Monday. Propose which zones and ABC classes to count this week based on what has gone longest without a count and recent differences.",
-            "suggestion": "Propose this week's cycle count"
+            "text": "Prepare today's exception list for the morning meeting from the files in the folder: orders and deliveries at risk of delay, stock shortages, yesterday's incidents and what decision is needed from whom. One page.",
+            "suggestion": "Prepare today's exceptions for the morning meeting"
           },
           "pt": {
-            "text": "É segunda de contagem cíclica. Proponha quais zonas e classes ABC contar esta semana com base no que está há mais tempo sem contagem e nas diferenças recentes.",
-            "suggestion": "Proponha a contagem cíclica da semana"
+            "text": "Prepare a lista de exceções de hoje para a reunião da manhã com os arquivos da pasta: pedidos e entregas em risco de atraso, faltas de estoque, ocorrências de ontem e que decisão é necessária de quem. Uma página.",
+            "suggestion": "Prepare as exceções de hoje para a reunião da manhã"
           }
         }
       }
     },
     {
-      "id": "shift.relevo",
+      "id": "ops.otif_semanal",
       "countries": [],
       "rule": {
-        "kind": "daily"
+        "kind": "weekly",
+        "weekday": 1,
+        "roll": "forward"
       },
-      "cadence": "daily",
+      "cadence": "weekly",
       "legal": false,
-      "adjustable": false,
+      "adjustable": true,
       "i18n": {
         "es": {
-          "title": "Relevo de turno",
-          "note": "Pendientes del turno para quien entra."
+          "title": "Indicadores de la semana (OTIF)",
+          "note": "Entregas a tiempo y completas, faltantes y causas de la semana pasada."
         },
         "en": {
-          "title": "Shift handover",
-          "note": "Open items for the incoming shift."
+          "title": "Weekly indicators (OTIF)",
+          "note": "On-time in-full deliveries, shortages and causes from last week."
         },
         "pt": {
-          "title": "Passagem de turno",
-          "note": "Pendências do turno para quem entra."
+          "title": "Indicadores da semana (OTIF)",
+          "note": "Entregas no prazo e completas, faltas e causas da semana passada."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Entregas",
+        "i18n": {
+          "es": {
+            "text": "Calcula los indicadores de la semana pasada con los datos de la carpeta: OTIF, pedidos retrasados y su causa, faltantes y mermas. Compara con la semana anterior y destaca lo que cambió más.",
+            "suggestion": "Calcula el OTIF y los indicadores de la semana pasada"
+          },
+          "en": {
+            "text": "Calculate last week's indicators from the data in the folder: OTIF, delayed orders and their cause, shortages and shrinkage. Compare with the previous week and highlight what changed most.",
+            "suggestion": "Calculate last week's OTIF and indicators"
+          },
+          "pt": {
+            "text": "Calcule os indicadores da semana passada com os dados da pasta: OTIF, pedidos atrasados e sua causa, faltas e perdas. Compare com a semana anterior e destaque o que mais mudou.",
+            "suggestion": "Calcule o OTIF e os indicadores da semana passada"
+          }
+        }
+      }
+    },
+    {
+      "id": "ops.conteo_ciclico",
+      "countries": [],
+      "rule": {
+        "kind": "weekly",
+        "weekday": 3,
+        "roll": "forward"
+      },
+      "cadence": "weekly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Conteo cíclico (cada miércoles)",
+          "note": "Zona o clase de artículos que toca contar esta semana, y las diferencias de la última vuelta."
+        },
+        "en": {
+          "title": "Cycle count (every Wednesday)",
+          "note": "The zone or item class to count this week, and the differences from the last round."
+        },
+        "pt": {
+          "title": "Contagem cíclica (toda quarta)",
+          "note": "Zona ou classe de itens a contar nesta semana, e as diferenças da última rodada."
         }
       },
       "task": {
         "agent_role": "operations",
         "offset_bdays": 0,
         "audience": "all",
-        "hour": 6,
-        "folder": "Turnos",
+        "hour": 8,
+        "folder": "Inventario",
         "i18n": {
           "es": {
-            "text": "Prepara el relevo de turno: lo que quedó pendiente, equipos con aviso de mantenimiento abierto y cualquier incidente de seguridad.",
-            "suggestion": "Prepara el relevo de turno"
+            "text": "Prepara el conteo cíclico de esta semana con el inventario de la carpeta: qué artículos o zona contar (empieza por los de mayor valor y rotación, clase A), la hoja de conteo y, con el conteo anterior, las diferencias abiertas y su posible causa. Los ajustes de inventario los aprueba quien corresponde.",
+            "suggestion": "Prepara el conteo cíclico de esta semana y las diferencias abiertas"
           },
           "en": {
-            "text": "Prepare the shift handover: what is pending, equipment with an open maintenance notice and any safety incident.",
-            "suggestion": "Prepare the shift handover"
+            "text": "Prepare this week's cycle count from the inventory in the folder: which items or zone to count (start with the highest value and turnover, class A), the count sheet and, with the previous count, the open differences and their possible cause. Inventory adjustments are approved by the right person.",
+            "suggestion": "Prepare this week's cycle count and the open differences"
           },
           "pt": {
-            "text": "Prepare a passagem de turno: o que ficou pendente, equipamentos com aviso de manutenção aberto e qualquer incidente de segurança.",
-            "suggestion": "Prepare a passagem de turno"
+            "text": "Prepare a contagem cíclica desta semana com o estoque da pasta: quais itens ou zona contar (comece pelos de maior valor e giro, classe A), a planilha de contagem e, com a contagem anterior, as diferenças abertas e sua possível causa. Os ajustes de estoque são aprovados por quem de direito.",
+            "suggestion": "Prepare a contagem cíclica desta semana e as diferenças abertas"
+          }
+        }
+      }
+    },
+    {
+      "id": "ops.mantenimiento_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 1
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Plan de mantenimiento del mes",
+          "note": "Mantenimientos preventivos del mes, repuestos necesarios y equipos críticos."
+        },
+        "en": {
+          "title": "Monthly maintenance plan",
+          "note": "The month's preventive maintenance, spare parts needed and critical equipment."
+        },
+        "pt": {
+          "title": "Plano de manutenção do mês",
+          "note": "Manutenções preventivas do mês, peças necessárias e equipamentos críticos."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "all",
+        "hour": 9,
+        "folder": "Procedimientos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan de mantenimiento preventivo de {{mes}} con el calendario de la carpeta: equipos que tocan, ventana sugerida para no afectar la producción o las entregas, repuestos que hay que tener y mantenimientos vencidos del mes anterior.",
+            "suggestion": "Prepara el plan de mantenimiento preventivo de {{mes}}"
+          },
+          "en": {
+            "text": "Prepare the preventive maintenance plan for {{mes}} from the calendar in the folder: equipment due, a suggested window that does not disrupt production or deliveries, spare parts to have on hand and last month's overdue maintenance.",
+            "suggestion": "Prepare the {{mes}} preventive maintenance plan"
+          },
+          "pt": {
+            "text": "Prepare o plano de manutenção preventiva de {{mes}} com o calendário da pasta: equipamentos previstos, janela sugerida para não afetar a produção ou as entregas, peças que é preciso ter e manutenções vencidas do mês anterior.",
+            "suggestion": "Prepare o plano de manutenção preventiva de {{mes}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "ops.sop_mensual",
+      "countries": [],
+      "rule": {
+        "kind": "bday_of_month",
+        "day": 7
+      },
+      "cadence": "monthly",
+      "legal": false,
+      "adjustable": true,
+      "i18n": {
+        "es": {
+          "title": "Planeación de ventas y operaciones (S&OP) mensual",
+          "note": "Demanda, capacidad e inventario del siguiente trimestre, para la reunión de S&OP."
+        },
+        "en": {
+          "title": "Monthly sales and operations planning (S&OP)",
+          "note": "Demand, capacity and inventory for the next quarter, for the S&OP meeting."
+        },
+        "pt": {
+          "title": "Planejamento de vendas e operações (S&OP) mensal",
+          "note": "Demanda, capacidade e estoque do próximo trimestre, para a reunião de S&OP."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Procedimientos",
+        "i18n": {
+          "es": {
+            "text": "Prepara el paquete de S&OP de {{mes}} con los archivos de la carpeta: pronóstico de demanda contra el real, capacidad y cuellos de botella de los próximos tres meses, inventario y cobertura en días, faltantes previstos y las decisiones que se necesitan (turnos, compras, cambio de prioridades). Marca los supuestos.",
+            "suggestion": "Prepara el paquete de S&OP de {{mes}}"
+          },
+          "en": {
+            "text": "Prepare the S&OP pack for {{mes}} from the files in the folder: demand forecast against actual, capacity and bottlenecks for the next three months, inventory and days of cover, expected shortages and the decisions needed (shifts, purchases, priority changes). Mark the assumptions.",
+            "suggestion": "Prepare the {{mes}} S&OP pack"
+          },
+          "pt": {
+            "text": "Prepare o pacote de S&OP de {{mes}} com os arquivos da pasta: previsão de demanda contra o realizado, capacidade e gargalos dos próximos três meses, estoque e cobertura em dias, faltas previstas e as decisões necessárias (turnos, compras, mudança de prioridades). Marque as premissas.",
+            "suggestion": "Prepare o pacote de S&OP de {{mes}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "ops.inventario_anual",
+      "countries": [],
+      "rule": {
+        "kind": "annual",
+        "day": 15,
+        "months": [
+          11
+        ],
+        "roll": "forward"
+      },
+      "cadence": "annual",
+      "legal": false,
+      "adjustable": true,
+      "source": "Calendario propuesto: el inventario general suele cerrarse antes del cierre contable del año",
+      "reviewed": "2026-12-13",
+      "confirm": {
+        "es": "Es una propuesta de calendario, no una fecha legal: ajústala a tu cierre contable y confirma con Contabilidad.",
+        "en": "This is a proposed schedule, not a legal date: adjust it to your accounting close and confirm with Accounting.",
+        "pt": "É uma proposta de calendário, não uma data legal: ajuste-a ao seu fechamento contábil e confirme com a Contabilidade."
+      },
+      "i18n": {
+        "es": {
+          "title": "Inventario físico de fin de año",
+          "note": "Preparación del conteo general antes del cierre del año: zonas, equipos de conteo y corte de movimientos."
+        },
+        "en": {
+          "title": "Year-end physical inventory",
+          "note": "Preparation of the full count before the year end: zones, count teams and movement cut-off."
+        },
+        "pt": {
+          "title": "Inventário físico de fim de ano",
+          "note": "Preparação da contagem geral antes do fechamento do ano: zonas, equipes de contagem e corte de movimentos."
+        }
+      },
+      "task": {
+        "agent_role": "operations",
+        "offset_bdays": 0,
+        "audience": "leader",
+        "hour": 9,
+        "folder": "Inventario",
+        "i18n": {
+          "es": {
+            "text": "Prepara el plan del inventario físico de fin de año: zonas y equipos de conteo, fecha de corte de movimientos, hoja de conteo, criterio para diferencias y quién autoriza los ajustes. Coordina el calendario con Contabilidad.",
+            "suggestion": "Prepara el plan del inventario físico de fin de año"
+          },
+          "en": {
+            "text": "Prepare the year-end physical inventory plan: zones and count teams, movement cut-off date, count sheet, criteria for differences and who authorizes the adjustments. Coordinate the calendar with Accounting.",
+            "suggestion": "Prepare the year-end physical inventory plan"
+          },
+          "pt": {
+            "text": "Prepare o plano do inventário físico de fim de ano: zonas e equipes de contagem, data de corte de movimentos, planilha de contagem, critério para diferenças e quem autoriza os ajustes. Coordene o calendário com a Contabilidade.",
+            "suggestion": "Prepare o plano do inventário físico de fim de ano"
           }
         }
       }

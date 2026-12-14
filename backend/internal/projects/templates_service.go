@@ -652,6 +652,8 @@ func categoryOfBuiltin(key string) string {
 		return "compliance"
 	case "erp_migration":
 		return "it"
+	case "campaign_launch", "product_launch_gtm", "event_launch":
+		return "marketing"
 	}
 	return "general"
 }

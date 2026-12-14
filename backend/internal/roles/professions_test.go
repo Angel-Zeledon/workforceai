@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestProfessionsAreTheElevenOfTheDesign(t *testing.T) {
-	want := []string{"legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "hr", "direction", "education", "other"}
+func TestProfessionsAreTheTwelveOfTheDesign(t *testing.T) {
+	want := []string{"legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "it_support", "hr", "direction", "education", "other"}
 	got := []string{}
 	for _, p := range Professions() {
 		got = append(got, p.Key)
@@ -101,7 +101,8 @@ func TestProfessionFolders(t *testing.T) {
 		{"legal", "pt", []string{"Casos", "Contratos", "Modelos de petições", "Prazos", "Políticas"}},
 		{"hr", "pt", []string{"Colaboradores", "Recrutamento", "Folha de pagamento", "Políticas", "Treinamento"}},
 		{"education", "pt", []string{"Programas de treinamento", "Avaliações", "Rubricas", "Resultados"}},
-		{"marketing", "pt", []string{"Documentos", "Políticas"}},
+		{"other", "pt", []string{"Documentos", "Políticas"}},
+		{"marketing", "pt", []string{"Manual de marca", "Calendário editorial", "Campanhas", "Peças para aprovar", "Afirmações aprovadas", "Políticas"}},
 		{"legal", "xx", []string{"Casos", "Contratos", "Plantillas de escritos", "Plazos", "Políticas"}},
 		{"legal", "en-US", []string{"Cases", "Contracts", "Filing templates", "Deadlines", "Policies"}},
 	}

@@ -1,0 +1,1531 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "AI Workforce OS public API",
+  "version": "1.0.0",
+  "description": "For a company's own applications. Keys, scopes, department limits and rates are managed in Ajustes > API. An app acts either as a service on behalf of a named member (X-On-Behalf-Of) or as the person who authorized it (OAuth 2.0 authorization code with PKCE). It can never do more than that person can do. Sandbox keys (aiwk_test_...) answer with sample data and never touch real work."
+ },
+ "servers": [
+  {
+   "url": "/api/public/v1"
+  }
+ ],
+ "tags": [
+  {
+   "name": "API"
+  },
+  {
+   "name": "Files"
+  },
+  {
+   "name": "Approvals"
+  },
+  {
+   "name": "Webhooks"
+  }
+ ],
+ "paths": {
+  "/agents": {
+   "get": {
+    "summary": "List the agents",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "agents:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "agents:read"
+      ]
+     }
+    ],
+    "x-required-scope": "agents:read",
+    "responses": {
+     "200": {
+      "description": "The agents",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Agent"
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/requests": {
+   "get": {
+    "summary": "List requests",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "requests:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "requests:read"
+      ]
+     }
+    ],
+    "x-required-scope": "requests:read",
+    "responses": {
+     "200": {
+      "description": "Requests",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Request"
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   },
+   "post": {
+    "summary": "Submit a request to the company's agents",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "requests:write"
+      ]
+     },
+     {
+      "oauth2": [
+       "requests:write"
+      ]
+     }
+    ],
+    "x-required-scope": "requests:write",
+    "responses": {
+     "202": {
+      "description": "Accepted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RequestAccepted"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "text"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "budget_cap_usd": {
+          "type": "number",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/requests/{id}": {
+   "get": {
+    "summary": "Read a request",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "requests:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "requests:read"
+      ]
+     }
+    ],
+    "x-required-scope": "requests:read",
+    "responses": {
+     "200": {
+      "description": "The request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Request"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/requests/{id}/trace": {
+   "get": {
+    "summary": "The trace of a request: who asked, which agent answered and why, tools, approvals, deliverable",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "traces:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "traces:read"
+      ]
+     }
+    ],
+    "x-required-scope": "traces:read",
+    "responses": {
+     "200": {
+      "description": "The trace",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TraceEnvelope"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ]
+   }
+  },
+  "/chat": {
+   "post": {
+    "summary": "Ask the assistant as a person (the same router as the employee chat)",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "chat:write"
+      ]
+     },
+     {
+      "oauth2": [
+       "chat:write"
+      ]
+     }
+    ],
+    "x-required-scope": "chat:write",
+    "responses": {
+     "200": {
+      "description": "The answer, or accepted when it is still running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatAnswer"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "text"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "office_id": {
+          "type": "string",
+          "description": "Restrict to one department (must be allowed for the app)"
+         },
+         "wait_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/deliverables": {
+   "get": {
+    "summary": "List deliverables (reports of finished requests)",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "deliverables:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "deliverables:read"
+      ]
+     }
+    ],
+    "x-required-scope": "deliverables:read",
+    "responses": {
+     "200": {
+      "description": "Deliverables",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Deliverable"
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/deliverables/{id}": {
+   "get": {
+    "summary": "Read a deliverable",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "deliverables:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "deliverables:read"
+      ]
+     }
+    ],
+    "x-required-scope": "deliverables:read",
+    "responses": {
+     "200": {
+      "description": "The deliverable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deliverable"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/reports": {
+   "get": {
+    "summary": "List reports (legacy name of deliverables)",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "reports:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "reports:read"
+      ]
+     }
+    ],
+    "x-required-scope": "reports:read",
+    "responses": {
+     "200": {
+      "description": "Reports",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Deliverable"
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/reports/{id}": {
+   "get": {
+    "summary": "Read a report (legacy name of deliverables)",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "reports:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "reports:read"
+      ]
+     }
+    ],
+    "x-required-scope": "reports:read",
+    "responses": {
+     "200": {
+      "description": "The report",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deliverable"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/files": {
+   "get": {
+    "summary": "List files of the drive the acting person can see",
+    "tags": [
+     "Files"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "files:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "files:read"
+      ]
+     }
+    ],
+    "x-required-scope": "files:read",
+    "responses": {
+     "200": {
+      "description": "Files"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "name": "path",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ]
+   },
+   "post": {
+    "summary": "Upload files as the acting person (multipart)",
+    "tags": [
+     "Files"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "files:write"
+      ]
+     },
+     {
+      "oauth2": [
+       "files:write"
+      ]
+     }
+    ],
+    "x-required-scope": "files:write",
+    "responses": {
+     "201": {
+      "description": "Created"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ]
+   }
+  },
+  "/files/{id}": {
+   "get": {
+    "summary": "Metadata of a file",
+    "tags": [
+     "Files"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "files:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "files:read"
+      ]
+     }
+    ],
+    "x-required-scope": "files:read",
+    "responses": {
+     "200": {
+      "description": "The file"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ]
+   }
+  },
+  "/files/{id}/content": {
+   "get": {
+    "summary": "Download a file",
+    "tags": [
+     "Files"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "files:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "files:read"
+      ]
+     }
+    ],
+    "x-required-scope": "files:read",
+    "responses": {
+     "200": {
+      "description": "The bytes of the file",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "x-acts-as-person": true,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/OnBehalfOf"
+     }
+    ]
+   }
+  },
+  "/approvals": {
+   "get": {
+    "summary": "Pending approvals",
+    "tags": [
+     "Approvals"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "approvals:decide"
+      ]
+     },
+     {
+      "oauth2": [
+       "approvals:decide"
+      ]
+     }
+    ],
+    "x-required-scope": "approvals:decide",
+    "responses": {
+     "200": {
+      "description": "Approvals",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Approval"
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/approvals/{id}/decision": {
+   "post": {
+    "summary": "Decide an approval on behalf of a named approver (segregation of duties applies)",
+    "tags": [
+     "Approvals"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "approvals:decide"
+      ]
+     },
+     {
+      "oauth2": [
+       "approvals:decide"
+      ]
+     }
+    ],
+    "x-required-scope": "approvals:decide",
+    "responses": {
+     "200": {
+      "description": "The approval",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Approval"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "decision"
+        ],
+        "properties": {
+         "decision": {
+          "enum": [
+           "approve",
+           "reject"
+          ]
+         },
+         "note": {
+          "type": "string"
+         },
+         "external_ref": {
+          "type": "string"
+         },
+         "email": {
+          "type": "string"
+         },
+         "scim_id": {
+          "type": "string"
+         },
+         "approval_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/usage": {
+   "get": {
+    "summary": "Usage and cost",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "usage:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "usage:read"
+      ]
+     }
+    ],
+    "x-required-scope": "usage:read",
+    "responses": {
+     "200": {
+      "description": "Usage"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/metrics": {
+   "get": {
+    "summary": "Prometheus metrics for the company's own monitoring",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "usage:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "usage:read"
+      ]
+     }
+    ],
+    "x-required-scope": "usage:read",
+    "responses": {
+     "200": {
+      "description": "Prometheus text format",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    }
+   }
+  },
+  "/agent-identity/introspect": {
+   "post": {
+    "summary": "Check the identity token of an agent that calls one of your systems",
+    "tags": [
+     "API"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "agents:read"
+      ]
+     },
+     {
+      "oauth2": [
+       "agents:read"
+      ]
+     }
+    ],
+    "x-required-scope": "agents:read",
+    "responses": {
+     "200": {
+      "description": "The identity"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string"
+         },
+         "audience": {
+          "type": "string"
+         },
+         "consume": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "webhooks": {
+  "request.done": {
+   "post": {
+    "summary": "A request finished",
+    "tags": [
+     "Webhooks"
+    ],
+    "description": "Signed with HMAC-SHA256. Header X-AIWOS-Signature: t=<unix seconds>,v1=<hex hmac of \"<t>.<raw body>\">. Reject a timestamp older than 5 minutes and remember X-AIWOS-Delivery to ignore a replay. Failed deliveries are retried with exponential backoff (up to 7 attempts).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "type",
+         "created_at",
+         "org_id",
+         "data"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "org_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Acknowledged (any 2xx). Anything else is retried."
+     }
+    }
+   }
+  },
+  "approval.requested": {
+   "post": {
+    "summary": "An approval needs a person",
+    "tags": [
+     "Webhooks"
+    ],
+    "description": "Signed with HMAC-SHA256. Header X-AIWOS-Signature: t=<unix seconds>,v1=<hex hmac of \"<t>.<raw body>\">. Reject a timestamp older than 5 minutes and remember X-AIWOS-Delivery to ignore a replay. Failed deliveries are retried with exponential backoff (up to 7 attempts).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "type",
+         "created_at",
+         "org_id",
+         "data"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "org_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Acknowledged (any 2xx). Anything else is retried."
+     }
+    }
+   }
+  },
+  "approval.decided": {
+   "post": {
+    "summary": "An approval was approved or rejected",
+    "tags": [
+     "Webhooks"
+    ],
+    "description": "Signed with HMAC-SHA256. Header X-AIWOS-Signature: t=<unix seconds>,v1=<hex hmac of \"<t>.<raw body>\">. Reject a timestamp older than 5 minutes and remember X-AIWOS-Delivery to ignore a replay. Failed deliveries are retried with exponential backoff (up to 7 attempts).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "type",
+         "created_at",
+         "org_id",
+         "data"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "org_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Acknowledged (any 2xx). Anything else is retried."
+     }
+    }
+   }
+  },
+  "report.created": {
+   "post": {
+    "summary": "A report was created (legacy name)",
+    "tags": [
+     "Webhooks"
+    ],
+    "description": "Signed with HMAC-SHA256. Header X-AIWOS-Signature: t=<unix seconds>,v1=<hex hmac of \"<t>.<raw body>\">. Reject a timestamp older than 5 minutes and remember X-AIWOS-Delivery to ignore a replay. Failed deliveries are retried with exponential backoff (up to 7 attempts).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "type",
+         "created_at",
+         "org_id",
+         "data"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "org_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Acknowledged (any 2xx). Anything else is retried."
+     }
+    }
+   }
+  },
+  "deliverable.ready": {
+   "post": {
+    "summary": "A deliverable is ready to read",
+    "tags": [
+     "Webhooks"
+    ],
+    "description": "Signed with HMAC-SHA256. Header X-AIWOS-Signature: t=<unix seconds>,v1=<hex hmac of \"<t>.<raw body>\">. Reject a timestamp older than 5 minutes and remember X-AIWOS-Delivery to ignore a replay. Failed deliveries are retried with exponential backoff (up to 7 attempts).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "type",
+         "created_at",
+         "org_id",
+         "data"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "org_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Acknowledged (any 2xx). Anything else is retried."
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "apiKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "App key aiwk_live_... or aiwk_test_... (sandbox), or a legacy API token"
+   },
+   "oauth2": {
+    "type": "oauth2",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "/oauth/consent",
+      "tokenUrl": "/api/public/oauth/token",
+      "refreshUrl": "/api/public/oauth/token",
+      "scopes": {
+       "requests:read": "Read requests",
+       "requests:write": "Submit requests",
+       "chat:write": "Ask the assistant",
+       "deliverables:read": "Read deliverables",
+       "files:read": "Read files",
+       "files:write": "Upload files",
+       "approvals:decide": "Decide approvals",
+       "traces:read": "Read traces",
+       "agents:read": "List agents",
+       "usage:read": "Read usage"
+      }
+     }
+    },
+    "description": "PKCE (S256) is mandatory; there are no client secrets."
+   }
+  },
+  "parameters": {
+   "OnBehalfOf": {
+    "name": "X-On-Behalf-Of",
+    "in": "header",
+    "required": false,
+    "schema": {
+     "type": "string"
+    },
+    "description": "E-mail of the member a service key acts for. Needed by service keys on the routes that act as a person; the app must be allowed to act on behalf, the person must be a member who is not an administrator (unless listed), and every call is audited with app and person. Not needed with an OAuth token."
+   }
+  },
+  "responses": {
+   "Unauthorized": {
+    "description": "Missing, invalid, expired or revoked credential",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Forbidden": {
+    "description": "The credential lacks the scope, or the person cannot do it",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "RateLimited": {
+    "description": "Too many requests; wait Retry-After seconds",
+    "headers": {
+     "Retry-After": {
+      "schema": {
+       "type": "integer"
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    }
+   },
+   "Agent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string"
+     }
+    }
+   },
+   "Request": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     }
+    }
+   },
+   "RequestAccepted": {
+    "type": "object",
+    "required": [
+     "request_id"
+    ],
+    "properties": {
+     "request_id": {
+      "type": "string"
+     }
+    }
+   },
+   "ChatAnswer": {
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "properties": {
+     "status": {
+      "enum": [
+       "answered",
+       "accepted",
+       "refused"
+      ]
+     },
+     "agent": {
+      "type": "string",
+      "description": "Which agent replied"
+     },
+     "answer": {
+      "type": "string"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "request_id": {
+      "type": "string",
+      "description": "Use it to read the trace"
+     },
+     "code": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "Deliverable": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "request_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     }
+    }
+   },
+   "Approval": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "risk": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     }
+    }
+   },
+   "TraceEnvelope": {
+    "type": "object",
+    "properties": {
+     "trace": {
+      "type": "object"
+     },
+     "access": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

@@ -47,6 +47,9 @@ type PolicyService struct {
 	// that is not internal work, whatever the agent's level (internal/deptdefaults). An error means "unknown": the
 	// action goes to a human.
 	NothingLeaves func(ctx context.Context, org, agentID string) (bool, error)
+	// SalesGuard (optional) refuses the lines of a quote whose price the price list does not back: expired, unknown or
+	// below the floor (internal/pricelist, ventas-y-servicio.md C2). It only denies; it never allows.
+	SalesGuard func(ctx context.Context, org, office string, in PolicyInput) (deny bool, rule, reason string)
 
 	mu   sync.Mutex
 	orgs map[string]*orgPolicy
@@ -56,6 +59,8 @@ type PolicyService struct {
 	// access: the requester resolver, the resource labeler and the rules cache of the RBAC + ABAC access rules
 	// (access_flow.go). It has its own lock because Decide holds mu while it builds the subject.
 	access accessCache
+	// memCommits is the ledger of commitments of the authority matrix when there is no Counters store.
+	memCommits map[string][]commitRecord
 }
 
 // SetScopeResolver installs how to find the project and batch of a request (nil disables project/batch scopes).
@@ -93,6 +98,8 @@ type PolicyInput struct {
 	Args        map[string]any
 	Risk        string
 	RequestedBy string // the human on whose behalf the agent acts ("" in demo mode)
+	// TaskID is the task the request belongs to (the ledger of commitments of the authority matrix).
+	TaskID string
 
 	// project and batch of the request (filled by prepare from the run's context; scope permissions only).
 	projectID, batchID string
@@ -112,12 +119,14 @@ type PolicyVerdict struct {
 	NoSelfApproval    bool
 	// ApproverKind/ApproverRef are who the matching rule names as approver ("" = the default of the agent's
 	// department); DeadlineHours is the business time each level has before the approval goes up.
-	ApproverKind  string
-	ApproverRef   string
+	ApproverKind string
+	ApproverRef  string
+	// Chain: one approver per level, in order (the authority matrix); empty for a plain approval.
+	Chain         []domain.ApprovalLevel
 	DeadlineHours int
 	Autonomy      string
-	ArgsHash          string
-	Amount            *float64
+	ArgsHash      string
+	Amount        *float64
 }
 
 // Allowed, NeedsApproval and Denied are convenience predicates.
@@ -329,8 +338,21 @@ func callOf(in PolicyInput) policy.ToolCall {
 	return policy.ToolCall{Tool: in.Tool, Action: in.Action, Args: in.Args, Risk: in.Risk}
 }
 
-// Decide returns the verdict for one tool request.
+// Decide returns the verdict for one tool request. A price that the company's price list refuses (expired, unknown,
+// below the floor) is denied whatever else the rules said (salesguard.go).
 func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdict {
+	v := p.decide(ctx, in)
+	if p.SalesGuard != nil && !v.Denied() && !policy.IsReadOnly(in.Action) {
+		org := OrgFrom(ctx, p.Cfg.OrgID)
+		if deny, rule, why := p.SalesGuard(ctx, org, RequestOfficeFrom(ctx), in); deny {
+			v.Effect, v.RuleID, v.Reason = string(policy.EffectDeny), rule, why
+			v.Trace = append(v.Trace, rule)
+		}
+	}
+	return v
+}
+
+func (p *PolicyService) decide(ctx context.Context, in PolicyInput) PolicyVerdict {
 	org := OrgFrom(ctx, p.Cfg.OrgID)
 	v := PolicyVerdict{Effect: string(policy.EffectAllow), RequiredApprovals: 1, Source: "baseline", Autonomy: in.Agent.Autonomy}
 	id, call := identityOf(org, in), callOf(in)
@@ -361,6 +383,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	if !applies(rules, in.Agent.ID) {
 		applyPricing(&v, rules.Governance, in) // discount and margin rules apply to every company, with their defaults
+		p.applyAuthority(ctx, org, &v, rules.Governance, in)
 		v.NoSelfApproval = v.NeedsApproval() && rules.Governance.SelfApprovalForbidden()
 		return v
 	}
@@ -399,6 +422,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		v.ApproverKind, v.ApproverRef, v.DeadlineHours = string(req.Approver.Kind), req.Approver.Ref, req.DeadlineHours
 	}
 	applyPricing(&v, rules.Governance, in)
+	p.applyAuthority(ctx, org, &v, rules.Governance, in)
 	return v
 }
 
@@ -415,6 +439,9 @@ func applyPricing(v *PolicyVerdict, g *policy.Governance, in PolicyInput) {
 	}
 	if v.Allowed() {
 		v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), pc.Rule, pc.Reason
+		if pc.Card != "" {
+			v.Reason += "\n" + pc.Card
+		}
 		v.RequiredApprovals, v.NoSelfApproval = max(v.RequiredApprovals, 1), g.SelfApprovalForbidden()
 	}
 	v.Trace = append(v.Trace, pc.Rule)

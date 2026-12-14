@@ -4,6 +4,47 @@
   "requests": [
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Cotizaciones",
+              "help": "Elige el archivo con las cotizaciones que se van a comparar."
+            },
+            "en": {
+              "label": "Quotes",
+              "help": "Pick the file with the quotes to compare."
+            },
+            "pt": {
+              "label": "Cotações",
+              "help": "Escolha o arquivo com as cotações a comparar."
+            }
+          }
+        },
+        {
+          "name": "producto",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Producto o servicio",
+              "help": "Qué se compra o se pide, por ejemplo: laptops de 14 pulgadas."
+            },
+            "en": {
+              "label": "Product or service",
+              "help": "What is being bought or requested, for example: 14-inch laptops."
+            },
+            "pt": {
+              "label": "Produto ou serviço",
+              "help": "O que se compra ou se pede, por exemplo: notebooks de 14 polegadas."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Comparar cotizaciones de proveedores",
@@ -21,6 +62,47 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "orden",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Orden de compra",
+              "help": "Número de la orden, por ejemplo: OC-2210."
+            },
+            "en": {
+              "label": "Purchase order",
+              "help": "Order number, for example: PO-2210."
+            },
+            "pt": {
+              "label": "Ordem de compra",
+              "help": "Número da ordem, por exemplo: OC-2210."
+            }
+          }
+        },
+        {
+          "name": "carpeta",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Carpeta de entrega y factura",
+              "help": "Elige la carpeta con la nota de entrega y la factura."
+            },
+            "en": {
+              "label": "Delivery and invoice folder",
+              "help": "Pick the folder with the delivery note and the invoice."
+            },
+            "pt": {
+              "label": "Pasta de entrega e fatura",
+              "help": "Escolha a pasta com a nota de entrega e a fatura."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Cruce de orden, entrega y factura",
@@ -38,6 +120,49 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "producto",
+          "type": "text",
+          "required": true,
+          "max_len": 160,
+          "i18n": {
+            "es": {
+              "label": "Producto o servicio",
+              "help": "Qué se compra o se pide, por ejemplo: laptops de 14 pulgadas."
+            },
+            "en": {
+              "label": "Product or service",
+              "help": "What is being bought or requested, for example: 14-inch laptops."
+            },
+            "pt": {
+              "label": "Produto ou serviço",
+              "help": "O que se compra ou se pede, por exemplo: notebooks de 14 polegadas."
+            }
+          }
+        },
+        {
+          "name": "cantidad",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 100000000,
+          "i18n": {
+            "es": {
+              "label": "Cantidad",
+              "help": "Cuántas unidades se piden. Un número mayor que cero."
+            },
+            "en": {
+              "label": "Quantity",
+              "help": "How many units are requested. A number above zero."
+            },
+            "pt": {
+              "label": "Quantidade",
+              "help": "Quantas unidades são pedidas. Um número maior que zero."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Solicitud de cotización",
@@ -55,6 +180,48 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "proveedor",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proveedor",
+              "help": "Nombre del proveedor, como aparece en el contrato o en el registro de proveedores."
+            },
+            "en": {
+              "label": "Supplier",
+              "help": "Name of the supplier, as in the contract or the supplier register."
+            },
+            "pt": {
+              "label": "Fornecedor",
+              "help": "Nome do fornecedor, como aparece no contrato ou no cadastro de fornecedores."
+            }
+          }
+        },
+        {
+          "name": "cotizacion",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "i18n": {
+            "es": {
+              "label": "Cotización",
+              "help": "Número de la cotización aprobada."
+            },
+            "en": {
+              "label": "Quote",
+              "help": "Number of the approved quote."
+            },
+            "pt": {
+              "label": "Cotação",
+              "help": "Número da cotação aprovada."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Borrador de orden de compra",
@@ -72,6 +239,28 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "proveedor",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proveedor",
+              "help": "Nombre del proveedor, como aparece en el contrato o en el registro de proveedores."
+            },
+            "en": {
+              "label": "Supplier",
+              "help": "Name of the supplier, as in the contract or the supplier register."
+            },
+            "pt": {
+              "label": "Fornecedor",
+              "help": "Nome do fornecedor, como aparece no contrato ou no cadastro de fornecedores."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Alta de un proveedor nuevo",
@@ -89,6 +278,27 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Órdenes abiertas",
+              "help": "Elige el archivo con las órdenes de compra abiertas y sus fechas de entrega."
+            },
+            "en": {
+              "label": "Open orders",
+              "help": "Pick the file with the open purchase orders and their delivery dates."
+            },
+            "pt": {
+              "label": "Ordens abertas",
+              "help": "Escolha o arquivo com as ordens de compra abertas e suas datas de entrega."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Entregas atrasadas de proveedores",
@@ -106,6 +316,47 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Contrato",
+              "help": "Elige el contrato con el proveedor."
+            },
+            "en": {
+              "label": "Contract",
+              "help": "Pick the contract with the supplier."
+            },
+            "pt": {
+              "label": "Contrato",
+              "help": "Escolha o contrato com o fornecedor."
+            }
+          }
+        },
+        {
+          "name": "proveedor",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Proveedor",
+              "help": "Nombre del proveedor, como aparece en el contrato o en el registro de proveedores."
+            },
+            "en": {
+              "label": "Supplier",
+              "help": "Name of the supplier, as in the contract or the supplier register."
+            },
+            "pt": {
+              "label": "Fornecedor",
+              "help": "Nome do fornecedor, como aparece no contrato ou no cadastro de fornecedores."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Revisión de un contrato con proveedor",
@@ -123,6 +374,47 @@
     },
     {
       "agent_role": "procurement",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Gasto de la categoría",
+              "help": "Elige el archivo con las compras de la categoría en los últimos meses."
+            },
+            "en": {
+              "label": "Category spend",
+              "help": "Pick the file with the category's purchases over the last months."
+            },
+            "pt": {
+              "label": "Gasto da categoria",
+              "help": "Escolha o arquivo com as compras da categoria nos últimos meses."
+            }
+          }
+        },
+        {
+          "name": "categoria",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Categoría",
+              "help": "Categoría de compra, por ejemplo: papelería o transporte."
+            },
+            "en": {
+              "label": "Category",
+              "help": "Purchase category, for example: stationery or freight."
+            },
+            "pt": {
+              "label": "Categoria",
+              "help": "Categoria de compra, por exemplo: papelaria ou transporte."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan de ahorro de una categoría",

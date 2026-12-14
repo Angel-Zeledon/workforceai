@@ -4,7 +4,9 @@ package api
 import (
 	"aiworkforce/backend/internal/byok"
 	"aiworkforce/backend/internal/channels"
+	"aiworkforce/backend/internal/contentops"
 	"aiworkforce/backend/internal/dataguard"
+	"aiworkforce/backend/internal/directionops"
 	"aiworkforce/backend/internal/docassets"
 	"aiworkforce/backend/internal/holding"
 	"aiworkforce/backend/internal/m365"
@@ -52,6 +54,7 @@ import (
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/deptdefaults"
+	"aiworkforce/backend/internal/deptstart"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/dlp"
@@ -69,8 +72,10 @@ import (
 	"aiworkforce/backend/internal/extractions"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
+	"aiworkforce/backend/internal/finreport"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/glossary"
+	"aiworkforce/backend/internal/gmailaddon"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/hrlegal"
@@ -100,8 +105,10 @@ import (
 	"aiworkforce/backend/internal/projects"
 	"aiworkforce/backend/internal/projectteams"
 	"aiworkforce/backend/internal/promotion"
+	"aiworkforce/backend/internal/publicapi"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reconreview"
 	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
@@ -127,6 +134,8 @@ type Deps struct {
 	Cfg       application.Config
 	Queries   *application.Queries
 	Orch      *application.Orchestrator
+	// ReceiptOCR reads photos of receipts for the expense review (nil = the orchestrator's OCR).
+	ReceiptOCR application.OCRRuntime
 	Approvals *application.Approvals
 	// Standing serves "always allow this kind of action in this project" (standing.go). Optional.
 	Standing *application.StandingService
@@ -268,6 +277,10 @@ type Deps struct {
 	Pilots *pilots.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
+	// DeptStart serves the first week, the practice mode, the success criteria and the champions (dept_start.go). Optional.
+	DeptStart deptstart.Store
+	// DeptMetrics measures the success criteria with the data the platform keeps, never with practice work. Optional.
+	DeptMetrics pilots.Metrics
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
 	RequestLibrary requestlib.Store
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
@@ -282,6 +295,9 @@ type Deps struct {
 	HouseRules *houserules.Service
 	// DocTemplates and Glossary serve /doc-templates and /glossary (doc_templates.go): «Mi plantilla» and the words of each department. Optional.
 	DocTemplates *doctemplate.Service
+	// FinMappings and ReconReviews serve /finance/bank-mappings and /finance/reviews (finreport.go). Optional.
+	FinMappings  finreport.Mappings
+	ReconReviews *reconreview.Service
 	Glossary     *glossary.Service
 	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
@@ -318,6 +334,10 @@ type Deps struct {
 	DLP *dlp.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
+	// Content serves the claim library, brand voice, editorial calendar, AI-content register and comment classifier
+	// (bizwork.go); Direction the agreements, OKR, portfolio, board packs and budget capture. Optional.
+	Content   *contentops.Service
+	Direction *directionops.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
 	Goals *goals.Service
 	// FileComments serves the comments anchored to a passage of a file and the request "change this passage" (F7, drive_comments.go). Optional.
@@ -407,6 +427,8 @@ type Deps struct {
 	DeskLibrary desk.Library
 	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
 	Xreq *xreq.Service
+	// Sales (optional) groups the services of Sales and Customer Service (sales_service.go); nil leaves the routes off.
+	Sales *SalesHub
 	// Membership (kinds of person, sponsors, end dates, secondary departments), Teams (cross-department project teams) and
 	// Shared (departments marked as shared services) are structure.go; nil leaves their routes off. PrimaryOffice (optional)
 	// is the department of a person in the org chart.
@@ -435,6 +457,13 @@ type Deps struct {
 	// Slack serves the two-way Slack channel for humans (slack_mount.go): the signed public request URLs, the
 	// settings card and the account link. Optional: nil leaves the routes unmounted.
 	Slack *slackapp.Service
+	// Gmail serves the Gmail add-on (gmail_mount.go): the identity-token authenticated calls of the side panel and the
+	// settings card. Optional: nil leaves the routes unmounted.
+	Gmail *gmailaddon.Service
+	// PublicApps are the apps of the public API (public_apps.go); PublicDirectory resolves the person a service key acts
+	// for. Optional: nil leaves them off (the legacy API tokens keep working).
+	PublicApps      *publicapi.Service
+	PublicDirectory publicapi.Directory
 	// VendorIntegrations is the v1 switch of vendor-specific integrations (VENDOR_INTEGRATIONS, internal/integrations):
 	// it gates the Slack channel routes and is reported to the UI in GET /org/settings. nil = every vendor
 	// integration on (package tests); the server always sets it (default off).
@@ -474,6 +503,13 @@ func NewRouter(d Deps) http.Handler {
 	if d.M365 != nil {
 		d.M365.Assistant = m365Assistant{s} // the router of /asistente run as a person (m365.go)
 	}
+	// The channels that bring a person's question in answer through the same router as the employee chat.
+	if d.Slack != nil {
+		d.Slack.Ask = s.EntryAsker()
+	}
+	if d.Gmail != nil {
+		d.Gmail.Ask, d.Gmail.Requests, d.Gmail.Files = s.EntryAsker(), s.EntryRequester(), s.EntryDeliverables()
+	}
 	s.upgrader = websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: s.checkOrigin}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer, s.cors)
@@ -511,6 +547,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
 		s.mountM365Public(r)      // Microsoft 365: the Teams bot endpoint and the Office add-ins (m365.go)
+		s.mountGmailPublic(r)     // Gmail add-on: calls authenticated by the Google identity token of the person
 		s.mountMeetingsPublic(r)  // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)    // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)   // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
@@ -554,6 +591,8 @@ func NewRouter(d Deps) http.Handler {
 			s.mountControls(r)
 			s.mountProjects(r)
 			s.mountGoals(r)
+			s.mountContentOps(r)
+			s.mountDirectionOps(r)
 			s.mountProjectInputs(r)
 			s.mountStanding(r)
 			s.mountInitiative(r)
@@ -596,6 +635,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentIntake(r)    // ficha of the agent: purpose, data, risk, go-live approval, inventory export (agent_intake.go)
 			s.mountAgentTenure(r)    // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r)        // training centre: progress, exams and Mi equipo (academy.go)
+			s.mountDeptStart(r)      // first week, practice mode, success criteria, champions (dept_start.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r)    // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r)   // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
@@ -626,9 +666,11 @@ func NewRouter(d Deps) http.Handler {
 			s.mountChannels(r)   // entry points: admin routes (channels.go)
 			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
-			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
-			s.mountSlack(r)  // Slack channel: settings card and account link
-			s.mountM365(r)   // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
+			s.mountNotify(r)     // approvals-notify: channel settings, plan usage, daily goal
+			s.mountSlack(r)      // Slack channel: settings card and account link
+			s.mountM365(r)       // Microsoft 365: tenant, Teams app and add-in manifests (m365.go)
+			s.mountGmail(r)      // Gmail add-on: settings card
+			s.mountPublicApps(r) // apps of the public API: keys, scopes, OAuth consent
 			s.mountV2(r)
 			s.mountQuestions(r)     // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r)   // monthly quota per person (person_quota.go)
@@ -642,6 +684,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)
 			s.mountDesk(r)          // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)          // requests to another department (xreq.go)
+			s.mountSales(r)         // Sales and Customer Service: price lists, CRM, cases, knowledge, complaints (sales_service.go)
 			s.mountStructure(r)     // kinds of person, matrix, project teams, shared services (structure.go)
 			s.mountAgentChange(r)   // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)      // "Te necesitan": one list of what waits for the person (needs_you.go)

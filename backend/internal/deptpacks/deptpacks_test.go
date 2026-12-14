@@ -9,14 +9,14 @@ import (
 	"aiworkforce/backend/internal/roles"
 )
 
-// The standard departments of a company each have a pack (marketing, direction and education do not).
-var standard = []string{"accounting", "hr", "legal", "operations", "procurement", "sales", "support"}
+// The standard departments of a company each have a pack (education and the generic department do not).
+var standard = []string{"accounting", "direction", "hr", "it_support", "legal", "marketing", "operations", "procurement", "sales", "support"}
 
 func TestEveryStandardDepartmentHasAPack(t *testing.T) {
 	if got := Keys(); !slices.Equal(got, standard) {
 		t.Fatalf("packs = %v, want %v", got, standard)
 	}
-	for _, k := range []string{"marketing", "direction", "education", "other", "nope"} {
+	for _, k := range []string{"education", "other", "nope"} {
 		if _, ok := For(k); ok {
 			t.Fatalf("%s must not have a pack", k)
 		}
@@ -32,7 +32,7 @@ func TestPacksAreCompleteInEveryLanguage(t *testing.T) {
 		}
 		for _, loc := range Locales {
 			rs, ts := p.Requests(loc), p.Tasks(loc)
-			if len(rs) < 5 || len(rs) > 8 || len(ts) < 3 || len(ts) > 5 {
+			if len(rs) < MinRequests || len(rs) > MaxRequests || len(ts) < 3 || len(ts) > 5 {
 				t.Fatalf("%s/%s: %d requests, %d tasks", k, loc, len(rs), len(ts))
 			}
 			// the department has its own folder tree, not the generic Documents/Policies one
@@ -56,6 +56,35 @@ func TestPacksAreCompleteInEveryLanguage(t *testing.T) {
 	}
 }
 
+// Every request is a guided form: one typed field per blank, with label and help in each language, and no field of a
+// type the form cannot check (the blanks are never left as free text where a better type exists).
+func TestEveryRequestIsAGuidedForm(t *testing.T) {
+	for _, k := range Keys() {
+		p, _ := For(k)
+		kinds := map[string]bool{}
+		for _, loc := range Locales {
+			for _, r := range p.Requests(loc) {
+				if len(r.Fields) != len(requestlib.Fields(r.Text)) {
+					t.Fatalf("%s/%s: %q has %d fields for %d blanks", k, loc, r.Title, len(r.Fields), len(requestlib.Fields(r.Text)))
+				}
+				for _, f := range r.Fields {
+					if f.Label == "" || f.Help == "" || f.Label == f.Name {
+						t.Fatalf("%s/%s: %q field %s has no words", k, loc, r.Title, f.Name)
+					}
+					kinds[f.Type] = true
+				}
+				// the same schema the library validates when a leader saves it
+				if _, err := requestlib.Clean(requestlib.Input{Title: r.Title, Text: r.Text, Schema: r.Fields}); err != nil {
+					t.Fatalf("%s/%s: %q: %v", k, loc, r.Title, err)
+				}
+			}
+		}
+		if !kinds[requestlib.FieldFile] || len(kinds) < 3 {
+			t.Fatalf("%s: the forms only use %v: a form with files and other types, not only text", k, kinds)
+		}
+	}
+}
+
 // Every specialty of a department brings default skills, and they are the ones the department actually needs.
 func TestPackSkillsCoverWhatTheDepartmentNeeds(t *testing.T) {
 	must := map[string][]string{
@@ -66,6 +95,8 @@ func TestPackSkillsCoverWhatTheDepartmentNeeds(t *testing.T) {
 		"operations":  {"supplier-evaluation", "purchase-order-draft", "vendor-comparison"},
 		"procurement": {"vendor-comparison", "purchase-order-draft", "supplier-evaluation", "rfq-request"},
 		"support":     {"support-reply", "escalation-summary", "complaint-handling", "faq-builder"},
+		"marketing":   {"brand-voice-guide", "marketing-campaign-plan", "social-media-post"},
+		"it_support":  {"it-access-request-review", "change-request", "knowledge-base-article"},
 	}
 	for k, want := range must {
 		p, _ := For(k)

@@ -23,8 +23,14 @@ const (
 	ProfLegal     = "legal"
 	ProfSupport   = "support"
 	ProfDirection = "direction"
-	ProfOps       = "operations"
-	ProfIT        = "it"
+	// Compras, Ventas, Operaciones, Marketing y TI: the keys of internal/roles/professions.go. A department kind whose
+	// cycle is still missing (treasury, compliance, quality/EHS) adds its file in templates/ and its words in
+	// professionWords (service.go): nothing else has to change.
+	ProfProcurement = "procurement"
+	ProfSales       = "sales"
+	ProfOperations  = "operations"
+	ProfMarketing   = "marketing"
+	ProfIT          = "it_support"
 )
 
 // Audiences of a task: who gets it as a suggestion in the chat.

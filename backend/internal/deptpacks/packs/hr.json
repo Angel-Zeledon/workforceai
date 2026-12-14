@@ -4,6 +4,66 @@
   "requests": [
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "carpeta",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Carpeta de currículos",
+              "help": "Elige la carpeta con los currículos de los candidatos."
+            },
+            "en": {
+              "label": "Résumé folder",
+              "help": "Pick the folder with the candidates' résumés."
+            },
+            "pt": {
+              "label": "Pasta de currículos",
+              "help": "Escolha a pasta com os currículos dos candidatos."
+            }
+          }
+        },
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "requisitos",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Requisitos",
+              "help": "Lo que debe tener la persona: experiencia, estudios, habilidades. Puedes pegar la descripción del puesto."
+            },
+            "en": {
+              "label": "Requirements",
+              "help": "What the person must have: experience, studies, skills. You can paste the job description."
+            },
+            "pt": {
+              "label": "Requisitos",
+              "help": "O que a pessoa deve ter: experiência, formação, habilidades. Você pode colar a descrição do cargo."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Filtrar candidatos para una vacante",
@@ -21,6 +81,67 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "nombre",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Nombre",
+              "help": "Nombre completo de la persona."
+            },
+            "en": {
+              "label": "Name",
+              "help": "Full name of the person."
+            },
+            "pt": {
+              "label": "Nome",
+              "help": "Nome completo da pessoa."
+            }
+          }
+        },
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "fecha",
+          "type": "date",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Fecha de ingreso",
+              "help": "Primer día de trabajo de la persona."
+            },
+            "en": {
+              "label": "Start date",
+              "help": "The person's first working day."
+            },
+            "pt": {
+              "label": "Data de ingresso",
+              "help": "Primeiro dia de trabalho da pessoa."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Plan de bienvenida de una persona nueva",
@@ -38,6 +159,27 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "pregunta",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Pregunta",
+              "help": "Escribe la duda tal como te la hicieron."
+            },
+            "en": {
+              "label": "Question",
+              "help": "Write the question as you were asked."
+            },
+            "pt": {
+              "label": "Pergunta",
+              "help": "Escreva a dúvida como lhe foi feita."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Responder una duda sobre una política",
@@ -55,6 +197,28 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Guía de entrevista para un puesto",
@@ -72,6 +236,47 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "puesto",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "i18n": {
+            "es": {
+              "label": "Puesto",
+              "help": "Nombre del puesto, por ejemplo: analista de cuentas por pagar."
+            },
+            "en": {
+              "label": "Job title",
+              "help": "Name of the position, for example: accounts payable analyst."
+            },
+            "pt": {
+              "label": "Cargo",
+              "help": "Nome do cargo, por exemplo: analista de contas a pagar."
+            }
+          }
+        },
+        {
+          "name": "area",
+          "type": "department",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Área",
+              "help": "Elige el departamento al que pertenece el puesto."
+            },
+            "en": {
+              "label": "Area",
+              "help": "Pick the department the position belongs to."
+            },
+            "pt": {
+              "label": "Área",
+              "help": "Escolha o departamento ao qual o cargo pertence."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Descripción de un puesto",
@@ -89,6 +294,66 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "nombre",
+          "type": "person",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Persona evaluada",
+              "help": "Elige a la persona que se evalúa."
+            },
+            "en": {
+              "label": "Person evaluated",
+              "help": "Pick the person being evaluated."
+            },
+            "pt": {
+              "label": "Pessoa avaliada",
+              "help": "Escolha a pessoa que está sendo avaliada."
+            }
+          }
+        },
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "i18n": {
+            "es": {
+              "label": "Periodo",
+              "help": "Escríbelo con año, por ejemplo: noviembre 2026 o tercer trimestre 2026."
+            },
+            "en": {
+              "label": "Period",
+              "help": "Write it with the year, for example: November 2026 or third quarter 2026."
+            },
+            "pt": {
+              "label": "Período",
+              "help": "Escreva com o ano, por exemplo: novembro de 2026 ou terceiro trimestre de 2026."
+            }
+          }
+        },
+        {
+          "name": "notas",
+          "type": "longtext",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Notas",
+              "help": "Pega aquí tus notas tal como las tienes; no hace falta ordenarlas."
+            },
+            "en": {
+              "label": "Notes",
+              "help": "Paste your notes here as they are; no need to tidy them."
+            },
+            "pt": {
+              "label": "Anotações",
+              "help": "Cole aqui suas anotações como estão; não precisa organizá-las."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Borrador de evaluación de desempeño",
@@ -106,6 +371,27 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Entrevistas de salida",
+              "help": "Elige el archivo con las notas o respuestas de las entrevistas de salida."
+            },
+            "en": {
+              "label": "Exit interviews",
+              "help": "Pick the file with the exit interview notes or answers."
+            },
+            "pt": {
+              "label": "Entrevistas de desligamento",
+              "help": "Escolha o arquivo com as anotações ou respostas das entrevistas de desligamento."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Resumen de entrevistas de salida",
@@ -123,6 +409,47 @@
     },
     {
       "agent_role": "hr",
+      "fields": [
+        {
+          "name": "mes",
+          "type": "text",
+          "required": true,
+          "max_len": 40,
+          "i18n": {
+            "es": {
+              "label": "Mes",
+              "help": "Mes y año, por ejemplo: noviembre 2026."
+            },
+            "en": {
+              "label": "Month",
+              "help": "Month and year, for example: November 2026."
+            },
+            "pt": {
+              "label": "Mês",
+              "help": "Mês e ano, por exemplo: novembro de 2026."
+            }
+          }
+        },
+        {
+          "name": "archivo",
+          "type": "file",
+          "required": true,
+          "i18n": {
+            "es": {
+              "label": "Prenómina",
+              "help": "Elige el archivo con la prenómina o el reporte de incidencias del mes."
+            },
+            "en": {
+              "label": "Pre-payroll",
+              "help": "Pick the file with the pre-payroll or the month's incidents report."
+            },
+            "pt": {
+              "label": "Pré-folha",
+              "help": "Escolha o arquivo com a pré-folha ou o relatório de ocorrências do mês."
+            }
+          }
+        }
+      ],
       "i18n": {
         "es": {
           "title": "Lista de verificación de la nómina",

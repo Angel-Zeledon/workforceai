@@ -18,6 +18,7 @@ import (
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/policy"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/counters"
@@ -247,6 +248,16 @@ func run(log *slog.Logger) error {
 			orgCfg.Policy = policySvc
 		}
 		sodSvc = &application.SoD{Store: cs, Counters: counterStore(pg), Rec: rec, OrgID: cfg.App.OrgID} // incompatible functions and closed periods
+		if authStore != nil { // the same person with two accounts is one in the ledger
+			sodSvc.Canon = func(ctx context.Context, _, person string) string {
+				u, err := authStore.UserByID(ctx, person)
+				if err != nil || u.Email == "" {
+					return ""
+				}
+				return policy.CanonEmail(u.Email)
+			}
+		}
+		sodSvc.Policy = policySvc
 		orch.SetSoD(sodSvc)
 	}
 	var auditSvc *application.AuditService
@@ -419,7 +430,10 @@ func run(log *slog.Logger) error {
 	deps.Slack = slackSvc
 	deps.DocAssets = docAssets(pg) // playbooks and PowerPoint templates of a department
 	deps.M365, deps.M365Config = m365Svc, m365Cfg
+	deps.Gmail = wireGmail(log, cfg, pg, authStore, cw.ctl, rec)             // Gmail add-on (internal/gmailaddon)
+	deps.PublicApps, deps.PublicDirectory = wirePublicApps(pg, authStore) // apps of the public API (internal/publicapi)
 	deps.Goals = goalsSvc
+	wireBizWork(&deps, pg, rec, officesSvc, ws.drive) // marketing and direction records (internal/bizrec, contentops, directionops)
 	deps.Academy = wireAcademy(log, pg, authStore)                                                      // training centre and certifications (internal/academy)
 	deps.RequestLibrary = wireRequestLibrary(pg)                                                        // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID)                              // F7: comments anchored to a passage of a file
@@ -427,7 +441,7 @@ func run(log *slog.Logger) error {
 	deps.AgentFolders = agentFolders(ws)                                                                // folder access per agent (folder_access.go)
 	orch.SetHelperFileCheck(helperFileCheck(deps.AgentFolders))                                         // temporary helpers never read what their responsible cannot
 	deps.LinkImports = wireLinkImports(ctx, cfg, log, pg, rec, cw, ws.drive, custSvc, orgLister(store)) // import from a link (single line)
-	deps.VendorIntegrations = &cfg.VendorIntegrations                                                   // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default off)
+	deps.VendorIntegrations = &cfg.VendorIntegrations                                                   // v1: vendor-specific integrations (VENDOR_INTEGRATIONS, default Slack and Gmail)
 	// Client portal (B13): read-only share links of a project with the firm's branding.
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.
@@ -478,10 +492,25 @@ func run(log *slog.Logger) error {
 	if deps.TenantData != nil && deps.Governance != nil && deps.Governance.Holds != nil {
 		deps.TenantData.Holds = deps.Governance.Holds // erasing one person respects the legal holds (tenantdata/person.go)
 	}
+	{ // Marketing and Dirección: reminders of agreements and the erasure of board-pack drafts (bizwork_jobs.go)
+		jobs := &bizJobs{log: log, dir: deps.Direction, accts: authStore, nsvc: notifySvc, psvc: pushSvc}
+		jobs.orgs, _ = store.(application.OrgLister)
+		if deps.Governance != nil {
+			jobs.holds = deps.Governance.Holds
+		}
+		jobs.start(ctx)
+	}
 	wireEvidence(log, &deps, pg, authStore) // signed audit-evidence export (compliance/platform) and the public status page (evidence.go)
 	wirePilotNotices(log, &deps, notifySvc, pushSvc, authStore, deps.TenantData)             // pilot reminders and the data handling at the end (internal/pilots)
 	wireChargeback(&deps, pg, store, rec, officesSvc)                                        // «Imputación»: allocation by cost centre (migration 1140)
-	wireXreq(ctx, log, pg, store, orch, &deps)                                               // requests to another department (internal/xreq, migration 978)
+	wireSales(ctx, log, pg, rec, &deps, policySvc, officesSvc, pushSvc, func(c context.Context) []string {
+		if pg != nil {
+			ids, _ := pg.ListOrgIDs(c)
+			return append(ids, cfg.App.OrgID)
+		}
+		return []string{cfg.App.OrgID}
+	})                                                     // Sales and Customer Service (internal/sdoc, migration 1510)
+	wireXreq(ctx, log, pg, store, orch, &deps)                                             // requests to another department (internal/xreq, migration 978)
 	wireStructure(ctx, log, pg, store, authStore, orgChartSvc, rec, officesSvc, orch, &deps, policySvc) // kinds of person, matrix, project teams, shared services (migrations 1310-1313)
 	wireMemberNotices(log, deps.Membership, authStore, notifySvc, pushSvc)                   // the sponsor is told by e-mail and push, not only in «Te necesitan»
 	wireCorporate(&deps, pg, store, rec, orch, officesSvc, auditSvc)                         // rollout by waves, invoices, annual budgets, approval SLAs (migrations 1320-1329)

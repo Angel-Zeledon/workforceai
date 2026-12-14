@@ -1,12 +1,12 @@
 package drive
 
 import (
-	"slices"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -205,7 +205,7 @@ func (a *AgentFS) runChunkSearch(ctx context.Context, agentID string, args map[s
 		return failure(err), true
 	}
 	hits := res.Hits[:0:0]
-	for _, h := range res.Hits {
+	for _, h := range a.Svc.chunksWithoutPractice(ctx, res.Hits) { // practice files only for a practice request
 		if canRead(a.zoneAll(ctx, org, sc, h.Path)) {
 			hits = append(hits, h)
 		}

@@ -71,6 +71,8 @@ type Orchestrator struct {
 	memSrc      MemorySource    // optional: long-term memory (memory_flow.go)
 	// officeScope (optional) says where an agent works for the office a request was asked from (office_scope.go).
 	officeScope OfficeScope
+	// practice (optional) marks the requests made with practice files (practice.go).
+	practice PracticeClassifier
 	// useGate (optional) is the deployment by waves (use_gate.go).
 	useGate UseGate
 	// customers (optional) scopes requests to one customer of the organization (customer.go, B12).
@@ -213,7 +215,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 		return "", err
 	}
 	now := time.Now().UTC()
-	req := domain.Request{ID: newID(), Text: text, Status: domain.RequestPlanning, CreatedAt: now, GoalID: goalID, OfficeID: office}
+	req := domain.Request{ID: newID(), Text: text, Status: domain.RequestPlanning, CreatedAt: now, GoalID: goalID, OfficeID: office, Practice: o.classifyPractice(ctx, office, text)}
 	// B12: the customer scope is stored BEFORE the request exists, so no task can ever run unscoped.
 	if err := o.linkCustomer(ctx, req.ID); err != nil {
 		return "", err
@@ -224,7 +226,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	o.initRequestCap(ctx, req.ID)
 	// who asked and from which office, for the adoption report (metadata only, never the text)
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "request.created", Entity: "request", EntityID: req.ID, RequestID: req.ID,
-		Details: map[string]any{"office": office}})
+		Details: map[string]any{"office": office, "practice": req.Practice}})
 	conv := domain.Conversation{ID: newID(), Title: truncate(text, 80), Participants: []string{"user", assistantID}, RequestID: &req.ID, LastMessageAt: now}
 	if err := o.store.CreateConversation(ctx, o.org(ctx), conv); err != nil {
 		return "", err
@@ -1150,7 +1152,9 @@ func (o *Orchestrator) decideToolRules(ctx context.Context, rs *run, t *domain.T
 		o.traceEvent(ctx, t.ID, "tool_decision", map[string]any{"tool": tr.Tool, "action": tr.Action, "effect": v.Effect, "rule_id": v.RuleID})
 		return v
 	}
-	v := o.policy.Decide(ctx, o.policyInput(rs, agent, tr))
+	in := o.policyInput(rs, agent, tr)
+	in.TaskID = t.ID
+	v := o.policy.Decide(ctx, in)
 	o.traceEvent(ctx, t.ID, "tool_decision", map[string]any{"tool": tr.Tool, "action": tr.Action, "effect": v.Effect, "rule_id": v.RuleID, "reason": v.Reason})
 	o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "policy.decision", Entity: "task", EntityID: t.ID, Details: map[string]any{
 		"tool": tr.Tool, "action": tr.Action, "risk": tr.Risk, "effect": v.Effect, "rule_id": v.RuleID, "reason": v.Reason, "source": v.Source,
@@ -1180,6 +1184,7 @@ func (o *Orchestrator) policyDenied(ctx context.Context, t *domain.Task, agent d
 func governApproval(ap *domain.Approval, rs *run, v PolicyVerdict) {
 	ap.RequiredApprovals, ap.RequiredRole, ap.NoSelfApproval, ap.PolicyRule = max(v.RequiredApprovals, 1), v.RequiredRole, v.NoSelfApproval, v.RuleID
 	ap.ApproverKind, ap.ApproverRef, ap.DeadlineHours = v.ApproverKind, v.ApproverRef, v.DeadlineHours
+	ap.Chain = v.Chain
 	ap.RequestedBy = rs.requestedBy
 }
 

@@ -76,7 +76,10 @@ type window struct {
 	n     int
 }
 
-func (l *rateLimiter) allow(key string) bool {
+func (l *rateLimiter) allow(key string, limit int) bool {
+	if limit <= 0 {
+		limit = l.limit
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -89,7 +92,7 @@ func (l *rateLimiter) allow(key string) bool {
 		return true
 	}
 	w.n++
-	return w.n <= l.limit
+	return w.n <= limit
 }
 
 func bearer(r *http.Request) string {
@@ -107,20 +110,34 @@ func (h *Handler) PublicRouter(b PublicBackend) http.Handler {
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			org, t, err := h.Tokens.Authenticate(req.Context(), bearer(req))
+			var (
+				org     string
+				t       APIToken
+				err     error
+				handled bool
+			)
+			if h.PublicAuthExtra != nil {
+				org, t, handled, err = h.PublicAuthExtra(req.Context(), bearer(req))
+			}
+			if !handled {
+				org, t, err = h.Tokens.Authenticate(req.Context(), bearer(req))
+			}
 			if err != nil {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="aiwos"`)
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid, expired or revoked token"})
 				return
 			}
-			if !rl.allow(t.ID) {
+			if !rl.allow(t.ID, t.RPM) {
 				w.Header().Set("Retry-After", "60")
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit: 120 requests per minute per token"})
+				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded: slow down and retry after the Retry-After seconds", "code": "rate_limited"})
 				return
 			}
 			ctx := context.WithValue(req.Context(), tokenCtxKey{}, t)
 			ctx = h.Env.WithOrg(ctx, org, "token:"+t.ID)
 			w.Header().Set("Cache-Control", "no-store")
+			if h.PublicIntercept != nil && h.PublicIntercept(w, req.WithContext(ctx), org, t) {
+				return
+			}
 			next.ServeHTTP(w, req.WithContext(ctx))
 		})
 	})
@@ -175,6 +192,27 @@ func (h *Handler) PublicRouter(b PublicBackend) http.Handler {
 		t, _ := TokenFrom(req.Context())
 		h.audit(req, "api.request_submitted", "request", id, map[string]any{"token_id": t.ID})
 		writeJSON(w, http.StatusAccepted, map[string]string{"request_id": id})
+	})
+	// «deliverables» is the name of reports for developers: the same data, behind the scope deliverables:read (or reports:read).
+	either := func(a, b string) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				t, _ := TokenFrom(req.Context())
+				if !HasScope(t.Scopes, a) && !HasScope(t.Scopes, b) {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": "the token lacks the scope " + a, "code": "insufficient_scope"})
+					return
+				}
+				next.ServeHTTP(w, req)
+			})
+		}
+	}
+	r.With(either("deliverables:read", ScopeReportsRead)).Get("/deliverables", func(w http.ResponseWriter, req *http.Request) {
+		v, err := b.Reports(req.Context())
+		reply(w, v, err)
+	})
+	r.With(either("deliverables:read", ScopeReportsRead)).Get("/deliverables/{id}", func(w http.ResponseWriter, req *http.Request) {
+		v, err := b.Report(req.Context(), chi.URLParam(req, "id"))
+		reply(w, v, err)
 	})
 	r.With(need(ScopeReportsRead)).Get("/reports", func(w http.ResponseWriter, req *http.Request) {
 		v, err := b.Reports(req.Context())

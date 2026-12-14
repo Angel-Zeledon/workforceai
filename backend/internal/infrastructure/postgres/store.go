@@ -395,13 +395,13 @@ func (s *Store) ListTasksByRequest(ctx context.Context, orgID, requestID string)
 
 // ---- requests ----
 
-const reqCols = `id, text, status, plan, report_id, cost_usd, created_at, COALESCE(goal_id, ''), COALESCE(office_id, '')`
+const reqCols = `id, text, status, plan, report_id, cost_usd, created_at, COALESCE(goal_id, ''), COALESCE(office_id, ''), practice`
 
 func scanRequest(r scanner) (domain.Request, error) {
 	var q domain.Request
 	var status string
 	var plan []byte
-	err := r.Scan(&q.ID, &q.Text, &status, &plan, &q.ReportID, &q.CostUSD, &q.CreatedAt, &q.GoalID, &q.OfficeID)
+	err := r.Scan(&q.ID, &q.Text, &status, &plan, &q.ReportID, &q.CostUSD, &q.CreatedAt, &q.GoalID, &q.OfficeID, &q.Practice)
 	q.Status = domain.RequestStatus(status)
 	unmarshal(plan, &q.Plan)
 	return q, err
@@ -409,8 +409,8 @@ func scanRequest(r scanner) (domain.Request, error) {
 
 func (s *Store) CreateRequest(ctx context.Context, orgID string, r domain.Request) error {
 	// goal_id (F1, migration 822): NULL without a goal; the composite foreign key refuses another organization's goal
-	return s.exec(ctx, orgID, `INSERT INTO requests (id, org_id, text, status, plan, report_id, created_at, goal_id, office_id) VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),NULLIF($9,''))`,
-		r.ID, orgID, r.Text, string(r.Status), jb(r.Plan), r.ReportID, r.CreatedAt, r.GoalID, r.OfficeID)
+	return s.exec(ctx, orgID, `INSERT INTO requests (id, org_id, text, status, plan, report_id, created_at, goal_id, office_id, practice) VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),NULLIF($9,''),$10)`,
+		r.ID, orgID, r.Text, string(r.Status), jb(r.Plan), r.ReportID, r.CreatedAt, r.GoalID, r.OfficeID, r.Practice)
 }
 
 func (s *Store) GetRequest(ctx context.Context, orgID, id string) (domain.Request, error) {
@@ -588,17 +588,18 @@ var _ application.MessagePager = (*Store)(nil)
 
 const apprCols = `id, task_id, agent_id, action, title, details, risk, status, note, created_at, resolved_at,
 	required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible,
-	approver_kind, approver_ref, deadline_hours, levels, escalation_level`
+	approver_kind, approver_ref, deadline_hours, levels, escalation_level, chain`
 
 func scanApproval(r scanner) (domain.Approval, error) {
 	var a domain.Approval
 	var st string
-	var decisions []byte
+	var decisions, chain []byte
 	err := r.Scan(&a.ID, &a.TaskID, &a.AgentID, &a.Action, &a.Title, &a.Details, &a.Risk, &st, &a.Note, &a.CreatedAt, &a.ResolvedAt,
 		&a.RequiredApprovals, &a.RequiredRole, &a.RequestedBy, &a.NoSelfApproval, &a.PolicyRule, &decisions, &a.Tool, &a.ProjectID, &a.StandingEligible,
-		&a.ApproverKind, &a.ApproverRef, &a.DeadlineHours, &a.Levels, &a.EscalationLevel)
+		&a.ApproverKind, &a.ApproverRef, &a.DeadlineHours, &a.Levels, &a.EscalationLevel, &chain)
 	a.Status = domain.ApprovalStatus(st)
 	unmarshal(decisions, &a.Decisions)
+	unmarshal(chain, &a.Chain)
 	if a.Decisions == nil {
 		a.Decisions = []domain.ApprovalDecision{}
 	}
@@ -614,11 +615,11 @@ func (s *Store) CreateApproval(ctx context.Context, orgID string, a domain.Appro
 	}
 	return s.exec(ctx, orgID, `INSERT INTO approvals (id, org_id, task_id, agent_id, action, title, details, risk, status, note, created_at,
 		required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible,
-		approver_kind, approver_ref, deadline_hours, levels, escalation_level)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+		approver_kind, approver_ref, deadline_hours, levels, escalation_level, chain)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
 		a.ID, orgID, a.TaskID, a.AgentID, a.Action, a.Title, a.Details, a.Risk, string(a.Status), a.Note, a.CreatedAt,
 		a.RequiredApprovals, a.RequiredRole, a.RequestedBy, a.NoSelfApproval, a.PolicyRule, jb(a.Decisions), a.Tool, a.ProjectID, a.StandingEligible,
-		a.ApproverKind, a.ApproverRef, a.DeadlineHours, a.Levels, a.EscalationLevel)
+		a.ApproverKind, a.ApproverRef, a.DeadlineHours, a.Levels, a.EscalationLevel, jb(a.Chain))
 }
 
 func (s *Store) GetApproval(ctx context.Context, orgID, id string) (domain.Approval, error) {

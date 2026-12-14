@@ -28,6 +28,7 @@ import { TracesPanel } from "../direction/TracesPanel";
 import { DirectionTree } from "../direction/DirectionTree";
 import { AdminAudit } from "../admin/AdminAudit";
 import { AdminFinControls } from "../admin/AdminFinControls";
+import { AuditorPackPanel, AuthorityPanel, ExpensesPanel, ThreeWayPanel } from "../finance/FinanceP2P";
 import { AdminMembers } from "../admin/AdminMembers";
 import { AdminNotifyQueue } from "../admin/AdminNotifyQueue";
 import { AdminPolicies } from "../admin/AdminPolicies";
@@ -41,6 +42,7 @@ import { DataProtectionSettings } from "../settings/DataProtectionSettings";
 import { IdentitySettings } from "../settings/IdentitySettings";
 import { ConnectionsView } from "../connections/ConnectionsView";
 import { KillSwitchDialog } from "../security/KillSwitchDialog";
+import { CompanyWork } from "../bizwork/WorkTab";
 
 /** Pills to move between the sections of a tab; the address (?s=) keeps the choice so a link opens the same place. */
 function SectionNav({ tab, section }: { tab: CompanyTab; section: string }) {
@@ -83,16 +85,22 @@ export function DepartmentsTab({ rows, err, onReload, canTrace }: { rows: Direct
 }
 
 function Results({ section }: { section: string }) {
+  if (section === "okr" || section === "portfolio" || section === "board") return <CompanyWork section={section} />;
   return section === "adoption" ? <AdoptionTab /> : section === "reports" ? <Pad><AdminReports /></Pad> : <OutcomesPanel />;
 }
 
 function Budget({ section }: { section: string }) {
   switch (section) {
+    case "capture": return <CompanyWork section="capture" />;
     case "chargeback": return <ChargebackPanel />;
     case "sla": return <ApprovalSlaPanel />;
     case "spend": return <Pad><AdminSpend /></Pad>;
     case "contract": return <Pad><ContractPanel /></Pad>;
     case "controls": return <Pad><AdminFinControls /></Pad>;
+    case "authority": return <Pad><AuthorityPanel /></Pad>;
+    case "p2p": return <Pad><ThreeWayPanel /></Pad>;
+    case "expenses": return <Pad><ExpensesPanel /></Pad>;
+    case "pack": return <Pad><AuditorPackPanel /></Pad>;
     default: return <AnnualBudgetPanel />;
   }
 }

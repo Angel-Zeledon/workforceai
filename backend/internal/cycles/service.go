@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -136,25 +137,39 @@ func fold(s string) string {
 	return b.String()
 }
 
+// professionWords are the words of a department's name that tell its kind. A word that starts with «=» must be a whole
+// word of the name («ti», «it»), so «Distribución» is not read as IT. The order matters: the first kind with a match
+// wins, so the specific ones (IT before support, procurement before finance) go first.
 var professionWords = []struct {
 	prof  string
 	words []string
 }{
 	{ProfHR, []string{"recursos humanos", "rr. hh", "rr hh", "rrhh", "people", "talento", "nomina", "human resources", "gente y cultura", "pessoas", "gestao de pessoas"}},
 	{ProfLegal, []string{"legal", "juridic", "cumplimiento", "compliance", "contratos", "conformidade"}},
+	{ProfIT, []string{"=ti", "=it", "tecnolog", "informatica", "sistemas", "service desk", "help desk", "mesa de ayuda", "soporte tecnico", "ciberseguridad", "seguridad de la informacion"}},
 	{ProfSupport, []string{"atencion", "servicio al cliente", "soporte", "support", "customer", "atendimento", "reclamaciones", "quejas", "postventa"}},
+	{ProfProcurement, []string{"compras", "abastecimiento", "adquisiciones", "aprovisionamiento", "procurement", "purchasing", "suprimentos"}},
 	{ProfFinance, []string{"finanz", "contab", "tesorer", "financ", "accounting", "fiscal", "impuesto", "cuentas por", "facturacion", "cobranza"}},
-	{ProfIT, []string{"tecnologia", "sistemas", "informatica", "infraestructura", "mesa de ayuda", "help desk", "service desk", "tecnologia da informacao"}},
-	{ProfOps, []string{"operaciones", "operacoes", "operations", "logistica", "logistic", "almacen", "armazem", "warehouse", "manufactura", "produccion", "mantenimiento", "cadena de suministro", "supply chain", "comercio exterior", "aduana"}},
+	{ProfSales, []string{"ventas", "comercial", "sales", "vendas", "desarrollo de negocio", "business development"}},
+	{ProfMarketing, []string{"marketing", "mercadotecnia", "comunicacion", "publicidad", "branding", "growth", "comunicacao"}},
+	{ProfOperations, []string{"operaciones", "operations", "operacoes", "logistica", "cadena de suministro", "supply chain", "almacen", "manufactura", "produccion", "planta"}},
 	{ProfDirection, []string{"direccion", "management", "gerencia", "direcao", "ejecutiv", "presidencia", "consejo"}},
+}
+
+func nameHas(name string, tokens []string, w string) bool {
+	if strings.HasPrefix(w, "=") {
+		return slices.Contains(tokens, w[1:])
+	}
+	return strings.Contains(name, w)
 }
 
 // InferProfession guesses the kind of department from its name ("" = no cycle: it only gets the generic suggestions).
 func InferProfession(name string) string {
 	n := fold(name)
+	tokens := strings.FieldsFunc(n, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	for _, p := range professionWords {
 		for _, w := range p.words {
-			if strings.Contains(n, w) {
+			if nameHas(n, tokens, w) {
 				return p.prof
 			}
 		}
