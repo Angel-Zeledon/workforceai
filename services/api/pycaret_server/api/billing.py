@@ -87,6 +87,7 @@ class UsageItem(BaseModel):
         "tracking_runs",
         "tracking_storage",
         "tracking_imports",
+        "model_uploads",
         "serving_runtimes",
         "stream_consumers",
         "online_evals",

@@ -2100,7 +2100,8 @@
     "model_upload_registered": "Esta subida es una versión registrada de un modelo. Borra o archiva la versión.",
     "model_upload_not_found": "Esa subida de modelo no existe.",
     "model_upload_field_invalid": "{{field}} debe ser una lista.",
-    "model_upload_empty": "El archivo del modelo está vacío."
+    "model_upload_empty": "El archivo del modelo está vacío.",
+    "scale_dataset_too_large_for_memory": "Este conjunto de datos es demasiado grande para cargarlo en memoria. Usa una muestra o pasos fuera de memoria."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

@@ -2100,7 +2100,8 @@
     "model_upload_registered": "This upload is a registered model version. Delete or archive the version instead.",
     "model_upload_not_found": "That model upload does not exist.",
     "model_upload_field_invalid": "{{field}} must be a list.",
-    "model_upload_empty": "The model file is empty."
+    "model_upload_empty": "The model file is empty.",
+    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
