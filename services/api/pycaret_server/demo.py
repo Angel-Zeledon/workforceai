@@ -156,11 +156,16 @@ _PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 _SERVING = "Dedicated serving, rollouts, queued and streaming predictions and load tests are not available in the demo."
 _HPO = "Optimization studies run many trainings and are not available in the demo."
 _FEATURES = "The feature store is read-only in the demo."
+_BYO = "Importing models trained elsewhere is not available in the demo."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     # Feature store: every change (definitions, online store, training sets, lookups).
+    ("POST", "/workspaces/{workspace_id}/model-uploads"): _BYO,
+    ("POST", "/model-uploads/{upload_id}/check"): _BYO,
+    ("POST", "/model-uploads/{upload_id}/register"): _BYO,
+    ("DELETE", "/model-uploads/{upload_id}"): _BYO,
     ("POST", "/workspaces/{workspace_id}/feature-views"): _FEATURES,
     ("PATCH", "/feature-views/{view_id}"): _FEATURES,
     ("DELETE", "/feature-views/{view_id}"): _FEATURES,

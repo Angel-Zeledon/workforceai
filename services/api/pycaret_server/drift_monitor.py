@@ -557,6 +557,13 @@ def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | 
             run = db.get(Run, pipe.origin_run_id)
     if run is None and dep.run_id:
         run = db.get(Run, dep.run_id)
+    if run is None and dep.pipeline_id:
+        # A model imported from a file: the sample uploaded with it is the reference.
+        from pycaret_server.model_upload.service import reference, upload_for_pipeline
+
+        up = upload_for_pipeline(db, dep.pipeline_id)
+        if up is not None:
+            return reference(up)
     return run_reference(db, run, dep.workspace_id)
 
 
