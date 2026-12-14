@@ -369,7 +369,7 @@ def test_validation_errors_are_coded(world):
         ({"delivery": {}}, "report_no_delivery"),
         ({"delivery": {"email": {"enabled": True, "user_ids": []}}}, "report_recipient_required"),
         ({"delivery": {"email": {"enabled": True, "user_ids": ["nobody"]}}}, "report_recipient_not_allowed"),
-        ({"delivery": "x"}, "report_delivery_invalid"),
+        ({"delivery": "x"}, "field_invalid"),  # not an object: schema validation
         (
             {
                 "source": {"kind": "metric", "data_source_id": ds, "metric": slug, "group_by": [{"column": "region"}]},
