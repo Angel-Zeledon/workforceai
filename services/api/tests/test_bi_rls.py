@@ -112,7 +112,7 @@ def test_viewer_sees_only_their_rows_editor_sees_all(w: World) -> None:
 def test_counts_and_schema_do_not_leak_hidden_rows(w: World) -> None:
     w.policy()
     w.attrs(w.v1, region=["north"])
-    r = w.run(w.h_v1, {"select": ["region", "units"], "limit": 500}).json()["result"]
+    r = w.run(w.h_v1, {"select": ["region", "units"], "limit": 100}).json()["result"]
     assert r["input_rows"] == 20 and r["matched_rows"] == 20
     assert {row[0] for row in r["rows"]} == {"north"}
     schema = w.client.get(f"{API}/data-sources/{w.ds}/ask/schema", headers=w.h_v1).json()
@@ -186,7 +186,7 @@ def test_disabled_policy_unprotects_and_policies_are_additive(w: World) -> None:
     p1 = w.policy()
     w.attrs(w.v1, region=["north"], team=["b"])
     p2 = w.policy(name="by team", column="team", value_source={"attr": "team"})
-    got = w.run(w.h_v1, {"select": ["region", "team"], "limit": 500}).json()["result"]["rows"]
+    got = w.run(w.h_v1, {"select": ["region", "team"], "limit": 100}).json()["result"]["rows"]
     assert {(r[0], r[1]) for r in got} == {(r, t) for r in REGIONS for t in "ab" if r == "north" or t == "b"}
     w.client.patch(f"{API}/rls/policies/{p1['id']}", headers=w.admin, json={"enabled": False})
     w.client.patch(f"{API}/rls/policies/{p2['id']}", headers=w.admin, json={"enabled": False})
@@ -202,7 +202,7 @@ def test_eq_with_several_values_is_refused_not_widened(w: World) -> None:
 
 def test_role_user_literal_and_group_subjects(w: World) -> None:
     w.policy(name="by role", column="team", value_source={"literal": ["a"]}, subjects=[{"type": "user", "id": w.v1}])
-    assert w.run(w.h_v1, {"select": ["team"], "limit": 500}).json()["result"]["rows"] == [["a"]] * 40
+    assert w.run(w.h_v1, {"select": ["team"], "limit": 100}).json()["result"]["rows"] == [["a"]] * 40
     # the other viewers match nothing: closed
     assert w.count_by_region(w.h_v2).json()["code"] == "rls_no_policy"
     w.policy(name="group", column="region", value_source={"attr": "region"}, subjects=[{"type": "group", "id": "emea"}])
@@ -400,7 +400,7 @@ def test_embed_token_applies_the_rules_of_its_claims(w: World) -> None:
     # the browser cannot change the attributes, nor ride its own cookies / Authorization
     r2 = w.client.post(
         f"{API}/public/embed/{tok['token']}/ask/run?region=north",
-        json={"plan": {"select": ["region"], "limit": 500}, "attrs": {"region": ["north"]}},
+        json={"plan": {"select": ["region"], "limit": 100}, "attrs": {"region": ["north"]}},
         headers={**w.admin, "Origin": "https://app.example.com"},
     )
     assert {row[0] for row in r2.json()["result"]["rows"]} == {"east"}
