@@ -71,6 +71,8 @@ type Output struct {
 	MappingUsed map[string]bankstmt.Mapping
 	// Suggested pairs of a reconciliation that wait for a person (the workbook lists them).
 	Pending int
+	// Recon is the run of a reconciliation (the review screen keeps it and a person confirms its suggestions).
+	Recon *recon.Result
 }
 
 // NeedsMappingError is returned when a bank file's columns were not recognized: the caller shows the mapping screen.
@@ -148,6 +150,9 @@ func argCents(a map[string]any, k string) (int64, bool) {
 }
 
 func build(doc officedoc.Doc) ([]byte, error) { return officedoc.Build("xlsx", doc) }
+
+// Render builds a workbook from a document (the review screen exports a stored reconciliation again).
+func Render(doc officedoc.Doc) ([]byte, error) { return build(doc) }
 
 func registerFromRequest(req Request) (*cfdi.Register, error) {
 	co := cfdi.Company{RFC: argStr(req.Args, "company_rfc"), Nombre: argStr(req.Args, "company_name"), Regimen: argStr(req.Args, "company_regimen"), CP: argStr(req.Args, "company_postal_code")}
@@ -376,7 +381,7 @@ func buildReconcile(req Request) (Output, error) {
 	if mb.Cols != nil {
 		used["ledger"] = mb
 	}
-	return Output{Files: []OutFile{{Name: "conciliacion.xlsx", Data: data}}, Summary: sum, Warnings: warns, MappingUsed: used, Pending: len(res.Suggested),
+	return Output{Files: []OutFile{{Name: "conciliacion.xlsx", Data: data}}, Summary: sum, Warnings: warns, MappingUsed: used, Pending: len(res.Suggested), Recon: &res,
 		Data: map[string]any{"matched": len(res.Matched), "suggested": len(res.Suggested), "unmatched_a": t.UnmatchedCountA, "unmatched_b": t.UnmatchedCountB,
 			"sum_a": fincents.Float(t.SumA), "sum_b": fincents.Float(t.SumB), "pending_difference": fincents.Float(t.PendingDifference), "parts_add_up": t.Check}}, nil
 }

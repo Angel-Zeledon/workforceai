@@ -92,7 +92,7 @@ func TestWriteRules(t *testing.T) {
 		{"/Shared/run.exe", "MZ", "unsupported_type"},
 		{"/Shared/page.html", "<script>", "unsupported_type"},
 		{"/Shared/pic.svg", "<svg/>", "unsupported_type"},
-		{"/Shared/a.zip", "PK", "unsupported_type"},
+		{"/Shared/a.zip", "PK", "content_mismatch"},
 		{"/Shared/noext", "x", "unsupported_type"},
 		{"/Shared/fake.pdf", "not a pdf", "content_mismatch"},
 		{"/Shared/fake.png", "GIF89a", "content_mismatch"},

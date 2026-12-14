@@ -50,13 +50,14 @@ import (
 	"aiworkforce/backend/internal/contract"
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
+	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/directory"
 	"aiworkforce/backend/internal/dlp"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/docretention"
-	"aiworkforce/backend/internal/status"
+	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/employeetest"
@@ -67,10 +68,10 @@ import (
 	"aiworkforce/backend/internal/extdocs"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
+	"aiworkforce/backend/internal/finreport"
 	"aiworkforce/backend/internal/gateway"
-	"aiworkforce/backend/internal/goals"
-	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/glossary"
+	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/intake"
@@ -98,6 +99,7 @@ import (
 	"aiworkforce/backend/internal/promotion"
 	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/quality"
+	"aiworkforce/backend/internal/reconreview"
 	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/rewards"
@@ -109,9 +111,9 @@ import (
 	"aiworkforce/backend/internal/skills"
 	"aiworkforce/backend/internal/slackapp"
 	"aiworkforce/backend/internal/slo"
+	"aiworkforce/backend/internal/status"
 	"aiworkforce/backend/internal/tenantdata"
 	"aiworkforce/backend/internal/tenure"
-	"aiworkforce/backend/internal/cycles"
 	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/trust"
 	"aiworkforce/backend/internal/webtool"
@@ -278,6 +280,9 @@ type Deps struct {
 	HouseRules *houserules.Service
 	// DocTemplates and Glossary serve /doc-templates and /glossary (doc_templates.go): «Mi plantilla» and the words of each department. Optional.
 	DocTemplates *doctemplate.Service
+	// FinMappings and ReconReviews serve /finance/bank-mappings and /finance/reviews (finreport.go). Optional.
+	FinMappings  finreport.Mappings
+	ReconReviews *reconreview.Service
 	Glossary     *glossary.Service
 	// DataGuard (zero retention, regions), BYOK (the company's own key), Holding (several companies) and Channels (API, department
 	// e-mail and intranet widget entry points) serve dataguard.go, holding.go and channels.go. All optional: nil leaves its routes off.
@@ -489,7 +494,7 @@ func NewRouter(d Deps) http.Handler {
 		// The OAuth callback is public (the browser comes back from the provider
 		// without a bearer token); it is verified by its single-use state.
 		s.mountOAuthCallback(r)
-		s.mountStatusPublic(r) // public status page: health of the components and the published incidents
+		s.mountStatusPublic(r)    // public status page: health of the components and the published incidents
 		s.mountNotifyPublic(r)    // approvals-notify: the public landing page of the signed links
 		s.mountBillingPublic(r)   // ONVO webhook, authenticated by the X-Webhook-Secret header
 		s.mountSlackPublic(r)     // Slack channel: request URLs authenticated by the Slack signature
@@ -587,7 +592,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
-			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
+			s.mountHouseRules(r)   // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountDocTemplates(r) // «Mi plantilla» and the glossary of each department (doc_templates.go)
 			s.mountPIIMode(r)
 			s.mountAgentIdentity(r) // identity card, revocation and key rotation (agent_identity.go)

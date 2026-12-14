@@ -27,13 +27,14 @@ const maxFinanceSourceBytes = 128 << 20
 
 // FinMappings (optional) remembers the column mapping per bank account (the store lives in internal/infrastructure).
 type FinMappings interface {
-	Get(ctx context.Context, org, account, role string) (bankstmt.Mapping, bool)
-	Put(ctx context.Context, org, account, role string, m bankstmt.Mapping) error
+	Get(ctx context.Context, org, office, account, role string) (bankstmt.Mapping, bool)
+	Put(ctx context.Context, org, office, account, role, by string, m bankstmt.Mapping) error
 }
 
 type finPlan struct {
-	out   finreport.Output
-	names []string // drive path of each output file, in order
+	office string
+	out    finreport.Output
+	names  []string // drive path of each output file, in order
 }
 
 func finSourceList(args map[string]any) ([]finreport.Source, []string, error) {
@@ -167,7 +168,7 @@ func (a *AgentFS) planFinanceReport(ctx context.Context, org string, sc scope, a
 		}
 	} else if a.FinMappings != nil && account != "" {
 		for _, role := range []string{"bank", "ledger"} {
-			if m, ok := a.FinMappings.Get(ctx, org, account, role); ok {
+			if m, ok := a.FinMappings.Get(ctx, org, sc.officeID, account, role); ok {
 				req.Mappings[role] = m
 			}
 		}
@@ -192,7 +193,29 @@ func (a *AgentFS) planFinanceReport(ctx context.Context, org string, sc scope, a
 	ext := path.Ext(name)
 	base := strings.TrimSuffix(name, ext)
 	total := 0
-	fp := &finPlan{out: res}
+	fp := &finPlan{out: res, office: sc.officeID}
+	// «Mi plantilla»: when the department keeps its own Excel for this deliverable, the reconciliation comes out in it
+	// (the first file is replaced by the filled copy); without one, the standard workbook is delivered.
+	if res.Recon != nil && a.Templates != nil && len(res.Files) > 0 {
+		sel, explicit := strings.TrimSpace(argStr(args, "template")), true
+		if sel == "" {
+			sel, explicit = "conciliacion", false
+		}
+		vals, tabs := res.Recon.Tables()
+		fill, ferr := a.Templates.Fill(ctx, org, sc.officeID, sc.person, sel, vals, tabs)
+		switch {
+		case ferr == nil && !fill.HasErrors && strings.EqualFold(fill.Ext, ".xlsx"):
+			res.Files[0].Data = fill.Data
+			res.Summary += fmt.Sprintf(" Entregado en tu plantilla «%s» (versión %d).", fill.Template, fill.Version)
+			fp.out = res
+		case explicit && ferr != nil:
+			pl.docErr = ferr.Error()
+			return pl
+		case explicit && fill.HasErrors:
+			pl.docErr = "the template was not filled; correct this and call again:\n" + fill.Report
+			return pl
+		}
+	}
 	for i, f := range res.Files {
 		n := name
 		if i > 0 {
@@ -244,7 +267,7 @@ func (a *AgentFS) runFinanceReport(ctx context.Context, me Principal, pl Plan, a
 		if account := strings.TrimSpace(argStr(args, "account")); account != "" {
 			for role := range raw {
 				if m, ok := pl.fin.out.MappingUsed[role]; ok {
-					_ = a.FinMappings.Put(ctx, a.Svc.org(ctx), account, role, m)
+					_ = a.FinMappings.Put(ctx, a.Svc.org(ctx), pl.fin.office, account, role, me.ID, m)
 				}
 			}
 		}

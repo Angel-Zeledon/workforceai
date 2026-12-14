@@ -161,7 +161,7 @@ type fileType struct {
 	extract string
 }
 
-// allowed is the extension allowlist. There is deliberately no html, svg, zip,
+// allowed is the extension allowlist. There is deliberately no html, svg, executable (a zip only holds invoices: zipcheck.go),
 // executable or macro-enabled office type: the drive stores documents, not
 // things a browser or an OS would run. Types are decided by extension; the
 // content must then match (CheckContent), the client's Content-Type is ignored.
@@ -190,6 +190,8 @@ var allowed = map[string]fileType{
 	".png":  {"image/png", kindBinary, true, "none"}, ".jpg": {"image/jpeg", kindBinary, true, "none"},
 	".jpeg": {"image/jpeg", kindBinary, true, "none"}, ".gif": {"image/gif", kindBinary, true, "none"},
 	".webp": {"image/webp", kindBinary, true, "none"},
+	// a bundle of invoices or statements (zipcheck.go): stored as is, opened only by the finance reader
+	".zip": {"application/zip", kindBinary, false, "none"},
 }
 
 // TypeOf returns the type of a file name by extension.
@@ -238,6 +240,8 @@ func CheckContent(name string, data []byte) error {
 		if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
 			return bad()
 		}
+	case ".zip":
+		return checkZip(data)
 	case ".docx", ".xlsx", ".pptx":
 		return checkOOXML(strings.ToLower(path.Ext(name)), data)
 	default:
