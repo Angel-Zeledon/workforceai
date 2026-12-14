@@ -38,10 +38,10 @@ type Survey struct {
 	AnsweredAt *time.Time `json:"answered_at,omitempty"`
 	Detractor  bool       `json:"detractor"`
 	// Follow-up of a detractor.
-	OwnerID    string     `json:"owner_id,omitempty"`
-	DueAt      *time.Time `json:"due_at,omitempty"`
-	ClosedAt   *time.Time `json:"closed_at,omitempty"`
-	Note       string     `json:"note,omitempty"`
+	OwnerID  string     `json:"owner_id,omitempty"`
+	DueAt    *time.Time `json:"due_at,omitempty"`
+	ClosedAt *time.Time `json:"closed_at,omitempty"`
+	Note     string     `json:"note,omitempty"`
 }
 
 // Ask creates the survey of a solved case (once per kind).
@@ -147,11 +147,11 @@ func (s *Service) Detractors(ctx context.Context, org, office string) ([]Survey,
 // Scores are the figures of a department. With fewer than MinAnswers the percentages are not shown (a score of three
 // answers is noise).
 type Scores struct {
-	Answers          int      `json:"answers"`
-	CSATAvg          *float64 `json:"csat_avg,omitempty"`
-	NPS              *int     `json:"nps,omitempty"`
-	OpenDetractors   int      `json:"open_detractors"`
-	LateDetractors   int      `json:"late_detractors"`
+	Answers        int      `json:"answers"`
+	CSATAvg        *float64 `json:"csat_avg,omitempty"`
+	NPS            *int     `json:"nps,omitempty"`
+	OpenDetractors int      `json:"open_detractors"`
+	LateDetractors int      `json:"late_detractors"`
 }
 
 const MinAnswers = 5

@@ -35,13 +35,13 @@ type Record struct {
 
 // Rules of the weekly review, written by the department.
 type Rules struct {
-	StaleDays      int      `json:"stale_days"`      // no activity for this many days (default 21)
-	MinAmount      float64  `json:"min_amount"`      // amounts outside [min, max] are flagged (0 = not checked)
-	MaxAmount      float64  `json:"max_amount"`
-	StaleStage     string   `json:"stale_stage"`     // the stage the company uses for a deal that went cold ("" = no stage change proposed)
-	PushDays       int      `json:"push_days"`       // an overdue close date is proposed this many days ahead (default 30)
-	Required       []string `json:"required"`        // fields that must not be empty: next_step, close_date, amount, owner
-	ClosedStages   []string `json:"closed_stages"`   // stages that are over (not reviewed)
+	StaleDays    int      `json:"stale_days"` // no activity for this many days (default 21)
+	MinAmount    float64  `json:"min_amount"` // amounts outside [min, max] are flagged (0 = not checked)
+	MaxAmount    float64  `json:"max_amount"`
+	StaleStage   string   `json:"stale_stage"`   // the stage the company uses for a deal that went cold ("" = no stage change proposed)
+	PushDays     int      `json:"push_days"`     // an overdue close date is proposed this many days ahead (default 30)
+	Required     []string `json:"required"`      // fields that must not be empty: next_step, close_date, amount, owner
+	ClosedStages []string `json:"closed_stages"` // stages that are over (not reviewed)
 }
 
 // Finding kinds.
@@ -65,12 +65,12 @@ type Finding struct {
 
 // Review is the weekly pipeline review.
 type Review struct {
-	ID       string    `json:"id"`
-	OfficeID string    `json:"office_id"`
-	At       time.Time `json:"at"`
-	Records  int       `json:"records"`
-	Findings []Finding `json:"findings"`
-	Changes  []Change  `json:"changes"` // proposed, approvable in batch by each owner
+	ID       string         `json:"id"`
+	OfficeID string         `json:"office_id"`
+	At       time.Time      `json:"at"`
+	Records  int            `json:"records"`
+	Findings []Finding      `json:"findings"`
+	Changes  []Change       `json:"changes"` // proposed, approvable in batch by each owner
 	ByOwner  map[string]int `json:"by_owner"`
 }
 

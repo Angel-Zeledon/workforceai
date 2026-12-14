@@ -22,20 +22,20 @@ const MaxRows = 20000
 
 // Row is one ticket of an export.
 type Row struct {
-	ExternalID  string   `json:"external_id"`
-	Subject     string   `json:"subject"`
-	Body        string   `json:"body"`
-	Status      string   `json:"status"` // as the source says it
-	Priority    string   `json:"priority"`
-	Requester   string   `json:"requester"`
-	Assignee    string   `json:"assignee"`
-	Category    string   `json:"category"`
-	Tags        []string `json:"tags"`
-	CreatedAt   string   `json:"created_at"` // day when readable
-	ResolvedAt  string   `json:"resolved_at"`
-	Resolution  string   `json:"resolution"` // the answer that closed it (close notes, solution, last public reply)
-	Channel     string   `json:"channel"`
-	Source      string   `json:"source"` // zendesk | freshdesk | servicenow | generic
+	ExternalID string   `json:"external_id"`
+	Subject    string   `json:"subject"`
+	Body       string   `json:"body"`
+	Status     string   `json:"status"` // as the source says it
+	Priority   string   `json:"priority"`
+	Requester  string   `json:"requester"`
+	Assignee   string   `json:"assignee"`
+	Category   string   `json:"category"`
+	Tags       []string `json:"tags"`
+	CreatedAt  string   `json:"created_at"` // day when readable
+	ResolvedAt string   `json:"resolved_at"`
+	Resolution string   `json:"resolution"` // the answer that closed it (close notes, solution, last public reply)
+	Channel    string   `json:"channel"`
+	Source     string   `json:"source"` // zendesk | freshdesk | servicenow | generic
 }
 
 // Resolved reports whether the source considers the ticket solved or closed.

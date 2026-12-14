@@ -14,11 +14,11 @@ import (
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/kb"
 	"aiworkforce/backend/internal/offices"
-	"aiworkforce/backend/internal/push"
-	"aiworkforce/backend/internal/triggers"
 	"aiworkforce/backend/internal/pricelist"
+	"aiworkforce/backend/internal/push"
 	"aiworkforce/backend/internal/salesops"
 	"aiworkforce/backend/internal/sdoc"
+	"aiworkforce/backend/internal/triggers"
 )
 
 // wireSales installs Sales and Customer Service (ventas-y-servicio.md, C2 to C19): price lists, CRM proposed changes,
@@ -62,12 +62,15 @@ func wireSales(ctx context.Context, log *slog.Logger, pg *postgres.Store, rec *a
 		pushSvc.NotifyUsers(c, org, push.Message{Type: "case." + kind, Title: title, URL: "/departamento?tab=casos&case=" + k.ID}, to)
 	}
 	deps.Sales = &api.SalesHub{
-		Prices:     prices,
-		CRM:        &crmsync.Service{Store: st, Audit: audit},
-		Cases:      cs,
-		KB:         &kb.Service{Store: st, Audit: audit},
-		Complaints: &consumer.Service{Store: st, Audit: audit, Cal: func(ctx context.Context, org, office string) cases.Calendar { return cs.CalendarOf(ctx, org, office, "") }},
-		Ops:        &salesops.Service{Store: st},
+		Prices: prices,
+		CRM:    &crmsync.Service{Store: st, Audit: audit},
+		Cases:  cs,
+		KB:     &kb.Service{Store: st, Audit: audit},
+		Complaints: &consumer.Service{Store: st, Audit: audit, Cal: func(ctx context.Context, org, office string) cases.Calendar {
+			return cs.CalendarOf(ctx, org, office, "")
+		}},
+		Ops:       &salesops.Service{Store: st},
+		Templates: deps.DocTemplates, // the quote and the forecast leave in the department's «Mi plantilla» when one is mapped
 	}
 	startSLASweep(ctx, log, cs, orgs)
 	if policySvc != nil {

@@ -50,6 +50,16 @@ func TestSalesRoutesKeepOfficesApartAndLeadersInCharge(t *testing.T) {
 	if lines[0].(map[string]any)["status"] != "expired" || lines[1].(map[string]any)["status"] != "below_floor" {
 		t.Fatalf("expired and below-floor lines must be refused: %v", lines)
 	}
+	// the quote as a file: never with a price that cannot be used; with only good lines, the default workbook (no template mapped)
+	bad := map[string]any{"office_id": w.ventasOff, "customer": "Acme", "format": "file", "lines": []map[string]any{{"sku": "B-2", "qty": 1}}}
+	if got := e.status("POST", api1+"/sales/pricelists/quote", emp, bad); got != 409 {
+		t.Fatalf("an expired price must not reach the file: %d", got)
+	}
+	good := map[string]any{"office_id": w.ventasOff, "customer": "Acme", "format": "file", "lines": []map[string]any{{"sku": "A-1", "qty": 2}}}
+	resp, file := e.do("POST", api1+"/sales/pricelists/quote", emp, good, nil)
+	if resp.StatusCode != 200 || len(file) < 100 || string(file[:2]) != "PK" {
+		t.Fatalf("quote file: %d (%d bytes)", resp.StatusCode, len(file))
+	}
 	// somebody who is not in a department does not see it, and the two departments never see each other
 	e.json("GET", api1+"/sales/pricelists?office_id="+w.ventasOff, marta, nil, 404)
 	e.json("GET", api1+"/sales/cases?office_id="+w.legalOff, ana, nil, 404)

@@ -32,7 +32,9 @@ type Preset struct {
 	Days        int          `json:"turnaround_days"`
 }
 
-func req(key, label, kind string) xreq.Field { return xreq.Field{Key: key, Label: label, Kind: kind, Required: true} }
+func req(key, label, kind string) xreq.Field {
+	return xreq.Field{Key: key, Label: label, Kind: kind, Required: true}
+}
 func opt(key, label, kind string) xreq.Field { return xreq.Field{Key: key, Label: label, Kind: kind} }
 
 // Presets returns the forms.

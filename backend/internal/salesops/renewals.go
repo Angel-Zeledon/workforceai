@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"aiworkforce/backend/internal/pricelist"
 	"aiworkforce/backend/internal/policy"
+	"aiworkforce/backend/internal/pricelist"
 	"aiworkforce/backend/internal/sdoc"
 )
 
@@ -41,31 +41,31 @@ type Contract struct {
 
 // Milestone is one T-n date of a contract.
 type Milestone struct {
-	ContractID string `json:"contract_id"`
-	Customer   string `json:"customer"`
-	T          int    `json:"t"` // days before the end
-	Date       string `json:"date"`
-	State      string `json:"state"` // past | due (this week) | upcoming
-	OwnerID    string `json:"owner_id"`
+	ContractID string  `json:"contract_id"`
+	Customer   string  `json:"customer"`
+	T          int     `json:"t"` // days before the end
+	Date       string  `json:"date"`
+	State      string  `json:"state"` // past | due (this week) | upcoming
+	OwnerID    string  `json:"owner_id"`
 	Value      float64 `json:"value"`
 }
 
 // Plan is the renewal plan of one contract, with the three teams that take part.
 type Plan struct {
-	ID          string   `json:"id"`
-	ContractID  string   `json:"contract_id"`
-	OfficeID    string   `json:"office_id"`
-	SalesOwner  string   `json:"sales_owner"`
-	CSOwner     string   `json:"cs_owner"`
-	FinanceOwner string  `json:"finance_owner"`
-	IncreasePct float64  `json:"increase_pct"`
-	DiscountPct float64  `json:"discount_pct"`
-	Notes       string   `json:"notes"`
-	NeedsApproval bool   `json:"needs_approval"`
-	Approver    string   `json:"approver,omitempty"`
-	Reason      string   `json:"approval_reason,omitempty"`
-	Status      string   `json:"status"` // draft | pending_approval | approved
-	ApprovedBy  string   `json:"approved_by,omitempty"`
+	ID            string  `json:"id"`
+	ContractID    string  `json:"contract_id"`
+	OfficeID      string  `json:"office_id"`
+	SalesOwner    string  `json:"sales_owner"`
+	CSOwner       string  `json:"cs_owner"`
+	FinanceOwner  string  `json:"finance_owner"`
+	IncreasePct   float64 `json:"increase_pct"`
+	DiscountPct   float64 `json:"discount_pct"`
+	Notes         string  `json:"notes"`
+	NeedsApproval bool    `json:"needs_approval"`
+	Approver      string  `json:"approver,omitempty"`
+	Reason        string  `json:"approval_reason,omitempty"`
+	Status        string  `json:"status"` // draft | pending_approval | approved
+	ApprovedBy    string  `json:"approved_by,omitempty"`
 }
 
 // Guardrails of a renewal.

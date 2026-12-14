@@ -52,13 +52,13 @@ type Contact struct {
 
 // Proposal is the settlement offered.
 type Proposal struct {
-	Amount     float64 `json:"amount"`
-	Currency   string  `json:"currency"`
-	Terms      string  `json:"terms"`
-	Draft      string  `json:"draft"`
-	DraftedBy  string  `json:"drafted_by"`
-	LegalBy    string  `json:"legal_by,omitempty"`
-	FinanceBy  string  `json:"finance_by,omitempty"`
+	Amount    float64 `json:"amount"`
+	Currency  string  `json:"currency"`
+	Terms     string  `json:"terms"`
+	Draft     string  `json:"draft"`
+	DraftedBy string  `json:"drafted_by"`
+	LegalBy   string  `json:"legal_by,omitempty"`
+	FinanceBy string  `json:"finance_by,omitempty"`
 }
 
 // Complaint is the file of one complaint.

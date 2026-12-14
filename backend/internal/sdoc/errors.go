@@ -20,9 +20,11 @@ type Error struct {
 func (e *Error) Error() string { return e.Msg }
 func (e *Error) Unwrap() error { return e.Kind }
 
-func Invalid(code, msg string) *Error   { return &Error{Code: code, Msg: msg, Kind: domain.ErrInvalid} }
-func Forbidden(code, msg string) *Error { return &Error{Code: code, Msg: msg, Kind: domain.ErrForbidden} }
-func Conflict(code, msg string) *Error  { return &Error{Code: code, Msg: msg, Kind: domain.ErrConflict} }
+func Invalid(code, msg string) *Error { return &Error{Code: code, Msg: msg, Kind: domain.ErrInvalid} }
+func Forbidden(code, msg string) *Error {
+	return &Error{Code: code, Msg: msg, Kind: domain.ErrForbidden}
+}
+func Conflict(code, msg string) *Error { return &Error{Code: code, Msg: msg, Kind: domain.ErrConflict} }
 func NotFound(what string) *Error {
 	return &Error{Code: "not_found", Msg: what + " no existe.", Kind: domain.ErrNotFound}
 }

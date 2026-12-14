@@ -31,13 +31,13 @@ type ForecastConfig struct {
 
 // Deal of a snapshot.
 type Deal struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Owner    string  `json:"owner"`
-	Amount   float64 `json:"amount"`
-	Category string  `json:"category"`
-	CloseDate string `json:"close_date"`
-	NextStep string  `json:"next_step"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Owner     string  `json:"owner"`
+	Amount    float64 `json:"amount"`
+	Category  string  `json:"category"`
+	CloseDate string  `json:"close_date"`
+	NextStep  string  `json:"next_step"`
 }
 
 // Snapshot is one week's forecast.
@@ -52,22 +52,22 @@ type Snapshot struct {
 
 // Move is a change against the previous snapshot.
 type Move struct {
-	Kind string `json:"kind"` // new | gone | category | amount
-	Deal string `json:"deal"`
-	From string `json:"from,omitempty"`
-	To   string `json:"to,omitempty"`
+	Kind  string  `json:"kind"` // new | gone | category | amount
+	Deal  string  `json:"deal"`
+	From  string  `json:"from,omitempty"`
+	To    string  `json:"to,omitempty"`
 	Delta float64 `json:"delta,omitempty"`
 }
 
 // Report is the week against the week.
 type Report struct {
-	Snapshot  Snapshot           `json:"snapshot"`
-	Previous  *Snapshot          `json:"previous,omitempty"`
-	Delta     map[string]float64 `json:"delta"`
-	Moves     []Move             `json:"moves"`
-	Coverage  *float64           `json:"coverage,omitempty"` // (all categories except the first) / (quota - first category)
-	AtRisk    []Deal             `json:"at_risk"`            // in the most certain category with no next step or a past close date
-	Categories []string          `json:"categories"`
+	Snapshot   Snapshot           `json:"snapshot"`
+	Previous   *Snapshot          `json:"previous,omitempty"`
+	Delta      map[string]float64 `json:"delta"`
+	Moves      []Move             `json:"moves"`
+	Coverage   *float64           `json:"coverage,omitempty"` // (all categories except the first) / (quota - first category)
+	AtRisk     []Deal             `json:"at_risk"`            // in the most certain category with no next step or a past close date
+	Categories []string           `json:"categories"`
 }
 
 func (s *Service) SetForecastConfig(ctx context.Context, org string, c ForecastConfig) (ForecastConfig, error) {

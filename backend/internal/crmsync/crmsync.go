@@ -26,7 +26,7 @@ const (
 // Statuses of a proposed change.
 const (
 	Proposed = "proposed"
-	Applied  = "applied" // approved and written to the CRM
+	Applied  = "applied"  // approved and written to the CRM
 	Approved = "approved" // approved; the CRM write is not wired (the owner copies it) or is pending
 	Rejected = "rejected"
 	Failed   = "failed" // approved but the CRM refused it; nothing changed there

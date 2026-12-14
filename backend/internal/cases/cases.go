@@ -56,10 +56,10 @@ type Target struct {
 type Policy struct {
 	OfficeID    string            `json:"office_id"`
 	CalendarID  string            `json:"calendar_id"`
-	Targets     map[string]Target `json:"targets"`      // by priority
-	PauseOn     []string          `json:"pause_on"`     // statuses that stop the resolution clock (default: pending, on_hold)
-	WarnMin     int               `json:"warn_min"`     // warn this many business minutes before a due time (default 120)
-	Contractual map[string]string `json:"contractual"`  // customer -> priority forced up ("Acme": "urgent") for contractual SLAs
+	Targets     map[string]Target `json:"targets"`     // by priority
+	PauseOn     []string          `json:"pause_on"`    // statuses that stop the resolution clock (default: pending, on_hold)
+	WarnMin     int               `json:"warn_min"`    // warn this many business minutes before a due time (default 120)
+	Contractual map[string]string `json:"contractual"` // customer -> priority forced up ("Acme": "urgent") for contractual SLAs
 }
 
 // DefaultPolicy: first answer in 1 business hour (urgent 15 min), resolution in 1 to 5 business days.
@@ -96,27 +96,27 @@ type Clock struct {
 
 // Case is the customer case.
 type Case struct {
-	ID          string    `json:"id"`
-	Number      string    `json:"number"` // C-2026-000123
-	OfficeID    string    `json:"office_id"`
-	Channel     string    `json:"channel"` // chat | email | phone | portal | import
-	Customer    string    `json:"customer"`
-	ContactRef  string    `json:"contact_ref,omitempty"`
-	Subject     string    `json:"subject"`
-	Category    string    `json:"category"`
-	Priority    string    `json:"priority"`
-	Status      string    `json:"status"`
-	OwnerID     string    `json:"owner_id,omitempty"`
-	ExternalID  string    `json:"external_id,omitempty"` // the id in their own help desk
-	Messages    []Message `json:"messages"`
-	First       Clock     `json:"first_response"`
-	Resolution  Clock     `json:"resolution"`
-	NeedsPerson bool      `json:"needs_person"`
-	Handoff     *Handoff  `json:"handoff,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string     `json:"id"`
+	Number      string     `json:"number"` // C-2026-000123
+	OfficeID    string     `json:"office_id"`
+	Channel     string     `json:"channel"` // chat | email | phone | portal | import
+	Customer    string     `json:"customer"`
+	ContactRef  string     `json:"contact_ref,omitempty"`
+	Subject     string     `json:"subject"`
+	Category    string     `json:"category"`
+	Priority    string     `json:"priority"`
+	Status      string     `json:"status"`
+	OwnerID     string     `json:"owner_id,omitempty"`
+	ExternalID  string     `json:"external_id,omitempty"` // the id in their own help desk
+	Messages    []Message  `json:"messages"`
+	First       Clock      `json:"first_response"`
+	Resolution  Clock      `json:"resolution"`
+	NeedsPerson bool       `json:"needs_person"`
+	Handoff     *Handoff   `json:"handoff,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 	SolvedAt    *time.Time `json:"solved_at,omitempty"`
-	Reopened    int       `json:"reopened"`
+	Reopened    int        `json:"reopened"`
 }
 
 // HumanFooter is the line every customer-facing reply ends with (C18).

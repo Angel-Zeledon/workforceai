@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -14,6 +15,7 @@ import (
 	"aiworkforce/backend/internal/cases"
 	"aiworkforce/backend/internal/consumer"
 	"aiworkforce/backend/internal/crmsync"
+	"aiworkforce/backend/internal/doctemplate"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/erpprofiles"
 	"aiworkforce/backend/internal/handoffs"
@@ -33,6 +35,9 @@ type SalesHub struct {
 	KB         *kb.Service
 	Complaints *consumer.Service
 	Ops        *salesops.Service
+	// Templates (optional): «Mi plantilla». The quote and the forecast leave in the department's own Excel or Word when
+	// one is mapped for them (sales_templates.go).
+	Templates *doctemplate.Service
 }
 
 // Routes of Sales and Customer Service. Everything is per department (office_id; General when empty); a person who is
@@ -264,6 +269,7 @@ func (s *server) slQuote(w http.ResponseWriter, r *http.Request) {
 		Customer string           `json:"customer"`
 		Segment  string           `json:"segment"`
 		Day      string           `json:"day"`
+		Format   string           `json:"format"` // "file": the quote as a file, in the department's template when it has one
 		Lines    []pricelist.Line `json:"lines"`
 	}
 	if !s.slBody(w, r, &in) {
@@ -276,6 +282,34 @@ func (s *server) slQuote(w http.ResponseWriter, r *http.Request) {
 	q, err := s.Sales.Prices.Quote(r.Context(), s.org(r), office, pricelist.Customer{Name: in.Customer, Segment: in.Segment}, in.Day, in.Lines)
 	if err != nil {
 		s.slFail(w, err)
+		return
+	}
+	if in.Format == "file" {
+		for _, l := range q {
+			if l.Blocked() {
+				codeErr(w, http.StatusConflict, "quote_blocked", "No se puede armar la cotización: hay precios que no se pueden usar ("+l.SKU+": "+l.Message+"). Corrígelos primero.")
+				return
+			}
+		}
+		day := in.Day
+		if day == "" {
+			day = time.Now().Format("2006-01-02")
+		}
+		cur := ""
+		if len(q) > 0 {
+			cur = q[0].Currency
+		}
+		if done, _ := s.slTemplated(w, r, office, selQuote, "cotizacion", quoteInput(in.Customer, day, cur, q)); done {
+			return
+		}
+		b, err := defaultQuoteXLSX(in.Customer, day, q)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", contentTypeOf("xlsx"))
+		w.Header().Set("Content-Disposition", `attachment; filename="cotizacion.xlsx"`)
+		_, _ = w.Write(b)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"lines": q})
@@ -1140,6 +1174,10 @@ func (s *server) slForecastLoad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Format == "xlsx" {
+		cfg, _ := s.Sales.Ops.ForecastConfigOf(r.Context(), s.org(r), office)
+		if done, _ := s.slTemplated(w, r, office, selForecast, "pronostico", forecastInput(rp, cfg.Quota)); done {
+			return
+		}
 		b, err := rp.XLSX()
 		if err != nil {
 			s.fail(w, err)

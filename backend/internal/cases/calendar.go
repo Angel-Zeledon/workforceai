@@ -13,13 +13,13 @@ import (
 // The public holidays come from the company-wide business-day calendars (internal/cycles: country and region, with the
 // company's own days). Holidays here are only the extra days of this team (a bridge, a company day).
 type Calendar struct {
-	ID       string             `json:"id"`
-	Name     string             `json:"name"`
-	Zone     string             `json:"zone"`  // "America/Mexico_City"
-	Hours    map[int][2]string  `json:"hours"` // weekday (0 = Sunday) -> ["09:00","18:00"]; a missing day is closed
-	Holidays []Holiday          `json:"holidays"` // the team's own extra days off
-	Country  string             `json:"country"`  // "MX": the public holidays of cycles (default MX)
-	Region   string             `json:"region"`   // state, when the country has regional days
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	Zone     string            `json:"zone"`     // "America/Mexico_City"
+	Hours    map[int][2]string `json:"hours"`    // weekday (0 = Sunday) -> ["09:00","18:00"]; a missing day is closed
+	Holidays []Holiday         `json:"holidays"` // the team's own extra days off
+	Country  string            `json:"country"`  // "MX": the public holidays of cycles (default MX)
+	Region   string            `json:"region"`   // state, when the country has regional days
 }
 
 // Holiday is a day the team does not work.

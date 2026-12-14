@@ -454,11 +454,11 @@ func (s *Service) Lists(ctx context.Context, org, office string) ([]List, error)
 // Statuses of a quoted line.
 const (
 	OK          = "ok"
-	NotFound    = "not_found"     // the SKU is in no current list
-	Expired     = "expired"       // the SKU has prices, none valid today
-	NotYet      = "not_yet"       // the only prices start later
+	NotFound    = "not_found" // the SKU is in no current list
+	Expired     = "expired"   // the SKU has prices, none valid today
+	NotYet      = "not_yet"   // the only prices start later
 	NotForYou   = "not_for_customer"
-	BelowFloor  = "below_floor"   // the offered price is under the floor
+	BelowFloor  = "below_floor" // the offered price is under the floor
 	CurrencyBad = "currency_mismatch"
 )
 
