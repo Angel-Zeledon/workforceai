@@ -129,11 +129,11 @@ describe('<Layout> sidebar', () => {
     }
   });
 
-  it('placeholder areas are real links with a Soon badge that is not part of their name', () => {
+  it('the former placeholder areas are plain links now (INT22b: every page landed, no Soon badge)', () => {
     setup('/workspaces/w1');
     const sql = sidebarNav().getByRole('link', { name: 'SQL' });
     expect(sql).toHaveAttribute('href', '/workspaces/w1/queries');
-    expect(sql.textContent).toContain('Soon');
+    expect(sql.textContent).not.toContain('Soon');
     for (const [name, to] of [
       ['Dashboards', '/workspaces/w1/dashboards'],
       ['Explore', '/workspaces/w1/explore'],

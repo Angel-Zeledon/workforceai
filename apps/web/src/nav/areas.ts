@@ -1,5 +1,6 @@
 /**
- * Areas whose pages arrive with in-flight branches (nav-personas seam).
+ * Areas whose pages arrived with wave-1 branches (nav-personas seam). INT22b: every one is a real
+ * page now and no nav item is `placeholder`; the table stays as a record of where each came from.
  *
  * Each one already has its route, nav item, breadcrumb and page title; the
  * route renders `<AreaPlaceholder area=...>` until the branch merges. To plug

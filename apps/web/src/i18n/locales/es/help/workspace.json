@@ -1339,7 +1339,7 @@
   },
   "agentShipMemoryScope": {
     "title": "Ámbito",
-    "body": "agent: compartido por todas las conversaciones. thread:<clave>: solo esa conversación."
+    "body": "agent: compartido por todas las conversaciones. thread:<key>: solo esa conversación."
   },
   "agentShipEvals": {
     "title": "Evaluaciones",

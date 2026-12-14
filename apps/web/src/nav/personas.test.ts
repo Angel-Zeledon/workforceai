@@ -85,12 +85,13 @@ describe('information architecture', () => {
     }
   });
 
-  it('each placeholder area has a route, a nav item marked placeholder and texts', () => {
+  it('each former placeholder area has a route, a real nav item (INT22b: every page landed) and texts', () => {
     const esNav = es.nav as unknown as typeof en.nav;
     for (const a of PLACEHOLDER_AREAS) {
       const def = AREAS[a];
       const item = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.section === def.section);
-      expect(item?.placeholder, a).toBe(true);
+      expect(item, a).toBeTruthy();
+      expect(item?.placeholder, a).toBeFalsy();
       routeById(item!.routeId);
       expect(en.nav.areas.bodies[a]).toBeTruthy();
       expect(esNav.areas.bodies[a]).toBeTruthy();
