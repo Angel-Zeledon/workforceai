@@ -100,7 +100,7 @@ def test_valid_document_is_normalised_with_defaults():
     "mutate",
     [
         lambda s: s.update(extra=1),
-        lambda s: s["panels"][0].update(kind="gauge"),
+        lambda s: s["panels"][0].update(kind="nonsense"),  # (gauge became a real kind in bi-depth)
         lambda s: s["panels"][0].update(evil=1),
         lambda s: s["panels"][1].update(id="net"),  # duplicate id
         lambda s: s["panels"][0].update(id="Bad Id"),
@@ -217,7 +217,7 @@ def test_deep_validation_against_real_sources(client):
     assert _create(client, h, ws, s, expect=422)["code"] == "dashboard_plan_invalid"
     # a structural error has its own code and names the panel
     s = spec_of(ds)
-    s["panels"][0]["kind"] = "gauge"
+    s["panels"][0]["kind"] = "nonsense"
     body = _create(client, h, ws, s, expect=422)
     assert body["code"] == "dashboard_panel_invalid" and body["params"]["panel"] == "net"
     s = spec_of(ds)

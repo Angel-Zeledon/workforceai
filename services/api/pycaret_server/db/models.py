@@ -592,6 +592,8 @@ class Comment(UUIDMixin, TimestampMixin, Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     mentions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # bi-depth: where on the target the comment points (a dashboard panel: ``panel:<id>[@<x label>]``).
+    anchor: Mapped[str | None] = mapped_column(String(96), nullable=True)
 
 
 class RecommendationDismissal(UUIDMixin, TimestampMixin, Base):

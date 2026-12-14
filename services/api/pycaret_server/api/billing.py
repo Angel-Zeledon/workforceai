@@ -169,6 +169,8 @@ class PlanLimitsRead(BaseModel):
     max_semantic_models: int | None = None
     max_semantic_join_rows: int | None = None
     max_dashboards: int | None = None
+    max_dashboard_templates: int | None = None
+    max_dashboard_exports_per_day: int | None = None
     max_saved_queries: int | None = None
     max_query_rows: int | None = None
     max_open_requests: int | None = None
@@ -901,6 +903,21 @@ def get_billing(
                 current=dashboard_limits.dashboard_count(db, ws.id),
                 max=cap("max_dashboards"),
                 unit="count",
+            ),
+            UsageItem(
+                key="dashboard_templates",
+                label="Dashboard templates",
+                current=dashboard_limits.template_count(db, ws.id),
+                max=cap("max_dashboard_templates"),
+                unit="count",
+            ),
+            UsageItem(
+                key="dashboard_exports",
+                label="Dashboard exports today",
+                current=dashboard_limits.exports_today(db, ws.id),
+                max=cap("max_dashboard_exports_per_day"),
+                unit="count",
+                period="day",
             ),
             UsageItem(
                 key="cost_budgets",

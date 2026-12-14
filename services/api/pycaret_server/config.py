@@ -297,6 +297,9 @@ class PlanLimits(BaseModel):
     max_semantic_join_rows: int | None = Field(default=None, ge=1)
     # Dashboards (not archived) a workspace may keep. ``None`` = unlimited.
     max_dashboards: int | None = Field(default=None, ge=0)
+    # bi-depth: dashboard templates a workspace keeps, and PNG / PDF exports of dashboards per day.
+    max_dashboard_templates: int | None = Field(default=None, ge=0)
+    max_dashboard_exports_per_day: int | None = Field(default=None, ge=0)
     # Analyst SQL: saved queries a workspace may keep and the most rows one query run returns.
     max_saved_queries: int | None = Field(default=None, ge=0)
     max_query_rows: int | None = Field(default=None, ge=1)
@@ -443,6 +446,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_semantic_models": 5,
         "max_semantic_join_rows": 5_000_000,
         "max_dashboards": 10,
+        "max_dashboard_templates": 10,
+        "max_dashboard_exports_per_day": 50,
         "max_saved_queries": 50,
         "max_query_rows": 10_000,
         "max_open_requests": 20,
@@ -1635,6 +1640,12 @@ class Settings(BaseSettings):
     # user and window, versions kept per dashboard, public links per workspace.
     dashboard_render_seconds: float = Field(20.0, gt=0)
     dashboard_panel_max_rows: int = Field(100, ge=1, le=200)
+    # PNG / PDF export: the picture is drawn by a child process bounded in time and memory.
+    dashboard_export_seconds: float = Field(40.0, gt=0)
+    dashboard_export_memory_mb: int = Field(768, ge=128)
+    dashboard_export_concurrency: int = Field(1, ge=1, le=8)
+    rate_limit_dashboard_export_user: int = Field(20, ge=0)
+    rate_limit_dashboard_export_window_seconds: int = Field(300, ge=1)
     rate_limit_dashboard_render_user: int = Field(120, ge=0)
     rate_limit_dashboard_render_window_seconds: int = Field(300, ge=1)
     dashboard_versions_keep: int = Field(30, ge=2, le=500)

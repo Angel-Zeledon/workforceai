@@ -198,6 +198,9 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("DELETE", f"{_API}/workspaces/{{workspace_id}}/embed-tokens/{{token_id}}"): "report.share",
     # INT22b: dashboard share links publish a snapshot.
     ("POST", f"{_API}/dashboards/{{dashboard_id}}/shares"): "report.share",
+    # bi-depth: drill-through rows and exports read (the export is capped per day by PlanLimits).
+    ("POST", f"{_API}/dashboards/{{dashboard_id}}/panels/{{panel_id}}/rows"): "workspace.read",
+    ("POST", f"{_API}/dashboards/{{dashboard_id}}/export"): "workspace.read",
     ("DELETE", f"{_API}/dashboard-shares/{{share_id}}"): "report.share",
     # INT22b: SQL editor runs are reads (connection SQL also needs a SQL-run role in the handler).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/queries/run"): "workspace.read",
