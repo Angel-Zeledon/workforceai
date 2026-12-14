@@ -1707,6 +1707,12 @@ class Settings(BaseSettings):
     tracking_max_report_versions: int = Field(200, ge=1)
     tracking_max_report_bytes: int = Field(256 * 1024, ge=1024)
     tracking_max_report_blocks: int = Field(100, ge=1)
+    # Dashboards of panels (per project) and alert rules on run metrics (per workspace).
+    tracking_max_dashboards_per_project: int = Field(50, ge=1)
+    tracking_max_dashboard_panels: int = Field(30, ge=1)
+    tracking_max_alert_rules_per_workspace: int = Field(20, ge=1)
+    tracking_max_table_preview_rows: int = Field(500, ge=1)
+    tracking_max_table_preview_bytes: int = Field(8 * _MB, ge=1024)
     # Imports from another tracking server or from export files.
     tracking_max_imports_per_day: int = Field(20, ge=0)
     tracking_import_max_runs: int = Field(5000, ge=1)

@@ -653,6 +653,119 @@ class TrackingClient:
             body["tags"] = {str(k): str(v) for k, v in tags.items()}
         return self._http.json("POST", f"/tracking/models/{model_id}/register", json=body)
 
+    # ---------------------------------------------- dashboards, alerts, tables, serving
+
+    def list_dashboards(self, workspace_id: str, *, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Saved dashboards of a workspace (or one project), without their panels."""
+        params = {"project_id": project_id} if project_id else None
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/dashboards", params=params)
+
+    def get_dashboard(self, dashboard_id: str) -> dict[str, Any]:
+        return self._http.json("GET", f"/tracking/dashboards/{dashboard_id}")
+
+    def create_dashboard(
+        self,
+        workspace_id: str,
+        project_id: str,
+        name: str,
+        panels: Sequence[Mapping[str, Any]] = (),
+        *,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a dashboard of panels in a project (panel shapes: see the dashboards guide)."""
+        body: dict[str, Any] = {"project_id": project_id, "name": name, "panels": [dict(p) for p in panels]}
+        if description is not None:
+            body["description"] = description
+        return self._http.json("POST", f"/workspaces/{workspace_id}/tracking/dashboards", json=body)
+
+    def save_dashboard(self, dashboard_id: str, **fields: Any) -> dict[str, Any]:
+        """Change ``name``, ``description`` and/or ``panels`` of a dashboard."""
+        return self._http.json("PUT", f"/tracking/dashboards/{dashboard_id}", json=fields)
+
+    def delete_dashboard(self, dashboard_id: str) -> None:
+        self._http.json("DELETE", f"/tracking/dashboards/{dashboard_id}")
+
+    def dashboard_data(self, dashboard_id: str) -> dict[str, Any]:
+        """The live numbers behind every panel (only runs the caller may read)."""
+        return self._http.json("GET", f"/tracking/dashboards/{dashboard_id}/data")
+
+    def create_alert_rule(
+        self,
+        workspace_id: str,
+        name: str,
+        metric_key: str,
+        op: str,
+        threshold: float,
+        *,
+        consecutive: int = 1,
+        project_id: str | None = None,
+        experiment_id: str | None = None,
+        channels: Sequence[Mapping[str, Any]] = (),
+    ) -> dict[str, Any]:
+        """Alert when ``consecutive`` points of ``metric_key`` in a row are past ``threshold`` (op: gt, gte, lt, lte)."""
+        body: dict[str, Any] = {
+            "name": name,
+            "metric_key": metric_key,
+            "op": op,
+            "threshold": threshold,
+            "consecutive": consecutive,
+            "channels": [dict(c) for c in channels],
+        }
+        if project_id:
+            body["project_id"] = project_id
+        if experiment_id:
+            body["experiment_id"] = experiment_id
+        return self._http.json("POST", f"/workspaces/{workspace_id}/tracking/alert-rules", json=body)
+
+    def list_alert_rules(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/alert-rules")
+
+    def delete_alert_rule(self, rule_id: str) -> None:
+        self._http.json("DELETE", f"/tracking/alert-rules/{rule_id}")
+
+    def list_alert_events(
+        self,
+        workspace_id: str,
+        *,
+        run_id: str | None = None,
+        rule_id: str | None = None,
+        status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        params = {k: v for k, v in {"run_id": run_id, "rule_id": rule_id, "status": status}.items() if v}
+        return self._http.json("GET", f"/workspaces/{workspace_id}/tracking/alert-events", params=params or None)
+
+    def query_table(
+        self,
+        run_id: str,
+        path: str,
+        *,
+        q: str | None = None,
+        where: Sequence[str] = (),
+        sort: str | None = None,
+        desc: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Filter, sort and page a table logged in a run's files (CSV, TSV, JSON lines, ``{columns, data}``)."""
+        params: dict[str, Any] = {"offset": offset, "limit": limit}
+        if q:
+            params["q"] = q
+        if where:
+            params["where"] = list(where)
+        if sort:
+            params["sort"] = sort
+            params["desc"] = "true" if desc else "false"
+        return self._http.json("GET", f"/tracking/runs/{run_id}/table/{_quote_path(path)}", params=params)
+
+    def package_model(
+        self, run_id: str, name: str, *, path: str = "model", environment_id: str | None = None
+    ) -> dict[str, Any]:
+        """Make the MLflow-format model folder of a run a servable model package (registers a version)."""
+        body: dict[str, Any] = {"name": name, "path": path}
+        if environment_id:
+            body["environment_id"] = environment_id
+        return self._http.json("POST", f"/tracking/runs/{run_id}/model-package", json=body)
+
 
 def describe_dataset(data: Any) -> dict[str, Any]:
     """name-less description of a pandas DataFrame / numpy array / list of rows.

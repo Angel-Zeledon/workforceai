@@ -267,3 +267,20 @@ Seams:
 - `FIXED` **The `finetune_jobs` usage item can be built again.** Its key was missing from the `UsageItem` literal.
 - `BUILD` **`uv.lock` regenerated** (integrations extras, confluent-kafka, moto). Licenses are in `deps-int21.md`.
 - `TESTS` **`services/api/tests/test_int21c_seams.py`**, plus updates to `test_serving_api.py`, `test_tracking_fluent.py`, `test_tracking_client.py`, `Layout.test.tsx` (375px More sheet) and the migration chain tests.
+
+## trackcompat (WAVE14: tracking protocol conformance and tracking extras)
+
+### ADDED
+- **Multipart artifact uploads** for clients that speak the MLflow REST protocol (`/api/2.0/mlflow-artifacts/mpu/{create,complete,abort}`): part addresses are signed by the server, parts are staged and joined through the same single-file path, so size caps and quotas are identical.
+- **Metric alerts**: rules on a run metric (greater than, at least, less than, at most; N points in a row; scoped to a workspace, project or experiment) open one event per breach, notify email, Slack or webhook once, and resolve when the metric is back inside the limit. Logging never fails because of an alert. Migration `5dded72bcf6d`.
+- **Dashboards**: saved per project, live panels (metric lines, scatter, bars, runs table, parallel coordinates, run files, text) over runs picked by id or by experiment, filter and order. Only runs the reader may see are shown. UI under Reports > Dashboards and alerts (en+es).
+- **Tables and media in the run artifacts UI**: server-side search, filter, sort and paging for CSV, TSV, JSON lines and `{columns, data}` tables (with image thumbnails for media cells); audio playback beside images and HTML.
+- **MLflow-format models are servable**: our own reader of the `MLmodel` file (no `mlflow` package) imports scikit-learn, XGBoost, LightGBM, CatBoost and ONNX models (also through a `python_function` entry) as model packages, from an uploaded zip/tar or from a run's files (`POST /tracking/runs/{id}/model-package`, button in the artifacts view). Custom Python models are refused with a clear code. `mlflow` requirement lines are dropped.
+- Conformance harness (`handoff/testrig/conformance/`): a black-box script that drives the official 2.x and 3.x clients against our server inside a throwaway Docker image; never part of the product.
+- SDK: dashboards, alert rules and events, `query_table`, `package_model`. MCP: `tracking_list_dashboards`, `tracking_list_alert_events` (read-only).
+### DOCS
+- New guide "Dashboards, alerts, tables and media" (en+es); protocol page updated for multipart uploads.
+### INTERNAL
+- Settings: `tracking_max_dashboards_per_project`, `tracking_max_dashboard_panels`, `tracking_max_alert_rules_per_workspace`, `tracking_max_table_preview_rows`, `tracking_max_table_preview_bytes`. No new dependencies.
+- **NaN and infinite metric values are accepted** (stored; NaN as NULL, shown as `NaN` / `Infinity` / `-Infinity` text in the API; left out of charts and aggregates, with a note on line panels). The same migration `5dded72bcf6d` makes the metric value columns nullable.
+- The runs importer now packages MLflow-format models whose files came along, so imported registry versions are servable (best effort; `servable` count in the job).

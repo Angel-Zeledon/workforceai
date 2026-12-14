@@ -33,6 +33,7 @@ from pycaret_server.db import (
     TrainingJob,
     Workspace,
 )
+from pycaret_server.dltrain import mlmodel
 from pycaret_server.dltrain import package as fmt
 from pycaret_server.errors import ApiError
 
@@ -80,6 +81,8 @@ def serialise(db: Session, p: ModelPackage) -> dict[str, Any]:
         "framework": p.framework,
         "framework_version": p.framework_version,
         "signature": m.get("signature"),
+        "requirements": m.get("requirements") or [],
+        "source_format": (m.get("options") or {}).get("source"),
         "files": [{"path": f, "size": int(sizes.get(f, 0))} for f in (m.get("files") or [])],
         "size_bytes": int(p.size_bytes),
         "sha256": p.sha256,
@@ -258,8 +261,17 @@ def import_model(
                 fh, max_files=s.dltrain_max_bundle_files, max_unpacked=s.dltrain_max_package_bytes * 4,
                 manifest_cap=s.dltrain_max_manifest_bytes,
             )
+            ml_root = mlmodel.find_root(info.members) if info.manifest is None else None
             if info.manifest is not None:
                 manifest = fmt.check_manifest(info.manifest, info.members)
+            elif ml_root is not None and (not flavor or flavor == "mlflow"):
+                # a model folder in the open MLflow format: read its MLmodel file (no code is run)
+                doc = mlmodel.parse(mlmodel.read_member(fh, f"{ml_root}/MLmodel".lstrip("/")) or b"")
+                manifest = mlmodel.manifest_from_mlmodel(
+                    doc, info.members, ml_root, mlmodel.requirements_member(fh, ml_root)
+                )
+                if signature is not None:
+                    manifest["signature"] = fmt.check_signature(signature)
             else:
                 manifest = fmt.manifest_for_import(
                     flavor=str(flavor or ""), filename=filename, info=info, signature=signature, gpu=gpu

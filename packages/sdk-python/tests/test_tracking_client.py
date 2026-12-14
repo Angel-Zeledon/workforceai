@@ -508,3 +508,33 @@ def test_create_run_carries_provenance_when_given(tracking):
     assert _body(create) == {"experiment_id": "e1", "repro": {"git_commit": "a" * 40, "packages": ["x==1"]}}
     tracking.create_run("e1", repro={})
     assert "repro" not in _body(create)
+
+
+@respx.mock
+def test_dashboards_alerts_tables_and_packaging(tracking):
+    post = respx.post(f"{BASE}/api/v1/workspaces/w1/tracking/dashboards").mock(
+        return_value=httpx.Response(201, json={"id": "d1"})
+    )
+    tracking.create_dashboard("w1", "p1", "main", [{"type": "markdown", "text": "hi"}])
+    assert _body(post) == {"project_id": "p1", "name": "main", "panels": [{"type": "markdown", "text": "hi"}]}
+    put = respx.put(f"{API}/dashboards/d1").mock(return_value=httpx.Response(200, json={"id": "d1"}))
+    tracking.save_dashboard("d1", name="x")
+    assert _body(put) == {"name": "x"}
+    respx.get(f"{API}/dashboards/d1/data").mock(return_value=httpx.Response(200, json={"panels": {}}))
+    assert tracking.dashboard_data("d1") == {"panels": {}}
+    rule = respx.post(f"{BASE}/api/v1/workspaces/w1/tracking/alert-rules").mock(
+        return_value=httpx.Response(201, json={"id": "a1"})
+    )
+    tracking.create_alert_rule("w1", "n", "loss", "gt", 2, consecutive=3, channels=[{"kind": "email", "config": {"to": ["a@b.co"]}}])
+    body = _body(rule)
+    assert body["op"] == "gt" and body["consecutive"] == 3 and body["channels"][0]["kind"] == "email"
+    ev = respx.get(f"{BASE}/api/v1/workspaces/w1/tracking/alert-events").mock(return_value=httpx.Response(200, json=[]))
+    assert tracking.list_alert_events("w1", status="open") == []
+    assert ev.calls.last.request.url.params["status"] == "open"
+    tb = respx.get(f"{API}/runs/r1/table/t/a%20b.csv").mock(return_value=httpx.Response(200, json={"rows": []}))
+    tracking.query_table("r1", "t/a b.csv", where=["x:gt:1"], sort="x", desc=True)
+    q = tb.calls.last.request.url.params
+    assert q["where"] == "x:gt:1" and q["desc"] == "true" and q["sort"] == "x"
+    pk = respx.post(f"{API}/runs/r1/model-package").mock(return_value=httpx.Response(201, json={"id": "pk1"}))
+    assert tracking.package_model("r1", "m")["id"] == "pk1"
+    assert _body(pk) == {"name": "m", "path": "model"}

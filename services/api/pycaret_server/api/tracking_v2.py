@@ -16,7 +16,8 @@ Routes under ``/api/v1/tracking`` (tag ``tracking``), next to the core ones in
   DELETE /tracking/runs/{id}/files/{path}
   GET    /tracking/runs/{id}/files-url/{path}      presigned URL when the store signs
   GET    /tracking/runs/{id}/preview/{path}        image / CSV / JSON / text / HTML / matrix
-  GET    /tracking/runs/{id}/raw/{path}            inline raster images only
+  GET    /tracking/runs/{id}/raw/{path}            inline raster images and audio only
+  GET    /tracking/runs/{id}/table/{path}          logged table: filter, sort, page
   POST   /tracking/models                          log a model (files follow, then finalize)
   ...    /tracking/models/{id}[/files|/artifacts|/finalize|/register]
 
@@ -81,6 +82,14 @@ _RASTER = {
     ".jpeg": "image/jpeg",
     ".gif": "image/gif",
     ".webp": "image/webp",
+}
+_AUDIO = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".flac": "audio/flac",
+    ".m4a": "audio/mp4",
 }
 _TEXT = (
     ".txt", ".log", ".md", ".yaml", ".yml", ".py", ".ini", ".cfg", ".toml", ".xml", ".svg",
@@ -475,11 +484,17 @@ def preview_of(name: str, size: int, data: bytes, truncated: bool) -> dict[str, 
     base: dict[str, Any] = {"path": name, "size_bytes": size, "truncated": truncated}
     if ext in _RASTER:
         return {**base, "kind": "image", "content_type": _RASTER[ext], "truncated": False}
+    if ext in _AUDIO:
+        return {**base, "kind": "audio", "content_type": _AUDIO[ext], "truncated": False}
     text = _decode(data)
     if text is None:
         return {**base, "kind": "binary"}
     if ext in (".csv", ".tsv"):
-        return {**base, **_csv_preview(text, "\t" if ext == ".tsv" else ",", truncated)}
+        return {**base, **_csv_preview(text, "\t" if ext == ".tsv" else ",", truncated), "queryable": True}
+    if ext == ".json" and truncated and text.lstrip()[:20].replace(" ", "").startswith('{"columns"'):
+        return {**base, "kind": "table", "queryable": True}  # a big logged table: the query route reads it
+    if ext in (".jsonl", ".ndjson"):
+        return {**base, "kind": "table", "queryable": True}
     if ext == ".json" and not truncated:
         try:
             parsed = json.loads(text)
@@ -492,6 +507,8 @@ def preview_of(name: str, size: int, data: bytes, truncated: bool) -> dict[str, 
             and all(isinstance(r, list) for r in parsed["matrix"])
         ):
             return {**base, "kind": "confusion_matrix", "labels": parsed["labels"], "matrix": parsed["matrix"]}
+        if isinstance(parsed, dict) and isinstance(parsed.get("columns"), list) and isinstance(parsed.get("data"), list):
+            return {**base, "kind": "table", "queryable": True}
         return {**base, "kind": "json", "data": parsed}
     if ext in (".html", ".htm"):
         return {**base, "kind": "html", "text": text}
@@ -527,29 +544,79 @@ def preview_file(run_id: str, path: str, request: Request, user: CurrentUser, db
     svc.code_run(db, user, run_id, "viewer")
     row = svc.run_file(db, run_id, path)
     lower = path.lower()
-    if any(lower.endswith(ext) for ext in _RASTER):
+    if any(lower.endswith(ext) for ext in (*_RASTER, *_AUDIO)):
         out = preview_of(path, row.size_bytes, b"", False)
     else:
         data, more = _read_head(row.uri, get_settings().tracking_preview_max_bytes)
         out = preview_of(path, row.size_bytes, data, more)
-    if out["kind"] == "image":
+    if out["kind"] in ("image", "audio"):
         quoted = "/".join(_quote(p) for p in path.split("/"))
         out["raw_url"] = f"/api/v1/tracking/runs/{run_id}/raw/{quoted}"
     return out
 
 
-@router.get("/tracking/runs/{run_id}/raw/{path:path}", summary="Show a run image inline")
+@router.get("/tracking/runs/{run_id}/table/{path:path}", summary="Filter, sort and page a logged table")
+def query_table(
+    run_id: str,
+    path: str,
+    request: Request,
+    user: CurrentUser,
+    db: Db,
+    q: Annotated[str | None, Query(max_length=200, description="Text that must appear in a cell.")] = None,
+    where: Annotated[
+        list[str] | None,
+        Query(max_length=10, description="column:op:value; op is eq, ne, gt, ge, lt, le or contains."),
+    ] = None,
+    sort: Annotated[str | None, Query(max_length=200)] = None,
+    desc: bool = False,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+) -> dict[str, Any]:
+    """CSV, TSV, JSON lines, a JSON list of objects or ``{"columns", "data"}`` as a table of the run.
+
+    A cell may point at an image of the same run (``{"type": "image", "filepath": ...}``); the page shows it
+    as a thumbnail. Files over ``tracking_max_table_preview_bytes`` are refused.
+    """
+    from pycaret_server.tracking import tables
+
+    _reads(request, user)
+    svc.code_run(db, user, run_id, "viewer")
+    row = svc.run_file(db, run_id, path)
+    cap = get_settings().tracking_max_table_preview_bytes
+    if row.size_bytes > cap:
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            "tracking_table_too_large",
+            "this table is too large to browse here; download it",
+            max=cap,
+        )
+    data, _more = _read_head(row.uri, cap)
+    columns, rows = tables.parse_table(path, data)
+    return tables.query(
+        columns,
+        rows,
+        q=q or None,
+        where=tables.parse_where(where or [], columns),
+        sort=sort,
+        desc=desc,
+        offset=offset,
+        limit=min(limit, get_settings().tracking_max_table_preview_rows),
+    )
+
+
+@router.get("/tracking/runs/{run_id}/raw/{path:path}", summary="Show a run image or audio file inline")
 def raw_image(run_id: str, path: str, user: CurrentUser, db: Db) -> StreamingResponse:
-    """PNG, JPEG, GIF and WebP only, with a sandbox policy; other files download as attachments."""
+    """PNG, JPEG, GIF, WebP and common audio only, with a sandbox policy; other files download as attachments."""
     svc.code_run(db, user, run_id, "viewer")
     row = svc.run_file(db, run_id, path)
     ext = "." + path.lower().rsplit(".", 1)[-1] if "." in path else ""
-    ctype = _RASTER.get(ext)
+    ctype = _RASTER.get(ext) or _AUDIO.get(ext)
     if ctype is None:
         raise ApiError(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             "tracking_preview_unsupported",
-            "only PNG, JPEG, GIF and WebP images are shown inline; download the file instead",
+            "only PNG, JPEG, GIF, WebP images and WAV, MP3, OGG, FLAC, M4A audio are shown inline; "
+            "download the file instead",
         )
     try:
         fp = get_object_store().open(row.uri)
@@ -785,11 +852,20 @@ async def stream_upload(
     user: Any,
     target_id: str,
     path: str,
+    *,
+    chunks: Any = None,
+    declared_size: int | None = None,
 ) -> dict[str, Any]:
-    """Shared upload loop: authorise from Content-Length, stream to a temp file, record."""
+    """Shared upload loop: authorise from Content-Length, stream to a temp file, record.
+
+    ``chunks`` (an async iterator of bytes) replaces the request body: a multipart upload that
+    was put together from its parts goes through the very same caps, quotas and recording.
+    """
     s = get_settings()
     declared_raw = request.headers.get("content-length", "")
     declared = int(declared_raw) if declared_raw.isascii() and declared_raw.isdigit() else None
+    if chunks is not None:
+        declared = declared_size
     uid = str(user.id)
     with (
         _SLOTS.take(("upload", "all"), s.tracking_max_concurrent_uploads, "uploads"),
@@ -802,7 +878,7 @@ async def stream_upload(
         with tempfile.TemporaryFile() as tmp:
             pending: list[bytes] = []
             pending_bytes = 0
-            async for chunk in request.stream():
+            async for chunk in (chunks if chunks is not None else request.stream()):
                 size += len(chunk)
                 if size > cap:
                     raise _too_large(cap)

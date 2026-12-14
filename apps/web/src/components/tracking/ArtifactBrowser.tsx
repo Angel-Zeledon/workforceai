@@ -6,10 +6,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Download, Eye, File as FileIcon, Folder, Rocket, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
+import { trackingBoardsApi } from '@/api/trackingBoards';
 import { trackingV2Api, type TrackingArtifactEntry, type TrackingPreview } from '@/api/tracking';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { TableViewer } from '@/components/tracking/TableViewer';
 import { ConfusionMatrixGrid } from '@/components/tracking/ConfusionMatrixGrid';
 import { JsonTree } from '@/components/tracking/JsonTree';
 import { saveBlob } from '@/components/tracking/saveBlob';
@@ -44,6 +47,8 @@ export function ArtifactBrowser({ runId, canEdit, onnxOff = false, onRegisterOnn
   const entries = [...(list.data?.entries ?? [])].sort(
     (a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name),
   );
+
+  const hasMlmodel = entries.some((e) => !e.is_dir && e.name === 'MLmodel');
 
   const del = useMutation({
     mutationFn: (e: TrackingArtifactEntry) => trackingV2Api.deleteFile(runId, e.path),
@@ -123,6 +128,7 @@ export function ArtifactBrowser({ runId, canEdit, onnxOff = false, onRegisterOnn
           {failed}
         </p>
       )}
+      {hasMlmodel && canEdit && <ServeModelBox runId={runId} path={path} />}
       {list.isLoading ? (
         <p className="text-sm text-ink-500">{tr('tracking.loading')}</p>
       ) : entries.length === 0 ? (
@@ -239,7 +245,7 @@ export function ArtifactBrowser({ runId, canEdit, onnxOff = false, onRegisterOnn
   );
 }
 
-function PreviewPane({ runId, path, onDownload }: { runId: string; path: string; onDownload: () => void }) {
+export function PreviewPane({ runId, path, onDownload }: { runId: string; path: string; onDownload: () => void }) {
   const { t } = useTranslation('tracking');
   const q = useQuery({
     queryKey: ['tracking-preview', runId, path],
@@ -279,7 +285,12 @@ function PreviewBody({
   switch (p.kind) {
     case 'image':
       return <ImagePreview runId={runId} path={path} />;
+    case 'audio':
+      return <AudioPreview runId={runId} path={path} />;
+    case 'table':
+      return <TableViewer runId={runId} path={path} />;
     case 'csv':
+      if (p.queryable) return <TableViewer runId={runId} path={path} />;
       return (
         <>
           <div className="max-h-96 overflow-auto rounded-lg border border-ink-200 dark:border-ink-800">
@@ -361,6 +372,37 @@ function PreviewBody({
   }
 }
 
+function AudioPreview({ runId, path }: { runId: string; path: string }) {
+  const { t } = useTranslation('tracking');
+  const [src, setSrc] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    let alive = true;
+    trackingV2Api
+      .rawBlob(runId, path)
+      .then((b) => {
+        if (!alive) return;
+        url = URL.createObjectURL(b);
+        setSrc(url);
+      })
+      .catch((e) => alive && setErr(errorMessage(e)));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [runId, path]);
+  if (err)
+    return (
+      <p role="alert" className="text-sm text-danger-600 dark:text-danger-400">
+        {err}
+      </p>
+    );
+  if (!src) return <p className="text-sm text-ink-500">{t('artifacts.loadingPreview')}</p>;
+  // eslint-disable-next-line jsx-a11y/media-has-caption -- logged audio has no captions to offer
+  return <audio controls src={src} aria-label={path} className="w-full" />;
+}
+
 function ImagePreview({ runId, path }: { runId: string; path: string }) {
   const { t } = useTranslation('tracking');
   const [src, setSrc] = useState<string | null>(null);
@@ -389,4 +431,44 @@ function ImagePreview({ runId, path }: { runId: string; path: string }) {
     );
   if (!src) return <p className="text-sm text-ink-500">{t('artifacts.loadingPreview')}</p>;
   return <img src={src} alt={path} className="max-h-96 max-w-full rounded-lg border border-ink-200 dark:border-ink-800" />;
+}
+
+/** A folder with an `MLmodel` file is a model in the open MLflow format: package it so it can be served. */
+function ServeModelBox({ runId, path }: { runId: string; path: string }) {
+  const { t } = useTranslation('boards');
+  const [name, setName] = useState('');
+  const m = useMutation({
+    mutationFn: () => trackingBoardsApi.packageModel(runId, { name: name.trim(), path: path || 'model' }),
+  });
+  return (
+    <section className="card space-y-2" aria-label={t('serve.title')}>
+      <h3 className="text-sm font-semibold">
+        <WithHelp id="workspace.trkServeMlmodel">{t('serve.title')}</WithHelp>
+      </h3>
+      <p className="text-sm text-ink-600 dark:text-ink-300">{t('serve.body')}</p>
+      {m.isSuccess ? (
+        <p className="text-sm">
+          {t('serve.done', { name: m.data.name, flavor: m.data.flavor })}{' '}
+          <Link className="text-accent-600 hover:underline dark:text-accent-400" to={`/workspaces/${m.data.workspace_id}/model-packages/${m.data.id}`}>
+            {t('serve.open')}
+          </Link>
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field">
+            <span className="muted small">{t('serve.name')}</span>
+            <input className="input" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <Button variant="primary" icon={Rocket} disabled={!name.trim() || m.isPending} onClick={() => m.mutate()}>
+            {m.isPending ? t('serve.working') : t('serve.action')}
+          </Button>
+        </div>
+      )}
+      {m.isError && (
+        <p role="alert" className="text-sm text-danger-600 dark:text-danger-400">
+          {errorMessage(m.error)}
+        </p>
+      )}
+    </section>
+  );
 }

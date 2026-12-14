@@ -622,5 +622,17 @@
   "quotaPoolNodes": {
     "title": "Nodos de pools",
     "body": "Cuántos nodos de pools puede tener en marcha a la vez este espacio de trabajo en la evaluación, y cuántas GPU puede pedir cada nodo."
+  },
+  "trkDashboard": {
+    "title": "Panel",
+    "body": "Un tablero guardado de gráficos sobre las ejecuciones de un proyecto: líneas de métricas, dispersión, barras, tablas, coordenadas paralelas y archivos. Los paneles eligen ejecuciones por experimento y filtro, y las nuevas aparecen solas."
+  },
+  "trkAlerts": {
+    "title": "Alerta de métrica",
+    "body": "Vigila una métrica de tus ejecuciones mientras registran. Si varios puntos seguidos cruzan el umbral abre un evento y avisa una vez por correo, Slack o webhook; se cierra cuando la métrica vuelve."
+  },
+  "trkServeMlmodel": {
+    "title": "Modelo en formato MLflow",
+    "body": "Una carpeta con un archivo MLmodel. Lo leemos nosotros y servimos modelos de scikit-learn, XGBoost, LightGBM, CatBoost y ONNX en tu agente de cómputo. Los modelos de Python a medida necesitan su propio código y se rechazan."
   }
 }

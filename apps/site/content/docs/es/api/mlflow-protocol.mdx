@@ -62,7 +62,7 @@ El filtro de búsqueda y `order_by` usan el lenguaje descrito en [Registra exper
 ## Lo que no se admite
 
 - Autenticación básica: usa el token de portador.
-- Subidas multiparte grandes de artefactos: envía cada archivo en una sola subida; el tamaño máximo de un archivo es 50 MB en un servidor con valores por defecto.
+- Archivos muy grandes: se admiten subidas multiparte, pero el tamaño total de un archivo sigue limitado (50 MB en un servidor con valores por defecto).
 - Funciones fuera del seguimiento y del registro, por ejemplo el servicio de modelos o la gestión de prompts del protocolo.
 - Cualquier cosa que obligue al servidor a ejecutar tus archivos: nunca carga archivos de modelo subidos.
 - La llamada `log-model` de un modelo se guarda como etiqueta de la ejecución (una descripción del modelo), no como archivo almacenado.
