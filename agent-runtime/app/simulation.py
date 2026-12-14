@@ -96,12 +96,17 @@ def _attr_type(word: str) -> str:
     return "text"
 
 
+def _L(locale: str, es: str, en: str, pt: str) -> str:
+    """The text of the locale (es | en | pt); Spanish for anything else."""
+    return {"en": en, "pt": pt}.get(locale, es)
+
+
 def sim_office_sheet(request_text: str, locale: str = "es") -> dict:
     """A small believable workbook built from the REQUEST text ("10 productos, precio y stock" -> 10 rows, a
     Producto, a Precio (currency) and a Stock (number) column), not a fixed canned file."""
     text = " ".join((request_text or "").split())
     m = _COUNT.search(text)
-    n, noun = (min(int(m.group(1)), 200), m.group(2)) if m else (10, "items" if locale == "en" else "registros")
+    n, noun = (min(int(m.group(1)), 200), m.group(2)) if m else (10, _L(locale, "registros", "items", "registros"))
     n = max(n, 1)
     tail = text[m.end():] if m else text
     attrs: list[str] = []
@@ -113,7 +118,7 @@ def sim_office_sheet(request_text: str, locale: str = "es") -> dict:
         if len(attrs) >= 4:
             break
     if not attrs:
-        attrs = ["Cantidad", "Valor"] if locale != "en" else ["Quantity", "Value"]
+        attrs = {"en": ["Quantity", "Value"], "pt": ["Quantidade", "Valor"]}.get(locale, ["Cantidad", "Valor"])
     one = noun[:-1] if noun.lower().endswith("s") and len(noun) > 3 else noun
     cols = [{"header": one.capitalize(), "type": "text"}] + [{"header": a.capitalize(), "type": _attr_type(a)} for a in attrs]
     r = random.Random(int(hashlib.sha256(text.encode()).hexdigest()[:12], 16))
@@ -142,16 +147,16 @@ def sim_office_sheet(request_text: str, locale: str = "es") -> dict:
 
 def sim_office_text(req: RunTaskRequest, out: StructuredOutput) -> dict:
     """A small word/pdf document from the request and the task output."""
-    en = req.locale == "en"
+    loc = req.locale
     text = " ".join((req.context.request_text or req.task.title or "").split())
-    blocks: list[dict] = [{"type": "heading", "level": 1, "text": "Summary" if en else "Resumen"},
+    blocks: list[dict] = [{"type": "heading", "level": 1, "text": _L(loc, "Resumen", "Summary", "Resumo")},
                           {"type": "paragraph", "text": out.summary or text}]
     if out.findings:
-        blocks += [{"type": "heading", "level": 2, "text": "Findings" if en else "Hallazgos"}, {"type": "bullets", "items": list(out.findings)}]
+        blocks += [{"type": "heading", "level": 2, "text": _L(loc, "Hallazgos", "Findings", "Achados")}, {"type": "bullets", "items": list(out.findings)}]
     if out.recommendations:
-        blocks += [{"type": "heading", "level": 2, "text": "Recommendations" if en else "Recomendaciones"},
+        blocks += [{"type": "heading", "level": 2, "text": _L(loc, "Recomendaciones", "Recommendations", "Recomendações")},
                    {"type": "bullets", "items": list(out.recommendations)}]
-    blocks += [{"type": "heading", "level": 2, "text": "Request" if en else "Pedido"}, {"type": "paragraph", "text": text}]
+    blocks += [{"type": "heading", "level": 2, "text": _L(loc, "Pedido", "Request", "Pedido")}, {"type": "paragraph", "text": text}]
     return {"title": (req.task.title or text)[:120], "blocks": blocks}
 
 
@@ -173,9 +178,8 @@ def sim_office_document(req: RunTaskRequest, out: StructuredOutput) -> ToolReque
 def sim_draft_request(req: RunTaskRequest, kind: str) -> ToolRequest:
     """/email and /linkedin: the simulated employee drafts the message and ASKS to send it (high risk: the backend
     puts it in front of a human; nothing leaves without approval)."""
-    en = req.locale == "en"
     topic = strip_markers(req.context.request_text)[:200]
-    body = (f"Draft: {topic}" if en else f"Borrador: {topic}")
+    body = _L(req.locale, f"Borrador: {topic}", f"Draft: {topic}", f"Rascunho: {topic}")
     if kind == "linkedin":
         return ToolRequest(tool="linkedin", action="post", risk="high", args={"text": body})
     return ToolRequest(tool="email", action="send", risk="high",
@@ -257,7 +261,7 @@ def sim_memory_notes(req: RunTaskRequest, out: StructuredOutput) -> list[str]:
     first = re.split(r"(?<=[.!?])\s+", (out.summary or "").strip())[0][:200].strip()
     if len(first) < 12:
         return []
-    prefix = "Lesson" if req.locale == "en" else "Lección"
+    prefix = _L(req.locale, "Lección", "Lesson", "Lição")
     return [f"{prefix} ({req.task.title[:60]}): {first}"]
 
 
@@ -270,6 +274,9 @@ def sim_help_request(req: RunTaskRequest) -> HelpRequest | None:
     text = f"{req.task.title} {req.task.description} {req.context.request_text or ''}".lower()
     if not req.help_allowed or SIM_HELP_MARKER not in text or req.help_answers:
         return None
+    if req.locale == "pt":
+        return HelpRequest(kind="data", what_happened="A ficha do cliente não tem telefone.",
+                           need="Como entro em contato com este cliente?", options=["Use o e-mail", "Pule a ligação", "Eu adiciono o telefone"])
     if req.locale == "en":
         return HelpRequest(kind="data", what_happened="The customer record has no phone number.",
                            need="How should I contact this customer?", options=["Use the e-mail", "Skip the call", "I will add the phone"])
@@ -356,7 +363,7 @@ class SimulationEngine(AgentEngine):
 
     def _meeting_plan(self, req: PlanRequest, wanted: list[str]) -> PlanResponse:
         """/meeting: one discussion task per named agent, then the assistant writes the conclusion."""
-        en = req.locale == "en"
+        loc = req.locale
         topic = strip_markers(req.request_text)
         by_id = {a.id: a for a in req.agents}
         by_role = {a.role: a for a in req.agents}
@@ -367,22 +374,24 @@ class SimulationEngine(AgentEngine):
             who = a.title or a.role or a.id
             tasks.append(PlanTask(
                 key=f"m{i}", agent_id=a.id,
-                title=(f"{who}: position on the topic" if en else f"{who}: postura sobre el tema"),
-                description=(f"In the meeting, give your area's position, risks and proposals on: {topic}" if en
-                             else f"En la reunion, da la postura de tu area, riesgos y propuestas sobre: {topic}"),
-                depends_on=[], reason=("Invited to the meeting" if en else "Invitado a la reunion")))
+                title=_L(loc, f"{who}: postura sobre el tema", f"{who}: position on the topic", f"{who}: posição sobre o tema"),
+                description=_L(loc, f"En la reunion, da la postura de tu area, riesgos y propuestas sobre: {topic}",
+                               f"In the meeting, give your area's position, risks and proposals on: {topic}",
+                               f"Na reunião, apresente a posição da sua área, os riscos e as propostas sobre: {topic}"),
+                depends_on=[], reason=_L(loc, "Invitado a la reunion", "Invited to the meeting", "Convidado para a reunião")))
         chair = by_role.get("assistant") or by_id.get("assistant") or (req.agents[0] if req.agents else None)
         if chair is not None and tasks:
             tasks.append(PlanTask(
                 key="conclusion", agent_id=chair.id,
-                title=("Meeting conclusion" if en else "Conclusion de la reunion"),
-                description=("Read every position and write the conclusion: agreements, disagreements, decisions and next steps with an owner."
-                             if en else "Lee todas las posturas y redacta la conclusion: acuerdos, desacuerdos, decisiones y proximos pasos con responsable."),
-                depends_on=[t.key for t in tasks], reason=("Writes the conclusion" if en else "Redacta la conclusion")))
+                title=_L(loc, "Conclusion de la reunion", "Meeting conclusion", "Conclusão da reunião"),
+                description=_L(loc, "Lee todas las posturas y redacta la conclusion: acuerdos, desacuerdos, decisiones y proximos pasos con responsable.",
+                               "Read every position and write the conclusion: agreements, disagreements, decisions and next steps with an owner.",
+                               "Leia todas as posições e redija a conclusão: acordos, divergências, decisões e próximos passos com responsável."),
+                depends_on=[t.key for t in tasks], reason=_L(loc, "Redacta la conclusion", "Writes the conclusion", "Redige a conclusão")))
         if not tasks:
             a = req.agents[0]
             tasks = [PlanTask(key="t1", title=topic[:60] or "Meeting", description=topic, agent_id=a.id)]
-        return PlanResponse(objectives=[("Hold the meeting: " if en else "Realizar la reunion: ") + topic[:120]],
+        return PlanResponse(objectives=[_L(loc, "Realizar la reunion: ", "Hold the meeting: ", "Realizar a reunião: ") + topic[:120]],
                             tasks=tasks, clarifying_questions=[])
 
     # ------------------------------------------------------------ summarize
@@ -432,14 +441,16 @@ class SimulationEngine(AgentEngine):
             out.evidence.append(c.TEXTS.get("evidence_file", "Draft saved at {path}").format(path=office.args["path"]))
         in_paths = sim_input_files(req)
         if in_paths:  # H1: the work cites the input files it computed from
-            fmt = ("Computed from {path} (rows 2-{n}); {total} input files" if req.locale == "en"
-                   else "Calculado a partir de {path} (filas 2-{n}); {total} archivos de entrada")
+            fmt = _L(req.locale, "Calculado a partir de {path} (filas 2-{n}); {total} archivos de entrada",
+                     "Computed from {path} (rows 2-{n}); {total} input files",
+                     "Calculado a partir de {path} (linhas 2-{n}); {total} arquivos de entrada")
             out.evidence.append(fmt.format(path=in_paths[0], n=24, total=len(in_paths)))
             if (rd := sim_input_read(req)) is not None:
                 tool_requests.append(rd)
         elif req.workspace is not None and getattr(req.workspace, "inputs_waived", False):
-            out.evidence.append("ASSUMPTION: the project was launched without input data" if req.locale == "en"
-                                else "SUPUESTO: el proyecto se lanzó sin datos de entrada")
+            out.evidence.append(_L(req.locale, "SUPUESTO: el proyecto se lanzó sin datos de entrada",
+                                   "ASSUMPTION: the project was launched without input data",
+                                   "PRESSUPOSTO: o projeto foi iniciado sem dados de entrada"))
         draft = sim_desk_draft(req, out) if office is None else None
         if draft is not None:  # F1: like a real employee, keep the work as a file on the desk
             tool_requests.append(draft)
@@ -450,7 +461,7 @@ class SimulationEngine(AgentEngine):
         if sm is not None:  # M1: look at what the organization already did before doing the work
             tool_requests.append(sm)
         elif req.external_content and SIM_MEMORY_MARKER in " ".join([req.task.title or "", req.task.description or "", req.context.request_text or ""]).lower():
-            out.evidence.append(("Memory consulted: " if req.locale == "en" else "Memoria consultada: ") + str(len(req.external_content)))
+            out.evidence.append(_L(req.locale, "Memoria consultada: ", "Memory consulted: ", "Memória consultada: ") + str(len(req.external_content)))
         draft_kind = marker_draft(req.context.request_text)
         if draft_kind and not req.context.dependency_outputs and not req.external_content:
             tool_requests.append(sim_draft_request(req, draft_kind))  # /email, /linkedin: the draft goes to human approval
@@ -459,13 +470,13 @@ class SimulationEngine(AgentEngine):
             tool_requests.append(sl)
         elif req.loaded_skills and "[sim:skill]" in f"{req.task.title} {req.task.description}".lower():
             names = ", ".join(l.name for l in req.loaded_skills)
-            out.evidence.append(("Skill applied: " if req.locale == "en" else "Habilidad aplicada: ") + names)
+            out.evidence.append(_L(req.locale, "Habilidad aplicada: ", "Skill applied: ", "Habilidade aplicada: ") + names)
         help_req = sim_help_request(req)
         if help_req is not None:  # needs your help: the task stops here until a person answers
-            out.summary = ("I stopped to ask for help: " if req.locale == "en" else "Me detuve a pedir ayuda: ") + help_req.need
+            out.summary = _L(req.locale, "Me detuve a pedir ayuda: ", "I stopped to ask for help: ", "Parei para pedir ajuda: ") + help_req.need
             tool_requests = []
         elif req.help_answers:
-            out.evidence += [("Answer from a person: " if req.locale == "en" else "Respuesta de una persona: ") + a.answer
+            out.evidence += [_L(req.locale, "Respuesta de una persona: ", "Answer from a person: ", "Resposta de uma pessoa: ") + a.answer
                              for a in req.help_answers if a.answer]
         return RunTaskResponse(
             output=out,

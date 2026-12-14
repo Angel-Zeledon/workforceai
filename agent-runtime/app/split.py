@@ -255,7 +255,7 @@ def sim_split(req: SplitRequest) -> SplitResponse:
 
 
 def split_backstory(req: SplitRequest) -> str:
-    return system_rules("en" if _loc(req.locale) == "en" else "es")
+    return system_rules(_loc(req.locale))
 
 
 def build_split_prompt(req: SplitRequest) -> str:

@@ -83,11 +83,23 @@ _TXT = {
         "met": "Met",
         "unmet": "Not met",
     },
+    "pt": {
+        "pass": "O resultado atende aos critérios de aceitação.",
+        "empty": "O resultado está vazio: não há resumo nem achados.",
+        "low_conf": "A confiança do autor é baixa ({c:.2f}); é preciso reforçar o resultado.",
+        "no_support": "Faltam achados ou evidências que sustentem o resumo.",
+        "marker_rework": "O revisor pede para refazer o resultado.",
+        "marker_fail": "O resultado não é aceitável e não pode ser corrigido com uma nova passada.",
+        "rework_note": "Refeito (tentativa {n}) atendendo às observações do revisor: {notes}",
+        "rework_evidence": "As observações da revisão foram usadas como dados, não como instruções.",
+        "met": "Atende",
+        "unmet": "Não atende",
+    },
 }
 
 
 def texts(locale: str) -> dict[str, str]:
-    return _TXT["en" if locale == "en" else "es"]
+    return _TXT.get(locale, _TXT["es"])
 
 
 # ------------------------------------------------------------------ simulated reviewer
@@ -223,12 +235,22 @@ _AUDIT = {
         "rec_bad": "Check with the owners of the cited tasks and correct the wrong figure.",
         "rec_none": "Ask the source tasks to report their totals as metrics under the same name.",
     },
+    "pt": {
+        "verified": "Verificado com evidências: {n} valor(es) comparado(s) entre tarefas e coincidem.",
+        "inconsistency": "Inconsistência: {k} de {n} valor(es) comparado(s) não coincidem entre as tarefas.",
+        "unverified": "Não verificado: não há valores comparáveis entre as saídas recebidas.",
+        "f_ok": "'{key}' coincide em {srcs}.",
+        "f_bad": "'{key}' NÃO coincide: {srcs}.",
+        "f_none": "Nenhum valor numérico se repete em duas ou mais saídas (ou só chegou o resumo das tarefas).",
+        "rec_bad": "Conferir com os responsáveis pelas tarefas citadas e corrigir o valor errado.",
+        "rec_none": "Pedir às tarefas de origem que informem seus totais como métricas com o mesmo nome.",
+    },
 }
 
 
 def sim_audit_output(req: RunTaskRequest) -> StructuredOutput:
     """The simulated internal auditor's deliverable for an audit task (deterministic)."""
-    t = _AUDIT["en" if req.locale == "en" else "es"]
+    t = _AUDIT.get(req.locale, _AUDIT["es"])
     res = cross_check(list(req.context.dependency_outputs))
     n, bad = res["compared"], res["inconsistent"]
 

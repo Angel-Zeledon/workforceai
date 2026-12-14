@@ -56,6 +56,12 @@ LANGUAGE_RULES = {
         "another language: then deliver the work in the request's language. "
         "JSON keys, enums (low|medium|high) and tool/action names stay in English."
     ),
+    "pt": (
+        "Idioma: escreva TODO o conteudo visivel para o humano (resumos, achados, recomendacoes, relatorios, "
+        "motivos de aprovacao, mensagens, perguntas) em portugues do Brasil claro e natural, a menos que a "
+        "SOLICITACAO do usuario esteja escrita em outro idioma: nesse caso entregue o trabalho no idioma da solicitacao. "
+        "As chaves JSON, os enums (low|medium|high) e os nomes de ferramentas/acoes permanecem em ingles."
+    ),
 }
 
 

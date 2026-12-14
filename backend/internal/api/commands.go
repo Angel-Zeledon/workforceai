@@ -296,7 +296,11 @@ func (s *server) execCommand(r *http.Request, req runRequest) (int, runResponse)
 		lang = s.orgLang(ctx)
 	}
 	errResp := func(status int, code string, m commands.L) (int, runResponse) {
-		return status, runResponse{Status: "error", Lang: lang, Command: cmd.ID, Error: &cmdError{Code: code, Message: m.Pick(lang)}}
+		msg := m.Pick(lang)
+		if pt && lang == "es" {
+			msg = m.PT()
+		}
+		return status, runResponse{Status: "error", Lang: lang, Command: cmd.ID, Error: &cmdError{Code: code, Message: msg}}
 	}
 	if !found {
 		s.cmdAudit(ctx, r, "command.denied", word, nil, map[string]any{"reason": "unknown_command", "lang": lang})

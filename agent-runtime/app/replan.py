@@ -58,10 +58,16 @@ _STEPS = {
         ("Redo with another approach: {t}", "Reach the goal of \"{t}\" with the alternative approach from the diagnosis."),
         ("Check the result: {t}", "Check that the result covers what the tasks depending on \"{t}\" expect."),
     ],
+    "pt": [
+        ("Diagnosticar por que falhou: {t}", "Revisar os insumos e a causa provável da falha de \"{t}\" e propor outro caminho."),
+        ("Refazer com outra abordagem: {t}", "Concluir o objetivo de \"{t}\" com a abordagem alternativa do diagnóstico."),
+        ("Verificar o resultado: {t}", "Conferir se o resultado cobre o que as tarefas que dependem de \"{t}\" esperam."),
+    ],
 }
 _REASON = {
     "es": "Reemplazo propuesto para la rama fallida \"{t}\": diagnosticar, rehacer con otro enfoque y verificar.",
     "en": "Proposed replacement for the failed branch \"{t}\": diagnose, redo with another approach and check.",
+    "pt": "Substituição proposta para o ramo que falhou \"{t}\": diagnosticar, refazer com outra abordagem e verificar.",
 }
 
 

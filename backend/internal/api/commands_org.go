@@ -25,10 +25,10 @@ func init() {
 	cmdHandlers["hire"] = handler{run: cmdHire}
 	cmdHandlers["permissions"] = handler{run: cmdPermissions}
 	cmdHandlers["shop"] = handler{run: func(c *cmdCall) (*cmdResult, *cmdFail) {
-		return navResult("/shop", c.t("Tienda", "Shop"), ""), nil
+		return navResult("/shop", c.t3("Tienda", "Shop", "Loja"), ""), nil
 	}}
 	cmdHandlers["inventory"] = handler{run: func(c *cmdCall) (*cmdResult, *cmdFail) {
-		return navResult("/shop?tab=inventory", c.t("Inventario", "Inventory"), ""), nil
+		return navResult("/shop?tab=inventory", c.t3("Inventario", "Inventory", "Inventário"), ""), nil
 	}}
 }
 
@@ -37,8 +37,8 @@ func cmdTeam(c *cmdCall) (*cmdResult, *cmdFail) {
 	for _, a := range c.loadAgents() {
 		rows = append(rows, []string{a.Name, a.Title, string(a.State), a.Autonomy})
 	}
-	return tableResult(c.t("Agentes", "Agents"), []string{c.t("Nombre", "Name"), c.t("Rol", "Role"), c.t("Estado", "State"), c.t("Autonomía", "Autonomy")}, rows,
-		fmt.Sprintf(c.t("%d agentes.", "%d agents."), len(rows)), map[string]any{"count": len(rows)}), nil
+	return tableResult(c.t3("Agentes", "Agents", "Agentes"), []string{c.t3("Nombre", "Name", "Nome"), c.t3("Rol", "Role", "Papel"), c.t3("Estado", "State", "Estado"), c.t3("Autonomía", "Autonomy", "Autonomia")}, rows,
+		fmt.Sprintf(c.t3("%d agentes.", "%d agents.", "%d agentes."), len(rows)), map[string]any{"count": len(rows)}), nil
 }
 
 func cmdHire(c *cmdCall) (*cmdResult, *cmdFail) {
@@ -70,33 +70,33 @@ func cmdHire(c *cmdCall) (*cmdResult, *cmdFail) {
 	if c.s.Offices != nil {
 		c.s.Offices.Invalidate(c.org)
 	}
-	return msgResult(c.t("Nuevo agente", "New agent"),
-		fmt.Sprintf(c.t("%s se sumó a tus agentes como %s. Empieza con aprobación en cada acción.", "%s joined your agents as %s. They start with approval on every action."), a.Name, a.Title),
+	return msgResult(c.t3("Nuevo agente", "New agent", "Novo agente"),
+		fmt.Sprintf(c.t3("%s se sumó a tus agentes como %s. Empieza con aprobación en cada acción.", "%s joined your agents as %s. They start with approval on every action.", "%s entrou nos seus agentes como %s. Começa com aprovação em cada ação."), a.Name, a.Title),
 		map[string]any{"agent_id": a.ID}), nil
 }
 
 func cmdPermissions(c *cmdCall) (*cmdResult, *cmdFail) {
 	rows := [][]string{
-		{c.t("Quién decide aprobaciones", "Who decides approvals"), c.t("Administradores y propietarios", "Administrators and owners")},
-		{c.t("Quién levanta el freno de emergencia", "Who lifts the kill switch"), c.t("Solo propietarios", "Owners only")},
+		{c.t3("Quién decide aprobaciones", "Who decides approvals", "Quem decide as aprovações"), c.t3("Administradores y propietarios", "Administrators and owners", "Administradores e proprietários")},
+		{c.t3("Quién levanta el freno de emergencia", "Who lifts the kill switch", "Quem libera o freio de emergência"), c.t3("Solo propietarios", "Owners only", "Somente proprietários")},
 	}
 	data := map[string]any{}
 	if c.s.OrgConfig != nil {
 		if v, err := c.s.OrgConfig.Rules(c.ctx); err == nil {
-			rows = append(rows, []string{c.t("Monto desde el que se pide aprobación", "Amount that needs approval"), fmt.Sprintf("$%.2f", v.ApprovalAmountUSD)})
+			rows = append(rows, []string{c.t3("Monto desde el que se pide aprobación", "Amount that needs approval", "Valor a partir do qual se pede aprovação"), fmt.Sprintf("$%.2f", v.ApprovalAmountUSD)})
 			if len(v.AlwaysApprove) > 0 {
-				rows = append(rows, []string{c.t("Siempre requieren aprobación", "Always need approval"), strings.Join(v.AlwaysApprove, ", ")})
+				rows = append(rows, []string{c.t3("Siempre requieren aprobación", "Always need approval", "Sempre exigem aprovação"), strings.Join(v.AlwaysApprove, ", ")})
 			}
 			for _, b := range v.Baseline {
-				rows = append(rows, []string{c.t("Regla fija", "Fixed rule"), b})
+				rows = append(rows, []string{c.t3("Regla fija", "Fixed rule", "Regra fixa"), b})
 			}
 			data["approval_amount_usd"], data["enforced"] = v.ApprovalAmountUSD, v.Enforced
 		}
 	}
 	for _, a := range c.loadAgents() {
-		rows = append(rows, []string{c.t("Autonomía de ", "Autonomy of ") + a.Name, a.Autonomy})
+		rows = append(rows, []string{c.t3("Autonomía de ", "Autonomy of ", "Autonomia de ") + a.Name, a.Autonomy})
 	}
-	return tableResult(c.t("Quién aprueba qué", "Who approves what"), []string{c.t("Tema", "Topic"), c.t("Valor", "Value")}, rows, "", data), nil
+	return tableResult(c.t3("Quién aprueba qué", "Who approves what", "Quem aprova o quê"), []string{c.t3("Tema", "Topic", "Tema"), c.t3("Valor", "Value", "Valor")}, rows, "", data), nil
 }
 
 // ---- GET /commands/complete ----

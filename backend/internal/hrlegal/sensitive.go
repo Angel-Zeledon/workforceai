@@ -122,6 +122,16 @@ func (s *Service) RouteSensitive(ctx context.Context, org, office, country, loca
 }
 
 func sensitiveText(locale, cat string, ch Channel, ok bool) string {
+	if strings.HasPrefix(locale, "pt") {
+		var where string
+		if ok {
+			where = channelLine("pt", ch)
+		} else {
+			where = "Sua empresa ainda não configurou aqui o seu canal. Peça ao Compliance ou aos Recursos Humanos o canal oficial."
+		}
+		return "Lamento o que você está vivendo. O que você conta deve ir pelo canal confidencial da sua empresa, não por mim: não vou registrar, resumir nem investigar, e não guardo nada desta mensagem na memória.\n\n" +
+			where + "\n\nNão posso dar pareceres jurídicos. Se você estiver em perigo, ligue para os serviços de emergência."
+	}
 	if locale == "en" {
 		var where string
 		if ok {
@@ -154,8 +164,11 @@ func channelLine(loc string, ch Channel) string {
 		parts = append(parts, ch.Contact)
 	}
 	head := "Canal de tu empresa"
-	if loc == "en" {
+	switch loc {
+	case "en":
 		head = "Your company's channel"
+	case "pt":
+		head = "Canal da sua empresa"
 	}
 	line := fmt.Sprintf("%s: %s.", head, strings.Join(parts, " · "))
 	if ch.Note != "" {

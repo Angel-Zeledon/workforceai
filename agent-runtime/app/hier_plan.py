@@ -48,29 +48,40 @@ _PHASES = {
         ("p4", "Support and compliance", "Prepare documents, controls and communications in parallel", "L", ["p2"]),
         ("p5", "Validation and closure", "Review, adjust and close the project with a final report", "M", ["p3", "p4"]),
     ],
+    "pt": [
+        ("p1", "Descoberta e escopo", "Entender o objetivo, os envolvidos e o escopo", "M", []),
+        ("p2", "Desenho e planejamento", "Definir a solução, os resultados esperados e o plano de trabalho", "L", ["p1"]),
+        ("p3", "Construção", "Produzir os principais resultados do projeto", "XL", ["p2"]),
+        ("p4", "Suporte e conformidade", "Preparar documentos, controles e comunicações em paralelo", "L", ["p2"]),
+        ("p5", "Validação e encerramento", "Revisar, ajustar e encerrar o projeto com um relatório final", "M", ["p3", "p4"]),
+    ],
 }
 _VERBS = {
     "es": ["Investigar", "Redactar", "Analizar", "Preparar", "Revisar", "Coordinar", "Documentar", "Validar"],
     "en": ["Research", "Draft", "Analyze", "Prepare", "Review", "Coordinate", "Document", "Validate"],
+    "pt": ["Pesquisar", "Redigir", "Analisar", "Preparar", "Revisar", "Coordenar", "Documentar", "Validar"],
 }
 _TASK_DESC = {
     "es": "Tarea {n} de la fase \"{phase}\" del proyecto: {goal}. Objetivo de la fase: {pgoal}",
     "en": "Task {n} of the \"{phase}\" phase of the project: {goal}. Phase goal: {pgoal}",
+    "pt": "Tarefa {n} da fase \"{phase}\" do projeto: {goal}. Objetivo da fase: {pgoal}",
 }
-_TASK_TITLE = {"es": "{verb} - {phase} ({n})", "en": "{verb} - {phase} ({n})"}
+_TASK_TITLE = {"es": "{verb} - {phase} ({n})", "en": "{verb} - {phase} ({n})", "pt": "{verb} - {phase} ({n})"}
 _REASON = {
     "es": "Es la responsable natural de esta parte de la fase.",
     "en": "This agent owns this part of the phase.",
+    "pt": "É a responsável natural por esta parte da fase.",
 }
 _ACCEPT = {
     "es": ["Entrega un resumen claro de «{title}»", "Cita los datos o la evidencia que respaldan el resultado"],
     "en": ["Delivers a clear summary of \"{title}\"", "Cites the data or evidence backing the result"],
+    "pt": ["Entrega um resumo claro de «{title}»", "Cita os dados ou as evidências que sustentam o resultado"],
 }
 _CX_CYCLE = ["S", "M", "M", "L", "S", "M", "XL", "M", "L", "S"]
 
 
 def _loc(locale: str) -> str:
-    return "en" if locale == "en" else "es"
+    return locale if locale in ("en", "pt") else "es"
 
 
 def _rng(*parts: str) -> random.Random:

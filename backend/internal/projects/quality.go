@@ -112,7 +112,10 @@ func withAuditTask(tasks []application.PhaseTask, ph application.PlanPhase, audi
 	}
 	title, desc := "Auditoría de la fase: "+ph.Title, "Revisa los resultados de la fase \""+ph.Title+"\" y cruza las cifras entre tareas (totales, cantidades y fechas que deben coincidir). "+
 		"Responde \"verificado\" SOLO citando la evidencia (qué tarea y qué campo comparaste) o marca cada inconsistencia con detalle."
-	if locale == "en" {
+	if isPT(locale) {
+		title, desc = "Auditoria da fase: "+ph.Title, "Revise os resultados da fase \""+ph.Title+"\" e confronte os valores entre as tarefas (totais, quantidades e datas que devem coincidir). "+
+			"Responda \"verificado\" SOMENTE citando a evidência (qual tarefa e qual campo você comparou) ou aponte cada inconsistência em detalhe."
+	} else if locale == "en" {
 		title, desc = "Audit of phase: "+ph.Title, "Review the results of the \""+ph.Title+"\" phase and cross-check the figures between tasks (totals, quantities and dates that must match). "+
 			"Answer \"verified\" ONLY citing the evidence (which task and which field you compared) or flag each inconsistency in detail."
 	}

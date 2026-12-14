@@ -45,10 +45,14 @@ type EmailVerification struct {
 // DefaultVerifyTTL is how long a verification link stays valid.
 const DefaultVerifyTTL = 24 * time.Hour
 
-// normLocale keeps the e-mail language to the two we write; anything else is Spanish.
+// normLocale keeps the e-mail language to the three we write (es, en, pt); anything else is Spanish.
 func normLocale(l string) string {
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(l)), "en") {
+	l = strings.ToLower(strings.TrimSpace(l))
+	switch {
+	case strings.HasPrefix(l, "en"):
 		return "en"
+	case strings.HasPrefix(l, "pt"):
+		return "pt"
 	}
 	return "es"
 }
@@ -143,6 +147,10 @@ func verificationMessage(lang string, u User, link string, ttl time.Duration) ma
 	if lang == "en" {
 		text := fmt.Sprintf("Hi %s,\n\nConfirm your email to open your office in mymlflow Office:\n\n%s\n\nThe link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.\n\nmymlflow Office", name, link, hours)
 		return mailer.Message{To: u.Email, Subject: "Confirm your email for mymlflow Office", Text: text, HTML: htmlBody(fmt.Sprintf("Hi %s,", html.EscapeString(name)), "Confirm your email to open your office in mymlflow Office.", "Confirm email", link, fmt.Sprintf("The link works once and expires in %d hours. If you did not create this account, ignore this message and nothing will happen.", hours))}
+	}
+	if lang == "pt" {
+		text := fmt.Sprintf("Olá %s,\n\nConfirme seu e-mail para abrir seu escritório no mymlflow Escritórios:\n\n%s\n\nO link funciona uma única vez e expira em %d horas. Se você não criou esta conta, ignore esta mensagem e nada acontecerá.\n\nmymlflow Escritórios", name, link, hours)
+		return mailer.Message{To: u.Email, Subject: "Confirme seu e-mail no mymlflow Escritórios", Text: text, HTML: htmlBody(fmt.Sprintf("Olá %s,", html.EscapeString(name)), "Confirme seu e-mail para abrir seu escritório no mymlflow Escritórios.", "Confirmar e-mail", link, fmt.Sprintf("O link funciona uma única vez e expira em %d horas. Se você não criou esta conta, ignore esta mensagem e nada acontecerá.", hours))}
 	}
 	text := fmt.Sprintf("Hola %s,\n\nConfirma tu correo para abrir tu oficina en mymlflow Oficinas:\n\n%s\n\nEl enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.\n\nmymlflow Oficinas", name, link, hours)
 	return mailer.Message{To: u.Email, Subject: "Confirma tu correo en mymlflow Oficinas", Text: text, HTML: htmlBody(fmt.Sprintf("Hola %s,", html.EscapeString(name)), "Confirma tu correo para abrir tu oficina en mymlflow Oficinas.", "Confirmar correo", link, fmt.Sprintf("El enlace sirve una sola vez y caduca en %d horas. Si no creaste esta cuenta, ignora este mensaje y no pasará nada.", hours))}

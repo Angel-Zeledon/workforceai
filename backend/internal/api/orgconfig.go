@@ -129,7 +129,7 @@ type settingsResponse struct {
 
 func (s *server) settingsJSON(r *http.Request) (settingsResponse, error) {
 	st, err := s.OrgConfig.Settings(r.Context())
-	return settingsResponse{OrgSettings: st, Tones: catalog.Tones, Locales: catalog.Locales, VendorIntegrations: s.vendorState()}, err
+	return settingsResponse{OrgSettings: st, Tones: catalog.Tones, Locales: append(append([]string{}, catalog.Locales...), "pt"), VendorIntegrations: s.vendorState()}, err
 }
 
 func (s *server) onboardingStatus(w http.ResponseWriter, r *http.Request) {

@@ -40,10 +40,10 @@ type Config struct {
 	Core      application.Store // agents of the organization (attachments, deliverables)
 	// AILabel (optional) returns the legend «generated with AI» a Word export carries (AI Act art. 50); agentMade says the
 	// document was written by an agent. Empty: none.
-	AILabel func(ctx context.Context, org, lang string, agentMade bool) string
-	Asker     Asker
-	Projects  ProjectLookup
-	OrgID     string
+	AILabel  func(ctx context.Context, org, lang string, agentMade bool) string
+	Asker    Asker
+	Projects ProjectLookup
+	OrgID    string
 	// CustomerOf (B12, optional) resolves the customer a request is scoped to. With it, the artifacts handed to a
 	// customer-scoped task (W3 references, B6 cell citations) must belong to that customer; an error closes the
 	// gate (nothing is handed). nil: the customer in ctx (application.WithCustomer) is used.
@@ -160,7 +160,7 @@ func (s *Service) Templates(agentID string, kind Kind) []Template {
 		if kind != "" && t.kind != kind {
 			continue
 		}
-		out = append(out, Template{ID: t.id, Kind: t.kind, Title: map[string]string{"es": t.es, "en": t.en}, SuggestedFor: t.suggestedFor})
+		out = append(out, Template{ID: t.id, Kind: t.kind, Title: map[string]string{"es": t.es, "en": t.en, "pt": ptOf(t.es)}, SuggestedFor: t.suggestedFor})
 	}
 	slices.SortStableFunc(out, func(a, b Template) int {
 		ra, rb := 0, 0
@@ -283,7 +283,7 @@ type createOpts struct {
 func (s *Service) create(ctx context.Context, actor Actor, in CreateInput, o createOpts) (Artifact, error) {
 	org := s.org(ctx)
 	locale := in.Locale
-	if locale != "en" {
+	if locale != "en" && locale != "pt" {
 		locale = "es"
 	}
 	kind, content := in.Kind, in.Content
@@ -686,7 +686,7 @@ func (s *Service) restoreLocked(ctx context.Context, org string, actor Actor, id
 	if err != nil {
 		return Meta{}, 0, err
 	}
-	summary := L(cur.Meta.Locale, fmt.Sprintf("Restaura la versión %d", version), fmt.Sprintf("Restores version %d", version))
+	summary := Lp(cur.Meta.Locale, fmt.Sprintf("Restaura la versión %d", version), fmt.Sprintf("Restores version %d", version), fmt.Sprintf("Restaura a versão %d", version))
 	b := cur.Meta.HeadVersion
 	if sameContent(raw, cur.Content) {
 		return cur.Meta, cur.Meta.HeadVersion, nil
@@ -1088,8 +1088,9 @@ func (s *Service) Ask(ctx context.Context, actor Actor, id string, in AskInput) 
 	m := cur.Meta
 	var text string
 	if in.Mode == "review_my_changes" {
-		text = L(m.Locale, fmt.Sprintf("Para %s (%s): revisa los cambios que hice en el archivo «%s» (%s, versión %d) y dime si ves errores.", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion),
-			fmt.Sprintf("For %s (%s): review the changes I made in the file “%s” (%s, version %d) and tell me if you see any mistakes.", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion))
+		text = Lp(m.Locale, fmt.Sprintf("Para %s (%s): revisa los cambios que hice en el archivo «%s» (%s, versión %d) y dime si ves errores.", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion),
+			fmt.Sprintf("For %s (%s): review the changes I made in the file “%s” (%s, version %d) and tell me if you see any mistakes.", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion),
+			fmt.Sprintf("Para %s (%s): revise as alterações que fiz no arquivo «%s» (%s, versão %d) e me diga se encontrar algum erro.", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion))
 	} else {
 		text = fmt.Sprintf("%s (%s) · %s [%s, v%d]: %s", agent.Title, agent.ID, m.Title, m.ID, m.HeadVersion, strings.TrimSpace(in.Text))
 	}

@@ -118,6 +118,10 @@ func resetMessage(lang string, u User, link string) mailer.Message {
 		text := fmt.Sprintf("Hi %s,\n\nSomeone asked to reset the password of your mymlflow Office account. To choose a new one, open:\n\n%s\n\nThe link works once and expires in 1 hour. If it was not you, ignore this message: your password stays the same.\n\nmymlflow Office", name, link)
 		return mailer.Message{To: u.Email, Subject: "Reset your mymlflow Office password", Text: text, HTML: htmlBody(fmt.Sprintf("Hi %s,", html.EscapeString(name)), "Someone asked to reset the password of your mymlflow Office account.", "Choose a new password", link, "The link works once and expires in 1 hour. If it was not you, ignore this message: your password stays the same.")}
 	}
+	if lang == "pt" {
+		text := fmt.Sprintf("Olá %s,\n\nAlguém pediu para redefinir a senha da sua conta do mymlflow Escritórios. Para escolher uma nova, abra:\n\n%s\n\nO link funciona uma única vez e expira em 1 hora. Se não foi você, ignore esta mensagem: sua senha não muda.\n\nmymlflow Escritórios", name, link)
+		return mailer.Message{To: u.Email, Subject: "Redefina sua senha do mymlflow Escritórios", Text: text, HTML: htmlBody(fmt.Sprintf("Olá %s,", html.EscapeString(name)), "Alguém pediu para redefinir a senha da sua conta do mymlflow Escritórios.", "Escolher uma nova senha", link, "O link funciona uma única vez e expira em 1 hora. Se não foi você, ignore esta mensagem: sua senha não muda.")}
+	}
 	text := fmt.Sprintf("Hola %s,\n\nAlguien pidió restablecer la contraseña de tu cuenta de mymlflow Oficinas. Para elegir una nueva, abre:\n\n%s\n\nEl enlace sirve una sola vez y caduca en 1 hora. Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.\n\nmymlflow Oficinas", name, link)
 	return mailer.Message{To: u.Email, Subject: "Restablece tu contraseña de mymlflow Oficinas", Text: text, HTML: htmlBody(fmt.Sprintf("Hola %s,", html.EscapeString(name)), "Alguien pidió restablecer la contraseña de tu cuenta de mymlflow Oficinas.", "Elegir una contraseña nueva", link, "El enlace sirve una sola vez y caduca en 1 hora. Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.")}
 }

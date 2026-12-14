@@ -38,9 +38,9 @@ func cmdDesk(c *cmdCall) (*cmdResult, *cmdFail) {
 		names[i] = d.Name
 	}
 	text := strings.TrimSpace(c.str("text"))
-	how := c.t("Escribe /ventanilla <departamento> <tu pregunta>.", "Type /desk <department> <your question>.")
+	how := c.t3("Escribe /ventanilla <departamento> <tu pregunta>.", "Type /desk <department> <your question>.", "Digite /guiche <departamento> <sua pergunta>.")
 	if len(doors) == 0 {
-		return msgResult(c.t("Ventanilla", "Help desk"), c.t("Ningún departamento tiene la ventanilla abierta todavía.", "No department has opened its help desk yet."), nil), nil
+		return msgResult(c.t3("Ventanilla", "Help desk", "Guichê"), c.t3("Ningún departamento tiene la ventanilla abierta todavía.", "No department has opened its help desk yet.", "Nenhum departamento abriu o guichê ainda."), nil), nil
 	}
 	list := strings.Join(names, ", ")
 	// the longest name that starts the text wins («RR. HH.» before «RR»)
@@ -56,7 +56,7 @@ func cmdDesk(c *cmdCall) (*cmdResult, *cmdFail) {
 		}
 	}
 	if door == nil || strings.TrimSpace(question) == "" {
-		return msgResult(c.t("Ventanilla", "Help desk"), how+" "+c.t("Departamentos con ventanilla: ", "Departments with a help desk: ")+list+".", nil), nil
+		return msgResult(c.t3("Ventanilla", "Help desk", "Guichê"), how+" "+c.t3("Departamentos con ventanilla: ", "Departments with a help desk: ", "Departamentos com guichê: ")+list+".", nil), nil
 	}
 	if c.s.quotaOver(c.r) {
 		return nil, fail(http.StatusPaymentRequired, "person_quota_reached", quotaReachedMsg, "You reached your monthly quota. Ask your manager for more to start something new.")
@@ -81,8 +81,7 @@ func cmdDesk(c *cmdCall) (*cmdResult, *cmdFail) {
 		if o, ok := m.Office(door.OfficeID); ok {
 			c.s.deskTellStaff(c.ctx, m, o, q)
 		}
-		return msgResult(door.Name, fmt.Sprintf(c.t("Lo pasé a %s: una persona del departamento te responderá. La respuesta te llegará en «Preguntar a un departamento».",
-			"I passed it to %s: a person of the department will answer. The answer will reach you in “Ask a department”."), door.Name), map[string]any{"question_id": q.ID, "status": q.Status}), nil
+		return msgResult(door.Name, fmt.Sprintf(c.t3("Lo pasé a %s: una persona del departamento te responderá. La respuesta te llegará en «Preguntar a un departamento».", "I passed it to %s: a person of the department will answer. The answer will reach you in “Ask a department”.", "Passei para %s: uma pessoa do departamento vai responder. A resposta chegará em «Perguntar a um departamento»."), door.Name), map[string]any{"question_id": q.ID, "status": q.Status}), nil
 	}
-	return msgResult(door.Name, q.Answer+"\n\n"+c.t("Fuente: ", "Source: ")+strings.Join(q.Cites, ", "), map[string]any{"question_id": q.ID, "status": q.Status, "cites": q.Cites}), nil
+	return msgResult(door.Name, q.Answer+"\n\n"+c.t3("Fuente: ", "Source: ", "Fonte: ")+strings.Join(q.Cites, ", "), map[string]any{"question_id": q.ID, "status": q.Status, "cites": q.Cites}), nil
 }

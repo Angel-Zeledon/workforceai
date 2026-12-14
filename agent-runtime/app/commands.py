@@ -32,7 +32,7 @@ from .security import (
 )
 
 # ---------------------------------------------------------------- markers
-_MARK_LANG = re.compile(r"\[\[lang:(es|en)\]\]", re.I)
+_MARK_LANG = re.compile(r"\[\[lang:(es|en|pt)\]\]", re.I)
 _MARK_MEETING = re.compile(r"\[\[meeting:([^\]]*)\]\]", re.I)
 _MARK_DRAFT = re.compile(r"\[\[draft:(email|linkedin)\]\]", re.I)
 _MARK_ANY = re.compile(r"\[\[(?:(?:lang|meeting|draft|format):[^\]]*|debate(?::[^\]]*)?)\]\]", re.I)
@@ -56,7 +56,7 @@ def is_decision_request(text: str | None) -> bool:
 
 
 def marker_lang(text: str | None) -> str:
-    """"es" | "en" when the request text carries [[lang:xx]] (the alias the person typed), else ""."""
+    """"es" | "en" | "pt" when the request text carries [[lang:xx]] (the alias the person typed), else ""."""
     m = _MARK_LANG.search(text or "")
     return m.group(1).lower() if m else ""
 
@@ -90,10 +90,10 @@ def tokens_of(text: str) -> int:
 
 # ---------------------------------------------------------------- summarize
 _TITLES = {
-    "compact": {"es": "Resumen de la conversación", "en": "Conversation summary"},
-    "meeting": {"es": "Conclusión de la reunión", "en": "Meeting conclusion"},
-    "daily": {"es": "Resumen del día", "en": "Summary of the day"},
-    "text": {"es": "Resumen", "en": "Summary"},
+    "compact": {"es": "Resumen de la conversación", "en": "Conversation summary", "pt": "Resumo da conversa"},
+    "meeting": {"es": "Conclusión de la reunión", "en": "Meeting conclusion", "pt": "Conclusão da reunião"},
+    "daily": {"es": "Resumen del día", "en": "Summary of the day", "pt": "Resumo do dia"},
+    "text": {"es": "Resumen", "en": "Summary", "pt": "Resumo"},
 }
 
 
@@ -128,20 +128,22 @@ def _short(text: str, n: int) -> str:
 def sim_summary(req: SummarizeRequest) -> str:
     """Deterministic summary for the simulation (and the extractive shape tests rely on)."""
     en = req.locale == "en"
-    title = _TITLES[req.mode]["en" if en else "es"]
+    pt = req.locale == "pt"
+    title = _TITLES[req.mode][req.locale if req.locale in ("en", "pt") else "es"]
     lines: list[str] = []
     if req.mode == "meeting":
         who = ", ".join(req.participants)
         lines.append(f"{title}: {req.topic}" if req.topic else title)
-        lines.append(("Participants: " if en else "Participantes: ") + who)
+        lines.append(("Participants: " if en else "Participantes: ") + who if not pt else "Participantes: " + who)
         for m in req.messages[:8]:
             lines.append(f"- {m.from_}: {_short(m.text, 160)}")
-        lines.append(("Conclusion: the participants aligned on the topic; owners follow up on their own points."
+        lines.append("Conclusão: os participantes se alinharam sobre o tema; cada responsável acompanha a sua parte." if pt else
+                     ("Conclusion: the participants aligned on the topic; owners follow up on their own points."
                       if en else "Conclusion: los participantes se alinearon en el tema; cada responsable da seguimiento a su parte."))
         return "\n".join(lines)
     if req.previous_summary:
         lines.append(("Earlier: " if en else "Antes: ") + _short(req.previous_summary, 400))
-    lines.insert(0, f"{title} ({len(req.messages)} " + ("messages)" if en else "mensajes)"))
+    lines.insert(0, f"{title} ({len(req.messages)} " + ("messages)" if en else "mensagens)" if pt else "mensajes)"))
     for m in req.messages[-12:]:
         who = m.from_ or "?"
         lines.append(f"- {who}: {_short(m.text, 140)}")
@@ -154,6 +156,16 @@ def sim_usage_tokens(req: SummarizeRequest, text: str) -> tuple[int, int]:
 
 
 # ---------------------------------------------------------------- context sizes
+_SEG_LABELS = {
+    "es": {"profile": "Perfil y reglas del agente", "skills": "Skills", "memory": "Memoria", "files": "Archivos y carpetas",
+           "dependencies": "Dependencias", "project": "Contexto del proyecto", "task": "Tarea y reglas"},
+    "en": {"profile": "Agent profile and rules", "skills": "Skills", "memory": "Memory", "files": "Files and folders",
+           "dependencies": "Dependencies", "project": "Project context", "task": "Task and rules"},
+    "pt": {"profile": "Perfil e regras do agente", "skills": "Habilidades", "memory": "Memória", "files": "Arquivos e pastas",
+           "dependencies": "Dependências", "project": "Contexto do projeto", "task": "Tarefa e regras"},
+}
+
+
 def context_sizes(req: RunTaskRequest) -> ContextSizesResponse:
     """What the agent would receive for this task, by segment, with the SAME builders as run-task. No LLM."""
     ctx = req.context
@@ -175,16 +187,17 @@ def context_sizes(req: RunTaskRequest) -> ContextSizesResponse:
                                                                  for e in pc.index]))
         parts += [a.text for a in pc.artifacts]
         project = "\n".join(str(p) for p in parts)
+    lb = _SEG_LABELS.get(req.locale, _SEG_LABELS["es"])
     seg = [
-        ("profile", "Perfil y reglas del agente", tokens_of(system)),
-        ("skills", "Skills", tokens_of(skills)),
-        ("memory", "Memoria", tokens_of(memory)),
-        ("files", "Archivos y carpetas", tokens_of(files) + tokens_of(code)),
-        ("dependencies", "Dependencias", tokens_of(deps)),
-        ("project", "Contexto del proyecto", tokens_of(project)),
+        ("profile", lb["profile"], tokens_of(system)),
+        ("skills", lb["skills"], tokens_of(skills)),
+        ("memory", lb["memory"], tokens_of(memory)),
+        ("files", lb["files"], tokens_of(files) + tokens_of(code)),
+        ("dependencies", lb["dependencies"], tokens_of(deps)),
+        ("project", lb["project"], tokens_of(project)),
     ]
     used = sum(t for _, _, t in seg[1:])
     rest = max(tokens_of(task) - used, 0)
-    seg.append(("task", "Tarea y reglas", rest))
+    seg.append(("task", lb["task"], rest))
     segments = [ContextSegment(key=k, label=lb, tokens=t) for k, lb, t in seg]
     return ContextSizesResponse(segments=segments, total_tokens=tokens_of(system) + tokens_of(task))

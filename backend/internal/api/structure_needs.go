@@ -40,7 +40,7 @@ func (s *server) nyMemberEnding(r *http.Request, v nyViewer) needsyou.Source {
 		if err != nil {
 			return nil, err
 		}
-		lang := s.orgLang(ctx)
+		lang := s.orgLocaleCode(ctx)
 		now := time.Now().UTC()
 		var out []needsyou.Item
 		for _, p := range ps {
@@ -61,6 +61,17 @@ func (s *server) nyMemberEnding(r *http.Request, v nyViewer) needsyou.Source {
 }
 
 func memberEndingText(lang string, left int, ended bool) string {
+	if lang == "pt" {
+		switch {
+		case ended:
+			return "O acesso terminou: prorrogue se a pessoa ainda precisar."
+		case left <= 0:
+			return "O acesso termina hoje: prorrogue ou deixe terminar."
+		case left == 1:
+			return "O acesso termina em 1 dia: prorrogue ou deixe terminar."
+		}
+		return "O acesso termina em " + strconv.Itoa(left) + " dias: prorrogue ou deixe terminar."
+	}
 	if lang == "en" {
 		switch {
 		case ended:

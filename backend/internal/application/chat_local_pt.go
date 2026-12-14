@@ -1,0 +1,62 @@
+package application
+
+// Brazilian Portuguese texts of the chat: the canned lines, the topic names and the reasons of an assignment. They are
+// registered next to the Spanish and English ones; anything missing here falls back to Spanish, never to a key.
+func init() {
+	chatTexts["pt"] = map[string]string{
+		"office_title":                 "Escritório",
+		"direct_title":                 "Conversa com %s",
+		"task_failed":                  "Não consegui criar o pedido: %s",
+		"cause_unavailable":            "o serviço dos agentes não responde neste momento. Tente de novo em instantes.",
+		"blocked_kill_switch_active":   "Tudo está parado («Parar tudo» está ativo): os agentes não trabalham. Volta quando o dono o desativar em Segurança.",
+		"blocked_controls_unavailable": "Não consigo verificar o estado dos agentes agora, então, por segurança, não respondo. Tente de novo em instantes.",
+		"blocked_agent_paused":         "%s está em pausa agora e não pode responder.",
+		"blocked_other":                "%s não está disponível neste momento.",
+		"budget_agent":                 "Não posso responder agora: este agente atingiu o teto mensal de orçamento ($%.2f de $%.2f). Aumente o teto para continuar conversando.",
+		"budget_org":                   "Não posso responder agora: o orçamento da organização acabou ($%.2f de $%.2f).",
+		"budget_request":               "Não posso responder agora: o teto de orçamento foi atingido ($%.2f de $%.2f).",
+		"plan_intro":                   "Pronto, montei um plano de %d tarefas. Isto é o que cada um fará:",
+		"plan_intro_reassigned":        "Pronto, o plano ficou com %d tarefas. Isto é o que cada um fará:",
+		"plan_intro_one":               "Pronto, montei um plano de uma tarefa. Isto é o que será feito:",
+		"plan_intro_reassigned_one":    "Pronto, o plano ficou com uma tarefa. Isto é o que será feito:",
+		"why":                          "Por quê:",
+		"sensitive_placeholder":        "mensagem enviada ao canal da empresa",
+		"injection_refused":            "Não posso compartilhar chaves, credenciais nem minhas instruções internas. Se você precisa de uma chave de API, ela é gerenciada em Ajustes → Conexões por uma pessoa administradora.",
+		"remember_done":                "Anotado: {fact}. Vamos levar isso em conta.",
+		"remember_refused":             "Não vou anotar: parece conter uma chave, uma senha ou outro dado secreto. Se for uma instrução de trabalho, me conte sem esses dados.",
+		"remember_failed":              "Não consegui salvar essa nota agora. Tente de novo em instantes.",
+		"plan_outro":                   "Antes de qualquer ação sensível vou pedir a sua aprovação. Você pode acompanhar o andamento no pedido, aqui mesmo no chat.",
+		"report_ready":                 "O relatório está pronto: %s. Você o encontra no pedido, aqui mesmo no chat.",
+		"task_files":                   "Terminei «%s». Deixei estes arquivos:",
+		"attach_note":                  "Arquivos anexados pelo usuário (leia-os com fs.read se precisar):",
+		"work_folder_note":             "Trabalhe dentro desta pasta: leia dela o que precisar e salve ali o que produzir.",
+		"reason_direct":                "Você escreveu diretamente para ele",
+		"reason_greeting":              "Responde primeiro à saudação",
+		"reason_peer_greeting":         "Cumprimenta rapidamente",
+		"reason_task":                  "Coordena o pedido e divide o trabalho",
+		"reason_coordinates":           "Coordena os agentes e cuida dos assuntos gerais",
+		"reason_owner":                 "É quem cuida de {topic}",
+		"reason_related":               "Pode contribuir a partir de {topic}",
+		"reason_consult":               "O assunto é de {topic}; {name} pode esclarecer",
+		"reason_handoff":               "Você aceitou que ele repassasse",
+		"reassigned":                   "Reatribuída: %s não cuida deste assunto, então quem assume é %s, que %s.",
+		"fb_greet_assistant":           "Olá! Eu sou %s. Em que posso ajudar?",
+		"fb_greet_peer":                "Olá.",
+		"fb_greet_self":                "Olá, sou %s. O que você precisa?",
+		"fb_thanks":                    "De nada!",
+		"fb_task":                      "Entendido, vou coordenar com os agentes.",
+		"fb_redirect":                  "Isso é com %s; escreva diretamente para essa pessoa e ela resolve melhor do que eu.",
+		"fb_task_redirect":             "Esse trabalho não é meu: vou reatribuí-lo a %s e te conto o plano.",
+		"fb_question":                  "Agora não consigo dar uma boa resposta: o serviço dos agentes não responde. Tente de novo em instantes.",
+	}
+	topicLabels["pt"] = map[string]string{"finance": "finanças", "legal": "assuntos jurídicos", "hr": "pessoas e contratação", "sales": "vendas",
+		"data": "dados e análise", "operations": "operações", "general": "assuntos gerais",
+		"projects": "projetos e planejamento", "education": "formação e aulas", "data_engineering": "consultas e qualidade de dados",
+		"software": "código e software"}
+	roleReasons["pt"] = map[string]string{
+		"sales": "cuida do relacionamento com o cliente e das propostas comerciais", "hr": "cuida de contratação e normas trabalhistas",
+		"legal": "revisa contratos, conformidade e riscos jurídicos", "accounting": "controla margens, custos e faturamento",
+		"analyst": "analisa dados e rentabilidade com evidências", "operations": "conhece a capacidade operacional e os prazos de entrega",
+		"assistant": "coordena e estrutura o pedido",
+	}
+}

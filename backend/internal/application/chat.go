@@ -233,12 +233,7 @@ func (t *chatTurn) replyTS() time.Time {
 // maxReplyClockWait bounds replyTS's wait: a coarse clock tick is ~16ms at worst.
 const maxReplyClockWait = 50 * time.Millisecond
 
-func chatLocale(s RunStyle) string {
-	if strings.HasPrefix(strings.ToLower(s.Locale), "en") {
-		return "en"
-	}
-	return "es"
-}
+func chatLocale(s RunStyle) string { return ApprovalLocale(s.Locale) }
 
 // SanitizeChatText cleans what a user typed before it is stored, shown to the
 // team or put in a prompt: invalid UTF-8, control characters (NUL, escape, ...),
@@ -1412,8 +1407,11 @@ func (o *Orchestrator) noteForeignMentions(ctx context.Context, t *chatTurn) {
 			continue
 		}
 		msg := a.Name + " trabaja en otra oficina: desde aquí no puede tomar trabajo. Lo hace el equipo de esta oficina; para pedírselo a " + a.Name + ", cambia a su oficina."
-		if t.loc == "en" {
+		switch t.loc {
+		case "en":
 			msg = a.Name + " works in another office and cannot take work from here. This office's team does it; to ask " + a.Name + ", switch to that office."
+		case "pt":
+			msg = a.Name + " trabalha em outro escritório e não pode assumir trabalho daqui. Quem faz é a equipe deste escritório; para pedir a " + a.Name + ", mude para o escritório dela."
 		}
 		o.chatSystem(ctx, t, msg)
 		return

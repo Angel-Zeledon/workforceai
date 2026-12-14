@@ -207,6 +207,9 @@ func (o *Orchestrator) Summarize(ctx context.Context, agentID string, in Summari
 // LocalSummary is the deterministic extractive summary used when the runtime
 // cannot summarize (and by tests). It keeps the end of the conversation.
 func LocalSummary(in SummarizeRequest) string {
+	if ApprovalLocale(in.Locale) == "pt" {
+		return localSummaryPT(in)
+	}
 	en := in.Locale == "en"
 	var b strings.Builder
 	switch in.Mode {

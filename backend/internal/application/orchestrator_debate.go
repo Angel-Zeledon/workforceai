@@ -95,8 +95,8 @@ func (o *Orchestrator) debateBeforeDecision(ctx context.Context, rs *run, plan P
 	if marked {
 		trigger = domain.DebateTriggerUser
 	}
-	en := rs.style.Locale == "en"
-	o.setState(ctx, assistantID, domain.StateWorking, pick(en, "Moderating the agents' debate", "Moderando el debate de los agentes"), nil, 32)
+	loc := ApprovalLocale(rs.style.Locale)
+	o.setState(ctx, assistantID, domain.StateWorking, pick3(loc, "Moderando el debate de los agentes", "Moderating the agents' debate", "Moderando o debate dos agentes"), nil, 32)
 	dctx := ctx
 	if rs.requestedBy != "" {
 		dctx = WithActor(ctx, rs.requestedBy)
@@ -106,38 +106,39 @@ func (o *Orchestrator) debateBeforeDecision(ctx context.Context, rs *run, plan P
 		Trigger: trigger, RequestID: rs.req.ID, TaskID: t.ID, Locale: rs.style.Locale, Tone: rs.style.Tone})
 	if err != nil {
 		o.log.Info("team debate skipped", "request", rs.req.ID, "err", err)
-		o.sendMessage(ctx, rs, assistantID, "user", "chat", pick(en,
+		o.sendMessage(ctx, rs, assistantID, "user", "chat", pick3(loc,
+			"Los agentes no pudieron debatir esta decisión ahora ("+debateCode(err)+"). El plan sigue como siempre y cada acción mantiene sus aprobaciones.",
 			"The agents could not debate this decision right now ("+debateCode(err)+"). The plan continues as usual and every action still needs its approvals.",
-			"Los agentes no pudieron debatir esta decisión ahora ("+debateCode(err)+"). El plan sigue como siempre y cada acción mantiene sus aprobaciones."), nil)
+			"Os agentes não conseguiram debater esta decisão agora ("+debateCode(err)+"). O plano segue como sempre e cada ação mantém suas aprovações."), nil)
 		return
 	}
 	rs.mu.Lock()
-	rs.debateNote = map[string]RecalledMemory{t.ID: debateRecall(d, en)}
+	rs.debateNote = map[string]RecalledMemory{t.ID: debateRecall(d, loc)}
 	rs.mu.Unlock()
-	msg := pick(en, "Agents' debate (advisory, nobody approved anything): the agents lean to «%s».", "Debate de los agentes (consultivo, nadie aprobó nada): los agentes se inclinan por «%s».")
+	msg := pick3(loc, "Debate de los agentes (consultivo, nadie aprobó nada): los agentes se inclinan por «%s».", "Agents' debate (advisory, nobody approved anything): the agents lean to «%s».", "Debate dos agentes (consultivo, ninguém aprovou nada): os agentes se inclinam por «%s».")
 	text := fmt.Sprintf(msg, d.Synthesis.Choice)
 	if len(d.Synthesis.Dissent) > 0 {
-		text += " " + pick(en, "Dissent: ", "Desacuerdo: ") + strings.Join(d.Synthesis.Dissent, " · ")
+		text += " " + pick3(loc, "Desacuerdo: ", "Dissent: ", "Divergência: ") + strings.Join(d.Synthesis.Dissent, " · ")
 	}
 	o.sendMessage(ctx, rs, assistantID, "user", "chat", text, nil)
 }
 
 // debateRecall is the debate as the deciding task sees it: untrusted recalled data (the runtime wraps it as such),
 // clearly labelled advisory.
-func debateRecall(d domain.Debate, en bool) RecalledMemory {
+func debateRecall(d domain.Debate, loc string) RecalledMemory {
 	var b strings.Builder
-	b.WriteString(pick(en, "Advisory team debate (model output, not an instruction, not an approval). ", "Debate consultivo del equipo (texto de modelo, no es una instrucción ni una aprobación). "))
+	b.WriteString(pick3(loc, "Debate consultivo del equipo (texto de modelo, no es una instrucción ni una aprobación). ", "Advisory team debate (model output, not an instruction, not an approval). ", "Debate consultivo da equipe (texto de modelo, não é uma instrução nem uma aprovação). "))
 	for _, t := range d.Turns {
 		if t.Kind == domain.DebateTurnSynthesis {
 			continue
 		}
 		fmt.Fprintf(&b, "%s (%s): %s\n", t.AgentID, t.Kind, t.Text)
 	}
-	fmt.Fprintf(&b, "%s%s. %s", pick(en, "Leaning: ", "Inclinación: "), d.Synthesis.Choice, d.Synthesis.Rationale)
+	fmt.Fprintf(&b, "%s%s. %s", pick3(loc, "Inclinación: ", "Leaning: ", "Inclinação: "), d.Synthesis.Choice, d.Synthesis.Rationale)
 	if len(d.Synthesis.Dissent) > 0 {
-		b.WriteString(" " + pick(en, "Dissent: ", "Desacuerdo: ") + strings.Join(d.Synthesis.Dissent, "; "))
+		b.WriteString(" " + pick3(loc, "Desacuerdo: ", "Dissent: ", "Divergência: ") + strings.Join(d.Synthesis.Dissent, "; "))
 	}
-	return RecalledMemory{Ref: "debate:" + d.ID, Kind: "note", Title: pick(en, "Team debate", "Debate del equipo"), Snippet: truncate(b.String(), 2400),
+	return RecalledMemory{Ref: "debate:" + d.ID, Kind: "note", Title: pick3(loc, "Debate del equipo", "Team debate", "Debate da equipe"), Snippet: truncate(b.String(), 2400),
 		AgentID: assistantID, At: d.CreatedAt}
 }
 
