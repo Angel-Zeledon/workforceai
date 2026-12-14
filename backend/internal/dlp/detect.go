@@ -87,7 +87,6 @@ var (
 	emailAtRe   = regexp.MustCompile(`(?i)[A-Za-z0-9._%+\-]+[ \t]*[\(\[\{][ \t]*(?:at|arroba)[ \t]*[\)\]\}][ \t]*[A-Za-z0-9\-]+(?:[ \t]*[\(\[\{]?[ \t]*(?:dot|punto)[ \t]*[\)\]\}]?[ \t]*[A-Za-z0-9\-]+)+`)
 	ibanLen     = map[string]int{"ES": 24, "DE": 22, "FR": 27, "IT": 27, "PT": 25, "GB": 22, "NL": 18, "BE": 16, "CH": 21, "AT": 20, "IE": 22, "LU": 20, "PL": 28, "SE": 24, "NO": 15, "DK": 18, "FI": 18, "GR": 27, "CZ": 24, "RO": 24, "HU": 28, "SK": 24, "BR": 29, "CR": 22, "DO": 28, "GT": 28, "SV": 28, "AE": 23, "SA": 24, "TR": 26}
 	dniLetters  = "TRWAGMYFPDXBNJZSQVHLCKE"
-	nonAlnumRun = regexp.MustCompile(`[^A-Za-z0-9]+`)
 )
 
 // byteRunes maps a byte offset of s to its rune offset.

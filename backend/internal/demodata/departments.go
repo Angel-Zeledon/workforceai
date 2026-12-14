@@ -159,17 +159,7 @@ func officeFile(input, name string, d officedoc.Doc) File {
 
 func banner() officedoc.Block { return officedoc.Block{Type: "paragraph", Text: PracticeBanner} }
 
-func textCols(h ...string) []officedoc.Column {
-	out := make([]officedoc.Column, len(h))
-	for i, x := range h {
-		out[i] = officedoc.Column{Header: x}
-	}
-	return out
-}
-
 func anyRow(f ...any) []any { return f }
-
-var months = []string{"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}
 
 // ---- Contabilidad ----
 

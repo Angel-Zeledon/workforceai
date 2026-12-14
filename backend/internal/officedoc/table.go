@@ -235,12 +235,6 @@ func coerce(typ string, v any, pctPoints bool) cell {
 	return cell{}
 }
 
-// excelSerial is the Excel date serial of a UTC date (1900 system).
-func excelSerial(t time.Time) float64 {
-	base := time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
-	return math.Floor(t.Sub(base).Hours() / 24)
-}
-
 // withFormulas applies the sheet's declared formulas and totals row. Every
 // formula is validated (SUM / AVERAGE over one rectangle of the sheet's own
 // data) and gets its value computed here, so viewers that do not calculate
@@ -623,15 +617,3 @@ func (d Doc) items() ([]item, error) {
 	return out, nil
 }
 
-// displayRows is the table as text rows (data, formulas and totals applied).
-func (t *table) displayRows() [][]any {
-	var rows [][]any
-	for ri := range t.rows {
-		r := make([]any, len(t.cols))
-		for ci := range t.cols {
-			r[ci] = t.display(ci, t.cellAt(ri, ci))
-		}
-		rows = append(rows, r)
-	}
-	return rows
-}

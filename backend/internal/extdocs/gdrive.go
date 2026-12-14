@@ -227,8 +227,6 @@ func (d *DriveAPI) getJSON(ctx context.Context, sub string, scopes []string, u s
 	return nil
 }
 
-func (d *DriveAPI) syncUser() string { return d.SyncUser }
-
 func (d *DriveAPI) Check(ctx context.Context) error {
 	if d.SyncUser == "" {
 		return ErrInvalid

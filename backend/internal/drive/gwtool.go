@@ -58,32 +58,6 @@ func (t *GatewayTool) SideEffect(action string) (bool, bool) {
 	return false, false
 }
 
-// Specs describes the actions (for the tool catalog and the docs).
-func Specs() []struct {
-	Action, Args, Description string
-	ReadOnly                  bool
-} {
-	return []struct {
-		Action, Args, Description string
-		ReadOnly                  bool
-	}{
-		{ActList, "path?", "List a folder (the folders you can use at /)", true},
-		{ActRead, `path | file_id, version?, offset?, max_chars?, page?, range?, pages? (pdf: "3-5"), view? ("image")`, `Read the text of a file (bounded, returned as delimited data; PDFs with [page N] markers); page/range open the text around a search hit. An image, or view:"image" with pages on a PDF, is attached for the agent to see`, true},
-		{ActSearch, "query, path?, limit?, mode? (keyword|semantic|hybrid)", "Search passages (with path, page or line, snippet) and names in the folders you can read", true},
-		{ActRecent, "days? (14), by? (me|anyone), kind? (pdf|sheet|doc|image|text|ext), path?, limit?", "The files the person who asked uploaded, changed or moved in the last days, grouped by folder (only the folders you can see; the others are counted as no access)", true},
-		{ActWrite, "path, content, message?, expected_version?, tags?", "Create a text file or add a version (free in your desk and your projects)", false},
-		{ActWriteDocument, "path (.xlsx|.docx|.pptx|.pdf|.md|.csv), document (pptx: {title, slides:[{layout?, title, subtitle?, bullets?, text?, table?, chart?, image?, notes?}]}, built on the department template), message?, tags?", "Create a real office document from a structured document (sheets for xlsx; title + blocks for docx/pdf); same zones and approvals as write", false},
-		{ActIncomeStatement, "path (.xlsx), company, invoices[], currency?, rates?, locale?", "Build the income statement from invoice rows: the backend adds up, classifies and checks (duplicates, totals that do not match, other currencies, unreadable) and writes an Excel with Detail / Income statement / To review; same zones and approvals as write", false},
-		{ActFinanceReport, "kind (cfdi_register|reconcile|polizas|contabilidad_electronica), sources[] (paths or {path, role}), path (.xlsx, or .csv for polizas in a non-CONTPAQi format), company_rfc?/company_name?/company_regimen?/company_postal_code?, direction? (recibidas|emitidas), tolerance?, date_window_days?, mode? (banco|proveedor|cliente), account?, mappings?, format? (contpaqi|aspel_coi|sap_bapi|netsuite), template? (reconcile: name of the department's Excel template; by default the department's one for «conciliacion» is used when it has it), accounts? {expense, vat_credit, payable, revenue, vat_debit, receivable, withholding_isr, withholding_vat}", "Deterministic finance work on the person's files, computed in code and never typed by the model: cfdi_register reads CFDI 3.3/4.0 and Facturae XML (also in ZIPs) into an invoice register with flags (duplicate UUID, PPD without payment complement, other receiver, currency without exchange rate, cancellation unverified); reconcile matches a bank statement (MT940, CAMT.053, Norma 43, CSV/xlsx; roles bank and ledger) against the ledger in three layers and leaves suggestions for a person to confirm; polizas writes journal entries in an import layout (never posts); contabilidad_electronica pre-validates the SAT catalog and balanza XML. Same zones and approvals as write; sources must be files the person can read", false},
-		{ActEdit, "path | file_id, expected_version, ops, message?", "Precise edit of an existing text, docx, xlsx or pptx file (docx: replace/delete/insert_after/insert_before/comment as tracked changes by default on documents you did not write; pptx: replace/add_slide/remove_slide/move_slide/set_notes/set_title/set_bullets): a list of operations applied all-or-nothing as a new version; same zones and approvals as write", false},
-		{ActRedline, "path | file_id (a .docx contract), issues [{clause, risk, deviation, original_text, suggested_text, page, playbook_clause?}], output_path?, table_path?", "Review output: writes a copy of the contract with the suggested changes as tracked changes and a comment per issue, plus an issues table (xlsx); the original is never touched; same zones and approvals as write", false},
-		{ActTemplates, "", "List the model files (Excel, Word) your department keeps as templates: what each serves and the fields and tables it takes. Use one with fill_template instead of building the document from scratch", true},
-		{ActFillTemplate, "path, template (id, name or kind of deliverable), values? {field: value}, tables? {table: [{column: value}]}, message?, tags?", "Fill a COPY of a department template and write it: its formulas, styles, headers and numbering stay as the department made them; the backend checks required data and types and tells you what to correct; same zones and approvals as write", false},
-		{ActMove, "path, to", "Move or rename a file (free inside your desk and projects)", false},
-		{ActDelete, "path", "Move a file to the trash (needs approval)", false},
-	}
-}
-
 func (t *GatewayTool) labelsOK(ctx context.Context, org, agentID, action string) bool {
 	if t.AgentTools == nil {
 		return true

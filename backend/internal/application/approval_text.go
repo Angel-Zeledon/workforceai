@@ -21,10 +21,6 @@ func argLabelIn(loc, k string) string {
 
 func argLabel(k string) string { return argLabelIn("es", k) }
 
-// ApprovalVerb names an action in words a person reads ("email", "send" -> "Enviar correo"); unknown actions keep
-// their own words without underscores.
-func ApprovalVerb(tool, action string) string { return ApprovalVerbIn("es", tool, action) }
-
 // ApprovalVerbIn is ApprovalVerb in the language of the person (es, en or pt).
 func ApprovalVerbIn(loc, tool, action string) string {
 	if v, ok := approvalVerbs3[tool+":"+action]; ok {
@@ -81,13 +77,6 @@ func approvalTextIn(loc string, tr ToolRequest, taskTitle string) (title, detail
 		details = ApprovalWord(loc, "gaps") + ": " + strings.Join(gaps, ", ") + "\n\n" + details
 	}
 	return title, details
-}
-
-// MCPApprovalText is the approval card of an MCP action (mcp.act): the tool and its arguments exactly as the human
-// is going to authorize them, as "name: value" lines, never JSON. inline cleans one value (the gateway passes its
-// sanitizer); nil only strips control characters. Values and lines are bounded so a card cannot be flooded.
-func MCPApprovalText(args map[string]any, inline func(string) string) (title, details string) {
-	return MCPApprovalTextIn("es", args, inline)
 }
 
 // MCPApprovalTextIn is MCPApprovalText in the language of the run (es, en or pt).

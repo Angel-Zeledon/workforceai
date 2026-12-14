@@ -2,7 +2,6 @@ package peoplechat
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -465,7 +464,3 @@ func (s *Service) Directory(ctx context.Context, org string, a Actor) (people []
 	return people, agents, nil
 }
 
-// IsClientError reports whether err is one of the package's caller errors.
-func IsClientError(err error) bool {
-	return errors.Is(err, ErrForbidden) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrInvalid)
-}

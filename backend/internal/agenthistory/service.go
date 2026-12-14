@@ -3,7 +3,6 @@ package agenthistory
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -250,6 +249,3 @@ func clip(s string, n int) string {
 	return s
 }
 
-func notFound(agentID string, n int) error {
-	return fmt.Errorf("%w: version %d of agent %s", domain.ErrNotFound, n, agentID)
-}

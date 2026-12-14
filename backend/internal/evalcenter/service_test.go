@@ -134,8 +134,6 @@ func newRig(t *testing.T, answer func(string) (string, []domain.Citation)) *rig 
 	return r
 }
 
-func (r *rig) setHash(h string) { r.mu.Lock(); *r.hash = h; r.mu.Unlock() }
-
 func (r *rig) set(t *testing.T, office string, cases ...CaseInput) Set {
 	t.Helper()
 	s, err := r.svc.SaveSet(context.Background(), "maria", "", SetInput{OfficeID: office, Name: "Set " + office, Cases: cases})

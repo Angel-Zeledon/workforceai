@@ -1492,10 +1492,6 @@ func (o *Orchestrator) failRequest(ctx context.Context, rs *run, agentID, what s
 	o.emitMetrics(ctx)
 }
 
-func (o *Orchestrator) reportError(ctx context.Context, agentID, msg string) {
-	o.reportFailure(ctx, agentID, Failure{}, msg)
-}
-
 // reportFailure is reportError with the failure's code and reference in the event; msg must already be the
 // person-safe phrase (never an error's text).
 func (o *Orchestrator) reportFailure(ctx context.Context, agentID string, f Failure, msg string) {

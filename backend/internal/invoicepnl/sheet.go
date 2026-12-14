@@ -101,12 +101,6 @@ func labelsFor(locale string) labels {
 	return labelSet["es"]
 }
 
-// SheetNames are the names of the three sheets for a locale (detail, statement, review).
-func SheetNames(locale string) (string, string, string) {
-	l := labelsFor(locale)
-	return l.detail, l.statementSheet, l.review
-}
-
 func cents(c int64) float64 { return float64(c) / 100 }
 
 // Workbook builds the Excel model: Detail (one row per invoice, with its file), Income statement and To review.

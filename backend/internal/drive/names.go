@@ -207,9 +207,6 @@ func IsTextName(name string) bool {
 	return ok && t.kind == kindText
 }
 
-// MimeOf returns the stored mime of an allowed name.
-func MimeOf(name string) string { t, _ := TypeOf(name); return t.mime }
-
 // CheckContent verifies that the bytes are what the extension claims.
 func CheckContent(name string, data []byte) error {
 	t, ok := TypeOf(name)

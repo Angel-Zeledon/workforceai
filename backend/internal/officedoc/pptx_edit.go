@@ -208,12 +208,6 @@ func (pr *pres) opSetText(op Op, i int, title bool) *EditError {
 	return &EditError{Code: CodeNotFound, Op: i, Msg: "op " + itoa(i) + ": the slide has no " + what + " (use replace, or add a new slide)"}
 }
 
-type arun struct {
-	start, end int
-	text       []rune
-	changed    bool
-}
-
 func (pr *pres) opReplace(op Op, i int) *EditError {
 	old, ok := op.str("old")
 	if !ok || old == "" {

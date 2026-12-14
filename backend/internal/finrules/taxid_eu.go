@@ -3,7 +3,6 @@ package finrules
 import (
 	"context"
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -167,16 +166,6 @@ var vatShape = map[string]*regexp.Regexp{
 	"SE": regexp.MustCompile(`^\d{12}$`),
 	"SI": regexp.MustCompile(`^\d{8}$`),
 	"SK": regexp.MustCompile(`^\d{10}$`),
-}
-
-// VIESCountries lists the country codes whose VAT numbers have a shape rule here (plus ES).
-func VIESCountries() []string {
-	out := []string{"ES"}
-	for k := range vatShape {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // VIESResult is what a VIES connector answers.

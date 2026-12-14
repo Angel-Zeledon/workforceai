@@ -268,8 +268,6 @@ func (e *env) outcomes() []string {
 	return out
 }
 
-type act map[string]any
-
 func (e *env) activity(tenant, aad, from, id, text string, value map[string]any, mod func(map[string]any)) []byte {
 	a := map[string]any{"type": "message", "id": id, "serviceUrl": e.ms.srv.URL, "text": text,
 		"from":         map[string]any{"id": from, "name": "x", "aadObjectId": aad},

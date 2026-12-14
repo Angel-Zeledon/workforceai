@@ -32,10 +32,6 @@ type row struct {
 
 const money = "$#,##0"
 
-func sheetOf(name string, rows []row, imports ...map[string]any) map[string]any {
-	return sheetLoc("es", name, rows, imports...)
-}
-
 func sheetLoc(loc, name string, rows []row, imports ...map[string]any) map[string]any {
 	cells := map[string]any{"A1": map[string]any{"v": L(loc, "Concepto", "Item")}, "B1": map[string]any{"v": L(loc, "Monto", "Amount")}}
 	for i, r := range rows {

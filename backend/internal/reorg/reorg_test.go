@@ -152,7 +152,6 @@ type env struct {
 var (
 	owner = Actor{UserID: "u-owner", Admin: true}
 	ana   = Actor{UserID: "u-ana"}  // leads Ventas
-	beto  = Actor{UserID: "u-beto"} // leads Marketing
 	both  = Actor{UserID: "u-dual"} // leads Ventas and Marketing
 )
 

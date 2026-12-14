@@ -334,10 +334,3 @@ func ParsePages(spec string, total int) ([]int, error) {
 	return out, nil
 }
 
-// PageCount returns the declared page count (bounded by the same guards as Extract).
-func PageCount(ctx context.Context, data []byte, lim Limits) (int, error) {
-	lim = lim.withDefaults()
-	lim.MaxPages = 1
-	r, err := Extract(ctx, data, []int{1}, lim)
-	return r.Pages, err
-}

@@ -41,13 +41,6 @@ func code(err error) string {
 	return "uncoded:" + err.Error()
 }
 
-func wantCode(t *testing.T, err error, want string) {
-	t.Helper()
-	if code(err) != want {
-		t.Fatalf("want code %q, got %q", want, code(err))
-	}
-}
-
 // ---- close ----
 
 func TestCloseDueBusinessDays(t *testing.T) {

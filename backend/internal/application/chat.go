@@ -796,15 +796,6 @@ func sanitizeRoute(r RouteResponse, t *chatTurn) (RouteResponse, bool) {
 	return r, true
 }
 
-func firstReason(rs []RouteResponder, id string) string {
-	for _, r := range rs {
-		if r.AgentID == id {
-			return r.Reason
-		}
-	}
-	return ""
-}
-
 func (o *Orchestrator) chatTimeout() time.Duration {
 	if o.cfg.ChatTimeout > 0 {
 		return o.cfg.ChatTimeout

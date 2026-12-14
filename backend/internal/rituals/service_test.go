@@ -21,10 +21,6 @@ import (
 	"aiworkforce/backend/internal/roles"
 )
 
-type nopPub struct{}
-
-func (nopPub) Publish(context.Context, domain.Event) error { return nil }
-
 type env struct {
 	t       *testing.T
 	mem     *memory.Store

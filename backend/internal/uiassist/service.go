@@ -2,7 +2,6 @@ package uiassist
 
 import (
 	"context"
-	"errors"
 	"strings"
 )
 
@@ -133,8 +132,3 @@ func modelInput(req Request, a Allowed) ModelInput {
 	return in
 }
 
-// IsRefusal says whether the error is a rule that stopped a plan (as opposed to bad input).
-func IsRefusal(err error) bool {
-	return errors.Is(err, ErrUnconfirmedWrite) || errors.Is(err, ErrBulkApproval) || errors.Is(err, ErrForbiddenTarget) ||
-		errors.Is(err, ErrCrossDepartment) || errors.Is(err, ErrHiddenField)
-}

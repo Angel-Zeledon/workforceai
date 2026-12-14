@@ -44,11 +44,6 @@ type Options struct {
 	AppRole string
 }
 
-// New connects with the default app role ("app_user") and applies the embedded migrations.
-func New(ctx context.Context, url string) (*Store, error) {
-	return Open(ctx, Options{URL: url, AppRole: "app_user"})
-}
-
 // Open applies the embedded migrations (with MigrateURL/URL) and returns a
 // store whose pool runs as AppRole.
 func Open(ctx context.Context, o Options) (*Store, error) {
