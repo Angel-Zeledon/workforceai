@@ -100,7 +100,7 @@ export const INVOICE_FIELDS = [
 
 export interface VoiceDecision { device: boolean; server: boolean; reason?: string }
 export type DictationMode = "device" | "server" | "blocked";
-export const VOICE_REASONS = ["no_provider", "zero_retention", "region", "policy_unavailable", "paused"] as const;
+export const VOICE_REASONS = ["no_provider", "zero_retention", "region", "policy_unavailable", "paused", "data_policy"] as const;
 export const voiceReasonKey = (r?: string): string => (r && (VOICE_REASONS as readonly string[]).includes(r) ? `auto.voice.why.${r}` : "auto.voice.why.unknown");
 
 /** Which way the microphone works: on the device when the browser can do it there (nothing leaves the computer), else

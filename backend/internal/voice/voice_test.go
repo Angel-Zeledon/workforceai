@@ -1,13 +1,6 @@
 package voice
 
-import (
-	"context"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestDecideRespectsZeroRetentionAndRegion(t *testing.T) {
 	open := Policy{}
@@ -45,33 +38,15 @@ func TestDecideRespectsZeroRetentionAndRegion(t *testing.T) {
 	}
 }
 
-func TestGeminiTranscribe(t *testing.T) {
-	var gotKeyHeader, gotBody string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotKeyHeader = r.Header.Get("x-goog-api-key")
-		b, _ := io.ReadAll(r.Body)
-		gotBody = string(b)
-		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":" cada lunes a las 9\u0007 mándame ventas "}]}}]}`))
-	}))
-	defer srv.Close()
-	g := Gemini{Key: "k", BaseURL: srv.URL}
-	txt, err := g.Transcribe(context.Background(), []byte("abc"), "audio/webm;codecs=opus", "es")
-	if err != nil || txt != "cada lunes a las 9 mándame ventas" {
-		t.Fatalf("%q %v", txt, err)
+func TestCleanTextBoundsAndStripsControls(t *testing.T) {
+	if got := CleanText(" cada lunes\u0007 a las 9 "); got != "cada lunes a las 9" {
+		t.Fatalf("%q", got)
 	}
-	if gotKeyHeader != "k" || !strings.Contains(gotBody, `"mime_type":"audio/webm"`) {
-		t.Fatal("request not as expected")
+	long := make([]rune, MaxTextRunes+50)
+	for i := range long {
+		long[i] = 'a'
 	}
-	if _, err := g.Transcribe(context.Background(), make([]byte, MaxAudioBytes+1), "audio/webm", "es"); err != ErrTooBig {
-		t.Fatal("big audio accepted")
-	}
-	if _, err := g.Transcribe(context.Background(), []byte("x"), "text/html", "es"); err == nil {
-		t.Fatal("non audio accepted")
-	}
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "secret key sk-123 invalid", 401) }))
-	defer bad.Close()
-	_, err = Gemini{Key: "k", BaseURL: bad.URL}.Transcribe(context.Background(), []byte("x"), "audio/webm", "es")
-	if err == nil || strings.Contains(err.Error(), "sk-123") {
-		t.Fatalf("provider text leaked: %v", err)
+	if n := len([]rune(CleanText(string(long)))); n != MaxTextRunes {
+		t.Fatalf("%d", n)
 	}
 }

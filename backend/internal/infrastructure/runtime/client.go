@@ -317,6 +317,13 @@ func (c *Client) Extract(ctx context.Context, in application.ExtractRequest) (ou
 	return
 }
 
+// Transcribe implements application.TranscribeRuntime (POST /v1/transcribe): dictation through the provider policy. The
+// audio travels in this request only; it is never logged here (a failed call keeps only the response body, truncated).
+func (c *Client) Transcribe(ctx context.Context, in application.TranscribeRequest) (out application.TranscribeResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/transcribe", in, &out)
+	return
+}
+
 // ContextSizes implements application.ContextSizeRuntime (POST /v1/context-sizes).
 func (c *Client) ContextSizes(ctx context.Context, in application.RunTaskRequest) (out application.ContextSizesResponse, err error) {
 	err = c.do(ctx, http.MethodPost, "/v1/context-sizes", in, &out)

@@ -11526,6 +11526,7 @@
   "auto.voice.why.zero_retention": "Seu departamento exige que nenhum provedor guarde dados e o de voz não garante isso. Escreva sua mensagem.",
   "auto.voice.why.region": "Sua empresa limita a região onde os dados são processados e o provedor de voz não cumpre essa regra. Escreva sua mensagem.",
   "auto.voice.why.policy_unavailable": "Não conseguimos verificar as regras de dados do seu departamento, então a voz está desativada por segurança.",
+  "auto.voice.why.data_policy": "Uma regra de proteção de dados do seu departamento impede ditar este conteúdo. Escreva a sua mensagem.",
   "auto.voice.why.paused": "A empresa pausou o trabalho dos agentes, então a voz está desativada por enquanto.",
   "auto.voice.why.unknown": "A voz não está disponível agora. Escreva sua mensagem.",
   "siem.title": "Trilha de auditoria para o seu SIEM",

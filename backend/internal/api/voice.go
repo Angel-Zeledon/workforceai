@@ -55,7 +55,15 @@ func (s *server) voiceDecision(r *http.Request, office string) (voice.Decision, 
 	if s.Voice.Policy != nil {
 		pol, paused = s.Voice.Policy(r.Context(), s.org(r), office)
 	}
-	return voice.Decide(prov, pol, paused), true
+	d := voice.Decide(prov, pol, paused)
+	if d.Server { // the runtime knows the company's provider policy (own keys, allowed providers, region, zero retention)
+		if ck, ok := s.Voice.Transcriber.(voice.Checker); ok {
+			if reason := ck.Check(r.Context(), s.org(r), office); reason != "" {
+				d.Server, d.Reason = false, reason
+			}
+		}
+	}
+	return d, true
 }
 
 func (s *server) voicePolicy(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +81,7 @@ var voiceMessages = map[string]string{
 	voice.ReasonZeroRetention: "Tu departamento exige que ningún proveedor guarde datos, y el proveedor de voz no lo garantiza. Escribe tu mensaje, o dicta si tu navegador lo hace en tu equipo.",
 	voice.ReasonRegion:        "Tu empresa limita en qué región se procesan los datos, y el proveedor de voz no cumple esa regla. Escribe tu mensaje, o dicta si tu navegador lo hace en tu equipo.",
 	voice.ReasonPolicyUnknown: "No pudimos comprobar las reglas de datos de tu departamento, así que la voz está desactivada por seguridad. Inténtalo de nuevo en unos minutos.",
+	voice.ReasonDataPolicy:    "Una regla de protección de datos de tu departamento impide dictar este contenido. Escribe tu mensaje.",
 	voice.ReasonKillSwitch:    "La empresa pausó el trabajo de los agentes, así que la voz está desactivada por ahora.",
 }
 
@@ -126,9 +135,17 @@ func (s *server) voiceTranscribe(w http.ResponseWriter, r *http.Request) {
 	if len(lang) > 10 {
 		lang = ""
 	}
-	text, err := s.Voice.Transcriber.Transcribe(r.Context(), audio, r.Header.Get("Content-Type"), lang)
+	text, err := s.Voice.Transcriber.Transcribe(r.Context(), s.org(r), office, audio, r.Header.Get("Content-Type"), lang)
 	audio = nil // never kept
+	var blocked *voice.Blocked
 	switch {
+	case errors.As(err, &blocked):
+		msg := voiceMessages[blocked.Reason]
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": msg, "code": "voice_" + blocked.Reason, "message": msg})
+		return
+	case errors.Is(err, voice.ErrBudget):
+		writeJSON(w, http.StatusPaymentRequired, map[string]string{"error": "budget", "code": "voice_budget", "message": "El presupuesto de tu departamento se agotó, así que la voz está en pausa. Escribe tu mensaje o pide a tu responsable que lo amplíe."})
+		return
 	case errors.Is(err, voice.ErrTooBig):
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "too_big", "code": "audio_too_big", "message": "El audio es demasiado largo. Dicta mensajes más cortos."})
 		return

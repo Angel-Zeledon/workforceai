@@ -1055,6 +1055,24 @@ class SummarizeRequest(_ProviderPolicyMixin):
     _lists = field_validator("messages", "participants", mode="before")(_none_to_list)
 
 
+class TranscribeRequest(_ProviderPolicyMixin):
+    """Dictation: a short audio (base64 in this body only; never stored or logged) -> text. ``dry_run`` asks whether the
+    department's rules allow any audio-capable provider, without any audio."""
+
+    audio_b64: str = Field(default="", repr=False)
+    mime: str = "audio/webm"
+    lang: str = Field(default="es", max_length=10)
+    dry_run: bool = False
+
+
+class TranscribeResponse(_Base):
+    text: str = ""
+    available: bool = True
+    usage: Usage | None = None
+    provider: str | None = None
+    model: str | None = None
+
+
 class ExtractField(_Base):
     key: str = Field(max_length=64)
     type: str = Field(default="text", max_length=16)
