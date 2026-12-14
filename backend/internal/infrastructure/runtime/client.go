@@ -324,6 +324,18 @@ func (c *Client) Transcribe(ctx context.Context, in application.TranscribeReques
 	return
 }
 
+// Speak implements application.SpeakRuntime (POST /v1/speak): voice mode, text to speech through the provider policy.
+func (c *Client) Speak(ctx context.Context, in application.SpeakRequest) (out application.SpeakResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/speak", in, &out)
+	return
+}
+
+// AssistPlan implements application.AssistRuntime (POST /v1/assist-plan): the interface assistant's proposal.
+func (c *Client) AssistPlan(ctx context.Context, in application.AssistPlanRequest) (out application.AssistPlanResponse, err error) {
+	err = c.do(ctx, http.MethodPost, "/v1/assist-plan", in, &out)
+	return
+}
+
 // ContextSizes implements application.ContextSizeRuntime (POST /v1/context-sizes).
 func (c *Client) ContextSizes(ctx context.Context, in application.RunTaskRequest) (out application.ContextSizesResponse, err error) {
 	err = c.do(ctx, http.MethodPost, "/v1/context-sizes", in, &out)

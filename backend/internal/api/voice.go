@@ -13,6 +13,7 @@ import (
 
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/uiassist"
 	"aiworkforce/backend/internal/voice"
 )
 
@@ -24,6 +25,12 @@ type VoiceDeps struct {
 	Policy func(ctx context.Context, org, office string) (p voice.Policy, paused bool)
 	// Member says whether the person works in the department ("general" is everybody's).
 	Member func(ctx context.Context, org, user, office string) bool
+	// Settings is what the company decided about voice (nil = the defaults, not stored).
+	Settings voice.SettingsStore
+	// Speaker reads answers aloud through the platform (nil = only the browser's own voice).
+	Speaker voice.Speaker
+	// Assist gives the interface assistant the company's model for a department (nil = rules only).
+	Assist func(ctx context.Context, org, office string) uiassist.Model
 }
 
 // Dictation in the composer (internal/voice).
@@ -35,6 +42,7 @@ func (s *server) mountVoice(r chi.Router) {
 	if s.Voice == nil {
 		return
 	}
+	s.mountVoiceMode(r)
 	r.Get("/voice/policy", s.voicePolicy)
 	r.With(s.can(auth.PermRequestsCreate)).Post("/voice/transcribe", s.voiceTranscribe)
 }
@@ -114,6 +122,10 @@ func (s *server) voiceTranscribe(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.voiceDecision(r, office)
 	if !ok {
 		s.fail(w, domain.ErrNotFound)
+		return
+	}
+	if !s.voiceSettings(r).Enabled { // the company turned voice off
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": voiceModeMessages["off"], "code": "voice_off", "message": voiceModeMessages["off"]})
 		return
 	}
 	if !d.Server {
