@@ -17,6 +17,8 @@ In this step you will make sure the data you train on cannot see the answer, and
 
 The **data doctor** reads a dataset against the column you want to predict and names what is likely to make a model look good and fail: a column that almost predicts the answer, a column only filled in after the outcome, IDs, constant columns, rare classes, duplicates and data that changes over time. Each finding has a proposed fix that waits for you. The **feature store** builds a training set where every row sees, for each feature, the newest value at or before its label time, so nothing from the future enters.
 
+<Screenshot src="/courses/data-scientist/leak-free-training-data-en.webp" alt="Quality score breakdown with penalties and suggested task" />
+
 ## Step by step
 
 <Steps>

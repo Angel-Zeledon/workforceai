@@ -1,8 +1,11 @@
 ---
-sourceHash: "62b2e602b6e2"
+sourceHash: "3ff2b737d7bb"
 title: "Maneja la plataforma desde Claude, ChatGPT, Cursor o Copilot por MCP"
 description: "Conecta una herramienta de IA al servidor MCP propio de la plataforma, autorízala como tú, elige su nivel y entiende la confirmación antes de acciones destructivas."
-kind: concept
+kind: app
+app:
+  product: office
+  path: "/empresa"
 minutes: 10
 theory: []
 docs: []
@@ -12,6 +15,8 @@ checkpoint: "Deberías ver una conexión en Conectar por MCP con su nivel y su �
 En este paso dejarás que tu herramienta de IA opere la plataforma en tu nombre, con los mismos límites que tienes en la aplicación. Importa porque la gente ya trabaja dentro de un editor o de un asistente de chat, y una puerta aparte con sus propias reglas es como se saltan las reglas.
 
 ## La idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/drive-the-platform-over-mcp-es.webp" alt="Tarjeta «Conectar por MCP» en Empresa › Seguridad y plataforma › API y avisos automáticos, con la dirección del servidor y cómo agregarlo en Claude Desktop, ChatGPT, Cursor y agentes propios." />
 
 La plataforma tiene su propio **servidor MCP** (Model Context Protocol, una forma estándar de que una herramienta de IA llame a herramientas), en la ruta `/mcp` de tu instalación. No es un camino nuevo hacia los datos: cada llamada pasa por las mismas comprobaciones que la aplicación web, con la identidad de la persona, así que se aplican los permisos, los techos del departamento, el interruptor de emergencia, los presupuestos, las aprobaciones y la auditoría. Funciona dentro de tu propia instalación y no depende de ningún servicio externo.
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "c686b195ffe0"
+sourceHash: "ae53f431df04"
 title: "Vigila la deriva, la calidad de los datos y la precisión real hora a hora"
 description: "Lee las ventanas de monitorización de un despliegue, define alertas que esperan varias ventanas malas seguidas y devuelve las respuestas reales para medir la precisión."
 kind: app
@@ -19,6 +19,8 @@ En este paso vigilarás un modelo desplegado con números que cambian con el tie
 La monitorización de modelos convierte el tráfico real de un despliegue en **ventanas**: una por hora, por día o por semana. Solo cuentan las llamadas al endpoint, no las de prueba. Cada ventana guarda métricas por familias. **Volumen** cuenta las predicciones. **Calidad** sigue las llamadas fallidas, las entradas vacías, los números fuera de rango, las categorías no vistas y las violaciones de esquema. La **deriva de predicciones** compara la proporción de cada clase, o la dispersión de un número, con la referencia. La **deriva de entradas** muestra el mayor cambio entre todas las entradas y las cinco principales. El **rendimiento** usa las respuestas reales que devuelves, así que obtienes exactitud, precisión, exhaustividad y F1 para clasificación, o error y R cuadrado para regresión. Una métrica que no se puede calcular queda vacía, no se informa como cero. Por defecto, una ventana necesita al menos 100 filas antes de juzgar la deriva.
 
 Las alertas se construyen sobre las ventanas. Una regla puede esperar varias ventanas malas seguidas antes de avisar, así que una hora ruidosa no despierta a nadie.
+
+<Screenshot src="/courses/ml-engineer/drift-and-model-monitoring-es.webp" alt="Monitoreo de un endpoint con umbrales de deriva e informes" />
 
 ## Paso a paso
 

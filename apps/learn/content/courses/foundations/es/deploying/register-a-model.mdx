@@ -1,5 +1,5 @@
 ---
-sourceHash: "830c93358170"
+sourceHash: "e8afcdba2f7d"
 title: "Registrar un modelo"
 description: "Añade el mejor candidato al registro de modelos como una versión inmutable y numerada."
 kind: app
@@ -19,6 +19,8 @@ En este paso registrarás el mejor candidato de tu ejecución como una versión 
 Una ejecución contiene muchos candidatos y te quedarás con uno. El registro guarda ese candidato como una versión inmutable: el pipeline ajustado con sus métricas, sus parámetros y una suma de comprobación, vinculada a la ejecución, el conjunto de datos y la versión del pipeline de los que procede. Las versiones nunca se editan. Si registras de nuevo con el mismo nombre, se añade `v2` al mismo modelo en lugar de crear un segundo modelo.
 
 Cada versión tiene un estado: **pruebas**, **producción** o **archivada**. Una versión nueva empieza en **pruebas**, que significa "registrada, aún no aprobada". Registrar es barato; pasar a producción es una decisión. En un espacio de trabajo completo, **Solicitar promoción** abre una solicitud que un administrador del espacio distinto de ti debe aprobar en la bandeja antes de que se pueda usar **Ejecutar promoción**. **Archivar** saca una versión de producción, y **Volver a esta versión** devuelve una versión anterior a producción sin paso de aprobación. Ninguno de estos botones cambia los despliegues que ya sirven una versión.
+
+<Screenshot src="/courses/foundations/register-a-model-es.webp" alt="Modelo registrado con versiones, alias y opciones de copia" />
 
 ## Paso a paso
 

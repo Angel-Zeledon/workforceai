@@ -1,5 +1,5 @@
 /**
- * `/sitemap.xml`: home and module pages in both locales, plus every lesson
+ * `/sitemap.xml`: home, the Office and Labs pages, and module pages in both locales, plus every lesson
  * that is written (not a stub) in each locale that has a real translation,
  * with hreflang alternates. Courses: the catalog, each course page, each step
  * in the locales that have a real file. The certification exam page. Sign-in
@@ -7,7 +7,7 @@
  */
 import type { MetadataRoute } from 'next';
 
-import { catalogHref, certificationHref, courseHref, stepHref } from '@/lib/course-links';
+import { catalogHref, certificationHref, courseHref, productHref, stepHref } from '@/lib/course-links';
 import { COURSE_IDS, courseStepKeys, getCourseDef, hasStepTranslation } from '@/lib/courses';
 import { allLessonSlugs, getLesson, hasTranslation, homeHref, lessonHref, moduleHref, MODULES } from '@/lib/curriculum';
 import { LOCALES } from '@/lib/i18n';
@@ -25,6 +25,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 1,
     alternates: { languages: both(homeHref) },
   }));
+  for (const product of ['office', 'labs'] as const) {
+    for (const l of LOCALES) {
+      out.push({
+        url: abs(productHref(l, product)),
+        changeFrequency: 'weekly',
+        priority: 0.95,
+        alternates: { languages: both((x) => productHref(x, product)) },
+      });
+    }
+  }
   for (const m of MODULES) {
     for (const l of LOCALES) {
       out.push({ url: abs(moduleHref(l, m.slug)), changeFrequency: 'monthly', priority: 0.6, alternates: { languages: both((x) => moduleHref(x, m.slug)) } });

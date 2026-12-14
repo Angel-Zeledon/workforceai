@@ -1,7 +1,10 @@
 ---
 title: "Ask one chat and let it find the right agent"
 description: "Use the single-entry chat, see which agent answered, pin one when you want, and know the three views of the company."
-kind: concept
+kind: app
+app:
+  product: office
+  path: "/asistente"
 minutes: 9
 theory: []
 docs: []
@@ -11,6 +14,8 @@ checkpoint: "You should be able to send a data request from the chat, read which
 In this step you will learn how a company with many departments lets you ask for data work without knowing which agent owns it. It matters because in a large company the person who can answer your question is rarely the one you would guess, and a list of fifty agents is no way to start a task.
 
 ## The idea
+
+<Screenshot src="/courses/ai-agents-for-data-teams/one-chat-for-every-request-en.webp" alt="Employee chat with a single entry point: the request goes to the right agent and the reply shows which agent answered, with a «View trace» link." />
 
 The **assistant** (the chat at `/asistente`) has a single entry. You write the request in plain words; the platform decides which agent of your department should answer and tells you which one did, in a line under the answer (**Answered by: …**). Nothing about the agent is hidden: you can see who answered, what sources it used and what it asked for approval.
 

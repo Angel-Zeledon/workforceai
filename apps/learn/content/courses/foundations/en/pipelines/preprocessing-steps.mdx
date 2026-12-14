@@ -17,6 +17,8 @@ In this step you add preprocessing steps to the pipeline you created, column by 
 
 Preprocessing steps prepare the columns before a model sees them. In the **Columns** part, each row is one column and its chips are the transformations chosen for it. Most algorithms need numbers, so categories get encoded; many care about the scale of a column, so numbers get scaled. Steps run in order, from the first to the last, and a step can only use columns that earlier steps left in place. The seeded churn pipeline already has **One-hot** for the categorical columns and **Standardise** for the numeric ones, so you can compare your work with it.
 
+<Screenshot src="/courses/foundations/preprocessing-steps-en.webp" alt="Columns step with suggested transformations" />
+
 ## Step by step
 
 <Steps>

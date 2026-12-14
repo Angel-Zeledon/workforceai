@@ -1,0 +1,81 @@
+{
+  "id": "office-getting-started",
+  "product": "office",
+  "level": "beginner",
+  "hours": 3,
+  "title": {
+    "en": "Getting started with mymlflow Office",
+    "es": "Primeros pasos con mymlflow Oficinas"
+  },
+  "summary": {
+    "en": "Learn to work with the AI agents of your company's mymlflow Office: create your account, send your first request, read the office, reopen chats and files, follow big projects, decide what needs you, work from Teams, Slack, Office or Gmail, and use the field view from your phone. Written for employees: no setup, just daily work.",
+    "es": "Aprende a trabajar con los agentes de IA del mymlflow Oficinas de tu empresa: crea tu cuenta, envía tu primer pedido, lee la oficina, retoma chats y archivos, sigue proyectos grandes, decide lo que te espera, trabaja desde Teams, Slack, Office o Gmail y usa la vista de campo desde el móvil. Pensado para empleados: sin configuración, solo el trabajo diario."
+  },
+  "outcomes": {
+    "en": [
+      "Make your first request and know which agent answered",
+      "Decide pending items and understand what each approval does",
+      "Reopen conversations and find the files agents produced",
+      "Follow a big piece of work as a project",
+      "Ask for work from Teams, Slack, Office or Gmail, and from your phone"
+    ],
+    "es": [
+      "Hacer tu primer pedido y saber qué agente respondió",
+      "Decidir pendientes y entender qué hace cada aprobación",
+      "Retomar conversaciones y encontrar los archivos que produjeron los agentes",
+      "Seguir un trabajo grande como proyecto",
+      "Pedir trabajo desde Teams, Slack, Office o Gmail y desde el móvil"
+    ]
+  },
+  "modules": [
+    {
+      "id": "start",
+      "title": {
+        "en": "Your first days",
+        "es": "Tus primeros días"
+      },
+      "description": {
+        "en": "Create your account, make your first request and plan your first week.",
+        "es": "Crea tu cuenta, haz tu primer pedido y planifica tu primera semana."
+      },
+      "steps": [
+        "getting-started",
+        "first-week"
+      ]
+    },
+    {
+      "id": "daily-work",
+      "title": {
+        "en": "Daily work",
+        "es": "El trabajo diario"
+      },
+      "description": {
+        "en": "The chat, the office, chats and files, projects and approvals.",
+        "es": "El chat, la oficina, los chats y archivos, los proyectos y las aprobaciones."
+      },
+      "steps": [
+        "your-chat",
+        "the-office",
+        "files-and-chats",
+        "projects",
+        "approvals"
+      ]
+    },
+    {
+      "id": "anywhere",
+      "title": {
+        "en": "Anywhere, and the Shop",
+        "es": "En cualquier lugar y la Tienda"
+      },
+      "description": {
+        "en": "Work from the tools you already use, from your phone, and earn coins for the Shop.",
+        "es": "Trabaja desde las herramientas que ya usas, desde el móvil, y gana monedas para la Tienda."
+      },
+      "steps": [
+        "work-where-you-are",
+        "field-view",
+        "shop-and-coins"
+      ]
+    }
+  ]
+}

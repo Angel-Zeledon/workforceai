@@ -17,6 +17,8 @@ In this step you will look at a model the way a risk team does: at the cut-off t
 
 A model does not decide anything; a **cut-off** does. Fairness at the decision measures, for each group, the **approval rate** with a confidence interval, the **adverse impact ratio** (a group's rate divided by the highest rate; four-fifths, 0.80, is a common screening level), the difference in rates and error-rate parity on rows with known outcomes. A **flag** needs the number to pass the limit **and** the interval to exclude equal treatment; with fewer rows or a wide interval the status is **Not conclusive**, so noise does not become a finding. Sex or age can be held for testing only, joined after scoring and never given to the model. **Reason codes** answer "why?" for every adverse decision: a table maps model inputs to a code and a reason in English and Spanish, protected-looking inputs are marked not allowed and never returned, and the reasons are those that pushed toward the adverse answer, ranked, from a fixed method. These are screening evidence, not a legal determination.
 
+<Screenshot src="/courses/dsmle/fairness-and-reason-codes-en.webp" alt="Fairness check on a model" />
+
 ## Step by step
 
 <Steps>

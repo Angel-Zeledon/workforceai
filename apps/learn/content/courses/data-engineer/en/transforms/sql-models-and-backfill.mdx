@@ -19,6 +19,8 @@ A **model** is one read-only `SELECT` with a name. It reads datasets, tables of 
 
 Each model is stored in one of three ways. A **view** is never stored and is checked on a preview. A **table** is rebuilt on every run, and a new dataset version is created only when the content changed. An **incremental** model merges new rows into the stored table, using a unique key, an incremental column, or both.
 
+<Screenshot src="/courses/data-engineer/sql-models-and-backfill-en.webp" alt="SQL models list with freshness and rows" />
+
 ## Step by step
 
 <Steps>

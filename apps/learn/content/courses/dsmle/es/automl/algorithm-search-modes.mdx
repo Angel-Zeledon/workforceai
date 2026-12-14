@@ -1,5 +1,5 @@
 ---
-sourceHash: "967ee57f2b59"
+sourceHash: "af13893a07e0"
 title: "Deja que el AutoML busque por ti"
 description: "Elige un modo de búsqueda y define presupuestos de modelos, tiempo y parada temprana en el paso Modelos."
 kind: app
@@ -17,6 +17,8 @@ En este paso dejarás que mymlflow elija los algoritmos en lugar de escogerlos u
 ## La idea
 
 Un **modo de AutoML** es una política de hasta dónde llega la búsqueda. **Rápido** entrena una lista corta de algoritmos veloces y normalmente buenos con 3 particiones. **Piloto automático** prueba los algoritmos habituales con parte de las filas y luego reentrena los mejores con todas las filas y una búsqueda pequeña. **Exhaustivo** prueba todos los algoritmos del servidor con todas las filas y ajusta más a los mejores. **Manual** entrena exactamente lo que elijas. Muestrear en la primera etapa es un intercambio: mucho más rápido, con un pequeño riesgo de ordenar los modelos algo distinto de como lo harían todos los datos. Por eso la segunda etapa usa todas las filas. Los presupuestos (máximo de modelos, de minutos, parada temprana) limitan lo que puede gastar la búsqueda.
+
+<Screenshot src="/courses/dsmle/algorithm-search-modes-es.webp" alt="Paso Algoritmos con modos de búsqueda" />
 
 ## Paso a paso
 

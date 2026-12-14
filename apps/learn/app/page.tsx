@@ -1,5 +1,5 @@
-/** Curriculum home (en). */
-import { HomePage, homeMetadata } from '@/components/lesson/CurriculumPages';
+/** Learning home: the two areas (en). */
+import { HomePage, homeMetadata } from '@/components/academy/ProductPages';
 
 export const metadata = homeMetadata('en');
 

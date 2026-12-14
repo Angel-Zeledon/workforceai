@@ -12,6 +12,8 @@ In this step you will see the controls that stand between your company's data an
 
 ## The idea
 
+<Screenshot src="/courses/ai-agents-for-data-teams/protect-sensitive-data-en.webp" alt="Department rules with the data protection (DLP) panel for outgoing and incoming connector data." />
+
 Protection works in layers, and each layer is decided by the company, not by the agent:
 
 - **Masking of personal data.** Before text reaches the model, identifiers such as tax IDs, national IDs, bank accounts and social security numbers are replaced by stable placeholders like `[CURP-1]`. The same value gets the same placeholder inside one request, so the model can still reason about it. When the answer returns, the placeholders are put back for the person who asked. Only values that pass a strict check are masked; a number that merely looks like one is left alone. It does not understand free text such as a diagnosis written in a sentence, or names and addresses: for those, limit which departments handle them and use a provider contract that forbids retention.

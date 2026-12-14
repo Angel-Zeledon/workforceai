@@ -1,5 +1,5 @@
 ---
-sourceHash: "58997d0b730c"
+sourceHash: "d4bc0ab1ebc3"
 title: "El panel de monitorización"
 description: "Lee la salud de un despliegue: tráfico, errores, latencia y la pestaña Monitorizar."
 kind: app
@@ -19,6 +19,8 @@ En este paso leerás la salud de tu despliegue de bajas en mymlflow: los contado
 Piensa en dos capas. La capa del servicio pregunta: "¿responde el endpoint, rápido y sin errores?". Es contar: cuántas predicciones, cuántos errores, cuánto tardaron. La capa del modelo pregunta: "¿siguen las entradas pareciéndose a las que el modelo aprendió?". Eso es la deriva, y necesita suficientes predicciones registradas para medirse.
 
 En pantalla, la primera capa son los contadores de **Resumen**: **Predicciones**, **Errores**, **Latencia p50** y **Latencia p95**. La p50 es la solicitud típica; la p95 es el extremo lento, el que sufren los usuarios con peor suerte. La segunda capa son los **Umbrales de deriva** de la pestaña **Monitorizar** y la lista **Monitoreo de deriva** de la página **Salud**.
+
+<Screenshot src="/courses/foundations/monitoring-dashboard-es.webp" alt="Salud de los endpoints con reglas de alerta y alertas de deriva" />
 
 ## Paso a paso
 

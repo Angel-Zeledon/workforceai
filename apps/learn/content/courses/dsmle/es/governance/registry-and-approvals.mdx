@@ -1,5 +1,5 @@
 ---
-sourceHash: "e4d6f9fe5eab"
+sourceHash: "81b2a62cfba0"
 title: "Registro, versiones y aprobaciones"
 description: "Registra un candidato, lee sus estados, revierte y exige que una segunda persona apruebe lo que sale en vivo."
 kind: app
@@ -17,6 +17,8 @@ En este paso registrarás un modelo y fijarás la regla de que nadie pone un mod
 ## La idea
 
 El **registro** es la lista de modelos que tu equipo decidió conservar. Un modelo registrado tiene **versiones** numeradas que no cambian, cada una con un estado: **staging** (toda versión nueva), **producción** (como máximo una) y **archivada**. Registrar guarda el pipeline ajustado con sus métricas, parámetros y una suma de verificación, así que la copia es la misma mañana. Las **aprobaciones** añaden una puerta humana: con ellas activadas, desplegar crea un endpoint en **Esperando aprobación** que rechaza predicciones hasta que alguien aprobador lo acepta, y nadie aprueba su propia solicitud. Revertir está permitido a administradores sin esperar, para que un incidente nunca quede bloqueado, y queda en el registro de auditoría.
+
+<Screenshot src="/courses/dsmle/registry-and-approvals-es.webp" alt="Modelo registrado con versiones, alias y opciones de copia" />
 
 ## Paso a paso
 

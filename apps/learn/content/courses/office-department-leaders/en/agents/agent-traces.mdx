@@ -1,0 +1,43 @@
+---
+title: "Traces: what the agent did"
+description: "Open the trace of a request to see who asked, which agent took it, what it consulted and what it delivered, and download the history."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "You should be able to open the trace of an answer and read, step by step, what the agent did."
+---
+
+A trace tells, in order, what happened with a request, from the question to the delivery. You do not need to read the whole audit log: here you only see that conversation. It helps to review a result, understand a cost or answer a compliance question.
+
+<Screenshot src="/courses/office-department-leaders/agent-traces-en.webp" alt="Conversation history with one execution opened: request, assigned agent, model call, tool use and deliverable." />
+
+## Open a trace
+
+<Steps>
+
+1. In the chat, press "View trace" on an answer; or open "Conversation history" and pick one; or, from "My department" or "Company", use "See what happened".
+2. Walk through the steps in order.
+3. If you need it, download it with "Download as spreadsheet" or "Download full".
+
+</Steps>
+
+## Which steps you will see
+
+Free text is shown with personal data hidden ("Personal data was hidden"), just as the model saw it.
+
+- Request: who made it and what they asked.
+- Assigned to: which agent took it and why.
+- Model call: which model, how many tokens, what it cost and how long it took.
+- Tool use: which tool, what the rules decided and what the approval said.
+- Approval: who decided and how long they waited.
+- Handoff to another agent.
+- Deliverable: what was delivered, with its sources.
+
+## Which conversations you can see
+
+The "Which conversations to see" selector offers "Mine", "My department's" and "Whole company", depending on your profile. Each trace carries a note with the access under which you see it: "Your conversation", "As department leader", "As compliance" or "With access". If you no longer have access to one, the screen says so.
+
+## What stays in the audit log
+
+Besides the trace, each task leaves a complete entry in the company's audit log, chained with hashes, with the agent, the production version in use, what it read, the tools used, who approved and the cost. Compliance and IT consult it, export it or receive it in their SIEM (see the technical documentation "Traceability and audit").

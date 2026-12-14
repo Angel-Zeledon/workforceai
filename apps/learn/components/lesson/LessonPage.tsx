@@ -21,7 +21,7 @@ import {
   getModule,
   getModules,
   hasTranslation,
-  homeHref,
+  labsHref,
   lessonHref,
   neighbours,
 } from '@/lib/curriculum';
@@ -90,12 +90,12 @@ export function LessonPage({ locale, slug }: { locale: Locale; slug: string }) {
         modules={getModules(locale)}
         currentModule={lesson.module}
         currentLesson={slug}
-        labels={{ menu: d.menu, close: d.close, allModules: d.allModules, homeHref: homeHref(locale) }}
+        labels={{ menu: d.menu, close: d.close, allModules: d.allModules, homeHref: labsHref(locale) }}
       />
       <div className="flex min-w-0 flex-1 gap-10">
         <article className="min-w-0 max-w-3xl flex-1 py-8 lg:py-10">
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-xs text-ink-500">
-            <Link href={homeHref(locale)} className="hover:text-ink-900">
+            <Link href={labsHref(locale)} className="hover:text-ink-900">
               {d.learn}
             </Link>
             {mod && (

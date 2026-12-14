@@ -17,6 +17,8 @@ In this step you will turn the traffic of a deployment into a time series of met
 
 **Model monitoring** builds **windows** (hour, day or week) from live traffic. Each holds metrics in families: volume, data quality (missing, out-of-range, new categories, schema violations), **prediction drift**, **input drift** (PSI of each input and the largest), attribution drift and **performance**. Drift is measured against a **baseline**: the model's own test rows, or a reference period of your traffic that you consider normal. Performance needs the **real outcomes**, which arrive late: a window is **Provisional** while answers keep coming and **Final** when the label delay has passed, and a window with too few answers is **Too few answers**. Alerts use **hysteresis**: they wait for several bad windows in a row to fire and several good ones to clear, which avoids both missed problems and noisy pages.
 
+<Screenshot src="/courses/dsmle/model-monitoring-en.webp" alt="Endpoint monitoring with drift thresholds and reports" />
+
 ## Step by step
 
 <Steps>

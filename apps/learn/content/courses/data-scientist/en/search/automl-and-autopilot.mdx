@@ -17,6 +17,8 @@ In this step you will let the platform search algorithms for you and read what i
 
 An **AutoML mode** is a policy for how deep the search goes. **Quick** trains a short list of fast, strong algorithms with 3 folds. **Autopilot** tries the usual algorithms on part of the rows, then retrains the best few on all rows with a small search. **Comprehensive** tries every algorithm on all rows and tunes the best more. **Manual** trains exactly what you pick. Budgets (most models, most minutes, stop early) cap the spend. Sampling in Autopilot's first stage is a trade: much faster, with a small risk of ranking differently than the full data would, which is why the second stage uses all the rows.
 
+<Screenshot src="/courses/data-scientist/automl-and-autopilot-en.webp" alt="Choose algorithms step with search modes" />
+
 ## Step by step
 
 <Steps>

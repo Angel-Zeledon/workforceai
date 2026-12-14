@@ -16,6 +16,8 @@ export const CERTIFICATION_COURSE: string = courseIndex[0];
  */
 export const EXAM_FACTS = { questions: 30, minutes: 60, needed: 24, hours: 24 } as const;
 
+export type { Product } from '@/lib/urls';
+
 export type StepKind = 'app' | 'concept';
 
 export interface StepRef {
@@ -41,6 +43,7 @@ export interface CourseModuleView {
 
 export interface CourseView {
   id: string;
+  product: 'office' | 'labs';
   href: string;
   title: string;
   summary: string;
@@ -49,6 +52,11 @@ export interface CourseView {
   hours: number;
   modules: CourseModuleView[];
   stepCount: number;
+}
+
+/** Product landing pages: /office, /labs (en) and /es/office, /es/labs. */
+export function productHref(locale: Locale, product: 'office' | 'labs'): string {
+  return `${localePrefix(locale)}/${product}/`;
 }
 
 export function catalogHref(locale: Locale): string {

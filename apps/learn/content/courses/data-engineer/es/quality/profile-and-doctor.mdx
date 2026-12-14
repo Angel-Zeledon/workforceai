@@ -1,5 +1,5 @@
 ---
-sourceHash: "316a062f7ab2"
+sourceHash: "2da1f3c69079"
 title: "Perfila un conjunto de datos y pasa el doctor de datos"
 description: "Lee el perfil y la puntuación de calidad y usa el doctor de datos para encontrar fugas, identificadores y huecos antes de entrenar."
 kind: app
@@ -17,6 +17,8 @@ En este paso perfilarás una fuente de datos y leerás lo que dice el doctor de 
 ## La idea
 
 El **perfil de datos** resume una fuente con reglas fijas, así que los mismos datos dan siempre el mismo perfil. Empieza con una **puntuación de calidad** de 0 a 100 construida con hasta ocho comprobaciones ponderadas (valores vacíos, fuga del objetivo, duplicados, columnas constantes o tipo identificador, valores atípicos, pares correlacionados, equilibrio de clases) y lista cada una para que veas por qué la puntuación es la que es. El **doctor de datos** va un paso más allá y nombra lo que probablemente hará que un modelo luzca bien y falle en uso real, cada hallazgo con una corrección propuesta que espera a que la pulses.
+
+<Screenshot src="/courses/data-engineer/profile-and-doctor-es.webp" alt="Perfil del conjunto de datos con puntaje de calidad, doctor de datos y verificación del contrato" />
 
 ## Paso a paso
 

@@ -17,6 +17,8 @@ In this step you find where mymlflow raises drift alerts and where it retrains a
 
 Alerts and retraining are two tools joined by your judgement. An **alert** is a message: a feature went over its PSI threshold. mymlflow opens one alert per incident and updates it while the drift continues, instead of sending a new message at every check. **Guarded retraining** is an action: train again on the newest data, compare with the deployed model and promote only if the new one wins by a margin you set. The margin matters because two trainings of the same recipe differ a little by chance.
 
+<Screenshot src="/courses/foundations/alerts-and-retraining-en.webp" alt="Endpoint monitoring with drift thresholds and reports" />
+
 ## Step by step
 
 <Steps>

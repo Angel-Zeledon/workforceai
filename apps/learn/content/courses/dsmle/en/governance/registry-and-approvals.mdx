@@ -17,6 +17,8 @@ In this step you will register a model and set the rule that nobody puts a model
 
 The **registry** is the list of models your team decided to keep. A registered model has numbered **versions** that never change, each with a status: **staging** (every new version), **production** (at most one) and **archived**. Registering saves the fitted pipeline with its metrics, parameters and a checksum, so the copy is the same tomorrow. **Approvals** add a human gate: with them on, deploying creates an endpoint that is **Waiting for approval** and refuses predictions until an approver agrees, and nobody approves their own request. Rolling back is allowed for admins without waiting, so an incident is never blocked, and it is recorded in the audit log.
 
+<Screenshot src="/courses/dsmle/registry-and-approvals-en.webp" alt="Registered model with versions, aliases and copy options" />
+
 ## Step by step
 
 <Steps>

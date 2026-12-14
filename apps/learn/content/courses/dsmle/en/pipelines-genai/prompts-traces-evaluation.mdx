@@ -17,6 +17,8 @@ In this step you will apply the habits of model operations to an LLM application
 
 A **prompt** in the registry has a name, immutable numbered **versions** (text with variables like `{{ customer_name }}`, or chat messages) and movable **aliases** such as `production`: roll out by pointing the alias at a new version, roll back by pointing it at the old one, with nothing redeployed. A **trace** records every step of one request (model calls, retrieval, tools, agents) as spans with timing, tokens and cost, received over the standard OpenTelemetry protocol, so the answer to "why did it say that?" is a tree you can read. **Evaluation** scores a test set against candidates (an endpoint with an optional prompt) using checks such as exact match, contains, pattern, valid JSON and schema, plus an optional AI judge that is an opinion, never a verdict. The three together close the loop: change a prompt, test it, release it by alias, watch the traces.
 
+<Screenshot src="/courses/dsmle/prompts-traces-evaluation-en.webp" alt="Prompt registry" />
+
 ## Step by step
 
 <Steps>

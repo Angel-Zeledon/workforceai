@@ -1,0 +1,44 @@
+---
+sourceHash: "889b2f8f381f"
+title: "Trazas: qué hizo el agente"
+description: "Abre la traza de un pedido para ver quién lo pidió, qué agente lo tomó, qué consultó y qué entregó, y descarga el historial."
+kind: concept
+minutes: 8
+theory: []
+docs: []
+checkpoint: "Deberías poder abrir la traza de una respuesta y leer, paso a paso, lo que hizo el agente."
+---
+
+Una traza cuenta, en orden, qué pasó con un pedido, de la pregunta a la entrega. No tienes que leer el registro completo de auditoría: aquí ves solo esa conversación. Sirve para revisar un resultado, entender un costo o responder una duda de cumplimiento.
+
+<Screenshot src="/courses/office-department-leaders/agent-traces-es.webp" alt="Historial de conversaciones con el detalle de una ejecución abierto: pedido, agente asignado, consulta al modelo, uso de herramientas y entregable." />
+
+## Abrir una traza
+
+<Steps>
+
+1. En el chat, pulsa «Ver traza» en una respuesta; o abre «Historial de conversaciones» y elige una; o, desde «Mi departamento» o «Empresa», usa «Ver qué pasó».
+2. Recorre los pasos en orden.
+3. Si lo necesitas, descárgala con «Descargar en hoja de cálculo» o «Descargar completo».
+
+</Steps>
+
+## Qué pasos verás
+
+El texto libre se muestra con los datos personales ocultos («Se ocultaron datos personales»), tal como los vio el modelo.
+
+- Pedido: quién lo hizo y qué pidió.
+- Se asignó a: qué agente lo tomó y por qué.
+- Consulta al modelo: qué modelo, cuántos tokens, cuánto costó y cuánto tardó.
+- Uso de herramienta: qué herramienta, qué decidieron las reglas y qué dijo la aprobación.
+- Aprobación: quién decidió y cuánto esperó.
+- Traspaso a otro agente.
+- Entregable: lo que se entregó, con sus fuentes.
+
+## Qué conversaciones puedes ver
+
+El selector «Qué conversaciones ver» ofrece «Las mías», «De mi departamento» y «Toda la empresa», según tu perfil. Cada traza lleva una nota con el acceso con el que la ves: «Tu conversación», «Como responsable del departamento», «Como cumplimiento» o «Con acceso». Si ya no tienes acceso a una, la pantalla lo dice.
+
+## Qué queda en el registro de auditoría
+
+Además de la traza, cada tarea deja una entrada completa en el registro de auditoría de la empresa, encadenada con hashes, con el agente, la versión de producción en uso, lo que leyó, las herramientas usadas, quién aprobó y el costo. Cumplimiento y TI la consultan, la exportan o la reciben en su SIEM (ver la documentación técnica «Trazabilidad y auditoría»).

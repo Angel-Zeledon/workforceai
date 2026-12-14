@@ -1,5 +1,5 @@
 ---
-sourceHash: "e255a8912670"
+sourceHash: "a6d257df0786"
 title: "Leer la clasificación"
 description: "Encuentra el mejor modelo, comprueba la métrica de ordenación y compara dos candidatos lado a lado."
 kind: app
@@ -19,6 +19,8 @@ En este paso abrirás la ejecución terminada de bajas, averiguarás por qué m�
 La pestaña **Ranking** tiene una fila por modelo entrenado y una columna por métrica. Un solo número oculta compensaciones: la exactitud premia a un modelo que predice "se queda" para casi todos cuando la mayoría se queda, mientras que la **Sensibilidad** (recall) muestra cuántos de los clientes que se van has detectado. El título sobre la tabla indica la métrica que decidió el orden, y la fila **Línea base** es la referencia ficticia que nunca se ordena.
 
 Una puntuación es un promedio sobre las particiones de validación cruzada. Una diferencia en la tercera cifra decimal entre dos candidatos suele estar dentro del ruido entre ejecuciones, así que la conclusión honesta es un empate, y el coste y la sencillez lo deshacen.
+
+<Screenshot src="/courses/foundations/read-the-leaderboard-es.webp" alt="Tabla de resultados con el mejor modelo" />
 
 ## Paso a paso
 

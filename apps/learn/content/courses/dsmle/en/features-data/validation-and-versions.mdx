@@ -17,6 +17,8 @@ In this step you will turn "the data looked fine" into rules that run on their o
 
 A **check suite** is a named list of rules your data must follow (columns exist, share of empty values, ranges, allowed values, duplicates, freshness, distribution change against the earlier version). Each rule ends as pass, warning or fail. The suite is useful when it runs by itself, at each step: when new data arrives, on refresh, before training, before scoring and on a schedule, with a policy of **Skip**, **Warn only** or **Block**. Every refresh also keeps a **version** that never changes, with a fingerprint of the content, so a model can say exactly which data it saw. **Impact** follows the lineage forward from a data source to the runs, model versions and deployments built from it, so you know what a change touches before you make it.
 
+<Screenshot src="/courses/dsmle/validation-and-versions-en.webp" alt="Dataset versions table with rows, columns and fingerprint" />
+
 ## Step by step
 
 <Steps>

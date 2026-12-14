@@ -3,7 +3,7 @@
 /**
  * Header and footer for learning.mymlflow.com: brand, "Learn" label, the sections
  * (courses, certification exam, theory, verify a certificate), links back to
- * mymlflow.com (docs) and app.mymlflow.com, and the EN / ES switch. Labels follow
+ * mymlflow.com (docs), the two products (Office / Labs tabs) and the EN / ES switch. Labels follow
  * the locale of the current path. Under 1024px the sections are a row below
  * the header that scrolls sideways (and away with the page).
  */
@@ -15,9 +15,9 @@ import { AccountButton } from '@/components/academy/AccountButton';
 import { SignInDialog } from '@/components/academy/SignInDialog';
 import { Wordmark } from '@/components/Wordmark';
 import { ta } from '@/lib/academy-i18n';
-import { catalogHref, certificationHref, verifyHref } from '@/lib/course-links';
+import { catalogHref, certificationHref, productHref, verifyHref } from '@/lib/course-links';
 import { LOCALES, localeFromPath, localePrefix, t, type Locale } from '@/lib/i18n';
-import { APP_URL, SITE_URL } from '@/lib/urls';
+import { LABS_URL, OFFICE_URL, PORTAL_URL, SITE_URL, type Product } from '@/lib/urls';
 
 /** English path -> Spanish path of the pages that are not `/es` + the same path. */
 const TRANSLATED: [string, string][] = [
@@ -66,26 +66,62 @@ interface NavItem {
   wide?: boolean;
 }
 
+/**
+ * Product the current page belongs to: /office and Office courses are Office;
+ * everything else (Labs, theory, exam, certificates) is Labs. The home has none.
+ */
+function productOf(pathname: string, officeCourses: readonly string[]): Product | null {
+  const parts = pathname.split('/').filter(Boolean);
+  if (parts[0] === 'es') parts.shift();
+  if (parts.length === 0) return null;
+  if (parts[0] === 'office') return 'office';
+  if (parts[0] === 'courses' && parts[1] && officeCourses.includes(parts[1])) return 'office';
+  return 'labs';
+}
+
 function navItems(locale: Locale, pathname: string): NavItem[] {
   const d = t(locale);
-  const home = `${localePrefix(locale)}/`;
   const exam = certificationHref(locale);
   const verify = verifyHref(locale);
   const inCourses = pathname.startsWith(catalogHref(locale)) && !/\/exam\/?$/.test(pathname);
   return [
     { href: catalogHref(locale), label: d.courses, active: inCourses },
     { href: exam, label: d.certification, active: pathname.startsWith(exam) || /\/courses\/[^/]+\/exam\/?$/.test(pathname) },
-    { href: home, label: d.curriculum, active: pathname === home },
     { href: verify, label: d.verifyCertificate, active: pathname.startsWith(verify) },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs, active: false, wide: true },
     { href: SITE_URL, label: 'mymlflow.com', active: false, wide: true },
   ];
 }
 
-export function LearnHeader() {
+function ProductTabs({ locale, product, className = '' }: { locale: Locale; product: Product | null; className?: string }) {
+  const d = t(locale);
+  const tabs: { id: Product; label: string }[] = [
+    { id: 'office', label: d.productOffice },
+    { id: 'labs', label: d.productLabs },
+  ];
+  return (
+    <div role="group" aria-label={d.chooseArea} className={`inline-flex rounded-[9px] border border-line bg-canvas p-0.5 text-xs font-medium ${className}`}>
+      {tabs.map((tab) => (
+        <Link
+          key={tab.id}
+          href={productHref(locale, tab.id)}
+          aria-current={product === tab.id ? 'true' : undefined}
+          className={`whitespace-nowrap rounded-[7px] px-2.5 py-1 transition-colors ${
+            product === tab.id ? 'bg-surface text-accent-700 shadow-sm' : 'text-ink-600 hover:text-ink-900'
+          }`}
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function LearnHeader({ officeCourses = [] }: { officeCourses?: readonly string[] }) {
   const pathname = usePathname() ?? '/';
   const locale = localeFromPath(pathname);
   const d = t(locale);
+  const product = productOf(pathname, officeCourses);
   const items = navItems(locale, pathname);
   const link = (it: NavItem) =>
     `whitespace-nowrap transition-colors ${it.active ? 'font-medium text-accent-700' : 'text-ink-600 hover:text-ink-900'} ${it.wide ? 'hidden xl:inline' : ''}`;
@@ -98,6 +134,7 @@ export function LearnHeader() {
               <Wordmark size={32} />
               <span className="rounded-md bg-accent-50 px-1.5 py-0.5 text-xs font-semibold text-accent-700">{d.learn}</span>
             </Link>
+            <ProductTabs locale={locale} product={product} className="hidden sm:inline-flex" />
             <nav aria-label="mymlflow learning" className="hidden items-center gap-6 text-sm lg:flex">
               {items.map((it) => (
                 <Link key={it.href} href={it.href} aria-current={it.active ? 'page' : undefined} className={link(it)}>
@@ -110,17 +147,20 @@ export function LearnHeader() {
             <LocaleSwitch />
             <AccountButton />
             <a
-              href={APP_URL}
+              href={product === 'office' ? OFFICE_URL : product === 'labs' ? LABS_URL : PORTAL_URL}
               className="hidden items-center gap-1.5 whitespace-nowrap sm:inline-flex rounded-[9px] bg-accent-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
             >
-              {d.openApp}
+              {product === 'office' ? d.openOffice : product === 'labs' ? d.openLabs : d.openApp}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </a>
           </div>
         </div>
       </header>
       <nav aria-label="mymlflow learning" className="overflow-x-auto border-b border-ink-100 px-4 sm:px-6 lg:hidden print:hidden">
-        <ul className="flex gap-5 text-sm">
+        <ul className="flex items-center gap-5 text-sm">
+          <li className="py-1.5 sm:hidden">
+            <ProductTabs locale={locale} product={product} />
+          </li>
           {items
             .filter((it) => !it.wide)
             .map((it) => (
@@ -144,12 +184,16 @@ export function LearnFooter() {
   const a = ta(locale);
   const links = [
     { href: catalogHref(locale), label: d.courses },
-    { href: `${localePrefix(locale)}/`, label: d.curriculum },
+    { href: productHref(locale, 'office'), label: d.productOfficeFull },
+    { href: productHref(locale, 'labs'), label: d.productLabsFull },
+    { href: productHref(locale, 'labs'), label: d.curriculum },
     { href: certificationHref(locale), label: a.examTitle },
     { href: verifyHref(locale), label: a.verifyTitle },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs },
     { href: SITE_URL, label: 'mymlflow.com' },
-    { href: APP_URL, label: 'app.mymlflow.com' },
+    { href: OFFICE_URL, label: 'office.mymlflow.com' },
+    { href: LABS_URL, label: 'labs.mymlflow.com' },
+    { href: PORTAL_URL, label: 'app.mymlflow.com' },
   ];
   return (
     <footer className="border-t print:hidden border-ink-100 bg-ink-50/50">

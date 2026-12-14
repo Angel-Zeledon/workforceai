@@ -17,6 +17,8 @@ In this step you will write down how fast and how reliable each endpoint must be
 
 A **service level objective** is a promise such as "95% of requests answered within 300 ms, and fewer than 1% failing". The **SLO card** on the **Serving** tab holds a p95 latency target, a maximum error rate and the window the measurement looks at. The state is **Off**, **No data**, **OK** or **Breach**, checked every 30 seconds; a breach sends the webhook `deployment.slo_breached`, and its recovery sends `deployment.slo_recovered`. An **error budget** is the share of failed requests allowed in 30 days. Its **burn rate** is the current error rate divided by the target: a burn of 1 spends the budget in 30 days, and a burn of 14.4 spends it in about two days. **Fleet**, under **Deployments**, shows every endpoint in one table with health, latency, budget, drift, requests, cost and alerts. Scaling is applied by the platform, not by mymlflow: you set the rules and the platform adds or removes replicas.
 
+<Screenshot src="/courses/ml-engineer/slos-fleet-and-autoscaling-en.webp" alt="Serving options and service level objectives" />
+
 ## Step by step
 
 <Steps>

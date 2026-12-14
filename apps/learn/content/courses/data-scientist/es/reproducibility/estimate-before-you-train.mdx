@@ -1,5 +1,5 @@
 ---
-sourceHash: "373079682a3a"
+sourceHash: "95eb3f8166d3"
 title: "Calcula el tiempo y el coste de una ejecución antes de empezarla"
 description: "Lee la tarjeta de estimación sobre Crear y ejecutar, entiende de dónde sale su rango y revisa el techo de un trabajo de entrenamiento antes de pulsar iniciar."
 kind: app
@@ -19,6 +19,8 @@ En este paso verás cuánto tardará probablemente una ejecución y cuánto cost
 Al crear un experimento, una tarjeta sobre **Crear y ejecutar** muestra un rango de tiempo y, si tu administrador ha fijado precios, un rango de coste. El rango sale de las ejecuciones terminadas de este espacio de trabajo para la misma tarea. Con menos de tres ejecuciones terminadas, usa una suposición aproximada y lo indica. La estimación nunca bloquea el inicio. El mismo cálculo está disponible desde código en `POST /api/v1/runs/estimate`, con las filas, columnas y tipos de modelo que piensas entrenar.
 
 Un trabajo de entrenamiento muestra otro número: lo máximo que puede usar, nodos por GPUs o núcleos por el límite de tiempo. Es un techo, porque un trabajo que termina antes cuesta menos. Los precios salen de **Ajustes**, luego **Costes**, donde cada destino (el servidor, tus agentes de cómputo, los cuadernos y los despliegues) tiene su propio precio unitario por hora de CPU, por hora de GPU y por hora de GB.
+
+<Screenshot src="/courses/data-scientist/estimate-before-you-train-es.webp" alt="Paso Entrenar con estimación de tiempo y costo antes de empezar" />
 
 ## Paso a paso
 

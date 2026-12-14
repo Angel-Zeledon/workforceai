@@ -1,5 +1,5 @@
 ---
-sourceHash: "20e09da650b0"
+sourceHash: "bdfe644b9638"
 title: "Monitoriza un modelo ventana a ventana"
 description: "Convierte el tráfico en ventanas por hora, día o semana, compara con una referencia, añade respuestas tardías y alerta sin ruido."
 kind: app
@@ -17,6 +17,8 @@ En este paso convertirás el tráfico de un despliegue en una serie temporal de 
 ## La idea
 
 La **monitorización del modelo** construye **ventanas** (hora, día o semana) a partir del tráfico en vivo. Cada una guarda métricas por familias: volumen, calidad de datos (vacíos, fuera de rango, categorías nuevas, violaciones de esquema), **deriva de predicciones**, **deriva de entradas** (PSI de cada entrada y la mayor), deriva de atribución y **rendimiento**. La deriva se mide frente a una **referencia**: las filas de prueba del propio modelo, o un periodo de tu tráfico que consideres normal. El rendimiento necesita los **resultados reales**, que llegan tarde: una ventana es **Provisional** mientras siguen llegando respuestas y **Final** cuando pasó el retraso de las etiquetas, y una ventana con pocas respuestas queda en **Pocas respuestas**. Las alertas usan **histéresis**: esperan varias ventanas malas seguidas para saltar y varias buenas para apagarse, lo que evita tanto problemas sin ver como avisos ruidosos.
+
+<Screenshot src="/courses/dsmle/model-monitoring-es.webp" alt="Monitoreo de un endpoint con umbrales de deriva e informes" />
 
 ## Paso a paso
 

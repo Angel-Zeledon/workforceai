@@ -148,6 +148,11 @@ export function moduleHref(locale: Locale, module: string): string {
   return `${localePrefix(locale)}/${module}/`;
 }
 
+/** Labs landing: the theory curriculum and the Labs courses. */
+export function labsHref(locale: Locale): string {
+  return `${localePrefix(locale)}/labs/`;
+}
+
 export function homeHref(locale: Locale): string {
   return `${localePrefix(locale)}/`;
 }

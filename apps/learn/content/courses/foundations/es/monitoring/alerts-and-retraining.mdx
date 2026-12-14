@@ -1,5 +1,5 @@
 ---
-sourceHash: "d5d68df296ce"
+sourceHash: "05c7f575a7bc"
 title: "Alertas y reentrenamiento con salvaguardas"
 description: "Cómo funcionan las alertas de deriva y el reentrenamiento con salvaguardas en una cuenta completa, y qué puedes ver en la demo."
 kind: app
@@ -17,6 +17,8 @@ En este paso encuentras dónde lanza mymlflow las alertas de deriva y dónde ree
 ## La idea
 
 Alertas y reentrenamiento son dos herramientas unidas por tu criterio. Una **alerta** es un mensaje: una variable superó su umbral de PSI. mymlflow abre una alerta por incidente y la actualiza mientras la deriva continúa, en lugar de mandar un mensaje nuevo en cada revisión. El **reentrenamiento con salvaguardas** es una acción: entrenar de nuevo con los datos más recientes, comparar con el modelo desplegado y promover solo si el nuevo gana por un margen que fijas tú. El margen importa porque dos entrenamientos de la misma receta difieren un poco por azar.
+
+<Screenshot src="/courses/foundations/alerts-and-retraining-es.webp" alt="Monitoreo de un endpoint con umbrales de deriva e informes" />
 
 ## Paso a paso
 
