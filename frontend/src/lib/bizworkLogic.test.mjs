@@ -58,7 +58,11 @@ test("each kind of department gets its own tools", () => {
   assert.ok(workSections("Comunicación Corporativa", false).includes("voice"));
   assert.ok(workSections("Dirección de Proyectos", false).includes("portfolio"));
   assert.ok(workSections("General", true).includes("board"));
-  assert.deepEqual(workSections("Finanzas", false), ["agreements", "okr", "budget"]);
+  assert.deepEqual(workSections("Finanzas", false), ["close", "fpa", "agreements", "okr", "budget"]);
+  assert.ok(workSections("Compras", false).includes("contracts"));
+  assert.ok(workSections("RR. HH.", false).includes("bands"));
+  assert.ok(workSections("Legal", false).includes("pld"));
+  assert.deepEqual(workSections("Ventas", false), ["agreements", "okr", "budget"]);
   assert.ok(!workSections("Finanzas", false).includes("claims"));
 });
 
