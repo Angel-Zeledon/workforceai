@@ -194,6 +194,10 @@ export function LearnFooter() {
     { href: OFFICE_URL, label: 'office.mymlflow.com' },
     { href: LABS_URL, label: 'labs.mymlflow.com' },
     { href: PORTAL_URL, label: 'app.mymlflow.com' },
+    { href: `${SITE_URL}${localePrefix(locale)}/legal/privacy/`, label: locale === 'es' ? 'Privacidad' : 'Privacy' },
+    { href: `${SITE_URL}${localePrefix(locale)}/legal/terms/`, label: locale === 'es' ? 'Términos' : 'Terms' },
+    { href: `${SITE_URL}${localePrefix(locale)}/legal/cookies/`, label: 'Cookies' },
+    { href: `${SITE_URL}${localePrefix(locale)}/legal/`, label: locale === 'es' ? 'Legal' : 'Legal' },
   ];
   return (
     <footer className="border-t print:hidden border-ink-100 bg-ink-50/50">

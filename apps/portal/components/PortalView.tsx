@@ -164,6 +164,8 @@ export default function PortalView({ locale }: { locale: Locale }) {
         <a href={SITE_URL} className="hover:text-accent-700">{s.website}</a>
         <a href={SALES_URL} className="hover:text-accent-700">{s.sales}</a>
         <a href="?choose=1" className="hover:text-accent-700">{s.backToPortal}</a>
+        <a href={`${SITE_URL}${locale === 'es' ? '/es' : ''}/legal/privacy/`} className="hover:text-accent-700">{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
+        <a href={`${SITE_URL}${locale === 'es' ? '/es' : ''}/legal/terms/`} className="hover:text-accent-700">{locale === 'es' ? 'Términos' : 'Terms'}</a>
         <span className="sm:ml-auto">{s.footer}</span>
       </footer>
     </div>
