@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type helpAccount from '@/i18n/locales/en/help/account.json';
 import type helpAnalysis from '@/i18n/locales/en/help/analysis.json';
 import type helpPlatform from '@/i18n/locales/en/help/platform.json';
+import type helpCatalog from '@/i18n/locales/en/help/catalog.json';
 import type helpAutoml from '@/i18n/locales/en/help/automl.json';
 import type helpConnectors from '@/i18n/locales/en/help/connectors.json';
 import type helpData from '@/i18n/locales/en/help/data.json';
@@ -37,7 +38,8 @@ export type HelpId =
   | `account.${Extract<keyof typeof helpAccount, string>}`
   | `analysis.${Extract<keyof typeof helpAnalysis, string>}`
   | `platform.${Extract<keyof typeof helpPlatform, string>}`
-  | `transforms.${Extract<keyof typeof helpTransforms, string>}`;
+  | `transforms.${Extract<keyof typeof helpTransforms, string>}`
+  | `catalog.${Extract<keyof typeof helpCatalog, string>}`;
 
 export interface HelpTipProps {
   /** Entry with `title`, `body` and optionally `example`. */

@@ -498,6 +498,21 @@ Builds on agentcore (merged into the branch). Migration `0d0593f1f307` (merges t
 - DOCS: guide "Requests to data science" (en+es).
 - INTERNAL: migration `e56a92c1cb12` merges the four heads present after the analyst-sql, analyst-pivot and bi-rls merges (`b3d5f7a9c1e2`, `c4e6a8b0d2f5`, `c4e8a2d6f0b7`, `e7b3d9f1a5c8`) and creates `data_requests`, `data_request_events`, `materializations`. Tables live in `pycaret_server/requests/models.py`.
 
+## w2 catalog (2026-12-14, branch feat/w2-catalog)
+
+Migration `7141635a6d88` (down `18ee2bef8677`, the head of int22 when merged). Own tables in `catalog/models.py`.
+
+- ADDED: trusted-data catalog on top of the existing datasets, data contracts, validation suites and entity graph: owner and steward, tags, description (stored in `data_sources.description`), certification (`certified` / `deprecated` with a note and a replacement) with a gate (description plus owner or steward; only an admin, the owner or the steward may certify), column notes, glossary terms.
+- ADDED: column index (`catalog_columns`, one row per column of the newest active version, written in the same transaction as the dataset version, rebuilt lazily for older datasets) and two entity kinds, `catalog_column` and `glossary_term`; the command palette and `GET /workspaces/{id}/search` now find columns and terms. Closes DE-17 and DA-26.
+- ADDED: catalog search `GET /workspaces/{id}/catalog/search` (entity-graph search regrouped by dataset, with what matched) and list `GET /workspaces/{id}/catalog` with facets (certification, sensitivity, freshness, tag, owner, steward, glossary term) and counts.
+- ADDED: sensitivity classes (`public`, `internal`, `confidential`, `pii`, `phi`, `financial`, `credential`) with rule suggestions (English and Spanish names, stored sample values, Luhn-checked card numbers) and an optional advisory LLM suggestion (column names and types only); nothing is applied until accepted.
+- ADDED: trust score 0-100 explained part by part (freshness and contract from `contracts`, descriptions, ownership, validation suites from `dataval`), usage (views per person per day, consumers from the entity graph), lineage panel (the existing `LineageSidePanel`).
+- ADDED: glossary terms linked to columns, datasets and metrics as ordinary entity-graph edges (`glossary_term --defines-->`), so they appear in lineage too.
+- ADDED: Purview sync publishes dataset descriptions, a one-line summary and labels (tags, certification, sensitivity) for datasets with catalog notes. Unity Catalog carries models only, so it gets no dataset tags.
+- ADDED: web page Data catalog (`/workspaces/{ws}/catalog`, datasets and glossary tabs), catalog card on the dataset page, certification badge in the datasets list; en+es, "(?)" tips, coded errors en+es.
+- ADDED: evaluation caps `max_glossary_terms` 100 and `max_catalog_llm_per_day` 20 with usage rows.
+- DOCS: api/data-catalog en+es.
+- TESTS: `services/api/tests/test_catalog.py`, `apps/web/src/components/catalog/catalog.test.tsx`, `catalog.i18n.test.ts`.
 ## WAVE1 pred-to-data: predictions and model health as data (`feat/w1-pred-to-data`)
 
 Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged into the branch (trackcompat `Dashboards` page renamed `RunBoards`, route `/runboards`; nav-personas names it "Run charts", the integrator picks one). Migration `18ee2bef8677` merges the five open heads (`b3d5f7a9c1e2`, `c4e6a8b0d2f1`, `c4e8a2d6f0b7`, `d5f7a9c1e3b5`, `e7b3d9f1a5c8`) and adds the tables below.

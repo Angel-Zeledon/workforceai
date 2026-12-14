@@ -452,6 +452,10 @@ from pycaret_server.ragops import models as _ragops_models  # noqa: E402,F401
 from pycaret_server.contracts import models as _contract_models  # noqa: E402,F401
 from pycaret_server.transforms import models as _transform_models  # noqa: E402,F401
 
+# w2-catalog: asset notes, column docs, glossary and usage views.
+from pycaret_server.catalog import columns as _catalog_columns  # noqa: E402,F401  (column index events)
+from pycaret_server.catalog import models as _catalog_models  # noqa: E402,F401
+
 # Registry / governance closeout tables (transfers, CI links, catalogs, audit sinks).
 from pycaret_server.govern2 import models as _govern2_models  # noqa: E402,F401
 

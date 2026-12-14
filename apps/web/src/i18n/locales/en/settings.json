@@ -417,7 +417,9 @@
       "predSinkRows": "Prediction rows kept today",
       "connections": "Connections",
       "deployTargets": "Deploy targets",
-      "targetDeployments": "Models on deploy targets"
+      "targetDeployments": "Models on deploy targets",
+      "glossaryTerms": "Glossary terms",
+      "catalogLlmToday": "Catalog suggestions today"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",

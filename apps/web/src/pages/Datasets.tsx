@@ -21,6 +21,7 @@ import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataRefreshCard, SchemaChangeList } from '@/components/DataRefreshCard';
+import { DatasetCatalogCard } from '@/components/catalog/DatasetCatalogCard';
 import { DataContractCard } from '@/components/contracts/DataContractCard';
 import { DataSyncCard } from '@/components/contracts/DataSyncCard';
 import { WithHelp } from '@/components/ui/HelpTip';
@@ -157,6 +158,8 @@ export function Datasets() {
               : t('datasets.refreshedNow')}
         </p>
       )}
+
+      <DatasetCatalogCard wsId={wsId} dataSourceId={dataSourceId} />
 
       <DataRefreshCard wsId={wsId} dataSourceId={dataSourceId} />
 

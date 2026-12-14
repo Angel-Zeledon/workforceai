@@ -17,6 +17,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Beaker,
+  BookMarked,
   BookOpen,
   Bot,
   Boxes,
@@ -104,6 +105,7 @@ export type NavSection =
   // Data
   | 'data'
   | 'prepare'
+  | 'catalog'
   | 'transforms'
   | 'featureStore'
   | 'labeling'
@@ -274,6 +276,7 @@ export const ROUTES: readonly RouteDef[] = [
   },
   { id: 'workspace.prepare', path: `${W}/prepare`, level: 'auto', section: 'prepare', title: 'app.pageTitles.prepareData', crumb: 'prepareData' },
   { id: 'workspace.prepareEdit', path: `${W}/prepare/:dataSourceId`, level: 'auto', section: 'prepare', title: 'app.pageTitles.prepareData', crumb: 'prepareData', parent: 'workspace.dataset' },
+  { id: 'workspace.catalog', path: `${W}/catalog`, level: 'workspace', section: 'catalog', title: 'app.pageTitles.catalog', crumb: 'catalog' },
   { id: 'workspace.transforms', path: `${W}/transforms`, level: 'workspace', section: 'transforms', title: 'app.pageTitles.transforms', crumb: 'transforms' },
   { id: 'workspace.customers', path: `${W}/customers`, level: 'auto', section: 'customers', title: 'app.pageTitles.customers', crumb: 'customers' },
   { id: 'workspace.labeling', path: `${W}/labeling`, level: 'auto', section: 'labeling', title: 'app.pageTitles.labeling', crumb: 'labeling' },
@@ -483,6 +486,7 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
     items: [
       { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },
       { section: 'prepare', label: 'prepare', icon: Wand2, routeId: 'workspace.prepare', scope: 'either' },
+      ws('catalog', 'catalog', BookMarked, 'workspace.catalog'),
       ws('transforms', 'transforms', Shapes, 'workspace.transforms'),
       { section: 'featureStore', label: 'featureStore', icon: Layers, routeId: 'workspace.featureStore', scope: 'either' },
       { section: 'labeling', label: 'labeling', icon: Tag, routeId: 'workspace.labeling', scope: 'either' },

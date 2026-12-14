@@ -417,7 +417,9 @@
       "predSinkRows": "Filas de predicciones guardadas hoy",
       "connections": "Conexiones",
       "deployTargets": "Destinos de despliegue",
-      "targetDeployments": "Modelos en destinos de despliegue"
+      "targetDeployments": "Modelos en destinos de despliegue",
+      "glossaryTerms": "Términos del glosario",
+      "catalogLlmToday": "Sugerencias de catálogo hoy"
     },
     "nearLimit": "Cerca del límite",
     "atLimit": "En el límite",

@@ -97,7 +97,8 @@
     "costs": "Costes",
     "workflows": "Flujos",
     "schedules": "Programaciones",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "catalog": "Catálogo de datos"
   },
   "crumbs": {
     "workspaces": "Espacios de trabajo",
@@ -202,7 +203,8 @@
     "runChart": "Gráfica de ejecuciones",
     "agent": "Agente",
     "runBoards": "Gráficos de ejecuciones",
-    "runBoard": "Gráfico de ejecuciones"
+    "runBoard": "Gráfico de ejecuciones",
+    "catalog": "Catálogo de datos"
   },
   "serviceStatus": "Estado del servicio",
   "subItems": {

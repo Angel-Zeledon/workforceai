@@ -138,7 +138,10 @@ _P = "/workspaces/{ws}"
 #: Every kind. Order: the order search groups are listed in.
 _KINDS: tuple[EntityKind, ...] = (
     # ---- data
-    EntityKind("data_source", "data", "pycaret_server.db:DataSource", url=_P + "/datasets/{id}"),
+    EntityKind(
+        "data_source", "data", "pycaret_server.db:DataSource", extra_attrs=("description",),
+        url=_P + "/datasets/{id}",
+    ),
     EntityKind(
         "dataset_version", "data", "pycaret_server.db:Dataset", label_fmt="{name} v{version}",
         parent_attr="data_source_id", url=_P + "/datasets/{parent}", searchable=False,
@@ -157,6 +160,16 @@ _KINDS: tuple[EntityKind, ...] = (
         url=_P + "/settings/metrics", archived_attr="archived_at",
     ),
     EntityKind("scale_dataset", "data", None, name_attr=None, url=_P + "/datasets"),
+    # w2-catalog: a column of a dataset (found by name and description) and a business glossary term.
+    EntityKind(
+        "catalog_column", "data", "pycaret_server.catalog.models:CatalogColumn", extra_attrs=("description",),
+        label_fmt="{asset_name}.{name}", parent_attr="data_source_id", url=_P + "/catalog?asset={parent}&column={id}",
+        require_true="present",
+    ),
+    EntityKind(
+        "glossary_term", "data", "pycaret_server.catalog.models:GlossaryTerm", extra_attrs=("definition",),
+        url=_P + "/catalog?tab=glossary&term={id}",
+    ),
     # ---- machine learning
     EntityKind("project", "ml", "pycaret_server.db:Project", project_attr="id", url=_P + "/projects/{id}"),
     EntityKind(

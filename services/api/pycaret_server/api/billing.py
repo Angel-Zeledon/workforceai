@@ -119,6 +119,8 @@ class UsageItem(BaseModel):
         "transform_models",
         "transform_runs_today",
         "data_contracts",
+        "glossary_terms",
+        "catalog_llm_today",
         "rls_policies",
         "pred_sinks",
         "pred_sink_rows_today",
@@ -278,6 +280,9 @@ class PlanLimitsRead(BaseModel):
     max_transform_runs_per_day: int | None = None
     max_backfill_partitions: int | None = None
     max_data_contracts: int | None = None
+    # w2-catalog.
+    max_glossary_terms: int | None = None
+    max_catalog_llm_per_day: int | None = None
     max_tracking_imports_per_day: int | None = None
     max_model_upload_bytes: int | None = None
     max_model_uploads_per_day: int | None = None
@@ -488,6 +493,18 @@ def _data_contracts(db: Session, workspace_id: str) -> int:
     from pycaret_server.contracts.service import contract_count
 
     return contract_count(db, workspace_id)
+
+
+def _glossary_terms(db: Session, workspace_id: str) -> int:
+    from pycaret_server.catalog.limits import term_count
+
+    return term_count(db, workspace_id)
+
+
+def _catalog_llm_today(db: Session, workspace_id: str) -> int:
+    from pycaret_server.catalog.limits import llm_today
+
+    return llm_today(db, workspace_id)
 
 
 def _limits_read(plan: str) -> PlanLimitsRead | None:
@@ -836,6 +853,21 @@ def get_billing(
                 current=_data_contracts(db, ws.id),
                 max=cap("max_data_contracts"),
                 unit="count",
+            ),
+            UsageItem(
+                key="glossary_terms",
+                label="Glossary terms",
+                current=_glossary_terms(db, ws.id),
+                max=cap("max_glossary_terms"),
+                unit="count",
+            ),
+            UsageItem(
+                key="catalog_llm_today",
+                label="Catalog suggestions today",
+                current=_catalog_llm_today(db, ws.id),
+                max=cap("max_catalog_llm_per_day"),
+                unit="count",
+                period="day",
             ),
             UsageItem(
                 key="traces",

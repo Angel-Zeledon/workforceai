@@ -340,7 +340,8 @@
       "agent": "AI agent",
       "agentChat": "Chat",
       "runBoards": "Run charts",
-      "runBoard": "Run chart"
+      "runBoard": "Run chart",
+      "catalog": "Data catalog"
     }
   },
   "access": {

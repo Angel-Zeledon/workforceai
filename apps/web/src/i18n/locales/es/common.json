@@ -340,7 +340,8 @@
       "agent": "Agente de IA",
       "agentChat": "Chat",
       "runBoards": "Gráficos de ejecuciones",
-      "runBoard": "Gráfico de ejecuciones"
+      "runBoard": "Gráfico de ejecuciones",
+      "catalog": "Catálogo de datos"
     }
   },
   "access": {

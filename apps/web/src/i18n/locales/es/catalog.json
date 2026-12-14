@@ -1,0 +1,246 @@
+{
+  "page": {
+    "title": "Catálogo de datos",
+    "subtitle": "Encuentra datos en los que confiar: quién es responsable, qué significa cada columna, qué tan sensible es, qué tan reciente es y quién lo usa.",
+    "pick": "Elige un dataset para ver su responsable, columnas, puntaje de confianza y linaje."
+  },
+  "tab": {
+    "label": "Secciones del catálogo",
+    "datasets": "Datasets",
+    "glossary": "Glosario"
+  },
+  "list": {
+    "searchLabel": "Buscar en el catálogo",
+    "searchPlaceholder": "Un dataset, una columna como correo del cliente, una etiqueta o un término del glosario",
+    "sort": "Ordenar por",
+    "total": "{{count}} datasets",
+    "loading": "Cargando el catálogo…",
+    "emptyTitle": "Aún no hay datasets",
+    "empty": "Añade datos y aparecerán aquí con sus columnas, listos para describir, certificar y buscar.",
+    "noMatchTitle": "Nada coincide",
+    "noMatch": "Prueba otras palabras o quita los filtros. La búsqueda lee nombres y descripciones de datasets, nombres y notas de columnas, etiquetas y términos del glosario.",
+    "owner": "Responsable: {{name}}",
+    "noOwner": "Sin responsable",
+    "columns": "{{documented}} de {{total}} columnas descritas",
+    "views": "{{count}} vistas en 30 días",
+    "termsFound": "Términos del glosario:",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "page": "Página {{page}} de {{pages}}"
+  },
+  "sortOptions": {
+    "relevance": "Mejor coincidencia",
+    "name": "Nombre",
+    "quality": "Puntaje de confianza",
+    "views": "Más vistos",
+    "updated": "Actualizados recientemente"
+  },
+  "filters": {
+    "certification": "Certificación",
+    "sensitivity": "Sensibilidad",
+    "freshness": "Frescura",
+    "tag": "Etiqueta",
+    "owner": "Responsable",
+    "any": "Cualquiera",
+    "clear": "Quitar filtros"
+  },
+  "cert": {
+    "none": "Sin certificar",
+    "certified": "Certificado",
+    "deprecated": "Obsoleto",
+    "by": "Certificado por {{name}} el {{when}}",
+    "useInstead": "Usa en su lugar:",
+    "note": "Nota",
+    "replacement": "Reemplazado por",
+    "noReplacement": "Sin reemplazo",
+    "onlyOwner": "Solo un administrador del espacio, el responsable o el custodio pueden certificar o marcar como obsoleto este dataset.",
+    "confirmCertify": "Certificar dataset",
+    "confirmDeprecate": "Marcar como obsoleto",
+    "actions": {
+      "certify": "Certificar",
+      "deprecate": "Marcar como obsoleto",
+      "clear": "Quitar estado"
+    }
+  },
+  "sens": {
+    "none": "Sin clasificar",
+    "public": "Pública",
+    "internal": "Interna",
+    "confidential": "Confidencial",
+    "pii": "Datos personales",
+    "phi": "Datos de salud",
+    "financial": "Financiera",
+    "credential": "Credencial"
+  },
+  "fresh": {
+    "fresh": "Reciente",
+    "stale": "Desactualizado",
+    "no_sla": "Sin límite",
+    "unknown": "Desconocido",
+    "age": "{{hours}} h desde que se actualizaron los datos"
+  },
+  "matched": {
+    "dataset": "Dataset",
+    "column": "Columna",
+    "tag": "Etiqueta",
+    "term": "Término",
+    "metric": "Métrica",
+    "feature_view": "Vista de features"
+  },
+  "asset": {
+    "loading": "Cargando…",
+    "openDataset": "Abrir el dataset",
+    "summary": "{{kind}} · {{columns}} columnas · {{documented}}% descritas"
+  },
+  "about": {
+    "title": "Sobre este dataset",
+    "description": "Descripción",
+    "owner": "Responsable",
+    "steward": "Custodio",
+    "tags": "Etiquetas",
+    "tagsHint": "Palabras cortas separadas por comas, por ejemplo finanzas, diario.",
+    "nobody": "Nadie",
+    "save": "Guardar"
+  },
+  "trust": {
+    "title": "Confianza",
+    "score": "Confianza {{score}}",
+    "scoreHint": "De 0 a 100, según frescura, contrato de datos, descripciones, responsables y suites de validación.",
+    "asOf": "Datos actualizados {{when}}",
+    "sla": "límite {{hours}} h",
+    "part": {
+      "freshness": "Frescura",
+      "contract": "Contrato de datos",
+      "documentation": "Documentación",
+      "ownership": "Responsables",
+      "validation": "Suites de validación"
+    },
+    "contract": {
+      "ok": "Contrato cumplido",
+      "breached": "Contrato incumplido",
+      "error": "Contrato ilegible",
+      "none": "Sin contrato"
+    },
+    "hint": {
+      "fresh": "Actualizado dentro de su límite.",
+      "no_sla": "El contrato de datos no define un límite de frescura.",
+      "stale": "Más antiguo que su límite de frescura.",
+      "unknown": "Nadie sabe cuándo se actualizaron estos datos.",
+      "no_contract": "Añade un contrato de datos para ganar estos puntos.",
+      "ok": "La última comprobación pasó.",
+      "breached": "La última comprobación encontró problemas.",
+      "error": "La última comprobación no pudo leer los datos.",
+      "unchecked": "Hay un contrato pero nunca se comprobó.",
+      "columns_documented": "Proporción de columnas con descripción, más la descripción del dataset.",
+      "owner_steward": "Un responsable y un custodio.",
+      "pass": "La última ejecución de cada suite pasó.",
+      "warn": "Una suite avisó.",
+      "fail": "Una suite falló.",
+      "never": "Hay suites pero nunca se ejecutaron."
+    }
+  },
+  "columns": {
+    "title": "Columnas",
+    "name": "Columna",
+    "description": "Significado",
+    "sensitivity": "Sensibilidad",
+    "terms": "Glosario",
+    "empty": "Este dataset aún no tiene columnas.",
+    "descriptionOf": "Descripción de {{name}}",
+    "descriptionPlaceholder": "Qué contiene esta columna",
+    "sensitivityOf": "Sensibilidad de {{name}}",
+    "removed": "ya no está en los datos",
+    "from": {
+      "rule": "por una regla",
+      "llm": "por una sugerencia del LLM"
+    },
+    "addTerm": "Añadir término…",
+    "addTermTo": "Añadir un término del glosario a {{name}}",
+    "unlinkTerm": "Quitar {{term}} de {{name}}"
+  },
+  "suggest": {
+    "title": "Sugerencias de sensibilidad",
+    "intro": "Las reglas leen los nombres de columna (en inglés y español) y las filas de muestra guardadas al subir los datos. Tú decides qué conservar; nada se aplica solo.",
+    "byRules": "Sugerir por reglas",
+    "withLlm": "Preguntar también al LLM",
+    "none": "Sin sugerencias: cada columna de aspecto sensible ya tiene una clase.",
+    "byLlm": "Sugerido por el LLM",
+    "accept": "Aceptar la sugerencia para {{name}}",
+    "apply": "Aplicar {{count}} seleccionadas",
+    "fallback": {
+      "no_llm": "Este espacio de trabajo no tiene un LLM configurado, así que solo respondieron las reglas.",
+      "llm_failed": "El LLM no respondió, así que solo respondieron las reglas."
+    },
+    "rule": {
+      "password": "Por su nombre parece un secreto",
+      "card": "Parece un número de tarjeta o de banco",
+      "money": "Parece dinero o una cuenta",
+      "health": "Por su nombre parece un dato de salud",
+      "email": "Parece un correo electrónico",
+      "phone": "Parece un número de teléfono",
+      "national_id": "Parece un documento de identidad o fiscal",
+      "person_name": "Parece el nombre de una persona",
+      "birth": "Parece una fecha de nacimiento",
+      "address": "Parece una dirección",
+      "location": "Parece una ubicación",
+      "gender": "Parece un atributo personal",
+      "iban": "Los valores parecen números de cuenta bancaria"
+    }
+  },
+  "glossary": {
+    "title": "Términos del glosario",
+    "defines": "Define",
+    "none": "Ningún término define aún este dataset.",
+    "addTerm": "Añadir término…",
+    "addToDataset": "Vincular un término del glosario a este dataset",
+    "unlink": "Desvincular {{term}}",
+    "search": "Buscar términos",
+    "new": "Nuevo término",
+    "quota": "{{used}} de {{max}} términos",
+    "emptyTitle": "Sin términos de glosario",
+    "empty": "Escribe una vez qué significa una palabra como cliente activo y vincúlala a las columnas que la contienen.",
+    "pick": "Elige un término para editarlo o ver qué define.",
+    "name": "Término",
+    "definition": "Definición",
+    "synonyms": "Sinónimos",
+    "synonymsHint": "Otras palabras que usa la gente, separadas por comas.",
+    "status": "Estado",
+    "draft": "Borrador",
+    "approved": "Aprobado",
+    "create": "Crear término",
+    "save": "Guardar término",
+    "delete": "Eliminar término",
+    "noTargets": "Aún no hay nada vinculado.",
+    "kind": {
+      "column": "Columna",
+      "dataset": "Dataset",
+      "metric": "Métrica"
+    },
+    "linkDataset": "Vincular un dataset…",
+    "unlinkTarget": "Desvincular {{name}}",
+    "columnsHint": "Vincula un término a una columna desde la tabla de columnas de su dataset."
+  },
+  "usage": {
+    "title": "Uso",
+    "views": "{{views}} vistas de {{viewers}} personas en los últimos 30 días",
+    "last": "última vez {{day}}",
+    "noLineage": "No se pudo leer el linaje.",
+    "noConsumers": "Nada aguas abajo usa aún este dataset.",
+    "consumers": "{{count}} elementos lo usan aguas abajo",
+    "kind": "{{kind}}",
+    "openLineage": "Abrir el grafo de linaje completo"
+  },
+  "lineage": {
+    "title": "Linaje y vínculos"
+  },
+  "card": {
+    "title": "Datos de confianza",
+    "open": "Abrir en el catálogo",
+    "deprecated": "Este dataset está obsoleto.",
+    "documented": "Columnas descritas",
+    "documentedValue": "{{documented}} de {{total}} ({{percent}}%)",
+    "noDescription": "una descripción",
+    "noOwner": "un responsable",
+    "missing": "Aún falta: {{what}}."
+  }
+}

@@ -2317,6 +2317,8 @@ export interface PlanLimits {
   max_transform_runs_per_day?: number | null;
   max_backfill_partitions?: number | null;
   max_data_contracts?: number | null;
+  max_glossary_terms?: number | null;
+  max_catalog_llm_per_day?: number | null;
   max_explained_rows_per_day?: number | null;
   agency?: boolean | null;
   model_approvals?: boolean | null;
@@ -2391,6 +2393,8 @@ export interface UsageItem {
     | 'transform_models'
     | 'transform_runs_today'
     | 'data_contracts'
+    | 'glossary_terms'
+    | 'catalog_llm_today'
     | 'traces'
     | 'training_jobs'
     | 'training_gpu_hours'

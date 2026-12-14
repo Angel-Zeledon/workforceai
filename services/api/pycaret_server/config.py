@@ -175,6 +175,11 @@ class PlanLimits(BaseModel):
     max_backfill_partitions: int | None = Field(default=None, ge=1)
     max_data_contracts: int | None = Field(default=None, ge=0)
 
+    # w2-catalog: glossary terms of a workspace, and advisory LLM sensitivity suggestions per UTC day.
+    # ``None`` = unlimited.
+    max_glossary_terms: int | None = Field(default=None, ge=0)
+    max_catalog_llm_per_day: int | None = Field(default=None, ge=0)
+
     # Feature store: feature views (latest versions, not archived) and rows
     # held in the online store, per workspace. ``None`` = unlimited.
     max_feature_views: int | None = Field(default=None, ge=0)
@@ -395,6 +400,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_transform_runs_per_day": 50,
         "max_backfill_partitions": 31,
         "max_data_contracts": 10,
+        "max_glossary_terms": 100,
+        "max_catalog_llm_per_day": 20,
         "max_feature_views": 10,
         "max_online_feature_rows": 100_000,
         "max_feature_stream_ingests": 2,
