@@ -95,12 +95,8 @@ def jsonable_cell(v: Any) -> Any:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
             return base64.b64encode(raw).decode("ascii")
-    if isinstance(v, (set, frozenset)):
-        return json.dumps(sorted((jsonable_cell(x) for x in v), key=str), default=str)
-    if isinstance(v, (list, tuple)):
-        return json.dumps([jsonable_cell(x) for x in v], default=str)
-    if isinstance(v, Mapping):
-        return json.dumps({str(k): jsonable_cell(x) for k, x in v.items()}, default=str)
+    if isinstance(v, (set, frozenset, list, tuple, Mapping)):
+        return json.dumps(_plain(v), default=str)
     # numpy scalars, bson ObjectId / Decimal128 / Int64, Cassandra types ...
     item = getattr(v, "item", None)
     if callable(item):
@@ -115,6 +111,20 @@ def jsonable_cell(v: Any) -> Any:
         except Exception:  # noqa: BLE001
             pass
     return str(v)
+
+
+def _plain(v: Any) -> Any:
+    """A nested value as plain JSON structures (nested containers stay containers)."""
+    if isinstance(v, Mapping):
+        return {str(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (set, frozenset)):
+        return sorted((_plain(x) for x in v), key=str)
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    if v is None or isinstance(v, (str, bool, int, float)):
+        return v
+    out = jsonable_cell(v)
+    return out
 
 
 def flatten_doc(doc: Mapping[str, Any], *, sep: str = ".", max_depth: int = 4) -> dict[str, Any]:

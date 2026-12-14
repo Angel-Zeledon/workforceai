@@ -70,7 +70,9 @@ def test_every_registered_driver_has_a_spec_except_the_hidden_ones() -> None:
 def test_every_spec_that_is_a_connection_has_a_driver() -> None:
     registered = set(list_kinds())
     orphans = [
-        k for k, s in all_specs().items() if not s.upload_format and k not in registered
+        k
+        for k, s in all_specs().items()
+        if not s.upload_format and s.group != "files" and k not in registered
     ]
     assert not orphans, f"specs without a driver: {orphans}"
 

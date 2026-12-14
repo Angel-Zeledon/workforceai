@@ -103,7 +103,7 @@ def describe_connection_table(
     config = stamp_caps(db, workspace_id, c.kind, _target_config(c, table, None))
     try:
         columns = connector_browse.describe_table(
-            driver, config, _resolve_secret(db, c), config.get("table") or table
+            driver, config, _resolve_secret(db, c), table
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc

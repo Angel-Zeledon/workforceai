@@ -384,6 +384,12 @@ def _read_delimited(data: bytes, fmt: str, opts: FileOptions) -> Any:
         raise NormalizeError("file_empty", "the file has no data")
     sep = _delimiter(opts.delimiter, text, fmt)
     hdr = _header_index(opts)
+    if hdr and len(text.splitlines()) <= hdr:
+        raise NormalizeError(
+            "header_row_out_of_range",
+            "the header row is past the end of the file",
+            header_row=opts.header_row,
+        )
     first = text.lstrip("\r\n").split("\n", 1)[0]
     check_table_shape(0, first.count(sep) + 1)
     decimal = opts.decimal

@@ -33,7 +33,9 @@ def make_handler(log):
             size = body["size"]
             return httpx.Response(200, json={"_scroll_id": "s1", "hits": {"hits": HITS[:size]}})
         if p == "/_search/scroll":
-            return httpx.Response(200, json={"_scroll_id": "s1", "hits": {"hits": HITS[2:]}})
+            # The first scroll page has the rest of the hits, the next one is empty.
+            first = not any(e[1] == "/_search/scroll" for e in log[:-1])
+            return httpx.Response(200, json={"_scroll_id": "s1", "hits": {"hits": HITS[2:] if first else []}})
         return httpx.Response(404, json={})
 
     return handler

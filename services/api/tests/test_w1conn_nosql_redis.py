@@ -30,7 +30,20 @@ class FakePipe:
     def get(self, k):
         self.ops.append(("val", k))
 
-    hgetall = lrange = srandmember = zrange = xrange = get  # noqa: RUF012
+    def hgetall(self, k):
+        self.ops.append(("val", k))
+
+    def lrange(self, k, *_a):
+        self.ops.append(("val", k))
+
+    def srandmember(self, k, *_a):
+        self.ops.append(("val", k))
+
+    def zrange(self, k, *_a, **_kw):
+        self.ops.append(("val", k))
+
+    def xrange(self, k, *_a, **_kw):
+        self.ops.append(("val", k))
 
     def execute(self):
         out = []
