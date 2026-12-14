@@ -15,6 +15,7 @@ import { OFFICE_PAGE_TABS, officeAgents, resolveOfficeTab, skillsOfOffice, type 
 import { useAgentOffices } from "@/lib/useAgentOffices";
 import { Avatar } from "../chat/ChatThread";
 import { HireWizard } from "../agents/HireWizard";
+import { DeptCapabilities } from "../capabilities/DeptCapabilities";
 import { OfficesPanel } from "../org/OfficesPanel";
 import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { TeamMemory } from "../org/TeamMemory";
@@ -125,7 +126,7 @@ function Page({ id }: { id: string }) {
                 <OfficesPanel officeId={id} people={people} onChanged={load} />
               </div>
             )}
-            {tab === "agents" && <><OfficeBudget officeId={id} /><OfficeAgents id={id} canHire={!!canHire} onHire={() => setHire(true)} /></>}
+            {tab === "agents" && <><OfficeBudget officeId={id} /><OfficeAgents id={id} canHire={!!canHire} onHire={() => setHire(true)} /><DeptCapabilities officeId={id} /></>}
             {tab === "positions" && (o.general ? <p className="text-[13px] text-mute" data-testid="office-no-positions">{t("ofp.positions.general")}</p> : <PositionsScreen officeId={id} />)}
             {tab === "skills" && <OfficeSkills id={id} />}
             {tab === "files" && (

@@ -402,6 +402,13 @@ func (s *server) historySources() []agenthistory.Source {
 			return nil
 		})
 	}
+	if s.Caps != nil {
+		src = append(src, func(ctx context.Context, org, id string, c *agenthistory.Config) error {
+			off, on, err := s.Caps.AgentChoices(ctx, org, id)
+			c.CapabilitiesOff, c.CapabilitiesOn = off, on
+			return err
+		})
+	}
 	if s.Skills != nil {
 		src = append(src, func(ctx context.Context, org, id string, c *agenthistory.Config) error {
 			l, err := s.Skills.AgentSkills(application.WithOrg(ctx, org), id)
@@ -564,6 +571,17 @@ func (e historyExec) LowerAutonomy(_ context.Context, id, to string) error {
 		return e.s.Trust.ChooseLevel(e.ctx(), id, to, e.s.actor(e.r))
 	}
 	return agenthistory.ErrUnsupported
+}
+
+// SetCapabilities restores the skills, tools and connections the agent had turned off. The plan only ever turns more off.
+func (e historyExec) SetCapabilities(_ context.Context, id string, off, on []string) error {
+	if e.s.Caps == nil {
+		return agenthistory.ErrUnsupported
+	}
+	if !e.may(auth.PermAgentsWrite) {
+		return forbidden("the capabilities")
+	}
+	return e.s.Caps.ReplaceAgentChoices(e.ctx(), e.s.org(e.r), e.s.actor(e.r), id, off, on)
 }
 
 func (e historyExec) AdoptPermissions(_ context.Context, id string) error {

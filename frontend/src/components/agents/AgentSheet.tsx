@@ -21,6 +21,7 @@ import { PositionSection } from "../agent/PositionSection";
 import { PermissionsSection } from "../agent/PermissionsSection";
 import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
+import { AgentCapabilities } from "../capabilities/AgentCapabilities";
 import { ResponsibleSection } from "./ResponsibleBits";
 import { TenureSection } from "./TenureBits";
 import { IntakeSection } from "./IntakeBits";
@@ -134,6 +135,7 @@ function Sheet({ id }: { id: string }) {
             {rows("knows")}
             <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none">
               <ProfileSheet id={id} part="tags" />
+              <AgentCapabilities id={id} />
               <AgentSkillsCard id={id} />
               <FolderAccessSection id={id} />
               <PositionSection id={id} parts={["folders"]} />

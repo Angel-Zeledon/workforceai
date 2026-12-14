@@ -775,3 +775,7 @@ func (s *Service) exportPackage(ctx context.Context, a Actor, id string, version
 }
 
 func withOrg(ctx context.Context, org string) context.Context { return application.WithOrg(ctx, org) }
+
+// SetBlocked installs the capability policy (internal/capkits) after the services are built: the skills an agent may not
+// use because a department or the company turned them off. Without it nothing is blocked.
+func (s *Service) SetBlocked(f func(ctx context.Context, org, agentID string) map[string]string) { s.cfg.Blocked = f }
