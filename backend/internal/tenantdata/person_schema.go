@@ -46,6 +46,10 @@ var PersonOwned = map[string]PersonRule{
 	"department_budget_owners": {"t.user_id = $1", "their role as budget owner"},
 	"directory_people":         {"t.user_id = $1", "their entry of the corporate directory"},
 	"invitations":              {"lower(t.email) = $2", "pending invitations to their e-mail"},
+	"scim_group_members":       {"t.user_id = $1", "their membership in groups of the company's directory"},
+	"extdocs_user_conns":       {"t.user_id = $1", "their own Microsoft 365 / Google Drive account tokens"},
+	"extdocs_oauth_state":      {"t.user_id = $1", "their in-flight document-account sign-ins"},
+	"connection_user_tokens":   {"t.user_id = $1", "their own tokens for MCP and custom API connections"},
 	"member_kinds":             {"t.user_id = $1", "their kind of membership"},
 	"member_profiles":          {"t.user_id = $1", "their profile"},
 	"memberships":              {"t.user_id = $1", "their access to the organization"},
@@ -130,6 +134,9 @@ var PersonAttribs = map[string][]AttribRule{
 
 // NotPersonColumns looks like a reference to a person and is not one of an employee.
 var NotPersonColumns = map[string]string{
+	"org_saml_configs.email_attr":       "the NAME of the SAML attribute that carries the e-mail (configuration), not an address",
+	"scim_groups.display_name":          "the name of a group in the company's directory (e.g. «Finanzas»), not a person",
+	"scim_groups.target_id":             "the department or direction function a group is mapped to, not a person",
 	"durable_jobs.owner":                "the server instance holding the lease (hostname / WORKFORCE_INSTANCE_ID), never a person",
 	"agent_credentials.subject":         "agent:<id> subject of an agent credential",
 	"agent_identities.subject":          "agent:<id> subject of an agent identity",

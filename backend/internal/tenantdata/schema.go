@@ -39,6 +39,7 @@ var GlobalTables = map[string]string{
 	"holding_join_codes": "single-use hashed codes to join a group; hold no company data",
 	"holding_templates":  "templates the group's direction shares; received copies live in the company",
 	"holding_policy":     "minimum protection of the group; the company's own settings stay in the company",
+	"status_incidents":   "incidents of the whole platform shown on the public /estado page (operator-written), no company data",
 	"scheduler_leases":   "which server instance scans the schedules (platform coordination, no company data)",
 }
 

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { errorText } from "@/lib/errors";
 import { docAssetsApi, type PlaybookReply, type TemplateReply } from "@/lib/docAssetsApi";
 import {
   blankClause, cleanClauses, linesToList, listToLines, playbookProblem, templateProblem,
@@ -152,7 +153,7 @@ function TemplateCard({ office }: { office: string }) {
     if (p) { setMsg({ ok: false, text: t(`template.problem.${p}`) }); return; }
     setBusy(true); setMsg(null);
     try { await docAssetsApi.uploadTemplate(office, f); setMsg({ ok: true, text: t("template.saved") }); load(); }
-    catch (e) { setMsg({ ok: false, text: e instanceof Error && e.message && e.message !== "upload" ? e.message : t("template.error") }); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error && e.message === "upload" ? t("template.error") : errorText(e) }); }
     finally { setBusy(false); if (input.current) input.current.value = ""; }
   }
   async function remove() {
