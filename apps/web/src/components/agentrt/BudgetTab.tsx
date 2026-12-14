@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { agentApi, type Agent } from '@/api/agentrt';
-import { settingsPath } from '@/nav/settingsSections';
 import { ErrorLine, Field } from './shipCommon';
 import { inputCls, usd, useShipT } from './shipHelpers';
 
@@ -64,7 +63,7 @@ export function BudgetTab({ wsId, agent, canWrite }: { wsId: string; agent: Agen
           <ErrorLine error={save.error} />
         </div>
       ) : null}
-      <Link to={settingsPath(wsId, 'costs')} className="text-[13px] text-accent-700 underline dark:text-accent-300">
+      <Link to={`/workspaces/${wsId}/costs`} className="text-[13px] text-accent-700 underline dark:text-accent-300">
         {tt('budget.costsLink')}
       </Link>
     </div>
