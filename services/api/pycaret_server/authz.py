@@ -211,6 +211,8 @@ OVERRIDES: dict[tuple[str, str], str] = {
     ("POST", f"{_API}/workspaces/{{workspace_id}}/report-schedules/preview"): "workspace.read",
     # INT22b: a semantic-model query reads (any member; row security applies to the frames).
     ("POST", f"{_API}/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/query"): "workspace.read",
+    # bi-depth: asking a semantic model is the same as asking a data source (llm.use, like /llm/data-sources/.../ask).
+    ("POST", f"{_API}/llm/workspaces/{{workspace_id}}/semantic-models/{{model_id}}/ask"): "llm.use",
     # Reads disguised as POST.
     ("POST", f"{_API}/runs/{{run_id}}/wait"): "workspace.read",
     ("POST", f"{_API}/pipeline-specs/{{spec_id}}/validate"): "workspace.read",

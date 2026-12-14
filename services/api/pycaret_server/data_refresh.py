@@ -867,12 +867,84 @@ def notify_event(
         "notify_user_id": user_id,
         **extra,
     }
-    name = "data_source.refresh_failed" if event == "refresh_failed" else "data_source.changed"
-    kind = "data_source_refresh_failed" if event == "refresh_failed" else "data_source_changed"
+    name = {"refresh_failed": "data_source.refresh_failed", "stale": "data_source.stale"}.get(event, "data_source.changed")
+    kind = {"refresh_failed": "data_source_refresh_failed", "stale": "data_source_stale"}.get(event, "data_source_changed")
+    _emit_activity(ds, event, extra, user_id)
     return {
         "webhook": notifications._fire_webhook(name, payload),  # noqa: SLF001
         "email": notifications._send_email(db, kind, payload),  # noqa: SLF001
     }
+
+
+def _emit_activity(ds: DataSource, event: str, extra: dict[str, Any], user_id: str | None) -> None:
+    """Tell the inbox too: a failed or stale refresh is a bell item for the owner, not only a mail."""
+    try:
+        from pycaret_server.activity import emit
+
+        verbs = {
+            "refresh_failed": ("data_source.refresh_failed", f"The refresh of {ds.name} failed ({extra.get('code') or 'unknown'}); the last copy is still in use."),
+            "stale": ("data_source.stale", f"{ds.name} has not been refreshed for {extra.get('age_hours')} hours (limit {extra.get('limit_hours')})."),
+        }
+        verb, summary = verbs.get(event, ("data_source.changed", f"The columns of {ds.name} changed."))
+        emit(
+            verb,
+            workspace_id=ds.workspace_id,
+            entity_kind="data_source",
+            entity_id=ds.id,
+            entity_name=ds.name,
+            actor_label="scheduler",
+            summary=summary,
+            severity="warning" if event in ("stale", "held", "schema_changed") else None,
+            notify=[u for u in (user_id, ds.created_by) if u],
+            owners=[ds.created_by] if ds.created_by else [],
+            payload={k: v for k, v in extra.items() if isinstance(v, str | int | float | bool)},
+        )
+    except Exception:  # noqa: BLE001 - never break a refresh over a notice
+        _log.warning("activity event for data source %s failed", ds.id, exc_info=True)
+
+
+# ------------------------------------------------------------------ freshness (SLA)
+
+
+def freshness_sla_hours(ds: DataSource) -> float | None:
+    v = (ds.config or {}).get("freshness_sla_hours")
+    return float(v) if isinstance(v, int | float) and not isinstance(v, bool) and v > 0 else None
+
+
+def check_freshness(db: Session, *, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Alert once per outage on every source whose last good refresh is older than its SLA.
+
+    A source opts in with ``config.freshness_sla_hours``. The alert is remembered (``config.stale_alerted_for`` is the
+    refresh time it was raised for), so a source that stays stale is not announced every tick; the next successful
+    refresh clears the memory. Returns the alerts raised, newest facts included, for the tests and the admin log.
+    """
+    now = now or _now()
+    raised: list[dict[str, Any]] = []
+    for ds in db.scalars(select(DataSource)):
+        sla = freshness_sla_hours(ds)
+        if sla is None:
+            continue
+        as_of = ds.last_refresh_at or getattr(ds, "created_at", None)
+        if as_of is None:
+            continue
+        if as_of.tzinfo is None:
+            as_of = as_of.replace(tzinfo=UTC)
+        age = (now - as_of).total_seconds() / 3600
+        marker = as_of.isoformat()
+        cfg = dict(ds.config or {})
+        if age <= sla:
+            if cfg.pop("stale_alerted_for", None) is not None:
+                ds.config = cfg
+            continue
+        if cfg.get("stale_alerted_for") == marker:
+            continue
+        cfg["stale_alerted_for"] = marker
+        ds.config = cfg
+        info = {"age_hours": round(age, 1), "limit_hours": sla, "last_refresh_at": marker}
+        notify_event(db, ds, "stale", info, ds.created_by)
+        raised.append({"data_source_id": ds.id, **info})
+    db.commit()
+    return raised
 
 
 # ------------------------------------------------------------------ links to pipelines

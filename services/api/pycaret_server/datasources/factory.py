@@ -99,6 +99,7 @@ _CATEGORIES: dict[str, str] = {
     "woocommerce": "store",
     "hubspot": "store",
     "http": "http",
+    "google_sheets": "http",
     "huggingface": "hub",
     "wandb": "tracker",
     "comet": "tracker",
@@ -160,6 +161,7 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
     from pycaret_server.datasources.postgres_driver import PostgresDriver
     from pycaret_server.datasources.redshift_driver import RedshiftDriver
+    from pycaret_server.datasources.gsheets_driver import GoogleSheetsDriver
     from pycaret_server.datasources.holded_driver import HoldedDriver
     from pycaret_server.datasources.hubspot_driver import HubSpotDriver
     from pycaret_server.datasources.klaviyo_driver import KlaviyoDriver
@@ -185,6 +187,7 @@ def _bootstrap() -> None:
     register("hubspot", HubSpotDriver())
     register("klaviyo", KlaviyoDriver())
     register("holded", HoldedDriver())
+    register("google_sheets", GoogleSheetsDriver())
     # Data at scale: partitioned Parquet datasets and Spark Connect (``scale/``).
     from pycaret_server.scale.driver import ParquetDatasetDriver
     from pycaret_server.scale.spark import SparkDriver

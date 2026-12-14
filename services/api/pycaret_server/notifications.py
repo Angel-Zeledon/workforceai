@@ -244,7 +244,7 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
     """
     if not mailer.email_enabled():
         return "not_configured"
-    if kind in ("data_source_changed", "data_source_refresh_failed"):
+    if kind in ("data_source_changed", "data_source_refresh_failed", "data_source_stale"):
         return _email_data_source(db, kind, payload)
     if kind in ("data_contract_breached", "data_contract_recovered"):
         return _email_data_contract(db, kind, payload)
@@ -341,7 +341,13 @@ def _email_data_source(db: Session, kind: str, payload: dict[str, Any]) -> str:
     if user is None or not user.is_active or user.email.endswith("@invalid"):
         return "skipped"
     name = str(payload.get("name") or "data source")
-    if kind == "data_source_refresh_failed":
+    if kind == "data_source_stale":
+        subject = f"Data is out of date: {name}"
+        lines = [
+            f"{name} has not been refreshed for {payload.get('age_hours')} hours (its limit is {payload.get('limit_hours')}).",
+            "Dashboards that use it show a stale-data badge until it is refreshed.",
+        ]
+    elif kind == "data_source_refresh_failed":
         subject = f"Data refresh failed: {name}"
         lines = [
             f"The automatic refresh of {name} failed ({payload.get('code') or 'unknown'}).",

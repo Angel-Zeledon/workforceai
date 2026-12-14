@@ -166,6 +166,7 @@ from pycaret_server.scheduler import (
     schedule_notebook_reaper,
     schedule_scale_sweep,
     schedule_demo_purge,
+    schedule_freshness_check,
     schedule_genai_maintenance,
     schedule_genai_online,
     schedule_cost_accrual,
@@ -385,6 +386,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("audit retention scheduling failed")
+    try:
+        schedule_freshness_check()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("freshness check scheduling failed")
     try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001

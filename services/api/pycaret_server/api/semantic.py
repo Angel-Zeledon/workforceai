@@ -23,13 +23,21 @@ from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from pycaret_server import demo
+from pycaret_server.api import ask_data as ask_api
 from pycaret_server.api.ask_data import _rate_limit
+from pycaret_server.api.llm import _require_llm_caller
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import SemanticModel, get_db
+from pycaret_server.ask_data import llm as ask_llm
+from pycaret_server.config import get_settings
 from pycaret_server.errors import ApiError
+from pycaret_server.llm.language import request_language
 from pycaret_server.llm.prompt_safety import clean_text
+from pycaret_server.ratelimit import enforce_limit
+from pycaret_server.semantic import ask as ask_semantic
 from pycaret_server.semantic import service, spec as specmod
 from pycaret_server.semantic.spec import SemanticError
 
@@ -258,6 +266,86 @@ def query_model(
         return service.run_query(db, user, m, body.request, body.version)
     except SemanticError as exc:
         raise _fail(exc) from exc
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=1, max_length=ask_llm.MAX_QUESTION_CHARS)
+
+
+@router.get(
+    "/workspaces/{workspace_id}/semantic-models/{model_id}/ask/schema",
+    summary="What a question over this model may use",
+)
+def ask_schema(
+    workspace_id: str, model_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> dict[str, Any]:
+    """The entities, measures and hierarchies a question can name, and whether a model can take questions."""
+    _require_access(user, db, workspace_id)
+    m = _get(db, workspace_id, model_id)
+    v = service.version(db, m)
+    return {
+        **ask_semantic.vocabulary(v.spec if v else {"entities": [], "measures": [], "hierarchies": []}),
+        "llm_available": ask_api.llm_available(db, workspace_id) and not demo.is_demo(user),
+        "max_question_chars": ask_llm.MAX_QUESTION_CHARS,
+    }
+
+
+@router.post(
+    "/llm/workspaces/{workspace_id}/semantic-models/{model_id}/ask",
+    summary="Ask a question over a semantic model",
+)
+def ask_model(
+    workspace_id: str, model_id: str, body: AskBody, request: Request, user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """The AI model turns the question into a request (measures by dimensions), our code runs it with the same
+    joins, governed metrics and row security as the query route, and one sentence words the result.
+
+    Advisory: the request is returned so you can open it in the guided builder or pin it to a dashboard."""
+    question = " ".join(body.question.split())
+    if not question:
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ask_question_empty", "ask something")
+    _require_llm_caller(request, user, db, workspace_id)
+    m = _get(db, workspace_id, model_id)
+    _rate_limit(request, user)
+    if not ask_api.llm_available(db, workspace_id):
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "ask_llm_unavailable",
+            "no AI model is set up for this workspace; use the query builder",
+        )
+    settings = get_settings()
+
+    def charge_call() -> None:
+        enforce_limit(request, "llm", user.id, settings.rate_limit_llm_user, settings.rate_limit_llm_window_seconds)
+        enforce_limit(request, "ask_ws_day", workspace_id, settings.ask_llm_daily_workspace, 86400)
+
+    enforce_limit(request, "ask_ws_day", workspace_id, settings.ask_llm_daily_workspace, 86400)
+    v = service.version(db, m)
+    if v is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "semantic_not_found", "semantic model not found")
+    language = request_language(request)
+    try:
+        answer = ask_semantic.ask_for_answer(
+            db, workspace_id=workspace_id, user_id=user.id, question=question, spec=v.spec,
+            run=lambda req: service.run_query(db, user, m, req), language=language, charge=charge_call,
+        )
+    except ask_llm.AskLLMError as exc:
+        if exc.kind == "unanswerable":
+            return {"question": question, "request": None, "result": None, "summary": ask_llm.clean_summary(str(exc)),
+                    "error_code": "ask_unanswerable", "model": None}
+        if exc.kind == "unavailable":
+            raise ApiError(status.HTTP_409_CONFLICT, "ask_llm_unavailable", "no AI model is set up for this workspace; use the query builder") from exc
+        if exc.kind == "unusable":
+            raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, "ask_llm_unusable", "the AI model did not return a request we can run; rephrase or use the query builder") from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "ask_llm_failed", "the AI model call failed") from exc
+    summary = ask_semantic.summarise(
+        db, workspace_id=workspace_id, user_id=user.id, question=question, result=answer.result,
+        language=language, charge=charge_call,
+    )
+    return {
+        "question": question, "request": answer.request, "result": answer.result, "summary": summary,
+        "error_code": None, "model": answer.model,
+    }
 
 
 @router.post(

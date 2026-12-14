@@ -17,6 +17,7 @@ from mlflow_es.genai import Prompts, Tracer, Traces
 from mlflow_es.models import Run
 from mlflow_es.agents import Agents
 from mlflow_es.queries import Queries
+from mlflow_es.semantic import Semantic
 from mlflow_es.ragops import AgentEval, Guardrails, RagOps
 from mlflow_es.requests import Requests
 from mlflow_es.reproducibility import Costs, Repro
@@ -217,6 +218,8 @@ class Client:
         self.costs = Costs(self._http)
         #: Saved queries: run them, get a DataFrame, keep a result as a versioned dataset.
         self.queries = Queries(self._http)
+        #: Semantic models: query measures by dimensions, ask a question in words.
+        self.semantic = Semantic(self._http)
         #: Requests to the data-science team (ask, triage, deliver).
         self.requests = Requests(self._http)
 
