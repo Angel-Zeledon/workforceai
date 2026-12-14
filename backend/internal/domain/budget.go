@@ -13,12 +13,12 @@ const (
 
 // Event types added by cost control (additive WS contract).
 const (
-	EvCostEstimated  = "cost.estimated"
-	EvRequestStatus  = "request.status_changed"
+	EvCostEstimated    = "cost.estimated"
+	EvRequestStatus    = "request.status_changed"
 	EvRequestCancelled = "request.cancelled"
-	EvBudgetWarning  = "budget.warning"
-	EvBudgetExceeded = "budget.exceeded"
-	EvBudgetResumed  = "budget.resumed"
+	EvBudgetWarning    = "budget.warning"
+	EvBudgetExceeded   = "budget.exceeded"
+	EvBudgetResumed    = "budget.resumed"
 )
 
 // BudgetScope says which limit a budget event is about.

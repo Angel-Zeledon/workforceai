@@ -730,6 +730,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		s.internalFail(w, err)
 		return
 	}
+	if ce, ok := domain.AsCoded(err); ok { // a refusal that is a code: the screen writes the sentence in the person's language
+		writeJSON(w, status, map[string]any{"error": ce.Code, "code": ce.Code, "params": ce.Params})
+		return
+	}
 	var notInWave *rollout.NotInWaveError
 	if errors.As(err, &notInWave) { // the department is not in a started wave: a clear phrase, never a bare 403
 		writeJSON(w, status, map[string]string{"error": err.Error(), "code": "dept_not_in_wave", "message": err.Error()})

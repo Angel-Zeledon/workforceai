@@ -315,7 +315,10 @@ func TestConfidentialCaseClosedCircle(t *testing.T) {
 	}
 	// the export of a member carries the content and is logged; the audit trail never carries it
 	var audited []string
-	s.Audit = func(_ context.Context, _, _, a, _, _ string, d map[string]any) { b, _ := json.Marshal(d); audited = append(audited, a+string(b)) }
+	s.Audit = func(_ context.Context, _, _, a, _, _ string, d map[string]any) {
+		b, _ := json.Marshal(d)
+		audited = append(audited, a+string(b))
+	}
 	if _, err := s.ExportCase(ctx, org, Actor{ID: "hrbp"}, c.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -350,11 +353,11 @@ func TestSensitiveNarrativeRoutesToCompanyChannel(t *testing.T) {
 	var audited []map[string]any
 	s.Audit = func(_ context.Context, _, _, _, _, _ string, d map[string]any) { audited = append(audited, d) }
 	for text, want := range map[string]string{
-		"Mi jefe me acosa desde hace meses y no sé qué hacer": SensHarassment,
-		"Quiero denunciar un caso de soborno en compras":      SensReport,
+		"Mi jefe me acosa desde hace meses y no sé qué hacer":             SensHarassment,
+		"Quiero denunciar un caso de soborno en compras":                  SensReport,
 		"Me han diagnosticado una enfermedad y mi tratamiento dura meses": "",
-		"Tengo depresión y necesito faltar":                   SensHealth,
-		"Me discriminan por ser mujer":                        SensDiscrimination,
+		"Tengo depresión y necesito faltar":                               SensHealth,
+		"Me discriminan por ser mujer":                                    SensDiscrimination,
 	} {
 		got := DetectSensitive(text)
 		if want != "" && got != want {

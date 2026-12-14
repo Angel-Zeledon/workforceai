@@ -478,6 +478,21 @@ var ReminderDays = []int{90, 60, 30, 7}
 // Scan sends the reminders that are due and opens the renewal task: owner and Legal are told once per threshold. A
 // contract that nobody confirmed is not reminded (its dates are a guess). It returns how many reminders went out.
 func (s *Service) Scan(ctx context.Context, org string) (int, error) {
+	n, err := s.scanContracts(ctx, org)
+	if err != nil {
+		return n, err
+	}
+	// the notices of PLD and the REPSE registrations ride on the same scan: a deadline is never left to a screen being open
+	p, err := s.ScanPLD(ctx, org)
+	n += p
+	if err != nil {
+		return n, err
+	}
+	r, err := s.ScanRepse(ctx, org)
+	return n + r, err
+}
+
+func (s *Service) scanContracts(ctx context.Context, org string) (int, error) {
 	st, err := s.Settings(ctx, org)
 	if err != nil {
 		return 0, err
