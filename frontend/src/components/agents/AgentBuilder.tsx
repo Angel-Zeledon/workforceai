@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConceptHelp } from "@/components/concepts/ConceptHelp";
 import { useT } from "@/lib/i18n";
+import { readableName } from "@/lib/toolLabel";
 import { agentBuilderApi } from "@/lib/agentBuilderApi";
 import { officesApi } from "@/lib/officesApi";
 import type { PersonRef } from "@/lib/officesLogic";
@@ -237,7 +238,7 @@ function StepBody({ step, spec, setSpec, options, members, draft, leads, locale,
           <legend className="px-1 text-[11.5px] font-semibold text-mute">{t(classKey(g.cls))}</legend>
           {g.tools.map((x) => (
             <label key={`${x.connection_id}|${x.capability}`} className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" disabled={locked} checked={hasTool(spec, x)} onChange={() => setSpec(toggleTool(spec, x))} />{x.label}
+              <input type="checkbox" disabled={locked} checked={hasTool(spec, x)} onChange={() => setSpec(toggleTool(spec, x))} />{readableName(x.label, locale)}
               {isElevated(x.class) && <span className="rounded border border-amber-300 bg-amber-50 px-1.5 text-[10.5px] font-semibold text-amber-800">{t("builder.tool.asksApproval")}</span>}
             </label>
           ))}
@@ -326,7 +327,7 @@ function Findings({ draft }: { draft: Draft }) {
 }
 
 function PreviewPanel({ draft, office, spec, onSave, limit }: { draft: Draft | null; office: string; spec: Spec; onSave: () => Promise<Draft | null>; limit: number }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [prompt, setPrompt] = useState("");
   const [out, setOut] = useState<{ output: string; would_use: string[]; left: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -358,7 +359,7 @@ function PreviewPanel({ draft, office, spec, onSave, limit }: { draft: Draft | n
       {out && (
         <div className="grid gap-1.5 rounded-md border border-line bg-panel p-2" data-testid="builder-preview-out">
           <p className="whitespace-pre-wrap text-[13px] text-ink">{out.output}</p>
-          {out.would_use.length > 0 && <p className="text-[11.5px] text-mute">{t("builder.preview.wouldUse", { tools: out.would_use.join(", ") })}</p>}
+          {out.would_use.length > 0 && <p className="text-[11.5px] text-mute">{t("builder.preview.wouldUse", { tools: out.would_use.map((u) => readableName(u, locale)).join(", ") })}</p>}
         </div>
       )}
     </aside>
@@ -406,7 +407,7 @@ function ImportPanel({ office, onDone }: { office: string; onDone: (r: ImportRes
 }
 
 function ImportReport({ result, onOpen }: { result: ImportResult; onOpen: () => void }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   return (
     <div className="grid gap-3" data-testid="builder-import-report">
       <p className="text-[13px] font-semibold text-emerald-800">{t("builder.import.done", { n: result.drafts.length })}</p>
@@ -429,7 +430,7 @@ function ImportReport({ result, onOpen }: { result: ImportResult; onOpen: () => 
                 <div className="text-[12px] font-semibold">{t("builder.import.proposed")}</div>
                 <p className="text-[11.5px] text-mute">{t("builder.import.proposed.hint")}</p>
                 <ul className="grid gap-0.5 text-[12.5px]">{d.proposed_connections.map((p, i) => (
-                  <li key={i} className="flex flex-wrap items-center gap-2"><span>{p.name}</span>{p.risk && <span className="rounded border border-line px-1.5 text-[10.5px] font-semibold">{t(classKey(p.risk))}</span>}<span className="text-[11px] text-mute">{t("builder.proposed.status")}</span></li>
+                  <li key={i} className="flex flex-wrap items-center gap-2"><span>{readableName(p.name, locale)}</span>{p.risk && <span className="rounded border border-line px-1.5 text-[10.5px] font-semibold">{t(classKey(p.risk))}</span>}<span className="text-[11px] text-mute">{t("builder.proposed.status")}</span></li>
                 ))}</ul>
               </div>
             )}

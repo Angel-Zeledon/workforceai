@@ -44,7 +44,7 @@ import { OfficeSelect } from "./OfficeSelect";
 import { LicenseBanner } from "./LicenseBanner";
 import { useCurrentOffice, useCurrentOfficeBoot } from "@/lib/currentOffice";
 
-const NEW_TITLES: Partial<Record<string, string>> = { mydept: "nav.myDept", company: "nav.company", assistant: "nav.newChat" };
+const NEW_TITLES: Partial<Record<string, string>> = { mydept: "nav.myDept", company: "nav.company", assistant: "nav.newChat", createAgent: "builder.title" };
 
 /** Frame of the signed-in app: collapsible sidebar (drawer on mobile), slim top bar and the routed page. */
 export function AppShell({ children }: { children: ReactNode }) {

@@ -42,7 +42,7 @@ export const SECTIONS = [
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 /** The sections of the table plus the ones of the new sidebar: the chat, «Mi departamento» (/departamento) and «Empresa» (/empresa). */
-export type SectionId = Section["id"] | "dashboard" | "assistant" | "mydept" | "company";
+export type SectionId = Section["id"] | "dashboard" | "assistant" | "mydept" | "company" | "createAgent";
 
 /** The grouped menu (proposal 5.2): what you do every day, your company, what agents know and use; extras at the bottom. */
 export const NAV_GROUPS: { id: "day" | "company" | "teach" | "bottom"; label: string | null; items: Section["id"][] }[] = [
@@ -87,6 +87,7 @@ export function sectionOf(pathname: string): SectionId {
   if (pathname.startsWith("/files")) return "drive";
   if (pathname.startsWith("/skills")) return "skills";
   if (pathname.startsWith("/catalogo")) return "catalog";
+  if (pathname === "/crear-agente" || pathname.startsWith("/crear-agente/")) return "createAgent";
   if (pathname.startsWith("/connections")) return "connections";
   if (pathname.startsWith("/shop")) return "shop";
   if (pathname.startsWith("/settings")) return "settings";

@@ -7,11 +7,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useOfficeLayout } from "@/lib/officeLayout";
 import { zoneAt } from "./zoneAt";
+import { useT } from "@/lib/i18n";
+import { useSession } from "@/lib/session";
 import { usePresence } from "./store";
 import { sendPresence } from "./tap";
 import { PersonTag } from "./PersonTag";
 import {
-  SPAWN, STATUS_COLOR, clampToFloor, colorFor, createMoveThrottle, keyDirection, shouldPing, smoothToward, stepToward, type PStatus, type Pt,
+  SPAWN, STATUS_COLOR, clampToFloor, colorFor, createMoveThrottle, keyDirection, selfLabel, shouldPing, smoothToward, stepToward, type PStatus, type Pt,
 } from "./logic";
 
 const SPEED = 3.2; // meters per second
@@ -92,6 +94,8 @@ const typing = (t: EventTarget | null) => {
 };
 
 function Self() {
+  const { t, locale } = useT();
+  const sessionName = useSession((s) => s.user?.name);
   const me = usePresence((s) => (s.selfId ? s.people[s.selfId] : undefined));
   const selfId = usePresence((s) => s.selfId);
   const { camera, gl, raycaster } = useThree();
@@ -179,7 +183,7 @@ function Self() {
   if (!me) return null;
   return (
     <group ref={g} position={[pos.current.x, 0, pos.current.z]}>
-      <Figure id={selfId ?? "me"} color={color} status={me.status} name={me.name} self moving={moving} />
+      <Figure id={selfId ?? "me"} color={color} status={me.status} name={selfLabel(me.name, sessionName, locale, t("presence.selfName"))} self moving={moving} />
     </group>
   );
 }

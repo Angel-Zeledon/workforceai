@@ -118,3 +118,11 @@ export function colorFor(id: string): string {
   for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
   return `hsl(${(h >>> 0) % 360}, 55%, 48%)`; // comma form: valid for CSS and for THREE.Color
 }
+
+/** The tag over my own avatar: my display name, never an English placeholder («Guest», «You») in a Spanish or Portuguese screen; empty = the localized «Tú». */
+export function selfLabel(presenceName: string | undefined, sessionName: string | undefined, locale: string, youLabel: string): string {
+  const n = (sessionName || presenceName || "").trim();
+  if (!n) return youLabel;
+  if (locale !== "en" && /^(guest|you)$/i.test(n)) return youLabel;
+  return n;
+}

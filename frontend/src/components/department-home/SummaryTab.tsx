@@ -76,7 +76,7 @@ export function SummaryTab({ office, branch, onGo }: { office: DeptOffice; branc
         <DeptScene officeId={office.id} name={name} agentIds={agentIds} />
         <div className="min-w-[220px] flex-1">
           <p data-testid="dept-sum-line" className="text-[15px] font-semibold text-ink">
-            {[t("dh.sum.agents", { count: agentIds.length }), t("dh.sum.working", { n: working }), t("dh.sum.people", { count: people })].join(" · ")}
+            {[t("dh.sum.agents", { count: agentIds.length }), t("count.working", { count: working }), t("dh.sum.people", { count: people })].join(" · ")}
           </p>
           <p className="mt-1 text-[12.5px] text-mute">{t("dh.sum.hint")}</p>
           <div className="mt-3 flex flex-wrap gap-2">

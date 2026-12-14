@@ -281,7 +281,7 @@ export async function sendChat(conv: string, text: string, from = "user", attach
   }
 }
 
-export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, autoFocus = false, general = false, large = false, lead, resolveConv }: { conv: string; placeholder: string; testId?: string; submitTestId?: string; onSent?: () => void; autoFocus?: boolean; general?: boolean; large?: boolean; lead?: ReactNode; resolveConv?: (text: string) => Promise<string | null> }) {
+export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, autoFocus = false, general = false, large = false, lead, trail, resolveConv }: { conv: string; placeholder: string; testId?: string; submitTestId?: string; onSent?: () => void; autoFocus?: boolean; general?: boolean; large?: boolean; lead?: ReactNode; trail?: ReactNode; resolveConv?: (text: string) => Promise<string | null> }) {
   const { t } = useT();
   const [text, setTextRaw] = useState("");
   const [caret, setCaret] = useState(0);
@@ -416,6 +416,7 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
           }} {...sc.aria} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} rows={1}
           className={`max-h-[200px] min-w-0 resize-none overflow-y-auto text-ink outline-none placeholder:text-mute ${large ? "col-span-full row-start-1 min-h-[52px] !shadow-none bg-transparent px-2 py-1.5 text-base leading-[1.5] sm:text-[15px]" : "flex-1 border border-line min-h-[40px] rounded-lg bg-panel2 px-3 py-2 text-base leading-[1.45] sm:text-[13px]"}`}
         />
+        {trail}
         <button type="button" data-testid="cmd-help" title={t("cmds.help.button")} aria-label={t("cmds.help.button")} onClick={sc.openHelp}
           className="min-h-10 min-w-10 rounded-lg border border-line bg-panel2 px-2.5 py-1.5 text-[12px] font-semibold text-mute hover:border-accent hover:text-ink sm:min-h-0 sm:min-w-0">?</button>
         <Btn data-testid={submitTestId} type="submit" kind="primary" className="min-h-10 sm:min-h-0" disabled={busy || sc.running || att.uploading || (!text.trim() && !att.refs.length)}><span className="flex items-center gap-1.5"><Icon name="arrow" size={13} />{busy ? t("cmd.sending") : t("cmd.send")}</span></Btn>
