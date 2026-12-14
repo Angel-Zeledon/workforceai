@@ -459,6 +459,8 @@ def experiments_create(user: BearerKeyUser, db: Db, request: Request, payload: B
             f"an experiment named {body['name']} already exists",
             name=str(body["name"])[:300],
         )
+    if body.get("tags"):
+        svc.set_experiment_tags(db, exp, dict(_pairs(body["tags"])))
     return {"experiment_id": exp.id}
 
 

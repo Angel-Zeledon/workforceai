@@ -12,6 +12,7 @@ Every check is independent; the script prints ``PASS``/``FAIL``/``SKIP`` per che
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import subprocess
@@ -362,8 +363,7 @@ def _fit_and_log(extra: dict | None = None) -> str:
     model = LogisticRegression().fit(X, y)
     mlflow.set_experiment(name("model"))
     with mlflow.start_run() as run:
-        import mlflow.sklearn
-
+        importlib.import_module("mlflow.sklearn")
         mlflow.sklearn.log_model(model, "model", **(extra or {}))
         return run.info.run_id
 
