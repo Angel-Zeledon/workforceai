@@ -104,6 +104,9 @@ export const CONCEPT_GUIDE = {
   sop: "mi-departamento",
   agentIdentity: "aprobaciones-y-seguridad",
   capabilities: "habilidades",
+  mcpServer: "ajustes",
+  mcpRisk: "aprobaciones-y-seguridad",
+  mcpSwitches: "ajustes",
 } as const satisfies Record<string, string | null>;
 
 export type ConceptId = keyof typeof CONCEPT_GUIDE;
