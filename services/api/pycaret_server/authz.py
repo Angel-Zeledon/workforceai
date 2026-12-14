@@ -434,6 +434,7 @@ TAG_RULES: dict[str, tuple[str, str]] = {
         "data-refresh": "data.write",
         "data-sources": "data.write",
         "deployments": "deployment.manage",
+        "deploy-targets": "deployment.manage",  # deploytargets: targets admin-only and rollouts writer-only in the handlers
         "describe": "workspace.read",
         "drift": "monitoring.manage",
         "drift-alerts": "monitoring.manage",
