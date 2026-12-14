@@ -421,6 +421,8 @@ type Deps struct {
 	DeskLibrary desk.Library
 	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
 	Xreq *xreq.Service
+	// Sales (optional) groups the services of Sales and Customer Service (sales_service.go); nil leaves the routes off.
+	Sales *SalesHub
 	// Membership (kinds of person, sponsors, end dates, secondary departments), Teams (cross-department project teams) and
 	// Shared (departments marked as shared services) are structure.go; nil leaves their routes off. PrimaryOffice (optional)
 	// is the department of a person in the org chart.
@@ -675,6 +677,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAccessReviews(r) // periodic certification of access (access_reviews.go)
 			s.mountDesk(r)          // department help desk, «Ventanilla» (desk.go)
 			s.mountXreq(r)          // requests to another department (xreq.go)
+			s.mountSales(r)         // Sales and Customer Service: price lists, CRM, cases, knowledge, complaints (sales_service.go)
 			s.mountStructure(r)     // kinds of person, matrix, project teams, shared services (structure.go)
 			s.mountAgentChange(r)   // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)      // "Te necesitan": one list of what waits for the person (needs_you.go)
