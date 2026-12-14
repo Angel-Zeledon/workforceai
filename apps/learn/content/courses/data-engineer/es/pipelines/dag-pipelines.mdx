@@ -1,0 +1,47 @@
+---
+sourceHash: "06b789103049"
+title: "Orquesta pasos con un pipeline DAG y disparadores"
+description: "Crea un pipeline de pasos de datos, validación, entrenamiento y puerta, añade disparadores y reejecuta desde el paso fallido."
+kind: app
+minutes: 14
+app:
+  section: pipelines
+  demo: false
+theory: []
+docs: ["guides/pipelines/orchestration"]
+checkpoint: "Deberías ver un pipeline DAG con pasos conectados, una ejecución con un estado por paso, un paso anterior reutilizado tras reejecutar desde el paso fallido y al menos un disparador."
+---
+
+En este paso encadenarás el trabajo alrededor de un conjunto de datos (actualizar, comprobar, entrenar, comparar, desplegar) en un pipeline que arranca solo. Importa porque un proceso que depende de que alguien lo recuerde acaba por no ejecutarse.
+
+## La idea
+
+Un **pipeline DAG** es un flujo de trabajo donde cada paso dice de qué pasos depende, así que los independientes se ejecutan en paralelo. Los tipos de paso incluyen `data_load`, `validate`, `prepare`, `train`, `evaluate` (una puerta que compara con un umbral y con el modelo activo), `register`, `approval`, `deploy`, `batch_predict`, `notebook`, `notify` y `condition`. Cada ejecución guarda estado, registro y salida por paso; reejecutar desde el paso fallido reutiliza lo que funcionó; un paso con las mismas entradas puede devolver un resultado en caché. Los **disparadores** lo inician: calendario, datos nuevos, alerta de deriva, webhook o push de Git.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Pipelines**, luego **Pipelines en DAG**, y crea uno desde la plantilla de reentrenamiento. Usa **Añadir paso** para poner pasos en el lienzo.
+2. Conecta pasos: pulsa el punto derecho de uno y luego el izquierdo del siguiente. Selecciona un paso para editar sus ajustes; añade reintentos y un límite de tiempo al paso de entrenamiento. La pestaña **YAML** muestra la misma definición; **Comprobar y aplicar** la valida.
+3. Añade un paso `validate` tras `data_load` para que los datos malos detengan la ejecución, y una puerta `evaluate` tras `train` que compare el modelo nuevo con el activo.
+4. Ejecútalo con **Parámetros**, mira cada paso y, si uno falla, usa **Repetir desde el paso fallido**; confirma que los pasos anteriores se reutilizan.
+5. Abre **Disparadores** y añade uno: **Calendario**, **Datos nuevos**, **Alerta de deriva**, **Webhook** o **Push de Git**. El secreto de un webhook o de un push de Git se muestra una sola vez. Usa **Exportar** para obtener un archivo de flujo para tu sistema de CI, un archivo DAG de Airflow, un flujo de Prefect o un archivo de pipeline de Kubeflow.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Entrenar antes de validar. Pon la comprobación primero para que la ejecución se detenga con un motivo.
+- Olvidar que un disparador espera al menos un minuto entre ejecuciones; una tormenta de alertas inicia una ejecución, no cientos.
+- Perder el secreto de un disparador webhook. Se muestra una vez; pide uno nuevo.
+
+## Si vienes de…
+
+- **Airflow.** Las tareas, dependencias, reintentos y calendarios de Airflow tienen aquí equivalentes directos. Los pasos están tipados para trabajo de datos y ML (puerta, aprobación, despliegue) y se ejecutan aquí, y un archivo DAG exportado o un operador permite que un Airflow existente inicie y vigile el pipeline sin mover los pasos.
+- **dbt.** dbt ordena modelos SQL con llamadas ref(). Un pipeline DAG ordena pasos de un flujo de trabajo, incluida una carga de datos o un entrenamiento; no es un grafo de transformaciones SQL. Las transformaciones SQL se anuncian en Próximamente.
+- **Spark / Databricks.** Herramientas de flujos como Databricks Workflows encadenan notebooks y trabajos. Aquí la misma idea incluye pasos de notebook, pasos de Python desde Git en tus agentes de cómputo y puertas ligadas al registro de modelos.

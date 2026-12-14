@@ -1,0 +1,46 @@
+---
+title: "Check a dataset for leaks and build a training set"
+description: "Run the data doctor against your target and build a point-in-time training set from feature views."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: ["data/data-leakage", "data/train-test-split"]
+docs: ["guides/data/data-doctor", "guides/data/feature-store"]
+checkpoint: "You should see data doctor findings for your target column, one fix applied inside a pipeline, and a training set saved as a dataset after a preview."
+---
+
+In this step you will make sure the data you train on cannot see the answer, and build a training set that respects time. It matters because a leak makes a model look excellent right up to the day it meets real data.
+
+## The idea
+
+The **data doctor** reads a dataset against the column you want to predict and names what is likely to make a model look good and fail: a column that almost predicts the answer, a column only filled in after the outcome, IDs, constant columns, rare classes, duplicates and data that changes over time. Each finding has a proposed fix that waits for you. The **feature store** builds a training set where every row sees, for each feature, the newest value at or before its label time, so nothing from the future enters.
+
+## Step by step
+
+<Steps>
+
+1. Open a data source, **Explore**, and read the **data doctor** list above the tabs. Open a finding's **?** to read why it matters.
+2. In a pipeline, open the **Data** step; findings now carry fixes that map to pipeline settings: leave a column out, fill empty cells, split a date, read text as numbers, balance classes, leave out rare classes or use fewer validation parts. Click one; the finding shows **Applied**.
+3. For a finding with no one-click fix (duplicate rows, data that changes over time), fix it at the source or choose a time-based validation, and read the result with care.
+4. Open **Data**, **Feature store** and select **Build training set**. Pick the **Label table**, the **Feature views**, map keys and choose the **Label time column**.
+5. Select **Preview**, check how many rows found values in each view, then **Build training set**. Start an experiment on the new dataset or pick it in the pipeline builder.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Ignoring a serious leak because the score looks great. The great score is the symptom.
+- Splitting randomly when the data has dates. Check **Data that changes over time** and prefer a time-ordered validation.
+- Building a training set without a label time column unless the labels are about today.
+
+## If you come from…
+
+- **scikit-learn.** You would use `train_test_split`, a `Pipeline` and your own checks. Here a pipeline recipe, cross-validation and the doctor are in one place and use the same fixed rules every time.
+- **Feast.** The point-in-time join is the same idea as a historical feature retrieval for a label table. Here the result is saved as a dataset in one step.
+- **Jupyter.** A leakage hunt in a notebook is a bespoke script. The doctor gives you a starting list with reasons, so the notebook time goes to the findings that need judgement.

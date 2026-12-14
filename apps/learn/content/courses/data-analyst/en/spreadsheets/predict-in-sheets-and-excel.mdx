@@ -1,0 +1,46 @@
+---
+title: "Predict from a cell with =PREDECIR() in Sheets and Excel"
+description: "Install the formulas, store a predict-only key and score a range from a deployed model."
+kind: app
+minutes: 11
+app:
+  section: deployments
+  demo: false
+theory: []
+docs: ["guides/deployments/sheets-and-excel", "api/api-keys"]
+checkpoint: "You should see a column of predictions next to your data, headed prediccion, produced by a formula in a cell."
+---
+
+In this step you will call a deployed model from a spreadsheet formula. It matters because your colleagues already live in the spreadsheet, and an export-score-paste loop does not scale.
+
+## The idea
+
+Three functions call a deployed model from a cell: `PREDECIR(endpoint, range)` returns the prediction for every row, `PREDECIR_PROB(endpoint, range, [class])` returns a class probability (or the confidence in the predicted class) and `PREDECIR_DECISION(endpoint, range)` returns yes or no using the deployment's action rule. In Google Sheets they are `=PREDECIR()` and so on; in Excel they live in the `MLFLOW` namespace: `=MLFLOW.PREDECIR()`. The sheet does not need the model's column order: headers are matched by name, ignoring case, accents, spaces and dashes.
+
+## Step by step
+
+<Steps>
+
+1. Open the deployment (it must be in **API key** or public mode) and its **Sheets and Excel** tab. It shows install steps with your endpoint and the model's column order filled in, the formulas to copy and a sample sheet to download.
+2. Select **Create API key with predict scope** and copy the key; it is shown once. A key that can only predict is all the sheet needs.
+3. In Google Sheets choose **Extensions**, **Apps Script**, paste the script from the tab and save. Reload: a **mymlflow** menu appears; choose **API key** and paste it. The key stays in your script properties, never in the sheet.
+4. In Excel choose **Insert**, **Add-ins**, **My Add-ins**, **Upload My Add-in**, upload the manifest from the tab, open the **mymlflow** panel on the **Home** tab and paste the key.
+5. Next to your data write `=PREDECIR("my-model", A1:D100)` (Sheets) or `=MLFLOW.PREDECIR("my-model", A1:D100)` (Excel); the first row of the range holds the column names. Try `PREDECIR_PROB` and, with the action rule on in the deployment **Overview**, `PREDECIR_DECISION`.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Using a key with more scope than predict. A leaked sheet should not be able to do anything else.
+- Forgetting the header row in the range. The model needs the column names.
+- Expecting `PREDECIR_DECISION` to work with the action rule off. The cell says so.
+
+## If you come from…
+
+- **Excel.** Built-in forecasting and regression formulas fit a model inside the workbook. Here the model is trained and governed elsewhere and the cell is only a client of it, so everyone gets the same answer.
+- **Google Sheets.** The functions are Apps Script custom functions, so they behave like ones you may have written. The script is supplied and the key stays out of the sheet.
+- **Power BI.** Scoring there often goes through an AI step in a data refresh. Here scoring is a function in the cell, live for a range.

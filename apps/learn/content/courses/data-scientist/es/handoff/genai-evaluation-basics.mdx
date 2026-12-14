@@ -1,0 +1,47 @@
+---
+sourceHash: "a0dedf8156c6"
+title: "Evalúa una aplicación con LLM: prompts, trazas y conjuntos de pruebas"
+description: "Versiona un prompt, envía trazas y compara dos candidatos en un conjunto de pruebas antes de mover un alias."
+kind: app
+minutes: 10
+app:
+  section: models
+  demo: false
+theory: []
+docs: ["api/prompts", "api/llm-tracing", "api/llm-evaluation"]
+checkpoint: "Deberías ver un prompt con versiones y un alias de producción, una traza con tramos, tokens y coste, y una comparación de dos candidatos por tasa de aprobación."
+---
+
+En este paso tratarás un prompt como código: versionado, trazado y probado antes de publicarse. Importa porque un cambio de redacción puede mejorar un caso y romper diez, y solo un conjunto de pruebas lo muestra.
+
+## La idea
+
+Un **prompt** es una plantilla con variables que tiene versiones, una vista **Comparar versiones** y **alias** como `production`. Las **trazas** registran cada llamada de una aplicación, con tramos, tokens y coste. Un **conjunto de pruebas** reúne casos y **comprobaciones**; eliges dos candidatos (dos modelos, o dos versiones de un prompt) y comparas las tasas de aprobación. El modelo y la versión del prompt se pueden promover moviendo un alias, no editando la aplicación.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Prompts** y pulsa **Nuevo prompt**. Elige **Texto** o **Mensajes de chat**, escribe la plantilla con variables y créala. Usa **Probar** para rellenar las variables.
+2. Cambia la redacción y **Guardar versión** con una nota **Qué cambió (opcional)**. Usa **Comparar versiones** para ver las líneas y variables que cambiaron. En **Alias** usa **Apuntar el alias aquí** para mover `production`.
+3. Abre **Trazas** y pulsa **Enviar trazas**: crea una clave de API con el alcance `track` y usa un exportador OTLP/HTTP. Abre una traza y lee los tramos, tokens y coste.
+4. En **Modelos**, **LLM**, crea un conjunto de pruebas, elige dos candidatos y las comprobaciones. Compara las tasas de aprobación.
+5. Si gana la versión nueva, mueve el alias. **Dónde se usa** muestra qué ejecuciones de evaluación, aplicaciones y endpoints cargan cada versión.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Juzgar un prompt con tres ejemplos. Crea un conjunto de pruebas con los casos incómodos.
+- Editar un prompt en su sitio. Guarda una versión para poder comparar y volver atrás.
+- Mirar el coste solo por llamada. Mira el coste por caso aprobado.
+
+## Si vienes de…
+
+- **MLflow.** Si ya usas ayudas de trazado y evaluación, un exportador OTLP y la misma clave que el seguimiento de ejecuciones hacen llegar las trazas; los prompts y los alias están aquí en la aplicación.
+- **Weights & Biases.** Los árboles de trazas, las vistas de tokens y coste y las comparaciones en paralelo son la forma conocida; aquí están junto al registro de modelos y a los alias de prompt que sirven el tráfico de verdad.
+- **Jupyter.** Un bucle de evaluación en un notebook vale para un primer vistazo. Un conjunto de pruebas guardado y un prompt versionado convierten la misma comprobación en algo que un colega puede repetir.

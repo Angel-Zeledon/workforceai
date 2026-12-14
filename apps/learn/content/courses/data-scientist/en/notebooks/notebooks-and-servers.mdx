@@ -1,0 +1,46 @@
+---
+title: "Explore in a notebook: in the browser, on a server, in VS Code"
+description: "Open a browser notebook, start a notebook server on a compute agent and connect VS Code over SSH."
+kind: app
+minutes: 12
+app:
+  section: overview
+  demo: false
+theory: ["craft/ml-workflow"]
+docs: ["guides/notebooks-and-analyses", "training/cli"]
+checkpoint: "You should see a notebook open in the browser with its limits listed, a notebook server in the Running state, and either the in-browser editor or an SSH host entry that reaches the same server."
+---
+
+In this step you will pick where a notebook runs and open it. It matters because exploring is fast anywhere, but the place you explore decides what data, libraries and hardware you can reach.
+
+## The idea
+
+A project can hold **notebooks** that run in your browser: nothing to install, but with limits (only the libraries bundled for the browser, no GPU, no background runs, capped data samples, and a short-lived read key for the API). For real work you start a **notebook server**: a JupyterLab or VS Code (code-server) session on one of your **compute agents**, with a size you choose, never on the application server. Its kernels are signed in with a short-lived key, so code reads data and logs runs without a password in the file.
+
+## Step by step
+
+<Steps>
+
+1. In the project, open **Tools** in the project **Overview** and select **Notebooks**, then **New notebook**. Name it, choose the **Kernel** and select **Create**. Read **Browser notebooks: limits** and, if the API is needed, select **Create a read key** and copy the snippet; the key is shown once.
+2. For heavier work, open **Notebook servers** and under **Start a server** choose a **Size**, the **Editor** (JupyterLab or VS Code in the browser), a **Compute agent** (or any online one), the **Access** (**Full access** or **Read-only**) and **Stop when idle after (minutes)**. Select **Start server**; the status goes **Pending**, **Starting**, **Running**. Then select **Open**.
+3. To use VS Code on your computer, add one **SSH public key** per line when you start the server (up to five). Under **Connect your editor** copy the terminal command or the block for `~/.ssh/config`, then in VS Code choose **Remote-SSH: Connect to Host**. SSH goes through the platform, so no port is open on the compute agent.
+4. Log a run from a cell and save versions of the notebook: **Versions** lets you compare an old version with the latest and **Restore** one. Use **Git push** or **Git pull** to sync with a repository.
+5. Tag a cell as parameters, select **Run as job**, give values and follow it under **Runs**. Check **Usage and limits** for running servers and server hours.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Doing long work in a browser notebook. It only runs while the tab is open; use a server.
+- Hard-coding paths, keys or values that a job should receive as parameters.
+- Choosing a long idle time and forgetting the server. It stops when idle, but choose the time on purpose.
+
+## If you come from…
+
+- **Jupyter.** The editor is the JupyterLab you know. What changes is where it runs (a compute agent you own), how it signs in (a short-lived key, no password in the file), and extras: versions, Git sync and run as a job from a parameters cell.
+- **scikit-learn.** The notebook code can be plain scikit-learn. The engine behind AutoML is built on scikit-learn, so estimators, pipelines and metrics carry over without translation.
+- **SageMaker / Vertex AI.** Managed notebook instances live in a cloud account. Here the server runs on your own compute agent, sized per server, with idle shutdown, and the same SSH route works for VS Code.

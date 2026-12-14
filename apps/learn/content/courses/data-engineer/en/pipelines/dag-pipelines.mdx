@@ -1,0 +1,46 @@
+---
+title: "Orchestrate steps with a DAG pipeline and triggers"
+description: "Build a pipeline of data, validation, training and gate steps, add triggers and rerun from the failed step."
+kind: app
+minutes: 14
+app:
+  section: pipelines
+  demo: false
+theory: []
+docs: ["guides/pipelines/orchestration"]
+checkpoint: "You should see a DAG pipeline with connected steps, a run with a status per step, a reused earlier step after a rerun from the failed step, and at least one trigger."
+---
+
+In this step you will chain the work around a dataset (refresh, check, train, compare, deploy) into one pipeline that starts by itself. It matters because a process that depends on someone remembering it eventually does not run.
+
+## The idea
+
+A **DAG pipeline** is a workflow where each step says which steps it waits for, so independent steps run in parallel. Step types include `data_load`, `validate`, `prepare`, `train`, `evaluate` (a gate that compares with a threshold and with the live model), `register`, `approval`, `deploy`, `batch_predict`, `notebook`, `notify` and `condition`. Each run keeps a status, log and output per step; a rerun from the failed step reuses what worked; a step with identical inputs can return a cached result. **Triggers** start it: schedule, new data, drift alert, webhook or Git push.
+
+## Step by step
+
+<Steps>
+
+1. Open **Pipelines**, then **DAG pipelines**, and create one from the retrain template. Use **Add step** to put steps on the canvas.
+2. Connect steps: click the right dot of one and then the left dot of the next. Select a step to edit its settings; add retries and a time limit to the training step. The **YAML** tab shows the same definition; **Check and apply** validates it.
+3. Add a `validate` step after `data_load` so bad data stops the run, and an `evaluate` gate after `train` that compares the new model with the live one.
+4. Run it with **Parameters**, watch each step, and if one fails use **Rerun from the failed step**; confirm the earlier steps are reused.
+5. Open **Triggers** and add one: **Schedule**, **New data**, **Drift alert**, **Webhook** or **Git push**. A webhook or Git push secret is shown only once. Use **Export** to get a workflow file for your CI system, an Airflow DAG file, a Prefect flow or a Kubeflow pipeline file.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Training before validating. Put the check first so the run stops with a reason.
+- Forgetting that a trigger waits at least a minute between runs; an alert storm starts one run, not hundreds.
+- Losing the secret of a webhook trigger. It is shown once; ask for a new one.
+
+## If you come from…
+
+- **Airflow.** Airflow tasks, dependencies, retries and schedules have direct counterparts here. The steps are typed for data and ML work (gate, approval, deploy) and run here, and an exported DAG file or operator lets an existing Airflow start and watch the pipeline without moving the steps.
+- **dbt.** dbt orders SQL models through ref() calls. A DAG pipeline orders workflow steps, including a data load or a training step; it is not a SQL transform graph. SQL transforms are announced under Coming soon.
+- **Spark / Databricks.** Workflow tools such as Databricks Workflows chain notebooks and jobs. Here the same idea includes notebook steps, Git-based Python steps on your compute agents and gates tied to the model registry.

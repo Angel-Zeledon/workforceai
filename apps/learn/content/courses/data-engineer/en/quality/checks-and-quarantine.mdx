@@ -1,0 +1,46 @@
+---
+title: "Write checks, block bad data and quarantine rows"
+description: "Build a check suite, choose what happens at each step, keep failing rows in quarantine and import an existing suite."
+kind: app
+minutes: 12
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/data-quality"]
+checkpoint: "You should see a check suite with a result per rule, a Block setting on at least one step, and a Quarantine tab listing rows with the rules they broke."
+---
+
+In this step you will turn expectations about a data source into a suite that runs automatically and decides what happens when it fails. It matters because bad rows should stop at the door with a reason, not surface later as a strange model.
+
+## The idea
+
+A **check suite** is a named list of rules (a column exists or has a type, share of empty values, unique, range, allowed values, text pattern, row count, freshness, distribution change, comparison of two columns, plus a per-row formula rule and a table-level rule). Each rule ends as pass, warning or fail. For each moment in the data life you choose **Skip**, **Warn only** or **Block**. With **Quarantine** on, rows that break a row-level rule are kept with the rules they broke instead of only being counted.
+
+## Step by step
+
+<Steps>
+
+1. Open the data source and its **Checks** tab. Select **Suggest checks from my data** and read the proposed rules for empty values, ranges, allowed values and duplicates; adjust them with **Edit rules**.
+2. Select **Add a formula rule** and write one such as `end_date >= start_date`; select **Add a table-level rule** for a check such as a minimum and maximum on the mean of one column. Select **Run now** and read each result with the offending values.
+3. Under **What happens at each step**, choose for **New data**, **Refresh**, **Before training** and **Before scoring**: **Skip**, **Warn only** or **Block**. Set a **Schedule** (hourly, daily or weekly).
+4. Turn on **Quarantine**. Open the suite's **Quarantine** tab, read the rows with the rules they broke, **release** the ones you judge fine and **discard** the rest. Select **Clean copy** to save the data without those rows as a new data source.
+5. To reuse what you already have, use **Import** on a Great Expectations suite (JSON) or a pandera schema, **Preview** the rules and the skipped expectations with their codes, then create the suite.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Blocking everything on day one. Start with **Warn only**, read the results for a week, then block what you trust.
+- Releasing quarantined rows without looking at why. Release is a judgement, discard is a decision.
+- Expecting the first copy of a source to be held. The first copy is never held, since there is nothing earlier to keep using.
+
+## If you come from…
+
+- **Great Expectations.** The vocabulary will feel familiar (suites, expectations, row-level and aggregate checks). The platform has its own parser for imports, so neither package is needed, and nothing from the file is run. Custom expectations written as code are listed as skipped.
+- **dbt.** dbt tests assert things about models after they build. A suite here sits on the dataset version and can hold new data back, so the earlier version stays in use until the data passes.
+- **Airflow.** In Airflow you branch or fail a task when a check task fails. Here the setting per step plays that role: **Block** keeps the new copy on hold, or refuses to start a training or scoring run, and says which rule failed.

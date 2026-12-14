@@ -1,0 +1,46 @@
+---
+title: "Compare runs, build a dashboard and bring history in"
+description: "Write a report with live charts, make a dashboard and an alert, and import runs from another tracker."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["guides/runs/reports", "guides/runs/dashboards-and-alerts", "guides/runs/import-runs"]
+checkpoint: "You should see a saved report with a metric chart and a table over the same runs, a dashboard of panels with a metric alert, and an import job that finishes as Done or Done with gaps."
+---
+
+In this step you will turn many runs into something you can read and share, and bring older runs in. It matters because a result nobody can compare is a result nobody trusts.
+
+## The idea
+
+A **report** puts charts, tables and notes about runs on one page, in blocks (Text, Metric chart, Table, Params that differ, Scatter, Parallel coordinates), keeps a version at every save and exports to HTML or PDF. A **dashboard** is a live board of panels over one project's runs. A **metric alert** watches one metric while runs log. **Import runs** brings history from another tracking server or from W&B export files.
+
+## Step by step
+
+<Steps>
+
+1. Open **Reports** and select **New report**. Type a **Title**, optionally a **Project (optional)**, and select **Create**. **Add a block**, choose **Metric chart**, select **Choose runs** and pick up to 20 runs.
+2. Add a **Table** and a **Params that differ** block over the same runs. Try **Scatter** to see one metric against another, or **Parallel coordinates** to see which params move with the result.
+3. Select **Save**, add a **Note (optional)** and **Save version**. Use **Versions** to read an earlier one and **Restore this version**. **Export HTML** or **Export PDF** makes a snapshot of the saved version.
+4. In **Reports**, open **Dashboards and alerts**, **New dashboard**, choose the **Project**, add panels (metric lines, scatter, bars, runs table, parallel coordinates, run files, text) and **Save layout**. Add an alert on a metric key with a threshold and how many points in a row must cross it.
+5. To bring history in, select **Import runs**, choose **From a tracking server** or **From W&B export files**, pick the **Project** and select **Start import**. Watch **Queued**, **Running** and **Done**, **Done with gaps** or **Failed**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Exporting before saving. The file is made from the saved version.
+- Treating a report as live after export. The page is live; an exported file is a snapshot.
+- Typing an access token into an import and expecting it to be stored. It is used only while the job runs.
+
+## If you come from…
+
+- **Weights & Biases.** Panels, reports and alerts have the same shape here: charts over runs, saved with versions, and a rule on a metric. A report here lives next to the data it describes and exports as one self-contained HTML file.
+- **MLflow.** The runs table and compare view map to the run list, **Group by**, and the Metric chart and Parallel coordinates blocks. Reports and dashboards go beyond the plain comparison page.
+- **Jupyter.** Many people compare runs by plotting in a notebook. A report keeps the same comparison, with versions, so you can send a link instead of a notebook.

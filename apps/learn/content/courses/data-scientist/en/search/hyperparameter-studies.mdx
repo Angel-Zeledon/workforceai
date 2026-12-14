@@ -1,0 +1,46 @@
+---
+title: "Tune settings with an optimization study"
+description: "Define a search space, run a study, read what matters most and train the best settings."
+kind: app
+minutes: 10
+app:
+  section: runs
+  demo: false
+theory: ["tuning/hyperparameters", "tuning/validation-overfitting"]
+docs: ["modeling/hyperparameters", "guides/runs/improve-a-model"]
+checkpoint: "You should see a finished study with a Best result, Best settings and What matters most, and a model trained from the best settings."
+---
+
+In this step you will search a model's settings with a study instead of by hand. It matters because a few settings often decide the result, and a study tells you which ones.
+
+## The idea
+
+An **optimization study** tries many combinations of settings for one model, each trial scored on validation folds. You give a search space (decimal, whole number, choice or yes/no settings with ranges, optionally conditional), a **Search method**, **Early stopping**, a **Goal** with its direction and budgets. The result reports **Best result**, **Best settings**, a ranking of **What matters most**, and with several goals **Best trade-offs**. A tuned score is optimistic: it was chosen as the best of many tries, so keep a final check on data the search never saw.
+
+## Step by step
+
+<Steps>
+
+1. Open **Optimization** and select **New study**. In **New optimization study**, give it a **Name** and pick the model.
+2. Under **Settings to search**, add each setting with a **Type** (**Decimal**, **Whole number**, **Choice**, **Yes / no**), its range (**From**, **To**, **Log scale**) and, if it only applies sometimes, **Only when**.
+3. Choose **Search method**, **Early stopping**, the **Goal** with its direction, an optional **Limit**, **Number of trials**, **Trials at once**, **Time limit (minutes)** and **Validation folds**. Select **Start study**.
+4. While it runs watch **Progress** and **Learning curves**. When it ends read **Best result**, **Best settings** and **What matters most**; open **Settings against result**, and with several goals **Best trade-offs**.
+5. Select **Train best settings** and open the trained model, or **Run more** to add trials. **Use your own code** shows how a script reports its own trials.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Searching a huge space with few trials. Narrow the ranges using What matters most, then run more.
+- Reporting the best trial score as the expected score. Check on held-out data.
+- Leaving a wide range on a setting that does not matter. Remove it and spend trials elsewhere.
+
+## If you come from…
+
+- **scikit-learn.** Grid and randomized search have the same purpose. A study adds trial history, learning curves, early stopping, conditional settings and the importance ranking, and can run on compute agents.
+- **SageMaker / Vertex AI.** Managed tuning jobs also take ranges, an objective metric and a trial budget. The same elements appear here, with the winning settings trained into a normal model at the end.
+- **MLflow.** Trials are tracked runs, so a study that used your own code lands in the same run list as everything else.

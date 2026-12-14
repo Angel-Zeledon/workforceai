@@ -1,0 +1,47 @@
+---
+sourceHash: "2398c6ebdaa3"
+title: "Importa archivos y enlaces y lee las versiones de un conjunto de datos"
+description: "Sube un archivo o agrega un enlace y abre Versiones para comparar dos copias fila por fila."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: ["mlops/reproducibility"]
+docs: ["guides/data/add-data", "guides/data/data-quality"]
+checkpoint: "Deberías ver la nueva fuente de datos en la lista con sus filas y columnas, y en su pestaña Versiones una comparación de dos versiones que cuenta las filas añadidas, eliminadas o cambiadas según la clave."
+---
+
+En este paso traerás un archivo o un enlace y después leerás en qué se diferencian sus versiones. Importa porque un pipeline solo es repetible si puedes decir qué copia de los datos usó y qué cambió desde entonces.
+
+## La idea
+
+Un conjunto de datos llega como archivo (CSV, Excel, Parquet, JSON o JSON Lines de hasta 64 MB), como enlace (una hoja compartida o la dirección de un archivo) o desde una conexión. Sea cual sea el formato, se convierte en una tabla, así que luego todos se comportan igual. Cada vez que se copian los datos se guarda una **versión** que nunca cambia: una huella del contenido, las filas y columnas y su procedencia. Las ejecuciones registran la versión con la que entrenaron.
+
+## Paso a paso
+
+<Steps>
+
+1. Abre **Datos**, pulsa **Agregar datos** y, en **Subir un archivo**, arrastra un archivo o pulsa **Elegir archivo**. En un libro de Excel elige la **Hoja**; para usar dos hojas, sube el libro dos veces.
+2. Cambia el **Nombre** por algo que reconozcas, por ejemplo `customers-2026-q3`, y pulsa **Subir**. O usa la pestaña **Desde una URL** para una hoja compartida o la dirección de un archivo, que luego se puede actualizar.
+3. Pulsa **Explorar** en la nueva fuente de datos para confirmar los tipos de columna y el número de filas antes de que nada más la use.
+4. Abre la fuente de datos y su pestaña **Versiones**. Cada fila muestra una versión, sus filas, columnas y procedencia. Cuando exista una segunda copia (una actualización, o una nueva carga de un enlace), elige dos en **Comparar dos versiones**.
+5. Añade columnas clave, por ejemplo `id`, para ver también cuántas filas se añadieron, eliminaron o cambiaron. Sin columnas clave solo se comparan columnas y totales.
+
+</Steps>
+
+<Note>
+Sigue el paso con una cuenta de evaluación: tiene todas las funciones, con límites de volumen claros. La cuenta de demostración temporal bloquea algunas de estas acciones.
+</Note>
+
+## Errores comunes
+
+- Subir un archivo de más de 64 MB. Guarda los datos grandes en una base de datos y conéctala, o prepárala como datos grandes.
+- Esperar que un archivo subido cambie. Una carga siempre da las mismas filas; para seguir datos cambiantes, conecta una base de datos o agrega un enlace.
+- Comparar versiones sin clave. Los totales pueden coincidir aunque hayan cambiado muchas filas.
+
+## Si vienes de…
+
+- **Spark / Databricks.** Las tablas de estilo Delta permiten leer un estado anterior de la tabla. Aquí la unidad es la versión del conjunto de datos: una copia de solo lectura con huella, comparada con una diferencia de filas por clave, y las ejecuciones que la usaron apuntan a ella.
+- **dbt.** Un snapshot de dbt registra cómo cambian las filas con el tiempo dentro del almacén. Una versión aquí es una copia completa que guarda la plataforma, así que sirve más para reproducir un entrenamiento que para modelar historia.
+- **Fivetran.** Los cargadores mantienen una tabla de destino al día con el origen. Aquí la copia es una versión de conjunto de datos en el espacio de trabajo, y las versiones antiguas conservan su registro aunque se pode su archivo.

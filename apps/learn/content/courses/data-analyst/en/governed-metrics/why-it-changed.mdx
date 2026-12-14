@@ -1,0 +1,46 @@
+---
+title: "Explain a change: why did the number move?"
+description: "Compare two periods or two groups, read the parts that moved the number and save a recurring summary."
+kind: app
+minutes: 9
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/metric-definitions", "getting-started/start-from-a-question"]
+checkpoint: "You should see a cascade from before to now by segment, a list of the parts that moved the number with their share of the change, and a saved summary on a schedule."
+---
+
+In this step you will answer "why did sales change?" with the parts of your data that moved. It matters because the useful answer is a short list of segments, not a chart you have to decode.
+
+## The idea
+
+**Why it changed** takes a number and two periods (or two groups) of a table and finds the parts of the data that moved it most, in money or units. It can compare with the previous period or with the same period last year, so a seasonal move (January after December) is not mistaken for a problem. It shows **where** the change happened, not why: check what changed in those parts before acting. Optionally it splits revenue into price, volume and product mix.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, **Explore** on a data source and the **Why it changed** tab.
+2. Under **What to measure** choose **Number of rows**, **Sum of** a column or an approved **Defined metric**. Pick the **Date column** and **Compare**: **Last period**, **Last days**, **Two date ranges** or **Two groups**.
+3. Under **Break it down by** leave all off to let it pick columns with a few distinct values, or choose some; set **Combine up to** and **Smallest part to show** under advanced options. Select **Explain the change**.
+4. Read **From before to now**, the **Parts that moved it** with **Share of the change**, and the warnings (few rows, baseline is zero, seasonal repeat). Use **Compare with** to switch to the same period last year; use **Price, volume and mix** to split revenue.
+5. Select **Save as a recurring summary**: name it, choose the language and optionally **Let my AI write it**. The numbers always come from the table; if the AI uses a number that is not in it, the automatic text is used instead.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Reading a segment as the cause. It tells you where to look.
+- Comparing January with December without the same-period option. The season is not a finding.
+- Trusting a part with very few rows. The warning says when one side is thin.
+
+## If you come from…
+
+- **Power BI.** Decomposition and key-influencer visuals break a number down by fields interactively. Here the run is saved, compares with the same period last year on request, and the summary is written from the table.
+- **Tableau.** Explain-the-data style features suggest which marks are unusual. This one answers a different question: which parts of a total moved it between two periods.
+- **Excel.** You would build two pivots and subtract by hand. This does the subtraction across combinations of columns and ranks them by share of the change.

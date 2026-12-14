@@ -1,0 +1,32 @@
+---
+title: "Coming soon: SQL transforms and backfills"
+description: "Placeholder for SQL models that reference each other, materialise as tables, views or incremental loads, and can be backfilled."
+kind: concept
+minutes: 3
+theory: []
+docs: []
+---
+
+<Note title="Coming soon">
+This lesson is a placeholder. The screens it will teach are still being finished, so there is no walkthrough yet. It will be filled in when they are part of the app.
+</Note>
+
+This lesson will show how to write the transformations between a raw source and a table people use.
+
+## What it will cover
+
+- Write `select` models that refer to each other and see them compiled into a dependency graph.
+- Materialise a model as a table, a view or an incremental load with keys, and push the computation to the source or to DuckDB.
+- Add tests and documentation to a model and read its run history.
+- Backfill a model by partition or date range, with retries.
+
+## What you can do today
+
+- Build derived datasets with **Prepare data** recipes (join, filter, rename, group, sort) that rebuild when their inputs refresh.
+- Add a data source from a read-only `SELECT` over a connection.
+- Order work with a DAG pipeline and keep rules in a check suite.
+
+## If you come from…
+
+- **dbt.** When this lands, the model-and-ref idea will feel familiar: a model is a select, a reference creates the dependency, and materialisation decides what is stored. Backfills will cover the partitions that dbt users usually rebuild with a flag.
+- **Airflow.** Dependencies between models and between steps will both be graphs; the pipeline lesson already covers the second.

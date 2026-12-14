@@ -1,0 +1,46 @@
+---
+title: "Ask your data in plain words, or build the question"
+description: "Ask a question of a dataset, read the table, chart and steps, and rebuild the question in the builder."
+kind: app
+minutes: 10
+app:
+  section: data
+  demo: false
+theory: []
+docs: ["guides/data/explore", "guides/data/metric-definitions"]
+checkpoint: "You should see an answer with a table, a chart and a How this was computed list, and the same question rebuilt in the builder with your own filters."
+---
+
+In this step you will ask a dataset a question and check how the answer was computed. It matters because an answer you cannot trace is only an opinion.
+
+## The idea
+
+**Ask your data** works on one dataset. You ask in your own words; the question becomes a set of steps (what to calculate, how to group, which rows to keep), and the server computes every number from your data and shows the table, a chart and how it was computed. The AI model, if one is set up, only writes the steps; it never computes. Without an AI model, the **builder** does the same with fields: no model needed. If an approved metric definition matches a word in your question, it is used and named.
+
+## Step by step
+
+<Steps>
+
+1. Open **Data**, select **Explore** on a data source and open the **Ask** tab.
+2. Type a question, for example "which region sells the most in December?", and select **Ask**. Examples such as "How many rows are there per month?" are offered under the box.
+3. Read the answer: the table, the chart and **How this was computed**, which lists the steps (keep rows where..., grouped by..., sort by...). Check **Using definition** or the note that the number was computed ad hoc.
+4. Select **Edit in the builder** to change it: **Calculate** (**Number of rows**, **Total (sum)**, **Average**, **Median**, **Lowest**, **Highest**, **Different values**), **Of column**, **Group by**, **Only rows where**, **Order**, **Show up to** and **Chart**. Select **Show the answer**.
+5. Use **Delete this answer** or **Clear conversation** to tidy up. The data is not touched.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Trusting a number computed ad hoc when a governed metric exists. The answer says which one it used; ask again with the metric's name.
+- Forgetting the row cap. A large file answers on its first rows and says so.
+- Sending private values to a provider without knowing it. The page says what is sent: a few example values and the rows of the result, never the whole file.
+
+## If you come from…
+
+- **Excel.** A filter plus a pivot table gives the same kind of answer. Here the steps are written out under every answer, so a colleague can read exactly what you did.
+- **Power BI.** Natural-language question boxes exist there too. The difference to check is whether the answer shows its computation and its definition; here it always does.
+- **Metabase.** The builder's Calculate, Group by and filter fields correspond to a visual question builder, and the natural-language box is a shortcut into it.

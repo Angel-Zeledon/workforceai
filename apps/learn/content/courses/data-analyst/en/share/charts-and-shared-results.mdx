@@ -1,0 +1,47 @@
+---
+title: "Make charts and share results with a read-only link"
+description: "Choose a chart for an answer, review exactly what a public link will show and share it."
+kind: app
+minutes: 9
+app:
+  section: runs
+  demo: false
+theory: []
+docs: ["guides/data/explore", "guides/runs/reports"]
+checkpoint: "You should see a chart on an answer, a Review what will be public screen listing what the link shows, and an active link with its expiry that you can turn off."
+---
+
+In this step you will turn an answer into a chart and send results to someone who does not have an account. It matters because the last mile of analysis is the other person actually reading it.
+
+## The idea
+
+Every answer in **Ask your data** can carry a chart (**Bars**, **Line**, **Dots (two numbers)**, **Histogram**, **Box plot**), chosen in the builder. Model results can be shared with a **public read-only link**: anyone with the link sees a frozen copy without signing in, with only totals and summary charts, never individual rows. You choose what to show, review exactly what will be public, and the link expires or can be turned off. A page-wide dashboard builder is announced under Coming soon.
+
+## Step by step
+
+<Steps>
+
+1. In **Ask your data**, open **Edit in the builder** and choose a **Chart**: **Bars** for categories, **Line** for time, **Dots** for two numbers, **Histogram** or **Box plot** for spread. Select **Show the answer**.
+2. For a model's results, open the run results and select **Share**. Under **What to show**, choose **Show column names**, **Show the dataset name**, **Include charts of every model** and **Show class labels** as you need; they are off by default.
+3. Set **Link lasts** (7 days, 30 days, 90 days or **Never expires**) and select **Review what will be public**. Read each item under **This will be public**.
+4. Select **Create link** and copy it at once: it is shown only once. Charts are drawn in the background; reload in a minute if the page says they are being prepared.
+5. Under **Active links** you can see each link and **Turn off** the ones you no longer want. If public sharing is off for the workspace, an admin can turn it on in **Settings**.
+
+</Steps>
+
+<Note>
+Follow along with an evaluation account: it has every feature, with clear volume limits. The temporary demo account blocks some of these actions.
+</Note>
+
+## Common mistakes
+
+- Sharing column names that are private. Leave **Show column names** off if the names reveal something.
+- Expecting the link to update. It is a frozen copy made when you created it.
+- Losing the link. It is shown once; turn it off and create another.
+
+## If you come from…
+
+- **Excel.** Pasting a chart into an email sends a picture. A public link sends the summary charts and totals, with an expiry, and you can switch it off.
+- **Power BI.** Publishing a report to the web there shares live content. Here the link is a snapshot that shows only the reviewed summary.
+- **Tableau.** Public views are shared by address. The same trade-off applies: decide what is safe to expose, and prefer an expiry.
+- **Metabase.** Public links exist there too. Here the review step lists every item before it becomes public.

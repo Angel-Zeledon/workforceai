@@ -1,0 +1,71 @@
+# Profession tracks: feature to lesson map
+
+Three role-based courses live next to `foundations` and `dsmle`:
+
+| Course id | For | Path |
+|---|---|---|
+| `data-engineer` | Data engineers | `content/courses/data-engineer/` |
+| `data-scientist` | Data scientists | `content/courses/data-scientist/` |
+| `data-analyst` | Data analysts | `content/courses/data-analyst/` |
+
+Format is the same as `dsmle`: `course.json` (modules, steps, en/es titles), one MDX per step and locale
+(`<course>/<locale>/<module>/<step>.mdx`), checkpoint in the frontmatter, no quizzes. Every lesson ends with an
+"If you come from..." section (factual comparisons in our own words, product names only for comparison, no logos
+or screenshots, no text copied from other products' documentation). Spanish files carry `sourceHash` of the
+English file (sha1, first 12 hex characters; same as `scripts/i18n.mjs`).
+
+Lessons whose slug is listed under "Coming soon" are placeholders (kind `concept`, no walkthrough). Fill one in
+by giving it the normal lesson shape (intro, idea, steps, mistakes, comparison), changing `kind` to `app`, adding
+the `app` block, and moving it into the module where it belongs.
+
+## Feature to lessons (shipped on the base)
+
+| Feature | Data engineer | Data scientist | Data analyst |
+|---|---|---|---|
+| Connections, secrets, database tables and queries | `sources/connect-a-source` | | |
+| File, link and sample imports; dataset versions and compare | `sources/import-and-versions` | | |
+| Data profile (Overview, Columns, Quality, Sample) | `quality/profile-and-doctor` | | `know-your-data/read-a-data-profile` |
+| Data doctor (leaks, IDs, rare classes) | `quality/profile-and-doctor` | `training-data/leak-free-training-data` | |
+| Check suites, Block/Warn, quarantine, GX and pandera import | `quality/checks-and-quarantine` | | |
+| Refresh schedule, schema-change hold | `freshness/keep-data-fresh` | | |
+| Feature store, point-in-time training sets | `features/feature-store` | `training-data/leak-free-training-data` | |
+| Large data, partitions, partitioned scoring | `scale/large-data` | | |
+| DAG pipelines, triggers, exports | `pipelines/dag-pipelines` | | |
+| Lineage, impact, column lineage, OpenLineage, data contract check | `governance/lineage-and-contracts` | | |
+| Drift, freshness, check schedules, Monitor tab | `governance/monitor-data-health` | | |
+| Prepare data recipes, clean copy, hand-off | `handoff/hand-data-to-ds-and-da` | | |
+| Notebooks (browser), notebook servers, VS Code, SSH | | `notebooks/notebooks-and-servers` | |
+| Tracking from code, MLflow-protocol clients, run filters, notes | | `tracking/track-with-your-mlflow-client` | |
+| Reports, run dashboards, metric alerts, import runs | | `tracking/compare-and-report` | |
+| AutoML modes, Autopilot, leaderboard | | `search/automl-and-autopilot` | |
+| Optimization studies | | `search/hyperparameter-studies` | |
+| Training jobs, environments, GPUs, distributed | | `deep-learning/training-jobs-and-gpus` | |
+| Responsible AI: explain, error analysis, fairness, reason codes | | `responsible/explain-and-check-fairness` | |
+| Data labeling | | `responsible/label-data` | |
+| Reproducibility record, reproduce run, costs | | `reproducibility/reproduce-and-cost` | |
+| Registry, approvals, rollback | | `handoff/register-and-hand-off` | |
+| Prompts, traces, LLM test sets | | `handoff/genai-evaluation-basics` | |
+| Start with a question | | | `questions/start-with-a-question` |
+| Ask your data and builder | | | `questions/ask-your-data` |
+| My customers (segments, best customers, cohorts, overdue) | | | `know-your-data/my-customers` |
+| Metric definitions | `handoff/hand-data-to-ds-and-da` (suggest drafts) | | `governed-metrics/governed-metrics` |
+| Why it changed, recurring summaries | | | `governed-metrics/why-it-changed` |
+| Chart types, public read-only share links | | | `share/charts-and-shared-results` |
+| Clients and view links (agency) | | | `share/client-portal` |
+| Sheets and Excel `=PREDECIR()` | | | `spreadsheets/predict-in-sheets-and-excel` |
+| Batch predictions | | | `predictions-tables/batch-predictions-as-tables` |
+| Scheduled predictions, private link, webhook | | | `predictions-tables/scheduled-lists-and-exports` |
+| Impact, action rule, control group, real results | | | `impact/measure-business-impact` |
+
+## Coming soon (placeholders, fill when each feature lands)
+
+| Feature (in flight) | Placeholder | Where to add the real lesson |
+|---|---|---|
+| SQL transforms (models, refs, materialisation, backfill) | `data-engineer`: `coming-soon/sql-transforms` | `data-engineer` module `freshness` or a new module after `quality`; also mention in `handoff/hand-data-to-ds-and-da` |
+| Connector gallery and incremental sync, entity-graph lineage, global search, inbox, persona homes | `data-engineer`: `coming-soon/connectors-graph-and-inbox` | `sources/connect-a-source` (gallery), `governance/lineage-and-contracts` (graph), plus a short lesson for inbox and search; add the same links to the DS and DA tracks |
+| Model upload (joblib, pickle, boosters, ONNX), run diff, cost and time estimate, agents runtime and model-as-tool, persona home | `data-scientist`: `coming-soon/upload-run-diff-and-agents` | `handoff` (upload), `tracking/compare-and-report` (run diff), `reproducibility/reproduce-and-cost` (estimate) |
+| SQL editor, visual query builder, saved queries, dashboards, pivots, cohorts and funnels | `data-analyst`: `coming-soon/dashboards-sql-and-pivots` | new module between `know-your-data` and `governed-metrics`; update `share/charts-and-shared-results` |
+| Semantic model, row-level security, scheduled reports and alerts, predictions as a data source | `data-analyst`: `coming-soon/semantic-model-security-and-reports` | `governed-metrics` (semantic model), `share` (row security), `predictions-tables` (reports and data source) |
+
+When a placeholder is filled in: remove it from `course.json`, delete both locale files of the placeholder, update the
+tables above, and run `node scripts/i18n.mjs stamp` equivalents (or recompute `sourceHash`) for the Spanish file.
