@@ -499,3 +499,18 @@ Base: int22 plus analyst-dash, analyst-sql, analyst-reports and bi-rls merged in
 - `CHANGED` Seam fixes after the merges: dashboards and report sources call `ask_data._prepare/_schema` with the bi-rls viewer; report runs apply `secure_frame` as the schedule owner; the SQL editor's upload path applies `secure_frame`.
 - `INTERNAL` Hooks: `batch_predictions._monitor_batch` and `pred_schedules.runner._monitor_run` call `pred_sink.hooks.after_scored` (never fails the run); online rows are pulled (`pred_sink.jobs.run_sync`, every 15 min and on "Sync now") so the serving path is untouched.
 - `DOCS` `predictions-as-data` en+es. `TESTS` `test_write_frame.py`, `test_pred_sink.py`, web vitest (see report).
+
+## WAVE2 api-ui-rest: a screen for every backend route that had none (`feat/w2-api-ui-rest`)
+
+Base a889e593e (INT22b). No migration (`cb99a24d08f8` unused) and no new route: every screen reads or writes an existing route. One additive field (`compute_pool_id` in the serving runtime payload).
+
+- `ADDED` **DE-8:** a `python` pipeline step takes `output_dataset` (`file` of its job's tracking run, `.csv` or `.parquet`; `name`; `data_source_id` of an existing derived dataset). The file becomes the next version of a `derived` data source (`pipedag/dataset_output.py`): unchanged content adds no version, a blocking validation suite holds it aside, snapshots are pruned, lineage `run --produced--> dataset_version`. Step output carries `dataset {data_source_id, dataset_id, version, rows, status}`; the run view links to it. Coded errors `pipeline_output_*` (en+es). Step form group with help tips.
+- `ADDED` **Run estimate card** in the Train stage of the pipeline studio (`RunEstimateCard`, same card as New experiment).
+- `ADDED` **Data at scale:** column profile, push-down builder with SQL preview (and the same selection used by Prepare), training-sample drawing, "Run at scale" for data-prep recipes with progress and "Register as a data source", register the output of a partitioned batch.
+- `ADDED` **Backtest limits** panel (minimum rows per kind of model, margin, maximum rows). The pre-flight route already had a screen.
+- `ADDED` **Fine-tune:** serve a finished job through the gateway (`/finetune/jobs/{id}/deploy`), evaluate base against tuned with an LLM check (`/evaluate`, hosted jobs), hub-model license lookup (`/foundation-models/lookup`).
+- `ADDED` **Trial pages:** compute-agent artifacts card with the verified ONNX download; stored explainability card (permutation importance, overfit signal); fairness "Summary for reports" with JSON download; deployment fairness-check history.
+- `ADDED` **Small screens:** audit-log chain check (Audit log page), emergency overrides list (Model validation settings), "How row security applies to me" (Security page), agent tool definition card (deployment overview), "Download as Python script" (notebook row menu), "Revoke key" for external deployments, "Run on a compute pool" for serving runtimes, data quality overview (top of Datasets).
+- `CHANGED` `GET /serving-runtimes` items now include `compute_pool_id`.
+- `DOCS` en+es sections in orchestration, data-quality, large-data, fine-tuning, fairness-at-the-decision, responsible-ai, security overview, row security, serving runtimes, ai-agents, notebooks, external models, independent validation.
+- `TESTS` see the report for the Docker labels.
