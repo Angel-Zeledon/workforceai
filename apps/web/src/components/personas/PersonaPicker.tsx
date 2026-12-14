@@ -21,7 +21,9 @@ export function PersonaPicker({ variant, onDone }: PersonaPickerProps) {
   const [picked, setPicked] = useState<Persona[]>(personas);
   const [saved, setSaved] = useState(false);
   const headingId = useId();
-  useEffect(() => setPicked(personas), [personas]);
+  const key = personas.join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setPicked(personas), [key]);
 
   const toggle = (p: Persona) => {
     setSaved(false);

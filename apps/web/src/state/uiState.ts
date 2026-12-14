@@ -91,7 +91,9 @@ export function usePersonas(): PersonaState {
   useEffect(() => {
     if (server) writeLocalPersona(userId, server);
   }, [server, userId]);
-  const personas = useMemo(() => cleanPersonas(value?.personas), [value]);
+  // Keyed by content: the localStorage copy is a new object on every render.
+  const personasKey = JSON.stringify(value?.personas ?? []);
+  const personas = useMemo(() => cleanPersonas(JSON.parse(personasKey)), [personasKey]);
   const answered = personas.length > 0 || !!value?.dismissed;
   const doSave = useCallback(
     (next: readonly Persona[], opts?: { dismissed?: boolean }) => {
