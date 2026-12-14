@@ -83,6 +83,7 @@ EXTRA = {
     "genai_online_rule_stopped": "This rule was switched off.",
     # Stored on a batch / task row (``scale/batch.py``, ``scale/core.py``), never raised as an ApiError.
     "scale_batch_partitions_failed": "Some partitions failed. Resume the batch to retry them.",
+    "scale_dataset_too_large_for_memory": "This dataset is too large to load into memory. Use a sample or out-of-core steps.",
     "scale_task_lease_expired": "A partition stopped reporting progress too many times.",
     # Second sign-in step refusals: ``mfa.MfaError`` codes forwarded by ``api/mfa._refused``.
     "mfa_code_invalid": "That code is not valid. Check the time on your phone and try again.",
