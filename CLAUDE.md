@@ -1,5 +1,15 @@
 # AI Workforce OS — guía para Claude
 
+## Marca y unión con mymlflow (decisión del dueño, 2026-12-14)
+
+workforceai.es y mymlflow pasan a ser **un solo producto con la marca «mymlflow»** (mymlflow.com). La marca
+«AI Workforce OS» / workforceai desaparece. El mymlflow original (la plataforma de ML/datos) queda bajo el subdominio
+**labs.** del mismo dominio. Los dos repositorios (`Documents/angel/workforceai` y `Documents/angel/mlflow`) se subirán a
+su rama principal cuando estén listos. Lo que se construye aquí se documenta también como lecciones en
+learning.mymlflow.com (`apps/learn` del repo mlflow), por profesión: data engineer, data scientist y data analyst
+(cómo usar la app en su trabajo y similitudes con otros programas que ya conocen). Renombrar la marca en pantallas,
+landing y documentación es un trabajo pendiente y coordinado entre los dos repos: no se hace a medias.
+
 ## Modelo de negocio (decisión del dueño, 2026-12-13)
 
 **Se vende on-premise**: el corporativo instala la app en su propia infraestructura (centro de datos, nube privada, incluso
