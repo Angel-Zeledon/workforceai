@@ -15,6 +15,7 @@ import { formatDateTime } from '@/i18n/format';
 import { DagCanvas } from './DagCanvas';
 import { foldStatus, statusTone } from './graph';
 import { usePt } from './usePt';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function runTone(status: RunStatus) {
@@ -102,7 +103,7 @@ export function RunView({ runId, canWrite, onOpenRun }: RunViewProps) {
   });
 
   if (run.isLoading) return <p className="muted">{t('pipelines.loading')}</p>;
-  if (run.error || !data) return <p role="alert" className="text-danger-600">{errorMessage(run.error)}</p>;
+  if (run.error || !data) return <ErrorBanner error={run.error} />;
   const active = ACTIVE_RUN_STATUSES.includes(data.status);
   const failedBase = (data.steps ?? []).find((s) => s.status === 'failed')?.base_id;
 

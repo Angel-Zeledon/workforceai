@@ -33,6 +33,7 @@ import { formatBytes, formatInteger } from '@/i18n/format';
 import { isImageDataSource } from '@/api/imageEndpoints';
 import type { DataSource } from '@/api/types';
 import { useProjectQuery } from '@/nav/useProjectQuery';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -155,7 +156,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
       {list.error && (
         <Card>
-          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(list.error)}</p>
+          <ErrorBanner error={list.error} />
         </Card>
       )}
 

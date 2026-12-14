@@ -35,6 +35,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type Tab = 'editor' | 'yaml' | 'runs' | 'triggers' | 'versions' | 'export';
 
@@ -43,6 +45,7 @@ function issueText(i: ValidationIssue): string {
 }
 
 export function OrchestrationDetail() {
+  const { ask, dialog } = useConfirmAction();
   const { wsId, pipelineId } = useParams<{ wsId: string; pipelineId: string }>();
   const ws = wsId ?? '';
   const id = pipelineId ?? '';
@@ -190,11 +193,13 @@ export function OrchestrationDetail() {
 
   if (pipeline.isLoading) return <p className="muted">{t('pipelines.loading')}</p>;
   if (pipeline.error || !current) {
-    return <p role="alert" className="text-danger-600">{errorMessage(pipeline.error)}</p>;
+    return <ErrorBanner error={pipeline.error} />;
   }
   const runId = search.get('run');
 
   return (
+    <>
+      {dialog}
     <div className="space-y-4">
       <PageHeader
         title={<WithHelp id="workspace.pipelineDag">{current.name}</WithHelp>}
@@ -206,7 +211,7 @@ export function OrchestrationDetail() {
             ? [
                 { label: tTransforms('runs.backfill'), onSelect: () => setShowBackfill(true) },
                 { label: t('pipelines.clearCache'), onSelect: () => clearCache.mutate() },
-                ...(access.isAdmin ? [{ label: t('pipelines.delete'), onSelect: () => { if (window.confirm(t('pipelines.deleteConfirm'))) remove.mutate(); }, destructive: true }] : []),
+                ...(access.isAdmin ? [{ label: t('pipelines.delete'), onSelect: () => { ask({ kind: 'delete', body: t('pipelines.deleteConfirm'), onConfirm: () => remove.mutate() }); }, destructive: true }] : []),
               ]
             : undefined
         }
@@ -421,5 +426,6 @@ export function OrchestrationDetail() {
       {tab === 'export' && <ExportPanel pipelineId={id} version={dirty ? undefined : current.current_version} />}
       {wsId && <LineageToggle wsId={wsId} kind="workflow" id={id} />}
     </div>
+    </>
   );
 }

@@ -34,6 +34,7 @@ import type { HelpId } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDecimal } from '@/i18n/format';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -319,7 +320,7 @@ function Editor({ wsId, model, onClose }: EditorProps) {
         <Button variant="ghost" onClick={onClose}>{t('semantic.back')}</Button>
       </div>
       {notice ? <p role="status" className="text-[13px] text-emerald-700 dark:text-emerald-400">{notice}</p> : null}
-      {err ? <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{errorMessage(err.error)}</p> : null}
+      {err ? <ErrorBanner error={err.error} /> : null}
 
       {savedId ? <Preview wsId={wsId} id={savedId} spec={spec} columns={columns} /> : <p className="text-[13px] text-ink-500">{t('semantic.saveToPreview')}</p>}
     </div>
@@ -375,7 +376,7 @@ function Preview({ wsId, id, spec, columns }: { wsId: string; id: string; spec: 
         ) : null}
         <Button variant="primary" disabled={run.isPending || picked.length === 0} onClick={() => run.mutate()}>{t('semantic.run')}</Button>
       </div>
-      {run.isError ? <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{errorMessage(run.error)}</p> : null}
+      {run.isError ? <ErrorBanner error={run.error} /> : null}
       {res ? (
         <div className="space-y-2">
           <div className="overflow-x-auto">

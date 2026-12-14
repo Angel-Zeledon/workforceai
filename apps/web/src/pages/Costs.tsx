@@ -29,6 +29,7 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDecimal } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type Period = 'month' | 'days30' | 'days90';
 type Group = 'kind' | 'project' | 'experiment' | 'user' | 'target' | 'day' | 'month';
@@ -165,6 +166,7 @@ const PRICE_HELP = {
 } as const;
 
 function PriceRow({ wsId, target, price }: { wsId: string; target: string; price?: CostPrice }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const [form, setForm] = useState({
@@ -197,6 +199,8 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
     </HelpLabel>
   );
   return (
+    <>
+      {dialog}
     <div className="flex flex-wrap items-end gap-3 border-t border-ink-100 py-3 dark:border-ink-800">
       <div className="w-44 text-sm font-medium">{t(`costs.prices.targets.${target as 'default'}`)}</div>
       {num('cpu_hour', t('costs.prices.cpuHour'))}
@@ -221,13 +225,14 @@ function PriceRow({ wsId, target, price }: { wsId: string; target: string; price
         {t('costs.prices.save')}
       </Button>
       {price && (
-        <Button onClick={() => remove.mutate()} disabled={remove.isPending}>
+        <Button onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate() })} disabled={remove.isPending}>
           {t('costs.prices.remove')}
         </Button>
       )}
       {save.isSuccess && <span className="text-xs text-success-600">{t('costs.prices.saved')}</span>}
       {(save.error || remove.error) && <p className="error w-full">{errorMessage(save.error ?? remove.error)}</p>}
     </div>
+    </>
   );
 }
 

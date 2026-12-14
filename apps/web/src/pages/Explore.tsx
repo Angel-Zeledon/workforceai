@@ -36,12 +36,14 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger } from '@/i18n/format';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const LABEL = 'text-sm font-semibold';
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 
 export function Explore() {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('explore');
   // Some keys are built from server lists (units, operators, missing pieces): checked by explore.i18n.test.
   const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
@@ -159,6 +161,8 @@ export function Explore() {
     ));
 
   return (
+    <>
+      {dialog}
     <div className="space-y-6">
       <PageHeader title={t('title')} meta={<WithHelp id="data.exploreWhat">{t('subtitle')}</WithHelp>} />
 
@@ -431,7 +435,7 @@ export function Explore() {
                     </button>
                     <MaterializeButton wsId={wsId} source={{ kind: 'pivot', id: p.id, name: p.name }} />
                     {canWrite ? (
-                      <button type="button" className="btn-ghost p-1.5" aria-label={t('saved.delete', { name: p.name })} onClick={() => remove.mutate(p.id)}>
+                      <button type="button" className="btn-ghost p-1.5" aria-label={t('saved.delete', { name: p.name })} onClick={() => ask({ kind: 'delete', name: p.name, onConfirm: () => remove.mutate(p.id) })}>
                         <Trash2 className="h-4 w-4" aria-hidden />
                       </button>
                     ) : null}
@@ -443,5 +447,6 @@ export function Explore() {
         </>
       )}
     </div>
+    </>
   );
 }

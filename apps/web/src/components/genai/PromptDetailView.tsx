@@ -16,6 +16,7 @@ import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 import { PromptDiffView } from './PromptDiffView';
 import { PromptEditorDialog } from './PromptEditorDialog';
 import { braced, loadCurl } from './helpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 const ALIAS_RE = /^[a-z][a-z0-9_-]{0,39}$/;
 const QUICK_ALIASES = ['production', 'staging'] as const;
@@ -107,6 +108,7 @@ function VersionContent({ promptId, version }: { promptId: string; version: numb
 }
 
 function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('genai');
   const qc = useQueryClient();
   const [alias, setAlias] = useState('production');
@@ -127,6 +129,8 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
   const entries = Object.entries(prompt.aliases).sort(([a], [b]) => a.localeCompare(b));
   const valid = ALIAS_RE.test(alias.trim()) && alias.trim() !== 'latest';
   return (
+    <>
+      {dialog}
     <section aria-labelledby="genai-aliases-h" className="card space-y-3">
       <div>
         <h3 id="genai-aliases-h" className="text-sm font-semibold">
@@ -153,7 +157,7 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
                   className="rounded-full p-0.5 text-ink-500 hover:bg-ink-100 hover:text-danger-700 dark:hover:bg-ink-800"
                   aria-label={t('aliases.remove', { alias: name })}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(name)}
+                  onClick={() => ask({ kind: 'delete', name: name, onConfirm: () => remove.mutate(name) })}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -222,6 +226,7 @@ function AliasSection({ prompt, canWrite }: { prompt: PromptDetail; canWrite: bo
         </form>
       )}
     </section>
+    </>
   );
 }
 

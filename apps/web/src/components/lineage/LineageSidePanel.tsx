@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { errorMessage } from '@/api/client';
 import { entitiesApi, type EntityHit, type EntityNode } from '@/api/entities';
 import { Button } from '@/components/ui/Button';
 import { WithHelp, HelpTip } from '@/components/ui/HelpTip';
@@ -10,6 +9,8 @@ import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EntityPicker } from './EntityPicker';
 import { GROUP_DOT, MANUAL_RELATIONS, groupOf } from './lineageKinds';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export interface LineageSidePanelProps {
   wsId: string;
@@ -22,6 +23,7 @@ const PER_KIND = 5;
 
 /** What an entity came from, what depends on it and the links around it. Any detail page can mount it. */
 export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSidePanelProps) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('entities');
   const qc = useQueryClient();
   const { canWrite } = useWorkspaceAccess(wsId);
@@ -110,6 +112,8 @@ export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSide
   const empty = d && Object.keys(d.upstream).length === 0 && Object.keys(d.downstream).length === 0 && d.links.length === 0;
 
   return (
+    <>
+      {dialog}
     <aside className={`card space-y-4 ${className}`} aria-label={t('panel.title')}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="h-section">
@@ -124,7 +128,7 @@ export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSide
       </div>
 
       {data.isLoading && <p className="text-sm text-ink-500">{t('panel.loading')}</p>}
-      {data.isError && <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(data.error)}</p>}
+      {data.isError && <ErrorBanner error={data.error} />}
 
       {d && (
         <>
@@ -194,7 +198,7 @@ export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSide
                         className="shrink-0 text-xs text-danger-700 hover:underline dark:text-danger-400"
                         aria-label={t('panel.removeAria', { relation: relationLabel(l.relation), name: l.other.label })}
                         disabled={remove.isPending}
-                        onClick={() => remove.mutate(l.id)}
+                        onClick={() => ask({ kind: 'remove', onConfirm: () => remove.mutate(l.id) })}
                       >
                         {t('panel.remove')}
                       </button>
@@ -256,7 +260,7 @@ export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSide
                   onChange={(e) => setNote(e.target.value)}
                 />
               </div>
-              {add.isError && <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(add.error)}</p>}
+              {add.isError && <ErrorBanner error={add.error} />}
               {add.isSuccess && <p role="status" className="text-sm text-success-700 dark:text-success-400">{t('panel.added')}</p>}
               <Button variant="primary" disabled={!other || add.isPending} onClick={() => add.mutate()}>
                 {add.isPending ? t('panel.adding') : t('panel.add')}
@@ -266,5 +270,6 @@ export function LineageSidePanel({ wsId, kind, id, className = '' }: LineageSide
         </>
       )}
     </aside>
+    </>
   );
 }

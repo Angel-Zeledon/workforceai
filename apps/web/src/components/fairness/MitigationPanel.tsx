@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/errors';
 import { modelBreadthApi, type MitigationResult } from '@/api/modelBreadth';
 import { HelpField } from '@/components/HelpField';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +16,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { EMPTY_VALUE, formatDateTime, formatInteger, formatPercent } from '@/i18n/format';
 import { AGE_BINS, defaultColumn, groupRows, parseBins, targetGap } from './mitigation.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const pct = (v: number | null | undefined) => (v == null ? EMPTY_VALUE : formatPercent(v));
 
@@ -125,7 +125,7 @@ export function MitigationPanel({ runId, trialId }: { runId: string; trialId: st
   return (
     <Card header={<WithHelp id="runs.mitigation">{t('breadth.mitigation.title')}</WithHelp>}>
       {options.isLoading ? <p className="text-sm text-ink-500">{t('breadth.mitigation.loading')}</p> : null}
-      {options.isError ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(options.error)}</p> : null}
+      {options.isError ? <ErrorBanner error={options.error} /> : null}
       {o && !o.supported ? <p className="text-sm text-ink-600 dark:text-ink-300">{t('breadth.mitigation.unsupported')}</p> : null}
       {o?.is_mitigated ? <p className="text-sm text-ink-600 dark:text-ink-300">{t('breadth.mitigation.isMitigated')}</p> : null}
       {o && o.supported ? (
@@ -209,8 +209,8 @@ export function MitigationPanel({ runId, trialId }: { runId: string; trialId: st
           </div>
         </form>
       ) : null}
-      {apply.error ? <p role="alert" className="mt-2 text-sm text-danger-700 dark:text-danger-400">{errorMessage(apply.error)}</p> : null}
-      {opened.error ? <p role="alert" className="mt-2 text-sm text-danger-700 dark:text-danger-400">{errorMessage(opened.error)}</p> : null}
+      {apply.error ? <ErrorBanner error={apply.error} className="mt-2" /> : null}
+      {opened.error ? <ErrorBanner error={opened.error} className="mt-2" /> : null}
       {shown ? <Result runId={runId} r={shown} /> : null}
       {o && o.items.length > 0 ? (
         <section className="mt-4" aria-labelledby="mit-history">

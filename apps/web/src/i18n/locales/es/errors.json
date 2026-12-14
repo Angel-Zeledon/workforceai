@@ -2846,5 +2846,17 @@
     "tooBig": "{{field}} debe ser {{max}} o menos.",
     "notNumber": "{{field}} debe ser un número entero.",
     "email": "{{field}} no parece una dirección de correo. Revisa que no tenga erratas, por ejemplo nombre@empresa.com."
-  }
+  },
+  "fix": {
+    "400": "Revisa los valores que indicaste e inténtalo de nuevo.",
+    "403": "Pide a un administrador del espacio de trabajo que te dé acceso e inténtalo de nuevo.",
+    "404": "Puede que se haya eliminado o movido. Vuelve a la lista y ábrelo otra vez.",
+    "413": "Usa un archivo más pequeño, o trae los datos grandes con una fuente de datos.",
+    "422": "Revisa los campos de arriba e inténtalo de nuevo.",
+    "500": "Si sigue pasando, copia los detalles y envíaselos a tu administrador.",
+    "502": "Comprueba que el servicio externo responde y que sus credenciales son válidas.",
+    "503": "Si sigue pasando, copia los detalles y envíaselos a tu administrador."
+  },
+  "title": "Algo salió mal.",
+  "retry": "Reintentar"
 }

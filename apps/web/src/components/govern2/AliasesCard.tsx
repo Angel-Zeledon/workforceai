@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { aliasProblem } from './govern2.helpers';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 /** Named pointers (champion, candidate...) to model versions: set, move and remove. */
 export function AliasesCard({
@@ -19,6 +20,7 @@ export function AliasesCard({
   versions: RegisteredModelVersion[];
   canWrite: boolean;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('models');
   const qc = useQueryClient();
   const key = ['registered-models', 'aliases', modelId];
@@ -47,6 +49,8 @@ export function AliasesCard({
   const err = set.error ?? remove.error;
 
   return (
+    <>
+      {dialog}
     <section aria-labelledby="g2-aliases" className="space-y-3">
       <SectionHeader
         id="g2-aliases"
@@ -85,7 +89,7 @@ export function AliasesCard({
                   className="ml-auto"
                   aria-label={t('govern2.aliases.removeAria', { alias: a.alias })}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(a.alias)}
+                  onClick={() => ask({ kind: 'remove', name: a.alias, onConfirm: () => remove.mutate(a.alias) })}
                 >
                   {t('govern2.aliases.remove')}
                 </Button>
@@ -140,5 +144,6 @@ export function AliasesCard({
         </p>
       )}
     </section>
+    </>
   );
 }

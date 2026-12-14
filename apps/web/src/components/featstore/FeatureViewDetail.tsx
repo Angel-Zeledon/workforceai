@@ -26,6 +26,7 @@ import {
   useLookbackLabel,
   useScheduleLabel,
 } from './featstoreUi';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 type DetailTab = 'features' | 'freshness' | 'store' | 'streams' | 'versions' | 'lineage' | 'try';
 
@@ -43,6 +44,7 @@ export function FeatureViewDetail({
   canWrite: boolean;
   onDeleted: () => void;
 }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const [tab, setTab] = useState<DetailTab>('features');
@@ -82,6 +84,8 @@ export function FeatureViewDetail({
   const archived = v.status === 'archived';
 
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -111,7 +115,7 @@ export function FeatureViewDetail({
                 icon={Trash2}
                 disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(t('featureStore.detail.deleteConfirm', { name: v.name }))) remove.mutate();
+                  ask({ kind: 'delete', name: v.name, body: t('featureStore.detail.deleteConfirm', { name: v.name }), onConfirm: () => remove.mutate() });
                 }}
               >
                 {t('featureStore.detail.delete')}
@@ -185,6 +189,7 @@ export function FeatureViewDetail({
         </Tabs>
       </div>
     </Card>
+    </>
   );
 }
 

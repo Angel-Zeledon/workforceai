@@ -3,14 +3,16 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/api/errors';
 import { modelBreadthApi } from '@/api/modelBreadth';
 import { EstimatorsManager } from '@/components/breadth/EstimatorsManager';
 import { MetricPreview } from '@/components/breadth/MetricPreview';
 import { VisionFinetuneForm } from '@/components/VisionFinetuneForm';
 import { Button } from '@/components/ui/Button';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 export function ModelBreadthPanel({ wsId }: { wsId: string }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const metrics = useQuery({ queryKey: ['model-metrics', wsId], queryFn: () => modelBreadthApi.metrics(wsId) });
@@ -39,6 +41,8 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
   });
 
   return (
+    <>
+      {dialog}
     <section className="space-y-8" aria-labelledby="breadth-title">
       <div>
         <h2 id="breadth-title" className="text-lg font-semibold">{t('breadth.title')}</h2>
@@ -57,7 +61,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
                   <code className="text-xs">{m.kind === 'expression' ? m.expression : m.entrypoint}</code>
                   <span className="ml-2 text-ink-500">{m.greater_is_better ? t('breadth.metrics.higher') : t('breadth.metrics.lower')}</span>
                 </span>
-                <Button variant="ghost" onClick={() => archive.mutate(m.id)}>{t('breadth.metrics.archive')}</Button>
+                <Button variant="ghost" onClick={() => ask({ kind: 'archive', name: m.name, onConfirm: () => archive.mutate(m.id) })}>{t('breadth.metrics.archive')}</Button>
               </li>
             ))}
           </ul>
@@ -79,7 +83,7 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
           </select>
           <Button type="submit" disabled={!name || !expression || create.isPending}>{t('breadth.metrics.add')}</Button>
         </form>
-        {create.error ? <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(create.error)}</p> : null}
+        {create.error ? <ErrorBanner error={create.error} /> : null}
         <MetricPreview wsId={wsId} expression={expression} />
       </div>
 
@@ -111,5 +115,6 @@ export function ModelBreadthPanel({ wsId }: { wsId: string }) {
       </div>
       <VisionFinetuneForm wsId={wsId} />
     </section>
+    </>
   );
 }

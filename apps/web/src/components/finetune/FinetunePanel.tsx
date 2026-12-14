@@ -2,12 +2,12 @@ import { HelpLabel } from '@/components/ui/HelpLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage } from '@/api/client';
 import { dataSourcesApi } from '@/api/endpoints';
 import { finetuneApi } from '@/api/finetune';
 import type { FineTuneJob, FineTuneMode, FoundationModel } from '@/api/finetune';
 import { Dialog } from '@/components/Dialog';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const MODES: FineTuneMode[] = ['classification', 'ner', 'llm_lora', 'llm_qlora', 'hosted'];
 
@@ -71,7 +71,7 @@ export function FinetunePanel({ wsId }: { wsId: string }) {
             <JobRow key={j.id} job={j} onAct={(op) => act.mutate({ id: j.id, op })} onCompare={() => setCompareId(j.id)} />
           ))}
         </ul>
-        {act.error && <p role="alert" className="text-sm text-red-600">{errorMessage(act.error)}</p>}
+        {act.error && <ErrorBanner error={act.error} />}
       </div>
 
       <div className="space-y-3">
@@ -182,7 +182,7 @@ function ImportDialog({ wsId, model, onClose }: { wsId: string; model: Foundatio
           {t('finetune.licenseAck', { license: model.license })}
         </label><HelpTip id="runs.ftLicense" /></span>
       )}
-      {m.error && <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage(m.error)}</p>}
+      {m.error && <ErrorBanner error={m.error} className="mt-2" />}
     </Dialog>
   );
 }
@@ -277,7 +277,7 @@ function CreateDialog({ wsId, models, initial, onClose, onCreated }: {
         <HelpLabel help="runs.ftName" label={t('finetune.f.name')} className="block text-sm">
           <input className="input mt-1" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </HelpLabel>
-        {create.error && <p role="alert" className="text-sm text-red-600">{errorMessage(create.error)}</p>}
+        {create.error && <ErrorBanner error={create.error} />}
       </div>
     </Dialog>
   );
@@ -289,7 +289,7 @@ function CompareDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const d = cmp.data;
   return (
     <Dialog open onClose={onClose} title={t('finetune.cmp.title')} size="lg">
-      {cmp.error && <p role="alert" className="text-sm text-red-600">{errorMessage(cmp.error)}</p>}
+      {cmp.error && <ErrorBanner error={cmp.error} />}
       {d && (
         <div className="space-y-3">
           <p className="text-sm">{t(`finetune.cmp.verdict.${d.verdict}`)} <HelpTip id="runs.ftEvalSplit" /></p>

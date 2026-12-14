@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { orchestrationApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/errors';
 import { EXPORT_FORMATS, type ExportFormat } from '@/api/orchestrationTypes';
 import { usePt } from './usePt';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function ExportPanel({ pipelineId, version }: { pipelineId: string; version?: number }) {
   const { t } = usePt();
@@ -39,7 +39,7 @@ export function ExportPanel({ pipelineId, version }: { pipelineId: string; versi
       </div>
       <p className="muted small m-0">{t(`pipelines.export.help.${format}`)}</p>
       {out.isLoading && <p className="muted">{t('pipelines.loading')}</p>}
-      {out.error && <p role="alert" className="text-danger-600">{errorMessage(out.error)}</p>}
+      {out.error && <ErrorBanner error={out.error} />}
       {out.data && (
         <>
           <div className="flex items-center gap-2">

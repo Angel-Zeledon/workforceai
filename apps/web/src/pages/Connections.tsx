@@ -38,6 +38,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 export function Connections() {
   const { t } = useTranslation('settings');
@@ -648,7 +649,7 @@ function NewConnectionDialog({
           onNewPasswordChange={setNewPassword}
         />
         {save.error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
+          <ErrorBanner error={save.error} />
         )}
         {missingHint && name.trim() && <p className="text-xs text-ink-500">{missingHint}</p>}
         <div className="flex justify-end gap-2">

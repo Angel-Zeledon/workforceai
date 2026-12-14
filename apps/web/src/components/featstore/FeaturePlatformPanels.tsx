@@ -25,10 +25,12 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import type { FeatureView } from './featstoreTypes';
+import { useConfirmAction } from '@/components/useConfirmAction';
 
 // ----------------------------------------------------------------- online store
 
 export function OnlineStorePanel({ view, editable }: { view: FeatureView; editable: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const store: OnlineStoreKind = view.online_store ?? 'db';
@@ -46,6 +48,8 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
   const redisOk = backends.data?.redis.available ?? false;
 
   return (
+    <>
+      {dialog}
     <div className="space-y-3 pt-3" data-testid="online-store-panel">
       <div className="flex flex-wrap items-center gap-2">
         <WithHelp id="data.onlineStore">
@@ -57,7 +61,7 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
           value={store}
           disabled={!editable || change.isPending}
           onChange={(v) => {
-            if (v !== store && window.confirm(t('featureStore.platform.store.confirm'))) change.mutate(v as OnlineStoreKind);
+            if (v !== store) ask({ title: t('featureStore.platform.store.label'), body: t('featureStore.platform.store.confirm'), confirmLabel: t('actions.confirm', { ns: 'common' }), danger: false, onConfirm: () => change.mutate(v as OnlineStoreKind) });
           }}
           options={[
             { value: 'db', label: t('featureStore.platform.store.db') },
@@ -87,6 +91,7 @@ export function OnlineStorePanel({ view, editable }: { view: FeatureView; editab
         </dl>
       ) : null}
     </div>
+    </>
   );
 }
 
@@ -108,6 +113,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 const STREAM_KINDS: StreamKind[] = ['redis_streams', 'kafka', 'platform'];
 
 export function StreamsPanel({ view, editable }: { view: FeatureView; editable: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const list = useQuery({
@@ -125,6 +131,8 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
   const items = list.data?.items ?? [];
 
   return (
+    <>
+      {dialog}
     <div className="space-y-3 pt-3" data-testid="streams-panel">
       <div className="flex items-center gap-2">
         <WithHelp id="data.featureStream">
@@ -164,7 +172,7 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
                     icon={Trash2}
                     aria-label={t('featureStore.platform.streams.delete')}
                     onClick={() => {
-                      if (window.confirm(t('featureStore.platform.streams.deleteConfirm', { name: s.name }))) remove.mutate(s.id);
+                      ask({ kind: 'delete', name: s.name, body: t('featureStore.platform.streams.deleteConfirm', { name: s.name }), onConfirm: () => remove.mutate(s.id) });
                     }}
                   />
                 </div>
@@ -194,6 +202,7 @@ export function StreamsPanel({ view, editable }: { view: FeatureView; editable: 
         ))}
       </ul>
     </div>
+    </>
   );
 }
 
@@ -261,6 +270,7 @@ function StreamForm({ view, kafka, platform, onDone }: { view: FeatureView; kafk
 const FIELD_TYPES: FieldType[] = ['float', 'int', 'string', 'bool', 'timestamp'];
 
 export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string; canWrite: boolean }) {
+  const { ask, dialog } = useConfirmAction();
   const { t } = useTranslation('data');
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['feature-transforms', workspaceId], queryFn: () => featPlatformApi.transforms(workspaceId) });
@@ -271,6 +281,8 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
   const [open, setOpen] = useState(false);
   const items = list.data?.items ?? [];
   return (
+    <>
+      {dialog}
     <Card
       header={
         <>
@@ -308,7 +320,7 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
                   icon={Trash2}
                   aria-label={t('featureStore.platform.transforms.delete', { name: tr.name })}
                   onClick={() => {
-                    if (window.confirm(t('featureStore.platform.transforms.deleteConfirm', { name: tr.name }))) remove.mutate(tr.id);
+                    ask({ kind: 'delete', name: tr.name, body: t('featureStore.platform.transforms.deleteConfirm', { name: tr.name }), onConfirm: () => remove.mutate(tr.id) });
                   }}
                 />
               ) : null}
@@ -317,6 +329,7 @@ export function TransformsCard({ workspaceId, canWrite }: { workspaceId: string;
         </ul>
       </div>
     </Card>
+    </>
   );
 }
 

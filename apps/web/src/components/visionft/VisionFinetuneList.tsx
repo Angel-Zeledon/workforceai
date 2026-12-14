@@ -2,12 +2,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage, localizeCode } from '@/api/errors';
+import { localizeCode } from '@/api/errors';
 import { modelBreadthApi, type VisionFinetune } from '@/api/modelBreadth';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
 import { ACTIVE, lastEpoch } from './visionft.helpers';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 const PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -73,7 +74,7 @@ function Row({ f, wsId, projectId }: { f: VisionFinetune; wsId: string; projectI
           {localizeCode(cur.error_code, null, cur.error) ?? EMPTY_VALUE}
         </p>
       ) : null}
-      {cancel.error ? <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(cancel.error)}</p> : null}
+      {cancel.error ? <ErrorBanner error={cancel.error} /> : null}
     </li>
   );
 }
@@ -85,7 +86,7 @@ export function VisionFinetuneList({ wsId, projectId }: { wsId: string; projectI
     queryFn: () => modelBreadthApi.finetunes(wsId),
     refetchInterval: 10_000,
   });
-  if (runs.isError) return <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(runs.error)}</p>;
+  if (runs.isError) return <ErrorBanner error={runs.error} />;
   return (runs.data ?? []).length ? (
     <ul className="divide-y divide-ink-200 dark:divide-ink-800" aria-label={t('breadth.finetune.listAria')}>
       {(runs.data ?? []).map((r) => (

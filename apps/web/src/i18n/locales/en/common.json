@@ -349,5 +349,28 @@
   "typedConfirm": {
     "label": "Type \"{{name}}\" to confirm"
   },
-  "about": "About {{term}}"
+  "about": "About {{term}}",
+  "confirm": {
+    "thisItem": "this item",
+    "delete": {
+      "title": "Delete {{name}}?",
+      "body": "This cannot be undone.",
+      "action": "Delete"
+    },
+    "remove": {
+      "title": "Remove {{name}}?",
+      "body": "It stops being used here. You can add it again later.",
+      "action": "Remove"
+    },
+    "revoke": {
+      "title": "Revoke {{name}}?",
+      "body": "Anything using it stops working right away. This cannot be undone.",
+      "action": "Revoke"
+    },
+    "archive": {
+      "title": "Archive {{name}}?",
+      "body": "It no longer appears in lists or gets used for new work.",
+      "action": "Archive"
+    }
+  }
 }
