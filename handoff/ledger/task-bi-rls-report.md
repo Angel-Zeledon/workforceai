@@ -78,3 +78,8 @@ Run labels: see bottom.
 - A request without Origin/Referer (server-to-server) is accepted when the token is valid; tokens are bearer secrets.
 - Entity targets (semantic layer) are stored but have no consumer yet. Drill / cross-filter specs (design section 2) were not built.
 - Emailed reports: per-recipient viewers are not implemented.
+
+## Test runs (Docker, handoff/testrig)
+- `an-bi-rls-4`: `test_bi_rls.py` 30 passed (earlier runs -1..-3 fixed test expectations and a real bug: embed responses were not JSON-encoded).
+- `an-bi-rls-3`: `test_error_codes.py` has no rls/embed failures; its 3 remaining failures are `scale_dataset_too_large_for_memory` (no en/es string), which came in with the int21 merge and is not from this branch.
+- `an-bi-rls-web`: tsc + eslint clean on the new files; `an-bi-rls-web2`: vitest RowSecurityCard + WorkspaceSecurity 16 passed. (HelpTip test passed in the first web run.)
