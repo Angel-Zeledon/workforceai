@@ -51,7 +51,7 @@ async def http(
         if conn is None:
             raise NotConnected("the notebook server is not connected yet")
         resp = await conn.http(method, path, query, headers, body, extra_headers=_token_header(srv))
-        return UpstreamResponse(resp.status, clean_response_headers(list(resp.headers)), resp.body())
+        return UpstreamResponse(resp.status, resp.headers, resp.body())
     if not srv.upstream:
         raise NotConnected("the notebook server has no address")
     import httpx
