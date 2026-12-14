@@ -321,20 +321,23 @@ type itemView struct {
 }
 
 type pairView struct {
-	ID        string     `json:"id"`
-	Layer     string     `json:"layer"`
-	A         []itemView `json:"a"`
-	B         []itemView `json:"b"`
-	Diff      float64    `json:"diff"`
-	Days      int        `json:"days"`
-	Reason    string     `json:"reason"`
-	ConfirmBy string     `json:"confirmed_by,omitempty"`
+	ID         string     `json:"id"`
+	Layer      string     `json:"layer"`
+	A          []itemView `json:"a"`
+	B          []itemView `json:"b"`
+	Diff       float64    `json:"diff"`
+	Days       int        `json:"days"`
+	Reason     string     `json:"reason"` // Spanish; the screens word ReasonCode
+	ReasonCode string     `json:"reason_code,omitempty"`
+	ReasonArgs []string   `json:"reason_args,omitempty"`
+	ConfirmBy  string     `json:"confirmed_by,omitempty"`
 }
 
 type restView struct {
 	itemView
-	Code   string `json:"code"`
-	Reason string `json:"reason"`
+	Code   string   `json:"code"`
+	Reason string   `json:"reason"` // Spanish; the screens word Code with Args
+	Args   []string `json:"args,omitempty"`
 }
 
 func reviewView(rv reconreview.Review) map[string]any {
@@ -350,14 +353,14 @@ func reviewView(rv reconreview.Review) map[string]any {
 	pairs := func(ps []recon.Pair) []pairView {
 		out := make([]pairView, 0, len(ps))
 		for _, p := range ps {
-			out = append(out, pairView{ID: p.ID, Layer: p.Layer, A: item("A", p.A), B: item("B", p.B), Diff: float64(p.Diff) / 100, Days: p.DateDiff, Reason: p.Reason, ConfirmBy: p.ConfirmBy})
+			out = append(out, pairView{ID: p.ID, Layer: p.Layer, A: item("A", p.A), B: item("B", p.B), Diff: float64(p.Diff) / 100, Days: p.DateDiff, Reason: p.Reason, ReasonCode: p.ReasonCode, ReasonArgs: p.ReasonArgs, ConfirmBy: p.ConfirmBy})
 		}
 		return out
 	}
 	rest := func(us []recon.Unmatched) []restView {
 		out := make([]restView, 0, len(us))
 		for _, u := range us {
-			out = append(out, restView{itemView{u.Item.ID, u.Item.Source, u.Item.Date, float64(u.Item.Amount) / 100, u.Item.Ref, u.Item.Text}, u.Code, u.Reason})
+			out = append(out, restView{itemView{u.Item.ID, u.Item.Source, u.Item.Date, float64(u.Item.Amount) / 100, u.Item.Ref, u.Item.Text}, u.Code, u.Reason, u.Args})
 		}
 		return out
 	}

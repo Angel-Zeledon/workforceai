@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { bizworkApi, importPlan, type ImportedPlan, type StatusLine } from "@/lib/bizworkApi";
 import { ragKey, sortLines, splitLines } from "@/lib/bizworkLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
@@ -49,7 +50,7 @@ export function PortfolioPanel() {
         ))}
       </ul>
       {data && data.decisions.length > 0 && (
-        <Card testid="bz-pf-decisions"><h3 className="mb-1.5 text-[13px] font-semibold text-ink">{t("bz.pf.decisions")}</h3><ul className="list-disc pl-5 text-[13px] text-ink2">{data.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul></Card>
+        <Card testid="bz-pf-decisions"><h3 className="mb-1.5 text-[13px] font-semibold text-ink">{t("bz.pf.decisions")}</h3><ul className="list-disc pl-5 text-[13px] text-ink2">{(data.decision_items ?? []).map((d, i) => <li key={i}>{d.project}: {d.code ? trOrKey(codeKey("bz.pf.d.", d.code), "bz.pf.d.other", argVars(d.args)) : d.text}</li>)}</ul></Card>
       )}
       <PlanImport />
     </div>
@@ -63,7 +64,7 @@ function Detail({ line, onSaved }: { line: StatusLine; onSaved: () => void }) {
   const save = () => act.run(async () => { await bizworkApi.declare({ project_id: line.project_id, light: f.light, done: f.done, next: f.next, risks: splitLines(f.risks), decisions: splitLines(f.decisions) }); onSaved(); });
   return (
     <div className="grid gap-2.5 border-t border-line pt-2.5">
-      {line.why && line.why.length > 0 && <p className="text-[12.5px] text-mute">{t("bz.pf.why")}: {line.why.join("; ")}</p>}
+      {line.why_codes && line.why_codes.length > 0 && <p className="text-[12.5px] text-mute">{t("bz.pf.why")}: {line.why_codes.map((w) => trOrKey(codeKey("bz.pf.w.", w.code), "bz.pf.w.other", argVars(w.args))).join("; ")}</p>}
       <p className="text-[12.5px] font-semibold text-ink2">{t("bz.pf.declare")}</p>
       <div className="grid gap-2.5 sm:grid-cols-3">
         <Field label={t("bz.pf.light")}><select value={f.light} onChange={(e) => setF({ ...f, light: e.target.value })} className={inputCls}>{["green", "amber", "red"].map((k) => <option key={k} value={k}>{t(ragKey(k))}</option>)}</select></Field>

@@ -19,7 +19,7 @@ export interface DocTemplate {
   created_by: string; created_at: string; updated_at: string; can_write: boolean;
 }
 export interface TemplateVersion { template_id: string; version: number; file_name: string; size: number; confirmed: boolean; note?: string; created_by: string; created_at: string }
-export interface CheckItem { level: "error" | "warn" | "info"; code: string; where?: string; message: string }
+export interface CheckItem { level: "error" | "warn" | "info"; code: string; key?: string; args?: string[]; where?: string; message: string }
 export interface CheckResult { ok: boolean; errors: number; warnings: number; items: CheckItem[] }
 
 export interface GlossaryTerm { id: string; scope: string; ref: string; country: string; term: string; definition: string; aliases: string[]; forbidden: string[]; source: string; pack?: string }

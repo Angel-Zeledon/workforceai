@@ -434,17 +434,17 @@ func fieldText(v any, typ string, rep *Report, name string) string {
 		if n, ok := parseNumber(v); ok {
 			return formatMoney(n)
 		}
-		rep.add(LevelWarn, "not_a_number", name, "El dato «%s» no es un importe reconocible: se escribió tal como llegó.", name)
+		rep.add(LevelWarn, "not_a_number", "not_a_number", name, "El dato «%s» no es un importe reconocible: se escribió tal como llegó.", name)
 	case "number":
 		if n, ok := parseNumber(v); ok {
 			return textOf(n)
 		}
-		rep.add(LevelWarn, "not_a_number", name, "El dato «%s» no es un número: se escribió tal como llegó.", name)
+		rep.add(LevelWarn, "not_a_number", "not_a_number2", name, "El dato «%s» no es un número: se escribió tal como llegó.", name)
 	case "date":
 		if t, ok := parseDate(v); ok {
 			return fmt.Sprintf("%d de %s de %d", t.Day(), monthsES[int(t.Month())-1], t.Year())
 		}
-		rep.add(LevelWarn, "not_a_date", name, "El dato «%s» no es una fecha reconocible: se escribió tal como llegó.", name)
+		rep.add(LevelWarn, "not_a_date", "not_a_date", name, "El dato «%s» no es una fecha reconocible: se escribió tal como llegó.", name)
 	}
 	s, _ := sanitizeText(textOf(v))
 	return s
@@ -512,25 +512,25 @@ func fillDOCX(data []byte, m Mapping, in FillInput) ([]byte, Report, error) {
 		if known && !fm.Required {
 			continue
 		}
-		rep.add(LevelError, "required_missing", n, "Falta el dato «%s», que la plantilla pide.", n)
+		rep.add(LevelError, "required_missing", "required_missing", n, "Falta el dato «%s», que la plantilla pide.", n)
 	}
 	for _, f := range m.Fields {
 		if f.Required && f.Kind == "table" {
 			t := strings.SplitN(f.Name, ".", 2)[0]
 			if !usedTables[t] {
-				rep.add(LevelError, "table_empty", t, "La tabla «%s» no recibió filas.", t)
+				rep.add(LevelError, "table_empty", "table_empty", t, "La tabla «%s» no recibió filas.", t)
 				break
 			}
 		}
 	}
 	for k := range vals {
 		if !used[k] {
-			rep.add(LevelWarn, "field_unused", k, "El dato «%s» no corresponde a ningún campo de la plantilla y no se usó.", k)
+			rep.add(LevelWarn, "field_unused", "field_unused", k, "El dato «%s» no corresponde a ningún campo de la plantilla y no se usó.", k)
 		}
 	}
 	for k := range tables {
 		if !usedTables[k] {
-			rep.add(LevelWarn, "table_unused", k, "La tabla «%s» no existe en la plantilla y no se usó.", k)
+			rep.add(LevelWarn, "table_unused", "table_unused", k, "La tabla «%s» no existe en la plantilla y no se usó.", k)
 		}
 	}
 	if rep.Errors() > 0 {
@@ -620,12 +620,12 @@ func fillTableRows(x string, tables map[string][]map[string]any, fields map[stri
 		data, ok := tables[table]
 		usedTables[table] = true
 		if !ok || len(data) == 0 {
-			rep.add(LevelWarn, "table_empty", table, "La tabla «%s» no recibió filas: se quitó su renglón de ejemplo.", table)
+			rep.add(LevelWarn, "table_empty", "table_empty2", table, "La tabla «%s» no recibió filas: se quitó su renglón de ejemplo.", table)
 			x = x[:spans[k][0]] + x[spans[k][1]:]
 			continue
 		}
 		if len(data) > 2000 {
-			rep.add(LevelError, "too_many_rows", table, "La tabla «%s» trae %d filas; el máximo en un Word es 2000.", table, len(data))
+			rep.add(LevelError, "too_many_rows", "too_many_rows", table, "La tabla «%s» trae %d filas; el máximo en un Word es 2000.", table, len(data))
 			continue
 		}
 		var b strings.Builder
@@ -647,7 +647,7 @@ func fillTableRows(x string, tables map[string][]map[string]any, fields map[stri
 						if fm, known := fields[table+"."+col]; known && !fm.Required {
 							return "", true
 						}
-						rep.add(LevelError, "required_missing", table, "Falta «%s» en la fila %d de la tabla «%s».", col, i+1, table)
+						rep.add(LevelError, "required_missing", "required_missing2", table, "Falta «%s» en la fila %d de la tabla «%s».", col, i+1, table)
 						return "", true
 					}
 					typ := "text"

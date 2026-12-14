@@ -184,6 +184,7 @@ type addinAskOut struct {
 	AgentName  string         `json:"agent_name,omitempty"`
 	Answer     string         `json:"answer,omitempty"`
 	Message    string         `json:"message,omitempty"`
+	Code       string         `json:"code,omitempty"`       // when refused: why, as a code the pane translates
 	Structured map[string]any `json:"structured,omitempty"` // the sheet or the slides, already cleaned
 	Sources    []string       `json:"sources"`
 	RequestID  string         `json:"request_id,omitempty"`
@@ -191,7 +192,7 @@ type addinAskOut struct {
 }
 
 func (s *server) addinOut(a m365.Answer, format string) addinAskOut {
-	out := addinAskOut{Status: a.Status, TurnID: a.TurnID, Agent: a.Agent, AgentName: a.AgentName, Answer: a.Text, Message: a.Message, Sources: a.Sources, RequestID: a.RequestID}
+	out := addinAskOut{Status: a.Status, TurnID: a.TurnID, Agent: a.Agent, AgentName: a.AgentName, Answer: a.Text, Message: a.Message, Code: a.Code, Sources: a.Sources, RequestID: a.RequestID}
 	if out.Sources == nil {
 		out.Sources = []string{}
 	}

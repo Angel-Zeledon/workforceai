@@ -505,21 +505,21 @@ func fillXLSX(data []byte, m Mapping, in FillInput) ([]byte, Report, error) {
 	}
 	for _, s := range m.Sheets {
 		if !have[s.Sheet] {
-			rep.add(LevelError, "sheet_missing", s.Sheet, "La hoja «%s» ya no existe en la plantilla. Vuelve a confirmar las columnas de la plantilla.", s.Sheet)
+			rep.add(LevelError, "sheet_missing", "sheet_missing", s.Sheet, "La hoja «%s» ya no existe en la plantilla. Vuelve a confirmar las columnas de la plantilla.", s.Sheet)
 			continue
 		}
 		x.fillTable(s)
 	}
 	for _, c := range m.Cells {
 		if !have[c.Sheet] {
-			rep.add(LevelError, "sheet_missing", c.Sheet, "La hoja «%s» ya no existe en la plantilla.", c.Sheet)
+			rep.add(LevelError, "sheet_missing", "sheet_missing2", c.Sheet, "La hoja «%s» ya no existe en la plantilla.", c.Sheet)
 			continue
 		}
 		x.fillCell(c)
 	}
 	for k := range in.Values {
 		if !known[k] {
-			rep.add(LevelWarn, "field_unused", k, "El dato «%s» no corresponde a ninguna celda de la plantilla y no se usó.", k)
+			rep.add(LevelWarn, "field_unused", "field_unused2", k, "El dato «%s» no corresponde a ninguna celda de la plantilla y no se usó.", k)
 		}
 	}
 	tables := map[string]bool{}
@@ -528,7 +528,7 @@ func fillXLSX(data []byte, m Mapping, in FillInput) ([]byte, Report, error) {
 	}
 	for k := range in.Tables {
 		if !tables[k] {
-			rep.add(LevelWarn, "table_unused", k, "La tabla «%s» no existe en la plantilla y no se usó.", k)
+			rep.add(LevelWarn, "table_unused", "table_unused", k, "La tabla «%s» no existe en la plantilla y no se usó.", k)
 		}
 	}
 	if rep.Errors() > 0 {
@@ -622,36 +622,36 @@ func (x *xlsxFill) locked(sheet, cell string) bool {
 // put writes one value with the type of its column. It returns false when nothing was written.
 func (x *xlsxFill) put(sheet, cell, typ string, v any, where string) bool {
 	if x.cells++; x.cells > MaxFillCells {
-		x.rep.add(LevelError, "too_many_cells", where, "Son demasiados datos para una sola entrega (más de %d celdas).", MaxFillCells)
+		x.rep.add(LevelError, "too_many_cells", "too_many_cells", where, "Son demasiados datos para una sola entrega (más de %d celdas).", MaxFillCells)
 		return false
 	}
 	if in, corner := x.inMerged(sheet, cell); in && !corner {
-		x.rep.add(LevelError, "merged_cell", where, "La celda %s de «%s» está combinada con otras: no se puede escribir ahí. Cambia la plantilla o confirma otra celda.", cell, sheet)
+		x.rep.add(LevelError, "merged_cell", "merged_cell", where, "La celda %s de «%s» está combinada con otras: no se puede escribir ahí. Cambia la plantilla o confirma otra celda.", cell, sheet)
 		return false
 	}
 	if x.locked(sheet, cell) {
-		x.rep.add(LevelError, "protected_cell", where, "La celda %s de «%s» está protegida en la plantilla: desbloquéala en Excel o confirma otra celda.", cell, sheet)
+		x.rep.add(LevelError, "protected_cell", "protected_cell", where, "La celda %s de «%s» está protegida en la plantilla: desbloquéala en Excel o confirma otra celda.", cell, sheet)
 		return false
 	}
 	switch typ {
 	case "number", "currency", "percent":
 		n, ok := parseNumber(v)
 		if !ok {
-			x.rep.add(LevelError, "not_a_number", where, "«%s» en %s no es un número y la columna es numérica.", textOf(v), where)
+			x.rep.add(LevelError, "not_a_number", "not_a_number3", where, "«%s» en %s no es un número y la columna es numérica.", textOf(v), where)
 			return false
 		}
 		if err := x.f.SetCellFloat(sheet, cell, n, -1, 64); err != nil {
-			x.rep.add(LevelError, "write_failed", where, "No se pudo escribir en %s.", where)
+			x.rep.add(LevelError, "write_failed", "write_failed", where, "No se pudo escribir en %s.", where)
 			return false
 		}
 	case "date":
 		t, ok := parseDate(v)
 		if !ok {
-			x.rep.add(LevelError, "not_a_date", where, "«%s» en %s no es una fecha reconocible (usa 2026-12-31 o 31/12/2026).", textOf(v), where)
+			x.rep.add(LevelError, "not_a_date", "not_a_date2", where, "«%s» en %s no es una fecha reconocible (usa 2026-12-31 o 31/12/2026).", textOf(v), where)
 			return false
 		}
 		if err := x.f.SetCellValue(sheet, cell, t); err != nil {
-			x.rep.add(LevelError, "write_failed", where, "No se pudo escribir en %s.", where)
+			x.rep.add(LevelError, "write_failed", "write_failed", where, "No se pudo escribir en %s.", where)
 			return false
 		}
 	default:
@@ -661,10 +661,10 @@ func (x *xlsxFill) put(sheet, cell, typ string, v any, where string) bool {
 		}
 		s, protected := sanitizeText(textOf(v))
 		if protected {
-			x.rep.add(LevelWarn, "formula_guard", where, "El valor de %s empezaba con un carácter que Excel toma como fórmula (= + - @): se guardó como texto.", where)
+			x.rep.add(LevelWarn, "formula_guard", "formula_guard", where, "El valor de %s empezaba con un carácter que Excel toma como fórmula (= + - @): se guardó como texto.", where)
 		}
 		if err := x.f.SetCellStr(sheet, cell, s); err != nil {
-			x.rep.add(LevelError, "write_failed", where, "No se pudo escribir en %s.", where)
+			x.rep.add(LevelError, "write_failed", "write_failed", where, "No se pudo escribir en %s.", where)
 			return false
 		}
 	}
@@ -686,26 +686,26 @@ func (x *xlsxFill) fillCell(c CellMap) {
 	where := fmt.Sprintf("%s!%s", c.Sheet, c.Cell)
 	if !ok || empty(v) {
 		if c.Required {
-			x.rep.add(LevelError, "required_missing", where, "Falta el dato «%s» (celda %s de «%s»).", c.Field, c.Cell, c.Sheet)
+			x.rep.add(LevelError, "required_missing", "required_missing3", where, "Falta el dato «%s» (celda %s de «%s»).", c.Field, c.Cell, c.Sheet)
 		}
 		return
 	}
 	if x.hidden[c.Sheet] {
-		x.rep.add(LevelInfo, "hidden_sheet", c.Sheet, "Se escribió en la hoja oculta «%s», como lo confirmó la plantilla.", c.Sheet)
+		x.rep.add(LevelInfo, "hidden_sheet", "hidden_sheet", c.Sheet, "Se escribió en la hoja oculta «%s», como lo confirmó la plantilla.", c.Sheet)
 	}
 	cur, _ := x.f.GetCellValue(c.Sheet, c.Cell)
 	if fm, _ := x.f.GetCellFormula(c.Sheet, c.Cell); fm != "" {
 		if !c.Overwrite {
-			x.rep.add(LevelWarn, "formula_kept", where, "La celda %s de «%s» tiene una fórmula de la plantilla (%s): no se reemplazó con el dato «%s».", c.Cell, c.Sheet, fm, c.Field)
+			x.rep.add(LevelWarn, "formula_kept", "formula_kept", where, "La celda %s de «%s» tiene una fórmula de la plantilla (%s): no se reemplazó con el dato «%s».", c.Cell, c.Sheet, fm, c.Field)
 			return
 		}
-		x.rep.add(LevelWarn, "formula_replaced", where, "Fórmula reemplazada en %s de «%s» (era %s), como lo confirmó la plantilla.", c.Cell, c.Sheet, fm)
+		x.rep.add(LevelWarn, "formula_replaced", "formula_replaced", where, "Fórmula reemplazada en %s de «%s» (era %s), como lo confirmó la plantilla.", c.Cell, c.Sheet, fm)
 		_ = x.f.SetCellFormula(c.Sheet, c.Cell, "")
 	}
 	if tag := "{{" + c.Field + "}}"; strings.Contains(strings.ReplaceAll(cur, " ", ""), tag) || rePlaceholder.MatchString(cur) { // a text with {{field}} in it
 		s, protected := sanitizeText(textOf(v))
 		if protected {
-			x.rep.add(LevelWarn, "formula_guard", where, "El valor de %s empezaba con un carácter que Excel toma como fórmula: se guardó como texto.", where)
+			x.rep.add(LevelWarn, "formula_guard", "formula_guard2", where, "El valor de %s empezaba con un carácter que Excel toma como fórmula: se guardó como texto.", where)
 		}
 		repl := rePlaceholder.ReplaceAllStringFunc(cur, func(m string) string {
 			if slug(rePlaceholder.FindStringSubmatch(m)[1]) == c.Field {
@@ -714,7 +714,7 @@ func (x *xlsxFill) fillCell(c CellMap) {
 			return m
 		})
 		if err := x.f.SetCellStr(c.Sheet, c.Cell, repl); err != nil {
-			x.rep.add(LevelError, "write_failed", where, "No se pudo escribir en %s.", where)
+			x.rep.add(LevelError, "write_failed", "write_failed", where, "No se pudo escribir en %s.", where)
 		}
 		return
 	}
@@ -778,24 +778,24 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 	for _, c := range s.Columns {
 		cur, _ := f.GetCellValue(s.Sheet, fmt.Sprintf("%s%d", c.Col, s.HeaderRow))
 		if normHeader(cur) != normHeader(c.Header) {
-			rep.add(LevelError, "header_changed", where, "La fila de encabezados de «%s» cambió: en la columna %s esperaba «%s» y hay «%s». Vuelve a confirmar las columnas de la plantilla.", s.Sheet, c.Col, c.Header, cur)
+			rep.add(LevelError, "header_changed", "header_changed", where, "La fila de encabezados de «%s» cambió: en la columna %s esperaba «%s» y hay «%s». Vuelve a confirmar las columnas de la plantilla.", s.Sheet, c.Col, c.Header, cur)
 			return
 		}
 	}
 	if !given || len(rows) == 0 {
 		if required {
-			rep.add(LevelError, "table_empty", where, "La tabla «%s» no recibió filas, y la plantilla tiene columnas obligatorias.", s.Table)
+			rep.add(LevelError, "table_empty", "table_empty3", where, "La tabla «%s» no recibió filas, y la plantilla tiene columnas obligatorias.", s.Table)
 		} else {
-			rep.add(LevelWarn, "table_empty", where, "La tabla «%s» no recibió filas: se conservan las filas de ejemplo de la plantilla.", s.Table)
+			rep.add(LevelWarn, "table_empty", "table_empty4", where, "La tabla «%s» no recibió filas: se conservan las filas de ejemplo de la plantilla.", s.Table)
 		}
 		return
 	}
 	if len(rows) > MaxFillRows {
-		rep.add(LevelError, "too_many_rows", where, "La tabla «%s» trae %d filas; el máximo por entrega es %d.", s.Table, len(rows), MaxFillRows)
+		rep.add(LevelError, "too_many_rows", "too_many_rows2", where, "La tabla «%s» trae %d filas; el máximo por entrega es %d.", s.Table, len(rows), MaxFillRows)
 		return
 	}
 	if x.hidden[s.Sheet] {
-		rep.add(LevelInfo, "hidden_sheet", where, "Se escribió en la hoja oculta «%s», como lo confirmó la plantilla.", s.Sheet)
+		rep.add(LevelInfo, "hidden_sheet", "hidden_sheet", where, "Se escribió en la hoja oculta «%s», como lo confirmó la plantilla.", s.Sheet)
 	}
 	first, last := s.FirstDataRow, s.LastDataRow
 	if first < 1 {
@@ -832,7 +832,7 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 	switch {
 	case delta > 0 && s.TotalRow > 0:
 		if err := f.InsertRows(s.Sheet, last, delta); err != nil {
-			rep.add(LevelError, "write_failed", where, "No se pudo agregar filas a «%s».", s.Sheet)
+			rep.add(LevelError, "write_failed", "write_failed2", where, "No se pudo agregar filas a «%s».", s.Sheet)
 			return
 		}
 		newFrom = last // the blank rows are where the sample row was; the sample row moved down
@@ -852,7 +852,7 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 		}
 	}
 	if nTemplate > 0 && first <= last && n > 0 {
-		rep.add(LevelInfo, "example_rows", where, "Se reemplazaron las filas de ejemplo de «%s» por %d fila(s) de datos.", s.Sheet, n)
+		rep.add(LevelInfo, "example_rows", "example_rows", where, "Se reemplazaron las filas de ejemplo de «%s» por %d fila(s) de datos.", s.Sheet, n)
 	}
 	reported := map[string]bool{}
 	missing := map[string]int{}
@@ -880,7 +880,7 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 				if c.Required {
 					missing[c.Header]++
 					if missing[c.Header] <= 3 {
-						rep.add(LevelError, "required_missing", fmt.Sprintf("%s!%s", s.Sheet, cell), "Columna «%s» sin dato en la fila %d de «%s».", c.Header, i+1, s.Sheet)
+						rep.add(LevelError, "required_missing", "required_missing4", fmt.Sprintf("%s!%s", s.Sheet, cell), "Columna «%s» sin dato en la fila %d de «%s».", c.Header, i+1, s.Sheet)
 					}
 				} else if i < nTemplate && first+i <= last { // an example value must not stay in a row we replaced
 					_ = f.SetCellValue(s.Sheet, cell, nil)
@@ -891,13 +891,13 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 				if !c.Overwrite {
 					if !reported[c.Col] {
 						reported[c.Col] = true
-						rep.add(LevelWarn, "formula_kept", fmt.Sprintf("%s!%s", s.Sheet, c.Col), "La columna «%s» de «%s» tiene una fórmula de la plantilla (%s): no se reemplazó con datos.", c.Header, s.Sheet, "="+strings.TrimPrefix(fm, "="))
+						rep.add(LevelWarn, "formula_kept", "formula_kept2", fmt.Sprintf("%s!%s", s.Sheet, c.Col), "La columna «%s» de «%s» tiene una fórmula de la plantilla (%s): no se reemplazó con datos.", c.Header, s.Sheet, "="+strings.TrimPrefix(fm, "="))
 					}
 					continue
 				}
 				if !reported[c.Col] {
 					reported[c.Col] = true
-					rep.add(LevelWarn, "formula_replaced", fmt.Sprintf("%s!%s", s.Sheet, c.Col), "Fórmula reemplazada en la columna «%s» de «%s» (era =%s), como lo confirmó la plantilla.", c.Header, s.Sheet, strings.TrimPrefix(fm, "="))
+					rep.add(LevelWarn, "formula_replaced", "formula_replaced2", fmt.Sprintf("%s!%s", s.Sheet, c.Col), "Fórmula reemplazada en la columna «%s» de «%s» (era =%s), como lo confirmó la plantilla.", c.Header, s.Sheet, strings.TrimPrefix(fm, "="))
 				}
 				_ = f.SetCellFormula(s.Sheet, cell, "")
 			}
@@ -909,7 +909,7 @@ func (x *xlsxFill) fillTable(s SheetMap) {
 	}
 	for h, k := range missing {
 		if k > 3 {
-			rep.add(LevelError, "required_missing", s.Sheet, "Columna «%s» sin dato en %d filas más.", h, k-3)
+			rep.add(LevelError, "required_missing", "required_missing5", s.Sheet, "Columna «%s» sin dato en %d filas más.", h, k-3)
 		}
 	}
 }

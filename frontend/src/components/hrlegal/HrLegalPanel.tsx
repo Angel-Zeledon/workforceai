@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { ApiError } from "@/lib/api";
 import { hrLegalApi } from "@/lib/hrLegalApi";
 import { officesApi } from "@/lib/officesApi";
@@ -230,14 +231,14 @@ function Payroll() {
         <div key={r.id} className="rounded-[10px] border border-line bg-panel p-3" data-testid={`hr-review-${r.id}`}>
           <div className="text-sm font-medium text-ink">{t("hl.p.title", { period: r.period, n: r.employees })}</div>
           <div className="text-xs text-ink2">{msg(findingSummary(r))}{r.compared_with ? ` ${t("hl.p.compared", { with: r.compared_with })}` : ""}</div>
-          {r.notes.map((n) => <div key={n} className="text-xs text-mute">{n}</div>)}
+          {(r.note_codes ?? []).map((n) => <div key={n} className="text-xs text-mute">{trOrKey(codeKey("hl.pn.", n), "hl.pn.other")}</div>)}
           <ul className="mt-2 space-y-1">
             {orderFindings(r.findings).map((f) => {
               const idx = r.findings.indexOf(f);
               return (
                 <li key={`${f.code}-${f.employee}-${idx}`} className={`flex flex-wrap items-center gap-2 text-[13px] ${f.resolved ? "text-mute line-through" : ""}`}>
                   <span className={f.severity === "alert" ? "text-err" : f.severity === "warning" ? "text-warn" : "text-mute"}>{t(findingKey(f.code))}</span>
-                  <span className="font-mono text-xs">{f.employee}</span><span className="flex-1 text-ink2">{f.message}</span>
+                  <span className="font-mono text-xs">{f.employee}</span><span className="flex-1 text-ink2">{trOrKey(codeKey("hl.fm.", f.key || f.code), "hl.fm.other", argVars(f.args))}</span>
                   {!f.resolved && <Btn onClick={() => setAsking({ review: r.id, idx })}>{f.needs_other ? t("hl.p.confirm.other") : t("hl.p.confirm.mark")}</Btn>}
                 </li>
               );

@@ -1,10 +1,29 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { errorText } from "@/lib/errors";
-import { finReportApi, type ReviewDetail, type ReviewSummary } from "@/lib/finReportApi";
+import { finReportApi, type ReviewDetail, type ReviewRest, type ReviewSummary } from "@/lib/finReportApi";
 import { decidedCount, decisionBody, easyPairs, money, setAll, type Choice, type ReviewItem, type ReviewPair } from "@/lib/finReportLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
+
+
+/** Why a suggested or matched pair was made, in the person's language: the server sends a code, the gap and the days are numbers. */
+function pairWhy(p: ReviewPair, t: (k: string, v?: Record<string, string | number>) => string): string {
+  const when = p.days === 0 ? t("finreview.when.0") : p.days === 1 ? t("finreview.when.1") : t("finreview.when.n", { n: p.days });
+  const gap = money(Math.abs(p.diff));
+  const vars = {
+    ...argVars(p.reason_args), when,
+    what: p.diff === 0 ? t("finreview.what.same") : t("finreview.what.diff", { diff: gap }),
+    tol: p.diff === 0 ? "" : t("finreview.tol", { diff: gap }),
+  };
+  return trOrKey(codeKey("finreview.r.", p.reason_code), "finreview.r.other", vars);
+}
+
+/** Why a movement has no pair, in the person's language. */
+function restWhy(u: ReviewRest): string {
+  return trOrKey(codeKey("finreview.u.", u.code), "finreview.u.other", argVars(u.args));
+}
 
 function Side({ label, items }: { label: string; items: ReviewItem[] }) {
   return (
@@ -115,7 +134,7 @@ export function ReconReview({ officeId, openId }: { officeId: string; openId?: s
               {cur.suggested.map((p: ReviewPair) => (
                 <li key={p.id} className="rounded-lg border border-line p-3" data-testid="suggestion">
                   <div className="grid gap-2 sm:grid-cols-2"><Side label={cur.label_a} items={p.a} /><Side label={cur.label_b} items={p.b} /></div>
-                  <p className="mt-1 text-[12px] text-muted">{p.reason}</p>
+                  <p className="mt-1 text-[12px] text-muted">{pairWhy(p, t)}</p>
                   <div className="mt-2 flex gap-2" role="group" aria-label={t("finreview.decide")}>
                     <button type="button" aria-pressed={choices[p.id] === "confirm"} className={choices[p.id] === "confirm" ? btnPrimary : btnGhost} onClick={() => pick(p.id, "confirm")}>{t("finreview.confirm")}</button>
                     <button type="button" aria-pressed={choices[p.id] === "reject"} className={choices[p.id] === "reject" ? btnPrimary : btnGhost} onClick={() => pick(p.id, "reject")}>{t("finreview.reject")}</button>
@@ -130,7 +149,7 @@ export function ReconReview({ officeId, openId }: { officeId: string; openId?: s
               <summary className="cursor-pointer font-semibold text-ink">{t("finreview.unmatched", { n: cur.unmatched_a.length + cur.unmatched_b.length })}</summary>
               <ul className="mt-2 grid gap-1">
                 {[...cur.unmatched_a.map((u) => ({ u, l: cur.label_a })), ...cur.unmatched_b.map((u) => ({ u, l: cur.label_b }))].slice(0, 200).map(({ u, l }) => (
-                  <li key={l + u.id} className="text-ink2">{l}: {u.date} · {u.text || u.ref || "—"} · <span className="tabular-nums">{money(u.amount)}</span> — {u.reason}</li>
+                  <li key={l + u.id} className="text-ink2">{l}: {u.date} · {u.text || u.ref || "—"} · <span className="tabular-nums">{money(u.amount)}</span> — {restWhy(u)}</li>
                 ))}
               </ul>
             </details>

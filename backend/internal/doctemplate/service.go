@@ -684,7 +684,7 @@ func (s *Service) Fill(ctx context.Context, org, office, person, selector string
 	}
 	if s.Terms != nil {
 		for _, f := range s.Terms.Check(ctx, org, office, textOfInput(in)) {
-			rep.add(LevelWarn, "forbidden_term", "", "%s", f)
+			rep.add(LevelWarn, "forbidden_term", "forbidden_term", "", "%s", f)
 		}
 	}
 	return FillResult{Template: u.Template, Data: data, Report: rep}, nil

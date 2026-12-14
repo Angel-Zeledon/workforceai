@@ -204,6 +204,28 @@ func TestProgressWorksForMetricsThatGoDown(t *testing.T) {
 	}
 }
 
+func TestWhyCodesAreTheSpanishReasons(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	late, soon := now.Add(-time.Hour), now.Add(3*24*time.Hour)
+	for _, f := range []ProjectFacts{
+		{Status: "running", DeadlineAt: &late, BudgetUSD: 10, SpentUSD: 12, Failed: 3, NeedsInput: 2, Awaiting: 1, TasksTotal: 10, TasksDone: 1},
+		{Status: "paused", DeadlineAt: &soon, BudgetUSD: 10, SpentUSD: 9, Failed: 1, TasksTotal: 10, TasksDone: 2},
+		{Status: "running", TasksTotal: 4, TasksDone: 4},
+		{Status: "done"},
+	} {
+		light, es := ComputeRAG(f, now)
+		ws := WhyOf(f, now)
+		if len(ws) != len(es) {
+			t.Fatalf("%s: %d codes for %d sentences", light, len(ws), len(es))
+		}
+		for i, w := range ws {
+			if w.Spanish() != es[i] || w.Spanish() == w.Code {
+				t.Errorf("code %q says %q, expected %q", w.Code, w.Spanish(), es[i])
+			}
+		}
+	}
+}
+
 func TestRAGAndPortfolio(t *testing.T) {
 	s, now := newSvc(t)
 	late := now.Add(-24 * time.Hour)
@@ -223,6 +245,9 @@ func TestRAGAndPortfolio(t *testing.T) {
 	}
 	if len(p.Missing) != 3 || p.OnTimePct != 0 || len(p.Decisions) != 1 {
 		t.Fatalf("missing %v %v %v", p.Missing, p.OnTimePct, p.Decisions)
+	}
+	if len(p.DecisionItems) != 1 || p.DecisionItems[0].Code != "approve_tasks" || p.DecisionItems[0].Project != "Evento" || p.Lines[1].WhyCodes[0].Code != "awaiting_approval" {
+		t.Fatalf("decision items %+v / %+v", p.DecisionItems, p.Lines[1].WhyCodes)
 	}
 	if err := s.Declare(ctx, org, biztest.MkLead, DeclareInput{ProjectID: "p1", OfficeID: biztest.Marketing, Declared: Declared{Light: Green, Done: "avance", Decisions: []string{"Ampliar plazo"}}}, Red); err != nil {
 		t.Fatal(err)

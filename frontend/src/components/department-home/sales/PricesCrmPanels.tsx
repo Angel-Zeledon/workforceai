@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOr, trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { useSession } from "@/lib/session";
 import { salesApi, type PriceList, type QuotedLine, type Review } from "@/lib/salesApi";
 import { batchable, byOwner, money, type SalesChange } from "@/lib/salesLogic";
@@ -63,7 +64,7 @@ export function PricesPanel({ office, canManage }: { office: string; canManage: 
                   <span className="font-semibold text-ink">{l.sku}</span>{" "}
                   {l.status === "ok" ? <Badge tone="ok">{t("sv.quote.ok")}</Badge> : <Badge tone="err">{t(`sv.quote.st.${l.status}`)}</Badge>}
                   {l.status === "ok" ? <span className="ml-2 text-ink2">{money(l.price ?? 0)} × {l.qty} = {money(l.total ?? 0)}{l.cite ? ` · ${l.cite.list_name} v${l.cite.version}, ${t("sv.quote.row", { n: l.cite.line })}` : ""}</span>
-                    : <p className="mt-0.5 text-ink2">{l.message}</p>}
+                    : <p className="mt-0.5 text-ink2">{trOrKey(codeKey("sv.quote.msg.", l.status), "sv.quote.msg.other", argVars(l.args))}</p>}
                 </li>
               ))}
             </ul>
@@ -131,7 +132,7 @@ export function CrmPanel({ office, canManage }: { office: string; canManage: boo
                 <li key={c.id} className={card} data-testid={`sv-change-${c.id}`}>
                   <div className="text-[13px] font-semibold text-ink">{c.record_name || c.record_id}</div>
                   <p className="text-[12.5px] text-ink2">{t(`sv.crm.field.${c.field}`)}: <span className="text-mute line-through">{c.old_value || "—"}</span> → <span className="font-semibold text-ink">{c.new_value}</span></p>
-                  {c.reason && <p className="text-[12px] text-mute">{c.reason}</p>}
+                  {(c.reason_code || c.reason) && <p className="text-[12px] text-mute">{c.reason_code ? trOrKey(codeKey("sv.crm.reason.", c.reason_code), "sv.crm.reason.other", argVars(c.reason_args)) : c.reason}</p>}
                   {c.owner_id === me ? (
                     <div className="mt-2 flex gap-2">
                       <Btn kind="primary" disabled={busy !== ""} onClick={() => void run(c.id, () => salesApi.decide(office, c.id, true), load)}>{t("sv.crm.approve")}</Btn>
@@ -155,7 +156,7 @@ export function CrmPanel({ office, canManage }: { office: string; canManage: boo
             {review && (
               <div className="text-[12.5px] text-ink2" data-testid="sv-review">
                 <p>{t("sv.review.sum", { records: review.records, findings: review.findings.length, changes: review.changes.length })}</p>
-                <ul className="mt-1 space-y-1">{review.findings.slice(0, 12).map((f, i) => <li key={i}><span className="font-semibold text-ink">{f.name}</span>: {f.detail}</li>)}</ul>
+                <ul className="mt-1 space-y-1">{review.findings.slice(0, 12).map((f, i) => <li key={i}><span className="font-semibold text-ink">{f.name}</span>: {trOrKey(codeKey("sv.review.f.", f.kind), "sv.review.f.other", argVars(f.kind === "missing_field" ? [trOr(codeKey("sv.crm.field.", f.args?.[0]), f.args?.[0] ?? "")] : f.args))}</li>)}</ul>
               </div>
             )}
           </div>

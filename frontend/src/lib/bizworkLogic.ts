@@ -1,4 +1,4 @@
-import type { Finding, KeyResult, StatusLine, Verdict, EditorialStatus, CalendarEntry } from "./bizworkApi";
+import type { VoiceCheck, Finding, KeyResult, StatusLine, Verdict, EditorialStatus, CalendarEntry } from "./bizworkApi";
 
 /** Pure helpers of the Marketing and Dirección screens. Every text is an i18n key (bizwork.*). */
 
@@ -137,3 +137,13 @@ export function money(n: number, locale = "es-MX"): string {
 
 /** Today in YYYY-MM-DD (the server resolves relative dates; this is only the default of the date fields). */
 export const today = (d = new Date()): string => d.toISOString().slice(0, 10);
+
+/** Which argument of a voice-test line is the channel (shown by its name, not by its code); none for the other lines. */
+const VOICE_CHANNEL_ARG: Record<string, number> = { length: 1, emoji: 0, exclamation: 1, formality_usted: 0, formality_tu: 0 };
+export const voiceCode = (c: Pick<VoiceCheck, "code" | "rule">): string => c.code || c.rule;
+export function voiceArgs(c: Pick<VoiceCheck, "code" | "rule" | "args">, channelName: (ch: string) => string): string[] {
+  const args = [...(c.args ?? [])];
+  const i = VOICE_CHANNEL_ARG[voiceCode(c)];
+  if (i !== undefined && args[i] !== undefined) args[i] = channelName(args[i]);
+  return args;
+}

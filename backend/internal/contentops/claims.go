@@ -91,7 +91,10 @@ type Finding struct {
 	Claim    string   `json:"claim,omitempty"`
 	Support  *Support `json:"support,omitempty"`
 	Valid    string   `json:"valid_until,omitempty"`
-	Reason   string   `json:"reason"`
+	Reason   string   `json:"reason"` // Spanish, for the agents and the audit
+	// ReasonCode and ReasonArgs say why in a form the screens word in the person's language.
+	ReasonCode string   `json:"reason_code,omitempty"`
+	ReasonArgs []string `json:"reason_args,omitempty"`
 }
 
 // CheckResult is the answer of the reviewer.
@@ -285,10 +288,10 @@ func Check(text, market string, claims []Claim, now time.Time) CheckResult {
 		switch {
 		case best == nil:
 			f.Verdict, f.Blocking = VerdictUnsupported, true
-			f.Reason = "No hay una afirmación aprobada que respalde esta frase. Pide el soporte o quítala."
+			f.Reason, f.ReasonCode = "No hay una afirmación aprobada que respalde esta frase. Pide el soporte o quítala.", "no_claim"
 			if comparative {
 				f.Verdict = VerdictNeedsLegal
-				f.Reason = "Compara o dice «el mejor / el único»: necesita aprobación de Legal con su soporte antes de usarse."
+				f.Reason, f.ReasonCode = "Compara o dice «el mejor / el único»: necesita aprobación de Legal con su soporte antes de usarse.", "no_claim_comparative"
 				res.NeedsLegal = true
 			}
 		default:
@@ -299,23 +302,27 @@ func Check(text, market string, claims []Claim, now time.Time) CheckResult {
 			switch {
 			case (best.Comparative || comparative) && best.LegalApprovedBy == "":
 				f.Verdict, f.Blocking = VerdictNeedsLegal, true
-				f.Reason = "Es una afirmación comparativa o superlativa y Legal no la ha aprobado."
+				f.Reason, f.ReasonCode = "Es una afirmación comparativa o superlativa y Legal no la ha aprobado.", "legal_not_approved"
 				res.NeedsLegal = true
 			case best.Status != ClaimApproved:
 				f.Verdict, f.Blocking = VerdictPending, true
-				f.Reason = "La afirmación existe pero aún no está aprobada."
+				f.Reason, f.ReasonCode = "La afirmación existe pero aún no está aprobada.", "not_approved"
 			case !ok:
 				f.Verdict, f.Blocking = VerdictExpired, true
-				f.Reason = "La afirmación venció" + untilNote(best.ValidUntil) + ": hay que renovar su soporte."
+				f.Reason, f.ReasonCode = "La afirmación venció"+untilNote(best.ValidUntil)+": hay que renovar su soporte.", "expired"
+				if best.ValidUntil != "" {
+					f.ReasonCode, f.ReasonArgs = "expired_on", []string{best.ValidUntil}
+				}
 			case !inMarkets(best.Markets, market):
 				f.Verdict, f.Blocking = VerdictMarket, true
-				f.Reason = "La afirmación está aprobada para otros mercados (" + strings.Join(best.Markets, ", ") + "), no para " + market + "."
+				f.Reason, f.ReasonCode = "La afirmación está aprobada para otros mercados ("+strings.Join(best.Markets, ", ")+"), no para "+market+".", "other_market"
+				f.ReasonArgs = []string{strings.Join(best.Markets, ", "), market}
 			case best.Support.empty():
 				f.Verdict, f.Blocking = VerdictUnsupported, true
-				f.Reason = "La afirmación no tiene soporte registrado."
+				f.Reason, f.ReasonCode = "La afirmación no tiene soporte registrado.", "no_support"
 			default:
 				f.Verdict = VerdictSupported
-				f.Reason = "Respaldada por la afirmación aprobada" + supportNote(best.Support) + "."
+				f.Reason, f.ReasonCode = "Respaldada por la afirmación aprobada"+supportNote(best.Support)+".", "supported"
 				res.Supported++
 			}
 		}

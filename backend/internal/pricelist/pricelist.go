@@ -491,8 +491,11 @@ func (c Citation) String() string {
 // Quoted is the answer for one line.
 type Quoted struct {
 	Line
-	Status    string    `json:"status"`
-	Message   string    `json:"message"`
+	Status  string `json:"status"`
+	Message string `json:"message"` // Spanish, for the agents and the audit
+	// Args are the values of the sentence for this Status (sku, and the date, currency or amounts it mentions): the screens
+	// write it in the person's language.
+	Args      []string  `json:"args,omitempty"`
 	ListPrice float64   `json:"list_price,omitempty"`
 	Price     float64   `json:"price,omitempty"` // the price to use (the offered one when it is allowed, else the list's)
 	Floor     float64   `json:"floor,omitempty"`
@@ -573,9 +576,11 @@ func quoteLine(lists []List, cust Customer, day string, ln Line) Quoted {
 	switch {
 	case len(all) == 0:
 		q.Status, q.Message = NotFound, fmt.Sprintf("El SKU %s no está en la lista de precios vigente. No cotices un precio inventado: pídelo a quien mantiene la lista.", ln.SKU)
+		q.Args = []string{ln.SKU}
 		return q
 	case len(valid) == 0 && future:
 		q.Status, q.Message = NotYet, fmt.Sprintf("El precio de %s todavía no entra en vigor.", ln.SKU)
+		q.Args = []string{ln.SKU}
 		return q
 	case len(valid) == 0:
 		last := ""
@@ -585,6 +590,7 @@ func quoteLine(lists []List, cust Customer, day string, ln Line) Quoted {
 			}
 		}
 		q.Status, q.Message = Expired, fmt.Sprintf("El precio de %s venció el %s. No lo cotices; pide la lista actualizada.", ln.SKU, last)
+		q.Args = []string{ln.SKU, last}
 		return q
 	}
 	// who it is for: a row restricted to customers or segments only applies to them
@@ -608,9 +614,11 @@ func quoteLine(lists []List, cust Customer, day string, ln Line) Quoted {
 		}
 		if ln.Currency != "" && !strings.EqualFold(ln.Currency, cur) {
 			q.Status, q.Message = CurrencyBad, fmt.Sprintf("La lista de %s está en %s, no en %s.", ln.SKU, cur, strings.ToUpper(ln.Currency))
+			q.Args = []string{ln.SKU, cur, strings.ToUpper(ln.Currency)}
 			return q
 		}
 		q.Status, q.Message = NotForYou, fmt.Sprintf("El precio vigente de %s no aplica a este cliente o a esta cantidad.", ln.SKU)
+		q.Args = []string{ln.SKU}
 		return q
 	}
 	// most specific first: customer > segment > general, then the biggest tier reached, then the newest list
@@ -645,6 +653,7 @@ func quoteLine(lists []List, cust Customer, day string, ln Line) Quoted {
 		if c.row.Floor > 0 && ln.Offered < c.row.Floor {
 			q.Status = BelowFloor
 			q.Message = fmt.Sprintf("El precio ofrecido (%.2f) está por debajo del piso de %s (%.2f). No se puede cotizar.", ln.Offered, ln.SKU, c.row.Floor)
+			q.Args = []string{fmt.Sprintf("%.2f", ln.Offered), ln.SKU, fmt.Sprintf("%.2f", c.row.Floor)}
 			return q
 		}
 	}

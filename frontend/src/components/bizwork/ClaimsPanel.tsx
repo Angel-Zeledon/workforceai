@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useT } from "@/lib/i18n";
+import { trOrKey, useT } from "@/lib/i18n";
+import { argVars, codeKey } from "@/lib/serverText";
 import { bizworkApi, type CheckResult, type Claim, type ReviewResult } from "@/lib/bizworkApi";
 import { sortFindings, verdictKey } from "@/lib/bizworkLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
@@ -106,7 +107,7 @@ export function ReviewResultView({ r }: { r: CheckResult }) {
           <div className="flex flex-wrap items-center gap-2"><Pill tone={f.blocking ? "bad" : "ok"}>{t(verdictKey(f.verdict))}</Pill><span className="text-ink">«{f.sentence}»</span></div>
           {f.claim && <p className="mt-1 text-mute">{t("bz.review.claim")}: {f.claim}</p>}
           {f.support && (f.support.title || f.support.ref) && <p className="text-mute">{t("bz.claim.support")}: {f.support.title || f.support.ref}</p>}
-          <p className="mt-0.5 text-ink2">{f.reason}</p>
+          <p className="mt-0.5 text-ink2">{trOrKey(codeKey("bz.review.r.", f.reason_code), "bz.review.r.other", argVars(f.reason_args))}</p>
         </div>
       ))}
     </div>
