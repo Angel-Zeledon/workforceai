@@ -382,7 +382,7 @@ export function Layout() {
             id="main-content"
             ref={mainRef}
             tabIndex={-1}
-            className="flex-1 overflow-y-auto px-4 pt-5 pb-[92px] sm:px-6 sm:pt-6 md:pb-20 md:pr-16 focus:outline-none"
+            className="flex-1 overflow-y-auto px-4 pt-5 pb-[calc(92px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-20 md:pr-16 focus:outline-none"
           >
             <div className="mx-auto w-full max-w-[1280px]">
               {/* Lazy pages load here, so the shell stays put while a chunk arrives. */}
@@ -514,13 +514,13 @@ function TopBar({ mobileSwitcher }: { mobileSwitcher: ReactNode }) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
 
   return (
-    <header className="sticky top-0 z-20 h-[52px] shrink-0 flex items-center gap-2 px-4 md:gap-2.5 md:px-6 border-b border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900">
+    <header className="sticky top-0 z-20 h-[calc(52px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 flex items-center gap-2 px-4 md:gap-2.5 md:px-6 border-b border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900">
       {up?.to && (
         <Link
           to={up.to}
           aria-label={t('core.upTo', { label: up.label })}
           title={t('core.upTo', { label: up.label })}
-          className={`md:hidden -ml-1.5 h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+          className={`md:hidden -ml-2 h-11 w-11 shrink-0 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
         >
           <ArrowLeft size={18} aria-hidden />
         </Link>
@@ -545,7 +545,7 @@ function TopBar({ mobileSwitcher }: { mobileSwitcher: ReactNode }) {
           type="button"
           onClick={openPalette}
           aria-label={t('openCommandPalette')}
-          className={`md:hidden h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+          className={`md:hidden h-11 w-11 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
         >
           <Search size={17} aria-hidden />
         </button>
@@ -554,7 +554,7 @@ function TopBar({ mobileSwitcher }: { mobileSwitcher: ReactNode }) {
           onClick={() => setTheme(dark ? 'light' : 'dark')}
           aria-label={themeLabel}
           title={themeLabel}
-          className={`h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+          className={`h-11 w-11 md:h-9 md:w-9 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
         >
           <ThemeIcon size={17} aria-hidden />
         </button>

@@ -26,6 +26,7 @@ import type {
 } from '@/api/semantic';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { HelpLabel } from '@/components/deploy/HelpLabel';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -178,6 +179,7 @@ function Editor({ wsId, model, onClose }: EditorProps) {
 
   return (
     <div className="space-y-5">
+      <DesktopHint id="semantic-model" />
       <SectionHeader
         title={model ? t('semantic.editTitle', { name: model.name }) : t('semantic.newTitle')}
         description={t('semantic.editorHint')}

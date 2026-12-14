@@ -349,5 +349,19 @@
   "typedConfirm": {
     "label": "Escribe «{{name}}» para confirmar"
   },
-  "about": "Qué es {{term}}"
+  "about": "Qué es {{term}}",
+  "pwa": {
+    "updateTitle": "Hay una versión nueva",
+    "updateBody": "Recarga para tener el mymlflow más reciente. El trabajo sin guardar en esta página puede perderse.",
+    "reload": "Recargar",
+    "later": "Después",
+    "installTitle": "Instalar mymlflow",
+    "installBody": "Agrégalo a tu pantalla de inicio para abrirlo como una app y ver alertas y aprobaciones más rápido.",
+    "install": "Instalar",
+    "notNow": "Ahora no",
+    "iosBody": "Para instalar: toca el botón Compartir y luego \"Agregar a pantalla de inicio\".",
+    "regionLabel": "Avisos de la app",
+    "desktopHint": "Mejor en escritorio",
+    "desktopHintBody": "Este editor funciona mejor en una pantalla grande. Puedes mirar aquí, pero usa un computador para editar."
+  }
 }

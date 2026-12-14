@@ -129,6 +129,7 @@ import { useOpText } from '@/components/useOpText';
 import { useProblemText } from '@/components/useProblemText';
 import { useShellTop } from '@/components/useShellTop';
 import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
+import { DesktopHint } from '@/components/ui/DesktopHint';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -1260,6 +1261,7 @@ export function PipelineStudio() {
       style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
       className="flex pb-14 scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
     >
+      <DesktopHint id="pipeline-studio" />
       <header className="space-y-2">
         <PageHeader
           title={displayExperimentName(spec.data.name)}

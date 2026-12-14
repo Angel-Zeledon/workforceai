@@ -19,6 +19,7 @@ import { VerifyEmail } from '@/pages/VerifyEmail';
 import { GoogleCallback } from '@/pages/GoogleCallback';
 import { VerifiedGate } from '@/components/VerifiedGate';
 import { CookieNotice } from '@/components/CookieNotice';
+import { PwaPrompts } from '@/pwa/PwaPrompts';
 import { FullPageLoader } from '@/components/FullPageState';
 import type * as WorkplaceModule from '@/pages/workplace/WorkplacePages';
 
@@ -129,6 +130,7 @@ export default function App() {
         <AppRoutes />
       </BootstrapGate>
       <CookieNotice />
+      <PwaPrompts />
     </AppErrorBoundary>
   );
 }
