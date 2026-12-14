@@ -30,6 +30,7 @@ export type HelpId =
   | `valreport.${Extract<keyof typeof helpValreport, string>}`
   | `training.${Extract<keyof typeof helpTraining, string>}`
   | `automl.${Extract<keyof typeof helpAutoml, string>}`
+  | `inbox.${Extract<keyof typeof helpInbox, string>}`
   | `account.${Extract<keyof typeof helpAccount, string>}`
   | `analysis.${Extract<keyof typeof helpAnalysis, string>}`
   | `platform.${Extract<keyof typeof helpPlatform, string>}`;
