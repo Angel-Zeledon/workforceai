@@ -532,5 +532,9 @@
   "quotaIntegrations": {
     "title": "Cloud connections",
     "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "quotaSemanticModels": {
+    "title": "Semantic models",
+    "body": "How many semantic models this workspace can keep in the evaluation. Delete one to add another."
   }
 }

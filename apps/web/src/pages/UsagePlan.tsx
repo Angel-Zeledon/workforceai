@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   Activity,
+  Boxes,
   Building2,
   Cpu,
   Database,
@@ -81,6 +82,7 @@ const USAGE_LABEL_KEYS = {
   online_evals: 'usagePlan.usageLabels.onlineEvals',
   reproductions: 'usagePlan.usageLabels.reproductions',
   cost_budgets: 'usagePlan.usageLabels.costBudgets',
+  semantic_models: 'usagePlan.usageLabels.semanticModels',
   integration_connections: 'usagePlan.usageLabels.integrationConnections',
 } as const satisfies Record<UsageItem['key'], string>;
 
@@ -110,6 +112,7 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   online_evals: Activity,
   reproductions: RotateCcw,
   cost_budgets: Wallet,
+  semantic_models: Boxes,
   integration_connections: KeyRound,
 };
 
@@ -137,6 +140,7 @@ const QUOTA_HELP = {
   online_evals: 'workspace.quotaOnlineEvals',
   reproductions: 'workspace.quotaReproductions',
   cost_budgets: 'workspace.quotaBudgets',
+  semantic_models: 'workspace.quotaSemanticModels',
   automl_runs_today: 'workspace.quotaAutomlRuns',
   automl_minutes_today: 'workspace.quotaAutomlMinutes',
   integration_connections: 'workspace.quotaIntegrations',

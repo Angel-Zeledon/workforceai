@@ -93,6 +93,7 @@ class UsageItem(BaseModel):
         "online_evals",
         "reproductions",
         "cost_budgets",
+        "semantic_models",
         "integration_connections",
     ]
     label: str
