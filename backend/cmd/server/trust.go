@@ -59,7 +59,9 @@ func wireTrust(cfg config.Config, log *slog.Logger, pg *postgres.Store, store ap
 	if rehearsal != nil {
 		shadow = trust.NewShadow(trust.ShadowConfig{Store: tcfg.Store.(trust.ShadowStore), OrgID: cfg.App.OrgID, Log: log, Rec: rec,
 			Settings: func(ctx context.Context, org string) (trust.Settings, error) { return tcfg.Store.GetSettings(ctx, org) },
-			Agent:    func(ctx context.Context, org, id string) (domain.Agent, error) { return store.GetAgent(application.WithOrg(ctx, org), org, id) },
+			Agent: func(ctx context.Context, org, id string) (domain.Agent, error) {
+				return store.GetAgent(application.WithOrg(ctx, org), org, id)
+			},
 			// Shadow mode is the rehearsal switch ("Probar sin enviar"): nothing the agent proposes is executed.
 			Switch: func(ctx context.Context, org, agentID string, on bool, actor string) error {
 				_, err := rehearsal.SetAgent(application.WithOrg(ctx, org), agentID, on, actor)
