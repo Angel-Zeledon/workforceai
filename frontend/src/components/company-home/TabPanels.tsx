@@ -40,6 +40,9 @@ import { ChannelsSettings } from "../settings/ChannelsSettings";
 import { ContractPanel } from "../settings/ContractPanel";
 import { DataProtectionSettings } from "../settings/DataProtectionSettings";
 import { IdentitySettings } from "../settings/IdentitySettings";
+import { AdminRedTeam } from "../admin/AdminRedTeam";
+import { WriteAllowances } from "../security/WriteAllowances";
+import { officesApi } from "@/lib/officesApi";
 import { ConnectionsView } from "../connections/ConnectionsView";
 import { KillSwitchDialog } from "../security/KillSwitchDialog";
 import { CompanyWork } from "../bizwork/WorkTab";
@@ -126,8 +129,26 @@ function Platform({ section, toFirst }: { section: string; toFirst: () => void }
     case "api": return <Pad><ApiAccess /></Pad>;
     case "policies": return <Pad><AdminPolicies /></Pad>;
     case "queue": return <Pad><AdminNotifyQueue /></Pad>;
+    case "redteam": return <Pad><AdminRedTeam /></Pad>;
     default: return noSession ? null : <Pad><IdentitySettings /></Pad>;
   }
+}
+
+/** «Revisiones»: who has access to what, which changes may run without approval, and the security tests of the agents. */
+function Reviews({ section }: { section: string }) {
+  if (section === "allowances") return <Pad><AllowancesSection /></Pad>;
+  if (section === "redteam") return <Pad><AdminRedTeam /></Pad>;
+  return <AccessReviewPanel />;
+}
+
+/** The departments are read from the offices list (what compliance may read), not from the direction's panel. */
+function AllowancesSection() {
+  const { t } = useT();
+  const [depts, setDepts] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    officesApi.list().then((r) => setDepts(r.offices.map((o) => ({ id: o.id, name: o.general ? t("offices.general") : o.path || o.name })))).catch(() => setDepts([]));
+  }, [t]);
+  return depts ? <WriteAllowances departments={depts} /> : <Loading rows={3} />;
 }
 
 /** One tab of Empresa: reuses the existing panel of each section instead of rewriting it. */
@@ -144,7 +165,7 @@ export function TabBody({ tab, rows, err, onReload, canTrace }: { tab: CompanyTa
       case "results": return <Results section={section ?? ""} />;
       case "rollout": return <RolloutPanel />;
       case "pilots": return <PilotsPanel focus={focusPilot} />;
-      case "reviews": return <AccessReviewPanel />;
+      case "reviews": return <Reviews section={section ?? ""} />;
       case "budget": return <Budget section={section ?? ""} />;
       case "traces": return <Traces section={section ?? ""} dept={params.get("dept")} />;
       case "platform": return <Platform section={section ?? ""} toFirst={back} />;

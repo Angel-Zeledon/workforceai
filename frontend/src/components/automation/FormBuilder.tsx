@@ -8,13 +8,13 @@ import { FIELD_TYPES, syncFields, type FormField } from "@/lib/automationLogic";
 
 // Leaders build the form of a request for their department without code: write the text with {{blanks}}, and each blank
 // becomes a field they type (text, number, date, choice, person, file, department) with its help text. Every change is a new
-// version, listed under «Historial». <FormBuilder officeId initial onSaved /> — drops into the library manager.
+// version, listed under «Historial». Used by the library manager (agentId: the agent chosen there).
 
 const input = "w-full rounded-md border border-line-strong bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent";
 const primary = "rounded-md bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent-hover disabled:opacity-60";
 const ghost = "rounded-md border border-line-strong px-3 py-1.5 text-[13px] font-medium text-ink2 hover:bg-panel2";
 
-export function FormBuilder({ officeId, initial, onSaved }: { officeId: string; initial?: { id: string; title: string; text: string; schema: FormField[]; agent_id: string }; onSaved: () => void }) {
+export function FormBuilder({ officeId, agentId, initial, onSaved }: { officeId: string; agentId?: string; initial?: { id: string; title: string; text: string; schema: FormField[]; agent_id: string }; onSaved: () => void }) {
   const { t } = useT();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [text, setText] = useState(initial?.text ?? "");
@@ -29,7 +29,7 @@ export function FormBuilder({ officeId, initial, onSaved }: { officeId: string; 
   async function save() {
     setBusy(true); setErr("");
     try {
-      const body = { title, text, agent_id: initial?.agent_id ?? "", schema: effective };
+      const body = { title, text, agent_id: agentId ?? initial?.agent_id ?? "", schema: effective };
       if (initial) await requestLibraryApi.update(initial.id, body as never);
       else await requestLibraryApi.create({ ...body, office_id: officeId } as never);
       onSaved();

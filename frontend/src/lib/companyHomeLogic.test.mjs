@@ -81,3 +81,22 @@ test("heldFunctions orders and drops unknowns", () => {
   assert.deepEqual(heldFunctions(["finance", "x", "business"]), ["business", "finance"]);
   assert.deepEqual(heldFunctions(null), ["business", "platform", "compliance", "finance"]);
 });
+
+test("the security tests and the write allowances are reachable from Empresa", () => {
+  assert.deepEqual([...TAB_SECTIONS.reviews], ["access", "allowances", "redteam"]);
+  assert.ok(TAB_SECTIONS.platform.includes("redteam"));
+  assert.equal(resolveSection("reviews", null), "access");
+  assert.equal(legacyTarget("admin", "tab=redteam"), "/empresa?tab=seguridad&s=redteam");
+  assert.equal(legacyTarget("direccion", "tab=revisiones"), "/empresa?tab=revisiones");
+  // Compliance and the business direction (audit) open the reviews; IT (platform) opens the same tests from its tab.
+  assert.ok(vis(["compliance"]).includes("reviews"));
+  assert.ok(vis(["platform"]).includes("platform"));
+});
+
+test("every section of every tab has its name in the three languages", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const lang of ["es", "en", "pt"]) {
+    const dict = JSON.parse(readFileSync(new URL("./i18n/" + lang + ".json", import.meta.url), "utf8"));
+    for (const t of COMPANY_TABS) for (const s of TAB_SECTIONS[t]) assert.ok(dict["co.sec." + s], lang + ": co.sec." + s);
+  }
+});
