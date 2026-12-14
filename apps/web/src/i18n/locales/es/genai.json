@@ -503,5 +503,75 @@
     "resolve": "Marcar como resuelta",
     "lastError": "En pausa o con fallos: {{error}}",
     "details": "Detalles"
+  },
+  "agents": {
+    "title": "Agentes",
+    "intro": "Los agentes trabajan por pasos con las herramientas que permitas. El código revisa cada llamada y los cambios esperan a una persona aprobadora. Usan el proveedor de LLM configurado en los ajustes de LLM del espacio de trabajo.",
+    "new": "Nuevo agente",
+    "empty": "Todavía no hay agentes.",
+    "emptyHint": "Crea uno, elige sus herramientas y ejecútalo con una tarea.",
+    "loadError": "No se pudieron cargar los agentes.",
+    "back": "Todos los agentes",
+    "fields": {
+      "name": "Nombre",
+      "description": "Descripción",
+      "instructions": "Instrucciones",
+      "tools": "Herramientas",
+      "writeMode": "Cambios del agente",
+      "maxSteps": "Máximo de pasos por ejecución",
+      "input": "Tarea para esta ejecución"
+    },
+    "writeModes": {
+      "approve": "Esperar aprobación",
+      "auto": "Ejecutar sin preguntar"
+    },
+    "risk": {
+      "read": "lectura",
+      "write": "escritura",
+      "destructive": "destructiva"
+    },
+    "create": "Crear agente",
+    "creating": "Creando…",
+    "run": "Ejecutar",
+    "starting": "Iniciando…",
+    "cancel": "Cancelar ejecución",
+    "version": "Versión {{version}}",
+    "runsCount_one": "{{count}} ejecución",
+    "runsCount_other": "{{count}} ejecuciones",
+    "runs": "Ejecuciones",
+    "noRuns": "Todavía no hay ejecuciones.",
+    "steps": "Pasos",
+    "noSteps": "Todavía no hay pasos.",
+    "output": "Respuesta",
+    "error": "Se detuvo porque",
+    "stepKind": {
+      "llm": "Decisión",
+      "tool": "Llamada a herramienta"
+    },
+    "status": {
+      "queued": "En cola",
+      "running": "En curso",
+      "waiting_approval": "Esperando aprobación",
+      "succeeded": "Correcta",
+      "failed": "Fallida",
+      "cancelled": "Cancelada",
+      "planned": "Planificada",
+      "awaiting_approval": "Pendiente de aprobación",
+      "approved": "Aprobada",
+      "ok": "Correcta",
+      "error": "Error",
+      "denied": "Denegada",
+      "rejected": "Rechazada"
+    },
+    "inbox": {
+      "title": "Esperando aprobación",
+      "empty": "No hay nada esperando aprobación.",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "reason": "Motivo (opcional)",
+      "notYours": "Debe decidir otra persona aprobadora.",
+      "arguments": "Argumentos"
+    },
+    "limitsSummary": "{{steps}} pasos · {{calls}} llamadas · {{seconds}} s"
   }
 }

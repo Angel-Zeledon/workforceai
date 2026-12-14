@@ -532,5 +532,41 @@
   "quotaIntegrations": {
     "title": "Cloud connections",
     "body": "How many connections to buckets (S3, GCS, Azure), model hubs and Databricks this workspace can keep in the evaluation. Delete one you no longer use to add another."
+  },
+  "agentRuntime": {
+    "title": "AI agent",
+    "body": "A model that works in steps toward a goal: it picks one of the tools you allowed, reads the result and decides the next step. It never acts on its own for risky steps: code checks each call and a person approves changes."
+  },
+  "agentVersion": {
+    "title": "Agent version",
+    "body": "Every save of an agent's instructions, tools and limits becomes a new numbered version that never changes. Each run records the version it used, so you can always see what an agent was told to do."
+  },
+  "agentTools": {
+    "title": "Tools",
+    "body": "The actions this agent may ask for. Each has a fixed input format and a risk class. Every deployed model can also be a tool (deployment:<endpoint>), so an agent can ask it for predictions."
+  },
+  "agentRisk": {
+    "title": "Risk class",
+    "body": "Read tools only look at things and run on their own. Write tools change something small (a comment) and wait for a person unless you allowed them to run alone. Destructive tools change what others rely on and always wait for a person."
+  },
+  "agentApproval": {
+    "title": "Approval",
+    "body": "A step the agent asked for that changes something waits here until an approver says yes or no. Approvers are workspace admins and designated approvers, never the person who started the run (unless nobody else can)."
+  },
+  "agentLimits": {
+    "title": "Limits",
+    "body": "The most steps (model decisions), tool calls, changes and seconds one run may use. When a run reaches one it stops with a clear reason instead of going on and on."
+  },
+  "agentWriteMode": {
+    "title": "Changes by the agent",
+    "body": "Wait for approval: a person must approve every write tool call. Run without asking: write tools run on their own. Destructive tools always wait, whatever you choose here."
+  },
+  "agentRunSteps": {
+    "title": "Steps",
+    "body": "What happened in the run, in order: each decision of the model and each tool call with its input, result, status and time. The same steps are kept as a trace in Traces."
+  },
+  "agentInstructions": {
+    "title": "Instructions",
+    "body": "What the agent should do and how, in plain words. They are sent to the model at every step together with the allowed tools and what happened so far."
   }
 }

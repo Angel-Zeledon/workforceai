@@ -5,7 +5,7 @@
  * (the former sibling pages, now panels). At project level (`?project=`)
  * the registry is filtered to that project; "Show all projects" drops the
  * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`,
- * `llms`, `prompts` (prompt registry) and `traces` (LLM traces).
+ * `llms`, `prompts` (prompt registry), `traces` (LLM traces) and `agents` (AI agents).
  */
 
 import { useState } from 'react';
@@ -33,9 +33,10 @@ import { LlmPanel } from '@/components/llm/LlmPanel';
 import { FinetunePanel } from '@/components/finetune/FinetunePanel';
 import { PromptsPanel } from '@/components/genai/PromptsPanel';
 import { TracesPanel } from '@/components/genai/TracesPanel';
+import { AgentsPanel } from '@/components/agentrt/AgentsPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
-export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune' | 'prompts' | 'traces';
+export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms' | 'finetune' | 'prompts' | 'traces' | 'agents';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
@@ -68,6 +69,7 @@ export function RegisteredModels() {
       { value: 'finetune', label: t('tabs.finetune') },
       { value: 'prompts', label: t('tabs.prompts') },
       { value: 'traces', label: t('tabs.traces') },
+      { value: 'agents', label: t('tabs.agents') },
     ],
     'aria-label': t('tabs.label'),
   });
@@ -132,6 +134,7 @@ export function RegisteredModels() {
         {tab.value === 'finetune' && <FinetunePanel wsId={wsId} />}
         {tab.value === 'prompts' && <PromptsPanel wsId={wsId} canWrite={canWrite} />}
         {tab.value === 'traces' && <TracesPanel wsId={wsId} canWrite={canWrite} isAdmin={isAdmin} />}
+        {tab.value === 'agents' && <AgentsPanel wsId={wsId} canWrite={canWrite} />}
         {tab.value === 'registry' && (
           <>
             {projectId && (

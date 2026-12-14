@@ -532,5 +532,41 @@
   "quotaIntegrations": {
     "title": "Conexiones a la nube",
     "body": "Cuántas conexiones a buckets (S3, GCS, Azure), hubs de modelos y Databricks puede tener este espacio en la evaluación. Elimina una que ya no uses para añadir otra."
+  },
+  "agentRuntime": {
+    "title": "Agente de IA",
+    "body": "Un modelo que avanza por pasos hacia un objetivo: elige una de las herramientas que permitiste, lee el resultado y decide el siguiente paso. Nunca actúa solo en los pasos con riesgo: el código revisa cada llamada y una persona aprueba los cambios."
+  },
+  "agentVersion": {
+    "title": "Versión del agente",
+    "body": "Cada vez que guardas las instrucciones, herramientas y límites de un agente se crea una versión numerada que ya no cambia. Cada ejecución guarda la versión que usó, así siempre puedes ver qué se le pidió al agente."
+  },
+  "agentTools": {
+    "title": "Herramientas",
+    "body": "Las acciones que este agente puede pedir. Cada una tiene un formato de entrada fijo y una clase de riesgo. Cada modelo desplegado también puede ser una herramienta (deployment:<endpoint>), para pedirle predicciones."
+  },
+  "agentRisk": {
+    "title": "Clase de riesgo",
+    "body": "Las herramientas de lectura solo consultan y se ejecutan solas. Las de escritura cambian algo pequeño (un comentario) y esperan a una persona salvo que permitas que vayan solas. Las destructivas cambian algo de lo que otros dependen y siempre esperan a una persona."
+  },
+  "agentApproval": {
+    "title": "Aprobación",
+    "body": "Un paso que pidió el agente y que cambia algo espera aquí hasta que una persona aprobadora diga sí o no. Aprueban los administradores y las personas designadas, nunca quien inició la ejecución (salvo que no haya nadie más)."
+  },
+  "agentLimits": {
+    "title": "Límites",
+    "body": "El máximo de pasos (decisiones del modelo), llamadas a herramientas, cambios y segundos que puede usar una ejecución. Al alcanzar uno, la ejecución se detiene con un motivo claro en vez de seguir sin fin."
+  },
+  "agentWriteMode": {
+    "title": "Cambios del agente",
+    "body": "Esperar aprobación: una persona debe aprobar cada llamada a una herramienta de escritura. Ejecutar sin preguntar: las herramientas de escritura van solas. Las destructivas siempre esperan, elijas lo que elijas."
+  },
+  "agentRunSteps": {
+    "title": "Pasos",
+    "body": "Lo que pasó en la ejecución, en orden: cada decisión del modelo y cada llamada a una herramienta con su entrada, resultado, estado y tiempo. Los mismos pasos se guardan como traza en Trazas."
+  },
+  "agentInstructions": {
+    "title": "Instrucciones",
+    "body": "Qué debe hacer el agente y cómo, en palabras sencillas. Se envían al modelo en cada paso junto con las herramientas permitidas y lo que pasó hasta ahora."
   }
 }
