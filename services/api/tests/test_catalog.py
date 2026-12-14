@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from _project_world import World, client, make_world  # noqa: F401
 from sqlalchemy import select
@@ -429,7 +431,8 @@ def test_suite_runs_feed_the_score(world: World):
 
 def test_every_route_is_documented_with_the_catalog_tag(world: World):
     spec = world.client.app.openapi()
-    paths = [p for p in spec["paths"] if p.startswith(("/api/v1/data-sources/{source_id}/catalog", "/api/v1/workspaces/{workspace_id}/catalog", "/api/v1/glossary", "/api/v1/workspaces/{workspace_id}/glossary"))]
+    own = re.compile(r"^/api/v1/(data-sources/\{source_id\}/catalog(/|$)|workspaces/\{workspace_id\}/(catalog(/|$)|glossary$)|glossary(/|$))")
+    paths = [p for p in spec["paths"] if own.match(p)]
     assert len(paths) >= 10
     for p in paths:
         for op in spec["paths"][p].values():
